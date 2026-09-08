@@ -23,7 +23,7 @@ if (process.env.CLOUD_PROVIDER === "jelastic") {
   log.info("Migrating database on jelastic with");
   try {
     await migrate(db, {
-      migrationsFolder: "/workspace/db/migrations",
+      migrationsFolder: "/workspace/backend/db/migrations",
     });
     log.info("Finished migrating database");
   } catch (e) {

@@ -9,6 +9,7 @@ A local-first, end-to-end encrypted, self-hostable personal finance app.
 - [`docs/architecture.md`](docs/architecture.md) — data model, sync engine design, infrastructure
 - [`docs/security-whitepaper.md`](docs/security-whitepaper.md) — threat model, cryptography, key management
 - [`docs/access-control.md`](docs/access-control.md) — the wallet-sharing protocol
+- [`docs/deployment.md`](docs/deployment.md) — what a new backend environment needs before it'll boot
 - [`docs/roadmap.md`](docs/roadmap.md) — phased plan and current status
 
 ## Stack
