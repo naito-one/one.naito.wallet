@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1788878515421,
+      "tag": "0000_public_zaladane",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1788878525470,
+      "tag": "0001_triggers",
+      "breakpoints": true
+    }
+  ]
+}

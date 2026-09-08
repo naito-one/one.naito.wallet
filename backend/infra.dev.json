@@ -1,0 +1,24 @@
+{
+  "$schema": "https://encore.dev/schemas/infra.schema.json",
+  "metadata": {
+    "app_id": "one.naito.wallet.dev",
+    "env_name": "dev",
+    "env_type": "development",
+    "cloud": "local",
+    "base_url": "https://dev.wallet.naito.one"
+  },
+  "sql_servers": [
+    {
+      "host": "10.101.31.202:5432",
+      "databases": {
+        "one.naito.wallet": {
+          "username": "webadmin",
+          "password": { "$env": "DB_PASSWORD" }
+        }
+      }
+    }
+  ],
+  "graceful_shutdown": {
+    "total": 30
+  }
+}

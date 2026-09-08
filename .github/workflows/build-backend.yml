@@ -1,0 +1,44 @@
+name: Build backend on pull request
+
+# Configures this workflow to run every time a pull request modifying files in backend or shared is opened
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+    paths:
+      - "backend/**/*"
+      - "shared/**/*"
+env:
+  ENCORE_CLI_VER: ${{ vars.ENCORE_CLI_VER }}
+jobs:
+  build-push-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Download Encore CLI script
+        uses: sozo-design/curl@v1.0.2
+        with:
+          args: --output install.sh -L https://encore.dev/install.sh
+
+      - name: Install Encore CLI
+        run: bash install.sh ${{ env.ENCORE_CLI_VER }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install backend dependencies
+        run: cd backend && npm ci
+
+      - name: Run backend tests
+        run: cd backend && npm test
+
+      - name: Build Docker image
+        run: cd backend && /home/runner/.encore/bin/encore telemetry disable && /home/runner/.encore/bin/encore build docker myapp --config infra.dev.json --base node:22-bookworm

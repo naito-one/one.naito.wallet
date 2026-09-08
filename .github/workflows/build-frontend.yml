@@ -1,0 +1,31 @@
+name: Build frontend on pull request
+
+# Configures this workflow to run every time a pull request modifying files in frontend or shared is opened
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+    paths:
+      - "frontend/**/*"
+      - "shared/**/*"
+
+jobs:
+  build-frontend:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install frontend dependencies
+        uses: pnpm/setup@v2
+        with:
+          package-json-file: frontend/package.json
+
+      - name: Generate frontend
+        run: cd frontend && pnpm generate
+
+      # TODO: run frontend tests

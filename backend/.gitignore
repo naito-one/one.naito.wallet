@@ -1,0 +1,8 @@
+.encore
+encore.gen.go
+encore.gen.cue
+node_modules
+encore.gen
+*.tsbuildinfo
+/.encore
+/encore.gen
