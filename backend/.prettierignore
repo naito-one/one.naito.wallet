@@ -1,0 +1,5 @@
+.claude
+.encore
+encore.gen
+node_modules
+dist

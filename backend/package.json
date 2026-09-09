@@ -7,10 +7,12 @@
   "type": "module",
   "scripts": {
     "encore:client:gen": "encore gen client --output=../frontend/app/lib/client.ts --env=local",
+    "format": "prettier --write .",
     "test": "vitest run"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "prettier": "^3.9.6",
     "typescript": "^5.2.2",
     "vitest": "^5.0.0"
   },
