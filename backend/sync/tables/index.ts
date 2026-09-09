@@ -1,8 +1,8 @@
-// Importing each table module registers it with the sync engine as a side
-// effect (see `defineSyncTable` calls in each file). This is the single place
-// that needs to list every synced table — adding a new one is: define its
-// columns/trigger in the schema and migrations, add a `sync/tables/x.ts` file
-// following the pattern here, and add it to this list.
+/**
+ * Importing each module registers it with the sync engine as a side effect
+ *
+ * To add a table: give it the sync columns in the schema, add its name to the trigger array in the migration, create a `sync/tables/x.ts` following the pattern, then import it here
+ */
 import "./wallet";
 import "./account";
 import "./category";

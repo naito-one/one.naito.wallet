@@ -22,10 +22,9 @@ function keyOf<T extends PgTable>(
 }
 
 /**
- * Register a table for generic sync. Call this once per table, at module load
- * time, from a file under `sync/tables/`. Registration resolves and caches the
- * JS property key backing each configured column so the engine can merge/build
- * row objects without runtime name-guessing.
+ * Register a table for generic sync, once per table, at module load time, from a file under `sync/tables/`
+ *
+ * Resolves and caches the JS property key behind each configured column, so the engine can merge and build row objects without guessing names at runtime
  */
 export function defineSyncTable<T extends PgTable>(
   input: SyncTableInput<T>,
@@ -36,9 +35,7 @@ export function defineSyncTable<T extends PgTable>(
 
   const config: SyncTableConfig<T> = {
     ...input,
-    // Derived from the table's actual SQL name, matching what the
-    // `notify_table_change` trigger's TG_TABLE_NAME publishes on — not from
-    // `input.name`, which is allowed to differ from the SQL table name.
+    // the real SQL name, matching what the trigger's TG_TABLE_NAME publishes on. `input.name` is allowed to differ
     channel: `${getTableName(input.table)}_changes`,
     keys: {
       id: keyOf(input.table, input.columns.id, input.name, "id"),

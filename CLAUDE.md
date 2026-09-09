@@ -1,0 +1,107 @@
+# Naito Wallet
+
+Local-first, end-to-end encrypted personal finance app. `backend/` is Encore (TypeScript) + Postgres + Drizzle; `frontend/` is Nuxt with PGlite as the local store. Design docs live in `docs/` — start with `docs/architecture.md`.
+
+Backend-specific Encore guidance is in `backend/.claude/CLAUDE.md` (CLI-generated, do not hand-edit).
+
+## Docs and tracking
+
+- **Current progress** is on the [Trello board](https://trello.com/b/wGwOItBV/naito-wallet) and, in phased form, in `docs/roadmap.md`.
+- **Pending decisions** are in `docs/decisions.md`, along with the reasoning behind settled ones and the alternatives that were rejected. Check it before proposing a design change — it may already have been weighed.
+- **Keep the markdown in `docs/` up to date** as part of doing the work, not afterwards. A change to the schema, the sync engine or the crypto design should land with the doc edit that reflects it. Specs describe the current design; rationale, rejected options and open questions go in `decisions.md`.
+- **Do not touch the Trello board unless asked.** Reading it for context is fine; creating cards, moving them or commenting happens only on explicit request.
+
+## Package managers differ per workspace
+
+- `backend/` uses **npm** (`package-lock.json`)
+- `frontend/` uses **pnpm** (`pnpm-lock.yaml`, `pnpm-workspace.yaml`)
+
+Never run `npm` in `frontend/` or `pnpm` in `backend/`.
+
+## Backend
+
+Run from `backend/`.
+
+| Command | What it does |
+| --- | --- |
+| `encore run` | Start the app against a local Postgres that Encore provisions |
+| `encore check` | Compile + boot + health-check without leaving anything running. Use this to verify a change builds |
+| `npm test` | Vitest. The sync engine tests are fully mocked — no database, no Encore runtime needed |
+| `encore test` | Vitest with Encore provisioning isolated test infra. Only needed once tests touch real infra |
+| `npm run encore:client:gen` | Regenerate the typed API client into `../frontend/app/lib/client.ts`. Re-run after changing any endpoint signature |
+| `npm run format` | Prettier over the whole workspace |
+
+### Migrations
+
+Drizzle config is `backend/db/drizzle.config.ts` with paths relative to it, so generation must run from `backend/db/`:
+
+```bash
+cd backend/db
+npx drizzle-kit generate                          # from schema.ts changes
+npx drizzle-kit generate --custom --name=triggers # hand-authored SQL
+```
+
+Migrations apply automatically: Encore runs them at boot locally, and `db/database.ts` runs them explicitly when `CLOUD_PROVIDER=jelastic`.
+
+**Encore tracks applied migrations by filename.** Rewriting an existing migration in place is silently skipped, with no error and no warning. After editing a migration that has already run:
+
+```bash
+encore db reset one.naito.wallet
+```
+
+Then verify the result by querying the database directly rather than trusting the log.
+
+`0001_triggers.sql` is hand-authored and generates all sync triggers with a PL/pgSQL loop over a table-name array. A new synced table has to be added to that array.
+
+## Frontend
+
+Run from `frontend/`.
+
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` | Dev server |
+| `pnpm build` / `pnpm generate` | SSR build / static generation. `generate` is what CI runs, and its output is embedded into the backend Docker image |
+| `pnpm preview` | Serve a built app |
+| `pnpm format` | Prettier over the whole workspace |
+
+`postinstall` runs `nuxt prepare` automatically.
+
+`db:migration:generate` and `db:client:migration:export` are ported from the `synced-pg` proof of concept and **do not work yet** — there is no `frontend/drizzle.config.ts` and no `app/db/`, and neither `drizzle-kit` nor `tsx` is installed. They become relevant in Phase 3 (see `docs/roadmap.md`).
+
+### Native binding pin
+
+`@rolldown/binding-linux-x64-gnu` is pinned as a plain **devDependency**, not an `optionalDependencies` entry. This is deliberate and load-bearing: pnpm's `minimumReleaseAge` policy combined with a known pnpm bug silently drops optional dependencies that fail the age check, which breaks `nuxt prepare` in CI with a "Cannot find native binding" error. Declaring it non-optional is the only fix that worked. It is also listed in `pnpm-workspace.yaml`'s `minimumReleaseAgeExclude`.
+
+## Formatting
+
+Both workspaces use Prettier with the same base config — **no semicolons, single quotes** — in `frontend/.prettierrc` and `backend/.prettierrc`. The frontend additionally loads `prettier-plugin-tailwindcss` for class sorting. Each has its own `.prettierignore`; the backend's excludes `.claude`, `.encore` and `encore.gen`.
+
+Write new code to match, and run `format` in the workspace you touched rather than reformatting by hand.
+
+Prettier was adopted after most of the backend was written, so the first `npm run format` there will produce a large mechanical diff converting the existing semicolons and double quotes. Keep that pass in its own commit, separate from any real change.
+
+## Comment style
+
+**Never wrap comment lines.** One line per thought, however long it runs. Do not reflow to a column width, and do not break a sentence across two `*` lines.
+
+JSDoc always uses the three-line block form, never `/** collapsed */`:
+
+```ts
+/**
+ * kg/L
+ */
+export const WATER_DENSITY = 1
+```
+
+Separate paragraphs inside a block with a bare `*` line. Use `@param name Description` with **no dash** before the description.
+
+JSDoc above a declaration: capital first letter, usually no trailing period, often just a unit or a semantic note. Inline `//` comments: lowercase, terse fragment, no trailing period — `sum R values then invert for U value`.
+
+Most functions get no comment at all. Comment only what the code cannot say itself: a unit, a constraint, the reason for an odd cast, a link to where an algorithm came from. Never restate what the next line does, and never narrate history — see `docs/decisions.md` for where rationale belongs.
+
+## Gotchas
+
+- **`backend/encore.gen/` and `backend/.encore/` are CLI-regenerated.** Never edit them. `encore.gen/` currently holds stale entries for `chat`, `pingpong` and `todos` services that no longer exist, so a bare `npx tsc --noEmit` reports errors from it that are not real. Vitest excludes it.
+- **`shared/shared.ts` is the real file**; `backend/lib/shared.ts` and `frontend/app/lib/shared.ts` are symlinks to it. Edit the real path — writing through a symlink is refused.
+- **Encore's static analyser does not infer generics.** `authHandler` and similar must be called with explicit type arguments and assigned to a named const, or the build fails with "generic functions are not yet supported".
+- **Commits are the user's to make.** Do not run `git commit`, `git add` or `git push` unless explicitly asked.

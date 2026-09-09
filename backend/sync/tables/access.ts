@@ -3,13 +3,9 @@ import { db } from "../../db/database";
 import { walletAccess } from "../../db/schema";
 
 /**
- * Whether `userId` has been granted access to wallet `walletId`. Shared by every
- * table whose domain is (or belongs to) a wallet — see `sync/tables/wallet.ts`,
- * `account.ts`, `category.ts`.
+ * Whether `userId` has been granted access to wallet `walletId`, shared by every table whose domain is, or belongs to, a wallet
  *
- * Note: this only tells the sync engine whether to route ciphertext to this user.
- * It is not the security boundary — the security boundary is whether they hold a
- * key that decrypts it (see `docs/access-control.md`).
+ * This decides only whether the sync engine routes ciphertext to a user. It is not the security boundary, which is whether they hold a key that decrypts it. See docs/security-whitepaper.md
  */
 export async function canAccessWallet(
   userId: string,

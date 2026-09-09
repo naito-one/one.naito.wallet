@@ -4,9 +4,9 @@ import { buildConflictUpdateColumns } from "../lib/shared";
 import { InitialSyncFilter, Row, SyncStore, SyncTableConfig } from "./types";
 
 /**
- * The real, Postgres-backed `SyncStore`. Only `sync.controller.ts` imports
- * this; tests use an in-memory fake (`sync/engine.test.ts`) so the test suite
- * never touches a live `db` connection.
+ * The real `SyncStore`, backed by Postgres
+ *
+ * Imported only by `sync.controller.ts`, so that the engine and its tests never reach a live `db` connection
  */
 export function createDrizzleSyncStore(config: SyncTableConfig): SyncStore {
   const { table, columns } = config;
@@ -52,8 +52,7 @@ export function createDrizzleSyncStore(config: SyncTableConfig): SyncStore {
       if (rows.length === 0) {
         return;
       }
-      // last-write-wins is enforced by the `replace_if_newer` trigger (see
-      // db/migrations/0001_triggers.sql), not by this query
+      // last-write-wins is enforced by the `replace_if_newer` trigger, not by this query
       await db
         .insert(table)
         .values(rows)

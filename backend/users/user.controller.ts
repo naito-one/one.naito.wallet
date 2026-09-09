@@ -29,7 +29,7 @@ export const count = api(
 );
 
 /**
- * Method to create a new user
+ * Create a new user
  */
 export const create = api(
   { expose: true, method: "POST", path: "/api/users" },
@@ -47,7 +47,7 @@ export const create = api(
 );
 
 /**
- * Get all users data
+ * Get all users, paginated when both `page` and `limit` are given
  */
 export const read = api(
   { expose: true, method: "GET", path: "/api/users" },

@@ -3,18 +3,16 @@ import * as p from "drizzle-orm/pg-core";
 
 const defaultUuid = sql`uuidv4()`;
 
-// Money columns use numeric(19, 4): 4 decimal places comfortably covers every
-// real currency's minor unit with margin, and avoids float rounding entirely.
+// 4 decimal places covers every real currency's minor unit with margin, and avoids float rounding entirely
 const money = () => p.numeric({ precision: 19, scale: 4 });
 
-// Every synced table needs these for the sync engine's last-write-wins
-// conflict resolution — see docs/architecture.md.
+// required by the sync engine's last-write-wins conflict resolution
 const syncColumns = {
   opTime: p.timestamp("op_time", { withTimezone: true }).notNull(),
   deleted: p.boolean().notNull().default(false),
 };
 
-// TODO: this will be the frontend schema. in the backend, most fields will be encrypted blobs
+// TODO: this is the client schema. On the server, every user-supplied value collapses into one encrypted payload column, while identifiers and sync metadata stay plaintext. See docs/architecture.md
 
 export const users = p.pgTable("users", {
   id: p.uuid().primaryKey().default(defaultUuid),
@@ -29,9 +27,9 @@ export const wallet = p.pgTable("wallet", {
 });
 
 /**
- * Whether a user has access to a wallet. Deliberately minimal for now — the
- * real access-control columns (shared secret, wrapped domain key, signature)
- * land with docs/access-control.md's design.
+ * Whether a user has access to a wallet
+ *
+ * TODO: minimal for now. The encapsulation ciphertext, wrapped domain key, access level and signed grant land with docs/security-whitepaper.md
  */
 export const walletAccess = p.pgTable(
   "wallet_access",
@@ -49,10 +47,9 @@ export const walletAccess = p.pgTable(
 );
 
 /**
- * No `balance` column: balance at any date is always computed live from
- * `record` (see docs/architecture.md), never stored. Setting a starting
- * balance and correcting drift later are both just an adjustment `record`
- * filed under the wallet's protected "Adjustments" category (`category.key`).
+ * No `balance` column: the balance at any date is computed live from `record`, never stored
+ *
+ * Setting a starting balance and correcting drift are both an adjustment `record` under the wallet's protected "adjustments" category
  */
 export const account = p.pgTable("account", {
   id: p.uuid().primaryKey().default(defaultUuid),
@@ -62,13 +59,13 @@ export const account = p.pgTable("account", {
     .references(() => wallet.id, { onDelete: "cascade" }),
   name: p.text().notNull(),
   color: p.text().notNull(),
-  // Restricted to CHF/EUR/GBP/USD at the application layer, not a DB constraint.
+  // restricted to CHF/EUR/GBP/USD at the application layer, not by a constraint
   currency: p.text().notNull(),
   created: p.timestamp({ withTimezone: true }).notNull(),
   ...syncColumns,
 });
 
-// Hierarchical via the self-referencing `categoryId`.
+// hierarchical via the self-referencing `categoryId`
 export const category = p.pgTable(
   "category",
   {
@@ -82,9 +79,7 @@ export const category = p.pgTable(
     color: p.text().notNull(),
     icon: p.text().notNull(),
     /**
-     * Stable identifier for default, non-deletable categories every wallet
-     * gets (e.g. "transfers", "adjustments") — null for regular user
-     * categories.
+     * Stable identifier for the default, non-deletable categories every wallet gets, such as "transfers" and "adjustments". Null for user categories
      */
     key: p.text(),
     ...syncColumns,
@@ -112,10 +107,9 @@ export const label = p.pgTable("label", {
 });
 
 /**
- * No `balance` column, same reasoning as `account`: it's `SUM(record.value)
- * WHERE record.debt_id = X`, computed live. `closed` stays stored — it can be
- * set independently of balance (e.g. writing off a remainder), so it isn't
- * purely derived the way balance is.
+ * No `balance` column, for the same reason as `account`: it is `SUM(record.value) WHERE debt_id = X`, computed live
+ *
+ * `closed` stays stored because it can be set independently of the balance, such as when writing off a remainder
  */
 export const debt = p.pgTable("debt", {
   id: p.uuid().primaryKey().default(defaultUuid),
@@ -145,13 +139,13 @@ export const planned = p.pgTable("planned", {
   payee: p.text(),
   description: p.text(),
   startDate: p.timestamp("start_date", { withTimezone: true }).notNull(),
-  // Null means a one-time payment.
+  // null means a one-time payment
   recurrenceRule: p.text("recurrence_rule"),
   created: p.timestamp({ withTimezone: true }).notNull(),
   ...syncColumns,
 });
 
-// Labels attached to a planned entry (many-to-many).
+// labels attached to a planned payment, many-to-many
 export const plannedLabel = p.pgTable(
   "planned_label",
   {
@@ -181,7 +175,7 @@ export const plannedEntry = p.pgTable("planned_entry", {
   ...syncColumns,
 });
 
-// `transferId` self-references: a transfer is two linked records, and deleting one should delete its pair.
+// a transfer is two linked records, so `transferId` self-references
 export const record = p.pgTable(
   "record",
   {
@@ -209,16 +203,14 @@ export const record = p.pgTable(
     ...syncColumns,
   },
   (table) => [
-    // A transfer is two linked records; deleting one deletes its pair (matches
-    // wallet-spa's `deleteRecord`, which cascaded the same way).
+    // deleting one side of a transfer deletes its pair
     p
       .foreignKey({
         columns: [table.transferId],
         foreignColumns: [table.id],
       })
       .onDelete("cascade"),
-    // Backs the live balance query: SUM(value) WHERE account_id = X AND
-    // datetime <= asOf AND NOT deleted (see docs/architecture.md).
+    // backs the live balance query: SUM(value) WHERE account_id = X AND datetime <= asOf AND NOT deleted
     p
       .index("record_account_datetime_idx")
       .on(table.accountId, table.datetime)
@@ -226,7 +218,7 @@ export const record = p.pgTable(
   ],
 );
 
-// Labels attached to a record (many-to-many).
+// labels attached to a record, many-to-many
 export const recordLabel = p.pgTable(
   "record_label",
   {

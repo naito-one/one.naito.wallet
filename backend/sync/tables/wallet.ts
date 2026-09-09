@@ -2,8 +2,7 @@ import { wallet } from "../../db/schema";
 import { defineSyncTable } from "../registry";
 import { canAccessWallet } from "./access";
 
-// A wallet's domain is itself: you sync a wallet row if you have access to the
-// wallet it represents.
+// a wallet's domain is itself
 export const walletSync = defineSyncTable({
   name: "wallet",
   table: wallet,

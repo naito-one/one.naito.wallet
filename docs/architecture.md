@@ -1,67 +1,274 @@
 # Architecture
 
-## Status
+How the system is put together: the data model, the synchronisation engine that
+moves it between devices, and the infrastructure it runs on. The cryptographic
+design that wraps all of it is in `security-whitepaper.md`; the reasoning behind
+individual choices is in `decisions.md`.
 
-v1 ships on the existing account/category/tag/debt/wallet data model proven in `wallet-spa`. Double-entry bookkeeping (see "Future: double-entry pivot" below) is a deliberate v2 migration, not part of v1.
+## Shape of the system
 
-## Data model (v1)
+Naito Wallet is local-first. The authoritative copy of a user's data lives on
+their own device in PGlite — real Postgres compiled to WebAssembly — and every
+read and write in the application goes to that local database. Nothing blocks on
+the network.
 
-TODO: rewrite this section against `backend/db/schema.ts`, the actual source of truth — it predates the schema work and is missing `debt`/`label`/`planned` entirely, still implies a generic "tags" concept that doesn't exist (it's `category` + `label`), and doesn't mention that balance is computed live from `record` rather than stored (see the "Balance" note that needs adding once that's settled).
+The server exists to move rows between devices. It holds a Postgres database of
+the same rows in encrypted form, and pushes changes to whichever clients are
+connected and authorised. It is not a source of truth and it is not on the
+critical path of any user action; a client that never connects works
+indefinitely.
 
-**Accounts** — real accounts the user has: physical (cash, etc.) and virtual (bank, PayPal, etc.).
+```
+┌─ device ──────────────┐                   ┌─ server ─────────────┐
+│  UI (Nuxt)            │                   │                      │
+│    ↕                  │                   │  Encore (TypeScript) │
+│  local PGlite (plain) │  ← WebSocket →    │    ↕                 │
+│    ↕                  │    ciphertext     │  Postgres (cipher)   │
+│  encrypt / decrypt    │                   │    LISTEN / NOTIFY   │
+└───────────────────────┘                   └──────────────────────┘
+```
 
-**Transactions (Records)** — can be tagged and categorized; categories can have sub-categories.
+## Data model
 
-**Wallet** — the sharing/visibility domain:
+Defined in `backend/db/schema.ts`, which is the source of truth. The model is
+the one proven in the `wallet-spa` prototype, ported with proper timestamps and
+exact numerics.
 
-- Acounts, tags and categories live in a specific wallet.
-- A wallet can be shared with another user, who then gets read (and possibly write) access to transactions on the accounts/tags included in it.
+**`wallet`** is the top of the hierarchy and the unit of both sharing and
+encryption. Everything else belongs, directly or indirectly, to exactly one
+wallet.
 
-This means every read needs to resolve "what data am I allowed to see" (including data from wallets shared _with_ me), and every write needs to resolve "am I allowed to write here" (see `access-control.md` for the cryptographic enforcement of this).
+**`account`** — a real account the user holds, physical (cash) or virtual (bank,
+PayPal). Carries a name, colour and currency.
+
+**`category`** — hierarchical, via a self-referencing `categoryId`. A category
+may carry a `key`: a stable identifier for the default categories every wallet
+gets, such as `transfers` and `adjustments`. Anything that needs to recognise a
+specific category — excluding transfers from statistics, protecting a category
+from deletion — keys off `key` and never off `name`, since names are
+user-editable and translatable.
+
+**`label`** — flat tags, attached to records and planned payments through the
+`record_label` and `planned_label` join tables.
+
+**`debt`** — money owed to or by someone. Carries `closed`, which is stored
+because it can be set independently of the balance, for instance when writing
+off a remainder.
+
+**`record`** — a transaction. Belongs to an account and a category, and may
+reference a debt, a planned payment, or another record. The self-reference is
+how transfers work: a transfer is two linked records, and deleting either
+deletes its pair.
+
+**`planned`** — a recurring or one-time future payment, with a start date and an
+optional recurrence rule. **`planned_entry`** records a user's decision about
+one occurrence of it.
+
+**`users`** and **`wallet_access`** are server-side only; `wallet_access`
+currently records which users may reach which wallets, and will carry the
+wrapped domain key, access level and signed grant described in the whitepaper.
+
+### Balances are computed, never stored
+
+No table has a `balance` column. An account's balance is
+`SUM(record.value) WHERE account_id = X AND datetime <= asOf AND NOT deleted`,
+evaluated live; a debt's balance is the same sum over its records. A partial
+index on `(account_id, datetime)` backs the query.
+
+This is deliberate and is the fix for the prototype's least reliable behaviour.
+`wallet-spa` cached balances and monthly aggregates in CouchDB and kept them
+updated incrementally, which drifted out of agreement with the underlying
+records often enough to be a standing bug. Incremental cache maintenance is
+harder still under last-write-wins synchronisation, where a row can arrive late
+and change a total that was already computed. Running a real Postgres on the
+client makes the aggregate cheap enough that there is no reason to cache it.
+
+Setting an opening balance is therefore not a special field but an ordinary
+record under the protected `adjustments` category, and so is correcting a
+divergence from a real-world statement. One mechanism replaces three.
+
+### Foreign key behaviour
+
+Every foreign key has an explicit `ON DELETE` rule, chosen per relationship
+rather than by default. Ordinary deletion in the application is soft — the
+`deleted` flag — so these fire only on genuine physical deletion, principally
+when erasing a user entirely.
+
+Structural ownership cascades: deleting a wallet removes its accounts,
+categories, labels, debts and planned payments; deleting an account removes its
+records; deleting a category removes its children. Deleting one side of a
+transfer removes the other, matching the prototype's behaviour. References that
+are annotations rather than ownership — a record's link to a debt or to the
+planned payment that produced it — are nulled instead, so the record survives.
+
+### What encryption changes, and what it doesn't
+
+The schema above is the client's. On the server, the *structure* survives intact
+and only the *values* are sealed: identifiers, foreign keys, `op_time` and
+`deleted` stay in plaintext columns, and everything a user typed — names,
+amounts, dates, colours, descriptions — is replaced by a single encrypted
+payload per row.
+
+The server therefore remains an ordinary relational database. Foreign key
+constraints, cascading deletes and the `ON DELETE` rules described above all
+work server-side exactly as written, rather than becoming integrity the client
+has to maintain by itself across devices that may be offline and disagreeing.
+The cost is that the server sees the relational graph; the reasoning behind
+accepting that is in `security-whitepaper.md`.
+
+What it does change is how a row's domain is resolved, and this the sync engine
+cannot currently express — see below.
 
 ## Sync engine
 
-TODO: rewrite this section — it still describes the pre-implementation `synced-pg` proof of concept and Phase 2 as future work. Both are done: the generalized engine lives in `backend/sync/` (`engine.ts`/`store.ts`/`events.ts`/`registry.ts`), driven by per-table config in `backend/sync/tables/`. This section needs to describe that design instead.
+Implemented in `backend/sync/`. Generic: one engine drives every table, with
+per-table configuration rather than a hand-written controller each.
 
-Originally scoped around PowerSync; superseded by a custom sync engine, already proven end-to-end in the `synced-pg` "todos" proof of concept:
+### Registration
 
-- **Client**: PGlite (real Postgres compiled to WASM) running in the browser as the local-first store.
-- **Transport**: a bidirectional Encore `streamInOut` (WebSocket) per collection.
-- **Server**: Postgres via Drizzle, with `LISTEN/NOTIFY` used to push changes to connected clients in realtime.
-- **Conflict resolution**:
-  - Create: no conflict, out-of-order accepted (rows are content-addressed by UUID).
-  - Update: per-record last-write-wins, using an `op_time` column.
-  - Delete: per-record last-write-wins via a `deleted` boolean (can be un-deleted if a later update supersedes the delete).
-- **Sync protocol**: on connect, the client sends its `lastOnline` timestamp; the server returns every row with `op_time >= lastOnline` (or, on first-ever connect, every non-deleted row). From then on, both directions stream incrementally. An echo-suppression map on the server prevents a client's own writes from being redundantly pushed back to it.
-- **Permissions**: enforced server-side per collection before any row is read or written (`canCollection` in the PoC).
+A table joins the engine by calling `defineSyncTable` from a file under
+`sync/tables/`, naming the Drizzle table and the four columns the engine needs:
+`id`, `opTime`, `deleted`, and `domain` — the column that scopes both permission
+checks and change notifications. For a table that *is* the domain, `domain` is
+its own `id`; for a table belonging to one, it is the foreign key to it.
 
-**What's proven vs. what's still needed**: the PoC hardcodes this pattern to a single `todos` table with a single collection concept. For the wallet — and for future apps sharing this core (see `what-to-do.md`'s "suite of E2EE tools") — this needs generalizing into a sync mechanism that works across N tables (accounts, transactions, tags, wallets, ...) driven by schema rather than one hand-written controller per table. This is Phase 2 of the roadmap.
+Registration resolves each column to its JavaScript property name once, so the
+engine never guesses property names at runtime, and derives the Postgres
+`NOTIFY` channel from the table's real SQL name.
 
-## Idempotent materialization: don't sync a projection
+### Known limitation: domains more than one hop away
 
-Planned payments (`planned` + `plannedEntry`) need upcoming occurrences to convert into concrete rows without network coordination — multiple offline devices can independently decide "this occurrence should exist" — while avoiding a race where a device that hasn't synced yet clobbers a real decision made elsewhere. The design below avoids the race entirely rather than working around it, and is recorded here ahead of building the client-side materialization logic (Phase 4).
+`domain` is a single column on the table being registered, which works only when
+a row names its wallet directly. Five tables register cleanly today — `wallet`
+via its own `id`, and `account`, `category`, `label` and `debt` via their
+`wallet_id`.
 
-**An unreviewed occurrence is never written.** Expanding `planned.recurrenceRule` against a date range is a pure computation — every device gets the same answer, and there's nothing to disagree about until a user acts on one. So upcoming occurrences are a client-side projection only: computed on demand for display, never inserted into the local synced database. A `plannedEntry` row only gets created at the moment the user actually dismisses or approves one. This removes the write path that would otherwise cause a problem: since every `plannedEntry` row that ever exists represents a real, deliberate action, a plain real `op_time = now` on it is always correct — there's no "device silently recomputed a default and it happened to look newer" case to guard against, because nothing gets written passively in the first place. (An earlier version of this note proposed a sentinel `op_time` for passively-regenerated rows instead; that approach worked but was solving a problem this design doesn't have, so it's been dropped in favor of not creating the write in the first place.)
+The rest do not. `record` and `planned` reach their wallet through `account`,
+two hops away; `planned_entry`, `record_label` and `planned_label` are three
+hops out, through `planned` or `record`. There is no column on those tables that
+the engine can use as a domain, so they cannot currently be registered at all.
 
-**Deterministic IDs, kept for a narrower reason.** Even with nothing written passively, the same occurrence can still be acted on independently on two offline devices before either syncs — e.g. dismissed on both, neither aware of the other. Both are genuine actions, so ordinary last-write-wins between them is a correct outcome regardless of id scheme; determinism just makes that resolve to one row instead of two duplicate "dismissed" rows. Computed client-side as a name-based UUID (RFC 4122 UUIDv5): `id = uuidv5(planned.id, "<domain>:" + occurrenceDateISOString)`, where `<domain>` (`"entry"`, `"record"`) keeps a `plannedEntry` and the `record` it produces from colliding on the same id despite deriving from the same occurrence. No schema change — `id` columns are already plain `uuid`; determinism is purely which value the client supplies at insert time.
+Two ways out, not yet chosen. Denormalise `wallet_id` onto every synchronised
+table, which keeps the engine as it is and costs a redundant column plus the
+discipline of keeping it correct. Or extend `defineSyncTable` to accept a
+relation — a join path to the domain rather than a column — which keeps the
+schema normalised at the cost of joins in the permission check, the initial
+sync query, and the change-notification lookup.
 
-**Side benefit:** no generation horizon to pick, and no stored rows for occurrences nobody has looked at yet — only ones someone actually decided about.
+This is the next implementation decision to take, and it blocks synchronising
+records, which is to say it blocks most of the application.
 
-**Open question, not decided:** if a `record`'s existence (matched by its deterministic id) is itself proof an occurrence was approved, does `plannedEntry` need an `approved` column at all, or only ever need to track dismissals? Left for whoever builds the materialization logic.
+### Protocol
 
-**Out of scope of this note:** two *conflicting* real actions on the same occurrence (e.g. approved on one device, dismissed on another, both offline) is a genuine concurrent edit — ordinary last-write-wins is the expected, correct resolution, not a bug to fix here.
+One bidirectional WebSocket (`api.streamInOut`) per table, at `/api/sync`. On
+connect the client names the table and domain; the server checks access through
+the table's `canAccess` and rejects the connection outright if it fails.
 
-## Encryption layer
+The client then sends its last-seen timestamp. The server replies with every row
+in that domain changed at or after it, or with every non-deleted row on a
+first-ever connection. From then on both directions stream incrementally for as
+long as the connection is held.
 
-See `security-whitepaper.md` and `access-control.md`. In short: rows are envelope-encrypted client-side before being queued for sync, and decrypted client-side after pull, so the server (and the sync engine above) only ever handles ciphertext plus the non-sensitive columns needed to route/order/permission it (`id`, `op_time`, `deleted`, `collection_id`/`wallet_id`).
+Conflicts resolve by last-write-wins on `op_time`. Creates never conflict, since
+identifiers are client-generated UUIDs. Deletes are ordinary updates setting
+`deleted`, so a later edit can resurrect a row — which is what makes deletion
+converge without tombstone bookkeeping.
+
+Two things guard the domain boundary on writes: rows naming an identifier that
+already exists in a *different* domain are rejected, and the domain column of an
+incoming row is overwritten with the connection's domain rather than trusted, so
+a client cannot write into a wallet it did not connect for.
+
+An echo map suppresses pushing a client's own writes back to it, while still
+delivering a genuinely later change to the same row from elsewhere.
+
+### Change notification
+
+Every synchronised table carries three triggers, generated by a PL/pgSQL loop
+over the table list in `backend/db/migrations/0001_triggers.sql`. One enforces
+last-write-wins at the database level, discarding an update whose `op_time` is
+older than the stored row's. The others publish the affected identifiers to a
+per-table `NOTIFY` channel on change. The engine subscribes lazily: a channel is
+listened to on first use rather than from a hardcoded list.
+
+### Testability
+
+The engine's dependencies are injected as two interfaces — `SyncStore` for
+storage and `SyncEvents` for change notification — so `engine.ts` imports
+neither the database nor the Encore runtime. The real implementations live in
+`store.ts` and `events.ts` and are assembled only in the controller.
+
+This is what lets the test suite run the real engine against in-memory fakes,
+with no Postgres and no Encore, covering access rejection, last-write-wins in
+both directions, live push, echo suppression, and both domain-boundary attacks.
+It also required a plain `SyncPermissionError` in place of Encore's `APIError`,
+which cannot even be imported without the native runtime; the controller
+translates it at the boundary.
+
+## Materialising planned payments
+
+Planned payments need upcoming occurrences to become concrete rows without
+network coordination, since several offline devices may independently decide an
+occurrence should exist.
+
+**An unreviewed occurrence is never written.** Expanding a recurrence rule over
+a date range is a pure computation — every device gets the same answer, and
+there is nothing to disagree about until someone acts. Upcoming occurrences are
+therefore a client-side projection: computed for display, never inserted. A
+`planned_entry` row is created only when the user actually approves or dismisses
+one.
+
+This removes the problem rather than managing it. Because every row that exists
+represents a deliberate action, an ordinary `op_time` of now is always correct
+on it; there is no case of a device passively regenerating a default and
+overwriting a real decision, because nothing is written passively.
+
+**Identifiers are deterministic anyway,** for a narrower reason: the same
+occurrence can still be acted on independently on two offline devices before
+either syncs. Both are genuine actions, so last-write-wins between them is
+correct regardless — determinism just makes it resolve to one row rather than
+two duplicates. The client computes
+`uuidv5(planned.id, "<domain>:" + occurrenceDateISO)`, where `<domain>` is
+`entry` or `record` so that an entry and the record it produces do not collide.
+No schema change: identifier columns are already plain UUIDs, and determinism is
+only a matter of which value the client supplies.
+
+Two *conflicting* real actions on one occurrence — approved on one device,
+dismissed on another — is an ordinary concurrent edit, and last-write-wins is
+the expected resolution rather than a problem to solve here.
 
 ## Infrastructure
 
-- **Backend**: Encore (TypeScript), deployed as a Docker image.
-- **Frontend**: Nuxt, statically generated and embedded into the backend's Docker image as an SPA (see `backend/spa`).
-- **Hosting**: Jelastic (Infomaniak). A dev environment (`wallet-dev`, `dev.wallet.naito.one`) is already provisioned and wired into CI (`.github/workflows/build-push-deploy.yml`); production still needs its own environment.
-- **Database**: Postgres (Neon was considered as a managed option; not yet decided for production).
+**Backend** — Encore (TypeScript), built as a Docker image. Migrations run on
+boot when `CLOUD_PROVIDER=jelastic` is set.
 
-## Future: double-entry pivot (v2, not v1)
+**Frontend** — Nuxt, statically generated and embedded into the backend image as
+an SPA, served by `backend/spa`.
 
-`reflexion-partie-double.md` proposes replacing transfers, planned/scheduled payments, goals/savings, and categories-as-a-separate-concept with a single unified double-entry bookkeeping model, where all of those become "accounts" and every entry can have multiple debit/credit lines (e.g. a salary split between spending money and a vacation fund in one entry). This is a data-model-wide change and is intentionally deferred until after v1 ships on the proven `wallet-spa` model, to avoid a second migration compounding the current one.
+**Hosting** — Jelastic (Infomaniak), with `dev` and `prod` environments driven
+from branches of the same name by `.github/workflows/build-push-deploy.yml`.
+Setting up a new environment is not automated; see `deployment.md`.
+
+**Database** — Postgres, one instance per environment, created and configured by
+hand per `deployment.md`.
+
+## Where the frontend stands
+
+Not built. The repository holds an initial Nuxt scaffold and nothing else. The
+client-side half of the sync engine, the local PGlite store, the encryption
+layer, and the port of `wallet-spa`'s interface are all outstanding — see
+`roadmap.md`.
+
+`wallet-spa`'s PouchDB layer does not carry over; PGlite is a different storage
+engine entirely and the data access has to be rebuilt. Its Vue components,
+forms, stores and translations should transfer with moderate rework, being a Vue
+SPA to Nuxt move rather than a rewrite.
+
+## Future: double-entry bookkeeping
+
+A unified double-entry model would replace transfers, planned payments, savings
+goals, categories and debts with a single concept, where every entry has
+multiple debit and credit lines — a salary split between spending money and a
+holiday fund becomes one entry rather than several linked ones. It is a better
+model. It is deferred to v2 so that v1 does not migrate the data model twice
+before anything ships. See `decisions.md`.

@@ -2,11 +2,11 @@ import { getTableColumns, SQL, sql } from "drizzle-orm";
 import { PgTable } from "drizzle-orm/pg-core";
 
 /**
- * Builds the `set` object for Drizzle's `.onConflictDoUpdate({ target, set })`:
- * maps each column to `excluded.<column>`, Postgres's upsert idiom for "use
- * the value from the row that would have been inserted".
+ * Build the `set` object for Drizzle's `.onConflictDoUpdate({ target, set })`
  *
- * @param columns Columns to include; defaults to every column on `table`.
+ * Maps each column to `excluded.<column>`, Postgres's upsert idiom for "use the value from the row that would have been inserted"
+ *
+ * @param columns Columns to include, defaults to every column on `table`
  */
 export const buildConflictUpdateColumns = <
   T extends PgTable,

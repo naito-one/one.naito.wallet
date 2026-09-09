@@ -1,106 +1,626 @@
-# Naito Wallet Security Whitepaper
+# Naito Wallet: End-to-End Encrypted Personal Finance
 
-Status: living document, merged from the original wallet notes and adapted from a related zero-knowledge architecture written for a different (admin-mediated, closed-membership) system. Sections below are marked **(adapted)** where they were reframed from that source rather than written fresh for the wallet's peer-to-peer, self-service context. Cross-reference: Trello card "Security Whitepaper [6h]", currently In Progress.
+**Version 0.1 (draft).** Changelog in Appendix A.
 
-## Introduction
+## Abstract
 
-### Execution environments
+Personal finance applications hold an unusually complete picture of a person's
+life: where they live, what they buy, who they pay, when their habits change.
+The prevailing model for such applications is that the operator holds this data
+in readable form and asks to be trusted with it. We present the cryptographic
+design of Naito Wallet, a local-first, end-to-end encrypted personal finance
+application in which the operator holds only ciphertext, learns nothing that
+links an account to a person, and cannot read data even by modifying its own
+server code.
 
-Primarily a browser (desktop and mobile web), with a native mobile wrapper planned (see roadmap). All cryptographic operations run client-side; the server never sees plaintext data or key material.
+We describe how account keys are derived, how records are encrypted, how users
+verify each other's identity out of band, and how a wallet is shared with and
+revoked from another user. We use hybrid post-quantum primitives throughout, so
+that data harvested today is not decryptable by a future quantum adversary. We
+are explicit about what this design does not provide — forward secrecy and
+write integrity are outside its reach — and about the deliberate simplifications
+our threat model makes possible, including the absence of both password recovery
+and second-factor authentication.
 
-### Threat model
+## 1. Introduction
 
-The server is assumed **honest-but-curious and potentially fully compromised**: an attacker may obtain full read access to the database, and may be able to modify backend code without immediate detection. Under this model:
+Naito Wallet is a personal finance application: accounts, transaction records,
+categories, labels, debts and planned payments, organised into wallets. It is
+local-first — the authoritative copy of a user's data lives on their own device
+in an embedded Postgres instance, and the server exists to synchronise that copy
+between a user's devices and, when they choose, with other users.
 
-- The server must never be able to derive plaintext data from what it stores, even with full database access.
-- A MITM attack by the server operator is not possible in the crypto layer, because clients never send decryption keys to the server.
-- The server _can_ still delete or corrupt data (see "Tamper-proof" limitations in `access-control.md`), and _can_ serve a modified frontend to a specific target (see "Malicious frontend" below) — these are accepted, documented residual risks, not solved by the encryption layer itself.
+This paper concerns the cryptographic design that makes such synchronisation
+possible without the server learning anything. It does not describe the
+application's features, its data model, or its synchronisation protocol beyond
+what is necessary; those are covered in `architecture.md`. The reasoning behind
+individual choices, the alternatives that were rejected, and the questions still
+open are recorded separately in `decisions.md`, so that this document can
+describe the design as it stands rather than the path taken to it.
 
-### Desired properties
+The design draws on several existing systems. Its account model and the decision
+to derive long-term keys from the password follow from an analysis of CryptPad
+and Filen. Its out-of-band identity verification follows Signal's model of
+exchanging a key fingerprint over a channel the server does not control. Its
+approach to subscription without identity follows Mullvad. Its choice of hybrid
+post-quantum primitives follows Signal's PQXDH work. Where we depart from these
+systems, we say so and explain why.
 
-Verified, Anonymous, Shared, Revocable, Tamper-proof (see `access-control.md` for the full definitions and how each is achieved) — plus Post-Compromise Security (PCS) on password/key compromise. Forward Secrecy (FS) is explicitly **not** a property this architecture provides in general (see below); a bounded, opt-in form of FS is possible via frequent key rotation.
+### 1.1 Execution environments
 
-## Notation
+The client is a web application, delivered over HTTPS and running in a browser
+on desktop and mobile, with native mobile packaging planned. All cryptographic
+operations execute on the client. The server is a TypeScript service backed by
+Postgres; it is self-hostable, and the hosted instance is not privileged
+relative to a self-hosted one.
 
-Crypto-agility — the ability to substitute libraries/algorithms for each primitive — is a first-class design goal, for portability, for trading off performance against the target execution environment, and to allow tightening or relaxing specific properties without a full redesign.
+This environment is the source of the design's most significant residual risk,
+discussed in Section 10: a web application is delivered by the same party that
+operates the server, and code delivery is not something cryptography inside that
+code can protect.
 
-- `PRG(L)`: the platform-provided cryptographically-secure pseudo-random generator, returning `L` bytes.
-- `KDF(pwd, salt)`: key derivation function. **v1 default: scrypt** (per [RFC 7914](https://datatracker.ietf.org/doc/html/rfc7914)); argon2id (memory-hard, per [RFC 9106](https://datatracker.ietf.org/doc/html/rfc9106)) remains available for crypto-agility.
-- `SymEnc(K, m, ad)`: authenticated symmetric encryption. **v1 default: XChaCha20-Poly1305** ([RFC 8439](https://datatracker.ietf.org/doc/html/rfc8439), [draft-irtf-cfrg-xchacha](https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-xchacha-03)); AES-256-GCM-SIV remains available for crypto-agility.
-- Key agreement / signatures: **v1 ships hybrid post-quantum + classical from day one** (locked decision): `ML-KEM1024-P384` ([draft-irtf-cfrg-concrete-hybrid-kems](https://cfrg.github.io/draft-irtf-cfrg-concrete-hybrid-kems/draft-irtf-cfrg-concrete-hybrid-kems.html#name-mlkem1024-p384)) for key encapsulation, and `ML-DSA-87` for signatures (ML-KEM is a KEM only and gives no sender-authentication guarantee on its own, so it is paired with ML-DSA for signing). `KGen(seed)` derives a keypair `PK, SK`. `Encap(PK_b, SK_b, PK_a)` derives a shared secret and ciphertext between Bob and Alice from Bob's keypair and Alice's public key; `Decap(SK_a, cipher_ba)` derives the same shared secret from Alice's private key and that ciphertext.
-- `sHASH` (identity/password hashing): **argon2id**. `cHASH` (general-purpose hashing, e.g. of public keys for the known-users flow): acts like `KDF` above, kept notationally distinct from `sHASH` since they're used for different domains.
-- `x||y` denotes concatenation. `x[i..j]` denotes bytes `i` through `j` inclusive.
+## 2. Threat model
 
-## Key derivation: why keys are derived from the password, not stored wrapped **(adapted)**
+### 2.1 Adversarial capabilities
 
-Two designs exist for a user's long-term keypair:
+We assume an adversary who has **full control of the server**: complete read
+access to the database, the ability to observe all network
+traffic reaching it, and the ability to modify the server's own source code.
+This covers the operator acting in bad faith, an attacker who has compromised
+the operator's infrastructure, and a state actor compelling the operator's
+cooperation. These are not distinguished, because to the client they are
+identical.
 
-1. **Random generation + password-wrapped storage** (CryptPad's approach): the keypair is generated randomly and stored server-side, encrypted under a key derived from the password.
-2. **Password-derived keys** (this architecture): the keypair is derived deterministically from `KDF(password, salt)`. No wrapped blob is stored server-side.
+We further assume the adversary is **covert**: it wants the data, and it wants
+to keep getting the data, so it prefers to remain undetected. In particular it
+does not delete or corrupt data or otherwise degrade the service, because doing
+so would reveal its presence and end its access. This is not an assumption of
+honesty — the adversary actively modifies server code in pursuit of plaintext —
+but of self-interest. It resembles the covert-adversary model of the secure
+computation literature, where a party may deviate arbitrarily from the protocol
+but is deterred by the risk of being caught.
 
-Under password compromise, both designs leak the same thing — the long-term keys — so the indirection through a stored blob buys no security against the primary threat. Its only real difference is that it lets a user "change their password" without rotating the keys, which is not the safety feature it appears to be: if the old password was ever exposed, the keys it derived (or unwraps) must be considered compromised regardless of what the current password is, since an attacker who captured an old database copy can still brute-force the old password offline and recover keys that were never rotated. We therefore reject that pattern as, in effect, a UI element that no longer performs its original function once the server can't hold plaintext keys.
+This distinction matters because it determines which properties are worth
+engineering. Confidentiality must hold against an adversary that has everything
+and does anything. Availability and data integrity cannot be defended
+cryptographically against such an adversary at all — it can always drop a row —
+so they are defended operationally, and by the fact that every one of the users'
+own devices holds a complete copy of their data.
 
-Password-derived keys also: remove a category of stored server-side secret (nothing to target for offline brute-force beyond the auth verifier itself), collapse trust onto the one secret the user already has to protect, and avoid a server round-trip to fetch key material.
+We assume users who wish to share a wallet have access to an existing secure
+channel — a conversation in person, a call, a messaging application they already
+trust — for the initial verification of each other's identity. Without such a
+channel, no scheme can distinguish a genuine peer from the server impersonating
+one.
 
-The accepted tradeoff: if a user forgets their password, their keys are irrecoverably lost, identically to the wrapped-key design (which also has no recovery path). See "Registration & login" for how the wallet's self-service, no-admin context handles this differently from the source design this reasoning was adapted from (which relied on an admin to mediate recovery).
+### 2.2 Desired properties
 
-`getMasterAndAuthKeys`: `KDF(password, salt)` produces a 128-byte output; the first 64 bytes are the master key (seed for the asymmetric keypairs), the last 64 are the authentication key (hashed again server-side and used purely for login, never for decryption).
+The design aims at the following Security Properties (SPs). The list is numbered
+for reference and does not imply ranking.
 
-## Registration & login
+**SP 1 — End-to-end encryption of all user data.** Everything a user enters —
+amounts, dates, payees, descriptions, names of accounts and categories — is
+encrypted on the client before it leaves the device, and is readable only by
+users the owner has authorised.
 
-- **No password reset.** Consistent with the key-derivation argument above: if the password is lost, the derived keys are lost with it, and there is no admin in this peer-to-peer architecture to mediate recovery. This is documented as an explicit, permanent user-facing limitation, not a gap to close later.
-- **Password rotation while logged in is supported.** Since the user still knows their current password, rotation derives a fresh keypair from the new password and re-encrypts everything under it (see "Key rotation" below) — this is a genuine security operation, not the "security theater" rejected above, because it actually replaces the key material.
-- Registration: user picks a username (a random one is provided by default for privacy) and password; a random 32-byte salt is generated; `KDF` derives the master/auth key split; the asymmetric keypair is derived deterministically from the master key; the salt, username (see "Username privacy"), and public key are sent to the server; the auth key is hashed again server-side (argon2) before storage, so the server never stores anything that alone lets it derive the master key.
-- Login: client requests the salt for a username (server returns a random-looking salt for unknown usernames too, to avoid username enumeration by response shape); client re-derives master/auth keys locally; the hashed auth key is sent for verification.
+**SP 2 — Account anonymity.** The service holds no data linking an account to a
+real person: no email address, no phone number, no name, no IP address logs. A
+username is a random, system-assigned identifier with no meaning outside the
+system.
 
-## Key rotation & Post-Compromise Security **(adapted)**
+**SP 3 — Verified identities.** Two users can verify each other over an external
+secure channel, and that verification persists in the system, so it need not be
+repeated for every subsequent interaction.
 
-Two related questions, both resolved the same way: **rotate fully, don't chain.**
+**SP 4 — Shared access.** Every user authorised on a wallet can decrypt its
+existing data and encrypt new data that all other authorised users can read.
 
-**Why not master-key chaining** (Filen's approach: keep the old master key recoverable, wrapped under the new one, so old data stays readable without bulk re-encryption): it protects _new_ data after a password change but leaves the entire pre-change history permanently decryptable by anyone who has the old password — including from a database dump obtained long after the change. In a system where data can be shared, one user's old leaked password leaves shared data exposed indefinitely, even though the UI implies the breach was remediated. We reject this: password rotation re-encrypts everything under the new key, so a database dump obtained after rotation is useless to someone who only has the old password.
+**SP 5 — Revocable access.** After a user's access is revoked, they cannot read
+anything written to that wallet subsequently, and cannot recover the current
+contents from a database copy obtained afterwards.
 
-**Domain-level rotation on revoke** is specified in `access-control.md` and is the wallet-specific instance of the same principle: revoking a share must rotate the domain key and re-encrypt, not just delete an access row, for the same reason (a copy of old ciphertext plus a remembered key is still a working decryption).
+**SP 6 — Tamper-evident key material.** A server that substitutes a public key,
+alters a verification record, or modifies an access grant cannot do so silently:
+the substitution is detectable by the client.
 
-Because there is no admin in this architecture, key rotation triggered by _suspected_ (not just actual) password compromise is the user's own responsibility, initiated the same way as a normal password rotation. This is a genuine usability gap relative to an org-mediated design (a user who doesn't realize their password leaked won't rotate), accepted as a tradeoff of the peer-to-peer, no-admin model. It's worth revisiting if the wallet ever needs a shared/organizational tier.
+**SP 7 — Post-quantum confidentiality.** Data captured today remains
+confidential against an adversary who later gains a cryptographically relevant
+quantum computer — the "harvest now, decrypt later" threat. Key agreement and
+signatures are hybrid, so a break in either the post-quantum or the classical
+component alone is not sufficient.
 
-## Forward secrecy: not generally achievable **(adapted)**
+**SP 8 — Post-compromise security.** After a password compromise has been
+remediated by rotating the affected keys, data written subsequently is
+confidential again, including against an adversary holding a database copy taken
+after the rotation.
 
-By design, this architecture lacks Forward Secrecy (FS): full history sync is a core requirement (a client needs to reconstruct all past transactions offline), so there is no ratcheting of per-message/per-row keys the way Signal does. A database dump plus a subsequently-compromised password can decrypt historical data.
+### 2.3 Properties explicitly not provided
 
-A **bounded, opt-in FS** is possible by rotating keys frequently: each rotation makes the previously-encrypted data unreadable under the new key (the old ciphertext still exists until superseded, but a _freshly obtained_ dump after rotation won't decrypt with a subsequently-compromised old password). This turns compromise into a race — an attacker needs a database copy that is fresh relative to when they obtain the password — but is not a substitute for real FS and is not planned as a default v1 behavior; it remains an option to revisit if threat modeling for a specific deployment (e.g. a higher-risk shared/organizational use case) calls for it.
+Being clear about what is out of reach is as important as claiming what is in
+it.
 
-## Wallet sharing & identity validation
+**Forward secrecy is not achieved and is not achievable here.** A client must be
+able to reconstruct a wallet's entire history offline, so there is no ratcheting
+of per-record keys as in a messaging protocol: the keys that decrypt old data
+must remain derivable. An adversary holding a database copy who later obtains
+the corresponding password can decrypt the data in that copy. Frequent key
+rotation bounds this — see `decisions.md` — but does not eliminate it.
 
-The full protocol — how a wallet owner grants another registered user access without the server ever learning who is connected to whom beyond public keys — is specified in `access-control.md` ("Sharing flow" and the sections around it). In brief: the two users establish a verified identity link directly with each other (never via the server), which is then reusable to wrap any wallet's symmetric key for the other person using standard key-agreement (`Encap`/`Decap`, see Notation). This is also the mechanism that resolves the original open question of validating a public key's fingerprint through a secure channel — validation happens once, at identity-link time, not per share.
+**Write integrity is not guaranteed against a compromised server.** An adversary
+controlling the server can drop, reorder, roll back, or refuse writes. It cannot
+forge readable content, because it cannot encrypt under a key it does not have,
+and it cannot alter the routing metadata of an existing row undetectably
+(Section 6.3) — but it can withhold. The read/write distinction described in
+Section 8.2 is enforced by the server and is therefore not a cryptographic
+guarantee.
 
-## Data encryption
+**Availability and durability are not cryptographic properties.** They rest on
+every client holding a full local copy, and on an operational recovery strategy
+that is still being decided (`decisions.md`).
 
-All recods in a wallet are encrypted with a single random key (with the crypto primitives chosen, it is safe to encrypt many rows using the same key. This heavily reduces the the encryption roundtrips and the complexity of the app. The use of random nonces avoids deterministic-encryption leakage across rows).
+**Metadata is not hidden.** Identifiers, the relationships between rows, and the
+timing of every change are stored in plaintext, so the server sees the complete
+shape of a user's data: how many wallets they have, how many accounts and
+records each holds, which records belong to which account and category, and when
+any of it last changed. It sees none of the content. Section 6.2 states exactly
+what is exposed and why this trade was made.
 
-Column names and the routing metadata needed by the sync engine (`id`, `op_time`, `deleted`, the domain/wallet identifier) are **not** encrypted — the server needs them to route and order sync operations and enforce access at the collection level (see `architecture.md`). Everything else in a row's payload is encrypted.
+## 3. Client–server communication
 
-## Known threats & mitigations
+All traffic uses TLS. TLS authenticates the server to the client and protects
+against network adversaries, but it is not part of the security argument against
+the server itself: every property in Section 2.2 holds even if TLS is terminated
+by the adversary, because the payloads it carries are already encrypted.
 
-- **Nickname spoofing in the sharing flow**: see `access-control.md` — mitigated by binding the nickname into the hash/signature domain rather than hashing/signing the raw key alone.
-- **Malicious/modified frontend**: since the server is assumed potentially compromised, a targeted attacker who can serve a modified frontend to one user can capture their password directly, bypassing the encryption layer entirely. No fully satisfying mitigation exists client-side (a self-signature-checking frontend can have the check itself removed); the only meaningful mitigations are operational — a reproducible, auditable build; monitoring for unexpected frontend changes; and accepting this as a residual risk of any web-delivered E2EE app that isn't shipped as a signed native binary.
-- **Chosen-plaintext attacks against a known public key**: mitigated by the random per-operation nonces described under "Data encryption" — the wallet key itself is never directly exposed to attacker-chosen plaintext in a way that would let a CPA distinguish it, since every encryption under it is freshly nonce-randomized.
-- **Credential compromise catalog** (adapted from the source whitepaper's incident-response section; kept here as user-facing guidance since there is no admin to run an incident response process): unattended unlocked devices, unencrypted credential storage, weak/reused passwords, coercion, and phishing are all password-access vectors with no cryptographic mitigation — only operational ones (device locking, reputable password managers, full-disk encryption, unique strong passwords, user education). Coercion and phishing remain the most likely vectors even under best practices; there is no technical fix for either.
+Synchronisation uses a single bidirectional WebSocket per table, opened after
+authentication. On connect the client names the table and the domain (a wallet)
+it wants; the server verifies the user's access to that domain before any row is
+read or written, and streams changes in both directions for as long as the
+connection is held. The protocol is described in `architecture.md`; from the
+perspective of this paper it is a transport that moves opaque rows.
 
-## Username privacy
+## 4. Notation
 
-The username is not required to be an email or otherwise identifying; it is used only to look up a salt at login. Personal data beyond the username is stored encrypted under the row/domain scheme above, not the username itself. (Open question, not yet decided: whether to hash the username server-side, as the adapted source design does, to avoid it ever appearing in plaintext in the database — currently not required to look up salts, but changes the enumeration-resistance properties of "unknown username" responses.). Probably we give the user a random username, and we store it in plaintext. Possibly with the option for a custom username.
+Crypto-agility — the ability to substitute a different algorithm for each
+primitive — is a design goal. It serves portability across execution
+environments, allows trading performance against security for a given
+deployment, and allows a primitive to be replaced if it is broken without
+redesigning the system. Every stored ciphertext and key record therefore carries
+a method identifier naming the primitives used to produce it, so a database may
+contain records made under several suites simultaneously and a rotation to a new
+suite can be gradual.
 
-## Deterministic encryption
+The following are the v1 defaults.
 
-Not a concern despite one symmetric key being shared across every record in a wallet (see "Data encryption"): each encryption operation uses a fresh random nonce, so two records with identical plaintext still produce different ciphertext. XChaCha20-Poly1305's extended 192-bit nonce is large enough that random-nonce collision risk stays negligible even across a wallet's realistic transaction volume, all encrypted under the same key — unlike constructions with a 96-bit nonce (plain ChaCha20-Poly1305, AES-GCM), where collision risk from random nonce generation alone becomes meaningful well before 2^32 messages under one key. This is also the real justification behind "one key per wallet" in "Data encryption": nonce-space exhaustion, not key reuse itself, is the constraint that actually matters here, and XChaCha20's nonce space comfortably clears it.
+- `PRG(L)` — the platform's cryptographically secure pseudo-random generator,
+  returning `L` bytes.
+- `KDF(x, salt, L)` — key derivation, returning `L` bytes. **scrypt**
+  ([RFC 7914](https://datatracker.ietf.org/doc/html/rfc7914)) with `N = 2^16`,
+  `r = 8`, `p = 1`.
+- `sHASH(x)` — server-side password hashing. **Argon2id**
+  ([RFC 9106](https://datatracker.ietf.org/doc/html/rfc9106)), applied by the
+  server to the value it receives at login, with its own salt.
+- `SymEnc(K, m, ad)` / `SymDec(K, c, ad)` — authenticated symmetric encryption
+  with associated data. **XChaCha20-Poly1305**
+  ([RFC 8439](https://datatracker.ietf.org/doc/html/rfc8439),
+  [draft-irtf-cfrg-xchacha](https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-xchacha-03)),
+  with a fresh 192-bit nonce drawn from `PRG` for every operation and prepended
+  to the ciphertext.
+- `KGenE(seed) → (PK_E, SK_E)` — key encapsulation keypair.
+  **ML-KEM-1024 / P-384**, in the QSF hybrid construction of
+  [draft-irtf-cfrg-concrete-hybrid-kems](https://cfrg.github.io/draft-irtf-cfrg-concrete-hybrid-kems/draft-irtf-cfrg-concrete-hybrid-kems.html#name-mlkem1024-p384).
+- `KGenS(seed) → (PK_S, SK_S)` — signing keypair. **Hybrid ML-DSA-87**, combining
+  the post-quantum signature with a classical elliptic-curve signature so that
+  forgery requires breaking both.
+- `Encap(PK_E) → (secret, cipher)` — encapsulation of a fresh shared secret to
+  the holder of `PK_E`, producing the secret and the ciphertext that transmits
+  it.
+- `Decap(SK_E, cipher) → secret` — recovery of that shared secret.
+- `Sign(m, SK_S) → sig` and `Verify(sig, m, PK_S) → bool`.
+- `x || y` denotes concatenation; `x[i..j]` denotes bytes `i` through `j`
+  inclusive.
 
-## Right to be forgotten & backups
+A KEM provides no assurance of who produced a ciphertext, so encapsulation is
+always paired with a signature where the identity of the sender matters. This is
+why every user holds two keypairs rather than one.
 
-Deleting a user's data removes it from the live database; it may still exist in backups for the backup retention window. The wallet does not currently have (and, absent an admin/org structure, has less need for) the "export a backup blob under a known throwaway credential" procedure used in the adapted source design — regular encrypted server-side backups for disaster recovery are sufficient here, since restoring them doesn't require reconstructing any specific user's session, only the ciphertext and metadata as they were. This should be revisited once a concrete backup/retention policy is decided (tracked as part of the "Web app Dev & Prod envs" and "Documentation" Trello cards).
+## 5. Accounts
 
-## Open items
+### 5.1 Key derivation
 
-- Nickname-spoofing mitigation (above) needs to land before the sharing flow ships — not a later hardening pass.
-- Username hashing: decide and document (see "Username privacy").
-- 2FA: the honest-but-curious/full-compromise threat model this whitepaper assumes means 2FA adds little against an attacker who already has the password and server access (they don't need to log in to have the ciphertext); it may still be worth adding as a UX-layer safeguard against simple credential-stuffing/phishing on the auth endpoint specifically — not yet decided for v1.
-- Payment validation section: intentionally left for the "Payment system [18h]" Trello card, since it depends on which payment processor is chosen.
+A user's entire cryptographic identity is derived from their password and a
+per-account random salt. Nothing that could reconstruct it is stored on the
+server.
+
+```
+K   = KDF(password, salt, 128)
+MK  = K[0..63]        // master key
+AK  = K[64..127]      // authentication key
+
+(PK_E, SK_E) = KGenE( KDF(MK || "encryption-pair", salt, 32) )
+(PK_S, SK_S) = KGenS( KDF(MK || "signing-pair",    salt, 32) )
+```
+
+The master key and the authentication key are disjoint halves of one derivation,
+so learning `AK` — which the server necessarily sees at login — reveals nothing
+about `MK`. The two keypairs are separated by a domain string mixed into their
+seeds, so that neither can be derived from the other.
+
+Deriving the long-term keypairs from the password, rather than generating them
+randomly and storing them wrapped under a password-derived key, means there is
+no key material on the server to attack offline. It also means a password change
+is necessarily a key change. The full argument, and the comparison with
+CryptPad's and Filen's approaches, is in `decisions.md`.
+
+### 5.2 Registration
+
+The client generates `salt = PRG(32)`, derives the values above, and sends to
+the server:
+
+- the username, a random human-readable identifier the client generates (the
+  user may not choose it — see Section 5.6);
+- `salt`;
+- `AK`;
+- `PK_E` and `PK_S`;
+- `Sign(PK_E, SK_S)`, the user's own signature over their encryption public key.
+
+The server stores the username, the salt, the two public keys and the signature
+as given, and stores `sHASH(AK)` rather than `AK` itself, so that a database
+dump does not yield a value that can be replayed to log in.
+
+The self-signature is what makes `PK_E` trustworthy to anyone who has verified
+`PK_S`. It reduces the problem of trusting a user's keys to the problem of
+trusting a single signing key, which is what Section 7 verifies out of band.
+
+### 5.3 Login
+
+The client sends the username; the server returns the corresponding salt. For an
+unknown username it returns a deterministic pseudo-random salt derived from the
+username and a server-side secret, so that repeated queries are consistent and
+the response shape does not distinguish existing accounts from absent ones.
+
+The client derives `MK` and `AK` as above and sends `AK`. The server compares
+`sHASH(AK)` against the stored value and, on success, issues a session token.
+`MK` never leaves the device.
+
+### 5.4 Password rotation
+
+A logged-in user can change their password. Because the keypairs are derived
+from it, this necessarily replaces them, and everything wrapped under the old
+key material must be rewrapped:
+
+1. Derive the new `salt'`, `MK'`, `AK'`, `(PK_E', SK_E')`, `(PK_S', SK_S')`.
+2. Rewrap the domain key of every wallet the user can access — those they own **and those shared with them by someone else** — unwrapping under the old material and rewrapping under the new (Section 6.1). A wrapped domain key is wrapped for a specific recipient keypair, so a user's own access to a shared wallet is theirs to re-establish; the sharer is not involved and need not be online.
+3. Re-encrypt the known-users list under the new material (Section 7.3).
+4. Publish `PK_E'`, `PK_S'` and `Sign(PK_E', SK_S')`, and upload `salt'` and `AK'`.
+5. Re-sign every access grant the user has issued (Section 8.1), since those signatures were made under the old signing key.
+
+Step 5 is what makes rotation visible to a user's peers: their next
+re-verification (Section 7.4) will find that the signing key has changed and
+will ask them to verify the new fingerprint out of band. This is intentional. A
+signing key change is indistinguishable, to a peer, from the server substituting
+a key, and must therefore be treated as requiring re-verification.
+
+Rotating the password does not by itself rotate the wallets' domain keys. Where
+a password is believed to have been compromised, the domain keys must also be
+rotated, by the procedure in Section 8.3.
+
+### 5.5 No password recovery
+
+If a user forgets their password and is not logged in anywhere, their data is
+permanently unrecoverable. There is no reset, no recovery code, no administrator
+who can intervene.
+
+This follows directly from the design rather than being a gap in it. The keys
+are a deterministic function of the password; the server holds nothing that
+could reconstruct them; and there is no privileged role in the system that could
+be given the power to help, because such a role would by construction be able to
+read user data and would become the adversary's target. The alternative designs
+that appear to avoid this — storing the keypair wrapped under the password —
+have exactly the same outcome when the password is lost, while adding an offline
+attack target. See `decisions.md`.
+
+The practical consequence is that the password must be stored the way any
+irreplaceable secret or recovery phrase is stored: in a password manager, alongside the username.
+
+### 5.6 No second factor, and why the username is random
+
+Second-factor authentication protects the login endpoint. Under this threat
+model, the adversary does not need the login endpoint: it controls the server
+and therefore already holds every byte the endpoint would return. An attacker
+who has the password can decrypt a database copy without ever authenticating.
+Adding a second factor would therefore not protect any data, while requiring
+either a phone number or a device binding — both of which are exactly the
+identifying data SP 2 exists to avoid holding.
+
+For the same reason the username is not a security parameter and is not chosen
+by the user. It is a random, human-readable identifier: unique, meaningless, and
+expected to be stored with the password. A self-chosen username is precisely the
+link to a real person that SP 2 rules out, and a guessable one adds nothing when
+the password is already required to be strong. Because usernames are random,
+storing them in plaintext costs nothing: they identify no one.
+
+## 6. Data encryption
+
+### 6.1 The wallet as encryption domain
+
+A **wallet** is the unit of sharing and the unit of encryption. Every wallet `W`
+has a single symmetric domain key `DOM_KEY_W = PRG(32)`, generated on the
+creating client, and every record in that wallet — accounts, transaction
+records, categories, labels, debts, planned payments — is encrypted under it.
+
+One key per wallet rather than one per record is a deliberate simplification.
+With XChaCha20-Poly1305's 192-bit nonce drawn at random for every operation, the
+probability of a nonce collision remains negligible far beyond any realistic
+number of records under a single key, so per-record keys would buy no
+confidentiality while multiplying key-wrapping work and storage by the number of
+rows. It also makes sharing tractable: granting access to a wallet is a single
+key-wrapping operation regardless of how much data it contains.
+
+The domain key is never stored unwrapped. For each user `U` authorised on `W`,
+the system stores a wrapped copy produced by encapsulating to that user's
+encryption public key:
+
+```
+(secret, cipher) = Encap(PK_E_U)
+K_wrap           = KDF(secret, salt_W, 32)
+ENC_DOM_KEY      = SymEnc(K_wrap, DOM_KEY_W, ad)
+```
+
+The owner's own copy is produced by the same routine against their own public
+key, so there is exactly one code path for wrapping and one for unwrapping,
+whether the recipient is oneself or a peer.
+
+### 6.2 Plaintext metadata
+
+Identifiers and synchronisation metadata are stored in plaintext, because the
+server must be able to act on them:
+
+| Column | Why the server needs it |
+| --- | --- |
+| `id` | Row identity, for upsert and deduplication |
+| foreign keys | Referential integrity and cascading deletion, enforced server-side as in an ordinary schema |
+| `op_time` | Last-write-wins ordering |
+| `deleted` | Soft deletion, so a deletion propagates as an ordinary update |
+
+Every identifier is a random UUIDv4 and means nothing outside the database.
+UUIDv4 rather than UUIDv7 specifically because a v7 identifier embeds its
+creation time, which would leak activity timing that the encryption is otherwise
+hiding.
+
+Everything else is encrypted: every value the user typed, every amount, every
+date, every name, colour and description. What the server holds is therefore the
+*shape* of a wallet without any of its content — that some number of records
+exist, that they hang off some number of accounts under some number of
+categories, and when each last changed.
+
+Leaving foreign keys readable is a deliberate trade. It concedes the relational
+graph, which is real metadata: an observer can count a user's accounts, see how
+many records each holds, and watch that distribution change over time. In
+exchange the server remains an ordinary relational database that enforces its
+own integrity — foreign key constraints and cascading deletes work as written,
+rather than becoming the client's problem to maintain across devices that may be
+offline and disagreeing. Given that the server already learns row counts and
+change timing from the routing metadata it cannot do without, hiding the edges
+between rows would buy a modest amount of privacy for a substantial loss of
+integrity.
+
+### 6.3 Row encryption
+
+All encrypted columns of a row are serialised together and encrypted as a single
+payload rather than field by field. A single payload avoids repeating a 24-byte
+nonce and 16-byte tag for every column, and does not leak the individual field
+lengths or which optional fields are absent.
+
+Every plaintext column of the row is bound to the payload as associated data:
+
+```
+ad      = id || foreign keys || op_time || deleted
+payload = SymEnc(DOM_KEY_W, serialise(encrypted columns), ad)
+```
+
+Because the AEAD tag covers `ad`, a server that alters any plaintext column of
+an existing row — re-parenting a record onto a different account, moving a
+payload to another wallet, backdating or postdating `op_time` to manipulate
+conflict resolution, or flipping the deletion flag — produces a row that fails
+to decrypt. It cannot make such a change silently.
+
+This is what limits the cost of leaving the relational graph readable. The
+server can *observe* the edges between rows, but it cannot *rewrite* them
+undetectably. It is also what gives SP 6 its force over synchronisation
+metadata as well as over key material: the alteration is detected, though it
+cannot be prevented.
+
+## 7. Identity
+
+The server asserts that a given username has given public keys. Under this
+threat model that assertion is worthless on its own: a server that wants to read
+a shared wallet need only answer a sharing request with its own public key.
+Every trust relationship therefore begins with a verification the server cannot
+influence.
+
+### 7.1 Published keys
+
+Each registered user has, stored server-side and readable by anyone: their
+signing public key `PK_S`, their encryption public key `PK_E`, and
+`Sign(PK_E, SK_S)`. The signing key is the root of trust. Once a peer has been
+convinced of `PK_S` by the out-of-band verification below, the signature proves
+`PK_E` belongs to the same person, and no further out-of-band step is needed to
+encrypt to them.
+
+### 7.2 Greeting links and fingerprint verification
+
+Alice, who wants Bob to share a wallet with her, generates a **greeting link** from her client. It carries, in the URL fragment so that it is never transmitted to a server:
+
+- her account id, which is what Bob's client uses to look her published keys up;
+- a nickname `x` of her choosing, which Bob's client will suggest as the local label for her;
+- `salt_g = PRG(32)`;
+- the fingerprint `h = KDF(account_id_alice || PK_S_alice || x, salt_g, 30)`.
+
+She conveys the link — as a link, or as the QR code her client renders from it — to Bob over a channel they both trust: in person, a call, or a messaging application they already rely on.
+
+**Conveying the link over that channel is the out-of-band verification.** There is no subsequent step in which the two of them read values to each other and compare. The trusted channel carries the fingerprint itself, so a link that arrives intact has already established what a comparison would have established.
+
+Bob's client fetches Alice's published keys by the account id in the link, recomputes `h` over what came back, and compares. A server that returns anything other than what Alice published — a key of its own, or another account's genuine key — produces a mismatch, and the client refuses to proceed. The account id is bound into the fingerprint alongside the key so that a fingerprint is only ever valid for the account it was issued for.
+
+The salt prevents an attacker from pre-computing a public key that will collide for a known nickname and account id.
+
+### 7.3 The known-users list
+
+Once verified, a peer is recorded so that the verification need not be repeated. Each entry holds the peer's account id, the fingerprint of their signing key, the nickname, and the date of verification.
+
+The list synchronises through the server like any other data, so a user's verified relationships survive onto a new device — necessary in a local-first application where a device may be replaced. It is encrypted under a key derived from the owner's master key, so only they can read it, with the entry's row identity and the owner's account id bound in as associated data.
+
+Since the entry is sealed with an AEAD under a key nobody else holds, the tag already provides exactly the tamper-evidence a self-signature would: any modification by the server prevents decryption. A separate signature over the same content would be redundant, and is not used.
+
+What the AEAD does not prevent is the server withholding an entry, or serving an older but genuinely authored version of one. That is the attack Section 7.4 addresses, and it is the reason the verification date is part of the entry rather than incidental to it.
+
+### 7.4 Systematic re-verification
+
+Before any operation that depends on a peer's identity — sharing a wallet with them, or rewrapping a domain key for them during rotation — the client re-fetches their published keys, re-checks them against the stored fingerprint, and re-verifies `Sign(PK_E, SK_S)`.
+
+A mismatch means either that the peer rotated their password, or that the server is substituting keys. These are indistinguishable from the outside, so the client treats them identically: it warns, and requires the user to verify the new fingerprint out of band before continuing. This is what satisfies the requirement that a change in a verified user's key material forces renewed verification.
+
+**Stale keys are the harder case.** Verifying a key is, by design, a decision to trust it indefinitely. There is no expiry and no revocation list, because either would require an authority this architecture deliberately does not have. A key therefore remains trusted long after the peer has stopped using it.
+
+This matters precisely when a peer's password is compromised and they rotate in response. Their old keys are exactly the ones the attacker holds, so the attacker's interest is in keeping those keys in circulation: when Bob comes to verify Alice's new fingerprint, the server offers him the old entry he already verified. Nothing cryptographic separates the two. Both are keys Alice genuinely published and signed, and the nickname is almost certainly unchanged, so the familiar name is no signal at all.
+
+The defence is presentational rather than cryptographic. Each known-user entry records the date its fingerprint was verified, and the client surfaces that date wherever the entry is used rather than burying it. Where one nickname resolves to more than one fingerprint, the client shows them together and marks the older ones, so that a user about to grant access against a key they verified two years ago is shown that fact instead of a name they recognise.
+
+## 8. Sharing and access control
+
+### 8.1 Granting access
+
+Bob grants Alice access to wallet `W`, having verified her as in Section 7:
+
+1. Bob's client re-verifies Alice's keys (Section 7.4).
+2. It computes `(secret, cipher) = Encap(PK_E_alice)` and wraps the domain key as in Section 6.1, yielding `ENC_DOM_KEY`.
+3. It uploads an access grant: `(wallet_id, account_id, cipher, ENC_DOM_KEY, access_level, granted_at, method, sig)`, where `method` names the primitive suite used, and
+
+   ```
+   sig = Sign(wallet_id || account_id || PK_S_alice || access_level || granted_at, SK_S_bob)
+   ```
+
+4. Alice's client is notified of the new grant on its next connection, or immediately if it is already connected. It verifies `sig` against Bob's signing key — re-fetched and re-checked as in Section 7.4 — recovers the shared secret with `Decap(SK_E_alice, cipher)`, unwraps `DOM_KEY_W`, and can read the wallet.
+
+The signature binds the grant to Alice's *signing key*, not merely to her account id. A server that swapped which account an id refers to, or that altered the access level, would invalidate the signature.
+
+Once Bob and Alice have verified each other, sharing any further wallet repeats only steps 1–4 and never the out-of-band exchange.
+
+### 8.2 Read and write access
+
+`access_level` is stored in plaintext and is the one access decision the server
+makes: the synchronisation engine rejects writes to a wallet from a user whose
+grant is read-only.
+
+This is server-enforced and not cryptographic. An adversary controlling the
+server can disregard it, and a read-only user who holds the domain key can
+produce a validly encrypted row that other clients will decrypt without
+complaint. We accept this, for a reason specific to this threat model: write
+integrity is already unattainable against an adversary that controls the server
+(Section 2.3), since it can delete, roll back or refuse any row regardless of
+who signed it. A cryptographic write-permission scheme would add a second
+keypair per wallet and a signature on every row to defend a property the system
+does not otherwise have. Confidentiality — the property this design does
+provide — is unaffected either way: a read-only user is a user who has been given
+the ability to read.
+
+The distinction is therefore honest as a feature and not offered as a defence.
+`decisions.md` records what a cryptographic version would require, should the
+guarantee ever be wanted.
+
+### 8.3 Revocation and key rotation
+
+Removing an access grant does not revoke anything. The revoked user may have
+kept the domain key, and — being a local-first client — certainly holds a
+decrypted copy of everything they could previously read. Revocation must
+therefore change the key.
+
+To revoke:
+
+1. The owner sets a rotation flag on the wallet. While it is set, the server refuses writes into that wallet from every client, which prevents a client that has not yet learned of the rotation from writing under the superseded key. Refused rows are not lost: the client keeps them and re-sends them once the rotation has completed and it holds the new key.
+2. The client displays the complete list of users who will hold access after the rotation and requires the owner to confirm it.
+3. It generates `DOM_KEY_W' = PRG(32)`.
+4. It decrypts every row of the wallet under the old key and re-encrypts it under the new one, uploading the results.
+5. It rewraps `DOM_KEY_W'` for every remaining authorised user, re-verifying each one's keys first (Section 7.4), and writes the new grants.
+6. It clears the rotation flag.
+
+Re-encrypting the entire wallet, rather than leaving existing rows under the old key, is what gives SP 5 its second half. The revoked user's copy of the old plaintext is beyond recall, but a database dump obtained after the rotation decrypts to nothing under the old key. Without step 4, such a dump would still yield the wallet's entire history to anyone holding a superseded key.
+
+Re-encryption is also what makes replay of a revoked grant a non-issue, without any version or generation counter to check it against. An adversary who reinstates a deleted grant row hands the revoked user a correctly signed, correctly wrapped copy of a key that no longer decrypts anything stored. The row is not rejected so much as inert. The confirmation in step 2 closes the remaining avenue, in which an attacker induces a further rotation in the hope of being silently carried into it.
+
+On connecting, and whenever grants change while connected, every client re-reads its own grant and unwraps the domain key afresh, so no client continues to encrypt under a key that has been retired.
+
+## 9. Subscription
+
+The service is paid for, and payment is the one point at which a real person would ordinarily become linked to an account. The approach follows Mullvad's: the account is never identified to the payment process, and whatever association exists is transient by construction.
+
+An account carries an expiry date and nothing else relating to payment. Payment is initiated on the client:
+
+1. The client generates a random UUID.
+2. The user pays by whichever method they prefer, carrying that UUID as payment metadata — the reference field of a bank transfer, the note on a PayPal payment, or, for cash sent by post, written or printed on a slip inside the envelope.
+3. The client tells the server that a payment is being made for a given account, with that UUID, on that date. The server stores this claim.
+4. When an incoming payment is matched against a claim, the account's expiry date is extended in proportion to the amount paid and the claim row is **deleted**. Whether matching is done by hand or automatically is an operational question and does not affect this design.
+5. A background job deletes unredeemed claims after 90 days. This is stated plainly on the payment page, since a user who pays late loses the claim rather than the money's association with it.
+
+What remains after redemption is an expiry date on an account, and nothing that points at a person. A database obtained afterwards contains no link at all. A database obtained *during* the window between steps 3 and 4 contains the claim, and so links the account to a payment that the processor can in turn link to a payer.
+
+That window is the only exposure, and posting cash closes it entirely. With a bank or PayPal payment there is a third party who knows both the UUID and the payer, so unlinkability depends on that party's records; with cash there is no such party, no processor record, and no account name anywhere in the chain. Full unlinkability is therefore achievable in principle, without any blockchain, at the cost of trusting the post.
+
+Account validity is server-controlled and can be altered by an adversary controlling the server. This is accepted: it affects whether the service can be used, not whether data can be read, and falls under the availability limitation of Section 2.3.
+
+## 10. Residual risks
+
+**Delivery of a modified client.** This is the most significant unmitigated risk. The client is a web application served by the same infrastructure the threat model assumes to be compromised. An adversary can serve modified JavaScript to a targeted user, capture the password as it is typed, and bypass every property in this document. No client-side mitigation is effective, since code that verifies its own integrity can be replaced along with everything else.
+
+This is a consequence of how web applications are delivered rather than of anything in this design, and it cannot be closed from inside the application. Two things are planned to give users who want it a verifiable path. **Native builds** are intended specifically so that the artefact can be signed and checked by the platform, outside the application and outside our control. For the browser, we intend to adhere to **[WEBCAT](https://webcat.tech/)**, which brings code signing and transparency to web-delivered applications, so that a client can be checked against a published signature rather than trusted because of where it came from.
+
+Neither will be mandatory. A user who simply opens the site gets the same web application with the same exposure, because requiring otherwise would put the product out of reach of most of the people it is for. Verified delivery is available to users whose risk justifies the friction, alongside self-hosting, and this section exists so that the choice is an informed one.
+
+**Compromise of the user's password.** Every property collapses to this one
+secret. The vectors are the familiar ones — an unattended unlocked device,
+credentials stored unencrypted, a weak password manager, phishing, coercion,
+brute force — and only the last is addressed cryptographically, by the memory-
+hardness of the key derivation. The rest are addressed by user practice: full
+disk encryption, device locking, a reputable password manager, a unique
+high-entropy password. Under best practice the realistic residual vectors are
+coercion and phishing, and neither has a technical remedy. Because there is no
+administrator, a user who suspects compromise must themselves rotate their
+password and their wallets' domain keys; a user who does not realise their
+password leaked will not, and this is a genuine weakness of a design with no
+privileged role to notice on their behalf.
+
+**Traffic and timing analysis.** The server observes when each client
+synchronises and how many rows change. Over time this reveals activity patterns
+— when a user is awake, when they travel, roughly how heavily they use the
+application — without revealing content.
+
+**Rollback.** As noted throughout, a server can serve stale but genuinely
+authored data. Clients hold their own copies and will generally supersede such
+data on the next write, but the design offers no cryptographic freshness
+guarantee.
+
+## 11. Conclusion
+
+The design presented here holds a user's financial history in a form the
+operator cannot read, under an adversary assumed to control the operator's
+infrastructure entirely. It reaches that position by deriving all key material
+from a password that never leaves the device, encrypting every meaningful field
+before it is transmitted, rooting inter-user trust in an out-of-band
+verification the server cannot influence, and using hybrid post-quantum
+primitives so that today's ciphertext survives tomorrow's cryptanalysis.
+
+Its cost is a set of limitations we prefer to state plainly rather than paper
+over: a forgotten password is unrecoverable, forward secrecy is out of reach,
+write permissions are a convenience rather than a guarantee, and a web
+application cannot defend against its own compromised delivery. Several of these
+are consequences of the threat model rather than defects within it — a system
+that could recover a forgotten password would be a system that could read the
+data.
+
+## Appendix A — Changelog
+
+**0.1** — Initial draft. Merges the previous `security-whitepaper.md` and
+`access-control.md`, incorporating the reference notes written for a related
+admin-mediated architecture, and records the decisions taken on revocation
+semantics, access levels, known-user storage, and username handling.

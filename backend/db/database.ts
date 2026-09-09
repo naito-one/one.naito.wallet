@@ -18,7 +18,7 @@ const DB = new SQLDatabase("one.naito.wallet", {
  */
 export const db = drizzle(DB.connectionString, { schema });
 
-// Attempt to apply migrations on jelastic cloud deploy
+// apply migrations on jelastic deploy, where Encore does not run them itself
 if (process.env.CLOUD_PROVIDER === "jelastic") {
   log.info("Migrating database on jelastic with");
   try {
@@ -37,10 +37,9 @@ if (process.env.CLOUD_PROVIDER === "jelastic") {
 }
 
 /**
- * Listen for notifications on the database with pg-listen. Channels are
- * listened to lazily via `ensureListening`, so this module never needs to
- * know the full set of sync tables (see `../sync/registry.ts`). Channel
- * names are `{table}_changes`.
+ * Listen for notifications on the database with pg-listen
+ *
+ * Channels are listened to lazily through `ensureListening`, so this module never needs to know the full set of sync tables. Channel names are `{table}_changes`
  */
 export const subscriber = createSubscriber<Record<string, Changes>>({
   connectionString: DB.connectionString,
@@ -52,8 +51,7 @@ connected.catch(log.error);
 const listenedChannels = new Set<string>();
 
 /**
- * Idempotently ensure the subscriber is listening on `channel`. Safe to call
- * repeatedly (e.g. once per incoming sync stream connection).
+ * Idempotently ensure the subscriber is listening on `channel`, safe to call once per incoming sync stream connection
  */
 export async function ensureListening(channel: string) {
   if (listenedChannels.has(channel)) {

@@ -1,0 +1,419 @@
+# Design decisions
+
+A living record of the choices behind the design, the alternatives that were
+weighed and rejected, and the questions still open. `security-whitepaper.md`
+and `architecture.md` describe the system as it stands; this document explains
+why it stands that way, so those two never have to.
+
+Entries move between sections as things get settled. Nothing here is a spec —
+if a statement here contradicts the whitepaper, the whitepaper is the design and
+this entry needs updating.
+
+---
+
+## Decided
+
+### Long-term keys are derived from the password, not stored wrapped
+
+**Decision.** The encryption and signing keypairs are derived deterministically
+from `KDF(password, salt)`. No wrapped key blob exists server-side.
+
+**Rejected: random keypairs stored encrypted under a password-derived key**
+(CryptPad's approach, and Filen's). Under password compromise both designs leak
+exactly the same thing — the long-term keys — so the indirection buys nothing
+against the primary threat, while adding a stored ciphertext that an attacker
+with a database dump can grind offline.
+
+Its one genuine difference is that it permits changing a password without
+rotating keys. That is not the feature it appears to be. If the old password was
+ever exposed, the keys it unwraps must be treated as compromised no matter what
+the current password is, because an attacker holding an old database copy can
+crack the old password later and recover keys that were never rotated. Offering
+a "change password" button that does not change the keys reproduces a control
+from server-authenticated systems, where it does revoke something, in a setting
+where it revokes nothing.
+
+**Cost accepted.** A forgotten password is unrecoverable. This is not a cost
+relative to the alternative, which loses the keys in exactly the same way.
+
+### No password recovery
+
+**Decision.** None. No reset, no recovery codes, no administrator.
+
+The reference architecture this design borrows from had an administrator who
+mediated recovery using pre-established shared secrets. That role does not
+survive translation: it exists in a closed-membership organisation where an
+admin is already trusted and reachable out of band. Naito Wallet is
+self-service and peer-to-peer, and introducing a privileged role capable of
+restoring access would create precisely the high-value target the architecture
+exists to eliminate.
+
+**Considered: recovery codes** — a high-entropy secret generated at registration
+that wraps a copy of the master key. This does work, and it is a real option if
+support load ever demands it, but it converts the security of every account into
+the security of wherever users put that code, which in practice is worse than a
+password manager. Revisit only with evidence that lost passwords are a
+significant real-world problem.
+
+### No second-factor authentication
+
+**Decision.** None.
+
+2FA protects a login endpoint. The adversary in this threat model controls the
+server and does not need to log in — it already holds every byte the endpoint
+would return, and a password alone decrypts a database copy without
+authenticating at all. The protection would be nominal, and the cost is
+concrete: TOTP requires no identifying data, but SMS requires a phone number and
+WebAuthn binds a device, and both cut against holding no data that links an
+account to a person.
+
+Revisit only if the threat model is ever relaxed — for a deployment where the
+server is trusted, 2FA becomes meaningful again.
+
+### The username is random, system-assigned, and stored in plaintext
+
+**Decision.** The client generates a random human-readable username. Users
+cannot choose it. The server stores it as-is.
+
+The username is a unique handle, not a security parameter. Anonymity comes from
+it being meaningless, not from it being hidden. The design already requires a
+strong password kept in a password manager, and the username is expected to live
+beside it.
+
+**Rejected: hashing the username server-side.** This would give CryptPad's
+"plausible deniability for accounts" — the server could not say whether a given
+username is registered. Against random usernames the property is close to
+vacuous, since guessing one is infeasible regardless, and it complicates the
+salt lookup at login for no practical gain.
+
+**Rejected: user-chosen usernames.** A handle someone picks for themselves is
+the identifying link the design is trying not to hold. Offering it with a
+warning would mean most users defeat the property by accident.
+
+### One symmetric key per wallet, not per record
+
+**Decision.** A single `DOM_KEY` encrypts every record in a wallet.
+
+**Rejected: a per-record key wrapped under the domain key** (which is what the
+encryption proof of concept implemented). It was motivated by a limit on the
+number of messages safely encryptable under one key — a real concern with
+96-bit nonces, where random-nonce collision becomes non-negligible well before
+2^32 messages. XChaCha20-Poly1305's 192-bit nonce removes that constraint
+entirely at any volume a personal finance wallet will ever reach, so the
+per-record key was defending against a problem the chosen primitive does not
+have, at the cost of an extra wrapped key on every row.
+
+### Revocation re-encrypts the whole wallet
+
+**Decision.** Revoking a user rotates the wallet's domain key _and_ re-encrypts
+every existing row under the new key, under a rotation lock.
+
+**Rejected: rotate forward only, leave existing ciphertext under the old key.**
+This is cheaper and satisfies the literal requirement that future writes be
+unreadable. The argument for it is strong at first glance: a revoked user is a
+local-first client who already holds a fully decrypted copy of everything they
+could read, so re-encrypting the server's ciphertext un-shares nothing they do
+not already have.
+
+It was rejected because the revoked user is not the only party who benefits from
+the old key. Leaving the history under a superseded key means any database dump
+obtained _later_ — by anyone who ever held that key, or by an adversary who
+obtains it — still yields the wallet's entire history. Re-encryption removes the
+old ciphertext from the server, so a dump taken after rotation is worth nothing
+to a holder of the old key. That is the same argument that rules out master key
+chaining below, applied to the domain key.
+
+**Rejected: rotate now, re-encrypt lazily in the background.** Reaches the same
+end state eventually, but leaves a long-lived state in which rows are encrypted
+under two different keys at once, which every client must handle, and which the
+rotation lock cannot sensibly cover.
+
+**Cost accepted.** Revocation is O(wallet size) work on the owner's device, held
+under a lock that blocks other clients' writes. See the open question on large
+wallets below.
+
+**Side benefit.** Full re-encryption neutralises the grant-replay problem that
+the original notes could not resolve. Reinstating a revoked access row hands the
+revoked user a wrapped copy of a key that no longer decrypts anything stored.
+This is what makes a generation counter unnecessary — see below.
+
+### Read/write access levels are enforced by the server, not cryptographically
+
+**Decision.** The access grant carries a plaintext `access_level`; the
+synchronisation engine discards writes from read-only users.
+
+**Rejected: cryptographic enforcement** (CryptPad's model — writers hold an
+additional signing key, the server verifies a signature before accepting a row,
+so even a malicious client cannot write). It is the only version that survives a
+compromised server, and it costs a second keypair per wallet, a signature on
+every row, and verification in the sync path.
+
+It was rejected because it defends a property the system does not otherwise
+have. An adversary controlling the server can already delete, roll back, or
+refuse any row it likes; write integrity is not among the guarantees, and buying
+it for one narrow case while it fails generally is not worth the complexity.
+Confidentiality is unaffected either way — a read-only user is by definition
+someone who has been handed the ability to read.
+
+Documented in the whitepaper as a product feature with an explicit note that it
+is not a security boundary. Revisit if write integrity ever becomes a goal in
+its own right, in which case it should be solved generally rather than for
+access levels alone.
+
+### The known-users list syncs through the server, encrypted
+
+**Decision.** Verified peers are stored as ordinary synchronised rows,
+encrypted under a key derived from the owner's master key, with the row id and
+owner id bound in as associated data.
+
+**Rejected: local-only storage.** Nothing to tamper with server-side, but every
+verified relationship would be lost with the device and would have to be
+re-established out of band on each new one. Multi-device is a core property of a
+local-first application; this is not an acceptable trade.
+
+**Refinement to the original plan.** The intent was to _sign_ each entry with the
+owner's signing key so they could verify integrity when fetching it back. On
+inspection this is redundant: an AEAD tag under a key nobody else holds already
+provides exactly that tamper-evidence — a modified entry simply fails to
+decrypt. The signature is therefore not used, and the binding it was meant to
+provide (which entry belongs to whom) is achieved with associated data instead.
+Neither approach prevents rollback to an older genuinely-authored version, which
+remains a general limitation.
+
+### Encrypted columns are sealed as one payload, not field by field
+
+**Decision.** All encrypted columns of a row are serialised together and sealed
+as a single ciphertext.
+
+**Rejected: one ciphertext per column** (what the proof of concept did).
+XChaCha20-Poly1305 adds 24 bytes of nonce and 16 of tag per operation; on a
+transaction record with roughly ten encrypted fields that is 400 bytes of
+overhead versus 40. Per-column encryption also leaks each field's length and
+reveals which optional fields are null, and buys nothing in exchange, since the
+server cannot act on individual columns it cannot read.
+
+The consequence is that a server-side table keeps its identifier columns and its
+synchronisation metadata, and collapses every user-supplied value into one
+`payload` column.
+
+### Foreign keys stay in plaintext
+
+**Decision.** Identifiers — primary keys and foreign keys alike — are plaintext.
+Only user-supplied values are sealed.
+
+The alternative was to encrypt foreign keys along with everything else, hiding
+the relational graph so the server would know only that a wallet contains some
+number of rows per table. That is genuinely more private, and it was the reading
+the first draft of the whitepaper was written against.
+
+It was rejected because the privacy gained is small and the integrity lost is
+not. The server already learns row counts per table and the timing of every
+change from the routing metadata it cannot function without, so concealing the
+edges between rows hides less than it first appears. Meanwhile encrypting
+foreign keys would strip the server of foreign key constraints and cascading
+deletes, making referential integrity something every client has to maintain by
+itself — across devices that may be offline, disagreeing, and applying
+last-write-wins to rows whose parents another device has deleted.
+
+The exposure is bounded by binding every plaintext column into the payload's
+associated data: the server can observe the graph but cannot rewrite it without
+the row failing to decrypt.
+
+**Accepted cost.** An observer with database access can count a user's accounts
+and records, see the distribution of records across accounts and categories, and
+watch it change over time. No content, no amounts, no dates.
+
+### Read-aloud fingerprints are not used
+
+**Decision.** Identity verification is the greeting link itself, conveyed over a channel the two people already trust. There is no separate step in which they compare a rendered fingerprint.
+
+The encryption proof of concept implemented two renderings for that purpose: decimal groups computed as in Signal's safety numbers (`displayableFingerprint.ts`) and an emoji sequence over the same bytes (`emojiFingerprint.ts`). Both work, and the code is still in `synced-pg`.
+
+They were dropped because they solve a problem the greeting link does not have. Signal needs read-aloud fingerprints because its users are already in a conversation and want to check that the channel they are in has not been tampered with. Here the trusted channel is what carries the fingerprint in the first place, so a link that arrives intact has already established what a comparison would establish. Adding a comparison afterwards asks users to do manual work for no additional assurance.
+
+Worth reconsidering if a flow appears where two people must verify each other without being able to send anything — reading values over a phone call, say, where a link cannot be pasted.
+
+### No key generation counter on wallets
+
+**Decision.** A wallet carries no version or generation number alongside its domain key.
+
+A counter was in an earlier draft, bound into each signed access grant so that a grant reinstated by an attacker after a revocation could be recognised as stale. It was dropped because it checks for something that has already been made impossible.
+
+Since revocation re-encrypts the whole wallet under the new key, a replayed grant hands the revoked user a correctly signed, correctly wrapped copy of a key that no longer opens anything stored. There is nothing left to detect — the row is inert on its own terms. A counter would only let a client reach that conclusion marginally earlier, at the cost of another field to maintain, sign, and keep consistent across every grant on every rotation.
+
+This is a consequence of the full-re-encryption decision above. Had revocation been forward-only, old ciphertext would still decrypt under the old key, a replayed grant would restore real access, and something like the counter would have been necessary.
+
+### Plaintext metadata is bound into the AEAD as associated data
+
+**Decision.** Every plaintext column — `id`, the foreign keys, `op_time` and
+`deleted` — is passed as associated data when sealing the payload.
+
+Costs nothing, and it is what makes leaving foreign keys readable defensible.
+The server can observe the relational graph but cannot alter it silently:
+re-parenting a record onto another account, moving a row to another wallet,
+backdating `op_time` to manipulate last-write-wins, or flipping the deletion
+flag all produce a row that fails to decrypt. Detection, not prevention — but
+the alternative is that these manipulations are invisible.
+
+### Row identifiers are UUIDv4, not UUIDv7
+
+**Decision.** `uuidv4()`.
+
+UUIDv7 embeds a creation timestamp, which would leak activity timing in
+plaintext that the encryption is otherwise concealing. The ordering benefit v7
+offers is irrelevant here, since ordering is carried by `op_time`.
+
+### Hybrid post-quantum primitives from v1, not deferred
+
+**Decision.** ML-KEM-1024/P-384 for key encapsulation and hybrid ML-DSA-87 for
+signatures ship as the v1 default rather than as a later upgrade.
+
+Financial history has a long confidentiality lifetime, so "harvest now, decrypt
+later" is a live threat rather than a theoretical one. Retrofitting would mean
+re-encrypting every wallet and re-verifying every identity after the fact. The
+proof of concept measured the chosen suite at roughly 800 ms for a full
+round-trip, which is acceptable for operations that happen at login and at
+sharing time rather than per record.
+
+Hybrid rather than pure post-quantum because the post-quantum constructions are
+young; a break in either component alone leaves the other standing.
+
+### Crypto-agility is carried in the data, not just the code
+
+**Decision.** Every stored ciphertext and key record carries a method identifier
+naming the primitives used.
+
+Means a suite can be replaced without a flag day: new records use the new suite,
+old ones remain readable, and migration is incremental. The proof of concept
+already threaded a method parameter through every operation; this makes it
+durable rather than a testing convenience.
+
+---
+
+## Open questions
+
+### How a table reaches its domain when the wallet is more than one hop away
+
+**This is the next decision to take**, and it blocks synchronising records.
+
+`defineSyncTable` takes a single `domain` column, which works only for tables
+that name their wallet directly: `wallet` itself, plus `account`, `category`,
+`label` and `debt`. `record` and `planned` are two hops from their wallet,
+through `account`; `planned_entry`, `record_label` and `planned_label` are three,
+through `planned` or `record`. None of them can be registered as things stand.
+
+Two candidates:
+
+- **Denormalise `wallet_id` onto every synchronised table.** The engine is
+  unchanged. Costs a redundant column and the discipline of keeping it
+  consistent — which, since clients write it, means the engine must overwrite it
+  from the connection's domain rather than trust it, as it already does for the
+  domain column today.
+- **Let a table declare a relation instead of a column.** Keeps the schema
+  normalised and cannot drift. Costs a join in three separate paths — the
+  permission check, the initial sync query, and the change-notification lookup
+  that maps notified ids back to a domain — and makes the engine's queries
+  materially more complex.
+
+Deliberately not decided while writing the docs; to be worked out against the
+implementation.
+
+### Which classical signature is paired with ML-DSA-87
+
+The proof of concept left the hybrid signature unimplemented and used bare
+ML-DSA-87, with a note pointing at the library's signature-combining helper. The
+encapsulation side is settled (ML-KEM-1024 with P-384). The signature side needs
+a decision on the classical partner — P-384 for symmetry with the KEM, or Ed448
+— and on the combiner construction. Blocks nothing until signing is implemented,
+but the whitepaper currently says "hybrid ML-DSA-87" without naming the partner.
+
+### Rotation cost on large wallets
+
+Revocation re-encrypts an entire wallet on the owner's device while holding a
+lock that blocks every other client's writes. For a wallet with years of
+history this may take long enough to matter. Open: whether to chunk the
+re-encryption with progress reporting, what a client should show other users
+during the lock, and how to resume if the owner's device goes offline halfway
+through. Needs a measurement against a realistically sized wallet before it can
+be answered.
+
+### What happens to a wallet when its owner leaves
+
+Every rotation is performed by "the owner". Undecided: whether ownership can be
+transferred, what happens to a shared wallet if the owner loses their password,
+and whether a wallet can have more than one user able to revoke. The natural
+answer — several users hold owner status — needs its interaction with the signed
+access grants worked out, since a grant is currently signed by one specific
+signing key. When you share with one user, you trust them. So even if it's not a feature, a user could generate a valid access entry for another user. Therefore yeah probably ever user given access to a wallet is an "owner" at the same level. this is already enforced by the way access is defined in the schema. There could even be an option, when you are revoked access, to "fork", keep your own copy and reupload it under new ids.
+
+### Payment processors, and matching payments to claims
+
+The subscription protocol itself is now specified in the whitepaper: a client-generated UUID carried as payment metadata, a claim row the server stores and deletes on redemption, and a 90-day expiry on unredeemed claims.
+
+What is still open is which payment methods to accept, and how incoming payments get matched against claims in practice. By hand to begin with, presumably, which does not scale and needs a plan before it has to.
+
+Posting cash is the only method that closes the linkability window completely, since it involves no third party who knows both the UUID and the payer. It should therefore be offered properly rather than treated as a curiosity, which means deciding where post is accepted and how a slip inside an envelope is matched to a claim.
+
+### Whether `plannedEntry.approved` is needed at all
+
+If a `record`'s existence, matched by its deterministic identifier, is itself
+proof that a planned occurrence was approved, then `plannedEntry` may only ever
+need to record dismissals. Left for whoever implements materialisation. See
+`architecture.md`.
+
+### How backups work at all
+
+**Ongoing.** The obvious approach — regular server-side backups of the ciphertext — quietly undermines key rotation, and this only became clear while writing the whitepaper.
+
+Rotating keys after a suspected compromise is meant to leave an attacker holding a superseded key and nothing it opens. But if the server keeps backups, a copy of the database from before the rotation is sitting right there, and the old password opens it. Rotation defends against an attacker who must obtain a fresh copy; it does nothing against one who can reach for last week's backup. Bounded forward secrecy through frequent rotation, in the Deferred section below, has exactly the same hole.
+
+Two candidate answers, neither adopted:
+
+- **No regular backups at all.** Run several instances on physically separate servers, kept in sync, so durability comes from replication rather than from stored snapshots — there is then no historical copy to steal. Costly, considerably more complex to deploy, and it makes self-hosting harder.
+- **Backups encrypted under an admin secret that never touches the server.** Backup and restore become manual, and there is one person who can be coerced into surrendering the key. That is a real weakness but a bounded one: the threat model already grants the adversary the server from the start, so they can take their own copies whenever they like. What this buys is protection in the narrower case where the only copy an attacker can obtain is one taken too late to be useful — which is precisely the case rotation is supposed to cover.
+
+Dependent on the answer, and also unresolved: the retention period, which must be chosen and published for the privacy policy, and what deleting an account means in the presence of whatever backups end up existing. Backups are deliberately not described in the whitepaper until this is settled.
+
+### Resuming writes that were refused during a rotation
+
+While a wallet is being rotated the server refuses writes into it, and clients hold the refused rows to re-send once the new key is in place. Making that resumable needs something the sync protocol does not currently have.
+
+`lastOnline` is a single timestamp per connection, so a client with rows pending for one wallet but fully up to date on others cannot express its state with one value. Two candidate shapes:
+
+- **Track `lastOnline` per wallet** rather than per client, so each domain resumes independently. This needs to be tracked purely on the client, and is device-specific.
+- **Give the wallet a rotation timestamp** rather than a counter, so a client can compare its pending writes against it by date and work out what still needs sending.
+
+The second is what the discarded generation counter would have become, had it been kept for this purpose instead of for replay checking. Recorded here so the requirement is not rediscovered late: refusal has to be a first-class outcome in the sync engine, not an error the client drops on the floor.
+
+---
+
+## Deferred
+
+### Bounded forward secrecy through frequent rotation
+
+Forward secrecy is unachievable in general here, because full offline history
+reconstruction requires that old keys stay derivable. A bounded approximation is
+possible: rotate keys often, and an attacker must hold a database copy that is
+fresh relative to when they obtain a password. It turns compromise into a race
+rather than a certainty.
+
+Not a v1 default — the cost is a full wallet re-encryption per rotation, for a
+guarantee that is real but partial. Worth revisiting for a higher-risk
+deployment, where it could be offered as an opt-in setting.
+
+This will likely be told to the user as a personnal mitigation method they can choose to use. There won't be any features/automation for something like this.
+
+### Protobuf for the sync transport
+
+The encryption proof of concept used protobuf for its message payloads. For the
+streaming sync protocol the gain is marginal: the bulk of every message is
+already an opaque ciphertext blob, which no schema-aware encoding can compress,
+and the surrounding envelope is a handful of fields. Deferred in favour of JSON
+until there is a measurement showing it matters.
+
+### Double-entry bookkeeping data model
+
+A unified double-entry model would subsume transfers, planned payments, savings
+goals, categories and debts into a single concept. It is a better model. It is
+also a data-model-wide change, and doing it before v1 ships would mean migrating
+the data model twice. Deferred to v2 deliberately; see `architecture.md`.

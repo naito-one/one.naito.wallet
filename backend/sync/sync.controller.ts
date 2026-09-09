@@ -12,8 +12,7 @@ import {
 import { createDrizzleSyncStore } from "./store";
 import { createPgSyncEvents } from "./events";
 import { SyncPermissionError } from "./types";
-// Registers every sync table as a side effect of importing it, so this is the
-// one place that needs to know the full set of synced tables.
+// registers every sync table as an import side effect
 import "./tables";
 
 log.info("Loading Sync Service");

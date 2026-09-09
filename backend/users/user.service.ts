@@ -49,7 +49,7 @@ const UserService = {
         .select()
         .from(users)
         .orderBy(asc(users.id)) // order by is mandatory
-        .limit(limit) // the number of rows to return
+        .limit(limit)
         .offset(offset);
       const total = await db.$count(users);
       pagination = paginatedData({ size: limit, page, count: total });

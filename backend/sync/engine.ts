@@ -8,9 +8,13 @@ import {
 } from "./types";
 
 export interface SyncHandshake {
-  /** Which registered table to sync — see `sync/tables/*.ts` for the registered names. */
+  /**
+   * Which registered table to sync. Registered names are in `sync/tables/*.ts`
+   */
   table: string;
-  /** The domain (e.g. wallet id) to scope this stream to. */
+  /**
+   * The domain, currently always a wallet id, to scope this stream to
+   */
   domainId: string;
   lastOnline?: Date;
 }
@@ -24,28 +28,29 @@ export interface SyncOutMessage {
 }
 
 /**
- * Minimal shape needed from a stream. A real Encore `StreamInOut` satisfies
- * this structurally (see `sync.controller.ts`); tests pass a plain fake
- * instead (see `sync/engine.test.ts`).
+ * Minimal shape needed from a stream
+ *
+ * Encore's `StreamInOut` satisfies this structurally, so tests can pass a plain fake instead
  */
 export interface SyncStream {
   send(msg: SyncOutMessage): Promise<void>;
   [Symbol.asyncIterator](): AsyncIterator<SyncInMessage>;
 }
 
-/** Where a table's data lives. No default: `sync.controller.ts` wires up the real Postgres-backed ones; tests pass in-memory fakes. */
+/**
+ * Injected rather than imported, so this module pulls in neither `db` nor the Encore runtime
+ */
 export interface SyncDeps {
   store: SyncStore;
   events: SyncEvents;
 }
 
 /**
- * Drop rows this stream just wrote itself, so the client doesn't get a useless
- * echo of its own write. A row survives if it's not in the echo map, or its
- * opTime doesn't match what was recorded (something else changed it since).
+ * Drop rows this stream just wrote itself, so a client never receives an echo of its own write
  *
- * FIXME: two writes at the exact same opTime from different connections could
- * suppress the wrong one. Narrow enough to not block on, worth fixing properly.
+ * A row survives if it is absent from the echo map, or if its opTime no longer matches what was recorded, meaning something else has changed it since
+ *
+ * FIXME: two writes at the exact same opTime from different connections can suppress the wrong one
  */
 function filterEcho(
   rows: Row[],
@@ -69,12 +74,11 @@ function filterEcho(
 }
 
 /**
- * Run the sync protocol for one client connection against one registered table:
- * - on connect, send everything changed since `lastOnline` (or everything
- *   non-deleted, on a first-ever connect)
- * - push live changes as they happen (via `deps.events`)
- * - accept incoming writes, reject ones for rows outside this connection's
- *   domain, and upsert the rest (`deps.store.upsert` enforces last-write-wins)
+ * Run the sync protocol for one client connection against one registered table
+ *
+ * On connect, sends every row changed since `lastOnline`, or every non-deleted row on a first-ever connect
+ *
+ * Then pushes live changes as they happen, and accepts incoming writes, rejecting any row that belongs to another domain
  */
 export async function runSyncStream(
   config: SyncTableConfig,
@@ -135,18 +139,18 @@ export async function runSyncStream(
       );
       const invalidIdSet = new Set(invalidIds);
 
-      // drop writes to rows that belong to a different domain, and merge the
-      // rest with their existing row so the store gets a complete row to upsert
+      // merge onto the existing row so the store receives a complete one to upsert
       const toUpsert = incoming.rows
         .filter((r) => !invalidIdSet.has(r[keys.id] as string))
         .map((r) => {
           const id = r[keys.id] as string;
           const existing = byId.get(id);
 
-          // record this write so its own echo gets filtered out later
+          // record this write so its own echo is filtered out later
           echo.set(id, new Date(r[keys.opTime] as string));
 
           const merged: Row = existing ? { ...existing, ...r } : { ...r };
+          // overwrite rather than trust, so a client cannot write into another domain
           merged[keys.domain] = handshake.domainId;
           return merged;
         });

@@ -11,18 +11,19 @@ import {
 import { defineSyncTable } from "./registry";
 import { Changes, InitialSyncFilter, Row, SyncEvents, SyncStore, SyncTableConfig } from "./types";
 
-// This suite tests the sync engine in isolation from real infrastructure: no
-// Postgres, no LISTEN/NOTIFY, no Encore runtime. `runSyncStream` takes its
-// storage (`SyncStore`) and change-notification (`SyncEvents`) dependencies as
-// plain interfaces (see `sync/types.ts`) specifically so they can be swapped
-// for the in-memory fakes below — the real, Postgres-backed implementations
-// (`sync/store.ts`, `sync/events.ts`) are never imported here.
+/**
+ * Tests the sync engine in isolation from real infrastructure: no Postgres, no LISTEN/NOTIFY, no Encore runtime
+ *
+ * `runSyncStream` takes its storage and change-notification dependencies as plain interfaces precisely so they can be swapped for the in-memory fakes below. The Postgres-backed implementations are never imported here
+ */
 
 // ---------------------------------------------------------------------------
 // Test doubles
 // ---------------------------------------------------------------------------
 
-/** An in-memory `SyncStore` that mirrors the real one's last-write-wins contract. */
+/**
+ * An in-memory `SyncStore` mirroring the real one's last-write-wins contract
+ */
 class FakeSyncStore implements SyncStore {
   private rows = new Map<string, Row>();
 
@@ -67,14 +68,16 @@ class FakeSyncStore implements SyncStore {
       const id = row[this.idKey] as string;
       const existing = this.rows.get(id);
       if (existing && existing[this.opTimeKey] as Date >= (row[this.opTimeKey] as Date)) {
-        continue; // mirror the real `replace_if_newer` trigger: silently ignore stale writes
+        continue; // mirror the `replace_if_newer` trigger and silently ignore stale writes
       }
       this.rows.set(id, { ...row });
     }
   }
 }
 
-/** An in-memory `SyncEvents`: `emit` simulates a NOTIFY arriving, with no database involved. */
+/**
+ * An in-memory `SyncEvents`, where `emit` simulates a NOTIFY arriving with no database involved
+ */
 class FakeSyncEvents implements SyncEvents {
   private handlers = new Set<(payload: Changes) => void>();
 
@@ -99,7 +102,9 @@ class FakeSyncEvents implements SyncEvents {
   }
 }
 
-/** A `SyncStream` a test can push incoming messages into and read sent messages from. */
+/**
+ * A `SyncStream` a test can push incoming messages into and read sent messages from
+ */
 class TestStream implements SyncStream {
   readonly sent: SyncOutMessage[] = [];
   private queue: SyncInMessage[] = [];
@@ -156,10 +161,11 @@ async function waitFor(predicate: () => boolean, timeoutMs = 1000): Promise<void
   }
 }
 
-// A standalone registration against the real `account` schema (so column
-// resolution — `keyOf` in registry.ts — is exercised for real), but under a
-// name distinct from the one registered in `sync/tables/account.ts`, and
-// without importing that file (which would pull in the real database module).
+/**
+ * A standalone registration against the real `account` schema, so that column resolution is exercised for real
+ *
+ * Registered under a different name, and without importing `sync/tables/account.ts`, which would pull in the real database module
+ */
 const testAccountTable: SyncTableConfig = defineSyncTable({
   name: "account-test",
   table: account,
@@ -309,8 +315,7 @@ describe("sync engine", () => {
   it("ignores a client-supplied domain on a new row and stores it under the connected domain instead", async () => {
     const run = runSyncStream(configWith(), "user-1", handshake, stream, deps);
 
-    // no existing row with this id — the client is claiming a domain for a
-    // brand-new row, not hijacking one that already belongs to someone else
+    // no existing row with this id, so the client is claiming a domain for a brand-new row rather than hijacking an existing one
     const row = makeRow({ walletId: OTHER_DOMAIN, name: "Sneaky" });
     stream.push({ rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }] });
     await waitFor(() => store.get(row.id as string) !== undefined);
