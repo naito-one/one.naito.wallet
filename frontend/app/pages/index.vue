@@ -1,3 +1,1 @@
-<template>
-    Hello World
-</template>
+<template>Hello World</template>
