@@ -4,9 +4,9 @@
 
 ## Abstract
 
-Personal finance applications hold an unusually complete picture of a person's life: where they live, what they buy, who they pay, when their habits change. The prevailing model for such applications is that the operator holds this data in readable form and asks to be trusted with it. We present the cryptographic design of Naito Wallet, a local-first, end-to-end encrypted personal finance application in which the operator holds only ciphertext, learns nothing that links an account to a person, and cannot read data even by modifying its own server code.
+Personal finance applications hold an unusually complete picture of a person's life: where they live, what they buy, who they pay, when their habits change. The prevailing model for such applications is that the operator holds this data in readable form and asks to be trusted with it. We present the cryptographic design of Naito Wallet, a local-first, end-to-end encrypted personal finance application in which the operator holds only ciphertext, learns nothing that links a user account to a person, and cannot read data even by modifying its own server code.
 
-We describe how account keys are derived, how records are encrypted, how users verify each other's identity out of band, and how a wallet is shared with and revoked from another user. We use hybrid post-quantum primitives throughout, so that data harvested today is not decryptable by a future quantum adversary. We are explicit about what this design does not provide — forward secrecy and write integrity are outside its reach — and about the deliberate simplifications our threat model makes possible, including the absence of both password recovery and second-factor authentication.
+We describe how a user's keys are derived, how records are encrypted, how users verify each other's identity out of band, and how a wallet is shared with and revoked from another user. We use hybrid post-quantum primitives throughout, so that data harvested today is not decryptable by a future quantum adversary. We are explicit about what this design does not provide — forward secrecy and write integrity are outside its reach — and about the deliberate simplifications our threat model makes possible, including the absence of both password recovery and second-factor authentication.
 
 ## 1. Introduction
 
@@ -14,7 +14,7 @@ Naito Wallet is a personal finance application: accounts, transaction records, c
 
 This paper concerns the cryptographic design that makes such synchronisation possible without the server learning anything. It does not describe the application's features, its data model, or its synchronisation protocol beyond what is necessary; those are covered in `architecture.md`. The reasoning behind individual choices, the alternatives that were rejected, and the questions still open are recorded separately in `decisions.md`, so that this document can describe the design as it stands rather than the path taken to it.
 
-The design draws on several existing systems. Its account model and the decision to derive long-term keys from the password follow from an analysis of CryptPad and Filen. Its out-of-band identity verification follows Signal's model of exchanging a key fingerprint over a channel the server does not control. Its approach to subscription without identity follows Mullvad. Its choice of hybrid post-quantum primitives follows Signal's PQXDH work. Where we depart from these systems, we say so and explain why.
+The design draws on several existing systems. Its user account model and the decision to derive long-term keys from the password follow from an analysis of CryptPad and Filen. Its out-of-band identity verification follows Signal's model of exchanging a key fingerprint over a channel the server does not control. Its approach to subscription without identity follows Mullvad. Its choice of hybrid post-quantum primitives follows Signal's PQXDH work. Where we depart from these systems, we say so and explain why.
 
 ### 1.1 Execution environments
 
@@ -40,7 +40,7 @@ The design aims at the following Security Properties (SPs). The list is numbered
 
 **SP 1 — End-to-end encryption of all user data.** Everything a user enters — amounts, dates, payees, descriptions, names of accounts and categories — is encrypted on the client before it leaves the device, and is readable only by users the owner has authorised.
 
-**SP 2 — Account anonymity.** The service holds no data linking an account to a real person: no email address, no phone number, no name, no IP address logs. A username is a random, system-assigned identifier with no meaning outside the system.
+**SP 2 — User anonymity.** The service holds no data linking a user account to a real person: no email address, no phone number, no name, no IP address logs. A username is a random, system-assigned identifier with no meaning outside the system.
 
 **SP 3 — Verified identities.** Two users can verify each other over an external secure channel, and that verification persists in the system, so it need not be repeated for every subsequent interaction.
 
@@ -91,11 +91,11 @@ The following are the v1 defaults.
 
 A KEM provides no assurance of who produced a ciphertext, so encapsulation is always paired with a signature where the identity of the sender matters. This is why every user holds two keypairs rather than one.
 
-## 5. Accounts
+## 5. User accounts
 
 ### 5.1 Key derivation
 
-A user's entire cryptographic identity is derived from their password and a per-account random salt. Nothing that could reconstruct it is stored on the server.
+A user's entire cryptographic identity is derived from their password and a random salt unique to them. Nothing that could reconstruct it is stored on the server.
 
 ```
 K   = KDF(password, salt, 128)
@@ -126,7 +126,7 @@ The self-signature is what makes `PK_E` trustworthy to anyone who has verified `
 
 ### 5.3 Login
 
-The client sends the username; the server returns the corresponding salt. For an unknown username it returns a deterministic pseudo-random salt derived from the username and a server-side secret, so that repeated queries are consistent and the response shape does not distinguish existing accounts from absent ones.
+The client sends the username; the server returns the corresponding salt. For an unknown username it returns a deterministic pseudo-random salt derived from the username and a server-side secret, so that repeated queries are consistent and the response shape does not distinguish existing users from absent ones.
 
 The client derives `MK` and `AK` as above and sends `AK`. The server compares `sHASH(AK)` against the stored value and, on success, issues a session token. `MK` never leaves the device.
 
@@ -220,24 +220,24 @@ Each registered user has, stored server-side and readable by anyone: their signi
 
 Alice, who wants Bob to share a wallet with her, generates a **greeting link** from her client. It carries, in the URL fragment so that it is never transmitted to a server:
 
-- her account id, which is what Bob's client uses to look her published keys up;
+- her user id, which is what Bob's client uses to look her published keys up;
 - a nickname `x` of her choosing, which Bob's client will suggest as the local label for her;
 - `salt_g = PRG(32)`;
-- the fingerprint `h = KDF(account_id_alice || PK_S_alice || x, salt_g, 30)`.
+- the fingerprint `h = KDF(user_id_alice || PK_S_alice || x, salt_g, 30)`.
 
 She conveys the link — as a link, or as the QR code her client renders from it — to Bob over a channel they both trust: in person, a call, or a messaging application they already rely on.
 
 **Conveying the link over that channel is the out-of-band verification.** There is no subsequent step in which the two of them read values to each other and compare. The trusted channel carries the fingerprint itself, so a link that arrives intact has already established what a comparison would have established.
 
-Bob's client fetches Alice's published keys by the account id in the link, recomputes `h` over what came back, and compares. A server that returns anything other than what Alice published — a key of its own, or another account's genuine key — produces a mismatch, and the client refuses to proceed. The account id is bound into the fingerprint alongside the key so that a fingerprint is only ever valid for the account it was issued for.
+Bob's client fetches Alice's published keys by the user id in the link, recomputes `h` over what came back, and compares. A server that returns anything other than what Alice published — a key of its own, or another user's genuine key — produces a mismatch, and the client refuses to proceed. The user id is bound into the fingerprint alongside the key so that a fingerprint is only ever valid for the user it was issued for.
 
-The salt prevents an attacker from pre-computing a public key that will collide for a known nickname and account id.
+The salt prevents an attacker from pre-computing a public key that will collide for a known nickname and user id.
 
 ### 7.3 The known-users list
 
-Once verified, a peer is recorded so that the verification need not be repeated. Each entry holds the peer's account id, the fingerprint of their signing key, the nickname, and the date of verification.
+Once verified, a peer is recorded so that the verification need not be repeated. Each entry holds the peer's user id, the fingerprint of their signing key, the nickname, and the date of verification.
 
-The list synchronises through the server like any other data, so a user's verified relationships survive onto a new device — necessary in a local-first application where a device may be replaced. It is encrypted under a key derived from the owner's master key, so only they can read it, with the entry's row identity and the owner's account id bound in as associated data.
+The list synchronises through the server like any other data, so a user's verified relationships survive onto a new device — necessary in a local-first application where a device may be replaced. It is encrypted under a key derived from the owner's master key, so only they can read it, with the entry's row identity and the owner's user id bound in as associated data.
 
 Since the entry is sealed with an AEAD under a key nobody else holds, the tag already provides exactly the tamper-evidence a self-signature would: any modification by the server prevents decryption. A separate signature over the same content would be redundant, and is not used.
 
@@ -263,15 +263,15 @@ Bob grants Alice access to wallet `W`, having verified her as in Section 7:
 
 1. Bob's client re-verifies Alice's keys (Section 7.4).
 2. It computes `(secret, cipher) = Encap(PK_E_alice)` and wraps the domain key as in Section 6.1, yielding `ENC_DOM_KEY`.
-3. It uploads an access grant: `(wallet_id, account_id, cipher, ENC_DOM_KEY, access_level, granted_at, method, sig)`, where `method` names the primitive suite used, and
+3. It uploads an access grant: `(wallet_id, user_id, cipher, ENC_DOM_KEY, access_level, granted_at, method, sig)`, where `method` names the primitive suite used, and
 
    ```
-   sig = Sign(wallet_id || account_id || PK_S_alice || access_level || granted_at, SK_S_bob)
+   sig = Sign(wallet_id || user_id || PK_S_alice || access_level || granted_at, SK_S_bob)
    ```
 
 4. Alice's client is notified of the new grant on its next connection, or immediately if it is already connected. It verifies `sig` against Bob's signing key — re-fetched and re-checked as in Section 7.4 — recovers the shared secret with `Decap(SK_E_alice, cipher)`, unwraps `DOM_KEY_W`, and can read the wallet.
 
-The signature binds the grant to Alice's *signing key*, not merely to her account id. A server that swapped which account an id refers to, or that altered the access level, would invalidate the signature.
+The signature binds the grant to Alice's *signing key*, not merely to her user id. A server that swapped which user an id refers to, or that altered the access level, would invalidate the signature.
 
 Once Bob and Alice have verified each other, sharing any further wallet repeats only steps 1–4 and never the out-of-band exchange.
 
@@ -304,21 +304,21 @@ On connecting, and whenever grants change while connected, every client re-reads
 
 ## 9. Subscription
 
-The service is paid for, and payment is the one point at which a real person would ordinarily become linked to an account. The approach follows Mullvad's: the account is never identified to the payment process, and whatever association exists is transient by construction.
+The service is paid for, and payment is the one point at which a real person would ordinarily become linked to a user account. The approach follows Mullvad's: the user account is never identified to the payment process, and whatever association exists is transient by construction.
 
-An account carries an expiry date and nothing else relating to payment. Payment is initiated on the client:
+A user account carries an expiry date and nothing else relating to payment. Payment is initiated on the client:
 
 1. The client generates a random UUID.
 2. The user pays by whichever method they prefer, carrying that UUID as payment metadata — the reference field of a bank transfer, the note on a PayPal payment, or, for cash sent by post, written or printed on a slip inside the envelope.
-3. The client tells the server that a payment is being made for a given account, with that UUID, on that date. The server stores this claim.
-4. When an incoming payment is matched against a claim, the account's expiry date is extended in proportion to the amount paid and the claim row is **deleted**. Whether matching is done by hand or automatically is an operational question and does not affect this design.
+3. The client tells the server that a payment is being made for a given user account, with that UUID, on that date. The server stores this claim.
+4. When an incoming payment is matched against a claim, the user account's expiry date is extended in proportion to the amount paid and the claim row is **deleted**. Whether matching is done by hand or automatically is an operational question and does not affect this design.
 5. A background job deletes unredeemed claims after 90 days. This is stated plainly on the payment page, since a user who pays late loses the claim rather than the money's association with it.
 
-What remains after redemption is an expiry date on an account, and nothing that points at a person. A database obtained afterwards contains no link at all. A database obtained *during* the window between steps 3 and 4 contains the claim, and so links the account to a payment that the processor can in turn link to a payer.
+What remains after redemption is an expiry date on a user account, and nothing that points at a person. A database obtained afterwards contains no link at all. A database obtained *during* the window between steps 3 and 4 contains the claim, and so links the user account to a payment that the processor can in turn link to a payer.
 
-That window is the only exposure, and posting cash closes it entirely. With a bank or PayPal payment there is a third party who knows both the UUID and the payer, so unlinkability depends on that party's records; with cash there is no such party, no processor record, and no account name anywhere in the chain. Full unlinkability is therefore achievable in principle, without any blockchain, at the cost of trusting the post.
+That window is the only exposure, and posting cash closes it entirely. With a bank or PayPal payment there is a third party who knows both the UUID and the payer, so unlinkability depends on that party's records; with cash there is no such party, no processor record, and no payer name anywhere in the chain. Full unlinkability is therefore achievable in principle, without any blockchain, at the cost of trusting the post.
 
-Account validity is server-controlled and can be altered by an adversary controlling the server. This is accepted: it affects whether the service can be used, not whether data can be read, and falls under the availability limitation of Section 2.3.
+Subscription validity is server-controlled and can be altered by an adversary controlling the server. This is accepted: it affects whether the service can be used, not whether data can be read, and falls under the availability limitation of Section 2.3.
 
 ## 10. Residual risks
 

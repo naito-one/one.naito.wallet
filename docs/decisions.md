@@ -30,7 +30,7 @@ The reference architecture this design borrows from had an administrator who med
 
 **Decision.** None.
 
-2FA protects a login endpoint. The adversary in this threat model controls the server and does not need to log in — it already holds every byte the endpoint would return, and a password alone decrypts a database copy without authenticating at all. The protection would be nominal, and the cost is concrete: TOTP requires no identifying data, but SMS requires a phone number and WebAuthn binds a device, and both cut against holding no data that links an account to a person.
+2FA protects a login endpoint. The adversary in this threat model controls the server and does not need to log in — it already holds every byte the endpoint would return, and a password alone decrypts a database copy without authenticating at all. The protection would be nominal, and the cost is concrete: TOTP requires no identifying data, but SMS requires a phone number and WebAuthn binds a device, and both cut against holding no data that links a user account to a person.
 
 Revisit only if the threat model is ever relaxed — for a deployment where the server is trusted, 2FA becomes meaningful again.
 
@@ -165,6 +165,12 @@ Two candidates:
 
 Deliberately not decided while writing the docs; to be worked out against the implementation.
 
+### How the known-users list reaches the sync engine
+
+`known_user` (`backend/db/schema.ts`) now exists with the shape `security-whitepaper.md` Section 7.3 describes — an encrypted payload plus the plaintext `id`/`owner_id` it needs bound in as associated data — and carries `op_time`/`deleted` since it is meant to be synchronised. It is not registered with `defineSyncTable`.
+
+This is a different gap from the one above, not an instance of it. Every candidate for "domain more than one hop away" still resolves a table to a *wallet*; `known_user` is not scoped to a wallet at all, but to its owner. Reaching it needs either a per-user domain concept the sync engine does not have, or a second, separate mechanism outside the general per-table engine entirely. Not designed yet.
+
 ### Which classical signature is paired with ML-DSA-87
 
 The proof of concept left the hybrid signature unimplemented and used bare ML-DSA-87, with a note pointing at the library's signature-combining helper. The encapsulation side is settled (ML-KEM-1024 with P-384). The signature side needs a decision on the classical partner — P-384 for symmetry with the KEM, or Ed448 — and on the combiner construction. Blocks nothing until signing is implemented, but the whitepaper currently says "hybrid ML-DSA-87" without naming the partner.
@@ -200,7 +206,7 @@ Two candidate answers, neither adopted:
 - **No regular backups at all.** Run several instances on physically separate servers, kept in sync, so durability comes from replication rather than from stored snapshots — there is then no historical copy to steal. Costly, considerably more complex to deploy, and it makes self-hosting harder.
 - **Backups encrypted under an admin secret that never touches the server.** Backup and restore become manual, and there is one person who can be coerced into surrendering the key. That is a real weakness but a bounded one: the threat model already grants the adversary the server from the start, so they can take their own copies whenever they like. What this buys is protection in the narrower case where the only copy an attacker can obtain is one taken too late to be useful — which is precisely the case rotation is supposed to cover.
 
-Dependent on the answer, and also unresolved: the retention period, which must be chosen and published for the privacy policy, and what deleting an account means in the presence of whatever backups end up existing. Backups are deliberately not described in the whitepaper until this is settled.
+Dependent on the answer, and also unresolved: the retention period, which must be chosen and published for the privacy policy, and what deleting a user account means in the presence of whatever backups end up existing. Backups are deliberately not described in the whitepaper until this is settled.
 
 ### Resuming writes that were refused during a rotation
 

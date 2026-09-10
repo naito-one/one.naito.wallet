@@ -15,6 +15,13 @@
       "when": 1788878525470,
       "tag": "0001_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1789036781249,
+      "tag": "0002_luxuriant_magus",
+      "breakpoints": true
     }
   ]
 }

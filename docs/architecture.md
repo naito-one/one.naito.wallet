@@ -36,7 +36,7 @@ Defined in `backend/db/schema.ts`, which is the source of truth. The model is th
 
 **`planned`** — a recurring or one-time future payment, with a start date and an optional recurrence rule. **`planned_entry`** records a user's decision about one occurrence of it.
 
-**`users`** and **`wallet_access`** are server-side only; `wallet_access` currently records which users may reach which wallets, and will carry the wrapped domain key, access level and signed grant described in the whitepaper.
+**`users`**, **`wallet_access`** and **`known_user`** are server-side only and hold the key material from `security-whitepaper.md` directly, rather than the client-schema-plus-encrypted-payload split described below. `users` carries each user's salt, published keys and self-signature from registration (Section 5.2). `wallet_access` is the signed, encrypted grant of one user's access to one wallet (Section 8.1): the KEM ciphertext and wrapped domain key, the access level, and the signature over the grant. `known_user` is one entry in a user's known-users list (Section 7.3); everything it says about the peer is inside its `payload`, sealed under a key derived from the owner's master key, so the server holds only the row's id and its owner.
 
 ### Balances are computed, never stored
 
@@ -54,7 +54,9 @@ Structural ownership cascades: deleting a wallet removes its accounts, categorie
 
 ### What encryption changes, and what it doesn't
 
-The schema above is the client's. On the server, the *structure* survives intact and only the *values* are sealed: identifiers, foreign keys, `op_time` and `deleted` stay in plaintext columns, and everything a user typed — names, amounts, dates, colours, descriptions — is replaced by a single encrypted payload per row.
+This applies to `wallet` and everything under it, not to `users`, `wallet_access` or `known_user` — those three already hold their real key material directly, as described above, rather than being split between a client schema and a server one.
+
+The schema for `wallet` and its children, above, is the client's. On the server, the *structure* survives intact and only the *values* are sealed: identifiers, foreign keys, `op_time` and `deleted` stay in plaintext columns, and everything a user typed — names, amounts, dates, colours, descriptions — is replaced by a single encrypted payload per row.
 
 The server therefore remains an ordinary relational database. Foreign key constraints, cascading deletes and the `ON DELETE` rules described above all work server-side exactly as written, rather than becoming integrity the client has to maintain by itself across devices that may be offline and disagreeing. The cost is that the server sees the relational graph; the reasoning behind accepting that is in `security-whitepaper.md`.
 

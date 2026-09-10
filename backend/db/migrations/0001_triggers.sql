@@ -47,9 +47,11 @@ $$ LANGUAGE plpgsql;--> statement-breakpoint
 
 -- Wire both functions up to every table registered with the sync engine
 -- (backend/sync/tables/*.ts). Adding a new synced table means adding its name
--- to `synced_tables` below. `wallet_access` is intentionally excluded: it has
--- no op_time/deleted (see db/schema.ts) since it's a placeholder ahead of the
--- real access-control table from docs/access-control.md.
+-- to `synced_tables` below. `users` and `wallet_access` are intentionally
+-- excluded: both are server-side only and have no op_time/deleted (see
+-- db/schema.ts). `known_user` has op_time/deleted but is excluded too, since
+-- it isn't wired into the sync engine yet -- see the TODO on it in
+-- db/schema.ts.
 DO $$
 DECLARE
     t TEXT;

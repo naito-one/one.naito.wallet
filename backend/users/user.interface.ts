@@ -5,6 +5,14 @@ export interface UserDto {
 
 export interface CreateUserDto {
   username: string;
+  // base64-encoded; see docs/security-whitepaper.md Section 5.2 for what each field carries
+  salt: string;
+  // FIXME: stored as given instead of sHASH(AK) — Argon2id hashing isn't wired up yet, this placeholder service just persists whatever it's sent
+  authKey: string;
+  encryptionPublicKey: string;
+  signingPublicKey: string;
+  encryptionPublicKeySignature: string;
+  keyMethod: string;
 }
 
 export interface UpdateUserDto {

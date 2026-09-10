@@ -27,20 +27,21 @@ const handleAuth = authHandler<AuthParams, AuthData>(async (params) => {
   }
 
   try {
+    // a user row also carries key material (see db/schema.ts) that Encore's auth-data propagation cannot serialise as a raw Buffer
     const result = await db
-      .select()
+      .select({ id: users.id, username: users.username })
       .from(users)
-      .where(eq(users.username, username));
+      .where(eq(users.username, username))
 
     // FIXME: for this test version, you are authenticated as long as you provided an existing username
     if (result.length === 0) {
-      throw APIError.unauthenticated("invalid username");
+      throw APIError.unauthenticated('invalid username')
     }
 
     return {
       userID: result[0].id,
       user: result[0],
-    };
+    }
   } catch (e) {
     log.error(e);
     throw APIError.unauthenticated("invalid username", e as Error);
