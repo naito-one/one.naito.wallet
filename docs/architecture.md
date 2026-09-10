@@ -1,22 +1,12 @@
 # Architecture
 
-How the system is put together: the data model, the synchronisation engine that
-moves it between devices, and the infrastructure it runs on. The cryptographic
-design that wraps all of it is in `security-whitepaper.md`; the reasoning behind
-individual choices is in `decisions.md`.
+How the system is put together: the data model, the synchronisation engine that moves it between devices, and the infrastructure it runs on. The cryptographic design that wraps all of it is in `security-whitepaper.md`; the reasoning behind individual choices is in `decisions.md`.
 
 ## Shape of the system
 
-Naito Wallet is local-first. The authoritative copy of a user's data lives on
-their own device in PGlite — real Postgres compiled to WebAssembly — and every
-read and write in the application goes to that local database. Nothing blocks on
-the network.
+Naito Wallet is local-first. The authoritative copy of a user's data lives on their own device in PGlite — real Postgres compiled to WebAssembly — and every read and write in the application goes to that local database. Nothing blocks on the network.
 
-The server exists to move rows between devices. It holds a Postgres database of
-the same rows in encrypted form, and pushes changes to whichever clients are
-connected and authorised. It is not a source of truth and it is not on the
-critical path of any user action; a client that never connects works
-indefinitely.
+The server exists to move rows between devices. It holds a Postgres database of the same rows in encrypted form, and pushes changes to whichever clients are connected and authorised. It is not a source of truth and it is not on the critical path of any user action; a client that never connects works indefinitely.
 
 ```
 ┌─ device ──────────────┐                   ┌─ server ─────────────┐
@@ -30,245 +20,116 @@ indefinitely.
 
 ## Data model
 
-Defined in `backend/db/schema.ts`, which is the source of truth. The model is
-the one proven in the `wallet-spa` prototype, ported with proper timestamps and
-exact numerics.
+Defined in `backend/db/schema.ts`, which is the source of truth. The model is the one proven in the `wallet-spa` prototype, ported with proper timestamps and exact numerics.
 
-**`wallet`** is the top of the hierarchy and the unit of both sharing and
-encryption. Everything else belongs, directly or indirectly, to exactly one
-wallet.
+**`wallet`** is the top of the hierarchy and the unit of both sharing and encryption. Everything else belongs, directly or indirectly, to exactly one wallet.
 
-**`account`** — a real account the user holds, physical (cash) or virtual (bank,
-PayPal). Carries a name, colour and currency.
+**`account`** — a real account the user holds, physical (cash) or virtual (bank, PayPal). Carries a name, colour and currency.
 
-**`category`** — hierarchical, via a self-referencing `categoryId`. A category
-may carry a `key`: a stable identifier for the default categories every wallet
-gets, such as `transfers` and `adjustments`. Anything that needs to recognise a
-specific category — excluding transfers from statistics, protecting a category
-from deletion — keys off `key` and never off `name`, since names are
-user-editable and translatable.
+**`category`** — hierarchical, via a self-referencing `categoryId`. A category may carry a `key`: a stable identifier for the default categories every wallet gets, such as `transfers` and `adjustments`. Anything that needs to recognise a specific category — excluding transfers from statistics, protecting a category from deletion — keys off `key` and never off `name`, since names are user-editable and translatable.
 
-**`label`** — flat tags, attached to records and planned payments through the
-`record_label` and `planned_label` join tables.
+**`label`** — flat tags, attached to records and planned payments through the `record_label` and `planned_label` join tables.
 
-**`debt`** — money owed to or by someone. Carries `closed`, which is stored
-because it can be set independently of the balance, for instance when writing
-off a remainder.
+**`debt`** — money owed to or by someone. Carries `closed`, which is stored because it can be set independently of the balance, for instance when writing off a remainder.
 
-**`record`** — a transaction. Belongs to an account and a category, and may
-reference a debt, a planned payment, or another record. The self-reference is
-how transfers work: a transfer is two linked records, and deleting either
-deletes its pair.
+**`record`** — a transaction. Belongs to an account and a category, and may reference a debt, a planned payment, or another record. The self-reference is how transfers work: a transfer is two linked records, and deleting either deletes its pair.
 
-**`planned`** — a recurring or one-time future payment, with a start date and an
-optional recurrence rule. **`planned_entry`** records a user's decision about
-one occurrence of it.
+**`planned`** — a recurring or one-time future payment, with a start date and an optional recurrence rule. **`planned_entry`** records a user's decision about one occurrence of it.
 
-**`users`** and **`wallet_access`** are server-side only; `wallet_access`
-currently records which users may reach which wallets, and will carry the
-wrapped domain key, access level and signed grant described in the whitepaper.
+**`users`** and **`wallet_access`** are server-side only; `wallet_access` currently records which users may reach which wallets, and will carry the wrapped domain key, access level and signed grant described in the whitepaper.
 
 ### Balances are computed, never stored
 
-No table has a `balance` column. An account's balance is
-`SUM(record.value) WHERE account_id = X AND datetime <= asOf AND NOT deleted`,
-evaluated live; a debt's balance is the same sum over its records. A partial
-index on `(account_id, datetime)` backs the query.
+No table has a `balance` column. An account's balance is `SUM(record.value) WHERE account_id = X AND datetime <= asOf AND NOT deleted`, evaluated live; a debt's balance is the same sum over its records. A partial index on `(account_id, datetime)` backs the query.
 
-This is deliberate and is the fix for the prototype's least reliable behaviour.
-`wallet-spa` cached balances and monthly aggregates in CouchDB and kept them
-updated incrementally, which drifted out of agreement with the underlying
-records often enough to be a standing bug. Incremental cache maintenance is
-harder still under last-write-wins synchronisation, where a row can arrive late
-and change a total that was already computed. Running a real Postgres on the
-client makes the aggregate cheap enough that there is no reason to cache it.
+This is deliberate and is the fix for the prototype's least reliable behaviour. `wallet-spa` cached balances and monthly aggregates in CouchDB and kept them updated incrementally, which drifted out of agreement with the underlying records often enough to be a standing bug. Incremental cache maintenance is harder still under last-write-wins synchronisation, where a row can arrive late and change a total that was already computed. Running a real Postgres on the client makes the aggregate cheap enough that there is no reason to cache it.
 
-Setting an opening balance is therefore not a special field but an ordinary
-record under the protected `adjustments` category, and so is correcting a
-divergence from a real-world statement. One mechanism replaces three.
+Setting an opening balance is therefore not a special field but an ordinary record under the protected `adjustments` category, and so is correcting a divergence from a real-world statement. One mechanism replaces three.
 
 ### Foreign key behaviour
 
-Every foreign key has an explicit `ON DELETE` rule, chosen per relationship
-rather than by default. Ordinary deletion in the application is soft — the
-`deleted` flag — so these fire only on genuine physical deletion, principally
-when erasing a user entirely.
+Every foreign key has an explicit `ON DELETE` rule, chosen per relationship rather than by default. Ordinary deletion in the application is soft — the `deleted` flag — so these fire only on genuine physical deletion, principally when erasing a user entirely.
 
-Structural ownership cascades: deleting a wallet removes its accounts,
-categories, labels, debts and planned payments; deleting an account removes its
-records; deleting a category removes its children. Deleting one side of a
-transfer removes the other, matching the prototype's behaviour. References that
-are annotations rather than ownership — a record's link to a debt or to the
-planned payment that produced it — are nulled instead, so the record survives.
+Structural ownership cascades: deleting a wallet removes its accounts, categories, labels, debts and planned payments; deleting an account removes its records; deleting a category removes its children. Deleting one side of a transfer removes the other, matching the prototype's behaviour. References that are annotations rather than ownership — a record's link to a debt or to the planned payment that produced it — are nulled instead, so the record survives.
 
 ### What encryption changes, and what it doesn't
 
-The schema above is the client's. On the server, the *structure* survives intact
-and only the *values* are sealed: identifiers, foreign keys, `op_time` and
-`deleted` stay in plaintext columns, and everything a user typed — names,
-amounts, dates, colours, descriptions — is replaced by a single encrypted
-payload per row.
+The schema above is the client's. On the server, the *structure* survives intact and only the *values* are sealed: identifiers, foreign keys, `op_time` and `deleted` stay in plaintext columns, and everything a user typed — names, amounts, dates, colours, descriptions — is replaced by a single encrypted payload per row.
 
-The server therefore remains an ordinary relational database. Foreign key
-constraints, cascading deletes and the `ON DELETE` rules described above all
-work server-side exactly as written, rather than becoming integrity the client
-has to maintain by itself across devices that may be offline and disagreeing.
-The cost is that the server sees the relational graph; the reasoning behind
-accepting that is in `security-whitepaper.md`.
+The server therefore remains an ordinary relational database. Foreign key constraints, cascading deletes and the `ON DELETE` rules described above all work server-side exactly as written, rather than becoming integrity the client has to maintain by itself across devices that may be offline and disagreeing. The cost is that the server sees the relational graph; the reasoning behind accepting that is in `security-whitepaper.md`.
 
-What it does change is how a row's domain is resolved, and this the sync engine
-cannot currently express — see below.
+What it does change is how a row's domain is resolved, and this the sync engine cannot currently express — see below.
 
 ## Sync engine
 
-Implemented in `backend/sync/`. Generic: one engine drives every table, with
-per-table configuration rather than a hand-written controller each.
+Implemented in `backend/sync/`. Generic: one engine drives every table, with per-table configuration rather than a hand-written controller each.
 
 ### Registration
 
-A table joins the engine by calling `defineSyncTable` from a file under
-`sync/tables/`, naming the Drizzle table and the four columns the engine needs:
-`id`, `opTime`, `deleted`, and `domain` — the column that scopes both permission
-checks and change notifications. For a table that *is* the domain, `domain` is
-its own `id`; for a table belonging to one, it is the foreign key to it.
+A table joins the engine by calling `defineSyncTable` from a file under `sync/tables/`, naming the Drizzle table and the four columns the engine needs: `id`, `opTime`, `deleted`, and `domain` — the column that scopes both permission checks and change notifications. For a table that *is* the domain, `domain` is its own `id`; for a table belonging to one, it is the foreign key to it.
 
-Registration resolves each column to its JavaScript property name once, so the
-engine never guesses property names at runtime, and derives the Postgres
-`NOTIFY` channel from the table's real SQL name.
+Registration resolves each column to its JavaScript property name once, so the engine never guesses property names at runtime, and derives the Postgres `NOTIFY` channel from the table's real SQL name.
 
 ### Known limitation: domains more than one hop away
 
-`domain` is a single column on the table being registered, which works only when
-a row names its wallet directly. Five tables register cleanly today — `wallet`
-via its own `id`, and `account`, `category`, `label` and `debt` via their
-`wallet_id`.
+`domain` is a single column on the table being registered, which works only when a row names its wallet directly. Five tables register cleanly today — `wallet` via its own `id`, and `account`, `category`, `label` and `debt` via their `wallet_id`.
 
-The rest do not. `record` and `planned` reach their wallet through `account`,
-two hops away; `planned_entry`, `record_label` and `planned_label` are three
-hops out, through `planned` or `record`. There is no column on those tables that
-the engine can use as a domain, so they cannot currently be registered at all.
+The rest do not. `record` and `planned` reach their wallet through `account`, two hops away; `planned_entry`, `record_label` and `planned_label` are three hops out, through `planned` or `record`. There is no column on those tables that the engine can use as a domain, so they cannot currently be registered at all.
 
-Two ways out, not yet chosen. Denormalise `wallet_id` onto every synchronised
-table, which keeps the engine as it is and costs a redundant column plus the
-discipline of keeping it correct. Or extend `defineSyncTable` to accept a
-relation — a join path to the domain rather than a column — which keeps the
-schema normalised at the cost of joins in the permission check, the initial
-sync query, and the change-notification lookup.
+Two ways out, not yet chosen. Denormalise `wallet_id` onto every synchronised table, which keeps the engine as it is and costs a redundant column plus the discipline of keeping it correct. Or extend `defineSyncTable` to accept a relation — a join path to the domain rather than a column — which keeps the schema normalised at the cost of joins in the permission check, the initial sync query, and the change-notification lookup.
 
-This is the next implementation decision to take, and it blocks synchronising
-records, which is to say it blocks most of the application.
+This is the next implementation decision to take, and it blocks synchronising records, which is to say it blocks most of the application.
 
 ### Protocol
 
-One bidirectional WebSocket (`api.streamInOut`) per table, at `/api/sync`. On
-connect the client names the table and domain; the server checks access through
-the table's `canAccess` and rejects the connection outright if it fails.
+One bidirectional WebSocket (`api.streamInOut`) per table, at `/api/sync`. On connect the client names the table and domain; the server checks access through the table's `canAccess` and rejects the connection outright if it fails.
 
-The client then sends its last-seen timestamp. The server replies with every row
-in that domain changed at or after it, or with every non-deleted row on a
-first-ever connection. From then on both directions stream incrementally for as
-long as the connection is held.
+The client then sends its last-seen timestamp. The server replies with every row in that domain changed at or after it, or with every non-deleted row on a first-ever connection. From then on both directions stream incrementally for as long as the connection is held.
 
-Conflicts resolve by last-write-wins on `op_time`. Creates never conflict, since
-identifiers are client-generated UUIDs. Deletes are ordinary updates setting
-`deleted`, so a later edit can resurrect a row — which is what makes deletion
-converge without tombstone bookkeeping.
+Conflicts resolve by last-write-wins on `op_time`. Creates never conflict, since identifiers are client-generated UUIDs. Deletes are ordinary updates setting `deleted`, so a later edit can resurrect a row — which is what makes deletion converge without tombstone bookkeeping.
 
-Two things guard the domain boundary on writes: rows naming an identifier that
-already exists in a *different* domain are rejected, and the domain column of an
-incoming row is overwritten with the connection's domain rather than trusted, so
-a client cannot write into a wallet it did not connect for.
+Two things guard the domain boundary on writes: rows naming an identifier that already exists in a *different* domain are rejected, and the domain column of an incoming row is overwritten with the connection's domain rather than trusted, so a client cannot write into a wallet it did not connect for.
 
-An echo map suppresses pushing a client's own writes back to it, while still
-delivering a genuinely later change to the same row from elsewhere.
+An echo map suppresses pushing a client's own writes back to it, while still delivering a genuinely later change to the same row from elsewhere.
 
 ### Change notification
 
-Every synchronised table carries three triggers, generated by a PL/pgSQL loop
-over the table list in `backend/db/migrations/0001_triggers.sql`. One enforces
-last-write-wins at the database level, discarding an update whose `op_time` is
-older than the stored row's. The others publish the affected identifiers to a
-per-table `NOTIFY` channel on change. The engine subscribes lazily: a channel is
-listened to on first use rather than from a hardcoded list.
+Every synchronised table carries three triggers, generated by a PL/pgSQL loop over the table list in `backend/db/migrations/0001_triggers.sql`. One enforces last-write-wins at the database level, discarding an update whose `op_time` is older than the stored row's. The others publish the affected identifiers to a per-table `NOTIFY` channel on change. The engine subscribes lazily: a channel is listened to on first use rather than from a hardcoded list.
 
 ### Testability
 
-The engine's dependencies are injected as two interfaces — `SyncStore` for
-storage and `SyncEvents` for change notification — so `engine.ts` imports
-neither the database nor the Encore runtime. The real implementations live in
-`store.ts` and `events.ts` and are assembled only in the controller.
+The engine's dependencies are injected as two interfaces — `SyncStore` for storage and `SyncEvents` for change notification — so `engine.ts` imports neither the database nor the Encore runtime. The real implementations live in `store.ts` and `events.ts` and are assembled only in the controller.
 
-This is what lets the test suite run the real engine against in-memory fakes,
-with no Postgres and no Encore, covering access rejection, last-write-wins in
-both directions, live push, echo suppression, and both domain-boundary attacks.
-It also required a plain `SyncPermissionError` in place of Encore's `APIError`,
-which cannot even be imported without the native runtime; the controller
-translates it at the boundary.
+This is what lets the test suite run the real engine against in-memory fakes, with no Postgres and no Encore, covering access rejection, last-write-wins in both directions, live push, echo suppression, and both domain-boundary attacks. It also required a plain `SyncPermissionError` in place of Encore's `APIError`, which cannot even be imported without the native runtime; the controller translates it at the boundary.
 
 ## Materialising planned payments
 
-Planned payments need upcoming occurrences to become concrete rows without
-network coordination, since several offline devices may independently decide an
-occurrence should exist.
+Planned payments need upcoming occurrences to become concrete rows without network coordination, since several offline devices may independently decide an occurrence should exist.
 
-**An unreviewed occurrence is never written.** Expanding a recurrence rule over
-a date range is a pure computation — every device gets the same answer, and
-there is nothing to disagree about until someone acts. Upcoming occurrences are
-therefore a client-side projection: computed for display, never inserted. A
-`planned_entry` row is created only when the user actually approves or dismisses
-one.
+**An unreviewed occurrence is never written.** Expanding a recurrence rule over a date range is a pure computation — every device gets the same answer, and there is nothing to disagree about until someone acts. Upcoming occurrences are therefore a client-side projection: computed for display, never inserted. A `planned_entry` row is created only when the user actually approves or dismisses one.
 
-This removes the problem rather than managing it. Because every row that exists
-represents a deliberate action, an ordinary `op_time` of now is always correct
-on it; there is no case of a device passively regenerating a default and
-overwriting a real decision, because nothing is written passively.
+This removes the problem rather than managing it. Because every row that exists represents a deliberate action, an ordinary `op_time` of now is always correct on it; there is no case of a device passively regenerating a default and overwriting a real decision, because nothing is written passively.
 
-**Identifiers are deterministic anyway,** for a narrower reason: the same
-occurrence can still be acted on independently on two offline devices before
-either syncs. Both are genuine actions, so last-write-wins between them is
-correct regardless — determinism just makes it resolve to one row rather than
-two duplicates. The client computes
-`uuidv5(planned.id, "<domain>:" + occurrenceDateISO)`, where `<domain>` is
-`entry` or `record` so that an entry and the record it produces do not collide.
-No schema change: identifier columns are already plain UUIDs, and determinism is
-only a matter of which value the client supplies.
+**Identifiers are deterministic anyway,** for a narrower reason: the same occurrence can still be acted on independently on two offline devices before either syncs. Both are genuine actions, so last-write-wins between them is correct regardless — determinism just makes it resolve to one row rather than two duplicates. The client computes `uuidv5(planned.id, "<domain>:" + occurrenceDateISO)`, where `<domain>` is `entry` or `record` so that an entry and the record it produces do not collide. No schema change: identifier columns are already plain UUIDs, and determinism is only a matter of which value the client supplies.
 
-Two *conflicting* real actions on one occurrence — approved on one device,
-dismissed on another — is an ordinary concurrent edit, and last-write-wins is
-the expected resolution rather than a problem to solve here.
+Two *conflicting* real actions on one occurrence — approved on one device, dismissed on another — is an ordinary concurrent edit, and last-write-wins is the expected resolution rather than a problem to solve here.
 
 ## Infrastructure
 
-**Backend** — Encore (TypeScript), built as a Docker image. Migrations run on
-boot when `CLOUD_PROVIDER=jelastic` is set.
+**Backend** — Encore (TypeScript), built as a Docker image. Migrations run on boot when `CLOUD_PROVIDER=jelastic` is set.
 
-**Frontend** — Nuxt, statically generated and embedded into the backend image as
-an SPA, served by `backend/spa`.
+**Frontend** — Nuxt, statically generated and embedded into the backend image as an SPA, served by `backend/spa`.
 
-**Hosting** — Jelastic (Infomaniak), with `dev` and `prod` environments driven
-from branches of the same name by `.github/workflows/build-push-deploy.yml`.
-Setting up a new environment is not automated; see `deployment.md`.
+**Hosting** — Jelastic (Infomaniak), with `dev` and `prod` environments driven from branches of the same name by `.github/workflows/build-push-deploy.yml`. Setting up a new environment is not automated; see `deployment.md`.
 
-**Database** — Postgres, one instance per environment, created and configured by
-hand per `deployment.md`.
+**Database** — Postgres, one instance per environment, created and configured by hand per `deployment.md`.
 
 ## Where the frontend stands
 
-Not built. The repository holds an initial Nuxt scaffold and nothing else. The
-client-side half of the sync engine, the local PGlite store, the encryption
-layer, and the port of `wallet-spa`'s interface are all outstanding — see
-`roadmap.md`.
+Not built. The repository holds an initial Nuxt scaffold and nothing else. The client-side half of the sync engine, the local PGlite store, the encryption layer, and the port of `wallet-spa`'s interface are all outstanding — see `roadmap.md`.
 
-`wallet-spa`'s PouchDB layer does not carry over; PGlite is a different storage
-engine entirely and the data access has to be rebuilt. Its Vue components,
-forms, stores and translations should transfer with moderate rework, being a Vue
-SPA to Nuxt move rather than a rewrite.
+`wallet-spa`'s PouchDB layer does not carry over; PGlite is a different storage engine entirely and the data access has to be rebuilt. Its Vue components, forms, stores and translations should transfer with moderate rework, being a Vue SPA to Nuxt move rather than a rewrite.
 
 ## Future: double-entry bookkeeping
 
-A unified double-entry model would replace transfers, planned payments, savings
-goals, categories and debts with a single concept, where every entry has
-multiple debit and credit lines — a salary split between spending money and a
-holiday fund becomes one entry rather than several linked ones. It is a better
-model. It is deferred to v2 so that v1 does not migrate the data model twice
-before anything ships. See `decisions.md`.
+A unified double-entry model would replace transfers, planned payments, savings goals, categories and debts with a single concept, where every entry has multiple debit and credit lines — a salary split between spending money and a holiday fund becomes one entry rather than several linked ones. It is a better model. It is deferred to v2 so that v1 does not migrate the data model twice before anything ships. See `decisions.md`.
