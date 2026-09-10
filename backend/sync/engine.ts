@@ -5,26 +5,26 @@ import {
   SyncPermissionError,
   SyncStore,
   SyncTableConfig,
-} from "./types";
+} from './types'
 
 export interface SyncHandshake {
   /**
    * Which registered table to sync. Registered names are in `sync/tables/*.ts`
    */
-  table: string;
+  table: string
   /**
    * The domain, currently always a wallet id, to scope this stream to
    */
-  domainId: string;
-  lastOnline?: Date;
+  domainId: string
+  lastOnline?: Date
 }
 
 export interface SyncInMessage {
-  rows: Row[];
+  rows: Row[]
 }
 
 export interface SyncOutMessage {
-  rows: Row[];
+  rows: Row[]
 }
 
 /**
@@ -33,16 +33,16 @@ export interface SyncOutMessage {
  * Encore's `StreamInOut` satisfies this structurally, so tests can pass a plain fake instead
  */
 export interface SyncStream {
-  send(msg: SyncOutMessage): Promise<void>;
-  [Symbol.asyncIterator](): AsyncIterator<SyncInMessage>;
+  send(msg: SyncOutMessage): Promise<void>
+  [Symbol.asyncIterator](): AsyncIterator<SyncInMessage>
 }
 
 /**
  * Injected rather than imported, so this module pulls in neither `db` nor the Encore runtime
  */
 export interface SyncDeps {
-  store: SyncStore;
-  events: SyncEvents;
+  store: SyncStore
+  events: SyncEvents
 }
 
 /**
@@ -58,19 +58,19 @@ function filterEcho(
   idKey: string,
   opTimeKey: string,
 ) {
-  const result = [...rows];
+  const result = [...rows]
   for (let i = result.length - 1; i >= 0; --i) {
-    const id = result[i]![idKey] as string;
-    const inEcho = echo.get(id);
+    const id = result[i]![idKey] as string
+    const inEcho = echo.get(id)
     if (inEcho) {
-      echo.delete(id);
-      const rowOpTime = new Date(result[i]![opTimeKey] as string | Date);
+      echo.delete(id)
+      const rowOpTime = new Date(result[i]![opTimeKey] as string | Date)
       if (inEcho.valueOf() === rowOpTime.valueOf()) {
-        result.splice(i, 1);
+        result.splice(i, 1)
       }
     }
   }
-  return result;
+  return result
 }
 
 /**
@@ -90,79 +90,79 @@ export async function runSyncStream(
   if (!(await config.canAccess(userId, handshake.domainId))) {
     throw new SyncPermissionError(
       `You do not have permission to access this "${config.name}" domain, or it doesn't exist`,
-    );
+    )
   }
 
-  const { keys } = config;
-  const { store, events } = deps;
-  const echo = new Map<string, Date>();
+  const { keys } = config
+  const { store, events } = deps
+  const echo = new Map<string, Date>()
 
   const listener = async (payload: Changes) => {
     const rows = await store.selectByIdsInDomain(
       handshake.domainId,
       payload.ids,
-    );
-    const filtered = filterEcho(rows, echo, keys.id, keys.opTime);
+    )
+    const filtered = filterEcho(rows, echo, keys.id, keys.opTime)
     if (filtered.length > 0) {
-      await stream.send({ rows: filtered });
+      await stream.send({ rows: filtered })
     }
-  };
+  }
 
   try {
     const initialRows = await store.selectInitial(
       handshake.domainId,
       handshake.lastOnline ? { since: handshake.lastOnline } : {},
-    );
+    )
     if (initialRows.length > 0) {
-      await stream.send({ rows: initialRows });
+      await stream.send({ rows: initialRows })
     }
 
-    await events.ensureListening();
-    events.onChange(listener);
+    await events.ensureListening()
+    events.onChange(listener)
 
     for await (const incoming of stream) {
       const ids = incoming.rows
         .map((r) => r[keys.id] as string | undefined)
-        .filter((id): id is string => Boolean(id));
+        .filter((id): id is string => Boolean(id))
 
       if (ids.length === 0) {
-        continue;
+        continue
       }
 
       const [validExisting, invalidIds] = await Promise.all([
         store.selectByIdsInDomain(handshake.domainId, ids),
         store.selectIdsOutsideDomain(handshake.domainId, ids),
-      ]);
+      ])
 
       const byId = new Map(
         validExisting.map((row) => [row[keys.id] as string, row]),
-      );
-      const invalidIdSet = new Set(invalidIds);
+      )
+      const invalidIdSet = new Set(invalidIds)
 
       // merge onto the existing row so the store receives a complete one to upsert
       const toUpsert = incoming.rows
         .filter((r) => !invalidIdSet.has(r[keys.id] as string))
         .map((r) => {
-          const id = r[keys.id] as string;
-          const existing = byId.get(id);
+          const id = r[keys.id] as string
+          const existing = byId.get(id)
 
           // record this write so its own echo is filtered out later
-          echo.set(id, new Date(r[keys.opTime] as string));
+          echo.set(id, new Date(r[keys.opTime] as string))
 
-          const merged: Row = existing ? { ...existing, ...r } : { ...r };
+          const merged: Row = existing ? { ...existing, ...r } : { ...r }
           // overwrite rather than trust, so a client cannot write into another domain
-          merged[keys.domain] = handshake.domainId;
-          return merged;
-        });
+          merged[keys.domain] = handshake.domainId
+          return merged
+        })
 
-      await store.upsert(toUpsert);
+      await store.upsert(toUpsert)
     }
   } catch (err) {
     if (err instanceof SyncPermissionError) {
-      throw err;
+      throw err
     }
-    console.error(`sync stream ("${config.name}") encountered an error:`, err);
+    console.error(`sync stream ("${config.name}") encountered an error:`, err)
   } finally {
-    events.offChange(listener);
+    events.offChange(listener)
   }
 }

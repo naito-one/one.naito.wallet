@@ -1,5 +1,5 @@
-import { ensureListening, subscriber } from "../db/database";
-import { SyncEvents } from "./types";
+import { ensureListening, subscriber } from '../db/database'
+import { SyncEvents } from './types'
 
 /**
  * The real `SyncEvents`, backed by Postgres LISTEN/NOTIFY
@@ -8,10 +8,10 @@ export function createPgSyncEvents(channel: string): SyncEvents {
   return {
     ensureListening: () => ensureListening(channel),
     onChange(handler) {
-      subscriber.notifications.addListener(channel, handler);
+      subscriber.notifications.addListener(channel, handler)
     },
     offChange(handler) {
-      subscriber.notifications.removeListener(channel, handler);
+      subscriber.notifications.removeListener(channel, handler)
     },
-  };
+  }
 }

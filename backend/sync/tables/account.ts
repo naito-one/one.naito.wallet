@@ -1,9 +1,9 @@
-import { account } from "../../db/schema";
-import { defineSyncTable } from "../registry";
-import { canAccessWallet } from "./access";
+import { account } from '../../db/schema'
+import { defineSyncTable } from '../registry'
+import { canAccessWallet } from './access'
 
 export const accountSync = defineSyncTable({
-  name: "account",
+  name: 'account',
   table: account,
   columns: {
     id: account.id,
@@ -12,4 +12,4 @@ export const accountSync = defineSyncTable({
     domain: account.walletId,
   },
   canAccess: canAccessWallet,
-});
+})

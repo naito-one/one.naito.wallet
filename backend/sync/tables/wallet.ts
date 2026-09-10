@@ -1,10 +1,10 @@
-import { wallet } from "../../db/schema";
-import { defineSyncTable } from "../registry";
-import { canAccessWallet } from "./access";
+import { wallet } from '../../db/schema'
+import { defineSyncTable } from '../registry'
+import { canAccessWallet } from './access'
 
 // a wallet's domain is itself
 export const walletSync = defineSyncTable({
-  name: "wallet",
+  name: 'wallet',
   table: wallet,
   columns: {
     id: wallet.id,
@@ -13,4 +13,4 @@ export const walletSync = defineSyncTable({
     domain: wallet.id,
   },
   canAccess: canAccessWallet,
-});
+})

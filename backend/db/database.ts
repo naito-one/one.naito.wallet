@@ -1,39 +1,37 @@
-import { SQLDatabase } from "encore.dev/storage/sqldb";
-import createSubscriber from "pg-listen";
-import { migrate } from "drizzle-orm/pglite/migrator";
-import { drizzle } from "drizzle-orm/node-postgres";
-import * as schema from "./schema";
-import log from "encore.dev/log";
-import { Changes } from "../sync/types";
+import { SQLDatabase } from 'encore.dev/storage/sqldb'
+import createSubscriber from 'pg-listen'
+import { migrate } from 'drizzle-orm/pglite/migrator'
+import { drizzle } from 'drizzle-orm/node-postgres'
+import * as schema from './schema'
+import log from 'encore.dev/log'
+import { Changes } from '../sync/types'
 
-const DB = new SQLDatabase("one.naito.wallet", {
+const DB = new SQLDatabase('one.naito.wallet', {
   migrations: {
-    path: "./migrations",
-    source: "drizzle",
+    path: './migrations',
+    source: 'drizzle',
   },
-});
+})
 
 /**
  * Access to the database with Drizzle ORM
  */
-export const db = drizzle(DB.connectionString, { schema });
+export const db = drizzle(DB.connectionString, { schema })
 
 // apply migrations on jelastic deploy, where Encore does not run them itself
-if (process.env.CLOUD_PROVIDER === "jelastic") {
-  log.info("Migrating database on jelastic with");
+if (process.env.CLOUD_PROVIDER === 'jelastic') {
+  log.info('Migrating database on jelastic with')
   try {
     await migrate(db, {
-      migrationsFolder: "/workspace/backend/db/migrations",
-    });
-    log.info("Finished migrating database");
+      migrationsFolder: '/workspace/backend/db/migrations',
+    })
+    log.info('Finished migrating database')
   } catch (e) {
-    log.error("Failed to migrate database");
-    log.error(e);
+    log.error('Failed to migrate database')
+    log.error(e)
   }
 } else {
-  log.info(
-    `Ignoring migrations on non-jelastic: ${process.env.CLOUD_PROVIDER}`,
-  );
+  log.info(`Ignoring migrations on non-jelastic: ${process.env.CLOUD_PROVIDER}`)
 }
 
 /**
@@ -43,25 +41,25 @@ if (process.env.CLOUD_PROVIDER === "jelastic") {
  */
 export const subscriber = createSubscriber<Record<string, Changes>>({
   connectionString: DB.connectionString,
-});
+})
 
-const connected = subscriber.connect();
-connected.catch(log.error);
+const connected = subscriber.connect()
+connected.catch(log.error)
 
-const listenedChannels = new Set<string>();
+const listenedChannels = new Set<string>()
 
 /**
  * Idempotently ensure the subscriber is listening on `channel`, safe to call once per incoming sync stream connection
  */
 export async function ensureListening(channel: string) {
   if (listenedChannels.has(channel)) {
-    return;
+    return
   }
-  listenedChannels.add(channel);
-  await connected;
-  await subscriber.listenTo(channel);
+  listenedChannels.add(channel)
+  await connected
+  await subscriber.listenTo(channel)
 }
 
-process.on("exit", () => {
-  subscriber.close();
-});
+process.on('exit', () => {
+  subscriber.close()
+})

@@ -3,11 +3,11 @@ import {
   UpdateUserDto,
   Response,
   UserResponse,
-} from "./user.interface";
-import { users } from "../db/schema";
-import { db } from "../db/database";
-import { eq, asc } from "drizzle-orm";
-import { getOffset, paginatedData } from "./utils";
+} from './user.interface'
+import { users } from '../db/schema'
+import { db } from '../db/database'
+import { eq, asc } from 'drizzle-orm'
+import { getOffset, paginatedData } from './utils'
 
 const UserService = {
   count: async (): Promise<number> => {
@@ -114,4 +114,4 @@ const UserService = {
   },
 }
 
-export default UserService;
+export default UserService

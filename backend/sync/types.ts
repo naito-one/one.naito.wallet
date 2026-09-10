@@ -1,22 +1,22 @@
-import { PgColumn, PgTable } from "drizzle-orm/pg-core";
+import { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 
 // untyped because this module is shared across tables of different shapes, real typing lives in each `sync/tables/*.ts` and the Drizzle schema it wraps
-export type Row = Record<string, unknown>;
+export type Row = Record<string, unknown>
 
 /**
  * Payload of a change notification, as published by the `notify_table_change` trigger
  */
 export interface Changes {
-  ids: string[];
-  action: "INSERT" | "UPDATE" | "DELETE";
-  timestamp: string;
+  ids: string[]
+  action: 'INSERT' | 'UPDATE' | 'DELETE'
+  timestamp: string
 }
 
 export interface InitialSyncFilter {
   /**
    * Rows with opTime >= since, for an incremental sync. Unset means every non-deleted row, for a first-ever sync
    */
-  since?: Date;
+  since?: Date
 }
 
 /**
@@ -26,21 +26,21 @@ export interface SyncStore {
   /**
    * Rows in `domainId` for the initial sync on connect
    */
-  selectInitial(domainId: string, filter: InitialSyncFilter): Promise<Row[]>;
+  selectInitial(domainId: string, filter: InitialSyncFilter): Promise<Row[]>
   /**
    * Rows among `ids` that are in `domainId`, used both for live-push reads and to validate incoming writes
    */
-  selectByIdsInDomain(domainId: string, ids: string[]): Promise<Row[]>;
+  selectByIdsInDomain(domainId: string, ids: string[]): Promise<Row[]>
   /**
    * Ids among `ids` that exist but belong to a different domain, which must be rejected
    */
-  selectIdsOutsideDomain(domainId: string, ids: string[]): Promise<string[]>;
+  selectIdsOutsideDomain(domainId: string, ids: string[]): Promise<string[]>
   /**
    * Last-write-wins upsert
    *
    * An implementation must keep the existing row, rather than apply the incoming one, whenever the existing opTime is already >= the incoming one. This mirrors the `replace_if_newer` trigger
    */
-  upsert(rows: Row[]): Promise<void>;
+  upsert(rows: Row[]): Promise<void>
 }
 
 /**
@@ -50,9 +50,9 @@ export interface SyncEvents {
   /**
    * Start receiving notifications for this table's channel, if not already listening
    */
-  ensureListening(): Promise<void>;
-  onChange(handler: (payload: Changes) => void): void;
-  offChange(handler: (payload: Changes) => void): void;
+  ensureListening(): Promise<void>
+  onChange(handler: (payload: Changes) => void): void
+  offChange(handler: (payload: Changes) => void): void
 }
 
 /**
@@ -70,10 +70,10 @@ export class SyncPermissionError extends Error {}
  * TODO: a single column only reaches a domain one hop away, which excludes `record` and everything below it. See docs/decisions.md
  */
 export interface SyncColumns {
-  id: PgColumn;
-  opTime: PgColumn;
-  deleted: PgColumn;
-  domain: PgColumn;
+  id: PgColumn
+  opTime: PgColumn
+  deleted: PgColumn
+  domain: PgColumn
 }
 
 /**
@@ -82,30 +82,31 @@ export interface SyncColumns {
  * `name` is what clients send in the handshake to select this table, and does not need to match the SQL table name
  */
 export interface SyncTableInput<T extends PgTable = PgTable> {
-  name: string;
-  table: T;
-  columns: SyncColumns;
+  name: string
+  table: T
+  columns: SyncColumns
   /**
    * Whether `userId` may read and write rows scoped to `domainId`
    */
-  canAccess: (userId: string, domainId: string) => Promise<boolean>;
+  canAccess: (userId: string, domainId: string) => Promise<boolean>
 }
 
 /**
  * A registered sync table, with each configured column resolved to its JS property key at registration time, so the engine never guesses property names at runtime
  */
-export interface SyncTableConfig<T extends PgTable = PgTable>
-  extends SyncTableInput<T> {
+export interface SyncTableConfig<
+  T extends PgTable = PgTable,
+> extends SyncTableInput<T> {
   /**
    * Postgres NOTIFY channel this table's triggers publish to, as `${sqlTableName}_changes`
    *
    * Derived from the table's real SQL name rather than from `name`, which is allowed to differ from it
    */
-  channel: string;
+  channel: string
   keys: {
-    id: string;
-    opTime: string;
-    deleted: string;
-    domain: string;
-  };
+    id: string
+    opTime: string
+    deleted: string
+    domain: string
+  }
 }

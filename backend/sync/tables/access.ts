@@ -1,6 +1,6 @@
-import { and, eq } from "drizzle-orm";
-import { db } from "../../db/database";
-import { walletAccess } from "../../db/schema";
+import { and, eq } from 'drizzle-orm'
+import { db } from '../../db/database'
+import { walletAccess } from '../../db/schema'
 
 /**
  * Whether `userId` has been granted access to wallet `walletId`, shared by every table whose domain is, or belongs to, a wallet
@@ -23,5 +23,5 @@ export async function canAccessWallet(
           ),
         )
     ).length > 0
-  );
+  )
 }
