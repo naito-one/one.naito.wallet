@@ -11,6 +11,7 @@ A local-first, end-to-end encrypted, self-hostable personal finance app.
 - [`docs/decisions.md`](docs/decisions.md) — why the design is the way it is, and what's still open
 - [`docs/deployment.md`](docs/deployment.md) — what a new backend environment needs before it'll boot
 - [`docs/roadmap.md`](docs/roadmap.md) — phased plan and current status
+- [`CHANGELOG.md`](CHANGELOG.md) — what shipped in each release
 
 ## Stack
 

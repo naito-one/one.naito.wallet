@@ -89,3 +89,44 @@ jobs:
           env-name: wallet-${{ steps.meta.outputs.tag-names }}
           tag: ${{ steps.meta.outputs.tag-names }}
           node-id: ${{ fromJson(env.JELASTIC_NODE_IDS)[steps.meta.outputs.tag-names] }}
+
+  # Creates a GitHub Release from CHANGELOG.md on push to prod. Skips silently if a release for the current backend/package.json version already exists, so a redeploy without a version bump (a hotfix) doesn't fail — see CHANGELOG.md for the release process.
+  release:
+    needs: build-push-deploy
+    if: github.ref == 'refs/heads/prod'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Read version
+        id: version
+        run: echo "version=$(node -p "require('./backend/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Check for an existing release
+        id: existing
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "v${{ steps.version.outputs.version }}" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Extract release notes
+        if: steps.existing.outputs.exists == 'false'
+        run: node scripts/get-release-notes.mjs "${{ steps.version.outputs.version }}" release-notes.md
+
+      - name: Create GitHub release
+        if: steps.existing.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "v${{ steps.version.outputs.version }}" --repo "${{ github.repository }}" --title "v${{ steps.version.outputs.version }}" --notes-file release-notes.md --target "${{ github.sha }}"

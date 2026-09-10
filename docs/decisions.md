@@ -232,3 +232,9 @@ The encryption proof of concept used protobuf for its message payloads. For the 
 ### Double-entry bookkeeping data model
 
 A unified double-entry model would subsume transfers, planned payments, savings goals, categories and debts into a single concept. It is a better model. It is also a data-model-wide change, and doing it before v1 ships would mean migrating the data model twice. Deferred to v2 deliberately; see `architecture.md`.
+
+### Showing the changelog in the UI
+
+`CHANGELOG.md` (Keep a Changelog format) is the single source of truth for what shipped in each version, and it stays that way even once this happens — no separate structured file maintained by hand alongside it, since that would just be two sources that can drift.
+
+The planned shape: generalise `scripts/get-release-notes.mjs` (which currently extracts one version's section, for the release workflow) into a real parser that returns every version's heading, date and body as structured data, then expose that either as a build-time generated JSON file bundled into the frontend, or as a small Encore endpoint that parses `CHANGELOG.md` on request. Not decided which, and not needed until there's an actual UI surface (a "what's new" panel, a settings-page link) to put it behind.

@@ -10,6 +10,13 @@ Backend-specific Encore guidance is in `backend/.claude/CLAUDE.md` (CLI-generate
 - **Pending decisions** are in `docs/decisions.md`, along with the reasoning behind settled ones and the alternatives that were rejected. Check it before proposing a design change — it may already have been weighed.
 - **Keep the markdown in `docs/` up to date** as part of doing the work, not afterwards. A change to the schema, the sync engine or the crypto design should land with the doc edit that reflects it. Specs describe the current design; rationale, rejected options and open questions go in `decisions.md`.
 - **Do not touch the Trello board unless asked.** Reading it for context is fine; creating cards, moving them or commenting happens only on explicit request.
+- **Add an entry to `CHANGELOG.md`'s `[Unreleased]` section** for any user-visible change, as part of the same commit — same rule as the other docs. Internal refactors, docs-only changes and test-only changes don't need one.
+
+## Releasing
+
+`backend/package.json`'s `version` is the single canonical version for the app — it ships as one Docker image, so the frontend doesn't carry its own. To cut a release: rename `CHANGELOG.md`'s `[Unreleased]` heading to `[X.Y.Z] - YYYY-MM-DD`, bump `backend/package.json` to match, start a fresh empty `[Unreleased]` above it, and push to `prod`.
+
+`.github/workflows/build-push-deploy.yml`'s `release` job then reads that version's section verbatim (via `scripts/get-release-notes.mjs`) and publishes it as a GitHub Release, tagged `vX.Y.Z`. It fails loudly if the version was bumped but the changelog wasn't. It skips silently if a release for that version already exists, so redeploying `prod` without a version bump — a hotfix — is safe and creates nothing.
 
 ## Package managers differ per workspace
 
