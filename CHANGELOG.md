@@ -7,3 +7,12 @@ Add entries under `## [Unreleased]` as you work, grouped under `### Added`, `###
 On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads the section matching the current version verbatim and publishes it as the GitHub Release notes — see `scripts/get-release-notes.mjs`. A push that doesn't correspond to a version bump (a hotfix redeploy) is safe: the workflow only creates a release the first time it sees that version's tag, and skips it otherwise.
 
 ## [Unreleased]
+
+### Security
+
+- Production traffic is now redirected from HTTP to HTTPS at the load balancer, and responses carry HSTS and baseline hardening headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`).
+
+### Changed
+
+- The sync engine's WebSocket connection (`/api/sync`) no longer gets silently dropped by the load balancer after sitting idle — see `docs/deployment.md` §3.
+- Static assets are now served with gzip compression and a Cache-Control policy (long-lived immutable caching for Nuxt's hashed build output, no caching for anything that can change between deploys).
