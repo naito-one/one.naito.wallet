@@ -1,6 +1,6 @@
 {
-  "id": "b5612d89-488d-4cc2-ac13-26d6ba289615",
-  "prevId": "e2315727-83b0-4d49-b99f-1ecba17e948f",
+  "id": "9ec2a448-e838-4d16-82cc-c8cc7589369e",
+  "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -64,15 +64,15 @@
         "account_wallet_id_wallet_id_fk": {
           "name": "account_wallet_id_wallet_id_fk",
           "tableFrom": "account",
+          "tableTo": "wallet",
           "columnsFrom": [
             "wallet_id"
           ],
-          "tableTo": "wallet",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -147,39 +147,39 @@
         "category_wallet_id_wallet_id_fk": {
           "name": "category_wallet_id_wallet_id_fk",
           "tableFrom": "category",
+          "tableTo": "wallet",
           "columnsFrom": [
             "wallet_id"
           ],
-          "tableTo": "wallet",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "category_category_id_category_id_fk": {
           "name": "category_category_id_category_id_fk",
           "tableFrom": "category",
+          "tableTo": "category",
           "columnsFrom": [
             "category_id"
           ],
-          "tableTo": "category",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "category_wallet_id_key_unique": {
           "name": "category_wallet_id_key_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "wallet_id",
             "key"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -247,15 +247,15 @@
         "debt_wallet_id_wallet_id_fk": {
           "name": "debt_wallet_id_wallet_id_fk",
           "tableFrom": "debt",
+          "tableTo": "wallet",
           "columnsFrom": [
             "wallet_id"
           ],
-          "tableTo": "wallet",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -281,15 +281,27 @@
           "primaryKey": false,
           "notNull": true
         },
-        "payload": {
-          "name": "payload",
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fingerprint": {
+          "name": "fingerprint",
           "type": "bytea",
           "primaryKey": false,
           "notNull": true
         },
-        "method": {
-          "name": "method",
+        "nickname": {
+          "name": "nickname",
           "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "verified_at": {
+          "name": "verified_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
         },
@@ -308,21 +320,7 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {
-        "known_user_owner_id_users_id_fk": {
-          "name": "known_user_owner_id_users_id_fk",
-          "tableFrom": "known_user",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "tableTo": "users",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -377,15 +375,15 @@
         "label_wallet_id_wallet_id_fk": {
           "name": "label_wallet_id_wallet_id_fk",
           "tableFrom": "label",
+          "tableTo": "wallet",
           "columnsFrom": [
             "wallet_id"
           ],
-          "tableTo": "wallet",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -478,28 +476,28 @@
         "planned_account_id_account_id_fk": {
           "name": "planned_account_id_account_id_fk",
           "tableFrom": "planned",
+          "tableTo": "account",
           "columnsFrom": [
             "account_id"
           ],
-          "tableTo": "account",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "planned_category_id_category_id_fk": {
           "name": "planned_category_id_category_id_fk",
           "tableFrom": "planned",
+          "tableTo": "category",
           "columnsFrom": [
             "category_id"
           ],
-          "tableTo": "category",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -564,15 +562,15 @@
         "planned_entry_planned_id_planned_id_fk": {
           "name": "planned_entry_planned_id_planned_id_fk",
           "tableFrom": "planned_entry",
+          "tableTo": "planned",
           "columnsFrom": [
             "planned_id"
           ],
-          "tableTo": "planned",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -623,39 +621,39 @@
         "planned_label_planned_id_planned_id_fk": {
           "name": "planned_label_planned_id_planned_id_fk",
           "tableFrom": "planned_label",
+          "tableTo": "planned",
           "columnsFrom": [
             "planned_id"
           ],
-          "tableTo": "planned",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "planned_label_label_id_label_id_fk": {
           "name": "planned_label_label_id_label_id_fk",
           "tableFrom": "planned_label",
+          "tableTo": "label",
           "columnsFrom": [
             "label_id"
           ],
-          "tableTo": "label",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "planned_label_planned_id_label_id_unique": {
           "name": "planned_label_planned_id_label_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "planned_id",
             "label_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -765,77 +763,77 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "NOT \"record\".\"deleted\"",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "record_account_id_account_id_fk": {
           "name": "record_account_id_account_id_fk",
           "tableFrom": "record",
+          "tableTo": "account",
           "columnsFrom": [
             "account_id"
           ],
-          "tableTo": "account",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "record_category_id_category_id_fk": {
           "name": "record_category_id_category_id_fk",
           "tableFrom": "record",
+          "tableTo": "category",
           "columnsFrom": [
             "category_id"
           ],
-          "tableTo": "category",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "record_debt_id_debt_id_fk": {
           "name": "record_debt_id_debt_id_fk",
           "tableFrom": "record",
+          "tableTo": "debt",
           "columnsFrom": [
             "debt_id"
           ],
-          "tableTo": "debt",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "record_planned_id_planned_id_fk": {
           "name": "record_planned_id_planned_id_fk",
           "tableFrom": "record",
+          "tableTo": "planned",
           "columnsFrom": [
             "planned_id"
           ],
-          "tableTo": "planned",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "record_transfer_id_record_id_fk": {
           "name": "record_transfer_id_record_id_fk",
           "tableFrom": "record",
+          "tableTo": "record",
           "columnsFrom": [
             "transfer_id"
           ],
-          "tableTo": "record",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -886,109 +884,39 @@
         "record_label_record_id_record_id_fk": {
           "name": "record_label_record_id_record_id_fk",
           "tableFrom": "record_label",
+          "tableTo": "record",
           "columnsFrom": [
             "record_id"
           ],
-          "tableTo": "record",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "record_label_label_id_label_id_fk": {
           "name": "record_label_label_id_label_id_fk",
           "tableFrom": "record_label",
+          "tableTo": "label",
           "columnsFrom": [
             "label_id"
           ],
-          "tableTo": "label",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "record_label_record_id_label_id_unique": {
           "name": "record_label_record_id_label_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "record_id",
             "label_id"
-          ],
-          "nullsNotDistinct": false
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.users": {
-      "name": "users",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv4()"
-        },
-        "username": {
-          "name": "username",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "salt": {
-          "name": "salt",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "auth_key_hash": {
-          "name": "auth_key_hash",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "encryption_public_key": {
-          "name": "encryption_public_key",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "signing_public_key": {
-          "name": "signing_public_key",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "encryption_public_key_signature": {
-          "name": "encryption_public_key_signature",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "key_method": {
-          "name": "key_method",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "users_username_unique": {
-          "name": "users_username_unique",
-          "columns": [
-            "username"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -1121,55 +1049,29 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "wallet_access_user_id_users_id_fk": {
-          "name": "wallet_access_user_id_users_id_fk",
-          "tableFrom": "wallet_access",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "tableTo": "users",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
-        },
         "wallet_access_wallet_id_wallet_id_fk": {
           "name": "wallet_access_wallet_id_wallet_id_fk",
           "tableFrom": "wallet_access",
+          "tableTo": "wallet",
           "columnsFrom": [
             "wallet_id"
           ],
-          "tableTo": "wallet",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
-        },
-        "wallet_access_granted_by_users_id_fk": {
-          "name": "wallet_access_granted_by_users_id_fk",
-          "tableFrom": "wallet_access",
-          "columnsFrom": [
-            "granted_by"
-          ],
-          "tableTo": "users",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "wallet_access_user_id_wallet_id_unique": {
           "name": "wallet_access_user_id_wallet_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "user_id",
             "wallet_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -1179,10 +1081,10 @@
   },
   "enums": {},
   "schemas": {},
-  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

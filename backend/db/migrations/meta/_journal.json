@@ -5,36 +5,15 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1788878515421,
-      "tag": "0000_public_zaladane",
+      "when": 1789127815830,
+      "tag": "0000_magical_nebula",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "7",
-      "when": 1788878525470,
+      "when": 1789127816859,
       "tag": "0001_triggers",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1789036781249,
-      "tag": "0002_luxuriant_magus",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1789121620217,
-      "tag": "0003_shiny_mojo",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1789121627572,
-      "tag": "0004_user_domain_triggers",
       "breakpoints": true
     }
   ]

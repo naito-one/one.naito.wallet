@@ -58,7 +58,9 @@ encore db reset one.naito.wallet
 
 Then verify the result by querying the database directly rather than trusting the log.
 
-`0001_triggers.sql` is hand-authored and generates all sync triggers with a PL/pgSQL loop over a table-name array. A new synced table has to be added to that array.
+`0001_triggers.sql` is hand-authored and generates all sync triggers with a PL/pgSQL loop over a table-name array. Once it has been applied anywhere, a new synced table gets its triggers from a new custom migration running the same loop over its name, not from an edit to that array.
+
+A change to wallet data usually touches both schemas. A new value goes only in `frontend/app/db/schema.ts`, since on the server it lives inside `payload`; a new table or foreign key goes in both.
 
 ## Frontend
 
@@ -73,7 +75,15 @@ Run from `frontend/`.
 
 `postinstall` runs `nuxt prepare` automatically.
 
-`db:migration:generate` and `db:client:migration:export` are ported from the `synced-pg` proof of concept and **do not work yet** — there is no `frontend/drizzle.config.ts` and no `app/db/`, and neither `drizzle-kit` nor `tsx` is installed. They become relevant in Phase 3 (see `docs/roadmap.md`).
+### Local database
+
+`app/db/schema.ts` is the client's schema: every synced table, with wallet data and known users in plaintext. `app/db/migrations/0001_triggers.sql` is hand-authored and installs `replace_if_newer` on every table through a table-name array, like the backend's; a new synced table needs it too, by a new custom migration once that one has been applied anywhere. After changing the schema, run from `frontend/`:
+
+```bash
+pnpm db:migration:generate
+```
+
+This runs `drizzle-kit generate` into `app/db/migrations/`, then bundles every migration into `app/db/migrations/export.json`, which `app/db/database.ts` applies to PGlite at startup. Commit both. For hand-authored SQL, `pnpm exec drizzle-kit generate --custom --name=<name>`, fill it in, then `pnpm db:client:migration:export`.
 
 ### Native binding pin
 

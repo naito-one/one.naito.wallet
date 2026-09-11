@@ -219,14 +219,10 @@ const OTHER_DOMAIN = '22222222-2222-2222-2222-222222222222'
 function makeRow(overrides: Partial<Row> = {}): Row {
   return {
     id: crypto.randomUUID(),
-    name: 'Groceries',
-    description: null,
-    color: '#ffffff',
-    currency: 'CHF',
-    startBalance: '0',
-    startBalanceDate: new Date('2026-01-01T00:00:00.000Z'),
-    created: new Date('2026-01-01T00:00:00.000Z'),
     walletId: DOMAIN,
+    // opaque to the engine, so a readable marker stands in for ciphertext
+    payload: 'Groceries',
+    method: 'test',
     opTime: new Date('2026-01-01T00:00:00.000Z'),
     deleted: false,
     ...overrides,
@@ -276,7 +272,7 @@ describe('sync engine', () => {
     await waitFor(() => store.get(row.id as string) !== undefined)
 
     expect(store.get(row.id as string)).toMatchObject({
-      name: 'Groceries',
+      payload: 'Groceries',
       walletId: DOMAIN,
     })
 
@@ -286,7 +282,7 @@ describe('sync engine', () => {
 
   it('applies an update with a newer opTime, and ignores one with an older opTime', async () => {
     const existing = makeRow({
-      name: 'Old name',
+      payload: 'Old name',
       opTime: new Date('2026-01-01T00:00:00.000Z'),
     })
     store.seed(existing)
@@ -297,24 +293,26 @@ describe('sync engine', () => {
       rows: [
         {
           id: existing.id,
-          name: 'New name',
+          payload: 'New name',
           opTime: '2026-01-02T00:00:00.000Z',
         },
       ],
     })
-    await waitFor(() => store.get(existing.id as string)?.name === 'New name')
+    await waitFor(
+      () => store.get(existing.id as string)?.payload === 'New name',
+    )
 
     stream.push({
       rows: [
         {
           id: existing.id,
-          name: 'Stale name',
+          payload: 'Stale name',
           opTime: '2025-12-31T00:00:00.000Z',
         },
       ],
     })
     await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(store.get(existing.id as string)?.name).toBe('New name')
+    expect(store.get(existing.id as string)?.payload).toBe('New name')
 
     stream.end()
     await run
@@ -324,7 +322,7 @@ describe('sync engine', () => {
     const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
     await waitFor(() => events.hasListeners())
 
-    const row = makeRow({ name: 'Added by another client' })
+    const row = makeRow({ payload: 'Added by another client' })
     store.seed(row) // simulates another connection having written this row
     events.emit({
       ids: [row.id as string],
@@ -335,7 +333,7 @@ describe('sync engine', () => {
     await waitFor(() => stream.sent.length > 0)
     expect(stream.sent[0]!.rows[0]).toMatchObject({
       id: row.id,
-      name: 'Added by another client',
+      payload: 'Added by another client',
     })
 
     stream.end()
@@ -359,7 +357,7 @@ describe('sync engine', () => {
     // a later, independent change to the same row must NOT be suppressed
     store.seed({
       ...store.get(id)!,
-      name: 'Changed elsewhere',
+      payload: 'Changed elsewhere',
       opTime: new Date('2026-01-06T00:00:00.000Z'),
     })
     events.emit({
@@ -371,7 +369,7 @@ describe('sync engine', () => {
     await waitFor(() => stream.sent.length > 0)
     expect(stream.sent[0]!.rows[0]).toMatchObject({
       id,
-      name: 'Changed elsewhere',
+      payload: 'Changed elsewhere',
     })
 
     stream.end()
@@ -382,7 +380,7 @@ describe('sync engine', () => {
     const foreignRow = makeRow({
       id: 'shared-id',
       walletId: OTHER_DOMAIN,
-      name: 'Not yours',
+      payload: 'Not yours',
     })
     store.seed(foreignRow)
 
@@ -390,14 +388,18 @@ describe('sync engine', () => {
 
     stream.push({
       rows: [
-        { id: 'shared-id', name: 'Hijacked', opTime: new Date().toISOString() },
+        {
+          id: 'shared-id',
+          payload: 'Hijacked',
+          opTime: new Date().toISOString(),
+        },
       ],
     })
     await new Promise((resolve) => setTimeout(resolve, 50))
 
-    // name would be "Hijacked" if row wasn't properly rejected
+    // payload would be "Hijacked" if row wasn't properly rejected
     expect(store.get('shared-id')).toMatchObject({
-      name: 'Not yours',
+      payload: 'Not yours',
       walletId: OTHER_DOMAIN,
     })
 
@@ -411,7 +413,7 @@ describe('sync engine', () => {
     // the sneaky client is trying to create a row with an arbitrary domain that doesn't match the sync's domain
     // the protect function is defined in the test (above), and replaces the domain with the sync's domain. so all we are testing is that the protect function is in fact called
     // other integration tests with db access will confirm that each table's actual protection function works as expected
-    const row = makeRow({ walletId: OTHER_DOMAIN, name: 'Sneaky' })
+    const row = makeRow({ walletId: OTHER_DOMAIN, payload: 'Sneaky' })
     stream.push({
       rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
     })
@@ -420,7 +422,7 @@ describe('sync engine', () => {
     // domain was silently fixed, protect was called
     expect(store.get(row.id as string)).toMatchObject({
       walletId: DOMAIN,
-      name: 'Sneaky',
+      payload: 'Sneaky',
     })
 
     stream.end()

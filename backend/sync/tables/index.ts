@@ -1,7 +1,7 @@
 /**
  * Importing each module registers it with the sync engine as a side effect
  *
- * To add a table: give it the sync columns in the schema, add its name to the trigger array in the migration, create a `sync/tables/x.ts` following the pattern, then import it here
+ * To add a table: give it the sync columns in the schema, give it the triggers from `db/migrations/0001_triggers.sql` in a new migration, create a `sync/tables/x.ts` following the pattern, then import it here
  */
 import './knownUser'
 import './walletAccess'

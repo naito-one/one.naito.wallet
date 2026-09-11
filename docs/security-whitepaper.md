@@ -186,6 +186,7 @@ Identifiers and synchronisation metadata are stored in plaintext, because the se
 | foreign keys | Referential integrity and cascading deletion, enforced server-side as in an ordinary schema |
 | `op_time` | Last-write-wins ordering |
 | `deleted` | Soft deletion, so a deletion propagates as an ordinary update |
+| `method` | Names the suite the payload was sealed under, which has to be known before it can be opened (Section 4) |
 
 Every identifier is a random UUIDv4 and means nothing outside the database. UUIDv4 rather than UUIDv7 specifically because a v7 identifier embeds its creation time, which would leak activity timing that the encryption is otherwise hiding.
 
@@ -200,7 +201,7 @@ All encrypted columns of a row are serialised together and encrypted as a single
 Every plaintext column of the row is bound to the payload as associated data:
 
 ```
-ad      = id || foreign keys || op_time || deleted
+ad      = id || foreign keys || method || op_time || deleted
 payload = SymEnc(DOM_KEY_W, serialise(encrypted columns), ad)
 ```
 

@@ -3,9 +3,6 @@ import * as p from 'drizzle-orm/pg-core'
 
 const defaultUuid = sql`uuidv4()`
 
-// 4 decimal places covers every real currency's minor unit with margin, and avoids float rounding entirely
-const money = () => p.numeric({ precision: 19, scale: 4 })
-
 // raw binary key/signature/ciphertext material — Buffer in, Buffer out, stored as Postgres bytea
 const bytea = p.customType<{ data: Buffer }>({
   dataType() {
@@ -17,6 +14,17 @@ const bytea = p.customType<{ data: Buffer }>({
 const syncColumns = {
   opTime: p.timestamp('op_time', { withTimezone: true }).notNull(),
   deleted: p.boolean().notNull().default(false),
+}
+
+/**
+ * Every column of the client schema (frontend/app/db/schema.ts) that isn't an identifier, a foreign key or sync metadata, sealed as one payload
+ *
+ * Wallet data is sealed under the wallet's domain key, as SymEnc(DOM_KEY_W, serialise(sealed columns), ad = id || foreign keys || method || op_time || deleted) (docs/security-whitepaper.md, Section 6.3)
+ */
+const sealedColumns = {
+  payload: bytea('payload').notNull(),
+  // names the suite `payload` was sealed under, for crypto-agility (Section 4)
+  method: p.text().notNull(),
 }
 
 /**
@@ -49,7 +57,7 @@ export const users = p.pgTable('users', {
 /**
  * A signed, encrypted grant of one user's access to one wallet (docs/security-whitepaper.md, Section 8.1). The security boundary is whether the grantee holds a key that decrypts `wrappedDomainKey`, not this row (Section 8.2)
  *
- * Synchronised to the grantee, whose user id is its domain, so a change to what they can reach reaches them live. The client does not keep it: every grant it needs is re-queried, so it is never read from a stale local copy
+ * Synchronised to the grantee, whose user id is its domain, so a change to what they can reach reaches them live. The client stores it as-is
  */
 export const walletAccess = p.pgTable(
   'wallet_access',
@@ -78,7 +86,7 @@ export const walletAccess = p.pgTable(
     // SymEnc(K_wrap, DOM_KEY_W, ad): the wallet's domain key, wrapped for this user
     wrappedDomainKey: bytea('wrapped_domain_key').notNull(),
 
-    // "read" or "write" (Section 8.2), to be enforced by the sync engine and not cryptographically — restricted to those two values at the application layer, not by a constraint, same as account.currency below
+    // "read" or "write" (Section 8.2), to be enforced by the sync engine and not cryptographically — restricted to those two values at the application layer, not by a constraint
     // TODO: the engine has no read/write distinction yet, so every grant is effectively "write"
     accessLevel: p.text('access_level').notNull(),
 
@@ -98,7 +106,7 @@ export const walletAccess = p.pgTable(
 /**
  * One verified peer in a user's known-users list (docs/security-whitepaper.md, Section 7.3). The row's identity and its owner are plaintext, since the server needs both to scope and route it, but everything the entry actually says — the peer's user id, the fingerprint of their signing key, the nickname, and the verification date — is inside `payload`, sealed under a key derived from the owner's own master key so only they can read it
  *
- * Synchronised with the owner's user id as its domain, rather than a wallet. Like `walletAccess`, the client does not store it: the list is re-read whenever it is acted on, so syncing it only serves to deliver a change live
+ * Synchronised with the owner's user id as its domain, rather than a wallet. The client stores it decrypted, see frontend/app/db/schema.ts
  */
 export const knownUser = p.pgTable('known_user', {
   id: p.uuid().primaryKey().default(defaultUuid),
@@ -107,40 +115,24 @@ export const knownUser = p.pgTable('known_user', {
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
 
-  // SymEnc(K, serialise(peer user id, fingerprint, nickname, verified-at), ad = id || ownerId)
-  payload: bytea('payload').notNull(),
-
-  // names the suite `payload` was sealed under, for crypto-agility (Section 4)
-  method: p.text().notNull(),
-
+  // sealed under the owner's key rather than a domain key: SymEnc(K, serialise(peer user id, fingerprint, nickname, verified-at), ad = id || ownerId)
+  ...sealedColumns,
   ...syncColumns,
 })
-
-// TODO: this, and every table below it, is the client schema. On the server, every user-supplied value collapses into one encrypted payload column, while identifiers and sync metadata stay plaintext. See docs/architecture.md
 
 export const wallet = p.pgTable('wallet', {
   id: p.uuid().primaryKey().default(defaultUuid),
-  name: p.text().notNull(),
-  created: p.timestamp({ withTimezone: true }).notNull(),
+  ...sealedColumns,
   ...syncColumns,
 })
 
-/**
- * No `balance` column: the balance at any date is computed live from `record`, never stored
- *
- * Setting a starting balance and correcting drift are both an adjustment `record` under the wallet's protected "adjustments" category
- */
 export const account = p.pgTable('account', {
   id: p.uuid().primaryKey().default(defaultUuid),
   walletId: p
     .uuid('wallet_id')
     .notNull()
     .references(() => wallet.id, { onDelete: 'cascade' }),
-  name: p.text().notNull(),
-  color: p.text().notNull(),
-  // restricted to CHF/EUR/GBP/USD at the application layer, not by a constraint
-  currency: p.text().notNull(),
-  created: p.timestamp({ withTimezone: true }).notNull(),
+  ...sealedColumns,
   ...syncColumns,
 })
 
@@ -154,13 +146,7 @@ export const category = p.pgTable(
       .notNull()
       .references(() => wallet.id, { onDelete: 'cascade' }),
     categoryId: p.uuid('category_id'),
-    name: p.text().notNull(),
-    color: p.text().notNull(),
-    icon: p.text().notNull(),
-    /**
-     * Stable identifier for the default, non-deletable categories every wallet gets, such as "transfers" and "adjustments". Null for user categories
-     */
-    key: p.text(),
+    ...sealedColumns,
     ...syncColumns,
   },
   (table) => [
@@ -170,7 +156,6 @@ export const category = p.pgTable(
         foreignColumns: [table.id],
       })
       .onDelete('cascade'),
-    p.unique().on(table.walletId, table.key),
   ],
 )
 
@@ -180,26 +165,17 @@ export const label = p.pgTable('label', {
     .uuid('wallet_id')
     .notNull()
     .references(() => wallet.id, { onDelete: 'cascade' }),
-  name: p.text().notNull(),
-  color: p.text().notNull(),
+  ...sealedColumns,
   ...syncColumns,
 })
 
-/**
- * No `balance` column, for the same reason as `account`: it is `SUM(record.value) WHERE debt_id = X`, computed live
- *
- * `closed` stays stored because it can be set independently of the balance, such as when writing off a remainder
- */
 export const debt = p.pgTable('debt', {
   id: p.uuid().primaryKey().default(defaultUuid),
   walletId: p
     .uuid('wallet_id')
     .notNull()
     .references(() => wallet.id, { onDelete: 'cascade' }),
-  payee: p.text().notNull(),
-  description: p.text(),
-  closed: p.boolean().notNull().default(false),
-  created: p.timestamp({ withTimezone: true }).notNull(),
+  ...sealedColumns,
   ...syncColumns,
 })
 
@@ -213,18 +189,11 @@ export const planned = p.pgTable('planned', {
     .uuid('category_id')
     .notNull()
     .references(() => category.id, { onDelete: 'cascade' }),
-  name: p.text().notNull(),
-  value: money().notNull(),
-  payee: p.text(),
-  description: p.text(),
-  startDate: p.timestamp('start_date', { withTimezone: true }).notNull(),
-  // null means a one-time payment
-  recurrenceRule: p.text('recurrence_rule'),
-  created: p.timestamp({ withTimezone: true }).notNull(),
+  ...sealedColumns,
   ...syncColumns,
 })
 
-// labels attached to a planned payment, many-to-many
+// labels attached to a planned payment, many-to-many. nothing to seal
 export const plannedLabel = p.pgTable(
   'planned_label',
   {
@@ -248,9 +217,7 @@ export const plannedEntry = p.pgTable('planned_entry', {
     .uuid('planned_id')
     .notNull()
     .references(() => planned.id, { onDelete: 'cascade' }),
-  approved: p.boolean().notNull().default(false),
-  dismissed: p.boolean().notNull().default(false),
-  plannedDate: p.timestamp('planned_date', { withTimezone: true }).notNull(),
+  ...sealedColumns,
   ...syncColumns,
 })
 
@@ -274,11 +241,7 @@ export const record = p.pgTable(
     plannedId: p
       .uuid('planned_id')
       .references(() => planned.id, { onDelete: 'set null' }),
-    value: money().notNull(),
-    payee: p.text(),
-    description: p.text(),
-    datetime: p.timestamp({ withTimezone: true }).notNull(),
-    created: p.timestamp({ withTimezone: true }).notNull(),
+    ...sealedColumns,
     ...syncColumns,
   },
   (table) => [
@@ -289,15 +252,10 @@ export const record = p.pgTable(
         foreignColumns: [table.id],
       })
       .onDelete('cascade'),
-    // backs the live balance query: SUM(value) WHERE account_id = X AND datetime <= asOf AND NOT deleted
-    p
-      .index('record_account_datetime_idx')
-      .on(table.accountId, table.datetime)
-      .where(sql`NOT ${table.deleted}`),
   ],
 )
 
-// labels attached to a record, many-to-many
+// labels attached to a record, many-to-many. nothing to seal
 export const recordLabel = p.pgTable(
   'record_label',
   {

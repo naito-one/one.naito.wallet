@@ -76,7 +76,7 @@ Documented in the whitepaper as a product feature with an explicit note that it 
 
 ### The known-users list syncs through the server, encrypted
 
-**Decision.** Verified peers are held server-side as ordinary synchronised rows, encrypted under a key derived from the owner's master key, with the row id and owner id bound in as associated data. The server is the store, not a cache of one: the client reads the list fresh each time it acts on it rather than keeping a local copy.
+**Decision.** Verified peers are held server-side as ordinary synchronised rows, encrypted under a key derived from the owner's master key, with the row id and owner id bound in as associated data. Each client keeps a decrypted copy in its local database, like any other synchronised table.
 
 **Rejected: local-only storage.** Nothing to tamper with server-side, but every verified relationship would be lost with the device and would have to be re-established out of band on each new one. Multi-device is a core property of a local-first application; this is not an acceptable trade.
 
@@ -124,9 +124,9 @@ This is a consequence of the full-re-encryption decision above. Had revocation b
 
 ### Plaintext metadata is bound into the AEAD as associated data
 
-**Decision.** Every plaintext column — `id`, the foreign keys, `op_time` and `deleted` — is passed as associated data when sealing the payload.
+**Decision.** Every plaintext column — `id`, the foreign keys, `method`, `op_time` and `deleted` — is passed as associated data when sealing the payload.
 
-Costs nothing, and it is what makes leaving foreign keys readable defensible. The server can observe the relational graph but cannot alter it silently: re-parenting a record onto another account, moving a row to another wallet, backdating `op_time` to manipulate last-write-wins, or flipping the deletion flag all produce a row that fails to decrypt. Detection, not prevention — but the alternative is that these manipulations are invisible.
+Costs nothing, and it is what makes leaving foreign keys readable defensible. The server can observe the relational graph but cannot alter it silently: re-parenting a record onto another account, moving a row to another wallet, relabelling a payload with a different suite, backdating `op_time` to manipulate last-write-wins, or flipping the deletion flag all produce a row that fails to decrypt. Detection, not prevention — but the alternative is that these manipulations are invisible.
 
 ### Row identifiers are UUIDv4, not UUIDv7
 
@@ -160,7 +160,17 @@ No per-user domain concept had to be added, and no second mechanism outside the 
 
 `wallet_access` needed an `id` primary key and the `op_time`/`deleted` pair to be registrable at all, since the engine addresses rows by a single identifier. The composite key it had before survives as a unique constraint.
 
-Neither `wallet_access` nor `known_user` is stored on the client. Both are synchronised so that a change arrives live rather than at the next connection, and both are re-read fresh at the moment they are acted on — a grant before a domain key is unwrapped, a known user before sharing or unsharing — so neither is ever consulted from a stale local copy. The full list is fetched again on the next login. Writes on `wallet_access` are restricted beyond the usual protection — a grant is immutable once issued, so the only change accepted on an existing row is the grantee dropping their own access, and the only grant a user may issue to themselves is on a wallet that nobody holds yet, which is how creating a wallet claims it. Everything else, including sharing and rotation, is an operation on the grantor's side rather than a write on the grantee's stream.
+Writes on `wallet_access` are restricted beyond the usual protection — a grant is immutable once issued, so the only change accepted on an existing row is the grantee dropping their own access, and the only grant a user may issue to themselves is on a wallet that nobody holds yet, which is how creating a wallet claims it. Everything else, including sharing and rotation, is an operation on the grantor's side rather than a write on the grantee's stream.
+
+### Grants and known users are stored in the local database
+
+**Decision.** `wallet_access` and `known_user` are ordinary tables in the client schema, synchronised into PGlite like everything else, with `known_user` held decrypted.
+
+Neither needs to be available offline for its own sake: everything that acts on them — sealing an upload under a domain key, sharing, unsharing — needs the server anyway, and while connected the live stream keeps them current. What they need is somewhere to live between arriving and being used, and the local database already is that place. The `replace_if_newer` trigger resolves conflicts on them like on any other table, and looking up a grant by wallet or a peer by user id is an ordinary query.
+
+Nothing is exposed that the local database did not already hold: the wallet data beside them is plaintext, and the domain key stays wrapped.
+
+**Rejected: keeping them out of the local database**, in memory for the session and fetched again on each login. It avoids persisting rows the client only uses while online, but it rebuilds, as hand-maintained maps, the conflict resolution and lookups the database already provides, for data that has to be searched and updated live as changes arrive.
 
 ### A wallet nobody has access to is deleted
 
@@ -189,6 +199,24 @@ Means a suite can be replaced without a flag day: new records use the new suite,
 A transfer is two records referencing each other through `record.transfer_id`. The sync engine protects every incoming row before any of them is stored, so a record naming a sibling that is still in the same batch fails its foreign key check and the write is rejected. The database's own foreign key constraint would refuse the pair for the same reason, so the client has to write one side first and link the two afterwards regardless.
 
 Open: whether that is simply the contract the client works to, or whether the engine should protect and store a batch as one unit so a self-referencing pair can arrive together.
+
+### Whether the client schema enforces foreign keys
+
+The local schema declares the same foreign keys as the server's. Each table synchronises over its own stream, though, and nothing orders one stream against another: a record can reach a device before the account it belongs to, and the local constraint would refuse it. The server does not have this problem, because it only ever receives a child from a client that already held the parent.
+
+Three candidate answers, none adopted:
+
+- **Keep the constraints and order the streams**, finishing each parent table's initial sync before starting its children, and holding a live row whose parent has not arrived yet until it does.
+- **Declare the local foreign keys `DEFERRABLE`** and apply each incoming batch in a transaction. Only covers rows that arrive in the same batch, which a parent and child on different streams never do.
+- **Drop the constraints locally** and rely on the server's, which guarantee the parent exists by the time a row is synchronised at all. Loses local cascades, which matter little since the client only ever soft-deletes.
+
+To settle when the client half of the sync engine is written.
+
+### Default categories and duplicate keys
+
+A category's `key` is sealed inside the payload like any other value, so the server cannot enforce one `transfers` or `adjustments` category per wallet; only the client schema's unique constraint does. A buggy client could still store a duplicate server-side, which every other device's local constraint would then refuse.
+
+Open: deriving the default categories' identifiers deterministically, as `uuidv5(wallet.id, "category:" + key)`, the same way planned occurrences are. A duplicate would then collide on the primary key and resolve by last-write-wins rather than exist as a second row.
 
 ### Which classical signature is paired with ML-DSA-87
 

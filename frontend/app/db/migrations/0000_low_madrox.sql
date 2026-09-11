@@ -33,6 +33,17 @@ CREATE TABLE "debt" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "known_user" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"owner_id" uuid NOT NULL,
+	"user_id" uuid NOT NULL,
+	"fingerprint" "bytea" NOT NULL,
+	"nickname" text NOT NULL,
+	"verified_at" timestamp with time zone NOT NULL,
+	"op_time" timestamp with time zone NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "label" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"wallet_id" uuid NOT NULL,
@@ -101,12 +112,6 @@ CREATE TABLE "record_label" (
 	CONSTRAINT "record_label_record_id_label_id_unique" UNIQUE("record_id","label_id")
 );
 --> statement-breakpoint
-CREATE TABLE "users" (
-	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
-	"username" text NOT NULL,
-	CONSTRAINT "users_username_unique" UNIQUE("username")
-);
---> statement-breakpoint
 CREATE TABLE "wallet" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"name" text NOT NULL,
@@ -116,9 +121,19 @@ CREATE TABLE "wallet" (
 );
 --> statement-breakpoint
 CREATE TABLE "wallet_access" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"wallet_id" uuid NOT NULL,
-	CONSTRAINT "wallet_access_user_id_wallet_id_pk" PRIMARY KEY("user_id","wallet_id")
+	"granted_by" uuid NOT NULL,
+	"encapsulated_key" "bytea" NOT NULL,
+	"wrapped_domain_key" "bytea" NOT NULL,
+	"access_level" text NOT NULL,
+	"granted_at" timestamp with time zone NOT NULL,
+	"method" text NOT NULL,
+	"signature" "bytea" NOT NULL,
+	"op_time" timestamp with time zone NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL,
+	CONSTRAINT "wallet_access_user_id_wallet_id_unique" UNIQUE("user_id","wallet_id")
 );
 --> statement-breakpoint
 ALTER TABLE "account" ADD CONSTRAINT "account_wallet_id_wallet_id_fk" FOREIGN KEY ("wallet_id") REFERENCES "public"."wallet"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -138,6 +153,5 @@ ALTER TABLE "record" ADD CONSTRAINT "record_planned_id_planned_id_fk" FOREIGN KE
 ALTER TABLE "record" ADD CONSTRAINT "record_transfer_id_record_id_fk" FOREIGN KEY ("transfer_id") REFERENCES "public"."record"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "record_label" ADD CONSTRAINT "record_label_record_id_record_id_fk" FOREIGN KEY ("record_id") REFERENCES "public"."record"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "record_label" ADD CONSTRAINT "record_label_label_id_label_id_fk" FOREIGN KEY ("label_id") REFERENCES "public"."label"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "wallet_access" ADD CONSTRAINT "wallet_access_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "wallet_access" ADD CONSTRAINT "wallet_access_wallet_id_wallet_id_fk" FOREIGN KEY ("wallet_id") REFERENCES "public"."wallet"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "record_account_datetime_idx" ON "record" USING btree ("account_id","datetime") WHERE NOT "record"."deleted";

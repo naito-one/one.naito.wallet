@@ -20,7 +20,7 @@ The server exists to move rows between devices. It holds a Postgres database of 
 
 ## Data model
 
-Defined in `backend/db/schema.ts`, which is the source of truth. The model is the one proven in the `wallet-spa` prototype, ported with proper timestamps and exact numerics.
+Defined twice, as the same tables in two forms. `frontend/app/db/schema.ts` is the client's plaintext schema, and is what this section describes. `backend/db/schema.ts` is the server's, holding the same rows with their values sealed — see [What encryption changes](#what-encryption-changes-and-what-it-doesnt) below. The model is the one proven in the `wallet-spa` prototype, ported with proper timestamps and exact numerics.
 
 **`wallet`** is the top of the hierarchy and the unit of both sharing and encryption. Everything else belongs, directly or indirectly, to exactly one wallet.
 
@@ -36,13 +36,13 @@ Defined in `backend/db/schema.ts`, which is the source of truth. The model is th
 
 **`planned`** — a recurring or one-time future payment, with a start date and an optional recurrence rule. **`planned_entry`** records a user's decision about one occurrence of it.
 
-**`users`**, **`wallet_access`** and **`known_user`** hold the key material from `security-whitepaper.md` directly, rather than the client-schema-plus-encrypted-payload split described below. `users` carries each user's salt, published keys and self-signature from registration (Section 5.2), and is never synchronised. `wallet_access` is the signed, encrypted grant of one user's access to one wallet (Section 8.1): the KEM ciphertext and wrapped domain key, the access level, and the signature over the grant. `known_user` is one entry in a user's known-users list (Section 7.3); everything it says about the peer is inside its `payload`, sealed under a key derived from the owner's master key, so the server holds only the row's id and its owner.
+**`users`**, **`wallet_access`** and **`known_user`** hold the identity and sharing material from `security-whitepaper.md`. `users` carries each user's salt, published keys and self-signature from registration (Section 5.2); it is never synchronised and exists only in the server schema. `wallet_access` is the signed, encrypted grant of one user's access to one wallet (Section 8.1): the KEM ciphertext and wrapped domain key, the access level, and the signature over the grant. It is identical in both schemas, since the client stores the domain key wrapped, exactly as received. `known_user` is one entry in a user's known-users list (Section 7.3): the peer's user id, the fingerprint of their signing key, a nickname and the verification date. The client holds those in plaintext; the server holds only the row's id and its owner, with the rest sealed into `payload` under a key derived from the owner's master key.
 
-`wallet_access` and `known_user` are synchronised, with the user they belong to as their domain rather than a wallet, but neither is stored on the client. Both are re-read fresh whenever they are acted on — a grant before the domain key is unwrapped, a known user before sharing or unsharing — so neither is ever consulted from a stale local copy. They are synchronised so that a change arrives live rather than at the next connection, and the full list is fetched again on the next login.
+`wallet_access` and `known_user` are synchronised with the user they belong to as their domain rather than a wallet, and stored in the local database like every other synchronised table. While connected, the live stream keeps them current. Everything that acts on them — unwrapping a domain key to seal an upload, sharing, unsharing — needs the server anyway, so it happens while connected and after the initial sync, when the local copy is known to be up to date.
 
 ### Balances are computed, never stored
 
-No table has a `balance` column. An account's balance is `SUM(record.value) WHERE account_id = X AND datetime <= asOf AND NOT deleted`, evaluated live; a debt's balance is the same sum over its records. A partial index on `(account_id, datetime)` backs the query.
+No table has a `balance` column. An account's balance is `SUM(record.value) WHERE account_id = X AND datetime <= asOf AND NOT deleted`, evaluated live on the client; a debt's balance is the same sum over its records. A partial index on `(account_id, datetime)` in the client schema backs the query. The server has no such index, since both `value` and `datetime` are sealed there.
 
 This is deliberate and is the fix for the prototype's least reliable behaviour. `wallet-spa` cached balances and monthly aggregates in CouchDB and kept them updated incrementally, which drifted out of agreement with the underlying records often enough to be a standing bug. Incremental cache maintenance is harder still under last-write-wins synchronisation, where a row can arrive late and change a total that was already computed. Running a real Postgres on the client makes the aggregate cheap enough that there is no reason to cache it.
 
@@ -56,9 +56,11 @@ Structural ownership cascades: deleting a wallet removes its accounts, categorie
 
 ### What encryption changes, and what it doesn't
 
-This applies to `wallet` and everything under it, not to `users`, `wallet_access` or `known_user` — those three already hold their real key material directly, as described above, rather than being split between a client schema and a server one.
+This applies to `wallet` and everything under it. `users` and `wallet_access` hold key material directly and have nothing to seal, and `known_user`, as described above, is sealed under its owner's own key rather than a wallet's.
 
-The schema for `wallet` and its children, above, is the client's. On the server, the *structure* survives intact and only the *values* are sealed: identifiers, foreign keys, `op_time` and `deleted` stay in plaintext columns, and everything a user typed — names, amounts, dates, colours, descriptions — is replaced by a single encrypted payload per row.
+The schema for `wallet` and its children, above, is the client's. On the server, the *structure* survives intact and only the *values* are sealed: identifiers, foreign keys, `op_time` and `deleted` stay in plaintext columns, and every other column of the client's row — names, amounts, dates, colours, descriptions, a category's `key` — is serialised into a single encrypted `payload`, beside a plaintext `method` naming the suite it was sealed under. `planned_label` and `record_label` hold nothing but identifiers, so they have no payload at all.
+
+Anything that depends on a sealed value is enforced on the client only: the uniqueness of a category's `key` within its wallet, and the balance index above.
 
 The server therefore remains an ordinary relational database. Foreign key constraints, cascading deletes and the `ON DELETE` rules described above all work server-side exactly as written, rather than becoming integrity the client has to maintain by itself across devices that may be offline and disagreeing. The cost is that the server sees the relational graph; the reasoning behind accepting that is in `security-whitepaper.md`.
 
@@ -100,7 +102,9 @@ An echo map suppresses pushing a client's own writes back to it, while still del
 
 ### Change notification
 
-Every synchronised table carries three triggers, generated by a PL/pgSQL loop over a table name array in `backend/db/migrations/`. A table added to the engine has to be added to one of those arrays, by a new migration rather than by editing an applied one. One enforces last-write-wins at the database level, discarding an update whose `op_time` is older than the stored row's. The others publish the affected identifiers to a per-table `NOTIFY` channel on change. The engine subscribes lazily: a channel is listened to on first use rather than from a hardcoded list.
+Every synchronised table carries three triggers on the server, generated by a PL/pgSQL loop over a table name array in `backend/db/migrations/0001_triggers.sql`. A table added to the engine later gets the same loop in a new migration, rather than an edit to one already applied. One trigger enforces last-write-wins at the database level, discarding an update whose `op_time` is older than the stored row's. The others publish the affected identifiers to a per-table `NOTIFY` channel on change. The engine subscribes lazily: a channel is listened to on first use rather than from a hardcoded list.
+
+The client schema carries only the last-write-wins trigger, on every table, generated the same way in `frontend/app/db/migrations/0001_triggers.sql`. The client applies incoming rows with a plain upsert and lets the trigger discard whichever version is older. Nothing on the device listens for changes, so there is no notification trigger.
 
 ### Testability
 
@@ -132,7 +136,7 @@ Two *conflicting* real actions on one occurrence — approved on one device, dis
 
 ## Where the frontend stands
 
-Not built. The repository holds an initial Nuxt scaffold and nothing else. The client-side half of the sync engine, the local PGlite store, the encryption layer, and the port of `wallet-spa`'s interface are all outstanding — see `roadmap.md`.
+Not built. The repository holds an initial Nuxt scaffold and the local store's schema: `frontend/app/db/` has the plaintext schema and its migrations, bundled into `export.json` and applied to PGlite at startup, but nothing reads or writes it yet. The client-side half of the sync engine, the encryption layer, and the port of `wallet-spa`'s interface are all outstanding — see `roadmap.md`.
 
 `wallet-spa`'s PouchDB layer does not carry over; PGlite is a different storage engine entirely and the data access has to be rebuilt. Its Vue components, forms, stores and translations should transfer with moderate rework, being a Vue SPA to Nuxt move rather than a rewrite.
 
