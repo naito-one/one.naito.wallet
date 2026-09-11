@@ -92,7 +92,7 @@ export const account = p.pgTable('account', {
   ...syncColumns,
 })
 
-// hierarchical via the self-referencing `categoryId`
+// hierarchical via `categoryId`, which has no foreign key so a parent and its children can be written in one batch in any order (docs/decisions.md). if the parent isn't found, we consider there is no parent
 export const category = p.pgTable(
   'category',
   {
@@ -111,15 +111,7 @@ export const category = p.pgTable(
     key: p.text(),
     ...syncColumns,
   },
-  (table) => [
-    p
-      .foreignKey({
-        columns: [table.categoryId],
-        foreignColumns: [table.id],
-      })
-      .onDelete('cascade'),
-    p.unique().on(table.walletId, table.key),
-  ],
+  (table) => [p.unique().on(table.walletId, table.key)],
 )
 
 export const label = p.pgTable('label', {
@@ -202,7 +194,7 @@ export const plannedEntry = p.pgTable('planned_entry', {
   ...syncColumns,
 })
 
-// a transfer is two linked records, so `transferId` self-references
+// a transfer is two records naming each other in `transferId`, which has no foreign key so both halves can be written in one batch (docs/decisions.md). a link whose target isn't stored is not a link
 export const record = p.pgTable(
   'record',
   {
@@ -230,13 +222,6 @@ export const record = p.pgTable(
     ...syncColumns,
   },
   (table) => [
-    // deleting one side of a transfer deletes its pair
-    p
-      .foreignKey({
-        columns: [table.transferId],
-        foreignColumns: [table.id],
-      })
-      .onDelete('cascade'),
     // backs the live balance query: SUM(value) WHERE account_id = X AND datetime <= asOf AND NOT deleted
     p
       .index('record_account_datetime_idx')

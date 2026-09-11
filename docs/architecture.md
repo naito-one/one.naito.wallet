@@ -26,13 +26,13 @@ Defined twice, as the same tables in two forms. `frontend/app/db/schema.ts` is t
 
 **`account`** — a real account the user holds, physical (cash) or virtual (bank, PayPal). Carries a name, colour and currency.
 
-**`category`** — hierarchical, via a self-referencing `categoryId`. A category may carry a `key`: a stable identifier for the default categories every wallet gets, such as `transfers` and `adjustments`. Anything that needs to recognise a specific category — excluding transfers from statistics, protecting a category from deletion — keys off `key` and never off `name`, since names are user-editable and translatable.
+**`category`** — hierarchical, through `category_id` naming a parent category. Like a transfer's link, below, that column is deliberately not a foreign key; a category whose parent the client does not hold is treated as top-level. A category may carry a `key`: a stable identifier for the default categories every wallet gets, such as `transfers` and `adjustments`. Anything that needs to recognise a specific category — excluding transfers from statistics, protecting a category from deletion — keys off `key` and never off `name`, since names are user-editable and translatable.
 
 **`label`** — flat tags, attached to records and planned payments through the `record_label` and `planned_label` join tables.
 
 **`debt`** — money owed to or by someone. Carries `closed`, which is stored because it can be set independently of the balance, for instance when writing off a remainder.
 
-**`record`** — a transaction. Belongs to an account and a category, and may reference a debt, a planned payment, or another record. The self-reference is how transfers work: a transfer is two linked records, and deleting either deletes its pair.
+**`record`** — a transaction. Belongs to an account and a category, and may reference a debt, a planned payment, or another record. The self-reference is how transfers work: a transfer is two records naming each other through `transfer_id`. That column is deliberately not a foreign key, so that both halves can be written together; the client deletes both halves together, and treats a link whose target it does not hold as no link.
 
 **`planned`** — a recurring or one-time future payment, with a start date and an optional recurrence rule. **`planned_entry`** records a user's decision about one occurrence of it.
 
@@ -52,13 +52,13 @@ Setting an opening balance is therefore not a special field but an ordinary reco
 
 Every foreign key has an explicit `ON DELETE` rule, chosen per relationship rather than by default. Ordinary deletion in the application is soft — the `deleted` flag — so these fire only on genuine physical deletion, principally when erasing a user entirely.
 
-Structural ownership cascades: deleting a wallet removes its accounts, categories, labels, debts and planned payments; deleting an account removes its records; deleting a category removes its children. Deleting one side of a transfer removes the other, matching the prototype's behaviour. References that are annotations rather than ownership — a record's link to a debt or to the planned payment that produced it — are nulled instead, so the record survives.
+Structural ownership cascades: deleting a wallet removes its accounts, categories, labels, debts and planned payments; deleting an account removes its records. References that are annotations rather than ownership — a record's link to a debt or to the planned payment that produced it — are nulled instead, so the record survives.
 
 ### What encryption changes, and what it doesn't
 
 This applies to `wallet` and everything under it. `users` and `wallet_access` hold key material directly and have nothing to seal, and `known_user`, as described above, is sealed under its owner's own key rather than a wallet's.
 
-The schema for `wallet` and its children, above, is the client's. On the server, the *structure* survives intact and only the *values* are sealed: identifiers, foreign keys, `op_time` and `deleted` stay in plaintext columns, and every other column of the client's row — names, amounts, dates, colours, descriptions, a category's `key` — is serialised into a single encrypted `payload`, beside a plaintext `method` naming the suite it was sealed under. `planned_label` and `record_label` hold nothing but identifiers, so they have no payload at all.
+The schema for `wallet` and its children, above, is the client's. On the server, the _structure_ survives intact and only the _values_ are sealed: identifiers, foreign keys, `op_time` and `deleted` stay in plaintext columns, and every other column of the client's row — names, amounts, dates, colours, descriptions, a category's `key` — is serialised into a single encrypted `payload`, beside a plaintext `method` naming the suite it was sealed under. `planned_label` and `record_label` hold nothing but identifiers, so they have no payload at all.
 
 Anything that depends on a sealed value is enforced on the client only: the uniqueness of a category's `key` within its wallet, and the balance index above.
 
@@ -88,17 +88,41 @@ Overwriting the domain column is not enough once a table reaches its wallet thro
 
 `protect` checks each foreign key against the connection's domain through the helpers in `sync/tables/access.ts`. A value pointing outside the domain is silently replaced with the one the row had before; when there is no previous row to fall back on, the write is rejected outright. Supplying the function is mandatory even where there is nothing to overwrite, so that every table has made the decision explicitly.
 
+The two references into a table's own rows — `record.transfer_id` and `category.category_id` — are left unchecked. The row they name may arrive in the same batch and not be stored yet when the check would run, and a link into another wallet reveals nothing, since the row it names is never delivered to anyone who could not already read it.
+
 ### Protocol
 
 One bidirectional WebSocket (`api.streamInOut`) per table, at `/api/sync`. On connect the client names the table and domain; the server checks access through the table's `canAccess` and rejects the connection outright if it fails.
 
-The client then sends its last-seen timestamp. The server replies with every row in that domain changed at or after it, or with every non-deleted row on a first-ever connection. From then on both directions stream incrementally for as long as the connection is held.
+The handshake also carries the client's last-seen timestamp. The server replies with every row in that domain changed at or after it, or with every non-deleted row on a first-ever connection, in one message marked `initial` — sent even when empty, so the client can tell its initial sync is complete. From then on both directions stream incrementally for as long as the connection is held. A batch the client sends may carry an identifier, which the server returns as `ack` once the batch is stored, or its rows dropped for belonging to another domain. The client sets one only for bulk uploads, where it needs to know when a level is done (see Client sync order below); ordinary live writes go unacknowledged.
 
 Conflicts resolve by last-write-wins on `op_time`. Creates never conflict, since identifiers are client-generated UUIDs. Deletes are ordinary updates setting `deleted`, so a later edit can resurrect a row — which is what makes deletion converge without tombstone bookkeeping.
 
-Two things guard the domain boundary on writes: rows naming an identifier that already exists in a *different* domain are rejected, and every incoming row goes through the table's `protect` before it is stored, so a client cannot write into a wallet it did not connect for.
+Two things guard the domain boundary on writes: rows naming an identifier that already exists in a _different_ domain are rejected, and every incoming row goes through the table's `protect` before it is stored, so a client cannot write into a wallet it did not connect for.
 
 An echo map suppresses pushing a client's own writes back to it, while still delivering a genuinely later change to the same row from elsewhere.
+
+### Client sync order
+
+Both schemas enforce the same foreign keys, and each table travels over its own stream, so a child row must never be sent or applied before its parent. Out-of-order arrival only really arises when a lot moves at once — a device uploading everything it created offline, or a new device downloading everything — so the client orders that bulk transfer by dependency level:
+
+1. `wallet`
+2. `wallet_access`
+3. `account`, `category`, `label`
+4. `debt`, `planned`
+5. `planned_entry`, `planned_label`
+6. `record`
+7. `record_label`
+
+`known_user` sits outside the levels. It only ever syncs down, never up, and nothing references it, so its stream can open at any point.
+
+What the client has to do:
+
+- **Finish a level before starting the next.** For each level in turn, open the streams of its tables — per wallet for the wallet tables, with the user's own id for `wallet` and `wallet_access` — wait for every stream's `initial` message, send every queued local write in batches carrying an identifier and wait for every `ack`. Only then open the next level. Streams opened earlier stay open, so live changes keep flowing in both directions throughout.
+- **Don't order rows within a table.** `category.category_id` and `record.transfer_id` point into their own table and are not foreign keys, so a category can travel in the same batch as its parent, and both halves of a transfer together, in any order.
+- **Apply incoming messages with an upsert.** The local `replace_if_newer` trigger resolves last-write-wins.
+- **Keep, rather than drop, a live row the local database refuses for a missing parent**, and retry it once the parent's stream delivers. Two changes made in quick succession on one device — an account, then a record in it — travel on separate streams and can in principle reach another device in either order. <- TODO: rethink this, it doesn't make much sense to me
+- **Treat a parent category or transfer link whose target is not stored locally as absent.** Nothing cascades along either, so deleting a category or a transfer means setting `deleted` on its children or on both halves as well.
 
 ### Change notification
 
@@ -122,7 +146,7 @@ This removes the problem rather than managing it. Because every row that exists 
 
 **Identifiers are deterministic anyway,** for a narrower reason: the same occurrence can still be acted on independently on two offline devices before either syncs. Both are genuine actions, so last-write-wins between them is correct regardless — determinism just makes it resolve to one row rather than two duplicates. The client computes `uuidv5(planned.id, "<domain>:" + occurrenceDateISO)`, where `<domain>` is `entry` or `record` so that an entry and the record it produces do not collide. No schema change: identifier columns are already plain UUIDs, and determinism is only a matter of which value the client supplies.
 
-Two *conflicting* real actions on one occurrence — approved on one device, dismissed on another — is an ordinary concurrent edit, and last-write-wins is the expected resolution rather than a problem to solve here.
+Two _conflicting_ real actions on one occurrence — approved on one device, dismissed on another — is an ordinary concurrent edit, and last-write-wins is the expected resolution rather than a problem to solve here.
 
 ## Infrastructure
 

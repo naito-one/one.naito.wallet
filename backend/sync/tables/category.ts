@@ -1,6 +1,6 @@
 import { category } from '../../db/schema'
 import { defineSyncTable } from '../registry'
-import { canAccessCategory, canAccessWallet, keepOrRestore } from './access'
+import { canAccessWallet } from './access'
 
 export const categorySync = defineSyncTable({
   table: category,
@@ -11,22 +11,12 @@ export const categorySync = defineSyncTable({
     domain: category.walletId,
   },
   canAccess: canAccessWallet,
-  async protect(domainId, row, oldRow) {
-    const canCategory =
-      row.categoryId === null ||
-      (await canAccessCategory(domainId, row.categoryId))
-
+  async protect(domainId, row) {
+    // categoryId is left unchecked, since a parent can arrive in the same batch as its children (docs/decisions.md)
     return {
       ...row,
       // prevent the user from relocating to another wallet
       walletId: domainId,
-      // still allow relocating if we own the parent category or it is now null
-      categoryId: keepOrRestore(
-        canCategory,
-        row.categoryId,
-        oldRow?.categoryId,
-        'Tried to create category in invalid category',
-      ),
     }
   },
 })

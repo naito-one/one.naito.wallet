@@ -111,7 +111,7 @@ export namespace spa {
         }
 
         /**
-         * Using fallback route to serve all files in the ./dist directory under the root path.
+         * fallback route serving the generated frontend from ./dist under the root path
          */
         public async spa(path: string[]): Promise<void> {
             await this.baseClient.callTypedAPI("HEAD", `/${path.map(encodeURIComponent).join("/")}`)
@@ -120,24 +120,22 @@ export namespace spa {
 }
 
 /**
- * Generic realtime sync over any registered table — see `sync/tables/*.ts`.
+ * generic realtime sync over any registered table
  */
 export namespace sync {
     /**
-     * A synced row is untyped here: this module is shared infrastructure across
-     * tables with different shapes. Real typing lives at the edges — in each
-     * table's `sync/tables/*.ts` file and in the Drizzle schema it wraps.
+     * untyped because this module is shared across tables of different shapes, real typing lives in each `sync/tables/*.ts` and the Drizzle schema it wraps
      */
     export type Row = { [key: string]: any }
 
     export interface SyncHandshake {
         /**
-         * Which registered table to sync — see `sync/tables/*.ts` for the registered names.
+         * Which registered table to sync. Registered names are defined in the database schema
          */
         table: string
 
         /**
-         * The domain (e.g. wallet id) to scope this stream to.
+         * The domain to scope this stream to
          */
         domainId: string
 
@@ -145,11 +143,25 @@ export namespace sync {
     }
 
     export interface SyncInMessage {
+        /**
+         * Chosen by the client for a bulk upload, and echoed back in `SyncOutMessage.ack` once this batch is stored. Without it, no acknowledgement is sent
+         */
+        batch?: string
+
         rows: Row[]
     }
 
     export interface SyncOutMessage {
         rows: Row[]
+        /**
+         * Set on the reply to the handshake, which is sent even when empty so the client knows its initial sync is complete
+         */
+        initial?: boolean
+
+        /**
+         * The `batch` of an incoming message whose rows have all been stored, or dropped for belonging to another domain
+         */
+        ack?: string
     }
 
     export class ServiceClient {
@@ -175,89 +187,49 @@ export namespace sync {
 
 export namespace users {
     export interface CreateUserDto {
-        /**
-         * Name of the user
-         */
         username: string
+        /**
+         * base64-encoded; see docs/security-whitepaper.md Section 5.2 for what each field carries
+         */
+        salt: string
+
+        /**
+         * FIXME: stored as given instead of sHASH(AK) — Argon2id hashing isn't wired up yet, this placeholder service just persists whatever it's sent
+         */
+        authKey: string
+
+        encryptionPublicKey: string
+        signingPublicKey: string
+        encryptionPublicKeySignature: string
+        keyMethod: string
     }
 
     export interface Paginated {
-        /**
-         * Total number of results
-         */
         count: number
-
-        /**
-         * Number of results per page
-         */
         pageSize: number
-
-        /**
-         * Total number of pages
-         */
         totalPages: number
-
-        /**
-         * Current page number
-         */
         current: number
     }
 
     export interface Response {
-        /**
-         * Indicates if the request was successful
-         */
         success: boolean
-
-        /**
-         * Error message if the request was not successful
-         */
         message?: string
-
-        /**
-         * The result of the request
-         */
         result?: string | number
     }
 
     export interface UpdateUserDto {
-        /**
-         * Name of the user
-         */
         username?: string
     }
 
     export interface UserDto {
-        /**
-         * ID of the user
-         */
         id: string
-
-        /**
-         * Name of the user
-         */
         username: string
     }
 
     export interface UserResponse {
-        /**
-         * Indicates if the request was successful
-         */
         success: boolean
-
-        /**
-         * Error message if the request was not successful
-         */
         message?: string
-
-        /**
-         * User data
-         */
         result?: UserDto | UserDto[]
-
-        /**
-         * Pagination data
-         */
         pagination?: Paginated
     }
 
@@ -284,7 +256,7 @@ export namespace users {
         }
 
         /**
-         * Method to create a new user
+         * Create a new user
          */
         public async create(params: CreateUserDto): Promise<UserResponse> {
             // Now make the actual call to the API
@@ -302,7 +274,7 @@ export namespace users {
         }
 
         /**
-         * Get all users data
+         * Get all users, paginated when both `page` and `limit` are given
          */
         public async read(params: {
     page?: number

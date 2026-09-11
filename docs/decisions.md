@@ -184,6 +184,32 @@ It is a hard delete rather than the usual `deleted` flag, since there is no clie
 
 Open: how much margin the task leaves before collecting a wallet, which has to be more than the gap between the two writes of a normal creation so it cannot race a client that is part-way through one.
 
+### Clients synchronise by dependency level
+
+**Decision.** Both schemas keep their foreign keys, and a client moves its bulk transfers — uploading what it created offline, downloading everything on a new device — through the tables in a fixed order of levels, starting a level only once every stream of the previous one has delivered its initial sync and acknowledged every batch sent. The levels and the rules the client follows are in `architecture.md`.
+
+Out-of-order arrival is only a real risk when a lot moves at once. A change made online follows the order the user made it in, parent before child, since nobody records into an account in the same instant they create it. Ordering the bulk case is enough to keep both databases' constraints satisfied, and the protocol needed only two additions to support it: an `initial` flag on the reply to the handshake, sent even when empty, and an `ack` returning a batch's identifier, when the client gave it one, once the batch is stored.
+
+**Rejected: dropping the foreign keys on the client** and relying on the server's. Loses local integrity and cascades, and does not help uploads at all, since the server's own constraints refuse a child that arrives before its parent just the same.
+
+**Rejected: `DEFERRABLE` local constraints**, applying each incoming batch in a transaction. Only covers rows in the same batch, which a parent and child on different streams never are.
+
+**Cost accepted.** Two live changes in quick succession on one device can still reach another device in either order, since they travel on separate streams. The client keeps a row its local constraint refuses and retries it once the parent arrives. <- TODO: I really don't want to do this, it means either dropping constraints or storing outside the database, so we will have to rethink if this is really an issue
+
+### References within a table are not foreign keys
+
+**Decision.** `record.transfer_id` and `category.category_id` are plain columns in both schemas: no constraint, and the sync engine does not check them against the domain on write.
+
+The two halves of a transfer name each other, so neither can be stored first and no ordering of writes satisfies a constraint on both. A category hierarchy is a tree and could be ordered, by uploading each depth in its own acknowledged batch, but that burdens the client for nothing the constraint would protect. Unconstrained, related rows of one table travel in the same batch in any order.
+
+**Cost accepted.** A client with write access to a wallet can point a transfer link or a parent category at a row that does not exist, or at the identifier of a row in another wallet. Neither reveals anything. The sync engine scopes each stream to its domain, so the row a link names is never delivered to anyone who could not already read it; and with no constraint, the write succeeds whether or not the target exists, so it cannot be used to probe for identifiers either. The damage is a misleading link inside a wallet the attacker could already fill with garbage. Clients treat a link whose target they do not hold as absent.
+
+Nothing is lost on deletion either. Ordinary deletion is soft and never cascaded, so the client already marks both halves of a transfer, or a category's children, itself; and the one physical deletion, of a whole wallet, reaches every row through `wallet_id` or `account_id` regardless.
+
+**Rejected: writing one half, then linking both with a second write.** Needs two round-trips, and leaves a window in which other devices see a half-linked transfer.
+
+**Rejected: protecting a batch as one unit**, accepting a reference to a sibling in the same batch. The only way to keep the check, but it makes `protect` depend on the batch around a row and the order rows are applied in, to guard a link that protects nothing confidential.
+
 ### Crypto-agility is carried in the data, not just the code
 
 **Decision.** Every stored ciphertext and key record carries a method identifier naming the primitives used.
@@ -193,24 +219,6 @@ Means a suite can be replaced without a flag day: new records use the new suite,
 ---
 
 ## Open questions
-
-### How both halves of a transfer are written in one go
-
-A transfer is two records referencing each other through `record.transfer_id`. The sync engine protects every incoming row before any of them is stored, so a record naming a sibling that is still in the same batch fails its foreign key check and the write is rejected. The database's own foreign key constraint would refuse the pair for the same reason, so the client has to write one side first and link the two afterwards regardless.
-
-Open: whether that is simply the contract the client works to, or whether the engine should protect and store a batch as one unit so a self-referencing pair can arrive together.
-
-### Whether the client schema enforces foreign keys
-
-The local schema declares the same foreign keys as the server's. Each table synchronises over its own stream, though, and nothing orders one stream against another: a record can reach a device before the account it belongs to, and the local constraint would refuse it. The server does not have this problem, because it only ever receives a child from a client that already held the parent.
-
-Three candidate answers, none adopted:
-
-- **Keep the constraints and order the streams**, finishing each parent table's initial sync before starting its children, and holding a live row whose parent has not arrived yet until it does.
-- **Declare the local foreign keys `DEFERRABLE`** and apply each incoming batch in a transaction. Only covers rows that arrive in the same batch, which a parent and child on different streams never do.
-- **Drop the constraints locally** and rely on the server's, which guarantee the parent exists by the time a row is synchronised at all. Loses local cascades, which matter little since the client only ever soft-deletes.
-
-To settle when the client half of the sync engine is written.
 
 ### Default categories and duplicate keys
 

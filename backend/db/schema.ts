@@ -136,28 +136,17 @@ export const account = p.pgTable('account', {
   ...syncColumns,
 })
 
-// hierarchical via the self-referencing `categoryId`
-export const category = p.pgTable(
-  'category',
-  {
-    id: p.uuid().primaryKey().default(defaultUuid),
-    walletId: p
-      .uuid('wallet_id')
-      .notNull()
-      .references(() => wallet.id, { onDelete: 'cascade' }),
-    categoryId: p.uuid('category_id'),
-    ...sealedColumns,
-    ...syncColumns,
-  },
-  (table) => [
-    p
-      .foreignKey({
-        columns: [table.categoryId],
-        foreignColumns: [table.id],
-      })
-      .onDelete('cascade'),
-  ],
-)
+// hierarchical via `categoryId`, which has no foreign key so a parent and its children can be written in one batch in any order (docs/decisions.md)
+export const category = p.pgTable('category', {
+  id: p.uuid().primaryKey().default(defaultUuid),
+  walletId: p
+    .uuid('wallet_id')
+    .notNull()
+    .references(() => wallet.id, { onDelete: 'cascade' }),
+  categoryId: p.uuid('category_id'),
+  ...sealedColumns,
+  ...syncColumns,
+})
 
 export const label = p.pgTable('label', {
   id: p.uuid().primaryKey().default(defaultUuid),
@@ -221,39 +210,25 @@ export const plannedEntry = p.pgTable('planned_entry', {
   ...syncColumns,
 })
 
-// a transfer is two linked records, so `transferId` self-references
-export const record = p.pgTable(
-  'record',
-  {
-    id: p.uuid().primaryKey().default(defaultUuid),
-    accountId: p
-      .uuid('account_id')
-      .notNull()
-      .references(() => account.id, { onDelete: 'cascade' }),
-    categoryId: p
-      .uuid('category_id')
-      .notNull()
-      .references(() => category.id, { onDelete: 'cascade' }),
-    debtId: p
-      .uuid('debt_id')
-      .references(() => debt.id, { onDelete: 'set null' }),
-    transferId: p.uuid('transfer_id'),
-    plannedId: p
-      .uuid('planned_id')
-      .references(() => planned.id, { onDelete: 'set null' }),
-    ...sealedColumns,
-    ...syncColumns,
-  },
-  (table) => [
-    // deleting one side of a transfer deletes its pair
-    p
-      .foreignKey({
-        columns: [table.transferId],
-        foreignColumns: [table.id],
-      })
-      .onDelete('cascade'),
-  ],
-)
+// a transfer is two records naming each other in `transferId`, which has no foreign key so both halves can be written in one batch (docs/decisions.md)
+export const record = p.pgTable('record', {
+  id: p.uuid().primaryKey().default(defaultUuid),
+  accountId: p
+    .uuid('account_id')
+    .notNull()
+    .references(() => account.id, { onDelete: 'cascade' }),
+  categoryId: p
+    .uuid('category_id')
+    .notNull()
+    .references(() => category.id, { onDelete: 'cascade' }),
+  debtId: p.uuid('debt_id').references(() => debt.id, { onDelete: 'set null' }),
+  transferId: p.uuid('transfer_id'),
+  plannedId: p
+    .uuid('planned_id')
+    .references(() => planned.id, { onDelete: 'set null' }),
+  ...sealedColumns,
+  ...syncColumns,
+})
 
 // labels attached to a record, many-to-many. nothing to seal
 export const recordLabel = p.pgTable(

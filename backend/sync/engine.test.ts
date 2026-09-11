@@ -250,6 +250,70 @@ describe('sync engine', () => {
     return { ...testAccountTable, ...overrides }
   }
 
+  // live pushes only, leaving out the reply to the handshake and acknowledgements
+  function pushed() {
+    return stream.sent.filter((m) => !m.initial && m.ack === undefined)
+  }
+
+  it('answers the handshake even when there is nothing to send', async () => {
+    const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
+
+    await waitFor(() => stream.sent.length > 0)
+    expect(stream.sent[0]).toEqual({ rows: [], initial: true })
+
+    stream.end()
+    await run
+  })
+
+  it('acknowledges a batch once its rows are stored', async () => {
+    const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
+
+    const row = makeRow()
+    stream.push({
+      batch: 'batch-2',
+      rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
+    })
+    await waitFor(() => stream.sent.some((m) => m.ack === 'batch-2'))
+
+    expect(store.get(row.id as string)).toBeDefined()
+
+    stream.end()
+    await run
+  })
+
+  it('acknowledges a batch even when every row in it was dropped', async () => {
+    store.seed(makeRow({ id: 'shared-id', walletId: OTHER_DOMAIN }))
+
+    const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
+
+    stream.push({
+      batch: 'batch-3',
+      rows: [{ id: 'shared-id', opTime: new Date().toISOString() }],
+    })
+    await waitFor(() => stream.sent.some((m) => m.ack === 'batch-3'))
+
+    expect(store.get('shared-id')).toMatchObject({ walletId: OTHER_DOMAIN })
+
+    stream.end()
+    await run
+  })
+
+  it('sends no acknowledgement for a write without a batch', async () => {
+    const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
+
+    const row = makeRow()
+    stream.push({
+      rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
+    })
+    await waitFor(() => store.get(row.id as string) !== undefined)
+    await new Promise((resolve) => setTimeout(resolve, 30))
+
+    expect(stream.sent.some((m) => m.ack !== undefined)).toBe(false)
+
+    stream.end()
+    await run
+  })
+
   it('rejects the connection outright if the user lacks access to the domain', async () => {
     await expect(
       runSyncStream(
@@ -330,8 +394,8 @@ describe('sync engine', () => {
       timestamp: new Date().toISOString(),
     })
 
-    await waitFor(() => stream.sent.length > 0)
-    expect(stream.sent[0]!.rows[0]).toMatchObject({
+    await waitFor(() => pushed().length > 0)
+    expect(pushed()[0]!.rows[0]).toMatchObject({
       id: row.id,
       payload: 'Added by another client',
     })
@@ -346,13 +410,15 @@ describe('sync engine', () => {
 
     const id = crypto.randomUUID()
     const opTime = '2026-01-05T00:00:00.000Z'
-    stream.push({ rows: [{ ...makeRow({ id }), id, opTime }] })
+    stream.push({
+      rows: [{ ...makeRow({ id }), id, opTime }],
+    })
     await waitFor(() => store.get(id) !== undefined)
 
     // simulate the trigger firing for this exact write — should be suppressed
     events.emit({ ids: [id], action: 'INSERT', timestamp: opTime })
     await new Promise((resolve) => setTimeout(resolve, 30))
-    expect(stream.sent).toHaveLength(0)
+    expect(pushed()).toHaveLength(0)
 
     // a later, independent change to the same row must NOT be suppressed
     store.seed({
@@ -366,8 +432,8 @@ describe('sync engine', () => {
       timestamp: '2026-01-06T00:00:00.000Z',
     })
 
-    await waitFor(() => stream.sent.length > 0)
-    expect(stream.sent[0]!.rows[0]).toMatchObject({
+    await waitFor(() => pushed().length > 0)
+    expect(pushed()[0]!.rows[0]).toMatchObject({
       id,
       payload: 'Changed elsewhere',
     })

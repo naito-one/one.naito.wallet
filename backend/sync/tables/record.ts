@@ -6,7 +6,6 @@ import {
   canAccessCategory,
   canAccessDebt,
   canAccessPlanned,
-  canAccessRecord,
   canAccessWallet,
   keepOrRestore,
 } from './access'
@@ -24,15 +23,13 @@ export const recordSync = defineSyncTable({
     return query.innerJoin(account, eq(account.id, record.accountId))
   },
   async protect(domainId, row, oldRow) {
-    const [canAccount, canCategory, canDebt, canTransfer, canPlanned] =
-      await Promise.all([
-        canAccessAccount(domainId, row.accountId),
-        canAccessCategory(domainId, row.categoryId),
-        row.debtId === null || canAccessDebt(domainId, row.debtId),
-        // TODO: the other half of a transfer created in the same batch isn't in the database yet when this runs, so the pair has to be linked by a later write
-        row.transferId === null || canAccessRecord(domainId, row.transferId),
-        row.plannedId === null || canAccessPlanned(domainId, row.plannedId),
-      ])
+    // transferId is left unchecked, since the other half of a transfer arrives in the same batch and isn't stored yet (docs/decisions.md)
+    const [canAccount, canCategory, canDebt, canPlanned] = await Promise.all([
+      canAccessAccount(domainId, row.accountId),
+      canAccessCategory(domainId, row.categoryId),
+      row.debtId === null || canAccessDebt(domainId, row.debtId),
+      row.plannedId === null || canAccessPlanned(domainId, row.plannedId),
+    ])
 
     return {
       ...row,
@@ -54,12 +51,6 @@ export const recordSync = defineSyncTable({
         row.debtId,
         oldRow?.debtId,
         'Tried to create record on invalid debt',
-      ),
-      transferId: keepOrRestore(
-        canTransfer,
-        row.transferId,
-        oldRow?.transferId,
-        'Tried to create record paired with invalid record',
       ),
       plannedId: keepOrRestore(
         canPlanned,

@@ -21,11 +21,23 @@ export interface SyncHandshake {
 }
 
 export interface SyncInMessage {
+  /**
+   * Chosen by the client for a bulk upload, and echoed back in `SyncOutMessage.ack` once this batch is stored. Without it, no acknowledgement is sent
+   */
+  batch?: string
   rows: Row[]
 }
 
 export interface SyncOutMessage {
   rows: Row[]
+  /**
+   * Set on the reply to the handshake, which is sent even when empty so the client knows its initial sync is complete for this table. This allows safely opening streams in the correct order to not break foreign key constraints on new data
+   */
+  initial?: boolean
+  /**
+   * The `batch` of an incoming message whose rows have all been stored, or dropped for belonging to another domain
+   */
+  ack?: string
 }
 
 /**
@@ -79,7 +91,7 @@ function filterEcho(
  *
  * On connect, sends every row changed since `lastOnline`, or every non-deleted row on a first-ever connect
  *
- * Then pushes live changes as they happen, and accepts incoming writes, rejecting any row that belongs to another domain
+ * Then pushes live changes as they happen, and accepts incoming writes, rejecting any row that belongs to another domain and acknowledging each identified batch once it is stored
  */
 export async function runSyncStream(
   config: SyncTableConfig,
@@ -99,6 +111,12 @@ export async function runSyncStream(
   // TODO: confirm if echo could fill the RAM if the expected echos never happen
   const echo = new Map<string, Date>()
 
+  const acknowledge = async (batch?: string) => {
+    if (batch !== undefined) {
+      await stream.send({ rows: [], ack: batch })
+    }
+  }
+
   const listener = async (payload: Changes) => {
     const rows = await store.selectByIdsInDomain(
       handshake.domainId,
@@ -115,9 +133,10 @@ export async function runSyncStream(
       handshake.domainId,
       handshake.lastOnline ? { since: handshake.lastOnline } : {},
     )
-    if (initialRows.length > 0) {
-      await stream.send({ rows: initialRows })
-    }
+
+    // always send even if there are no rows, with initial flag so the client knows the initial sync is done
+    // this is used to sync by level and avoid breaking foreign keys
+    await stream.send({ rows: initialRows, initial: true })
 
     await events.ensureListening()
     events.onChange(listener)
@@ -128,6 +147,7 @@ export async function runSyncStream(
         .filter((id): id is string => Boolean(id))
 
       if (ids.length === 0) {
+        await acknowledge(incoming.batch)
         continue
       }
 
@@ -162,6 +182,7 @@ export async function runSyncStream(
       )
 
       await store.upsert(toUpsert)
+      await acknowledge(incoming.batch)
     }
   } catch (err) {
     if (err instanceof SyncPermissionError || err instanceof ProtectionError) {

@@ -1,5 +1,5 @@
 {
-  "id": "3e4a39c2-b8c1-4e39-a3ea-f3eb3a29420a",
+  "id": "769c5345-4678-44d4-ad79-d9cb43b90a4d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -126,19 +126,6 @@
           "tableTo": "wallet",
           "columnsFrom": [
             "wallet_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "category_category_id_category_id_fk": {
-          "name": "category_category_id_category_id_fk",
-          "tableFrom": "category",
-          "tableTo": "category",
-          "columnsFrom": [
-            "category_id"
           ],
           "columnsTo": [
             "id"
@@ -697,19 +684,6 @@
             "id"
           ],
           "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "record_transfer_id_record_id_fk": {
-          "name": "record_transfer_id_record_id_fk",
-          "tableFrom": "record",
-          "tableTo": "record",
-          "columnsFrom": [
-            "transfer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
