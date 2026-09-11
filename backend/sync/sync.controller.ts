@@ -11,7 +11,7 @@ import {
 } from './engine'
 import { createDrizzleSyncStore } from './store'
 import { createPgSyncEvents } from './events'
-import { SyncPermissionError } from './types'
+import { ProtectionError, SyncPermissionError } from './types'
 // registers every sync table as an import side effect
 import './tables'
 
@@ -34,6 +34,9 @@ export const syncStream = api.streamInOut<
       await runSyncStream(config, user.id, handshake, stream, deps)
     } catch (err) {
       if (err instanceof SyncPermissionError) {
+        throw APIError.permissionDenied(err.message)
+      }
+      if (err instanceof ProtectionError) {
         throw APIError.permissionDenied(err.message)
       }
       throw err

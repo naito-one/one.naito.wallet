@@ -9,20 +9,17 @@ import { InitialSyncFilter, Row, SyncStore, SyncTableConfig } from './types'
  * Imported only by `sync.controller.ts`, so that the engine and its tests never reach a live `db` connection
  */
 export function createDrizzleSyncStore(config: SyncTableConfig): SyncStore {
-  const { table, columns } = config
+  const { table, columns, joinDomain } = config
   const inDomain = (domainId: string) => eq(columns.domain, domainId)
+      const baseQuery = joinDomain(db.select().from(table).$dynamic())
 
   return {
     async selectInitial(domainId, filter: InitialSyncFilter) {
       const rows = filter.since
-        ? await db
-            .select()
-            .from(table)
-            .where(and(inDomain(domainId), gte(columns.opTime, filter.since)))
-        : await db
-            .select()
-            .from(table)
-            .where(and(inDomain(domainId), not(columns.deleted)))
+        ? await baseQuery.where(
+            and(inDomain(domainId), gte(columns.opTime, filter.since)),
+          )
+        : await baseQuery.where(and(inDomain(domainId), not(columns.deleted)))
       return rows as Row[]
     },
 
@@ -30,10 +27,9 @@ export function createDrizzleSyncStore(config: SyncTableConfig): SyncStore {
       if (ids.length === 0) {
         return []
       }
-      const rows = await db
-        .select()
-        .from(table)
-        .where(and(inDomain(domainId), inArray(columns.id, ids)))
+      const rows = await baseQuery.where(
+        and(inDomain(domainId), inArray(columns.id, ids)),
+      )
       return rows as Row[]
     },
 
@@ -41,10 +37,9 @@ export function createDrizzleSyncStore(config: SyncTableConfig): SyncStore {
       if (ids.length === 0) {
         return []
       }
-      const rows = await db
-        .select({ id: columns.id })
-        .from(table)
-        .where(and(inArray(columns.id, ids), ne(columns.domain, domainId)))
+      const rows = await joinDomain(
+        db.select({ id: columns.id }).from(table).$dynamic(),
+      ).where(and(inArray(columns.id, ids), ne(columns.domain, domainId)))
       return (rows as { id: unknown }[]).map((r) => r.id as string)
     },
 

@@ -1,5 +1,6 @@
 import {
   Changes,
+  ProtectionError,
   Row,
   SyncEvents,
   SyncPermissionError,
@@ -9,11 +10,11 @@ import {
 
 export interface SyncHandshake {
   /**
-   * Which registered table to sync. Registered names are in `sync/tables/*.ts`
+   * Which registered table to sync. Registered names are defined in the database schema
    */
   table: string
   /**
-   * The domain, currently always a wallet id, to scope this stream to
+   * The domain to scope this stream to
    */
   domainId: string
   lastOnline?: Date
@@ -95,6 +96,7 @@ export async function runSyncStream(
 
   const { keys } = config
   const { store, events } = deps
+  // TODO: confirm if echo could fill the RAM if the expected echos never happen
   const echo = new Map<string, Date>()
 
   const listener = async (payload: Changes) => {
@@ -140,25 +142,29 @@ export async function runSyncStream(
       const invalidIdSet = new Set(invalidIds)
 
       // merge onto the existing row so the store receives a complete one to upsert
-      const toUpsert = incoming.rows
-        .filter((r) => !invalidIdSet.has(r[keys.id] as string))
-        .map((r) => {
-          const id = r[keys.id] as string
-          const existing = byId.get(id)
+      const toUpsert = await Promise.all(
+        incoming.rows
+          .filter((r) => !invalidIdSet.has(r[keys.id] as string))
+          .map(async (r) => {
+            const id = r[keys.id] as string
+            const existing = byId.get(id)
 
-          // record this write so its own echo is filtered out later
-          echo.set(id, new Date(r[keys.opTime] as string))
-
-          const merged: Row = existing ? { ...existing, ...r } : { ...r }
-          // overwrite rather than trust, so a client cannot write into another domain
-          merged[keys.domain] = handshake.domainId
-          return merged
-        })
+            const merged: Row = existing ? { ...existing, ...r } : { ...r }
+            const protect = await config.protect(
+              handshake.domainId,
+              merged,
+              existing,
+            )
+            // record this write so its own echo is filtered out later. do it after call to protect in case that errors out
+            echo.set(id, new Date(r[keys.opTime] as string))
+            return protect
+          }),
+      )
 
       await store.upsert(toUpsert)
     }
   } catch (err) {
-    if (err instanceof SyncPermissionError) {
+    if (err instanceof SyncPermissionError || err instanceof ProtectionError) {
       throw err
     }
     console.error(`sync stream ("${config.name}") encountered an error:`, err)

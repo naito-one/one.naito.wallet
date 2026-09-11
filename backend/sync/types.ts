@@ -1,4 +1,5 @@
-import { PgColumn, PgTable } from 'drizzle-orm/pg-core'
+import { InferSelectModel } from 'drizzle-orm'
+import { PgColumn, PgSelect, PgTable } from 'drizzle-orm/pg-core'
 
 // untyped because this module is shared across tables of different shapes, real typing lives in each `sync/tables/*.ts` and the Drizzle schema it wraps
 export type Row = Record<string, unknown>
@@ -63,32 +64,54 @@ export interface SyncEvents {
 export class SyncPermissionError extends Error {}
 
 /**
- * The columns every synced table must expose
- *
- * `domain` scopes both permission checks and change-notification subscriptions. For a table that is itself the domain, pass its own `id`, and for one belonging to a domain, pass the foreign key
- *
- * TODO: a single column only reaches a domain one hop away, which excludes `record` and everything below it. See docs/decisions.md
+ * Thrown by `SyncTableInput.protect` when the row cannot be silently fixed
  */
-export interface SyncColumns {
-  id: PgColumn
-  opTime: PgColumn
-  deleted: PgColumn
-  domain: PgColumn
+export class ProtectionError extends Error {}
+/**
+ * The columns required for syncing. This interface is used to store PgColumns and strings, therefore it is generic
+ */
+export interface SyncColumns<T> {
+  id: T
+  opTime: T
+  deleted: T
+  /**
+   * Can be a column from any table. If it isn't on the table provided in `SyncTableInput`, you need to define `joinDomain` to make it accessible in a query
+   */
+  domain: T
 }
 
 /**
  * Input to `defineSyncTable`
- *
- * `name` is what clients send in the handshake to select this table, and does not need to match the SQL table name
  */
 export interface SyncTableInput<T extends PgTable = PgTable> {
-  name: string
   table: T
-  columns: SyncColumns
+  columns: SyncColumns<PgColumn>
   /**
    * Whether `userId` may read and write rows scoped to `domainId`
    */
   canAccess: (userId: string, domainId: string) => Promise<boolean>
+  /**
+   * Adds whatever joins are needed to reach the domain onto a select already scoped to `table`. If no joins are needed, don't provide the function, and the select is used as-is
+   */
+  joinDomain?: (query: PgSelect) => PgSelect
+  /**
+   * Overwrite columns that shouldn't be modified by the user. This prevents (re)assigning to a domain we don't have permissions for.
+   *
+   * If oldRow is provided, prefer silently replacing with old valid values. If the row cannot be fixed, throw an error.
+   *
+   * This method musn't handle read/write access. It must assumes write access. It must also assume the "id" column is safe. Giving the function is mandatory so protection is explicit, even if there are no fields to overwrite.
+   *
+   * @param domainId The domain id bound to the stream, that we verified the user can access
+   * @param row The current row to protect
+   * @param oldRow In case the row is being modified, this is the previous valid version of the row
+   * @returns A new row that contains valid column values only
+   * @throws ProtectionError in case it's a new row and it is attached to invalid ids
+   */
+  protect: (
+    domainId: string,
+    row: InferSelectModel<T>,
+    oldRow?: InferSelectModel<T>,
+  ) => Promise<InferSelectModel<T>>
 }
 
 /**
@@ -98,15 +121,21 @@ export interface SyncTableConfig<
   T extends PgTable = PgTable,
 > extends SyncTableInput<T> {
   /**
+   * SQL table name, used by the client to scope their sync request
+   */
+  name: string
+  /**
    * Postgres NOTIFY channel this table's triggers publish to, as `${sqlTableName}_changes`
    *
-   * Derived from the table's real SQL name rather than from `name`, which is allowed to differ from it
+   * Derived from the table's SQL name
    */
   channel: string
-  keys: {
-    id: string
-    opTime: string
-    deleted: string
-    domain: string
-  }
+  /**
+   * Pre-fetched column names to avoid additional runtime processing
+   */
+  keys: SyncColumns<string>
+  /**
+   * The join step to apply to the base query or a noop
+   */
+  joinDomain: (query: PgSelect) => PgSelect
 }
