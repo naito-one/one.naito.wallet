@@ -47,11 +47,15 @@ export const users = p.pgTable('users', {
 })
 
 /**
- * A signed, encrypted grant of one user's access to one wallet (docs/security-whitepaper.md, Section 8.1). Server-side only, like `users` — the security boundary is whether the grantee holds a key that decrypts `wrappedDomainKey`, not this row (Section 8.2)
+ * A signed, encrypted grant of one user's access to one wallet (docs/security-whitepaper.md, Section 8.1). The security boundary is whether the grantee holds a key that decrypts `wrappedDomainKey`, not this row (Section 8.2)
+ *
+ * Synchronised to the grantee, whose user id is its domain, so a change to what they can reach reaches them live. The client does not keep it: every grant it needs is re-queried, so it is never read from a stale local copy
  */
 export const walletAccess = p.pgTable(
   'wallet_access',
   {
+    id: p.uuid().primaryKey().default(defaultUuid),
+
     // the grantee — Alice, in the whitepaper's notation
     userId: p
       .uuid('user_id')
@@ -74,7 +78,8 @@ export const walletAccess = p.pgTable(
     // SymEnc(K_wrap, DOM_KEY_W, ad): the wallet's domain key, wrapped for this user
     wrappedDomainKey: bytea('wrapped_domain_key').notNull(),
 
-    // "read" or "write" (Section 8.2), enforced by the sync engine and not cryptographically — restricted to those two values at the application layer, not by a constraint, same as account.currency below
+    // "read" or "write" (Section 8.2), to be enforced by the sync engine and not cryptographically — restricted to those two values at the application layer, not by a constraint, same as account.currency below
+    // TODO: the engine has no read/write distinction yet, so every grant is effectively "write"
     accessLevel: p.text('access_level').notNull(),
 
     grantedAt: p.timestamp('granted_at', { withTimezone: true }).notNull(),
@@ -84,14 +89,16 @@ export const walletAccess = p.pgTable(
 
     // Sign(walletId || userId || PK_S_user || accessLevel || grantedAt, SK_S_grantedBy)
     signature: bytea('signature').notNull(),
+
+    ...syncColumns,
   },
-  (table) => [p.primaryKey({ columns: [table.userId, table.walletId] })],
+  (table) => [p.unique().on(table.userId, table.walletId)],
 )
 
 /**
  * One verified peer in a user's known-users list (docs/security-whitepaper.md, Section 7.3). The row's identity and its owner are plaintext, since the server needs both to scope and route it, but everything the entry actually says — the peer's user id, the fingerprint of their signing key, the nickname, and the verification date — is inside `payload`, sealed under a key derived from the owner's own master key so only they can read it
  *
- * TODO: not yet wired into the sync engine. It's scoped to its owner rather than to a wallet domain, and per-user domains aren't designed yet — see docs/decisions.md
+ * Synchronised with the owner's user id as its domain, rather than a wallet
  */
 export const knownUser = p.pgTable('known_user', {
   id: p.uuid().primaryKey().default(defaultUuid),

@@ -21,7 +21,7 @@ export const walletSync = defineSyncTable({
   joinDomain(query) {
     return query.innerJoin(walletAccess, eq(walletAccess.walletId, wallet.id))
   },
-  async protect(domainId, row, oldRow) {
+  async protect(_, row) {
     // wallet has a many-to-many relationship through wallet_access, so there are no fields the user could overwrite here to relocate the wallet
     return row
   },

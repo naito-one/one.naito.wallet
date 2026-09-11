@@ -1,9 +1,56 @@
 import { and, eq } from 'drizzle-orm'
+import { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { db } from '../../db/database'
-import { account, category, walletAccess } from '../../db/schema'
+import {
+  account,
+  category,
+  debt,
+  label,
+  planned,
+  record,
+  walletAccess,
+} from '../../db/schema'
+import { ProtectionError } from '../types'
 
 // TODO: would want to cache these because they might get called a lot if you are bulk inserting, but they guarantee integrity, so they should be rechecked everytime
 // probably just need an alternative endpoint for bulk insert (when rotating keys) that only checks once then does everything in a transaction
+
+/**
+ * Whether the row `id` names `walletId` in its own `wallet_id` column. False if the row doesn't exist
+ */
+async function inWallet(
+  walletId: string,
+  table: PgTable,
+  idColumn: PgColumn,
+  walletIdColumn: PgColumn,
+  id: string,
+): Promise<boolean> {
+  const rows = await db
+    .select({ walletId: walletIdColumn })
+    .from(table)
+    .where(eq(idColumn, id))
+    .limit(1)
+  return (rows[0]?.walletId as string | undefined) === walletId
+}
+
+/**
+ * Whether the row `id` reaches `walletId` through the account its `accountIdColumn` points at. False if the row doesn't exist
+ */
+async function inWalletThroughAccount(
+  walletId: string,
+  table: PgTable,
+  idColumn: PgColumn,
+  accountIdColumn: PgColumn,
+  id: string,
+): Promise<boolean> {
+  const rows = await db
+    .select({ walletId: account.walletId })
+    .from(table)
+    .innerJoin(account, eq(account.id, accountIdColumn))
+    .where(eq(idColumn, id))
+    .limit(1)
+  return rows[0]?.walletId === walletId
+}
 
 /**
  * Whether `userId` has been granted access to wallet `walletId`, shared by every table who has a walletId column
@@ -25,41 +72,124 @@ export async function canAccessWallet(
             eq(walletAccess.walletId, walletId),
           ),
         )
+        .limit(1)
     ).length > 0
+  )
+}
+
+/**
+ * Whether `walletId` has no access grant at all, which is the case for a wallet the client has just created and is about to claim by granting itself access
+ */
+export async function canClaimWallet(walletId: string): Promise<boolean> {
+  return (
+    (
+      await db
+        .select({ walletId: walletAccess.walletId })
+        .from(walletAccess)
+        .where(eq(walletAccess.walletId, walletId))
+        .limit(1)
+    ).length === 0
   )
 }
 
 /**
  * Will return false if the account doesn't exist or if it isn't linked to the given walletId
  */
-export async function canAccessAccount(
+export function canAccessAccount(
   walletId: string,
   accountId: string,
 ): Promise<boolean> {
-  return (
-    (
-      await db
-        .select({ walletId: account.walletId })
-        .from(account)
-        .where(eq(account.id, accountId))
-    )[0]?.walletId === walletId
-  )
+  return inWallet(walletId, account, account.id, account.walletId, accountId)
 }
-
 
 /**
  * Will return false if the category doesn't exist or if it isn't linked to the given walletId
  */
-export async function canAccessCategory(
+export function canAccessCategory(
   walletId: string,
   categoryId: string,
 ): Promise<boolean> {
-  return (
-    (
-      await db
-        .select({ walletId: account.walletId })
-        .from(category)
-        .where(eq(category.id, categoryId))
-    )[0]?.walletId === walletId
+  return inWallet(
+    walletId,
+    category,
+    category.id,
+    category.walletId,
+    categoryId,
   )
+}
+
+/**
+ * Will return false if the label doesn't exist or if it isn't linked to the given walletId
+ */
+export function canAccessLabel(
+  walletId: string,
+  labelId: string,
+): Promise<boolean> {
+  return inWallet(walletId, label, label.id, label.walletId, labelId)
+}
+
+/**
+ * Will return false if the debt doesn't exist or if it isn't linked to the given walletId
+ */
+export function canAccessDebt(
+  walletId: string,
+  debtId: string,
+): Promise<boolean> {
+  return inWallet(walletId, debt, debt.id, debt.walletId, debtId)
+}
+
+/**
+ * Will return false if the planned payment doesn't exist or if its account isn't linked to the given walletId
+ */
+export function canAccessPlanned(
+  walletId: string,
+  plannedId: string,
+): Promise<boolean> {
+  return inWalletThroughAccount(
+    walletId,
+    planned,
+    planned.id,
+    planned.accountId,
+    plannedId,
+  )
+}
+
+/**
+ * Will return false if the record doesn't exist or if its account isn't linked to the given walletId
+ */
+export function canAccessRecord(
+  walletId: string,
+  recordId: string,
+): Promise<boolean> {
+  return inWalletThroughAccount(
+    walletId,
+    record,
+    record.id,
+    record.accountId,
+    recordId,
+  )
+}
+
+/**
+ * Resolve one foreign key of an incoming row: keep the value the client sent when its target is inside the domain, and silently restore the previous one when it isn't
+ *
+ * @param canAccess Whether the target of `id` is inside the domain
+ * @param id The value the client sent
+ * @param oldId The value the row had before, absent when the row is new
+ * @param message What to report when the row cannot be fixed
+ * @throws ProtectionError when there is no previous value to fall back on, meaning a new row pointing outside the domain
+ */
+export function keepOrRestore<T extends string | null>(
+  canAccess: boolean,
+  id: T,
+  oldId: T | undefined,
+  message: string,
+): T {
+  if (canAccess) {
+    return id
+  }
+  if (oldId === undefined) {
+    throw new ProtectionError(message)
+  }
+  return oldId
 }

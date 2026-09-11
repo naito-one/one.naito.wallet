@@ -142,6 +142,26 @@ Financial history has a long confidentiality lifetime, so "harvest now, decrypt 
 
 Hybrid rather than pure post-quantum because the post-quantum constructions are young; a break in either component alone leaves the other standing.
 
+### A table reaches its domain by a join, not by a denormalised column
+
+**Decision.** `defineSyncTable` keeps a single `domain` column, but that column may live on another table, and the registration supplies a `joinDomain` function adding the joins that reach it. `record` and `planned` join through `account`; `planned_entry`, `planned_label` and `record_label` join through `planned` or `record` and then `account`.
+
+**Rejected: denormalising `wallet_id` onto every synchronised table.** It would have left the engine untouched, at the cost of a redundant column on nine tables and the standing risk of it drifting out of agreement with the relation it duplicates. Since clients write rows, the engine would have had to overwrite that column from the connection's domain on every write anyway, so the simplicity was partly illusory.
+
+The join costs less than it first appeared. `joinDomain` is applied in one place — the store's base query — and the permission check, the initial sync query and the change-notification lookup all go through it. The one real constraint it imposes is that those queries must select the registered table's own columns explicitly, since a join on an unqualified select nests the result under table names and the engine reads rows flat.
+
+What the join does not solve is write protection. A client that leaves the domain column alone can still relocate a row by pointing one of its foreign keys into a wallet it does not hold, so every registered table supplies a `protect` function that validates each foreign key against the connection's domain, silently restoring the previous value where there is one and rejecting the write where there is not.
+
+### The sync domain can be a user, not only a wallet
+
+**Decision.** A domain is whatever the table's `domain` column holds, so a table scoped to its owner names a user column and syncs with the connecting user's own id as the domain. `known_user` and `wallet_access` are registered this way, and `wallet` already was, through `wallet_access.user_id`.
+
+No per-user domain concept had to be added, and no second mechanism outside the general engine: connecting to a user-scoped table with your own user id is the same operation as connecting to a wallet-scoped one with a wallet id, and `canAccess` reduces to comparing the two.
+
+`wallet_access` needed an `id` primary key and the `op_time`/`deleted` pair to be registrable at all, since the engine addresses rows by a single identifier. The composite key it had before survives as a unique constraint.
+
+It is synchronised so that a change to what a user can reach arrives live, rather than on the next connection. The client does not keep it: every grant it needs is re-queried, so it is never read from a stale local copy. Writes on it are restricted beyond the usual protection — a grant is immutable once issued, so the only change accepted on an existing row is the grantee dropping their own access, and the only grant a user may issue to themselves is on a wallet that nobody holds yet, which is how creating a wallet claims it. Everything else, including sharing and rotation, is an operation on the grantor's side rather than a write on the grantee's stream.
+
 ### Crypto-agility is carried in the data, not just the code
 
 **Decision.** Every stored ciphertext and key record carries a method identifier naming the primitives used.
@@ -152,24 +172,11 @@ Means a suite can be replaced without a flag day: new records use the new suite,
 
 ## Open questions
 
-### How a table reaches its domain when the wallet is more than one hop away
+### How both halves of a transfer are written in one go
 
-**This is the next decision to take**, and it blocks synchronising records.
+A transfer is two records referencing each other through `record.transfer_id`. The sync engine protects every incoming row before any of them is stored, so a record naming a sibling that is still in the same batch fails its foreign key check and the write is rejected. The database's own foreign key constraint would refuse the pair for the same reason, so the client has to write one side first and link the two afterwards regardless.
 
-`defineSyncTable` takes a single `domain` column, which works only for tables that name their wallet directly: `wallet` itself, plus `account`, `category`, `label` and `debt`. `record` and `planned` are two hops from their wallet, through `account`; `planned_entry`, `record_label` and `planned_label` are three, through `planned` or `record`. None of them can be registered as things stand.
-
-Two candidates:
-
-- **Denormalise `wallet_id` onto every synchronised table.** The engine is unchanged. Costs a redundant column and the discipline of keeping it consistent — which, since clients write it, means the engine must overwrite it from the connection's domain rather than trust it, as it already does for the domain column today.
-- **Let a table declare a relation instead of a column.** Keeps the schema normalised and cannot drift. Costs a join in three separate paths — the permission check, the initial sync query, and the change-notification lookup that maps notified ids back to a domain — and makes the engine's queries materially more complex.
-
-Deliberately not decided while writing the docs; to be worked out against the implementation.
-
-### How the known-users list reaches the sync engine
-
-`known_user` (`backend/db/schema.ts`) now exists with the shape `security-whitepaper.md` Section 7.3 describes — an encrypted payload plus the plaintext `id`/`owner_id` it needs bound in as associated data — and carries `op_time`/`deleted` since it is meant to be synchronised. It is not registered with `defineSyncTable`.
-
-This is a different gap from the one above, not an instance of it. Every candidate for "domain more than one hop away" still resolves a table to a *wallet*; `known_user` is not scoped to a wallet at all, but to its owner. Reaching it needs either a per-user domain concept the sync engine does not have, or a second, separate mechanism outside the general per-table engine entirely. Not designed yet.
+Open: whether that is simply the contract the client works to, or whether the engine should protect and store a batch as one unit so a self-referencing pair can arrive together.
 
 ### Which classical signature is paired with ML-DSA-87
 

@@ -36,7 +36,9 @@ Defined in `backend/db/schema.ts`, which is the source of truth. The model is th
 
 **`planned`** — a recurring or one-time future payment, with a start date and an optional recurrence rule. **`planned_entry`** records a user's decision about one occurrence of it.
 
-**`users`**, **`wallet_access`** and **`known_user`** are server-side only and hold the key material from `security-whitepaper.md` directly, rather than the client-schema-plus-encrypted-payload split described below. `users` carries each user's salt, published keys and self-signature from registration (Section 5.2). `wallet_access` is the signed, encrypted grant of one user's access to one wallet (Section 8.1): the KEM ciphertext and wrapped domain key, the access level, and the signature over the grant. `known_user` is one entry in a user's known-users list (Section 7.3); everything it says about the peer is inside its `payload`, sealed under a key derived from the owner's master key, so the server holds only the row's id and its owner.
+**`users`**, **`wallet_access`** and **`known_user`** hold the key material from `security-whitepaper.md` directly, rather than the client-schema-plus-encrypted-payload split described below. `users` carries each user's salt, published keys and self-signature from registration (Section 5.2), and is never synchronised. `wallet_access` is the signed, encrypted grant of one user's access to one wallet (Section 8.1): the KEM ciphertext and wrapped domain key, the access level, and the signature over the grant. `known_user` is one entry in a user's known-users list (Section 7.3); everything it says about the peer is inside its `payload`, sealed under a key derived from the owner's master key, so the server holds only the row's id and its owner.
+
+`wallet_access` and `known_user` are synchronised, with the user they belong to as their domain rather than a wallet. `known_user` is a normal synchronised table the client stores like any other. `wallet_access` is not: the client re-queries every grant it needs rather than reading a local copy, and syncs it only so a change to what it can reach arrives live.
 
 ### Balances are computed, never stored
 
@@ -60,27 +62,29 @@ The schema for `wallet` and its children, above, is the client's. On the server,
 
 The server therefore remains an ordinary relational database. Foreign key constraints, cascading deletes and the `ON DELETE` rules described above all work server-side exactly as written, rather than becoming integrity the client has to maintain by itself across devices that may be offline and disagreeing. The cost is that the server sees the relational graph; the reasoning behind accepting that is in `security-whitepaper.md`.
 
-What it does change is how a row's domain is resolved, and this the sync engine cannot currently express — see below.
-
 ## Sync engine
 
 Implemented in `backend/sync/`. Generic: one engine drives every table, with per-table configuration rather than a hand-written controller each.
 
 ### Registration
 
-A table joins the engine by calling `defineSyncTable` from a file under `sync/tables/`, naming the Drizzle table and the four columns the engine needs: `id`, `opTime`, `deleted`, and `domain` — the column that scopes both permission checks and change notifications. For a table that *is* the domain, `domain` is its own `id`; for a table belonging to one, it is the foreign key to it.
+A table joins the engine by calling `defineSyncTable` from a file under `sync/tables/`, naming the Drizzle table and the four columns the engine needs: `id`, `opTime`, `deleted`, and `domain` — the column that scopes both permission checks and change notifications.
 
 Registration resolves each column to its JavaScript property name once, so the engine never guesses property names at runtime, and derives the Postgres `NOTIFY` channel from the table's real SQL name.
 
-### Known limitation: domains more than one hop away
+### Reaching the domain
 
-`domain` is a single column on the table being registered, which works only when a row names its wallet directly. Five tables register cleanly today — `wallet` via its own `id`, and `account`, `category`, `label` and `debt` via their `wallet_id`.
+`domain` does not have to be a column on the table being registered. A table whose wallet is further away names the column wherever it actually lives and supplies `joinDomain`, which adds the joins that reach it onto a select already scoped to the table. `account`, `category`, `label` and `debt` name their own `wallet_id` and need no join; `record` and `planned` join through `account`; `planned_entry`, `planned_label` and `record_label` join through `planned` or `record` and then `account`.
 
-The rest do not. `record` and `planned` reach their wallet through `account`, two hops away; `planned_entry`, `record_label` and `planned_label` are three hops out, through `planned` or `record`. There is no column on those tables that the engine can use as a domain, so they cannot currently be registered at all.
+Two tables are scoped to a user rather than a wallet, which the same mechanism expresses. `wallet` takes `wallet_access.user_id` as its domain and joins through `wallet_access`, so connecting with your own user id syncs the wallets you have been granted. `known_user` and `wallet_access` take their own owner column directly.
 
-Two ways out, not yet chosen. Denormalise `wallet_id` onto every synchronised table, which keeps the engine as it is and costs a redundant column plus the discipline of keeping it correct. Or extend `defineSyncTable` to accept a relation — a join path to the domain rather than a column — which keeps the schema normalised at the cost of joins in the permission check, the initial sync query, and the change-notification lookup.
+The queries select the registered table's own columns explicitly rather than everything, so a join never nests the result under a table name and the engine always reads rows flat.
 
-This is the next implementation decision to take, and it blocks synchronising records, which is to say it blocks most of the application.
+### Protecting foreign keys on write
+
+Overwriting the domain column is not enough once a table reaches its wallet through a relation: a client could leave the domain alone and move the row by pointing a foreign key at a record in a wallet it does not hold. Every registered table therefore supplies `protect`, which is given the incoming row and, for an update, the last valid version of it.
+
+`protect` checks each foreign key against the connection's domain through the helpers in `sync/tables/access.ts`. A value pointing outside the domain is silently replaced with the one the row had before; when there is no previous row to fall back on, the write is rejected outright. Supplying the function is mandatory even where there is nothing to overwrite, so that every table has made the decision explicitly.
 
 ### Protocol
 
@@ -90,13 +94,13 @@ The client then sends its last-seen timestamp. The server replies with every row
 
 Conflicts resolve by last-write-wins on `op_time`. Creates never conflict, since identifiers are client-generated UUIDs. Deletes are ordinary updates setting `deleted`, so a later edit can resurrect a row — which is what makes deletion converge without tombstone bookkeeping.
 
-Two things guard the domain boundary on writes: rows naming an identifier that already exists in a *different* domain are rejected, and the domain column of an incoming row is overwritten with the connection's domain rather than trusted, so a client cannot write into a wallet it did not connect for.
+Two things guard the domain boundary on writes: rows naming an identifier that already exists in a *different* domain are rejected, and every incoming row goes through the table's `protect` before it is stored, so a client cannot write into a wallet it did not connect for.
 
 An echo map suppresses pushing a client's own writes back to it, while still delivering a genuinely later change to the same row from elsewhere.
 
 ### Change notification
 
-Every synchronised table carries three triggers, generated by a PL/pgSQL loop over the table list in `backend/db/migrations/0001_triggers.sql`. One enforces last-write-wins at the database level, discarding an update whose `op_time` is older than the stored row's. The others publish the affected identifiers to a per-table `NOTIFY` channel on change. The engine subscribes lazily: a channel is listened to on first use rather than from a hardcoded list.
+Every synchronised table carries three triggers, generated by a PL/pgSQL loop over a table name array in `backend/db/migrations/`. A table added to the engine has to be added to one of those arrays, by a new migration rather than by editing an applied one. One enforces last-write-wins at the database level, discarding an update whose `op_time` is older than the stored row's. The others publish the affected identifiers to a per-table `NOTIFY` channel on change. The engine subscribes lazily: a channel is listened to on first use rather than from a hardcoded list.
 
 ### Testability
 

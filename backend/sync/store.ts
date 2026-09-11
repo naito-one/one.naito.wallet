@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, ne, not } from 'drizzle-orm'
+import { and, eq, getTableColumns, gte, inArray, ne, not } from 'drizzle-orm'
 import { db } from '../db/database'
 import { buildConflictUpdateColumns } from '../lib/shared'
 import { InitialSyncFilter, Row, SyncStore, SyncTableConfig } from './types'
@@ -11,15 +11,18 @@ import { InitialSyncFilter, Row, SyncStore, SyncTableConfig } from './types'
 export function createDrizzleSyncStore(config: SyncTableConfig): SyncStore {
   const { table, columns, joinDomain } = config
   const inDomain = (domainId: string) => eq(columns.domain, domainId)
-      const baseQuery = joinDomain(db.select().from(table).$dynamic())
+  // selects the registered table's own columns rather than everything, so a `joinDomain` join doesn't nest the result under a table name — the engine reads rows flat
+  // built per call because a dynamic query builder carries its own `where`, and two of these run concurrently
+  const baseQuery = () =>
+    joinDomain(db.select(getTableColumns(table)).from(table).$dynamic())
 
   return {
     async selectInitial(domainId, filter: InitialSyncFilter) {
       const rows = filter.since
-        ? await baseQuery.where(
+        ? await baseQuery().where(
             and(inDomain(domainId), gte(columns.opTime, filter.since)),
           )
-        : await baseQuery.where(and(inDomain(domainId), not(columns.deleted)))
+        : await baseQuery().where(and(inDomain(domainId), not(columns.deleted)))
       return rows as Row[]
     },
 
@@ -27,7 +30,7 @@ export function createDrizzleSyncStore(config: SyncTableConfig): SyncStore {
       if (ids.length === 0) {
         return []
       }
-      const rows = await baseQuery.where(
+      const rows = await baseQuery().where(
         and(inDomain(domainId), inArray(columns.id, ids)),
       )
       return rows as Row[]

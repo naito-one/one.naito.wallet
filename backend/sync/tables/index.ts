@@ -3,6 +3,15 @@
  *
  * To add a table: give it the sync columns in the schema, add its name to the trigger array in the migration, create a `sync/tables/x.ts` following the pattern, then import it here
  */
+import './knownUser'
+import './walletAccess'
 import './wallet'
 import './account'
 import './category'
+import './label'
+import './debt'
+import './planned'
+import './plannedEntry'
+import './plannedLabel'
+import './record'
+import './recordLabel'

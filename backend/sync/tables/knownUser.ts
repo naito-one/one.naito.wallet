@@ -1,0 +1,25 @@
+import { knownUser } from '../../db/schema'
+import { defineSyncTable } from '../registry'
+
+/**
+ * The domain of known users is the owner's user id: you sync your own known-users list and nobody else's
+ */
+export const knownUserSync = defineSyncTable({
+  table: knownUser,
+  columns: {
+    id: knownUser.id,
+    opTime: knownUser.opTime,
+    deleted: knownUser.deleted,
+    domain: knownUser.ownerId,
+  },
+  async canAccess(userId, domainId) {
+    return userId === domainId
+  },
+  async protect(domainId, row) {
+    // prevent the user from writing an entry into someone else's list
+    return {
+      ...row,
+      ownerId: domainId,
+    }
+  },
+})

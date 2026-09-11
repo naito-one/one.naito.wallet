@@ -11,7 +11,7 @@ export const accountSync = defineSyncTable({
     domain: account.walletId,
   },
   canAccess: canAccessWallet,
-  async protect(domainId, row, oldRow) {
+  async protect(domainId, row) {
     // prevent the user from relocating to another wallet
     return {
       ...row,
