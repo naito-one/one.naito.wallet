@@ -14,21 +14,18 @@ const UserService = {
     return db.$count(users)
   },
 
-  // a user row now also carries key material (see db/schema.ts), which Encore's response serialisation cannot represent as JSON. Narrowing to UserDto's declared shape avoids ever returning a raw Buffer over the API.
+  // selects are narrowed to UserDto so a user's key material, and above all authKeyHash, never leaves through these endpoints
 
   create: async (data: CreateUserDto): Promise<UserResponse> => {
     const [user] = await db
       .insert(users)
       .values({
         username: data.username,
-        salt: Buffer.from(data.salt, 'base64'),
-        authKeyHash: Buffer.from(data.authKey, 'base64'),
-        encryptionPublicKey: Buffer.from(data.encryptionPublicKey, 'base64'),
-        signingPublicKey: Buffer.from(data.signingPublicKey, 'base64'),
-        encryptionPublicKeySignature: Buffer.from(
-          data.encryptionPublicKeySignature,
-          'base64',
-        ),
+        salt: data.salt,
+        authKeyHash: data.authKey,
+        encryptionPublicKey: data.encryptionPublicKey,
+        signingPublicKey: data.signingPublicKey,
+        encryptionPublicKeySignature: data.encryptionPublicKeySignature,
         keyMethod: data.keyMethod,
       })
       .returning({ id: users.id, username: users.username })

@@ -78,7 +78,7 @@ Registration resolves each column to its JavaScript property name once, so the e
 
 `domain` does not have to be a column on the table being registered. A table whose wallet is further away names the column wherever it actually lives and supplies `joinDomain`, which adds the joins that reach it onto a select already scoped to the table. `account`, `category`, `label` and `debt` name their own `wallet_id` and need no join; `record` and `planned` join through `account`; `planned_entry`, `planned_label` and `record_label` join through `planned` or `record` and then `account`.
 
-Two tables are scoped to a user rather than a wallet, which the same mechanism expresses. `wallet` takes `wallet_access.user_id` as its domain and joins through `wallet_access`, so connecting with your own user id syncs the wallets you have been granted. `known_user` and `wallet_access` take their own owner column directly.
+Two tables are scoped to a user rather than a wallet, which the same mechanism expresses. `wallet` takes `wallet_access.user_id` as its domain and joins through `wallet_access`, so connecting with your own user id syncs the wallets you have been granted. A grant is dropped by setting its `deleted` like any other row, after which it no longer opens the streams of the wallet's own tables. `known_user` and `wallet_access` take their own owner column directly.
 
 The queries select the registered table's own columns explicitly rather than everything, so a join never nests the result under a table name and the engine always reads rows flat.
 
@@ -92,15 +92,31 @@ The two references into a table's own rows — `record.transfer_id` and `categor
 
 ### Protocol
 
-One bidirectional WebSocket (`api.streamInOut`) per table, at `/api/sync`. On connect the client names the table and domain; the server checks access through the table's `canAccess` and rejects the connection outright if it fails.
+One bidirectional WebSocket (`api.streamInOut`) per table, at `/api/sync`. On connect the client names the table and domain; the server checks access through the table's `canAccess` and ends the stream at once if it fails (see Errors below).
 
 The handshake also carries the client's last-seen timestamp. The server replies with every row in that domain changed at or after it, or with every non-deleted row on a first-ever connection, in one message marked `initial` — sent even when empty, so the client can tell its initial sync is complete. From then on both directions stream incrementally for as long as the connection is held. A batch the client sends may carry an identifier, which the server returns as `ack` once the batch is stored, or its rows dropped for belonging to another domain. The client sets one only for bulk uploads, where it needs to know when a level is done (see Client sync order below); ordinary live writes go unacknowledged.
+
+Rows travel as JSON, since Encore sends and receives nothing else, so binary columns — `payload` and the key material in `wallet_access` — are base64 strings on the wire. The server schema's `bytea` type converts at the database boundary, so everything above it handles base64. Timestamps arrive as ISO strings for the same reason, and the engine parses every timestamp column of an incoming row back into a date before anything else reads it.
 
 Conflicts resolve by last-write-wins on `op_time`. Creates never conflict, since identifiers are client-generated UUIDs. Deletes are ordinary updates setting `deleted`, so a later edit can resurrect a row — which is what makes deletion converge without tombstone bookkeeping.
 
 Two things guard the domain boundary on writes: rows naming an identifier that already exists in a _different_ domain are rejected, and every incoming row goes through the table's `protect` before it is stored, so a client cannot write into a wallet it did not connect for.
 
 An echo map suppresses pushing a client's own writes back to it, while still delivering a genuinely later change to the same row from elsewhere.
+
+### Errors
+
+Any error ends the stream. The server sends one last message carrying `error`, with a `code` from Encore's error vocabulary and a message, then closes it. Encore does neither by itself when a stream handler throws, which would leave the client waiting forever on an `initial` or an `ack`. `permission_denied` means the domain was refused or a row could not be protected, `invalid_argument` that a row could not be read, and `internal` anything else, without details.
+
+A live push that fails ends the stream the same way rather than being skipped, since the change it carried would never be sent again. A client that reconnects with its last-seen timestamp receives it in the incremental sync.
+
+### Rows a stream cannot push
+
+A stream is notified of changes to its own table only, and its incremental sync compares its own table's `op_time`. A row that enters a domain through a change to the table its join runs through, without changing itself, is therefore delivered by neither.
+
+Only `wallet` is exposed to this. It joins through `wallet_access`, so a new grant brings a wallet into the grantee's domain while the wallet row stays as it was. Every other join runs along foreign keys that `protect` keeps inside one wallet, so those rows cannot change domain without changing themselves.
+
+The grant itself reaches the grantee on the `wallet_access` stream, live or in the incremental sync on their next connection. The client then fetches the wallets it names from `GET /api/wallets?ids=…`, served by the `wallets` service. That query goes through the `wallet` table's sync registration, so it is scoped exactly like the stream and returns rows in the same shape, applied with the same upsert. The wallet's own tables need nothing of the kind: the client opens their streams for the new wallet with no last-seen timestamp, and the initial sync delivers everything.
 
 ### Client sync order
 
@@ -119,6 +135,7 @@ Both schemas enforce the same foreign keys, and each table travels over its own 
 What the client has to do:
 
 - **Finish a level before starting the next.** For each level in turn, open the streams of its tables — per wallet for the wallet tables, with the user's own id for `wallet` and `wallet_access` — wait for every stream's `initial` message, send every queued local write in batches carrying an identifier and wait for every `ack`. Only then open the next level. Streams opened earlier stay open, so live changes keep flowing in both directions throughout.
+- **Fetch the wallet of every new grant**, and open that wallet's streams with no last-seen timestamp, since its rows predate the client's (see Rows a stream cannot push above).
 - **Don't order rows within a table.** `category.category_id` and `record.transfer_id` point into their own table and are not foreign keys, so a category can travel in the same batch as its parent, and both halves of a transfer together, in any order.
 - **Apply incoming messages with an upsert.** The local `replace_if_newer` trigger resolves last-write-wins.
 - **Keep, rather than drop, a live row the local database refuses for a missing parent**, and retry it once the parent's stream delivers. Two changes made in quick succession on one device — an account, then a record in it — travel on separate streams and can in principle reach another device in either order. <- TODO: rethink this, it doesn't make much sense to me

@@ -67,6 +67,20 @@ export class SyncPermissionError extends Error {}
  * Thrown by `SyncTableInput.protect` when the row cannot be silently fixed
  */
 export class ProtectionError extends Error {}
+
+/**
+ * Thrown by `runSyncStream` when an incoming row can't be read, such as a date that doesn't parse
+ */
+export class InvalidRowError extends Error {}
+
+/**
+ * Why the server ended a stream. `code` takes the values of Encore's `ErrCode`, so the client can handle it like any other API error
+ */
+export interface SyncError {
+  code: 'permission_denied' | 'invalid_argument' | 'internal'
+  message: string
+}
+
 /**
  * The columns required for syncing. This interface is used to store PgColumns and strings, therefore it is generic
  */
@@ -134,6 +148,10 @@ export interface SyncTableConfig<
    * Pre-fetched column names to avoid additional runtime processing
    */
   keys: SyncColumns<string>
+  /**
+   * Keys of the table's timestamp columns, which arrive as strings over JSON and are parsed back into Dates for Drizzle
+   */
+  dateKeys: string[]
   /**
    * The join step to apply to the base query or a noop
    */

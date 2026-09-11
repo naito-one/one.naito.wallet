@@ -1,8 +1,8 @@
 import { Service } from 'encore.dev/service'
 
 /**
- * Auth service responsible for identifying users
+ * Identifies the caller of every authenticated endpoint
  *
- * Since the service is E2EE and the server is assumed curious, the role of the auth is more to filter the data the user is interested in and less providing security. It nontheless acts similarly to an auth layer in a regular app.
+ * The server is assumed curious and only ever holds ciphertext, so this decides whose data is routed to whom rather than guarding any secret
  */
 export default new Service('auth')

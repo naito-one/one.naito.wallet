@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm'
+import { and, eq, not } from 'drizzle-orm'
 import { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { db } from '../../db/database'
 import {
@@ -53,7 +53,7 @@ async function inWalletThroughAccount(
 }
 
 /**
- * Whether `userId` has been granted access to wallet `walletId`, shared by every table who has a walletId column
+ * Whether `userId` holds a grant to wallet `walletId` that hasn't been dropped, shared by every table who has a walletId column
  *
  * This decides only whether the sync engine routes ciphertext to a user. It is not the security boundary, which is whether they hold a key that decrypts it. See docs/security-whitepaper.md
  */
@@ -70,6 +70,7 @@ export async function canAccessWallet(
           and(
             eq(walletAccess.userId, userId),
             eq(walletAccess.walletId, walletId),
+            not(walletAccess.deleted),
           ),
         )
         .limit(1)
@@ -79,6 +80,8 @@ export async function canAccessWallet(
 
 /**
  * Whether `walletId` has no access grant at all, which is the case for a wallet the client has just created and is about to claim by granting itself access
+ *
+ * A dropped grant still counts, so a wallet everyone has left can't be claimed by someone new
  */
 export async function canClaimWallet(walletId: string): Promise<boolean> {
   return (

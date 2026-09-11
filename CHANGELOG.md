@@ -12,9 +12,17 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 - Production traffic is now redirected from HTTP to HTTPS at the load balancer, and responses carry HSTS and baseline hardening headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`).
 
+### Added
+
+- `GET /api/wallets` returns the wallets a newly received access grant names, which the sync stream cannot push.
+
 ### Fixed
 
 - Uploading a large batch through the sync engine no longer fails once it exceeds about 200 rows.
+- Sync streams on tables with encrypted or key columns no longer hang without sending their initial sync; binary columns now travel as base64.
+- Writes sent over a sync stream no longer fail on their timestamps.
+- A sync stream that runs into an error, a refused connection included, now tells the client why and closes, instead of going silent.
+- A dropped wallet grant no longer opens the sync streams of the wallet's accounts, records and other contents.
 
 ### Changed
 

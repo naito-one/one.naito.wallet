@@ -12,6 +12,7 @@ import { defineSyncTable } from './registry'
 import {
   Changes,
   InitialSyncFilter,
+  InvalidRowError,
   Row,
   SyncEvents,
   SyncStore,
@@ -148,6 +149,13 @@ class TestStream implements SyncStream {
     } else {
       this.queue.push(msg)
     }
+  }
+
+  closed = false
+
+  close(): void {
+    this.closed = true
+    this.end()
   }
 
   end(): void {
@@ -314,7 +322,7 @@ describe('sync engine', () => {
     await run
   })
 
-  it('rejects the connection outright if the user lacks access to the domain', async () => {
+  it('rejects the connection outright if the user lacks access to the domain, telling the client why', async () => {
     await expect(
       runSyncStream(
         configWith({ canAccess: async () => false }),
@@ -324,6 +332,10 @@ describe('sync engine', () => {
         deps,
       ),
     ).rejects.toThrow(/permission/i)
+
+    expect(stream.sent).toHaveLength(1)
+    expect(stream.sent[0]!.error?.code).toBe('permission_denied')
+    expect(stream.closed).toBe(true)
   })
 
   it('writes a newly created row to the store', async () => {
@@ -493,5 +505,71 @@ describe('sync engine', () => {
 
     stream.end()
     await run
+  })
+
+  it('parses incoming date strings into dates before storing', async () => {
+    const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
+
+    const row = makeRow()
+    stream.push({ rows: [{ ...row, opTime: '2026-01-03T00:00:00.000Z' }] })
+    await waitFor(() => store.get(row.id as string) !== undefined)
+
+    expect(store.get(row.id as string)?.opTime).toEqual(
+      new Date('2026-01-03T00:00:00.000Z'),
+    )
+
+    stream.end()
+    await run
+  })
+
+  it('ends the stream with an error when an incoming date does not parse', async () => {
+    const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
+
+    stream.push({ rows: [{ ...makeRow(), opTime: 'yesterday' }] })
+
+    await expect(run).rejects.toThrow(InvalidRowError)
+    expect(stream.sent.at(-1)?.error?.code).toBe('invalid_argument')
+    expect(stream.closed).toBe(true)
+  })
+
+  it('ends the stream with the error when a write fails', async () => {
+    store.upsert = async () => {
+      throw new Error('database unavailable')
+    }
+    const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
+
+    const row = makeRow()
+    stream.push({
+      batch: 'batch-4',
+      rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
+    })
+
+    await expect(run).rejects.toThrow('database unavailable')
+    expect(stream.sent.some((m) => m.ack === 'batch-4')).toBe(false)
+    // database details stay on the server
+    expect(stream.sent.at(-1)?.error).toEqual({
+      code: 'internal',
+      message: 'Internal error',
+    })
+    expect(stream.closed).toBe(true)
+  })
+
+  it('closes the stream when a live push fails, so the client reconnects and catches up', async () => {
+    const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
+    await waitFor(() => events.hasListeners())
+
+    store.selectByIdsInDomain = async () => {
+      throw new Error('database unavailable')
+    }
+    events.emit({
+      ids: [crypto.randomUUID()],
+      action: 'INSERT',
+      timestamp: new Date().toISOString(),
+    })
+
+    await expect(run).rejects.toThrow('database unavailable')
+    expect(stream.sent.at(-1)?.error?.code).toBe('internal')
+    expect(stream.closed).toBe(true)
+    expect(events.hasListeners()).toBe(false)
   })
 })

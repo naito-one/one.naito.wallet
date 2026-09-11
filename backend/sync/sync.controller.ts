@@ -1,4 +1,4 @@
-import { api, APIError } from 'encore.dev/api'
+import { api, APIError, ErrCode } from 'encore.dev/api'
 import { getAuthData } from '~encore/auth'
 import log from 'encore.dev/log'
 import { UserDto } from '../users/user.interface'
@@ -8,10 +8,10 @@ import {
   SyncHandshake,
   SyncInMessage,
   SyncOutMessage,
+  toSyncError,
 } from './engine'
 import { createDrizzleSyncStore } from './store'
 import { createPgSyncEvents } from './events'
-import { ProtectionError, SyncPermissionError } from './types'
 // registers every sync table as an import side effect
 import './tables'
 
@@ -33,13 +33,9 @@ export const syncStream = api.streamInOut<
     try {
       await runSyncStream(config, user.id, handshake, stream, deps)
     } catch (err) {
-      if (err instanceof SyncPermissionError) {
-        throw APIError.permissionDenied(err.message)
-      }
-      if (err instanceof ProtectionError) {
-        throw APIError.permissionDenied(err.message)
-      }
-      throw err
+      // the client has already been told and the stream closed, this is for Encore's logs and traces
+      const { code, message } = toSyncError(err)
+      throw code === 'internal' ? err : new APIError(code as ErrCode, message)
     }
   },
 )

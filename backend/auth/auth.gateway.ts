@@ -27,7 +27,7 @@ const handleAuth = authHandler<AuthParams, AuthData>(async (params) => {
   }
 
   try {
-    // a user row also carries key material (see db/schema.ts) that Encore's auth-data propagation cannot serialise as a raw Buffer
+    // narrowed so a user's key material isn't propagated with the auth data of every request
     const result = await db
       .select({ id: users.id, username: users.username })
       .from(users)

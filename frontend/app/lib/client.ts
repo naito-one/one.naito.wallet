@@ -35,6 +35,7 @@ export default class Client {
     public readonly spa: spa.ServiceClient
     public readonly sync: sync.ServiceClient
     public readonly users: users.ServiceClient
+    public readonly wallets: wallets.ServiceClient
     private readonly options: ClientOptions
     private readonly target: string
 
@@ -52,6 +53,7 @@ export default class Client {
         this.spa = new spa.ServiceClient(base)
         this.sync = new sync.ServiceClient(base)
         this.users = new users.ServiceClient(base)
+        this.wallets = new wallets.ServiceClient(base)
     }
 
     /**
@@ -90,9 +92,9 @@ export interface ClientOptions {
 }
 
 /**
- * Auth service responsible for identifying users
+ * Identifies the caller of every authenticated endpoint
  * 
- * Since the service is E2EE and the server is assumed curious, the role of the auth is more to filter the data the user is interested in and less providing security. It nontheless acts similarly to an auth layer in a regular app.
+ * The server is assumed curious and only ever holds ciphertext, so this decides whose data is routed to whom rather than guarding any secret
  */
 export namespace auth {
     export interface AuthParams {
@@ -100,6 +102,9 @@ export namespace auth {
     }
 }
 
+/**
+ * Serves the statically generated frontend on every path no other endpoint claims
+ */
 export namespace spa {
 
     export class ServiceClient {
@@ -120,13 +125,21 @@ export namespace spa {
 }
 
 /**
- * generic realtime sync over any registered table
+ * Realtime synchronisation of every registered table between Postgres and connected clients, over one WebSocket per table and domain
  */
 export namespace sync {
     /**
      * untyped because this module is shared across tables of different shapes, real typing lives in each `sync/tables/*.ts` and the Drizzle schema it wraps
      */
     export type Row = { [key: string]: any }
+
+    /**
+     * Why the server ended a stream. `code` takes the values of Encore's `ErrCode`, so the client can handle it like any other API error
+     */
+    export interface SyncError {
+        code: "permission_denied" | "invalid_argument" | "internal"
+        message: string
+    }
 
     export interface SyncHandshake {
         /**
@@ -154,7 +167,7 @@ export namespace sync {
     export interface SyncOutMessage {
         rows: Row[]
         /**
-         * Set on the reply to the handshake, which is sent even when empty so the client knows its initial sync is complete
+         * Set on the reply to the handshake, which is sent even when empty so the client knows its initial sync is complete for this table. This allows safely opening streams in the correct order to not break foreign key constraints on new data
          */
         initial?: boolean
 
@@ -162,6 +175,11 @@ export namespace sync {
          * The `batch` of an incoming message whose rows have all been stored, or dropped for belonging to another domain
          */
         ack?: string
+
+        /**
+         * Set on the last message before the server closes the stream, which it does on any error
+         */
+        error?: SyncError
     }
 
     export class ServiceClient {
@@ -185,6 +203,11 @@ export namespace sync {
     }
 }
 
+/**
+ * User accounts and their published keys
+ * 
+ * TODO: placeholder, doesn't follow the service pattern in CLAUDE.md yet
+ */
 export namespace users {
     export interface CreateUserDto {
         username: string
@@ -309,6 +332,42 @@ export namespace users {
             // Now make the actual call to the API
             const resp = await this.baseClient.callTypedAPI("PATCH", `/api/users/${encodeURIComponent(id)}`, JSON.stringify(params))
             return await resp.json() as UserResponse
+        }
+    }
+}
+
+/**
+ * Wallets fetched outside the sync engine, for a wallet a new grant brings into reach, which its stream cannot push
+ */
+export namespace wallets {
+    export interface FindParams {
+        ids: string[]
+    }
+
+    export interface FindResponse {
+        rows: sync.Row[]
+    }
+
+    export class ServiceClient {
+        private baseClient: BaseClient
+
+        constructor(baseClient: BaseClient) {
+            this.baseClient = baseClient
+            this.find = this.find.bind(this)
+        }
+
+        /**
+         * Wallets among `ids` the caller holds a grant for, which the wallet stream cannot push when the grant is new (docs/architecture.md)
+         */
+        public async find(params: FindParams): Promise<FindResponse> {
+            // Convert our params into the objects we need for the request
+            const query = makeRecord<string, string | string[]>({
+                ids: params.ids.map((v) => v),
+            })
+
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI("GET", `/api/wallets`, undefined, {query})
+            return await resp.json() as FindResponse
         }
     }
 }

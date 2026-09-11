@@ -3,10 +3,16 @@ import * as p from 'drizzle-orm/pg-core'
 
 const defaultUuid = sql`uuidv4()`
 
-// raw binary key/signature/ciphertext material — Buffer in, Buffer out, stored as Postgres bytea
-const bytea = p.customType<{ data: Buffer }>({
+// raw binary key/signature/ciphertext material, stored as Postgres bytea but handled as base64 because Encore only sends and receives JSON
+const bytea = p.customType<{ data: string; driverData: Buffer }>({
   dataType() {
     return 'bytea'
+  },
+  toDriver(value) {
+    return Buffer.from(value, 'base64')
+  },
+  fromDriver(value) {
+    return value.toString('base64')
   },
 })
 

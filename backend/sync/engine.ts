@@ -1,7 +1,9 @@
 import {
   Changes,
+  InvalidRowError,
   ProtectionError,
   Row,
+  SyncError,
   SyncEvents,
   SyncPermissionError,
   SyncStore,
@@ -38,6 +40,10 @@ export interface SyncOutMessage {
    * The `batch` of an incoming message whose rows have all been stored, or dropped for belonging to another domain
    */
   ack?: string
+  /**
+   * Set on the last message before the server closes the stream, which it does on any error
+   */
+  error?: SyncError
 }
 
 /**
@@ -47,6 +53,7 @@ export interface SyncOutMessage {
  */
 export interface SyncStream {
   send(msg: SyncOutMessage): Promise<void>
+  close(): void
   [Symbol.asyncIterator](): AsyncIterator<SyncInMessage>
 }
 
@@ -87,11 +94,47 @@ function filterEcho(
 }
 
 /**
+ * JSON carries dates as strings, and Drizzle only accepts Dates
+ *
+ * @throws InvalidRowError when a value doesn't parse
+ */
+function parseDates(row: Row, dateKeys: string[]): Row {
+  const parsed = { ...row }
+  for (const key of dateKeys) {
+    const value = parsed[key]
+    if (value === undefined || value === null || value instanceof Date) {
+      continue
+    }
+    const date = new Date(value as string)
+    if (isNaN(date.valueOf())) {
+      throw new InvalidRowError(`"${key}" is not a valid date`)
+    }
+    parsed[key] = date
+  }
+  return parsed
+}
+
+/**
+ * What the client is told when an error ends its stream. Anything unexpected is reported as `internal` without its message, which may carry database details
+ */
+export function toSyncError(err: unknown): SyncError {
+  if (err instanceof SyncPermissionError || err instanceof ProtectionError) {
+    return { code: 'permission_denied', message: err.message }
+  }
+  if (err instanceof InvalidRowError) {
+    return { code: 'invalid_argument', message: err.message }
+  }
+  return { code: 'internal', message: 'Internal error' }
+}
+
+/**
  * Run the sync protocol for one client connection against one registered table
  *
  * On connect, sends every row changed since `lastOnline`, or every non-deleted row on a first-ever connect
  *
  * Then pushes live changes as they happen, and accepts incoming writes, rejecting any row that belongs to another domain and acknowledging each identified batch once it is stored
+ *
+ * Any error ends the stream, a failed live push included: the client is sent the reason and the stream is closed. Encore does neither when a stream handler throws, which would leave the client waiting on a reply that never comes
  */
 export async function runSyncStream(
   config: SyncTableConfig,
@@ -100,12 +143,6 @@ export async function runSyncStream(
   stream: SyncStream,
   deps: SyncDeps,
 ) {
-  if (!(await config.canAccess(userId, handshake.domainId))) {
-    throw new SyncPermissionError(
-      `You do not have permission to access this "${config.name}" domain, or it doesn't exist`,
-    )
-  }
-
   const { keys } = config
   const { store, events } = deps
   // TODO: confirm if echo could fill the RAM if the expected echos never happen
@@ -117,18 +154,43 @@ export async function runSyncStream(
     }
   }
 
+  // the first error to end the stream. a failed push is never retried, the client gets the change in its incremental sync on reconnect
+  let failure: unknown
+  const fail = async (err: unknown) => {
+    if (failure) {
+      return
+    }
+    failure = err
+    try {
+      await stream.send({ rows: [], error: toSyncError(err) })
+    } catch {
+      // the client is already gone, nobody left to tell
+    }
+    stream.close()
+  }
+
   const listener = async (payload: Changes) => {
-    const rows = await store.selectByIdsInDomain(
-      handshake.domainId,
-      payload.ids,
-    )
-    const filtered = filterEcho(rows, echo, keys.id, keys.opTime)
-    if (filtered.length > 0) {
-      await stream.send({ rows: filtered })
+    try {
+      const rows = await store.selectByIdsInDomain(
+        handshake.domainId,
+        payload.ids,
+      )
+      const filtered = filterEcho(rows, echo, keys.id, keys.opTime)
+      if (filtered.length > 0) {
+        await stream.send({ rows: filtered })
+      }
+    } catch (err) {
+      await fail(err)
     }
   }
 
   try {
+    if (!(await config.canAccess(userId, handshake.domainId))) {
+      throw new SyncPermissionError(
+        `You do not have permission to access this "${config.name}" domain, or it doesn't exist`,
+      )
+    }
+
     const initialRows = await store.selectInitial(
       handshake.domainId,
       handshake.lastOnline ? { since: handshake.lastOnline } : {},
@@ -142,7 +204,8 @@ export async function runSyncStream(
     events.onChange(listener)
 
     for await (const incoming of stream) {
-      const ids = incoming.rows
+      const rows = incoming.rows.map((r) => parseDates(r, config.dateKeys))
+      const ids = rows
         .map((r) => r[keys.id] as string | undefined)
         .filter((id): id is string => Boolean(id))
 
@@ -163,7 +226,7 @@ export async function runSyncStream(
 
       // merge onto the existing row so the store receives a complete one to upsert
       const toUpsert = await Promise.all(
-        incoming.rows
+        rows
           .filter((r) => !invalidIdSet.has(r[keys.id] as string))
           .map(async (r) => {
             const id = r[keys.id] as string
@@ -176,7 +239,7 @@ export async function runSyncStream(
               existing,
             )
             // record this write so its own echo is filtered out later. do it after call to protect in case that errors out
-            echo.set(id, new Date(r[keys.opTime] as string))
+            echo.set(id, r[keys.opTime] as Date)
             return protect
           }),
       )
@@ -185,11 +248,12 @@ export async function runSyncStream(
       await acknowledge(incoming.batch)
     }
   } catch (err) {
-    if (err instanceof SyncPermissionError || err instanceof ProtectionError) {
-      throw err
-    }
-    console.error(`sync stream ("${config.name}") encountered an error:`, err)
+    await fail(err)
   } finally {
     events.offChange(listener)
+  }
+
+  if (failure) {
+    throw failure
   }
 }

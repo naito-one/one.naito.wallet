@@ -46,6 +46,9 @@ export function defineSyncTable<T extends PgTable>(
       deleted: keyOf(input.columns.deleted),
       domain: keyOf(input.columns.domain),
     },
+    dateKeys: Object.entries(getTableColumns(input.table))
+      .filter(([, column]) => column.dataType === 'date')
+      .map(([key]) => key),
   }
 
   // protect's row type is contravariant in T, so a config narrowed to this table's T can't be assigned into a registry typed for every table's T. Safe because the engine only ever calls protect with rows already known to belong to this table

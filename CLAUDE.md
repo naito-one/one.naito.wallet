@@ -38,6 +38,16 @@ Run from `backend/`.
 | `npm run encore:client:gen` | Regenerate the typed API client into `../frontend/app/lib/client.ts`. Re-run after changing any endpoint signature |
 | `npm run format` | Prettier over the whole workspace |
 
+### Services
+
+One directory per resource, named in the plural like its path: `wallets/` serves `/api/wallets`. `wallets/` is the reference; `users/` is a placeholder that does not follow it.
+
+- `encore.service.ts` declares the service and nothing else, under a block comment describing it. Encore publishes that comment as the service's documentation, so every service has one.
+- `<name>.controller.ts` holds the endpoints: request and response types, `getAuthData()`, and turning a missing result into an `APIError`. No queries.
+- `<name>.service.ts` holds plain exported functions that take the caller's user id as an argument and return data. No `encore.dev/api` imports.
+
+Endpoints return the resource directly, never a `{ success, result }` envelope, and fail by throwing an `APIError` with the right code rather than catching and rewrapping everything as `aborted`. A read of synchronised rows goes through that table's sync registration (`getSyncTable` and `createDrizzleSyncStore`) instead of a second hand-written query, so it can never return more than the stream would.
+
 ### Migrations
 
 Drizzle config is `backend/db/drizzle.config.ts` with paths relative to it, so generation must run from `backend/db/`:

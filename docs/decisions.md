@@ -160,7 +160,17 @@ No per-user domain concept had to be added, and no second mechanism outside the 
 
 `wallet_access` needed an `id` primary key and the `op_time`/`deleted` pair to be registrable at all, since the engine addresses rows by a single identifier. The composite key it had before survives as a unique constraint.
 
-Writes on `wallet_access` are restricted beyond the usual protection — a grant is immutable once issued, so the only change accepted on an existing row is the grantee dropping their own access, and the only grant a user may issue to themselves is on a wallet that nobody holds yet, which is how creating a wallet claims it. Everything else, including sharing and rotation, is an operation on the grantor's side rather than a write on the grantee's stream.
+Writes on `wallet_access` are restricted beyond the usual protection — a grant is immutable once issued, so the only change accepted on an existing row is the grantee dropping their own access, and the only grant a user may issue to themselves is on a wallet that has never had one, which is how creating a wallet claims it. Everything else, including sharing and rotation, is an operation on the grantor's side rather than a write on the grantee's stream.
+
+### A newly granted wallet is fetched, not pushed
+
+**Decision.** The `wallet` stream is not told about new grants. A client that receives one on its `wallet_access` stream fetches the wallet from `GET /api/wallets`, which scopes its query through the `wallet` table's sync registration and so returns exactly what the stream would.
+
+It is the only such case. Every other table that reaches its domain through a join does so along foreign keys `protect` keeps inside one wallet, so its rows cannot enter a domain without changing themselves and being pushed as usual.
+
+**Rejected: making the stream follow its join.** The `wallet` stream would listen on `wallet_access_changes` beside its own channel, and its incremental sync would compare the grant's `op_time` as well as the wallet's. Both are special cases in the generic engine for one table, where the fetch costs one request per connection that brings new grants.
+
+**Rejected: the grantor rewriting the wallet when sharing**, so its `op_time` moves and the stream pushes it. `op_time` is bound into the payload's associated data, so this means re-sealing the wallet, which turns sharing into an edit that last-write-wins lets overwrite a concurrent real one, and pushes it to every holder for a change that is not one.
 
 ### Grants and known users are stored in the local database
 
@@ -176,13 +186,15 @@ Nothing is exposed that the local database did not already hold: the wallet data
 
 **Decision.** A scheduled task deletes every wallet with no rows in `wallet_access`, along with everything under it. The foreign keys already cascade from `wallet`, so removing that one row removes the whole tree.
 
-This covers two cases with one rule. The first is a wallet that was created and never claimed, since creating a wallet is two writes — the `wallet` row, then the grant the creator issues to themselves — and a client that stops between them leaves an orphan behind. The second is a wallet whose last grant was removed, by its holders leaving or by revocation.
+This covers a wallet that was created and never claimed, since creating a wallet is two writes — the `wallet` row, then the grant the creator issues to themselves — and a client that stops between them leaves an orphan behind.
 
-In both cases the data is already unreachable, not merely unclaimed. The domain key exists only wrapped inside the grants, so with no grant left there is no copy of it anywhere the server can see, and nothing under the wallet can be decrypted by anyone — the holders, a new user, or the server itself. Deleting it removes ciphertext that nobody will ever read again rather than destroying anything recoverable.
+The data is already unreachable, not merely unclaimed. The domain key exists only wrapped inside the grants, so with no grant at all there is no copy of it anywhere the server can see, and nothing under the wallet can be decrypted by anyone — a new user or the server itself. Deleting it removes ciphertext that nobody will ever read again rather than destroying anything recoverable.
 
 It is a hard delete rather than the usual `deleted` flag, since there is no client left to converge with.
 
 Open: how much margin the task leaves before collecting a wallet, which has to be more than the gap between the two writes of a normal creation so it cannot race a client that is part-way through one.
+
+Open: a wallet whose grants have all been dropped, by its holders leaving or by revocation. Dropping is a soft delete, so the grant rows remain and the rule above never collects the wallet. Unlike the unclaimed case, the domain key still exists wrapped inside those rows, for users who chose to leave or were revoked, so whether and when such a wallet can be collected needs deciding separately.
 
 ### Clients synchronise by dependency level
 
