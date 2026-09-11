@@ -160,7 +160,9 @@ No per-user domain concept had to be added, and no second mechanism outside the 
 
 `wallet_access` needed an `id` primary key and the `op_time`/`deleted` pair to be registrable at all, since the engine addresses rows by a single identifier. The composite key it had before survives as a unique constraint.
 
-Writes on `wallet_access` are restricted beyond the usual protection — a grant is immutable once issued, so the only change accepted on an existing row is the grantee dropping their own access, and the only grant a user may issue to themselves is on a wallet that has never had one, which is how creating a wallet claims it. Everything else, including sharing and rotation, is an operation on the grantor's side rather than a write on the grantee's stream.
+Writes on `wallet_access` are restricted beyond the usual protection. Every new grant is issued by the connecting user, on their own stream: to themselves only on a wallet that has never had a grant, which is how creating a wallet claims it, and to another user only on a wallet they hold themselves, which is sharing. A share is the one write that lands in a domain other than the stream's, the grantee's, and that is what delivers it to them live. A grant is immutable once issued, so the only change accepted on an existing row is the grantee dropping their own access.
+
+**Rejected: a dedicated sharing endpoint.** The grantor's stream already batches, acknowledges and stores the grant, and the grantee's stream already delivers it live; an endpoint would repeat the same checks outside the engine.
 
 ### A newly granted wallet is fetched, not pushed
 

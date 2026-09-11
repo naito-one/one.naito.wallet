@@ -100,7 +100,7 @@ Rows travel as JSON, since Encore sends and receives nothing else, so binary col
 
 Conflicts resolve by last-write-wins on `op_time`. Creates never conflict, since identifiers are client-generated UUIDs. Deletes are ordinary updates setting `deleted`, so a later edit can resurrect a row — which is what makes deletion converge without tombstone bookkeeping.
 
-Two things guard the domain boundary on writes: rows naming an identifier that already exists in a _different_ domain are rejected, and every incoming row goes through the table's `protect` before it is stored, so a client cannot write into a wallet it did not connect for.
+Two things guard the domain boundary on writes: rows naming an identifier that already exists in a _different_ domain are rejected, and every incoming row goes through the table's `protect` before it is stored, so a client cannot write into a wallet it did not connect for. The one write that lands outside the stream's domain is a new grant in `wallet_access` issued to another user, on a wallet the writer holds: that is sharing, and landing in the grantee's domain is how it reaches them.
 
 An echo map suppresses pushing a client's own writes back to it, while still delivering a genuinely later change to the same row from elsewhere.
 
