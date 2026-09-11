@@ -210,6 +210,18 @@ Nothing is lost on deletion either. Ordinary deletion is soft and never cascaded
 
 **Rejected: protecting a batch as one unit**, accepting a reference to a sibling in the same batch. The only way to keep the check, but it makes `protect` depend on the batch around a row and the order rows are applied in, to guard a link that protects nothing confidential.
 
+### Large batches are written in chunks, not notified in chunks
+
+**Decision.** The server's store splits an incoming batch into INSERT statements of at most 100 rows, in one transaction. The notification trigger stays one `pg_notify` per statement, carrying every identifier the statement touched.
+
+A `NOTIFY` payload is capped at 8000 bytes and each UUID costs 39 bytes of it, so a single statement over roughly 200 rows made the insert fail outright. Chunking the write keeps each payload well under the cap and, as a side effect, splits the live push to other clients into messages of the same size. It also bounds the bind parameters per statement, which Postgres caps at 65535. The client needs no change and may send batches of any size.
+
+**Rejected: splitting inside the trigger**, looping over the identifiers and calling `pg_notify` once per slice. Would also cover writers outside the sync engine, but the store is the only writer to synced tables, and it leaves a single unbounded statement.
+
+**Rejected: notifying without identifiers**, and having listeners re-query by `op_time`. Every listener would pay a query per notification to rediscover what the writer already knew.
+
+**Open.** The client will likely want to chunk its own uploads too, for reasons unrelated to `NOTIFY`, such as progress reporting and message size over the WebSocket.
+
 ### Crypto-agility is carried in the data, not just the code
 
 **Decision.** Every stored ciphertext and key record carries a method identifier naming the primitives used.

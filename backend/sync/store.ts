@@ -4,6 +4,13 @@ import { buildConflictUpdateColumns } from '../lib/shared'
 import { InitialSyncFilter, Row, SyncStore, SyncTableConfig } from './types'
 
 /**
+ * Rows per INSERT statement, each of which fires its own `notify_table_change`
+ *
+ * A NOTIFY payload must stay under 8000 bytes, and each UUID adds 39 bytes to it, so a statement overflows at about 200 rows
+ */
+const UPSERT_CHUNK_SIZE = 100
+
+/**
  * The real `SyncStore`, backed by Postgres
  *
  * Imported only by `sync.controller.ts`, so that the engine and its tests never reach a live `db` connection
@@ -51,13 +58,18 @@ export function createDrizzleSyncStore(config: SyncTableConfig): SyncStore {
         return
       }
       // last-write-wins is enforced by the `replace_if_newer` trigger, not by this query
-      await db
-        .insert(table)
-        .values(rows)
-        .onConflictDoUpdate({
-          target: columns.id,
-          set: buildConflictUpdateColumns(table),
-        })
+      // one transaction so the batch is still stored as a whole, notifications are delivered on commit
+      await db.transaction(async (tx) => {
+        for (let i = 0; i < rows.length; i += UPSERT_CHUNK_SIZE) {
+          await tx
+            .insert(table)
+            .values(rows.slice(i, i + UPSERT_CHUNK_SIZE))
+            .onConflictDoUpdate({
+              target: columns.id,
+              set: buildConflictUpdateColumns(table),
+            })
+        }
+      })
     },
   }
 }

@@ -12,6 +12,10 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 - Production traffic is now redirected from HTTP to HTTPS at the load balancer, and responses carry HSTS and baseline hardening headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`).
 
+### Fixed
+
+- Uploading a large batch through the sync engine no longer fails once it exceeds about 200 rows.
+
 ### Changed
 
 - The sync engine's WebSocket connection (`/api/sync`) no longer gets silently dropped by the load balancer after sitting idle — see `docs/deployment.md` §3.
