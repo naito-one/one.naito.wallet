@@ -4,7 +4,7 @@ import { defineSyncTable } from '../registry'
 import { canAccessAccount, canAccessWallet } from './access'
 import { ProtectionError } from '../types'
 
-export const accountSync = defineSyncTable({
+export const recordSync = defineSyncTable({
   table: record,
   columns: {
     id: record.id,
