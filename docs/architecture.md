@@ -38,7 +38,7 @@ Defined in `backend/db/schema.ts`, which is the source of truth. The model is th
 
 **`users`**, **`wallet_access`** and **`known_user`** hold the key material from `security-whitepaper.md` directly, rather than the client-schema-plus-encrypted-payload split described below. `users` carries each user's salt, published keys and self-signature from registration (Section 5.2), and is never synchronised. `wallet_access` is the signed, encrypted grant of one user's access to one wallet (Section 8.1): the KEM ciphertext and wrapped domain key, the access level, and the signature over the grant. `known_user` is one entry in a user's known-users list (Section 7.3); everything it says about the peer is inside its `payload`, sealed under a key derived from the owner's master key, so the server holds only the row's id and its owner.
 
-`wallet_access` and `known_user` are synchronised, with the user they belong to as their domain rather than a wallet. `known_user` is a normal synchronised table the client stores like any other. `wallet_access` is not: the client re-queries every grant it needs rather than reading a local copy, and syncs it only so a change to what it can reach arrives live.
+`wallet_access` and `known_user` are synchronised, with the user they belong to as their domain rather than a wallet, but neither is stored on the client. Both are re-read fresh whenever they are acted on — a grant before the domain key is unwrapped, a known user before sharing or unsharing — so neither is ever consulted from a stale local copy. They are synchronised so that a change arrives live rather than at the next connection, and the full list is fetched again on the next login.
 
 ### Balances are computed, never stored
 

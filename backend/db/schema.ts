@@ -98,7 +98,7 @@ export const walletAccess = p.pgTable(
 /**
  * One verified peer in a user's known-users list (docs/security-whitepaper.md, Section 7.3). The row's identity and its owner are plaintext, since the server needs both to scope and route it, but everything the entry actually says — the peer's user id, the fingerprint of their signing key, the nickname, and the verification date — is inside `payload`, sealed under a key derived from the owner's own master key so only they can read it
  *
- * Synchronised with the owner's user id as its domain, rather than a wallet
+ * Synchronised with the owner's user id as its domain, rather than a wallet. Like `walletAccess`, the client does not store it: the list is re-read whenever it is acted on, so syncing it only serves to deliver a change live
  */
 export const knownUser = p.pgTable('known_user', {
   id: p.uuid().primaryKey().default(defaultUuid),

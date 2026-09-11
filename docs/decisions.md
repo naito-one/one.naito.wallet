@@ -76,7 +76,7 @@ Documented in the whitepaper as a product feature with an explicit note that it 
 
 ### The known-users list syncs through the server, encrypted
 
-**Decision.** Verified peers are stored as ordinary synchronised rows, encrypted under a key derived from the owner's master key, with the row id and owner id bound in as associated data.
+**Decision.** Verified peers are held server-side as ordinary synchronised rows, encrypted under a key derived from the owner's master key, with the row id and owner id bound in as associated data. The server is the store, not a cache of one: the client reads the list fresh each time it acts on it rather than keeping a local copy.
 
 **Rejected: local-only storage.** Nothing to tamper with server-side, but every verified relationship would be lost with the device and would have to be re-established out of band on each new one. Multi-device is a core property of a local-first application; this is not an acceptable trade.
 
@@ -160,7 +160,19 @@ No per-user domain concept had to be added, and no second mechanism outside the 
 
 `wallet_access` needed an `id` primary key and the `op_time`/`deleted` pair to be registrable at all, since the engine addresses rows by a single identifier. The composite key it had before survives as a unique constraint.
 
-It is synchronised so that a change to what a user can reach arrives live, rather than on the next connection. The client does not keep it: every grant it needs is re-queried, so it is never read from a stale local copy. Writes on it are restricted beyond the usual protection — a grant is immutable once issued, so the only change accepted on an existing row is the grantee dropping their own access, and the only grant a user may issue to themselves is on a wallet that nobody holds yet, which is how creating a wallet claims it. Everything else, including sharing and rotation, is an operation on the grantor's side rather than a write on the grantee's stream.
+Neither `wallet_access` nor `known_user` is stored on the client. Both are synchronised so that a change arrives live rather than at the next connection, and both are re-read fresh at the moment they are acted on — a grant before a domain key is unwrapped, a known user before sharing or unsharing — so neither is ever consulted from a stale local copy. The full list is fetched again on the next login. Writes on `wallet_access` are restricted beyond the usual protection — a grant is immutable once issued, so the only change accepted on an existing row is the grantee dropping their own access, and the only grant a user may issue to themselves is on a wallet that nobody holds yet, which is how creating a wallet claims it. Everything else, including sharing and rotation, is an operation on the grantor's side rather than a write on the grantee's stream.
+
+### A wallet nobody has access to is deleted
+
+**Decision.** A scheduled task deletes every wallet with no rows in `wallet_access`, along with everything under it. The foreign keys already cascade from `wallet`, so removing that one row removes the whole tree.
+
+This covers two cases with one rule. The first is a wallet that was created and never claimed, since creating a wallet is two writes — the `wallet` row, then the grant the creator issues to themselves — and a client that stops between them leaves an orphan behind. The second is a wallet whose last grant was removed, by its holders leaving or by revocation.
+
+In both cases the data is already unreachable, not merely unclaimed. The domain key exists only wrapped inside the grants, so with no grant left there is no copy of it anywhere the server can see, and nothing under the wallet can be decrypted by anyone — the holders, a new user, or the server itself. Deleting it removes ciphertext that nobody will ever read again rather than destroying anything recoverable.
+
+It is a hard delete rather than the usual `deleted` flag, since there is no client left to converge with.
+
+Open: how much margin the task leaves before collecting a wallet, which has to be more than the gap between the two writes of a normal creation so it cannot race a client that is part-way through one.
 
 ### Crypto-agility is carried in the data, not just the code
 

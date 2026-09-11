@@ -29,6 +29,7 @@ export const walletAccessSync = defineSyncTable({
     }
 
     // the only grant you may issue to yourself is on a wallet nobody holds yet, which is how creating a wallet claims it. anything else would hand you the ciphertext of a wallet you were never shared
+    // a wallet left unclaimed does not linger: one with no grant at all is collected by a task, see docs/decisions.md
     if (!(await canClaimWallet(row.walletId))) {
       throw new ProtectionError(
         'Tried to grant yourself access to an already claimed wallet',
