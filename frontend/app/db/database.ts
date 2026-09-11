@@ -29,6 +29,7 @@ let isLocalDBSchemaSynced = false
 if (!isLocalDBSchemaSynced) {
   const start = performance.now()
   try {
+    // @ts-ignore for a bit, TS realized the `session` key existed on `db._` but now it again thinks not...
     await dialect.migrate(migrations, db._.session, dbName)
     isLocalDBSchemaSynced = true
     console.info(

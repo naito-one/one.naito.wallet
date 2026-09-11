@@ -1,2 +1,128 @@
-@import 'tailwindcss';
+@import 'tailwindcss' theme(static);
+
+@theme {
+  --color-blue: oklch(39.419% 0.07959 255.38);
+  --color-blue-50: oklch(92.374% 0.02114 227.54);
+  --color-blue-100: oklch(89.335% 0.02957 230.32);
+  --color-blue-200: oklch(82.762% 0.04773 236.54);
+  --color-blue-300: oklch(76.2% 0.06478 239.39);
+  --color-blue-400: oklch(69.415% 0.08262 242.62);
+  --color-blue-500: oklch(62.256% 0.10336 247.42);
+  --color-blue-600: oklch(54.736% 0.10737 250.76);
+  --color-blue-700: oklch(47.104% 0.09329 253.07);
+  --color-blue-800: oklch(39.419% 0.07959 255.38);
+  --color-blue-900: oklch(27.954% 0.05393 257.59);
+  --color-blue-950: oklch(22.036% 0.03771 257.17);
+
+  --font-sans: 'Raleway', sans-serif;
+  --font-numbers: 'Fira Sans', sans-serif;
+
+  --radius-3xl: 1.25rem;
+  --breakpoint-xs: 25rem;
+}
+
 @import '@nuxt/ui';
+
+/* Standard style for any label */
+.nt-form-label {
+  @apply font-medium text-zinc-700 dark:text-zinc-300;
+}
+
+/* Any focusable interface control should use this focus ring for consistant styling and to facilitate keyboard navigation */
+.nt-focus-ring {
+  @apply ring-indigo-200/50 transition-shadow outline-none focus:ring-2 dark:ring-indigo-900/50;
+}
+
+/* Standard style for an input. Gives it an outline, focus ring, fixed height and padding.
+   For use with textarea, override the height with an important rule */
+.nt-form-input {
+  @apply h-9 rounded-md border border-solid border-zinc-300 bg-white px-4 font-normal text-zinc-700 placeholder:font-light placeholder:text-zinc-500 dark:border-zinc-500 dark:bg-black dark:text-zinc-300;
+
+  &:disabled {
+    @apply cursor-not-allowed;
+    filter: contrast(0.2) brightness(150%);
+  }
+}
+
+.nt-form-color-input {
+  @apply h-9 rounded-md border border-solid border-zinc-300 bg-white p-0 dark:border-zinc-500 dark:bg-black;
+  appearance: none;
+
+  &:disabled {
+    @apply cursor-not-allowed;
+    filter: contrast(0.2) brightness(150%);
+  }
+
+  &::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+
+  &::-webkit-color-swatch {
+    @apply rounded-md;
+    border: none;
+  }
+  &::-moz-color-swatch {
+    @apply rounded-md;
+    border: none;
+  }
+}
+
+/* Custom CSS for the basic button
+   Combine this component with a width/grow/padding-x and a background color */
+.nt-button {
+  @apply h-9 rounded-md border-none leading-none transition duration-75 select-none;
+
+  &:disabled {
+    @apply cursor-not-allowed;
+    filter: contrast(0.2) brightness(150%) grayscale(1);
+  }
+
+  &:hover:not(:disabled) {
+    @apply shadow;
+  }
+
+  &:active:not(:disabled) {
+    @apply shadow-none brightness-95;
+  }
+}
+
+.dark .nt-button:disabled,
+.dark .nt-icon-button:disabled {
+  filter: contrast(0.2) brightness(120%) grayscale(1);
+}
+
+.nt-clickable {
+  @apply cursor-pointer select-none;
+}
+
+.wallet-primary {
+  @apply bg-gradient-to-r from-emerald-600 via-green-500 to-teal-400 bg-size-[200%] bg-top-left font-medium text-emerald-50 transition-[background] duration-300;
+
+  &:hover {
+    @apply bg-bottom-right text-white;
+  }
+}
+
+.wallet-secondary {
+  @apply bg-gradient-to-r from-yellow-300 via-amber-200 to-yellow-300 bg-size-[200%] bg-top-left text-yellow-950 transition-[background] duration-300;
+
+  &:hover {
+    @apply bg-bottom-right text-black;
+  }
+}
+
+/* base of dark theme */
+body {
+  @apply bg-white text-black dark:bg-black dark:text-white;
+}
+
+html.dark,
+html.dark * {
+  scrollbar-color: theme('colors.zinc.600') theme('colors.zinc.800');
+}
+
+.w-stretch {
+  width: stretch;
+  width: -webkit-fill-available;
+  width: -moz-available;
+}
