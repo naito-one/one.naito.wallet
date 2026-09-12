@@ -9,6 +9,7 @@ import {
 } from './access'
 
 export const plannedSync = defineSyncTable({
+  name: 'planned',
   table: planned,
   columns: {
     id: planned.id,

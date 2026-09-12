@@ -9,6 +9,7 @@ import {
 } from './access'
 
 export const recordLabelSync = defineSyncTable({
+  name: 'record_label',
   table: recordLabel,
   columns: {
     id: recordLabel.id,

@@ -20,26 +20,23 @@ function keyOf(column: PgColumn): string {
 }
 
 /**
- * Register a table for generic sync, once per table, at module load time, from a file under `sync/tables/`
+ * Register a table for generic sync, once per name, at module load time, from a file under `sync/tables/`
  *
  * Caches the JS property key behind each configured column, so the engine can merge and build row objects without guessing names at runtime
  */
 export function defineSyncTable<T extends PgTable>(
   input: SyncTableInput<T>,
 ): SyncTableConfig<T> {
-  const name = getTableName(input.table)
-
-  if (registry.has(name)) {
-    throw new Error(`Sync table "${name}" is already registered`)
+  if (registry.has(input.name)) {
+    throw new Error(`Sync table "${input.name}" is already registered`)
   }
 
   const config: SyncTableConfig<T> = {
     // default if joinDomain is not provided
     joinDomain: (q) => q,
     ...input,
-    name,
-    // the real SQL name, matching what the trigger's TG_TABLE_NAME publishes on
-    channel: `${name}_changes`,
+    // the real SQL name, matching what the trigger's TG_TABLE_NAME publishes on, so every registration of a table shares it
+    channel: `${getTableName(input.table)}_changes`,
     keys: {
       id: keyOf(input.columns.id),
       opTime: keyOf(input.columns.opTime),
@@ -52,7 +49,7 @@ export function defineSyncTable<T extends PgTable>(
   }
 
   // protect's row type is contravariant in T, so a config narrowed to this table's T can't be assigned into a registry typed for every table's T. Safe because the engine only ever calls protect with rows already known to belong to this table
-  registry.set(name, config as unknown as SyncTableConfig)
+  registry.set(input.name, config as unknown as SyncTableConfig)
   return config
 }
 

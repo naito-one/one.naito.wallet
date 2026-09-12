@@ -38,7 +38,7 @@ Defined twice, as the same tables in two forms. `frontend/app/db/schema.ts` is t
 
 **`users`**, **`wallet_access`** and **`known_user`** hold the identity and sharing material from `security-whitepaper.md`. `users` carries each user's salt, published keys and self-signature from registration (Section 5.2); it is never synchronised and exists only in the server schema. `wallet_access` is the signed, encrypted grant of one user's access to one wallet (Section 8.1): the KEM ciphertext and wrapped domain key, the access level, and the signature over the grant. It is identical in both schemas, since the client stores the domain key wrapped, exactly as received. `known_user` is one entry in a user's known-users list (Section 7.3): the peer's user id, the fingerprint of their signing key, a nickname and the verification date. The client holds those in plaintext; the server holds only the row's id and its owner, with the rest sealed into `payload` under a key derived from the owner's master key.
 
-`wallet_access` and `known_user` are synchronised with the user they belong to as their domain rather than a wallet, and stored in the local database like every other synchronised table. While connected, the live stream keeps them current. Everything that acts on them — unwrapping a domain key to seal an upload, sharing, unsharing — needs the server anyway, so it happens while connected and after the initial sync, when the local copy is known to be up to date.
+`wallet_access` and `known_user` are synchronised with a user as their domain rather than a wallet — `known_user` with its owner, `wallet_access` once with each party to the grant — and stored in the local database like every other synchronised table. While connected, the live stream keeps them current. Everything that acts on them — unwrapping a domain key to seal an upload, sharing, unsharing — needs the server anyway, so it happens while connected and after the initial sync, when the local copy is known to be up to date.
 
 ### Balances are computed, never stored
 
@@ -70,15 +70,20 @@ Implemented in `backend/sync/`. Generic: one engine drives every table, with per
 
 ### Registration
 
-A table joins the engine by calling `defineSyncTable` from a file under `sync/tables/`, naming the Drizzle table and the four columns the engine needs: `id`, `opTime`, `deleted`, and `domain` — the column that scopes both permission checks and change notifications.
+A table joins the engine by calling `defineSyncTable` from a file under `sync/tables/`, giving a `name`, the Drizzle table and the four columns the engine needs: `id`, `opTime`, `deleted`, and `domain` — the column that scopes both permission checks and change notifications. The name is what the client gives in its handshake, and must be unique across registrations. Every table is registered under its SQL name, except `wallet_access`, which is registered twice with different domains (see below).
 
-Registration resolves each column to its JavaScript property name once, so the engine never guesses property names at runtime, and derives the Postgres `NOTIFY` channel from the table's real SQL name.
+Registration resolves each column to its JavaScript property name once, so the engine never guesses property names at runtime, and derives the Postgres `NOTIFY` channel from the table's real SQL name, so every registration of one table listens on the same channel.
 
 ### Reaching the domain
 
 `domain` does not have to be a column on the table being registered. A table whose wallet is further away names the column wherever it actually lives and supplies `joinDomain`, which adds the joins that reach it onto a select already scoped to the table. `account`, `category`, `label` and `debt` name their own `wallet_id` and need no join; `record` and `planned` join through `account`; `planned_entry`, `planned_label` and `record_label` join through `planned` or `record` and then `account`.
 
-Two tables are scoped to a user rather than a wallet, which the same mechanism expresses. `wallet` takes `wallet_access.user_id` as its domain and joins through `wallet_access`, so connecting with your own user id syncs the wallets you have been granted. A grant is dropped by setting its `deleted` like any other row, after which it no longer opens the streams of the wallet's own tables. `known_user` and `wallet_access` take their own owner column directly.
+Two tables are scoped to a user rather than a wallet, which the same mechanism expresses. `wallet` takes `wallet_access.user_id` as its domain and joins through `wallet_access`, so connecting with your own user id syncs the wallets you have been granted. A grant is dropped by setting its `deleted` like any other row, after which it no longer opens the streams of the wallet's own tables. `known_user` takes its own owner column directly.
+
+`wallet_access` is registered once for each party to a grant, and the issuer of a grant is the one who manages it:
+
+- **`wallet_access_held`** takes the grantee, `user_id`, as its domain: the grants you hold, your own wallets and the ones shared with you alike. The only grant you can create there is one to yourself on a wallet that has never had a grant, which is how creating a wallet works, and the only change you can make to an existing one is dropping it.
+- **`wallet_access_issued`** takes the grantor, `granted_by`, as its domain: the grants you issued, the one you gave yourself when claiming a wallet included. Sharing a wallet, unsharing it and rotating its key are all writes there. Every write needs you to hold the wallet it names, so a wallet has to be claimed before it can be shared, and the grantor is always recorded as you.
 
 The queries select the registered table's own columns explicitly rather than everything, so a join never nests the result under a table name and the engine always reads rows flat.
 
@@ -92,7 +97,7 @@ The two references into a table's own rows — `record.transfer_id` and `categor
 
 ### Protocol
 
-One bidirectional WebSocket (`api.streamInOut`) per table, at `/api/sync`. On connect the client names the table and domain; the server checks access through the table's `canAccess` and ends the stream at once if it fails (see Errors below).
+One bidirectional WebSocket (`api.streamInOut`) per registration, at `/api/sync`. On connect the client names the registration and domain; the server checks access through the registration's `canAccess` and ends the stream at once if it fails (see Errors below).
 
 The handshake also carries the client's last-seen timestamp. The server replies with every row in that domain changed at or after it, or with every non-deleted row on a first-ever connection, in one message marked `initial` — sent even when empty, so the client can tell its initial sync is complete. From then on both directions stream incrementally for as long as the connection is held. A batch the client sends may carry an identifier, which the server returns as `ack` once the batch is stored, or its rows dropped for belonging to another domain. The client sets one only for bulk uploads, where it needs to know when a level is done (see Client sync order below); ordinary live writes go unacknowledged.
 
@@ -100,7 +105,7 @@ Rows travel as JSON, since Encore sends and receives nothing else, so binary col
 
 Conflicts resolve by last-write-wins on `op_time`. Creates never conflict, since identifiers are client-generated UUIDs. Deletes are ordinary updates setting `deleted`, so a later edit can resurrect a row — which is what makes deletion converge without tombstone bookkeeping.
 
-Two things guard the domain boundary on writes: rows naming an identifier that already exists in a _different_ domain are rejected, and every incoming row goes through the table's `protect` before it is stored, so a client cannot write into a wallet it did not connect for. The one write that lands outside the stream's domain is a new grant in `wallet_access` issued to another user, on a wallet the writer holds: that is sharing, and landing in the grantee's domain is how it reaches them.
+Two things guard the domain boundary on writes: rows naming an identifier that already exists in a _different_ domain are rejected, and every incoming row goes through the table's `protect` before it is stored, so a client cannot write into a wallet it did not connect for.
 
 An echo map suppresses pushing a client's own writes back to it, while still delivering a genuinely later change to the same row from elsewhere.
 
@@ -116,15 +121,15 @@ A stream is notified of changes to its own table only, and its incremental sync 
 
 Only `wallet` is exposed to this. It joins through `wallet_access`, so a new grant brings a wallet into the grantee's domain while the wallet row stays as it was. Every other join runs along foreign keys that `protect` keeps inside one wallet, so those rows cannot change domain without changing themselves.
 
-The grant itself reaches the grantee on the `wallet_access` stream, live or in the incremental sync on their next connection. The client then fetches the wallets it names from `GET /api/wallets?ids=…`, served by the `wallets` service. That query goes through the `wallet` table's sync registration, so it is scoped exactly like the stream and returns rows in the same shape, applied with the same upsert. The wallet's own tables need nothing of the kind: the client opens their streams for the new wallet with no last-seen timestamp, and the initial sync delivers everything.
+The grant itself reaches the grantee on their `wallet_access_held` stream, live or in the incremental sync on their next connection. The client then fetches the wallets it names from `GET /api/wallets?ids=…`, served by the `wallets` service. That query goes through the `wallet` table's sync registration, so it is scoped exactly like the stream and returns rows in the same shape, applied with the same upsert. The wallet's own tables need nothing of the kind: the client opens their streams for the new wallet with no last-seen timestamp, and the initial sync delivers everything.
 
 ### Client sync order
 
 Both schemas enforce the same foreign keys, and each table travels over its own stream, so a child row must never be sent or applied before its parent. Out-of-order arrival only really arises when a lot moves at once — a device uploading everything it created offline, or a new device downloading everything — so the client orders that bulk transfer by dependency level:
 
 1. `wallet`
-2. `wallet_access`
-3. `account`, `category`, `label`
+2. `wallet_access_held`
+3. `wallet_access_issued`, `account`, `category`, `label`
 4. `debt`, `planned`
 5. `planned_entry`, `planned_label`
 6. `record`
@@ -134,7 +139,7 @@ Both schemas enforce the same foreign keys, and each table travels over its own 
 
 What the client has to do:
 
-- **Finish a level before starting the next.** For each level in turn, open the streams of its tables — per wallet for the wallet tables, with the user's own id for `wallet` and `wallet_access` — wait for every stream's `initial` message, send every queued local write in batches carrying an identifier and wait for every `ack`. Only then open the next level. Streams opened earlier stay open, so live changes keep flowing in both directions throughout.
+- **Finish a level before starting the next.** For each level in turn, open the streams of its tables — per wallet for the wallet tables, with the user's own id for `wallet` and both `wallet_access` registrations — wait for every stream's `initial` message, send every queued local write in batches carrying an identifier and wait for every `ack`. Only then open the next level. Streams opened earlier stay open, so live changes keep flowing in both directions throughout.
 - **Fetch the wallet of every new grant**, and open that wallet's streams with no last-seen timestamp, since its rows predate the client's (see Rows a stream cannot push above).
 - **Don't order rows within a table.** `category.category_id` and `record.transfer_id` point into their own table and are not foreign keys, so a category can travel in the same batch as its parent, and both halves of a transfer together, in any order.
 - **Apply incoming messages with an upsert.** The local `replace_if_newer` trigger resolves last-write-wins.

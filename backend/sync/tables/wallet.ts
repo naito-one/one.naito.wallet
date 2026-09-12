@@ -8,6 +8,7 @@ import { defineSyncTable } from '../registry'
  * To sync wallets, you give the id of the user who's wallets you want to see. In practice, you can only see your own wallets, so domain id = user id.
  */
 export const walletSync = defineSyncTable({
+  name: 'wallet',
   table: wallet,
   columns: {
     id: wallet.id,

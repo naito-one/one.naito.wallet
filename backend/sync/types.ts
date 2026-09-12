@@ -98,6 +98,10 @@ export interface SyncColumns<T> {
  * Input to `defineSyncTable`
  */
 export interface SyncTableInput<T extends PgTable = PgTable> {
+  /**
+   * What the client names in its handshake. Unique across registrations, so one table can be registered several times, each with its own domain
+   */
+  name: string
   table: T
   columns: SyncColumns<PgColumn>
   /**
@@ -135,13 +139,9 @@ export interface SyncTableConfig<
   T extends PgTable = PgTable,
 > extends SyncTableInput<T> {
   /**
-   * SQL table name, used by the client to scope their sync request
-   */
-  name: string
-  /**
    * Postgres NOTIFY channel this table's triggers publish to, as `${sqlTableName}_changes`
    *
-   * Derived from the table's SQL name
+   * Derived from the table's SQL name, so every registration of one table listens on the same channel
    */
   channel: string
   /**

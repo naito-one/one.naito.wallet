@@ -4,6 +4,7 @@ import { defineSyncTable } from '../registry'
 import { canAccessPlanned, canAccessWallet, keepOrRestore } from './access'
 
 export const plannedEntrySync = defineSyncTable({
+  name: 'planned_entry',
   table: plannedEntry,
   columns: {
     id: plannedEntry.id,

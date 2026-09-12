@@ -11,6 +11,7 @@ import {
 } from './access'
 
 export const recordSync = defineSyncTable({
+  name: 'record',
   table: record,
   columns: {
     id: record.id,

@@ -15,7 +15,7 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 ### Added
 
 - `GET /api/wallets` returns the wallets a newly received access grant names, which the sync stream cannot push.
-- Sharing a wallet: a user can issue an access grant to another user for a wallet they hold, through their own `wallet_access` sync stream.
+- Sharing a wallet: the grants a user issued sync on `wallet_access_issued`, where they can share a wallet they hold, unshare it, or rewrite a grant's key material. The grants a user holds sync on `wallet_access_held`, where they can claim a new wallet or drop their own access.
 
 ### Fixed
 

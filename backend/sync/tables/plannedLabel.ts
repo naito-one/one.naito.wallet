@@ -9,6 +9,7 @@ import {
 } from './access'
 
 export const plannedLabelSync = defineSyncTable({
+  name: 'planned_label',
   table: plannedLabel,
   columns: {
     id: plannedLabel.id,

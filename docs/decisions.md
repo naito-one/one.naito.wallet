@@ -154,19 +154,25 @@ What the join does not solve is write protection. A client that leaves the domai
 
 ### The sync domain can be a user, not only a wallet
 
-**Decision.** A domain is whatever the table's `domain` column holds, so a table scoped to its owner names a user column and syncs with the connecting user's own id as the domain. `known_user` and `wallet_access` are registered this way, and `wallet` already was, through `wallet_access.user_id`.
+**Decision.** A domain is whatever the table's `domain` column holds, so a table scoped to its owner names a user column and syncs with the connecting user's own id as the domain. `known_user` is registered this way, `wallet_access` twice (see the next entry), and `wallet` already was, through `wallet_access.user_id`.
 
 No per-user domain concept had to be added, and no second mechanism outside the general engine: connecting to a user-scoped table with your own user id is the same operation as connecting to a wallet-scoped one with a wallet id, and `canAccess` reduces to comparing the two.
 
 `wallet_access` needed an `id` primary key and the `op_time`/`deleted` pair to be registrable at all, since the engine addresses rows by a single identifier. The composite key it had before survives as a unique constraint.
 
-Writes on `wallet_access` are restricted beyond the usual protection. Every new grant is issued by the connecting user, on their own stream: to themselves only on a wallet that has never had a grant, which is how creating a wallet claims it, and to another user only on a wallet they hold themselves, which is sharing. A share is the one write that lands in a domain other than the stream's, the grantee's, and that is what delivers it to them live. A grant is immutable once issued, so the only change accepted on an existing row is the grantee dropping their own access.
+### A grant is managed by whoever issued it
+
+**Decision.** `wallet_access` is registered twice. `wallet_access_held` has the grantee as its domain: it delivers the grants a user holds, their own wallets and the ones shared with them alike, and accepts only a grant to themselves on a wallet that has never had one, which is how creating a wallet claims it, and the dropping of a grant they hold. `wallet_access_issued` has the grantor as its domain: it delivers the grants a user issued, and accepts any write to them, new ones included, as long as the user holds the wallet the grant names, always recording them as its grantor. Sharing, unsharing and rotating a wallet's key are all writes there.
+
+`granted_by` therefore plays the part of an owner, per grant rather than per wallet: whoever issued a grant is the one who can change it. `wallet` carries no owner of its own. A wallet has to be claimed before it can be shared, since issuing a grant needs a grant of your own.
+
+Registrations are named explicitly, and the name is what the client gives in its handshake. **Rejected: deriving the name** from the table and the domain column, as `${table}-${column}`. It would stop the same pair being registered twice, but two domain columns on different tables can share a name, so it is not unique either.
 
 **Rejected: a dedicated sharing endpoint.** The grantor's stream already batches, acknowledges and stores the grant, and the grantee's stream already delivers it live; an endpoint would repeat the same checks outside the engine.
 
 ### A newly granted wallet is fetched, not pushed
 
-**Decision.** The `wallet` stream is not told about new grants. A client that receives one on its `wallet_access` stream fetches the wallet from `GET /api/wallets`, which scopes its query through the `wallet` table's sync registration and so returns exactly what the stream would.
+**Decision.** The `wallet` stream is not told about new grants. A client that receives one on its `wallet_access_held` stream fetches the wallet from `GET /api/wallets`, which scopes its query through the `wallet` table's sync registration and so returns exactly what the stream would.
 
 It is the only such case. Every other table that reaches its domain through a join does so along foreign keys `protect` keeps inside one wallet, so its rows cannot enter a domain without changing themselves and being pushed as usual.
 
@@ -263,6 +269,8 @@ Revocation re-encrypts an entire wallet on the owner's device while holding a lo
 ### What happens to a wallet when its owner leaves
 
 Every rotation is performed by "the owner". Undecided: whether ownership can be transferred, what happens to a shared wallet if the owner loses their password, and whether a wallet can have more than one user able to revoke. The natural answer — several users hold owner status — needs its interaction with the signed access grants worked out, since a grant is currently signed by one specific signing key. When you share with one user, you trust them. So even if it's not a feature, a user could generate a valid access entry for another user. Therefore yeah probably ever user given access to a wallet is an "owner" at the same level. this is already enforced by the way access is defined in the schema. There could even be an option, when you are revoked access, to "fork", keep your own copy and reupload it under new ids.
+
+Who may share and unshare is settled: each grant is managed by the user who issued it (see A grant is managed by whoever issued it). Still open: a rotation rewraps the new key in every remaining grant, but a user can rewrite only the grants they issued, so a wallet shared by more than one of its holders cannot be rotated by any single one of them.
 
 ### Payment processors, and matching payments to claims
 

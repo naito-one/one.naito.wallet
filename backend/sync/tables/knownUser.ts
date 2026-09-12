@@ -5,6 +5,7 @@ import { defineSyncTable } from '../registry'
  * The domain of known users is the owner's user id: you sync your own known-users list and nobody else's
  */
 export const knownUserSync = defineSyncTable({
+  name: 'known_user',
   table: knownUser,
   columns: {
     id: knownUser.id,

@@ -203,6 +203,7 @@ async function waitFor(
  * Registered without importing `sync/tables/account.ts`, which would pull in the real database module
  */
 const testAccountTable = defineSyncTable({
+  name: 'account-test',
   table: account,
   columns: {
     id: account.id,

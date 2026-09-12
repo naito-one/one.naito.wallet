@@ -3,6 +3,7 @@ import { defineSyncTable } from '../registry'
 import { canAccessWallet } from './access'
 
 export const labelSync = defineSyncTable({
+  name: 'label',
   table: label,
   columns: {
     id: label.id,

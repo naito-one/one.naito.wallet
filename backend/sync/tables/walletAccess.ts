@@ -4,11 +4,12 @@ import { ProtectionError } from '../types'
 import { canAccessWallet, canClaimWallet } from './access'
 
 /**
- * The domain of access grants is the grantee's user id: you sync the grants made to you, so a change to what you can access reaches you live
+ * Grants you hold, whoever issued them: your own wallets and the ones shared with you alike. The domain is the grantee, so a change to what you can access reaches you live
  *
- * Every new grant is issued by the stream's user on their own stream: to themselves to claim a wallet nobody holds yet, or to someone else to share a wallet they hold, which lands the row in the grantee's domain. A grant is immutable once issued, so the only change this accepts on an existing row is the grantee dropping their own access
+ * The only grant you can create here is one to yourself on a wallet nobody holds yet, which is how creating a wallet works. The only change you can make to an existing one is setting it to deleted
  */
-export const walletAccessSync = defineSyncTable({
+export const heldWalletAccessSync = defineSyncTable({
+  name: 'wallet_access_held',
   table: walletAccess,
   columns: {
     id: walletAccess.id,
@@ -20,6 +21,7 @@ export const walletAccessSync = defineSyncTable({
     return userId === domainId
   },
   async protect(domainId, row, oldRow) {
+    // if editing, can only set deleted
     if (oldRow) {
       return {
         ...oldRow,
@@ -28,25 +30,48 @@ export const walletAccessSync = defineSyncTable({
       }
     }
 
-    // a grant to someone else shares a wallet you hold. it lands in their domain, which is how it reaches them live
-    if (row.userId !== domainId) {
-      if (!(await canAccessWallet(domainId, row.walletId))) {
-        throw new ProtectionError('Tried to share a wallet you do not hold')
-      }
-      return {
-        ...row,
-        grantedBy: domainId,
-      }
-    }
-
-    // the only grant you may issue to yourself is on a wallet nobody holds yet, which is how creating a wallet claims it. anything else would hand you the ciphertext of a wallet you were never shared
-    // a wallet left unclaimed does not linger: one with no grant at all is collected by a task, see docs/decisions.md
+    // if creating, can only if claimable
     if (!(await canClaimWallet(row.walletId))) {
       throw new ProtectionError(
         'Tried to grant yourself access to an already claimed wallet',
       )
     }
 
+    // can only claim for yourself, by yourself
+    return {
+      ...row,
+      userId: domainId,
+      grantedBy: domainId,
+    }
+  },
+})
+
+/**
+ * Grants you issued, the one you gave yourself when claiming a wallet included. The domain is the grantor: sharing a wallet, unsharing it and rotating its key are all writes here
+ *
+ * Every write needs you to hold the wallet it names, so a wallet has to be claimed before it can be shared
+ */
+export const issuedWalletAccessSync = defineSyncTable({
+  name: 'wallet_access_issued',
+  table: walletAccess,
+  columns: {
+    id: walletAccess.id,
+    opTime: walletAccess.opTime,
+    deleted: walletAccess.deleted,
+    domain: walletAccess.grantedBy,
+  },
+  async canAccess(userId, domainId) {
+    return userId === domainId
+  },
+  async protect(domainId, row) {
+    // can only create/edit if can access the referenced wallet
+    if (!(await canAccessWallet(domainId, row.walletId))) {
+      throw new ProtectionError(
+        'Tried to issue a grant on a wallet you do not hold',
+      )
+    }
+
+    // can only grant by yourself
     return {
       ...row,
       grantedBy: domainId,
