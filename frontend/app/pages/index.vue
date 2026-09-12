@@ -45,7 +45,7 @@ async function createWallet(name: string, userId: string) {
       grantedBy: userId,
       accessLevel: 'write',
       grantedAt: new Date(),
-      method: 'unsealed',
+      cipherSuite: 'unsealed',
       encapsulatedKey: new Uint8Array(),
       wrappedDomainKey: new Uint8Array(),
       signature: new Uint8Array(),
