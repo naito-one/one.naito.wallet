@@ -19,8 +19,18 @@ export interface SyncHandshake {
    * The domain to scope this stream to
    */
   domainId: string
+  /**
+   * The latest `syncedAt` the client has received on this stream. Unset on a first-ever connection
+   */
   lastOnline?: Date
 }
+
+/**
+ * How far before `lastOnline` an incremental sync starts, in ms
+ *
+ * `syncedAt` is stamped when a row is written but only visible once its transaction commits, and the live listener only starts after the initial sync, so a row committed around a disconnection could otherwise be missed by both. Rows sent twice are harmless
+ */
+export const LAST_ONLINE_MARGIN = 60 * 1000
 
 export interface SyncInMessage {
   /**
@@ -193,7 +203,13 @@ export async function runSyncStream(
 
     const initialRows = await store.selectInitial(
       handshake.domainId,
-      handshake.lastOnline ? { since: handshake.lastOnline } : {},
+      handshake.lastOnline
+        ? {
+            since: new Date(
+              handshake.lastOnline.valueOf() - LAST_ONLINE_MARGIN,
+            ),
+          }
+        : {},
     )
 
     // always send even if there are no rows, with initial flag so the client knows the initial sync is done

@@ -10,6 +10,7 @@
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
     "format": "prettier --write .",
+    "test": "vitest",
     "db:client:migration:export": "tsx app/db/scripts/exportLocalDbMigrations.ts",
     "db:migration:generate": "drizzle-kit generate && pnpm run db:client:migration:export"
   },
@@ -22,6 +23,7 @@
     "@nuxtjs/seo": "^5.3.14",
     "@resvg/resvg-js": "^2.6.2",
     "@tailwindcss/vite": "^4.3.3",
+    "buffer": "^6.0.3",
     "drizzle-orm": "^0.45.2",
     "luxon": "^3.7.2",
     "nuxt": "^4.5.2",
@@ -39,7 +41,8 @@
     "drizzle-kit": "^0.31.10",
     "prettier": "3.9.6",
     "prettier-plugin-tailwindcss": "0.8.1",
-    "tsx": "^4.23.13"
+    "tsx": "^4.23.13",
+    "vitest": "^4.1.11"
   },
   "packageManager": "pnpm@12.3.1+sha512.3c14c15408d1489d350f8ed7f93361d26cc707054f6849a4eea3bb7407ff4fe4564b413a1c421a773a176ab1168a8df1c7d548f2cd0dc7d344f58c4e680a5b18",
   "devEngines": {

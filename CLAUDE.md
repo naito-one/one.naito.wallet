@@ -73,9 +73,9 @@ encore db reset one.naito.wallet
 
 Then verify the result by querying the database directly rather than trusting the log.
 
-`0001_triggers.sql` is hand-authored and generates all sync triggers with a PL/pgSQL loop over a table-name array. Once it has been applied anywhere, a new synced table gets its triggers from a new custom migration running the same loop over its name, not from an edit to that array.
+`0001_triggers.sql` and `0004_synced_at.sql` are hand-authored and generate the sync triggers with PL/pgSQL loops over a table-name array. A new synced table gets its triggers from a new custom migration running the same loops over its name, not from an edit to those arrays.
 
-A change to wallet data usually touches both schemas. A new value goes only in `frontend/app/db/schema.ts`, since on the server it lives inside `payload`; a new table or foreign key goes in both.
+A change to wallet data usually touches both schemas. A new value goes only in `frontend/app/db/schema.ts`, since on the server it lives inside `payload`; a new table goes in both, with a registration on each side (`backend/sync/tables/` and `frontend/app/sync/registry.ts`); a new foreign key goes only in the server's, since the client schema has no constraints beyond primary keys.
 
 ## Frontend
 
@@ -87,12 +87,14 @@ Run from `frontend/`.
 | `pnpm build` / `pnpm generate` | SSR build / static generation. `generate` is what CI runs, and its output is embedded into the backend Docker image |
 | `pnpm preview` | Serve a built app |
 | `pnpm format` | Prettier over the whole workspace |
-
+| `pnpm test` | Vitest. The sync engine tests run against an in-memory PGlite and a fake server, no backend needed |
 `postinstall` runs `nuxt prepare` automatically.
 
 ### Local database
 
-`app/db/schema.ts` is the client's schema: every synced table, with wallet data and known users in plaintext. `app/db/migrations/0001_triggers.sql` is hand-authored and installs `replace_if_newer` on every table through a table-name array, like the backend's; a new synced table needs it too, by a new custom migration once that one has been applied anywhere. After changing the schema, run from `frontend/`:
+`app/db/schema.ts` is the client's schema: every synced table, with wallet data and known users in plaintext, plus the local-only `sync_outbox` and `sync_cursor`. `app/db/migrations/0001_triggers.sql` and `0003_sync_outbox.sql` are hand-authored and install the sync triggers on every table through a table-name array, like the backend's; a new synced table needs them too, by a new custom migration running the same loops over its name.
+
+The app never sets `op_time` and never talks to the sync engine directly: it writes to PGlite, and a page declares the tables it shows with `definePageMeta({ sync: [...] })`, and wallet tables follow the route's `walletId` parameter. See `docs/architecture.md`. After changing the schema, run from `frontend/`:
 
 ```bash
 pnpm db:migration:generate

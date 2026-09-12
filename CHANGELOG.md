@@ -19,6 +19,7 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 - `GET /api/wallets` returns the wallets a newly received access grant names, which the sync stream cannot push.
 - Sharing a wallet: the grants a user issued sync on `wallet_access_issued`, where they can share a wallet they hold, unshare it, or rewrite a grant's key material. The grants a user holds sync on `wallet_access_held`, where they can claim a new wallet or drop their own access.
+- The app syncs by itself: every change made on the device is uploaded as soon as the server is reachable, and each page downloads the data it shows, resuming where it last stopped.
 
 ### Fixed
 
@@ -27,6 +28,7 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - Writes sent over a sync stream no longer fail on their timestamps.
 - A sync stream that runs into an error, a refused connection included, now tells the client why and closes, instead of going silent.
 - A dropped wallet grant no longer opens the sync streams of the wallet's accounts, records and other contents.
+- A change made offline and uploaded later now reaches devices that synced in the meantime, instead of being skipped by their catch-up sync.
 
 ### Changed
 

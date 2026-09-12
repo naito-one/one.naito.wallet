@@ -226,17 +226,51 @@ Open: how much margin the task leaves before collecting a wallet, which has to b
 
 Open: a wallet whose grants have all been dropped, by its holders leaving or by revocation. Dropping is a soft delete, so the grant rows remain and the rule above never collects the wallet. Unlike the unclaimed case, the domain key still exists wrapped inside those rows, for users who chose to leave or were revoked, so whether and when such a wallet can be collected needs deciding separately.
 
-### Clients synchronise by dependency level
+### The client schema has no constraints, and uploads go by dependency level
 
-**Decision.** Both schemas keep their foreign keys, and a client moves its bulk transfers — uploading what it created offline, downloading everything on a new device — through the tables in a fixed order of levels, starting a level only once every stream of the previous one has delivered its initial sync and acknowledged every batch sent. The levels and the rules the client follows are in `architecture.md`.
+**Decision.** The client schema declares nothing beyond primary keys: no foreign keys and no unique constraints. Downloads are stored as they arrive, in any order. Uploads go by dependency level within each wallet, each level acknowledged before the next starts, because the server keeps its foreign keys. The levels are in `architecture.md`.
 
-Out-of-order arrival is only a real risk when a lot moves at once. A change made online follows the order the user made it in, parent before child, since nobody records into an account in the same instant they create it. Ordering the bulk case is enough to keep both databases' constraints satisfied, and the protocol needed only two additions to support it: an `initial` flag on the reply to the handshake, sent even when empty, and an `ack` returning a batch's identifier, when the client gave it one, once the batch is stored.
+The two directions differ in who controls the order. A client decides what it sends and when, so it can order its uploads to satisfy the server's constraints, which the protocol supports with an `initial` flag on the reply to the handshake and an `ack` returning a batch's identifier once it is stored. It cannot order its downloads: each table travels on its own stream, streams open and close as pages come and go, and one opened for one page may deliver records whose accounts travel on a stream no page has opened yet. A local constraint turns that into a refused message, and a refused message cannot move its stream's cursor, so the stream would fail on the same rows at every reconnection.
 
-**Rejected: dropping the foreign keys on the client** and relying on the server's. Loses local integrity and cascades, and does not help uploads at all, since the server's own constraints refuse a child that arrives before its parent just the same.
+**Rejected: local foreign keys, with downloads ordered by level too.** Every stream of a wallet would have to open and complete its initial sync in order before a page could show anything, which defeats opening streams per page, and two live changes on separate streams would still be free to arrive in either order.
 
 **Rejected: `DEFERRABLE` local constraints**, applying each incoming batch in a transaction. Only covers rows in the same batch, which a parent and child on different streams never are.
 
-**Cost accepted.** Two live changes in quick succession on one device can still reach another device in either order, since they travel on separate streams. The client keeps a row its local constraint refuses and retries it once the parent arrives. <- TODO: I really don't want to do this, it means either dropping constraints or storing outside the database, so we will have to rethink if this is really an issue
+**Rejected: holding back a row the local database refuses**, and retrying it once its parent arrives. Needs somewhere outside the database to keep it, for the benefit of a constraint that then protects nothing.
+
+**Cost accepted.** The local database no longer guarantees integrity. Nothing cascades on a physical local deletion, so forgetting a wallet has to delete its tables' rows itself, and queries have to tolerate a row whose parent is not stored, as they already did for a parent category or a transfer link. Uniqueness is the application's to keep, including one category per `key` in a wallet, which the server could not enforce either; see Default categories and duplicate keys.
+
+### Local writes are queued by trigger, not found by timestamp
+
+**Decision.** Every local insert or update of a synced table adds the row to `sync_outbox` by trigger, and the engine takes it off once the server acknowledges that version. A transaction applying received rows sets `nt1.remote`, which the triggers read to leave those rows out.
+
+**Rejected: a last-upload timestamp per stream**, uploading every row whose `op_time` is later. Received rows carry other devices' clocks, so rows just downloaded look like local changes and need an in-memory echo map to be told apart, which a reload loses. A row from a clock running ahead looks new until the local clock passes it. A write landing between the query and the timestamp being moved forward is never sent, and moving it back after a failure means uploading everything again. The outbox records exactly the local writes, survives a reload, and clears only the version that was acknowledged.
+
+The same triggers stamp `op_time`, so the application writes ordinary rows and never sets it.
+
+### The incremental sync compares the server's receive time, not `op_time`
+
+**Decision.** Every server row carries `synced_at`, stamped by trigger with the server's clock whenever the row is stored, and the handshake's `lastOnline` is compared against it. The client's cursor, one per stream, is the latest `synced_at` it received.
+
+`op_time` is the author's clock at the time of the edit. An edit made offline in the morning and uploaded in the afternoon carries a morning `op_time`, so a device that synced at noon would never be sent it by an incremental sync comparing `op_time`: it reaches the server after the cursor but is dated before it. Only a live push would deliver it, and only to devices connected at that moment.
+
+The comparison starts a minute before `lastOnline`. A row is stamped when it is written but visible only once its transaction commits, and the live listener starts only after the initial sync, so a row committed around a disconnection could otherwise fall between the two. Rows sent twice are discarded by last-write-wins.
+
+**Rejected: a server-side sequence** in place of a timestamp. It has the same gap between numbering and commit, so it needs the same margin, in a unit that is harder to reason about.
+
+### Pages declare the streams they need
+
+**Decision.** A page declares the tables it shows in its route meta, and wallet tables follow the route's `walletId` parameter. On every navigation the router replaces its demand with the new route's, and the engine diffs the two: streams both routes need stay open, the others close, and missing ones open. Only `wallet_access_held` is always open, since grants decide which wallets can be reached and bring in newly shared ones. Uploads are not tied to pages: the outbox opens whatever streams it needs.
+
+Demands are held per source, the router being one, so something other than navigation can hold streams open beside it.
+
+This is `wallet-spa`'s `importantChanges`, which listed the document types a view reloaded on, moved down a layer: here it decides what is synced at all, and the view follows the local database through live queries.
+
+**Rejected: every stream open all the time.** Thirteen registrations for every wallet held is a lot of idle WebSockets and `LISTEN` subscriptions for a user who looks at one wallet at a time. Since cursors are per stream, a stream opened later catches up from where it stopped.
+
+**Rejected: each component holding streams while it is mounted**, released when it unmounts. The outgoing page unmounts before the incoming one mounts, so streams both need would close and reopen on every navigation, unless held open for a grace period that keeps unneeded ones open too.
+
+**Open: going offline.** A stream no page has opened lately is behind, so a device about to go offline may lack changes to pages the user has not visited. The planned "go offline" button sets a demand of its own, beside the router's, for every table of every wallet the user holds a grant for, waits for each stream's initial sync and an empty outbox, then clears it. The engine already supports the first and last: a demand can name any tables for any number of wallets, and each connection's `ready` settles on its initial sync. What is missing is waiting on all of them together, and deciding what the interface shows meanwhile.
 
 ### References within a table are not foreign keys
 
@@ -262,7 +296,7 @@ A `NOTIFY` payload is capped at 8000 bytes and each UUID costs 39 bytes of it, s
 
 **Rejected: notifying without identifiers**, and having listeners re-query by `op_time`. Every listener would pay a query per notification to rediscover what the writer already knew.
 
-**Open.** The client will likely want to chunk its own uploads too, for reasons unrelated to `NOTIFY`, such as progress reporting and message size over the WebSocket.
+The client chunks its own uploads too, into batches of 200 rows, so each acknowledgement clears a bounded part of the outbox and a refused batch has few rows to retry one by one.
 
 ### Crypto-agility is carried in the data, not just the code
 
@@ -276,9 +310,11 @@ Means a suite can be replaced without a flag day: new records use the new suite,
 
 ### Default categories and duplicate keys
 
-A category's `key` is sealed inside the payload like any other value, so the server cannot enforce one `transfers` or `adjustments` category per wallet; only the client schema's unique constraint does. A buggy client could still store a duplicate server-side, which every other device's local constraint would then refuse.
+A category's `key` is sealed inside the payload like any other value, so the server cannot enforce one `transfers` or `adjustments` category per wallet, and the client schema has no constraints (see The client schema has no constraints). Two devices creating a wallet's defaults independently, or a buggy client, leave duplicates that every device then holds.
 
 Open: deriving the default categories' identifiers deterministically, as `uuidv5(wallet.id, "category:" + key)`, the same way planned occurrences are. A duplicate would then collide on the primary key and resolve by last-write-wins rather than exist as a second row.
+
+The same would help `planned_label` and `record_label`, whose pairs the server does keep unique. Two offline devices attaching the same label to the same record create two rows, and the server refuses whichever arrives second, which its device then drops from its outbox. With `uuidv5(record.id, "label:" + label.id)` both would be the same row.
 
 ### Which classical signature is paired with ML-DSA-87
 
@@ -321,14 +357,11 @@ Dependent on the answer, and also unresolved: the retention period, which must b
 
 ### Resuming writes that were refused during a rotation
 
-While a wallet is being rotated the server refuses writes into it, and clients hold the refused rows to re-send once the new key is in place. Making that resumable needs something the sync protocol does not currently have.
+While a wallet is being rotated the server refuses writes into it, and clients hold the refused rows to re-send once the new key is in place.
 
-`lastOnline` is a single timestamp per connection, so a client with rows pending for one wallet but fully up to date on others cannot express its state with one value. Two candidate shapes:
+Most of that is already there. Pending writes stay in the outbox until acknowledged, in plaintext, so they are sealed under whichever key is current when they are finally sent, and every stream resumes from its own cursor, so a wallet under rotation holds back nothing else.
 
-- **Track `lastOnline` per wallet** rather than per client, so each domain resumes independently. This needs to be tracked purely on the client, and is device-specific.
-- **Give the wallet a rotation timestamp** rather than a counter, so a client can compare its pending writes against it by date and work out what still needs sending.
-
-The second is what the discarded generation counter would have become, had it been kept for this purpose instead of for replay checking. Recorded here so the requirement is not rediscovered late: refusal has to be a first-class outcome in the sync engine, not an error the client drops on the floor.
+What is missing is telling this refusal apart. A row the server refuses on its own is dropped from the outbox for good, which is right for a row that can never be accepted and wrong for one refused only until the rotation ends. The lock needs its own error code, under which the engine keeps the rows and retries later.
 
 ---
 

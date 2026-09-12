@@ -15,7 +15,7 @@ export interface Changes {
 
 export interface InitialSyncFilter {
   /**
-   * Rows with opTime >= since, for an incremental sync. Unset means every non-deleted row, for a first-ever sync
+   * Rows with syncedAt >= since, for an incremental sync. Unset means every non-deleted row, for a first-ever sync
    */
   since?: Date
 }
@@ -88,6 +88,10 @@ export interface SyncColumns<T> {
   id: T
   opTime: T
   deleted: T
+  /**
+   * Set by the database whenever it stores the row, and compared by the incremental sync
+   */
+  syncedAt: T
   /**
    * Can be a column from any table. If it isn't on the table provided in `SyncTableInput`, you need to define `joinDomain` to make it accessible in a query
    */

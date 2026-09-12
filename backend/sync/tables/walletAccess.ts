@@ -15,6 +15,7 @@ export const heldWalletAccessSync = defineSyncTable({
     id: walletAccess.id,
     opTime: walletAccess.opTime,
     deleted: walletAccess.deleted,
+    syncedAt: walletAccess.syncedAt,
     domain: walletAccess.userId,
   },
   async canAccess(userId, domainId) {
@@ -58,6 +59,7 @@ export const issuedWalletAccessSync = defineSyncTable({
     id: walletAccess.id,
     opTime: walletAccess.opTime,
     deleted: walletAccess.deleted,
+    syncedAt: walletAccess.syncedAt,
     domain: walletAccess.grantedBy,
   },
   async canAccess(userId, domainId) {

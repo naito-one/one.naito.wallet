@@ -1,0 +1,557 @@
+import { PGlite } from '@electric-sql/pglite'
+import { live, type PGliteWithLive } from '@electric-sql/pglite/live'
+import { eq } from 'drizzle-orm'
+import { PgDialect } from 'drizzle-orm/pg-core/dialect'
+import { drizzle } from 'drizzle-orm/pglite'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import migrations from '../db/migrations/export.json'
+import * as schema from '../db/schema'
+import type { sync } from '../lib/client'
+import { decode, encode, UNSEALED } from './codec'
+import type { WireStream } from './connection'
+import { SyncEngine } from './engine'
+import { syncTables, type ClientSyncTable, type Row } from './registry'
+import { createLocalStore, type LocalDb } from './store'
+
+/**
+ * Runs the real engine against a real in-memory PGlite with the app's migrations, so the triggers it relies on are exercised too. Only the server is faked
+ */
+
+// ---------------------------------------------------------------------------
+// Test doubles
+// ---------------------------------------------------------------------------
+
+/**
+ * One stream as the server side sees it: what the client sent, and a way to reply
+ */
+class FakeStream implements WireStream {
+  readonly sent: sync.SyncInMessage[] = []
+  closed = false
+  private queue: sync.SyncOutMessage[] = []
+  private waiting?: () => void
+
+  constructor(
+    readonly handshake: sync.SyncHandshake,
+    private server: FakeServer,
+  ) {}
+
+  get key() {
+    return `${this.handshake.table}:${this.handshake.domainId}`
+  }
+
+  async send(msg: sync.SyncInMessage) {
+    this.sent.push(msg)
+    this.server.received(this, msg)
+  }
+
+  reply(msg: Partial<sync.SyncOutMessage>) {
+    if (this.closed) {
+      return
+    }
+    this.queue.push({ rows: [], ...msg })
+    this.wake()
+  }
+
+  // what the real engine does on any error
+  fail(code: sync.SyncError['code']) {
+    this.reply({ error: { code, message: code } })
+    this.close()
+  }
+
+  close() {
+    this.closed = true
+    this.wake()
+  }
+
+  async *[Symbol.asyncIterator]() {
+    while (true) {
+      if (this.queue.length > 0) {
+        yield this.queue.shift()!
+      } else if (this.closed) {
+        return
+      } else {
+        await new Promise<void>((resolve) => (this.waiting = resolve))
+      }
+    }
+  }
+
+  private wake() {
+    const waiting = this.waiting
+    this.waiting = undefined
+    waiting?.()
+  }
+}
+
+/**
+ * Answers every handshake with its initial sync and acknowledges every batch, unless told otherwise, and logs what happened in order
+ */
+class FakeServer {
+  readonly streams: FakeStream[] = []
+  readonly log: string[] = []
+  readonly stored: Row[] = []
+  // initial sync per stream key, in the server's form
+  initial = new Map<string, Row[]>()
+  // stream keys whose handshake is refused
+  refused = new Set<string>()
+  // in ms
+  ackDelay = 0
+  acknowledge = true
+  refuse?: (rows: Row[]) => boolean
+  wallets: Row[] = []
+
+  open = async (handshake: sync.SyncHandshake) => {
+    const stream = new FakeStream(handshake, this)
+    this.streams.push(stream)
+    this.log.push(`open ${stream.key}`)
+    setTimeout(() => {
+      if (this.refused.has(stream.key)) {
+        stream.fail('permission_denied')
+      } else {
+        stream.reply({
+          rows: this.initial.get(stream.key) ?? [],
+          initial: true,
+        })
+      }
+    })
+    return stream
+  }
+
+  received(stream: FakeStream, msg: sync.SyncInMessage) {
+    this.log.push(`send ${stream.key}`)
+    if (this.refuse?.(msg.rows)) {
+      setTimeout(() => stream.fail('permission_denied'))
+      return
+    }
+    if (!this.acknowledge) {
+      return
+    }
+    setTimeout(() => {
+      this.stored.push(...msg.rows)
+      this.log.push(`ack ${stream.key}`)
+      stream.reply({ ack: msg.batch })
+    }, this.ackDelay)
+  }
+
+  opened(key: string) {
+    return this.streams.filter((s) => s.key === key)
+  }
+
+  current(key: string) {
+    return this.opened(key).find((s) => !s.closed)
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+const USER = '11111111-1111-4111-8111-111111111111'
+const WALLET = '22222222-2222-4222-8222-222222222222'
+const JANUARY = new Date('2026-01-01T00:00:00.000Z')
+
+async function waitFor(
+  predicate: () => boolean | Promise<boolean>,
+  timeoutMs = 3000,
+): Promise<void> {
+  const start = Date.now()
+  while (!(await predicate())) {
+    if (Date.now() - start > timeoutMs) {
+      throw new Error('timed out waiting for condition')
+    }
+    await sleep(10)
+  }
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+// the server's form of a local row, as a stream delivers it
+async function wire(table: ClientSyncTable, row: Row, syncedAt = new Date()) {
+  return { ...(await encode(table, row)), syncedAt: syncedAt.toISOString() }
+}
+
+function account(overrides: Partial<schema.Account> = {}): schema.Account {
+  return {
+    id: crypto.randomUUID(),
+    walletId: WALLET,
+    name: 'Cash',
+    color: 'green',
+    currency: 'CHF',
+    created: JANUARY,
+    opTime: JANUARY,
+    deleted: false,
+    ...overrides,
+  }
+}
+
+function grant(
+  overrides: Partial<schema.WalletAccess> = {},
+): schema.WalletAccess {
+  return {
+    id: crypto.randomUUID(),
+    userId: USER,
+    walletId: WALLET,
+    grantedBy: USER,
+    encapsulatedKey: new Uint8Array([1]),
+    wrappedDomainKey: new Uint8Array([2]),
+    accessLevel: 'write',
+    grantedAt: JANUARY,
+    method: 'test',
+    signature: new Uint8Array([3]),
+    opTime: JANUARY,
+    deleted: false,
+    ...overrides,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+let pg: PGliteWithLive
+let db: LocalDb
+let server: FakeServer
+let engine: SyncEngine
+
+beforeEach(async () => {
+  pg = (await PGlite.create({
+    extensions: { live },
+  })) as unknown as PGliteWithLive
+  db = drizzle(pg as unknown as PGlite, { schema })
+  // @ts-ignore same as app/db/database.ts
+  await new PgDialect().migrate(migrations, db._.session, 'test')
+  server = new FakeServer()
+  engine = new SyncEngine({
+    db,
+    pg,
+    open: server.open,
+    findWallets: async (ids) =>
+      server.wallets.filter((w) => ids.includes(w.id as string)),
+    retryDelay: 10,
+  })
+})
+
+afterEach(async () => {
+  await engine.stop()
+  await pg.close()
+})
+
+const outbox = () => db.select().from(schema.syncOutbox)
+
+describe('local database', () => {
+  it('stamps and queues a local write, and neither for a received row', async () => {
+    await db.insert(schema.account).values({ ...account(), opTime: undefined })
+    const received = account()
+    await createLocalStore(db).applyRemote(syncTables.account, [received])
+
+    const stored = await db.select().from(schema.account)
+    const local = stored.find((a) => a.id !== received.id)!
+    expect(local.opTime.valueOf()).toBeGreaterThan(JANUARY.valueOf())
+    expect(stored.find((a) => a.id === received.id)!.opTime).toEqual(JANUARY)
+    expect((await outbox()).map((o) => o.rowId)).toEqual([local.id])
+  })
+
+  it('lets a local edit supersede a row stamped by a clock ahead of ours', async () => {
+    const future = new Date(Date.now() + 3_600_000)
+    const received = account({ opTime: future })
+    await createLocalStore(db).applyRemote(syncTables.account, [received])
+
+    await db
+      .update(schema.account)
+      .set({ name: 'Edited' })
+      .where(eq(schema.account.id, received.id))
+
+    const [stored] = await db.select().from(schema.account)
+    expect(stored!.opTime.valueOf()).toBeGreaterThan(future.valueOf())
+    expect(await outbox()).toHaveLength(1)
+  })
+
+  it('ignores a received row older than the stored one', async () => {
+    const store = createLocalStore(db)
+    const row = account({ opTime: new Date('2026-02-01T00:00:00.000Z') })
+    await store.applyRemote(syncTables.account, [row])
+    await store.applyRemote(syncTables.account, [
+      { ...row, name: 'Stale', opTime: JANUARY },
+    ])
+
+    const [stored] = await db.select().from(schema.account)
+    expect(stored!.name).toBe('Cash')
+  })
+})
+
+describe('codec', () => {
+  it('seals every value that is not an identifier, and reads it back', async () => {
+    const row = account({ name: 'Savings' })
+    const sent = await encode(syncTables.account, row)
+
+    expect(sent).toMatchObject({
+      id: row.id,
+      walletId: WALLET,
+      method: UNSEALED,
+    })
+    expect(sent).not.toHaveProperty('name')
+    expect(await decode(syncTables.account, sent)).toEqual(row)
+  })
+
+  it('carries binary columns as base64, sealed or not', async () => {
+    const access = grant()
+    const sent = await encode(syncTables.wallet_access_held, access)
+    expect(sent.encapsulatedKey).toBe('AQ==')
+    expect(await decode(syncTables.wallet_access_held, sent)).toEqual(access)
+
+    const peer: schema.KnownUser = {
+      id: crypto.randomUUID(),
+      ownerId: USER,
+      userId: crypto.randomUUID(),
+      fingerprint: new Uint8Array([9, 8, 7]),
+      nickname: 'Bob',
+      verifiedAt: JANUARY,
+      opTime: JANUARY,
+      deleted: false,
+    }
+    expect(
+      await decode(
+        syncTables.known_user,
+        await encode(syncTables.known_user, peer),
+      ),
+    ).toEqual(peer)
+  })
+
+  it('refuses a row missing a required column', async () => {
+    const { name: _, ...incomplete } = account()
+    await expect(
+      decode(syncTables.account, await encode(syncTables.account, incomplete)),
+    ).rejects.toThrow(/name/)
+  })
+})
+
+describe('sync engine', () => {
+  it('stores what a stream delivers without the rows it references, and resumes each stream from its own cursor', async () => {
+    const orphan: schema.Record = {
+      id: crypto.randomUUID(),
+      accountId: crypto.randomUUID(),
+      categoryId: crypto.randomUUID(),
+      debtId: null,
+      transferId: null,
+      plannedId: null,
+      value: '12.5000',
+      payee: null,
+      description: null,
+      datetime: JANUARY,
+      created: JANUARY,
+      opTime: JANUARY,
+      deleted: false,
+    }
+    server.initial.set(`record:${WALLET}`, [
+      await wire(
+        syncTables.record,
+        orphan,
+        new Date('2026-02-01T00:00:00.000Z'),
+      ),
+    ])
+    server.initial.set(`account:${WALLET}`, [
+      await wire(
+        syncTables.account,
+        account(),
+        new Date('2026-03-01T00:00:00.000Z'),
+      ),
+    ])
+
+    await engine.start(USER)
+    engine.setDemand('test', ['account', 'record'], [WALLET])
+    await waitFor(async () => {
+      const [records, accounts] = await Promise.all([
+        db.select().from(schema.record),
+        db.select().from(schema.account),
+      ])
+      return records.length === 1 && accounts.length === 1
+    })
+    expect(await outbox()).toEqual([])
+
+    await engine.stop()
+    await engine.start(USER)
+    await waitFor(
+      () =>
+        server.opened(`record:${WALLET}`).length === 2 &&
+        server.opened(`account:${WALLET}`).length === 2,
+    )
+
+    const lastOnline = (key: string) =>
+      server.opened(key).map((s) => s.handshake.lastOnline)
+    expect(lastOnline(`record:${WALLET}`)).toEqual([
+      undefined,
+      '2026-02-01T00:00:00.000Z',
+    ])
+    expect(lastOnline(`account:${WALLET}`)).toEqual([
+      undefined,
+      '2026-03-01T00:00:00.000Z',
+    ])
+  })
+
+  it('opens the stream a local write needs, uploads it and takes it off the outbox once acknowledged', async () => {
+    await engine.start(USER)
+    await db.insert(schema.account).values({
+      walletId: WALLET,
+      name: 'Savings',
+      color: 'blue',
+      currency: 'CHF',
+      created: new Date(),
+    })
+
+    await waitFor(async () => (await outbox()).length === 0)
+    expect(server.stored).toHaveLength(1)
+    expect(await decode(syncTables.account, server.stored[0]!)).toMatchObject({
+      name: 'Savings',
+    })
+    // no page asked for it, so it closes once there is nothing left to upload
+    await waitFor(() => server.current(`account:${WALLET}`) === undefined)
+  })
+
+  it('never uploads a row it received, and lets a newer received row cancel a pending local edit', async () => {
+    const row = account()
+    server.initial.set(`account:${WALLET}`, [
+      await wire(syncTables.account, row),
+    ])
+    server.acknowledge = false
+
+    await engine.start(USER)
+    engine.setDemand('test', ['account'], [WALLET])
+    await waitFor(
+      async () => (await db.select().from(schema.account)).length === 1,
+    )
+    await sleep(200)
+    expect(server.log.filter((e) => e.startsWith('send'))).toEqual([])
+
+    await db
+      .update(schema.account)
+      .set({ name: 'Local' })
+      .where(eq(schema.account.id, row.id))
+    await waitFor(() => server.log.includes(`send account:${WALLET}`))
+
+    server.current(`account:${WALLET}`)!.reply({
+      rows: [
+        await wire(syncTables.account, {
+          ...row,
+          name: 'Remote',
+          opTime: new Date(Date.now() + 60_000),
+        }),
+      ],
+    })
+    await waitFor(async () => (await outbox()).length === 0)
+    const [stored] = await db.select().from(schema.account)
+    expect(stored!.name).toBe('Remote')
+  })
+
+  it('uploads a new wallet level by level: the wallet, then the grant claiming it, then what is in it', async () => {
+    server.ackDelay = 20
+    await engine.start(USER)
+
+    await db.transaction(async (tx) => {
+      await tx
+        .insert(schema.wallet)
+        .values({ id: WALLET, name: 'Home', created: new Date() })
+      await tx
+        .insert(schema.walletAccess)
+        .values({ ...grant(), opTime: undefined })
+      await tx
+        .insert(schema.category)
+        .values({ walletId: WALLET, name: 'Food', color: 'red', icon: 'food' })
+    })
+
+    await waitFor(async () => (await outbox()).length === 0)
+    const at = (event: string) => {
+      const index = server.log.indexOf(event)
+      expect(index, event).toBeGreaterThanOrEqual(0)
+      return index
+    }
+    expect(at(`ack wallet:${USER}`)).toBeLessThan(
+      at(`send wallet_access_held:${USER}`),
+    )
+    // the wallet's own streams are refused until the server holds the grant
+    expect(at(`ack wallet_access_held:${USER}`)).toBeLessThan(
+      at(`open category:${WALLET}`),
+    )
+    at(`ack category:${WALLET}`)
+    // uploaded once, on the stream that can claim it
+    expect(server.log).not.toContain(`send wallet_access_issued:${USER}`)
+  })
+
+  it('does not reopen a stream the server refused until a grant arrives', async () => {
+    server.refused.add(`account:${WALLET}`)
+    await engine.start(USER)
+    engine.setDemand('test', ['account'], [WALLET])
+
+    await waitFor(() => server.opened(`account:${WALLET}`).length === 1)
+    await sleep(300)
+    expect(server.opened(`account:${WALLET}`)).toHaveLength(1)
+
+    server.refused.clear()
+    await waitFor(
+      () =>
+        server.current(`wallet_access_held:${USER}`) !== undefined &&
+        engine.status.live > 0,
+    )
+    server.current(`wallet_access_held:${USER}`)!.reply({
+      rows: [await wire(syncTables.wallet_access_held, grant())],
+    })
+    await waitFor(() => server.opened(`account:${WALLET}`).length === 2)
+  })
+
+  it('keeps the streams a new demand shares with the old one, and closes the rest', async () => {
+    await engine.start(USER)
+    engine.setDemand('test', ['account', 'record'], [WALLET])
+    await waitFor(
+      () =>
+        server.current(`account:${WALLET}`) !== undefined &&
+        server.current(`record:${WALLET}`) !== undefined,
+    )
+
+    engine.setDemand('test', ['account', 'label'], [WALLET])
+    await waitFor(
+      () =>
+        server.current(`record:${WALLET}`) === undefined &&
+        server.current(`label:${WALLET}`) !== undefined,
+    )
+    expect(server.opened(`account:${WALLET}`)).toHaveLength(1)
+  })
+
+  it('resends a refused batch row by row, and drops only the row the server refuses', async () => {
+    const good = account({ name: 'Good' })
+    const bad = account({ name: 'Bad' })
+    server.refuse = (rows) => rows.some((r) => r.id === bad.id)
+
+    await engine.start(USER)
+    await db.insert(schema.account).values([good, bad])
+
+    await waitFor(async () => (await outbox()).length === 0)
+    expect(server.stored.map((r) => r.id)).toEqual([good.id])
+  })
+
+  it('fetches the wallet of a new grant, which its stream cannot push', async () => {
+    server.wallets = [
+      await wire(syncTables.wallet, {
+        id: WALLET,
+        name: 'Shared',
+        created: JANUARY,
+        opTime: JANUARY,
+        deleted: false,
+      }),
+    ]
+    server.initial.set(`wallet_access_held:${USER}`, [
+      await wire(
+        syncTables.wallet_access_held,
+        grant({ grantedBy: crypto.randomUUID() }),
+      ),
+    ])
+
+    await engine.start(USER)
+
+    await waitFor(
+      async () => (await db.select().from(schema.wallet)).length === 1,
+    )
+    const [stored] = await db.select().from(schema.wallet)
+    expect(stored!.name).toBe('Shared')
+    expect(await outbox()).toEqual([])
+  })
+})

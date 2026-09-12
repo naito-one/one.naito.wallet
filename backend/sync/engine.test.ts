@@ -57,7 +57,7 @@ class FakeSyncStore implements SyncStore {
     return [...this.rows.values()].filter((r) => {
       if (r[this.keys.domain] !== domainId) return false
       return filter.since
-        ? (r[this.keys.opTime] as Date) >= filter.since
+        ? (r[this.keys.syncedAt] as Date) >= filter.since
         : !r[this.keys.deleted]
     })
   }
@@ -95,7 +95,8 @@ class FakeSyncStore implements SyncStore {
       ) {
         continue // mirror the `replace_if_newer` trigger and silently ignore stale writes
       }
-      this.rows.set(id, { ...row })
+      // mirror the `stamp_synced_at` trigger
+      this.rows.set(id, { ...row, [this.keys.syncedAt]: new Date() })
     }
   }
 }
@@ -209,6 +210,7 @@ const testAccountTable = defineSyncTable({
     id: account.id,
     opTime: account.opTime,
     deleted: account.deleted,
+    syncedAt: account.syncedAt,
     domain: account.walletId,
   },
   // no db access for this test, so we just say yes. the access restriction is table specific and not tested here
@@ -234,6 +236,7 @@ function makeRow(overrides: Partial<Row> = {}): Row {
     method: 'test',
     opTime: new Date('2026-01-01T00:00:00.000Z'),
     deleted: false,
+    syncedAt: new Date('2026-01-01T00:00:00.000Z'),
     ...overrides,
   }
 }
@@ -269,6 +272,29 @@ describe('sync engine', () => {
 
     await waitFor(() => stream.sent.length > 0)
     expect(stream.sent[0]).toEqual({ rows: [], initial: true })
+
+    stream.end()
+    await run
+  })
+
+  it('sends every row stored since lastOnline on reconnect, however old its opTime', async () => {
+    // edited offline in January, uploaded in March
+    const late = makeRow({
+      opTime: new Date('2026-01-01T00:00:00.000Z'),
+      syncedAt: new Date('2026-03-01T00:00:00.000Z'),
+    })
+    const seen = makeRow({
+      opTime: new Date('2026-02-01T00:00:00.000Z'),
+      syncedAt: new Date('2026-02-01T00:00:00.000Z'),
+    })
+    store.seed(late)
+    store.seed(seen)
+    handshake.lastOnline = new Date('2026-02-15T00:00:00.000Z')
+
+    const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
+
+    await waitFor(() => stream.sent.length > 0)
+    expect(stream.sent[0]!.rows.map((r) => r.id)).toEqual([late.id])
 
     stream.end()
     await run

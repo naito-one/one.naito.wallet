@@ -25,7 +25,8 @@ jobs:
         with:
           package-json-file: frontend/package.json
 
+      - name: Run frontend tests
+        run: cd frontend && pnpm test --run
+
       - name: Generate frontend
         run: cd frontend && pnpm generate
-
-      # TODO: run frontend tests

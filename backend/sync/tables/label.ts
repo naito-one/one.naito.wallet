@@ -9,6 +9,7 @@ export const labelSync = defineSyncTable({
     id: label.id,
     opTime: label.opTime,
     deleted: label.deleted,
+    syncedAt: label.syncedAt,
     domain: label.walletId,
   },
   canAccess: canAccessWallet,

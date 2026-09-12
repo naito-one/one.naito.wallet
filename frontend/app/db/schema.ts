@@ -2,7 +2,8 @@ import { sql } from 'drizzle-orm'
 import * as p from 'drizzle-orm/pg-core'
 
 // plaintext form of every synced table. the server holds wallet data and known users with every column that isn't an identifier, a foreign key or sync metadata sealed into one payload, see backend/db/schema.ts
-// `users` is never stored on the client, so user ids here are plain uuids with no foreign key
+// `users` is never stored on the client, so user ids here are plain uuids
+// no constraint beyond primary keys: streams deliver tables in any order and any subset, so a row must be storable before its parent or without it (docs/architecture.md)
 
 const defaultUuid = sql`uuidv4()`
 
@@ -16,38 +17,31 @@ const bytea = p.customType<{ data: Uint8Array }>({
   },
 })
 
-// required by the sync engine's last-write-wins conflict resolution
+// required by the sync engine's last-write-wins conflict resolution. a local write is stamped by the `stamp_op_time` and `replace_if_newer` triggers, so the default only exists to make it optional on insert
 const syncColumns = {
-  opTime: p.timestamp('op_time', { withTimezone: true }).notNull(),
+  opTime: p.timestamp('op_time', { withTimezone: true }).notNull().defaultNow(),
   deleted: p.boolean().notNull().default(false),
 }
 
 /**
  * Stored exactly as the server holds it (backend/db/schema.ts), so the grant can be verified and its domain key unwrapped when needed. The domain key itself is never stored unwrapped
  */
-export const walletAccess = p.pgTable(
-  'wallet_access',
-  {
-    id: p.uuid().primaryKey().default(defaultUuid),
-    // the grantee
-    userId: p.uuid('user_id').notNull(),
-    walletId: p
-      .uuid('wallet_id')
-      .notNull()
-      .references(() => wallet.id, { onDelete: 'cascade' }),
-    // whoever signed `signature`
-    grantedBy: p.uuid('granted_by').notNull(),
-    encapsulatedKey: bytea('encapsulated_key').notNull(),
-    wrappedDomainKey: bytea('wrapped_domain_key').notNull(),
-    // "read" or "write"
-    accessLevel: p.text('access_level').notNull(),
-    grantedAt: p.timestamp('granted_at', { withTimezone: true }).notNull(),
-    method: p.text().notNull(),
-    signature: bytea('signature').notNull(),
-    ...syncColumns,
-  },
-  (table) => [p.unique().on(table.userId, table.walletId)],
-)
+export const walletAccess = p.pgTable('wallet_access', {
+  id: p.uuid().primaryKey().default(defaultUuid),
+  // the grantee
+  userId: p.uuid('user_id').notNull(),
+  walletId: p.uuid('wallet_id').notNull(),
+  // whoever signed `signature`
+  grantedBy: p.uuid('granted_by').notNull(),
+  encapsulatedKey: bytea('encapsulated_key').notNull(),
+  wrappedDomainKey: bytea('wrapped_domain_key').notNull(),
+  // "read" or "write"
+  accessLevel: p.text('access_level').notNull(),
+  grantedAt: p.timestamp('granted_at', { withTimezone: true }).notNull(),
+  method: p.text().notNull(),
+  signature: bytea('signature').notNull(),
+  ...syncColumns,
+})
 
 /**
  * One verified peer in the owner's known-users list (docs/security-whitepaper.md, Section 7.3). The server seals everything but `id` and `ownerId`, under a key derived from the owner's master key rather than a domain key
@@ -80,10 +74,7 @@ export const wallet = p.pgTable('wallet', {
  */
 export const account = p.pgTable('account', {
   id: p.uuid().primaryKey().default(defaultUuid),
-  walletId: p
-    .uuid('wallet_id')
-    .notNull()
-    .references(() => wallet.id, { onDelete: 'cascade' }),
+  walletId: p.uuid('wallet_id').notNull(),
   name: p.text().notNull(),
   color: p.text().notNull(),
   // restricted to CHF/EUR/GBP/USD at the application layer, not by a constraint
@@ -92,34 +83,26 @@ export const account = p.pgTable('account', {
   ...syncColumns,
 })
 
-// hierarchical via `categoryId`, which has no foreign key so a parent and its children can be written in one batch in any order (docs/decisions.md). if the parent isn't found, we consider there is no parent
-export const category = p.pgTable(
-  'category',
-  {
-    id: p.uuid().primaryKey().default(defaultUuid),
-    walletId: p
-      .uuid('wallet_id')
-      .notNull()
-      .references(() => wallet.id, { onDelete: 'cascade' }),
-    categoryId: p.uuid('category_id'),
-    name: p.text().notNull(),
-    color: p.text().notNull(),
-    icon: p.text().notNull(),
-    /**
-     * Stable identifier for the default, non-deletable categories every wallet gets, such as "transfers" and "adjustments". Null for user categories
-     */
-    key: p.text(),
-    ...syncColumns,
-  },
-  (table) => [p.unique().on(table.walletId, table.key)],
-)
+// hierarchical via `categoryId`. if the parent isn't found, we consider there is no parent
+export const category = p.pgTable('category', {
+  id: p.uuid().primaryKey().default(defaultUuid),
+  walletId: p.uuid('wallet_id').notNull(),
+  categoryId: p.uuid('category_id'),
+  name: p.text().notNull(),
+  color: p.text().notNull(),
+  icon: p.text().notNull(),
+  /**
+   * Stable identifier for the default, non-deletable categories every wallet gets, such as "transfers" and "adjustments". Null for user categories
+   *
+   * Unique per wallet, which nothing enforces: the server can't read it, and a constraint here could refuse a synced row
+   */
+  key: p.text(),
+  ...syncColumns,
+})
 
 export const label = p.pgTable('label', {
   id: p.uuid().primaryKey().default(defaultUuid),
-  walletId: p
-    .uuid('wallet_id')
-    .notNull()
-    .references(() => wallet.id, { onDelete: 'cascade' }),
+  walletId: p.uuid('wallet_id').notNull(),
   name: p.text().notNull(),
   color: p.text().notNull(),
   ...syncColumns,
@@ -132,10 +115,7 @@ export const label = p.pgTable('label', {
  */
 export const debt = p.pgTable('debt', {
   id: p.uuid().primaryKey().default(defaultUuid),
-  walletId: p
-    .uuid('wallet_id')
-    .notNull()
-    .references(() => wallet.id, { onDelete: 'cascade' }),
+  walletId: p.uuid('wallet_id').notNull(),
   payee: p.text().notNull(),
   description: p.text(),
   closed: p.boolean().notNull().default(false),
@@ -145,14 +125,8 @@ export const debt = p.pgTable('debt', {
 
 export const planned = p.pgTable('planned', {
   id: p.uuid().primaryKey().default(defaultUuid),
-  accountId: p
-    .uuid('account_id')
-    .notNull()
-    .references(() => account.id, { onDelete: 'cascade' }),
-  categoryId: p
-    .uuid('category_id')
-    .notNull()
-    .references(() => category.id, { onDelete: 'cascade' }),
+  accountId: p.uuid('account_id').notNull(),
+  categoryId: p.uuid('category_id').notNull(),
   name: p.text().notNull(),
   value: money().notNull(),
   payee: p.text(),
@@ -165,55 +139,32 @@ export const planned = p.pgTable('planned', {
 })
 
 // labels attached to a planned payment, many-to-many
-export const plannedLabel = p.pgTable(
-  'planned_label',
-  {
-    id: p.uuid().primaryKey().default(defaultUuid),
-    plannedId: p
-      .uuid('planned_id')
-      .notNull()
-      .references(() => planned.id, { onDelete: 'cascade' }),
-    labelId: p
-      .uuid('label_id')
-      .notNull()
-      .references(() => label.id, { onDelete: 'cascade' }),
-    ...syncColumns,
-  },
-  (table) => [p.unique().on(table.plannedId, table.labelId)],
-)
+export const plannedLabel = p.pgTable('planned_label', {
+  id: p.uuid().primaryKey().default(defaultUuid),
+  plannedId: p.uuid('planned_id').notNull(),
+  labelId: p.uuid('label_id').notNull(),
+  ...syncColumns,
+})
 
 export const plannedEntry = p.pgTable('planned_entry', {
   id: p.uuid().primaryKey().default(defaultUuid),
-  plannedId: p
-    .uuid('planned_id')
-    .notNull()
-    .references(() => planned.id, { onDelete: 'cascade' }),
+  plannedId: p.uuid('planned_id').notNull(),
   approved: p.boolean().notNull().default(false),
   dismissed: p.boolean().notNull().default(false),
   plannedDate: p.timestamp('planned_date', { withTimezone: true }).notNull(),
   ...syncColumns,
 })
 
-// a transfer is two records naming each other in `transferId`, which has no foreign key so both halves can be written in one batch (docs/decisions.md). a link whose target isn't stored is not a link
+// a transfer is two records naming each other in `transferId`. a link whose target isn't stored is not a link
 export const record = p.pgTable(
   'record',
   {
     id: p.uuid().primaryKey().default(defaultUuid),
-    accountId: p
-      .uuid('account_id')
-      .notNull()
-      .references(() => account.id, { onDelete: 'cascade' }),
-    categoryId: p
-      .uuid('category_id')
-      .notNull()
-      .references(() => category.id, { onDelete: 'cascade' }),
-    debtId: p
-      .uuid('debt_id')
-      .references(() => debt.id, { onDelete: 'set null' }),
+    accountId: p.uuid('account_id').notNull(),
+    categoryId: p.uuid('category_id').notNull(),
+    debtId: p.uuid('debt_id'),
     transferId: p.uuid('transfer_id'),
-    plannedId: p
-      .uuid('planned_id')
-      .references(() => planned.id, { onDelete: 'set null' }),
+    plannedId: p.uuid('planned_id'),
     value: money().notNull(),
     payee: p.text(),
     description: p.text(),
@@ -231,22 +182,36 @@ export const record = p.pgTable(
 )
 
 // labels attached to a record, many-to-many
-export const recordLabel = p.pgTable(
-  'record_label',
+export const recordLabel = p.pgTable('record_label', {
+  id: p.uuid().primaryKey().default(defaultUuid),
+  recordId: p.uuid('record_id').notNull(),
+  labelId: p.uuid('label_id').notNull(),
+  ...syncColumns,
+})
+
+/**
+ * Local rows waiting to be uploaded, filled by the `queue_upload` trigger on every local write to a synced table and emptied as the server acknowledges them. Never synced
+ */
+export const syncOutbox = p.pgTable(
+  'sync_outbox',
   {
-    id: p.uuid().primaryKey().default(defaultUuid),
-    recordId: p
-      .uuid('record_id')
-      .notNull()
-      .references(() => record.id, { onDelete: 'cascade' }),
-    labelId: p
-      .uuid('label_id')
-      .notNull()
-      .references(() => label.id, { onDelete: 'cascade' }),
-    ...syncColumns,
+    tableName: p.text('table_name').notNull(),
+    rowId: p.uuid('row_id').notNull(),
+    // the row's opTime when queued, so an acknowledgement only clears the version it covered
+    opTime: p.timestamp('op_time', { withTimezone: true }).notNull(),
   },
-  (table) => [p.unique().on(table.recordId, table.labelId)],
+  (table) => [p.primaryKey({ columns: [table.tableName, table.rowId] })],
 )
+
+/**
+ * How far each stream has downloaded, sent as `lastOnline` when it reconnects. Never synced
+ */
+export const syncCursor = p.pgTable('sync_cursor', {
+  // `${registration}:${domainId}`
+  stream: p.text().primaryKey(),
+  // the latest server `syncedAt` received, in the server's clock
+  syncedAt: p.timestamp('synced_at', { withTimezone: true }).notNull(),
+})
 
 export type WalletAccess = typeof walletAccess.$inferSelect
 export type KnownUser = typeof knownUser.$inferSelect

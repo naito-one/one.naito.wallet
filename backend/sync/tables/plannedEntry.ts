@@ -10,6 +10,7 @@ export const plannedEntrySync = defineSyncTable({
     id: plannedEntry.id,
     opTime: plannedEntry.opTime,
     deleted: plannedEntry.deleted,
+    syncedAt: plannedEntry.syncedAt,
     domain: account.walletId,
   },
   canAccess: canAccessWallet,

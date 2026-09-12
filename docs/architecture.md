@@ -50,9 +50,11 @@ Setting an opening balance is therefore not a special field but an ordinary reco
 
 ### Foreign key behaviour
 
-Every foreign key has an explicit `ON DELETE` rule, chosen per relationship rather than by default. Ordinary deletion in the application is soft — the `deleted` flag — so these fire only on genuine physical deletion, principally when erasing a user entirely.
+Every foreign key in the server schema has an explicit `ON DELETE` rule, chosen per relationship rather than by default. Ordinary deletion in the application is soft — the `deleted` flag — so these fire only on genuine physical deletion, principally when erasing a user entirely.
 
 Structural ownership cascades: deleting a wallet removes its accounts, categories, labels, debts and planned payments; deleting an account removes its records. References that are annotations rather than ownership — a record's link to a debt or to the planned payment that produced it — are nulled instead, so the record survives.
+
+The client schema declares no constraint beyond primary keys — no foreign keys and no unique constraints — so that a stream can store what it delivers before the rows it references, or without them (see [Client](#client) below). Nothing cascades locally: physically deleting a wallet from a device, such as forgetting one whose grant was dropped, has to delete its tables' rows itself.
 
 ### What encryption changes, and what it doesn't
 
@@ -60,13 +62,13 @@ This applies to `wallet` and everything under it. `users` and `wallet_access` ho
 
 The schema for `wallet` and its children, above, is the client's. On the server, the _structure_ survives intact and only the _values_ are sealed: identifiers, foreign keys, `op_time` and `deleted` stay in plaintext columns, and every other column of the client's row — names, amounts, dates, colours, descriptions, a category's `key` — is serialised into a single encrypted `payload`, beside a plaintext `method` naming the suite it was sealed under. `planned_label` and `record_label` hold nothing but identifiers, so they have no payload at all.
 
-Anything that depends on a sealed value is enforced on the client only: the uniqueness of a category's `key` within its wallet, and the balance index above.
+Anything that depends on a sealed value is the client's alone: the uniqueness of a category's `key` within its wallet, which the application keeps since no constraint can, and the balance index above.
 
 The server therefore remains an ordinary relational database. Foreign key constraints, cascading deletes and the `ON DELETE` rules described above all work server-side exactly as written, rather than becoming integrity the client has to maintain by itself across devices that may be offline and disagreeing. The cost is that the server sees the relational graph; the reasoning behind accepting that is in `security-whitepaper.md`.
 
 ## Sync engine
 
-Implemented in `backend/sync/`. Generic: one engine drives every table, with per-table configuration rather than a hand-written controller each.
+Implemented in `backend/sync/`, with the client's half in `frontend/app/sync/`. Generic on both sides: one engine drives every table, with per-table configuration rather than a hand-written controller each.
 
 ### Registration
 
@@ -99,7 +101,9 @@ The two references into a table's own rows — `record.transfer_id` and `categor
 
 One bidirectional WebSocket (`api.streamInOut`) per registration, at `/api/sync`. On connect the client names the registration and domain; the server checks access through the registration's `canAccess` and ends the stream at once if it fails (see Errors below).
 
-The handshake also carries the client's last-seen timestamp. The server replies with every row in that domain changed at or after it, or with every non-deleted row on a first-ever connection, in one message marked `initial` — sent even when empty, so the client can tell its initial sync is complete. From then on both directions stream incrementally for as long as the connection is held. A batch the client sends may carry an identifier, which the server returns as `ack` once the batch is stored, or its rows dropped for belonging to another domain. The client sets one only for bulk uploads, where it needs to know when a level is done (see Client sync order below); ordinary live writes go unacknowledged.
+The handshake also carries the latest `synced_at` the client has received on that stream. Every server row has one: when the server last stored it, by the server's own clock, set by trigger whatever the client sends. The server replies with every row in that domain stored since a minute before that timestamp, or with every non-deleted row on a first-ever connection, in one message marked `initial` — sent even when empty, so the client can tell its initial sync is complete. The minute covers a row stamped before a disconnection but committed after it, which neither the initial sync nor the live listener would otherwise see. From then on both directions stream incrementally for as long as the connection is held.
+
+A batch the client sends may carry an identifier, which the server returns as `ack` once the batch is stored, or its rows dropped for belonging to another domain. The client's engine gives every batch one, since the acknowledgement is what takes its rows off the outbox (see [Client](#client) below).
 
 Rows travel as JSON, since Encore sends and receives nothing else, so binary columns — `payload` and the key material in `wallet_access` — are base64 strings on the wire. The server schema's `bytea` type converts at the database boundary, so everything above it handles base64. Timestamps arrive as ISO strings for the same reason, and the engine parses every timestamp column of an incoming row back into a date before anything else reads it.
 
@@ -113,7 +117,7 @@ An echo map suppresses pushing a client's own writes back to it, while still del
 
 Any error ends the stream. The server sends one last message carrying `error`, with a `code` from Encore's error vocabulary and a message, then closes it. Encore does neither by itself when a stream handler throws, which would leave the client waiting forever on an `initial` or an `ack`. `permission_denied` means the domain was refused or a row could not be protected, `invalid_argument` that a row could not be read, and `internal` anything else, without details.
 
-A live push that fails ends the stream the same way rather than being skipped, since the change it carried would never be sent again. A client that reconnects with its last-seen timestamp receives it in the incremental sync.
+A live push that fails ends the stream the same way rather than being skipped, since the change it carried would never be sent again. A client that reconnects with its cursor receives it in the incremental sync.
 
 ### Rows a stream cannot push
 
@@ -121,13 +125,27 @@ A stream is notified of changes to its own table only, and its incremental sync 
 
 Only `wallet` is exposed to this. It joins through `wallet_access`, so a new grant brings a wallet into the grantee's domain while the wallet row stays as it was. Every other join runs along foreign keys that `protect` keeps inside one wallet, so those rows cannot change domain without changing themselves.
 
-The grant itself reaches the grantee on their `wallet_access_held` stream, live or in the incremental sync on their next connection. The client then fetches the wallets it names from `GET /api/wallets?ids=…`, served by the `wallets` service. That query goes through the `wallet` table's sync registration, so it is scoped exactly like the stream and returns rows in the same shape, applied with the same upsert. The wallet's own tables need nothing of the kind: the client opens their streams for the new wallet with no last-seen timestamp, and the initial sync delivers everything.
+The grant itself reaches the grantee on their `wallet_access_held` stream, live or in the incremental sync on their next connection. The client then fetches the wallets it names from `GET /api/wallets?ids=…`, served by the `wallets` service. That query goes through the `wallet` table's sync registration, so it is scoped exactly like the stream and returns rows in the same shape, applied with the same upsert. The wallet's own tables need nothing of the kind: the client opens their streams for the new wallet with no cursor, and the initial sync delivers everything.
 
-### Client sync order
+### Client
 
-Both schemas enforce the same foreign keys, and each table travels over its own stream, so a child row must never be sent or applied before its parent. Out-of-order arrival only really arises when a lot moves at once — a device uploading everything it created offline, or a new device downloading everything — so the client orders that bulk transfer by dependency level:
+The application reads and writes its local database with ordinary queries and nothing else. The engine in `frontend/app/sync/` moves the changes in both directions.
 
-1. `wallet`
+`registry.ts` mirrors every server registration: its name, the same domain column and joins against the client schema, whether its stream is opened with the user's id or a wallet's, which columns the server keeps in plaintext, and a dependency level. `codec.ts` converts rows between the two schemas: identifiers, foreign keys and sync metadata travel as they are, and every other value is serialised into `payload`, dates as ISO strings and binary as base64. Sealing that payload is Phase 3; until then it is serialised but not encrypted, under the method `unsealed`.
+
+**Local writes.** Triggers on every synced table, from `frontend/app/db/migrations/0003_sync_outbox.sql`, stamp `op_time` on each local insert and update and queue the row in `sync_outbox`, so the application never sets `op_time` or tracks what it changed. A local update takes the later of the local clock and the stored `op_time` plus a millisecond, so an edit supersedes the version it was made on even when that version came from a device whose clock runs ahead. Stamps are truncated to milliseconds, which is what a JavaScript `Date` holds, so an acknowledged version can be matched exactly.
+
+Received rows are applied with a plain upsert, in a transaction that sets `nt1.remote`. Under it the triggers apply last-write-wins instead of stamping, and a received row that replaces a queued one takes it off the outbox, since the local version has lost.
+
+**Which streams are open.** A page declares the tables it shows in its route meta, `definePageMeta({ sync: ['account', 'record'] })`, and wallet tables are opened for the route's `walletId` parameter. On every navigation the engine diffs what the new route needs against what is open: streams both routes need stay open, the others close, and missing ones open. `wallet_access_held` is open whenever a user is logged in. Beyond those, the engine opens whatever streams the outbox needs, whichever page made the write, and closes them once nothing is left to upload. A dropped stream reconnects with exponential backoff up to 30 seconds; one whose handshake was refused waits until the held grants change.
+
+**Downloads** are stored as they arrive, in any order, since the client schema has no constraint for them to break. Each stream keeps its own cursor in `sync_cursor`, the latest `synced_at` it received, so it resumes where it stopped however long it stayed closed. A row that cannot be read is skipped and reported. A message that fails to store closes the stream without moving its cursor, so it arrives again on reconnection.
+
+The application treats a row whose parent is not stored as it treats a parent category or a transfer link whose target is missing: as absent. Nothing cascades, so deleting a category or a transfer means setting `deleted` on its children or on both halves as well.
+
+**Uploads** follow dependency levels, since the server's foreign keys refuse a child before its parent:
+
+1. `wallet`, `known_user`
 2. `wallet_access_held`
 3. `wallet_access_issued`, `account`, `category`, `label`
 4. `debt`, `planned`
@@ -135,24 +153,21 @@ Both schemas enforce the same foreign keys, and each table travels over its own 
 6. `record`
 7. `record_label`
 
-`known_user` sits outside the levels. It only ever syncs down, never up, and nothing references it, so its stream can open at any point.
+A wallet's rows at one level are sent only once none of that wallet's rows at a lower level are waiting. They go in batches of up to 200, each awaited until acknowledged and then taken off the outbox, unless the row changed again meanwhile. A wallet's own streams open only once the server holds the grant claiming it, since their handshake is refused until then. Rows of one table go in any order: `category.category_id` and `record.transfer_id` are not foreign keys on the server either.
 
-What the client has to do:
+A batch the server refuses ends the stream. Its rows are then sent one at a time, and a row refused on its own is dropped from the outbox and reported, so one bad row cannot hold back everything queued behind it.
 
-- **Finish a level before starting the next.** For each level in turn, open the streams of its tables — per wallet for the wallet tables, with the user's own id for `wallet` and both `wallet_access` registrations — wait for every stream's `initial` message, send every queued local write in batches carrying an identifier and wait for every `ack`. Only then open the next level. Streams opened earlier stay open, so live changes keep flowing in both directions throughout.
-- **Fetch the wallet of every new grant**, and open that wallet's streams with no last-seen timestamp, since its rows predate the client's (see Rows a stream cannot push above).
-- **Don't order rows within a table.** `category.category_id` and `record.transfer_id` point into their own table and are not foreign keys, so a category can travel in the same batch as its parent, and both halves of a transfer together, in any order.
-- **Apply incoming messages with an upsert.** The local `replace_if_newer` trigger resolves last-write-wins.
-- **Keep, rather than drop, a live row the local database refuses for a missing parent**, and retry it once the parent's stream delivers. Two changes made in quick succession on one device — an account, then a record in it — travel on separate streams and can in principle reach another device in either order. <- TODO: rethink this, it doesn't make much sense to me
-- **Treat a parent category or transfer link whose target is not stored locally as absent.** Nothing cascades along either, so deleting a category or a transfer means setting `deleted` on its children or on both halves as well.
+**Newly granted wallets.** Whenever the held grants change or their stream reconnects, the engine fetches from `GET /api/wallets` every wallet it holds a grant for but does not store (see Rows a stream cannot push above). That wallet's own streams then open with no cursor, and their initial sync delivers everything.
+
+The tests in `frontend/app/sync/engine.test.ts` run the real engine against an in-memory PGlite with the app's migrations and a fake server.
 
 ### Change notification
 
-Every synchronised table carries three triggers on the server, generated by a PL/pgSQL loop over a table name array in `backend/db/migrations/0001_triggers.sql`. A table added to the engine later gets the same loop in a new migration, rather than an edit to one already applied. One trigger enforces last-write-wins at the database level, discarding an update whose `op_time` is older than the stored row's. The others publish the affected identifiers to a per-table `NOTIFY` channel on change, once per statement. The engine subscribes lazily: a channel is listened to on first use rather than from a hardcoded list.
+Every synchronised table carries four triggers on the server, generated by PL/pgSQL loops over a table name array in `backend/db/migrations/0001_triggers.sql` and `0004_synced_at.sql`. A table added to the engine later gets the same loops in a new migration, rather than an edit to one already applied. `replace_if_newer` enforces last-write-wins at the database level, discarding an update whose `op_time` is older than the stored row's and stamping `synced_at` on one it accepts; `stamp_synced_at` stamps it on insert. The other two publish the affected identifiers to a per-table `NOTIFY` channel on change, once per statement. The engine subscribes lazily: a channel is listened to on first use rather than from a hardcoded list.
 
 A `NOTIFY` payload must stay under 8000 bytes, which a statement touching about 200 rows would exceed. The store therefore writes an incoming batch in statements of at most 100 rows, inside one transaction, so the batch is still stored or refused as a whole. Each statement publishes its own notification, and each notification becomes its own live push, so a large batch reaches other clients as several messages. The client's side of the protocol is unaffected: it may send a batch of any size.
 
-The client schema carries only the last-write-wins trigger, on every table, generated the same way in `frontend/app/db/migrations/0001_triggers.sql`. The client applies incoming rows with a plain upsert and lets the trigger discard whichever version is older. Nothing on the device listens for changes, so there is no notification trigger.
+The client schema has its own triggers on every table, generated the same way in `frontend/app/db/migrations/0001_triggers.sql` and `0003_sync_outbox.sql`, and described under [Client](#client) above. It has no notification trigger: the engine watches `sync_outbox` with a PGlite live query, the mechanism the interface already uses to follow the database.
 
 ### Testability
 
@@ -195,7 +210,7 @@ Registration and login both return `{ token, userId }`. The client sends the tok
 
 ## Where the frontend stands
 
-Not built. The repository holds an initial Nuxt scaffold and the local store's schema: `frontend/app/db/` has the plaintext schema and its migrations, bundled into `export.json` and applied to PGlite at startup, but nothing reads or writes it yet. The client-side half of the sync engine, the encryption layer, and the port of `wallet-spa`'s interface are all outstanding — see `roadmap.md`.
+`frontend/app/db/` holds the plaintext schema and its migrations, bundled into `export.json` and applied to PGlite at startup, and `frontend/app/sync/` the client half of the sync engine. The home page lists, creates, renames and deletes wallets through it. There is no login yet: the engine runs once `frontend/app/lib/session.ts` holds a session token and user id, which the Phase 3 login flow will set. The encryption layer and the port of `wallet-spa`'s interface are outstanding — see `roadmap.md`.
 
 `wallet-spa`'s PouchDB layer does not carry over; PGlite is a different storage engine entirely and the data access has to be rebuilt. Its Vue components, forms, stores and translations should transfer with moderate rework, being a Vue SPA to Nuxt move rather than a rewrite.
 

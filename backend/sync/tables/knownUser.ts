@@ -11,6 +11,7 @@ export const knownUserSync = defineSyncTable({
     id: knownUser.id,
     opTime: knownUser.opTime,
     deleted: knownUser.deleted,
+    syncedAt: knownUser.syncedAt,
     domain: knownUser.ownerId,
   },
   async canAccess(userId, domainId) {

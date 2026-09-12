@@ -27,6 +27,11 @@ const rawBytea = p.customType<{ data: Buffer }>({
 const syncColumns = {
   opTime: p.timestamp('op_time', { withTimezone: true }).notNull(),
   deleted: p.boolean().notNull().default(false),
+  // when the server last stored the row, in its own clock, set by the `stamp_synced_at` and `replace_if_newer` triggers whatever a client sends
+  syncedAt: p
+    .timestamp('synced_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
 }
 
 /**

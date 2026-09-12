@@ -64,7 +64,8 @@ jobs:
         with:
           package-json-file: frontend/package.json
 
-      # TODO: run frontend tests
+      - name: Run frontend tests
+        run: cd frontend && pnpm test --run
 
       # Generate frontend and copy output in place of the dev symlink to include it in the docker image
       - name: Generate frontend

@@ -27,7 +27,7 @@ export function createDrizzleSyncStore(config: SyncTableConfig): SyncStore {
     async selectInitial(domainId, filter: InitialSyncFilter) {
       const rows = filter.since
         ? await baseQuery().where(
-            and(inDomain(domainId), gte(columns.opTime, filter.since)),
+            and(inDomain(domainId), gte(columns.syncedAt, filter.since)),
           )
         : await baseQuery().where(and(inDomain(domainId), not(columns.deleted)))
       return rows as Row[]

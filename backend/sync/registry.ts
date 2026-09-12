@@ -41,6 +41,7 @@ export function defineSyncTable<T extends PgTable>(
       id: keyOf(input.columns.id),
       opTime: keyOf(input.columns.opTime),
       deleted: keyOf(input.columns.deleted),
+      syncedAt: keyOf(input.columns.syncedAt),
       domain: keyOf(input.columns.domain),
     },
     dateKeys: Object.entries(getTableColumns(input.table))

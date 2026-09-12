@@ -9,6 +9,7 @@ export const accountSync = defineSyncTable({
     id: account.id,
     opTime: account.opTime,
     deleted: account.deleted,
+    syncedAt: account.syncedAt,
     domain: account.walletId,
   },
   canAccess: canAccessWallet,
