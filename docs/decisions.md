@@ -44,6 +44,28 @@ The username is a unique handle, not a security parameter. Anonymity comes from 
 
 **Rejected: user-chosen usernames.** A handle someone picks for themselves is the identifying link the design is trying not to hold. Offering it with a warning would mean most users defeat the property by accident.
 
+### Sessions are opaque tokens, stored hashed
+
+**Decision.** Logging in issues 32 random bytes as a bearer token. The server stores only its SHA-256 hash, in a `session` row, looks it up on every authenticated request, and deletes the row on logout. A session expires after 30 days without use; each use pushes that back, at most once a day so an active client does not write on every request. Expired rows are cleared when their user next logs in.
+
+A fast hash is enough because the token is high-entropy, so there is nothing to grind. Hashing it at all keeps to the rule that a database dump yields nothing replayable.
+
+**Rejected: signed tokens (JWT).** They save the lookup, but cannot be revoked before they expire without reintroducing a server-side list, so logout would mean nothing. One indexed lookup per request, and per WebSocket connection for sync, is not a cost worth avoiding.
+
+**Rejected: an HttpOnly cookie.** It keeps the token from page scripts, but a script that can run in the page can already call the API from there, and the client keeps `MK` within its reach anyway. Encore's generated client carries headers on WebSocket connections too, so one header covers both transports and there is no CSRF to defend against.
+
+### The authentication key is hashed with one fixed Argon2id configuration
+
+**Decision.** `sHASH` is Argon2id through the native `@node-rs/argon2` package, at RFC 9106's second recommended option — 64 MiB, 3 passes, 4 lanes — with no method identifier beside it. The parameters are set explicitly, since the package's defaults are lower. `AK` is hashed as its canonical base64 text rather than its raw bytes, because the package's `verify` only accepts a password that is valid UTF-8; the encoding is one-to-one, so nothing is lost.
+
+This is the one stored value outside crypto-agility, and a mild exception: the PHC string it is stored as already names the algorithm and its parameters, so raising the cost later only means hashing new values differently. Only moving off Argon2id would need more.
+
+Its memory-hardness adds little. `AK` is 64 bytes of scrypt output, not a password, and an attacker grinding a weak password from a database dump can test each guess against the stored public keys instead, at the cost of one scrypt derivation and one key generation, never touching `sHASH`. The scrypt parameters are what protect a weak password. Argon2id is kept because the whitepaper specifies it and the cost of one hash per login is acceptable.
+
+**Rejected: a WebAssembly or pure-JavaScript Argon2.** A native binding hashes off the event loop rather than blocking it, and several times faster.
+
+**Rejected: the `argon2` package.** Also native, but slower than the Rust implementation, and it needs an install script to build or fetch its binding, where `@node-rs/argon2` ships one prebuilt package per platform.
+
 ### One symmetric key per wallet, not per record
 
 **Decision.** A single `DOM_KEY` encrypts every record in a wallet.

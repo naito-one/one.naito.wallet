@@ -15,6 +15,13 @@
       "when": 1789132701385,
       "tag": "0001_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1789216177032,
+      "tag": "0002_colorful_captain_cross",
+      "breakpoints": true
     }
   ]
 }

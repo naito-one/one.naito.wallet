@@ -18,6 +18,9 @@
       }
     }
   ],
+  "secrets": {
+    "DecoySaltKey": { "$env": "DECOY_SALT_KEY" }
+  },
   "graceful_shutdown": {
     "total": 30
   }

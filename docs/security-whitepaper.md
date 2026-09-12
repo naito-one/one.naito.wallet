@@ -128,7 +128,7 @@ The self-signature is what makes `PK_E` trustworthy to anyone who has verified `
 
 The client sends the username; the server returns the corresponding salt. For an unknown username it returns a deterministic pseudo-random salt derived from the username and a server-side secret, so that repeated queries are consistent and the response shape does not distinguish existing users from absent ones.
 
-The client derives `MK` and `AK` as above and sends `AK`. The server compares `sHASH(AK)` against the stored value and, on success, issues a session token. `MK` never leaves the device.
+The client derives `MK` and `AK` as above and sends `AK`. The server compares `sHASH(AK)` against the stored value and, on success, issues a session token. `MK` never leaves the device. The server stores only a hash of the token, so like `sHASH(AK)` it cannot be replayed from a database dump.
 
 ### 5.4 Password rotation
 

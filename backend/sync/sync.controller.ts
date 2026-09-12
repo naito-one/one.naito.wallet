@@ -1,7 +1,6 @@
 import { api, APIError, ErrCode } from 'encore.dev/api'
 import { getAuthData } from '~encore/auth'
 import log from 'encore.dev/log'
-import { UserDto } from '../users/user.interface'
 import { getSyncTable } from './registry'
 import {
   runSyncStream,
@@ -24,14 +23,15 @@ export const syncStream = api.streamInOut<
 >(
   { expose: true, auth: true, path: '/api/sync' },
   async (handshake, stream) => {
-    const user: UserDto = getAuthData().user
+    // auth: true guarantees auth data
+    const userId = getAuthData()!.userID
     const config = getSyncTable(handshake.table)
     const deps = {
       store: createDrizzleSyncStore(config),
       events: createPgSyncEvents(config.channel),
     }
     try {
-      await runSyncStream(config, user.id, handshake, stream, deps)
+      await runSyncStream(config, userId, handshake, stream, deps)
     } catch (err) {
       // the client has already been told and the stream closed, this is for Encore's logs and traces
       const { code, message } = toSyncError(err)

@@ -11,8 +11,11 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 ### Security
 
 - Production traffic is now redirected from HTTP to HTTPS at the load balancer, and responses carry HSTS and baseline hardening headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`).
+- Authenticated endpoints, the sync stream included, take a session token as `Authorization: Bearer <token>` instead of accepting a bare username.
 
 ### Added
+
+- Accounts: `POST /api/users` registers one and logs it in, `GET /api/users/:username/salt` returns the salt to derive the authentication key with, and `POST /api/sessions` and `DELETE /api/sessions/current` log in and out.
 
 - `GET /api/wallets` returns the wallets a newly received access grant names, which the sync stream cannot push.
 - Sharing a wallet: the grants a user issued sync on `wallet_access_issued`, where they can share a wallet they hold, unshare it, or rewrite a grant's key material. The grants a user holds sync on `wallet_access_held`, where they can claim a new wallet or drop their own access.

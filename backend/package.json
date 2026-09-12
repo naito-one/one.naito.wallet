@@ -7,6 +7,7 @@
   "type": "module",
   "scripts": {
     "encore:client:gen": "encore gen client --output=../frontend/app/lib/client.ts --env=local",
+    "decoy-salt-key:gen": "node -e \"console.log(require('node:crypto').randomBytes(32).toString('base64'))\"",
     "format": "prettier --write .",
     "test": "vitest run"
   },
@@ -17,6 +18,7 @@
     "vitest": "^5.0.0"
   },
   "dependencies": {
+    "@node-rs/argon2": "^2.2.1",
     "@types/pg": "^8.20.0",
     "drizzle-kit": "^0.31.10",
     "drizzle-orm": "^0.45.2",

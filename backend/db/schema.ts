@@ -16,6 +16,13 @@ const bytea = p.customType<{ data: string; driverData: Buffer }>({
   },
 })
 
+// raw binary the server produces and consumes itself, never sent through the API
+const rawBytea = p.customType<{ data: Buffer }>({
+  dataType() {
+    return 'bytea'
+  },
+})
+
 // required by the sync engine's last-write-wins conflict resolution
 const syncColumns = {
   opTime: p.timestamp('op_time', { withTimezone: true }).notNull(),
@@ -44,8 +51,8 @@ export const users = p.pgTable('users', {
   // PRG(32); mixed with the password into KDF(password, salt, 128) on the client to derive MK/AK and, from those, the two keypairs below (Section 5.1)
   salt: bytea('salt').notNull(),
 
-  // sHASH(AK) — the server's own Argon2id hash of the authentication key it receives at login. Never AK itself, so a database dump yields nothing replayable (Section 5.2)
-  authKeyHash: bytea('auth_key_hash').notNull(),
+  // sHASH(AK) — the server's own Argon2id hash of the authentication key it receives at login, as a PHC string carrying its salt and parameters. Never AK itself, so a database dump yields nothing replayable (Section 5.2)
+  authKeyHash: p.text('auth_key_hash').notNull(),
 
   // PK_E, PK_S: published so any peer can encrypt to, or verify signatures from, this user (Section 7.1)
   encryptionPublicKey: bytea('encryption_public_key').notNull(),
@@ -59,6 +66,29 @@ export const users = p.pgTable('users', {
   // names the KEM/signature suite the four fields above were produced under, for crypto-agility (Section 4)
   keyMethod: p.text('key_method').notNull(),
 })
+
+/**
+ * A logged-in client. The server keeps only a hash of its bearer token, so a database dump yields no usable session
+ */
+export const session = p.pgTable(
+  'session',
+  {
+    id: p.uuid().primaryKey().default(defaultUuid),
+    userId: p
+      .uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    // SHA-256 of the token
+    tokenHash: rawBytea('token_hash').notNull().unique(),
+    createdAt: p
+      .timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    // pushed back on use, so only an idle session expires
+    expiresAt: p.timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [p.index().on(table.userId)],
+)
 
 /**
  * A signed, encrypted grant of one user's access to one wallet (docs/security-whitepaper.md, Section 8.1). The security boundary is whether the grantee holds a key that decrypts `wrappedDomainKey`, not this row (Section 8.2)
@@ -255,6 +285,7 @@ export const recordLabel = p.pgTable(
 )
 
 export type User = typeof users.$inferSelect
+export type Session = typeof session.$inferSelect
 export type WalletAccess = typeof walletAccess.$inferSelect
 export type KnownUser = typeof knownUser.$inferSelect
 export type Wallet = typeof wallet.$inferSelect

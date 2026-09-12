@@ -4,5 +4,6 @@ encore.gen.cue
 node_modules
 encore.gen
 *.tsbuildinfo
+.secrets.local.cue
 /.encore
 /encore.gen

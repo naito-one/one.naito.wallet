@@ -1,8 +1,6 @@
 import { Service } from 'encore.dev/service'
 
 /**
- * User accounts and their published keys
- *
- * TODO: placeholder
+ * Register accounts and fetch salts
  */
 export default new Service('users')

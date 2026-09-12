@@ -172,6 +172,17 @@ This removes the problem rather than managing it. Because every row that exists 
 
 Two _conflicting_ real actions on one occurrence — approved on one device, dismissed on another — is an ordinary concurrent edit, and last-write-wins is the expected resolution rather than a problem to solve here.
 
+## Accounts and sessions
+
+`backend/users` registers accounts and answers the salt lookup, `backend/sessions` logs in and out, and `backend/auth` resolves the session behind every authenticated request. What the client derives and sends is Section 5 of `security-whitepaper.md`.
+
+- `POST /api/users` registers an account from its username, salt, `AK`, public keys and self-signature, and logs it in. The account is usable immediately.
+- `GET /api/users/:username/salt` returns the salt to derive `AK` with. An unknown username gets a decoy instead, HMAC-SHA256 of the username under the `DecoySaltKey` secret, so the answer never reveals whether an account exists.
+- `POST /api/sessions` logs in with the username and `AK`. An unknown username is verified against a dummy hash, so the timing does not reveal it either.
+- `DELETE /api/sessions/current` logs out the session making the call.
+
+Registration and login both return `{ token, userId }`. The client sends the token as `Authorization: Bearer <token>` on every authenticated call, the sync WebSocket included, where Encore's generated client carries it in the connection's subprotocol. The server stores only a hash of it in the `session` table, and a session expires after 30 days without use. See `decisions.md`.
+
 ## Infrastructure
 
 **Backend** — Encore (TypeScript), built as a Docker image. Migrations run on boot when `CLOUD_PROVIDER=jelastic` is set.

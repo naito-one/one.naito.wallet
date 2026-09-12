@@ -32,6 +32,7 @@ const BROWSER = typeof globalThis === "object" && ("window" in globalThis);
  * Client is an API client for the h8vcc Encore application.
  */
 export default class Client {
+    public readonly sessions: sessions.ServiceClient
     public readonly spa: spa.ServiceClient
     public readonly sync: sync.ServiceClient
     public readonly users: users.ServiceClient
@@ -50,6 +51,7 @@ export default class Client {
         this.target = target
         this.options = options ?? {}
         const base = new BaseClient(this.target, this.options)
+        this.sessions = new sessions.ServiceClient(base)
         this.spa = new spa.ServiceClient(base)
         this.sync = new sync.ServiceClient(base)
         this.users = new users.ServiceClient(base)
@@ -99,6 +101,49 @@ export interface ClientOptions {
 export namespace auth {
     export interface AuthParams {
         authorization: string
+    }
+}
+
+/**
+ * Logging in and out, through session tokens a client presents as `Authorization: Bearer <token>`
+ * 
+ * A token is stored only as its hash, and expires once it goes unused for long enough
+ */
+export namespace sessions {
+    export interface IssuedSession {
+        token: string
+        userId: string
+    }
+
+    export interface LoginParams {
+        username: string
+        authKey: string
+    }
+
+    export class ServiceClient {
+        private baseClient: BaseClient
+
+        constructor(baseClient: BaseClient) {
+            this.baseClient = baseClient
+            this.login = this.login.bind(this)
+            this.logout = this.logout.bind(this)
+        }
+
+        /**
+         * Log in with the authentication key derived from the password and the salt `GET /api/users/:username/salt` returned
+         */
+        public async login(params: LoginParams): Promise<IssuedSession> {
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI("POST", `/api/sessions`, JSON.stringify(params))
+            return await resp.json() as IssuedSession
+        }
+
+        /**
+         * End the session the request was made with
+         */
+        public async logout(): Promise<void> {
+            await this.baseClient.callTypedAPI("DELETE", `/api/sessions/current`)
+        }
     }
 }
 
@@ -204,56 +249,24 @@ export namespace sync {
 }
 
 /**
- * User accounts and their published keys
- * 
- * TODO: placeholder, doesn't follow the service pattern in CLAUDE.md yet
+ * User accounts: registering one, and looking up the salt that starts logging in
  */
 export namespace users {
-    export interface CreateUserDto {
-        username: string
-        /**
-         * base64-encoded; see docs/security-whitepaper.md Section 5.2 for what each field carries
-         */
+    export interface SaltResponse {
         salt: string
+    }
 
-        /**
-         * FIXME: stored as given instead of sHASH(AK) — Argon2id hashing isn't wired up yet, this placeholder service just persists whatever it's sent
-         */
+    /**
+     * binary values are base64. docs/security-whitepaper.md, Section 5.2 describes each one
+     */
+    export interface SignupParams {
+        username: string
+        salt: string
         authKey: string
-
         encryptionPublicKey: string
         signingPublicKey: string
         encryptionPublicKeySignature: string
         keyMethod: string
-    }
-
-    export interface Paginated {
-        count: number
-        pageSize: number
-        totalPages: number
-        current: number
-    }
-
-    export interface Response {
-        success: boolean
-        message?: string
-        result?: string | number
-    }
-
-    export interface UpdateUserDto {
-        username?: string
-    }
-
-    export interface UserDto {
-        id: string
-        username: string
-    }
-
-    export interface UserResponse {
-        success: boolean
-        message?: string
-        result?: UserDto | UserDto[]
-        pagination?: Paginated
     }
 
     export class ServiceClient {
@@ -261,77 +274,28 @@ export namespace users {
 
         constructor(baseClient: BaseClient) {
             this.baseClient = baseClient
-            this.count = this.count.bind(this)
-            this.create = this.create.bind(this)
-            this.destroy = this.destroy.bind(this)
-            this.read = this.read.bind(this)
-            this.readOne = this.readOne.bind(this)
-            this.update = this.update.bind(this)
+            this.salt = this.salt.bind(this)
+            this.signup = this.signup.bind(this)
         }
 
         /**
-         * Counts and returns the number of existing users
+         * The salt to derive the authentication key with before logging in (docs/security-whitepaper.md, Section 5.3)
+         * 
+         * Answers for any username, so it cannot be used to tell which ones exist
          */
-        public async count(): Promise<Response> {
+        public async salt(username: string): Promise<SaltResponse> {
             // Now make the actual call to the API
-            const resp = await this.baseClient.callTypedAPI("GET", `/api/count/users`)
-            return await resp.json() as Response
+            const resp = await this.baseClient.callTypedAPI("GET", `/api/users/${encodeURIComponent(username)}/salt`)
+            return await resp.json() as SaltResponse
         }
 
         /**
-         * Create a new user
+         * Register a new account and log it in
          */
-        public async create(params: CreateUserDto): Promise<UserResponse> {
+        public async signup(params: SignupParams): Promise<sessions.IssuedSession> {
             // Now make the actual call to the API
             const resp = await this.baseClient.callTypedAPI("POST", `/api/users`, JSON.stringify(params))
-            return await resp.json() as UserResponse
-        }
-
-        /**
-         * Delete user by id
-         */
-        public async destroy(id: string): Promise<Response> {
-            // Now make the actual call to the API
-            const resp = await this.baseClient.callTypedAPI("DELETE", `/api/users/${encodeURIComponent(id)}`)
-            return await resp.json() as Response
-        }
-
-        /**
-         * Get all users, paginated when both `page` and `limit` are given
-         */
-        public async read(params: {
-    page?: number
-    limit?: number
-}): Promise<UserResponse> {
-            // Convert our params into the objects we need for the request
-            const query = makeRecord<string, string | string[]>({
-                limit: params.limit === undefined ? undefined : String(params.limit),
-                page:  params.page === undefined ? undefined : String(params.page),
-            })
-
-            // Now make the actual call to the API
-            const resp = await this.baseClient.callTypedAPI("GET", `/api/users`, undefined, {query})
-            return await resp.json() as UserResponse
-        }
-
-        /**
-         * Get user data by id
-         */
-        public async readOne(id: string): Promise<UserResponse> {
-            // Now make the actual call to the API
-            const resp = await this.baseClient.callTypedAPI("GET", `/api/users/${encodeURIComponent(id)}`)
-            return await resp.json() as UserResponse
-        }
-
-        /**
-         * Update user data
-         */
-        public async update(id: string, params: {
-    data: UpdateUserDto
-}): Promise<UserResponse> {
-            // Now make the actual call to the API
-            const resp = await this.baseClient.callTypedAPI("PATCH", `/api/users/${encodeURIComponent(id)}`, JSON.stringify(params))
-            return await resp.json() as UserResponse
+            return await resp.json() as sessions.IssuedSession
         }
     }
 }

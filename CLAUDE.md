@@ -37,10 +37,15 @@ Run from `backend/`.
 | `encore test` | Vitest with Encore provisioning isolated test infra. Only needed once tests touch real infra |
 | `npm run encore:client:gen` | Regenerate the typed API client into `../frontend/app/lib/client.ts`. Re-run after changing any endpoint signature |
 | `npm run format` | Prettier over the whole workspace |
+| `npm run decoy-salt-key:gen` | Print a fresh value for the `DecoySaltKey` secret |
+
+### Secrets
+
+`DecoySaltKey` keys the decoy salts returned for unknown usernames. Generate a value with `npm run decoy-salt-key:gen`. Locally, put `DecoySaltKey: "<value>"` in `backend/.secrets.local.cue`, which is gitignored; without it, a salt lookup for an unknown username fails. Deployed environments take it from `DECOY_SALT_KEY`, see `docs/deployment.md`.
 
 ### Services
 
-One directory per resource, named in the plural like its path: `wallets/` serves `/api/wallets`. `wallets/` is the reference; `users/` is a placeholder that does not follow it.
+One directory per resource, named in the plural like its path: `wallets/` serves `/api/wallets`. `wallets/` is the reference.
 
 - `encore.service.ts` declares the service and nothing else, under a block comment describing it. Encore publishes that comment as the service's documentation, so every service has one.
 - `<name>.controller.ts` holds the endpoints: request and response types, `getAuthData()`, and turning a missing result into an `APIError`. No queries.
