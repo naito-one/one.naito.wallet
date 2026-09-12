@@ -233,7 +233,7 @@ function makeRow(overrides: Partial<Row> = {}): Row {
     walletId: DOMAIN,
     // opaque to the engine, so a readable marker stands in for ciphertext
     payload: 'Groceries',
-    method: 'test',
+    cipherSuite: 'test',
     opTime: new Date('2026-01-01T00:00:00.000Z'),
     deleted: false,
     syncedAt: new Date('2026-01-01T00:00:00.000Z'),

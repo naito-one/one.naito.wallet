@@ -37,12 +37,12 @@ const syncColumns = {
 /**
  * Every column of the client schema (frontend/app/db/schema.ts) that isn't an identifier, a foreign key or sync metadata, sealed as one payload
  *
- * Wallet data is sealed under the wallet's domain key, as SymEnc(DOM_KEY_W, serialise(sealed columns), ad = id || foreign keys || method || op_time || deleted) (docs/security-whitepaper.md, Section 6.3)
+ * Wallet data is sealed under the wallet's domain key, as SymEnc(DOM_KEY_W, serialise(sealed columns), ad = id || foreign keys || cipherSuite || op_time || deleted) (docs/security-whitepaper.md, Section 6.3)
  */
 const sealedColumns = {
   payload: bytea('payload').notNull(),
-  // names the suite `payload` was sealed under, for crypto-agility (Section 4)
-  method: p.text().notNull(),
+  // names the AEAD suite `payload` was sealed under, so a suite can be retired without breaking rows sealed under it (Section 4)
+  cipherSuite: p.text('cipher_suite').notNull(),
 }
 
 /**
@@ -68,8 +68,8 @@ export const users = p.pgTable('users', {
     'encryption_public_key_signature',
   ).notNull(),
 
-  // names the KEM/signature suite the four fields above were produced under, for crypto-agility (Section 4)
-  keyMethod: p.text('key_method').notNull(),
+  // names the KEM and signer this account's four public keys above were generated under, joined into one name (Section 4) — see frontend/app/lib/crypto/account.ts
+  cipherSuite: p.text('cipher_suite').notNull(),
 })
 
 /**
@@ -133,8 +133,8 @@ export const walletAccess = p.pgTable(
 
     grantedAt: p.timestamp('granted_at', { withTimezone: true }).notNull(),
 
-    // names the KEM/wrap suite `encapsulatedKey` and `wrappedDomainKey` were produced under, for crypto-agility (Section 4)
-    method: p.text().notNull(),
+    // names the KEM suite `encapsulatedKey` and `wrappedDomainKey` were produced under, so an old grant stays readable even once a newer suite is preferred (Section 4)
+    cipherSuite: p.text('cipher_suite').notNull(),
 
     // Sign(walletId || userId || PK_S_user || accessLevel || grantedAt, SK_S_grantedBy)
     signature: bytea('signature').notNull(),

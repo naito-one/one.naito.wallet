@@ -12,6 +12,8 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 - Production traffic is now redirected from HTTP to HTTPS at the load balancer, and responses carry HSTS and baseline hardening headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`).
 - Authenticated endpoints, the sync stream included, take a session token as `Authorization: Bearer <token>` instead of accepting a bare username.
+- Wallet data is now end-to-end encrypted before it reaches the server: every synced row's non-identifying columns are sealed into `payload` under the wallet's domain key, with the row's plaintext columns bound in as associated data, replacing the placeholder `unsealed` payload format. Key encapsulation and signing default to hybrid ML-KEM-1024/P-521 and ML-DSA-87/P-521, alongside bare and classical-only alternatives (`docs/security-whitepaper.md`).
+- The column naming the cipher suite a value was produced under is now `cipherSuite` everywhere it appears, instead of `method` on sealed rows and `wallet_access` grants and `keyMethod` on `users` accounts.
 
 ### Added
 

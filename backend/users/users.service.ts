@@ -26,7 +26,7 @@ export interface NewUser {
   encryptionPublicKey: string
   signingPublicKey: string
   encryptionPublicKeySignature: string
-  keyMethod: string
+  cipherSuite: string
 }
 
 /**
@@ -55,7 +55,7 @@ export async function createUser(user: NewUser): Promise<string | undefined> {
       encryptionPublicKey: user.encryptionPublicKey,
       signingPublicKey: user.signingPublicKey,
       encryptionPublicKeySignature: user.encryptionPublicKeySignature,
-      keyMethod: user.keyMethod,
+      cipherSuite: user.cipherSuite,
     })
     .onConflictDoNothing({ target: users.username })
     .returning({ id: users.id })

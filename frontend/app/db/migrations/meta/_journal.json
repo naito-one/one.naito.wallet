@@ -29,6 +29,13 @@
       "when": 1789220237079,
       "tag": "0003_sync_outbox",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1789232806195,
+      "tag": "0004_cipher_suite_rename",
+      "breakpoints": true
     }
   ]
 }

@@ -38,7 +38,7 @@ export const walletAccess = p.pgTable('wallet_access', {
   // "read" or "write"
   accessLevel: p.text('access_level').notNull(),
   grantedAt: p.timestamp('granted_at', { withTimezone: true }).notNull(),
-  method: p.text().notNull(),
+  cipherSuite: p.text('cipher_suite').notNull(),
   signature: bytea('signature').notNull(),
   ...syncColumns,
 })

@@ -141,7 +141,7 @@ export class Connection {
         syncedAt = at
       }
       try {
-        rows.push(await decode(this.table, row))
+        rows.push(await decode(this.table, row, this.domainId))
       } catch (err) {
         // TODO: Phase 3, a row that doesn't decrypt yet because its key hasn't arrived should be fetched again once it has, rather than skipped for good
         console.error(
@@ -167,7 +167,7 @@ export class Connection {
     await this.ready
     const [stream, wire] = await Promise.all([
       this.opened,
-      Promise.all(rows.map((row) => encode(this.table, row))),
+      Promise.all(rows.map((row) => encode(this.table, row, this.domainId))),
     ])
     if (this.status === 'closed') {
       throw new StreamClosedError(this.error)

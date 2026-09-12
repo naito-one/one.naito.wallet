@@ -146,7 +146,7 @@ This is a consequence of the full-re-encryption decision above. Had revocation b
 
 ### Plaintext metadata is bound into the AEAD as associated data
 
-**Decision.** Every plaintext column — `id`, the foreign keys, `method`, `op_time` and `deleted` — is passed as associated data when sealing the payload.
+**Decision.** Every plaintext column — `id`, the foreign keys, `cipherSuite`, `op_time` and `deleted` — is passed as associated data when sealing the payload.
 
 Costs nothing, and it is what makes leaving foreign keys readable defensible. The server can observe the relational graph but cannot alter it silently: re-parenting a record onto another account, moving a row to another wallet, relabelling a payload with a different suite, backdating `op_time` to manipulate last-write-wins, or flipping the deletion flag all produce a row that fails to decrypt. Detection, not prevention — but the alternative is that these manipulations are invisible.
 
@@ -158,11 +158,23 @@ UUIDv7 embeds a creation timestamp, which would leak activity timing in plaintex
 
 ### Hybrid post-quantum primitives from v1, not deferred
 
-**Decision.** ML-KEM-1024/P-384 for key encapsulation and hybrid ML-DSA-87 for signatures ship as the v1 default rather than as a later upgrade.
+**Decision.** ML-KEM-1024/P-521 for key encapsulation and hybrid ML-DSA-87/P-521 for signatures ship as the v1 default rather than as a later upgrade.
 
-Financial history has a long confidentiality lifetime, so "harvest now, decrypt later" is a live threat rather than a theoretical one. Retrofitting would mean re-encrypting every wallet and re-verifying every identity after the fact. The proof of concept measured the chosen suite at roughly 800 ms for a full round-trip, which is acceptable for operations that happen at login and at sharing time rather than per record.
+Financial history has a long confidentiality lifetime, so "harvest now, decrypt later" is a live threat rather than a theoretical one. Retrofitting would mean re-encrypting every wallet and re-verifying every identity after the fact. The proof of concept measured a P-384 variant of the chosen suite at roughly 800 ms for a full round-trip, which is acceptable for operations that happen at login and at sharing time rather than per record.
 
 Hybrid rather than pure post-quantum because the post-quantum constructions are young; a break in either component alone leaves the other standing.
+
+### The classical partner in both hybrids is P-521, not P-384
+
+**Decision.** Both `KGenE` and `KGenS` pair their post-quantum component with NIST P-521. `KGenE` is built directly from `@noble/post-quantum`'s `QSF` combiner instead of its own `QSF_ml_kem1024_p384` preset, and `KGenS` — for which the library ships no ready-made construction — is built from its generic `combineSigners`, pairing ML-DSA-87 with an `ecSigner(p521, true)` wrapper the same way `QSF` wraps `ecdhKem(p521, true)` for the KEM. See `frontend/app/lib/crypto/publicKey.ts`.
+
+ML-KEM-1024 and ML-DSA-87 are both NIST Category 5, roughly AES-256-equivalent. P-384 is Category 3, roughly AES-192-equivalent — noticeably weaker than either post-quantum component it would be paired with, so a hybrid built from ML-KEM-1024/P-384 is only as classically strong as its weaker half. P-521 is the closest NIST curve at the matching Category 5 security level, so it is used for both hybrids instead, keeping the classical and post-quantum halves of each at comparable strength.
+
+**Rejected: P-384** — the library's own preset for `KGenE`, and the natural "symmetry with the KEM" choice for `KGenS` — for the security-level mismatch above. Symmetry with a mismatched KEM is not a reason to repeat the mismatch in the signature.
+
+**Rejected: Ed448**, this entry's other candidate for `KGenS`. It is roughly 224-bit, still short of both P-521 and ML-DSA-87's own Category 5, and mixing curve families between `KGenE` (NIST Weierstrass) and `KGenS` (Edwards) buys nothing once P-521 is available for both at matched strength.
+
+**Combiner.** `combineSigners` performs no domain-separated combination of its own — each component signature is independently produced and verified, concatenated rather than hashed together — unlike `QSF`, which hashes both KEM shares under a labelled combiner. `KGenS` is therefore a coarser guarantee than `KGenE`: forging it still requires breaking both components, but there is no single combiner output tying the two together the way `QSF`'s does for the KEM.
 
 ### A table reaches its domain by a join, not by a denormalised column
 
@@ -300,9 +312,29 @@ The client chunks its own uploads too, into batches of 200 rows, so each acknowl
 
 ### Crypto-agility is carried in the data, not just the code
 
-**Decision.** Every stored ciphertext and key record carries a method identifier naming the primitives used.
+**Decision.** Every stored ciphertext and key record carries a `cipherSuite` identifier naming the primitives used.
 
-Means a suite can be replaced without a flag day: new records use the new suite, old ones remain readable, and migration is incremental. The proof of concept already threaded a method parameter through every operation; this makes it durable rather than a testing convenience.
+Means a suite can be replaced without a flag day: new records use the new suite, old ones remain readable, and migration is incremental. The proof of concept already threaded a suite parameter through every operation; this makes it durable rather than a testing convenience.
+
+### The stored suite identifier is `cipherSuite`, everywhere
+
+**Decision.** Every column that names the suite a value was produced under is called `cipherSuite`: a sealed row's, a `wallet_access` grant's, and a `users` account's — previously `method` on the first two and `keyMethod` on the third.
+
+The two existing names disagreed with each other for no reason: `method` and `keyMethod` named the same kind of thing on different tables, and neither read as anything more specific than "how", which a column full of values like `xchacha20poly1305` or `ml-kem1024-p521-qsf` badly needs. `cipherSuite` says on the column what the value actually is — a named bundle of cryptographic algorithms, the sense TLS uses the term in — and reads the same wherever it appears.
+
+**Rejected: keeping `method` on the row-payload and grant columns, `keyMethod` only on `users`.** That was the status quo, and it's the inconsistency this fixes; nothing favoured it beyond already being there.
+
+### Crypto-agility means keeping every suite reachable, not just naming the current one
+
+**Decision.** `frontend/app/lib/crypto/` restores every alternative the encryption proof of concept offered for each primitive, except Argon2id. `KDF` restores scrypt and adds HKDF-SHA-512 in place of the PoC's SHA option, for an input that is already high-entropy and needs no memory-hardness. `KGenE`/`KGenS` restore bare ML-KEM-1024 paired with bare ML-DSA-87 (the PoC's "kyber") and bare P-521 (the PoC's "p521"), alongside the hybrid pairing of Section 4. `SymEnc`/`SymDec` restore AES-256-GCM-SIV alongside XChaCha20-Poly1305.
+
+Argon2id is left out of `KDF` for the same reason it stays out of client-side use generally: it needs a native binding to be fast, which exists only server-side (`sHASH`, `@node-rs/argon2`); a WebAssembly or pure-JS Argon2id in the browser is too slow to ask of a derivation that runs on every login and every KEM operation, not once at rest like `sHASH`.
+
+Each primitive is a registry: a name to an implementation, in `frontend/app/lib/crypto/publicKey.ts` and `primitives.ts`. A `CURRENT_*` constant names the one new writes use; nothing else changes when it does, and a suite already in a registry stays readable for as long as it's there. Deleting an entry is what actually retires a suite — a decision of its own, made when there's a reason to, not a side effect of adding a new default.
+
+Naming each hybrid precisely, rather than reusing the proof of concept's single generic "hybrid" for both the KEM and the signer, is what makes this safe: `ml-kem1024-p521-qsf` and `ml-dsa87-p521-concat` each name one specific construction, so a future, differently-built pairing of the same two algorithms gets its own name instead of silently replacing this one under a shared label. See "The classical partner in both hybrids is P-521, not P-384" above for how those two are built.
+
+**`Kem` and `Signer` are the interface this is built on**, in `publicKey.ts`. Both are the shape `@noble/post-quantum/hybrid.js` already builds every KEM and signer to: `keygen`, plus `encapsulate`/`decapsulate` or `sign`/`verify`. A bare post-quantum algorithm, a classical curve wrapped with the library's `ecdhKem`/`ecSigner`, and a hybrid combiner built from `combineKEMS`/`combineSigners` all satisfy it identically, so nothing that calls into a suite — `deriveAccountKeys` today, the wrap/unwrap and sign/verify paths sharing and rotation will need — has to know which kind it was given.
 
 ---
 
@@ -315,10 +347,6 @@ A category's `key` is sealed inside the payload like any other value, so the ser
 Open: deriving the default categories' identifiers deterministically, as `uuidv5(wallet.id, "category:" + key)`, the same way planned occurrences are. A duplicate would then collide on the primary key and resolve by last-write-wins rather than exist as a second row.
 
 The same would help `planned_label` and `record_label`, whose pairs the server does keep unique. Two offline devices attaching the same label to the same record create two rows, and the server refuses whichever arrives second, which its device then drops from its outbox. With `uuidv5(record.id, "label:" + label.id)` both would be the same row.
-
-### Which classical signature is paired with ML-DSA-87
-
-The proof of concept left the hybrid signature unimplemented and used bare ML-DSA-87, with a note pointing at the library's signature-combining helper. The encapsulation side is settled (ML-KEM-1024 with P-384). The signature side needs a decision on the classical partner — P-384 for symmetry with the KEM, or Ed448 — and on the combiner construction. Blocks nothing until signing is implemented, but the whitepaper currently says "hybrid ML-DSA-87" without naming the partner.
 
 ### Rotation cost on large wallets
 

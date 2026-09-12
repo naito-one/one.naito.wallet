@@ -1,6 +1,6 @@
 # Naito Wallet: End-to-End Encrypted Personal Finance
 
-**Version 0.1 (draft).** Changelog in Appendix A.
+**Version 0.3 (draft).** Changelog in Appendix A.
 
 ## Abstract
 
@@ -74,7 +74,7 @@ Synchronisation uses a single bidirectional WebSocket per table, opened after au
 
 ## 4. Notation
 
-Crypto-agility — the ability to substitute a different algorithm for each primitive — is a design goal. It serves portability across execution environments, allows trading performance against security for a given deployment, and allows a primitive to be replaced if it is broken without redesigning the system. Every stored ciphertext and key record therefore carries a method identifier naming the primitives used to produce it, so a database may contain records made under several suites simultaneously and a rotation to a new suite can be gradual.
+Crypto-agility — the ability to substitute a different algorithm for each primitive — is a design goal. It serves portability across execution environments, allows trading performance against security for a given deployment, and allows a primitive to be replaced if it is broken without redesigning the system. Every stored ciphertext and key record therefore carries a `cipherSuite` identifier naming the primitives used to produce it, so a database may contain records made under several suites simultaneously and a rotation to a new suite can be gradual. This applies on a sealed row (Section 6.3), on a `wallet_access` grant (Section 8.1), and on a `users` account (Section 5.2).
 
 The following are the v1 defaults.
 
@@ -82,8 +82,8 @@ The following are the v1 defaults.
 - `KDF(x, salt, L)` — key derivation, returning `L` bytes. **scrypt** ([RFC 7914](https://datatracker.ietf.org/doc/html/rfc7914)) with `N = 2^16`, `r = 8`, `p = 1`.
 - `sHASH(x)` — server-side password hashing. **Argon2id** ([RFC 9106](https://datatracker.ietf.org/doc/html/rfc9106)), applied by the server to the value it receives at login, with its own salt.
 - `SymEnc(K, m, ad)` / `SymDec(K, c, ad)` — authenticated symmetric encryption with associated data. **XChaCha20-Poly1305** ([RFC 8439](https://datatracker.ietf.org/doc/html/rfc8439), [draft-irtf-cfrg-xchacha](https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-xchacha-03)), with a fresh 192-bit nonce drawn from `PRG` for every operation and prepended to the ciphertext.
-- `KGenE(seed) → (PK_E, SK_E)` — key encapsulation keypair. **ML-KEM-1024 / P-384**, in the QSF hybrid construction of [draft-irtf-cfrg-concrete-hybrid-kems](https://cfrg.github.io/draft-irtf-cfrg-concrete-hybrid-kems/draft-irtf-cfrg-concrete-hybrid-kems.html#name-mlkem1024-p384).
-- `KGenS(seed) → (PK_S, SK_S)` — signing keypair. **Hybrid ML-DSA-87**, combining the post-quantum signature with a classical elliptic-curve signature so that forgery requires breaking both.
+- `KGenE(seed) → (PK_E, SK_E)` — key encapsulation keypair. **ML-KEM-1024 / P-521**, in the QSF hybrid construction of [draft-irtf-cfrg-concrete-hybrid-kems](https://cfrg.github.io/draft-irtf-cfrg-concrete-hybrid-kems/draft-irtf-cfrg-concrete-hybrid-kems.html).
+- `KGenS(seed) → (PK_S, SK_S)` — signing keypair. **Hybrid ML-DSA-87 / P-521**, combining the post-quantum signature with a classical elliptic-curve signature so that forgery requires breaking both.
 - `Encap(PK_E) → (secret, cipher)` — encapsulation of a fresh shared secret to the holder of `PK_E`, producing the secret and the ciphertext that transmits it.
 - `Decap(SK_E, cipher) → secret` — recovery of that shared secret.
 - `Sign(m, SK_S) → sig` and `Verify(sig, m, PK_S) → bool`.
@@ -118,9 +118,10 @@ The client generates `salt = PRG(32)`, derives the values above, and sends to th
 - `salt`;
 - `AK`;
 - `PK_E` and `PK_S`;
-- `Sign(PK_E, SK_S)`, the user's own signature over their encryption public key.
+- `Sign(PK_E, SK_S)`, the user's own signature over their encryption public key;
+- `cipherSuite`, naming the `KGenE`/`KGenS` pairing `PK_E` and `PK_S` were generated under (Section 4).
 
-The server stores the username, the salt, the two public keys and the signature as given, and stores `sHASH(AK)` rather than `AK` itself, so that a database dump does not yield a value that can be replayed to log in.
+The server stores the username, the salt, the two public keys, the signature and `cipherSuite` as given, and stores `sHASH(AK)` rather than `AK` itself, so that a database dump does not yield a value that can be replayed to log in.
 
 The self-signature is what makes `PK_E` trustworthy to anyone who has verified `PK_S`. It reduces the problem of trusting a user's keys to the problem of trusting a single signing key, which is what Section 7 verifies out of band.
 
@@ -180,17 +181,17 @@ The owner's own copy is produced by the same routine against their own public ke
 
 Identifiers and synchronisation metadata are stored in plaintext, because the server must be able to act on them:
 
-| Column | Why the server needs it |
-| --- | --- |
-| `id` | Row identity, for upsert and deduplication |
-| foreign keys | Referential integrity and cascading deletion, enforced server-side as in an ordinary schema |
-| `op_time` | Last-write-wins ordering |
-| `deleted` | Soft deletion, so a deletion propagates as an ordinary update |
-| `method` | Names the suite the payload was sealed under, which has to be known before it can be opened (Section 4) |
+| Column        | Why the server needs it                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------------------------- |
+| `id`          | Row identity, for upsert and deduplication                                                              |
+| foreign keys  | Referential integrity and cascading deletion, enforced server-side as in an ordinary schema             |
+| `op_time`     | Last-write-wins ordering                                                                                |
+| `deleted`     | Soft deletion, so a deletion propagates as an ordinary update                                           |
+| `cipherSuite` | Names the suite the payload was sealed under, which has to be known before it can be opened (Section 4) |
 
 Every identifier is a random UUIDv4 and means nothing outside the database. UUIDv4 rather than UUIDv7 specifically because a v7 identifier embeds its creation time, which would leak activity timing that the encryption is otherwise hiding.
 
-Everything else is encrypted: every value the user typed, every amount, every date, every name, colour and description. What the server holds is therefore the *shape* of a wallet without any of its content — that some number of records exist, that they hang off some number of accounts under some number of categories, and when each last changed.
+Everything else is encrypted: every value the user typed, every amount, every date, every name, colour and description. What the server holds is therefore the _shape_ of a wallet without any of its content — that some number of records exist, that they hang off some number of accounts under some number of categories, and when each last changed.
 
 Leaving foreign keys readable is a deliberate trade. It concedes the relational graph, which is real metadata: an observer can count a user's accounts, see how many records each holds, and watch that distribution change over time. In exchange the server remains an ordinary relational database that enforces its own integrity — foreign key constraints and cascading deletes work as written, rather than becoming the client's problem to maintain across devices that may be offline and disagreeing. Given that the server already learns row counts and change timing from the routing metadata it cannot do without, hiding the edges between rows would buy a modest amount of privacy for a substantial loss of integrity.
 
@@ -201,13 +202,13 @@ All encrypted columns of a row are serialised together and encrypted as a single
 Every plaintext column of the row is bound to the payload as associated data:
 
 ```
-ad      = id || foreign keys || method || op_time || deleted
+ad      = id || foreign keys || cipherSuite || op_time || deleted
 payload = SymEnc(DOM_KEY_W, serialise(encrypted columns), ad)
 ```
 
 Because the AEAD tag covers `ad`, a server that alters any plaintext column of an existing row — re-parenting a record onto a different account, moving a payload to another wallet, backdating or postdating `op_time` to manipulate conflict resolution, or flipping the deletion flag — produces a row that fails to decrypt. It cannot make such a change silently.
 
-This is what limits the cost of leaving the relational graph readable. The server can *observe* the edges between rows, but it cannot *rewrite* them undetectably. It is also what gives SP 6 its force over synchronisation metadata as well as over key material: the alteration is detected, though it cannot be prevented.
+This is what limits the cost of leaving the relational graph readable. The server can _observe_ the edges between rows, but it cannot _rewrite_ them undetectably. It is also what gives SP 6 its force over synchronisation metadata as well as over key material: the alteration is detected, though it cannot be prevented.
 
 ## 7. Identity
 
@@ -264,7 +265,7 @@ Bob grants Alice access to wallet `W`, having verified her as in Section 7:
 
 1. Bob's client re-verifies Alice's keys (Section 7.4).
 2. It computes `(secret, cipher) = Encap(PK_E_alice)` and wraps the domain key as in Section 6.1, yielding `ENC_DOM_KEY`.
-3. It uploads an access grant: `(wallet_id, user_id, cipher, ENC_DOM_KEY, access_level, granted_at, method, sig)`, where `method` names the primitive suite used, and
+3. It uploads an access grant: `(wallet_id, user_id, cipher, ENC_DOM_KEY, access_level, granted_at, cipherSuite, sig)`, where `cipherSuite` names the `KGenE` suite `cipher` was produced under, and
 
    ```
    sig = Sign(wallet_id || user_id || PK_S_alice || access_level || granted_at, SK_S_bob)
@@ -272,7 +273,7 @@ Bob grants Alice access to wallet `W`, having verified her as in Section 7:
 
 4. Alice's client is notified of the new grant on its next connection, or immediately if it is already connected. It verifies `sig` against Bob's signing key — re-fetched and re-checked as in Section 7.4 — recovers the shared secret with `Decap(SK_E_alice, cipher)`, unwraps `DOM_KEY_W`, and can read the wallet.
 
-The signature binds the grant to Alice's *signing key*, not merely to her user id. A server that swapped which user an id refers to, or that altered the access level, would invalidate the signature.
+The signature binds the grant to Alice's _signing key_, not merely to her user id. A server that swapped which user an id refers to, or that altered the access level, would invalidate the signature.
 
 Once Bob and Alice have verified each other, sharing any further wallet repeats only steps 1–4 and never the out-of-band exchange.
 
@@ -315,7 +316,7 @@ A user account carries an expiry date and nothing else relating to payment. Paym
 4. When an incoming payment is matched against a claim, the user account's expiry date is extended in proportion to the amount paid and the claim row is **deleted**. Whether matching is done by hand or automatically is an operational question and does not affect this design.
 5. A background job deletes unredeemed claims after 90 days. This is stated plainly on the payment page, since a user who pays late loses the claim rather than the money's association with it.
 
-What remains after redemption is an expiry date on a user account, and nothing that points at a person. A database obtained afterwards contains no link at all. A database obtained *during* the window between steps 3 and 4 contains the claim, and so links the user account to a payment that the processor can in turn link to a payer.
+What remains after redemption is an expiry date on a user account, and nothing that points at a person. A database obtained afterwards contains no link at all. A database obtained _during_ the window between steps 3 and 4 contains the claim, and so links the user account to a payment that the processor can in turn link to a payer.
 
 That window is the only exposure, and posting cash closes it entirely. With a bank or PayPal payment there is a third party who knows both the UUID and the payer, so unlinkability depends on that party's records; with cash there is no such party, no processor record, and no payer name anywhere in the chain. Full unlinkability is therefore achievable in principle, without any blockchain, at the cost of trusting the post.
 
@@ -342,5 +343,9 @@ The design presented here holds a user's financial history in a form the operato
 Its cost is a set of limitations we prefer to state plainly rather than paper over: a forgotten password is unrecoverable, forward secrecy is out of reach, write permissions are a convenience rather than a guarantee, and a web application cannot defend against its own compromised delivery. Several of these are consequences of the threat model rather than defects within it — a system that could recover a forgotten password would be a system that could read the data.
 
 ## Appendix A — Changelog
+
+**0.3** — Renames the stored suite identifier to `cipherSuite` everywhere it appears — a sealed row's `method` (Section 6.2, 6.3), a `wallet_access` grant's (Section 8.1), and a `users` account's (Section 5.1, 5.2, previously `keyMethod`) — and documents `cipherSuite` in the registration payload, which the previous draft omitted.
+
+**0.2** — Names P-521, not P-384, as the classical partner in both `KGenE` and `KGenS`, so every account keypair is generated at a matched security level; see `decisions.md`.
 
 **0.1** — Initial draft. Merges the previous `security-whitepaper.md` and `access-control.md`, incorporating the reference notes written for a related admin-mediated architecture, and records the decisions taken on revocation semantics, access levels, known-user storage, and username handling.

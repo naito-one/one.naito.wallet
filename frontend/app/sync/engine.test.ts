@@ -7,7 +7,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import migrations from '../db/migrations/export.json'
 import * as schema from '../db/schema'
 import type { sync } from '../lib/client'
-import { decode, encode, UNSEALED } from './codec'
+import {
+  clearDomainKeys,
+  setDomainKey,
+  setOwnSealingKey,
+} from '../lib/crypto/keyStore'
+import { CURRENT_AEAD_SUITE } from '../lib/crypto/primitives'
+import { decode, encode } from './codec'
 import type { WireStream } from './connection'
 import { SyncEngine } from './engine'
 import { syncTables, type ClientSyncTable, type Row } from './registry'
@@ -168,7 +174,10 @@ function sleep(ms: number) {
 
 // the server's form of a local row, as a stream delivers it
 async function wire(table: ClientSyncTable, row: Row, syncedAt = new Date()) {
-  return { ...(await encode(table, row)), syncedAt: syncedAt.toISOString() }
+  return {
+    ...(await encode(table, row, WALLET)),
+    syncedAt: syncedAt.toISOString(),
+  }
 }
 
 function account(overrides: Partial<schema.Account> = {}): schema.Account {
@@ -197,7 +206,7 @@ function grant(
     wrappedDomainKey: new Uint8Array([2]),
     accessLevel: 'write',
     grantedAt: JANUARY,
-    method: 'test',
+    cipherSuite: 'test',
     signature: new Uint8Array([3]),
     opTime: JANUARY,
     deleted: false,
@@ -230,11 +239,16 @@ beforeEach(async () => {
       server.wallets.filter((w) => ids.includes(w.id as string)),
     retryDelay: 10,
   })
+  // codec.ts needs a key to seal and open rows against; real wallet creation, sharing and login don't exist yet (docs/roadmap.md, Phase 3), so tests stand in for them
+  setDomainKey(WALLET, new Uint8Array(32).fill(7))
+  setOwnSealingKey(new Uint8Array(32).fill(9))
 })
 
 afterEach(async () => {
   await engine.stop()
   await pg.close()
+  clearDomainKeys()
+  setOwnSealingKey(undefined)
 })
 
 const outbox = () => db.select().from(schema.syncOutbox)
@@ -283,15 +297,28 @@ describe('local database', () => {
 describe('codec', () => {
   it('seals every value that is not an identifier, and reads it back', async () => {
     const row = account({ name: 'Savings' })
-    const sent = await encode(syncTables.account, row)
+    const sent = await encode(syncTables.account, row, WALLET)
 
     expect(sent).toMatchObject({
       id: row.id,
       walletId: WALLET,
-      method: UNSEALED,
+      cipherSuite: CURRENT_AEAD_SUITE,
     })
     expect(sent).not.toHaveProperty('name')
-    expect(await decode(syncTables.account, sent)).toEqual(row)
+    expect(await decode(syncTables.account, sent, WALLET)).toEqual(row)
+  })
+
+  it('refuses to open a row whose plaintext columns were tampered with', async () => {
+    const row = account({ name: 'Savings' })
+    const sent = await encode(syncTables.account, row, WALLET)
+
+    await expect(
+      decode(
+        syncTables.account,
+        { ...sent, opTime: new Date().toISOString() },
+        WALLET,
+      ),
+    ).rejects.toThrow()
   })
 
   it('carries binary columns as base64, sealed or not', async () => {
@@ -321,7 +348,11 @@ describe('codec', () => {
   it('refuses a row missing a required column', async () => {
     const { name: _, ...incomplete } = account()
     await expect(
-      decode(syncTables.account, await encode(syncTables.account, incomplete)),
+      decode(
+        syncTables.account,
+        await encode(syncTables.account, incomplete, WALLET),
+        WALLET,
+      ),
     ).rejects.toThrow(/name/)
   })
 })
@@ -401,7 +432,9 @@ describe('sync engine', () => {
 
     await waitFor(async () => (await outbox()).length === 0)
     expect(server.stored).toHaveLength(1)
-    expect(await decode(syncTables.account, server.stored[0]!)).toMatchObject({
+    expect(
+      await decode(syncTables.account, server.stored[0]!, WALLET),
+    ).toMatchObject({
       name: 'Savings',
     })
     // no page asked for it, so it closes once there is nothing left to upload

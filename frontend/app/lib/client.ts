@@ -197,6 +197,9 @@ export namespace sync {
          */
         domainId: string
 
+        /**
+         * The latest `syncedAt` the client has received on this stream. Unset on a first-ever connection
+         */
         lastOnline?: string
     }
 
@@ -249,24 +252,27 @@ export namespace sync {
 }
 
 /**
- * User accounts: registering one, and looking up the salt that starts logging in
+ * Register accounts and fetch salts
  */
 export namespace users {
-    export interface SaltResponse {
-        salt: string
-    }
-
     /**
      * binary values are base64. docs/security-whitepaper.md, Section 5.2 describes each one
      */
-    export interface SignupParams {
+    export interface NewUser {
         username: string
         salt: string
         authKey: string
         encryptionPublicKey: string
         signingPublicKey: string
         encryptionPublicKeySignature: string
-        keyMethod: string
+        cipherSuite: string
+    }
+
+    export interface SaltResponse {
+        /**
+         * As base64
+         */
+        salt: string
     }
 
     export class ServiceClient {
@@ -274,7 +280,7 @@ export namespace users {
 
         constructor(baseClient: BaseClient) {
             this.baseClient = baseClient
-            this.salt = this.salt.bind(this)
+            this.getSalt = this.getSalt.bind(this)
             this.signup = this.signup.bind(this)
         }
 
@@ -283,7 +289,7 @@ export namespace users {
          * 
          * Answers for any username, so it cannot be used to tell which ones exist
          */
-        public async salt(username: string): Promise<SaltResponse> {
+        public async getSalt(username: string): Promise<SaltResponse> {
             // Now make the actual call to the API
             const resp = await this.baseClient.callTypedAPI("GET", `/api/users/${encodeURIComponent(username)}/salt`)
             return await resp.json() as SaltResponse
@@ -292,7 +298,7 @@ export namespace users {
         /**
          * Register a new account and log it in
          */
-        public async signup(params: SignupParams): Promise<sessions.IssuedSession> {
+        public async signup(params: NewUser): Promise<sessions.IssuedSession> {
             // Now make the actual call to the API
             const resp = await this.baseClient.callTypedAPI("POST", `/api/users`, JSON.stringify(params))
             return await resp.json() as sessions.IssuedSession
