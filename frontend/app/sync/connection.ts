@@ -28,7 +28,7 @@ export class StreamClosedError extends Error {
 interface ConnectionDeps {
   open: OpenStream
   store: LocalStore
-  onApplied: (connection: Connection, rows: Row[]) => void
+  onApplied: (connection: Connection, rows: Row[]) => Promise<void>
   onLive: (connection: Connection) => void
 }
 
@@ -155,7 +155,7 @@ export class Connection {
       rows,
       syncedAt && { stream: this.key, syncedAt },
     )
-    this.deps.onApplied(this, rows)
+    await this.deps.onApplied(this, rows)
   }
 
   /**

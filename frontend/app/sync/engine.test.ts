@@ -10,7 +10,13 @@ import type { sync } from '../lib/client'
 import { accountSuite, deriveAccountKeys } from '../lib/crypto/account'
 import { CURRENT_AEAD_SUITE, HKDF_SHA512 } from '../lib/crypto/primitives'
 import { P521_ECDH, P521_ECDSA } from '../lib/crypto/publicKey'
-import { endSession, setDomainKey, startSession } from '../lib/session'
+import type { SignedGrant } from '../lib/crypto/grant'
+import {
+  claimWallet,
+  endSession,
+  getDomainKey,
+  startSession,
+} from '../lib/session'
 import { decode, encode } from './codec'
 import type { WireStream } from './connection'
 import { SyncEngine } from './engine'
@@ -198,24 +204,22 @@ function account(overrides: Partial<schema.Account> = {}): schema.Account {
   }
 }
 
+// the grant claiming WALLET, as a local row
 function grant(
   overrides: Partial<schema.WalletAccess> = {},
 ): schema.WalletAccess {
   return {
     id: crypto.randomUUID(),
-    userId: USER,
-    walletId: WALLET,
-    grantedBy: USER,
-    cipher: new Uint8Array([1]),
-    encDomainKey: new Uint8Array([2]),
-    accessLevel: 'write',
-    grantedAt: JANUARY,
-    cipherSuite: 'test',
-    signature: new Uint8Array([3]),
+    ...claim,
     opTime: JANUARY,
     deleted: false,
     ...overrides,
   }
+}
+
+// what logging in anew does, on another device or after a reload: no domain key is held
+function loginAgain() {
+  startSession({ token: 'token', userId: USER }, 'test', KEYS)
 }
 
 // ---------------------------------------------------------------------------
@@ -226,6 +230,7 @@ let pg: PGliteWithLive
 let db: LocalDb
 let server: FakeServer
 let engine: SyncEngine
+let claim: SignedGrant
 
 beforeEach(async () => {
   pg = (await PGlite.create({
@@ -243,9 +248,9 @@ beforeEach(async () => {
       server.wallets.filter((w) => ids.includes(w.id as string)),
     retryDelay: 10,
   })
-  // codec.ts needs a key to seal and open rows against, so tests stand in for login and for unwrapping a held grant
-  startSession({ token: 'token', userId: USER }, 'test', KEYS)
-  setDomainKey(WALLET, new Uint8Array(32).fill(7))
+  // codec.ts needs a key to seal and open rows against, so tests stand in for login and for creating the wallet
+  loginAgain()
+  claim = claimWallet(WALLET)
 })
 
 afterEach(async () => {
@@ -325,7 +330,7 @@ describe('codec', () => {
   })
 
   it('carries binary columns as base64, sealed or not', async () => {
-    const access = grant()
+    const access = grant({ cipher: new Uint8Array([1]) })
     const sent = await encode(syncTables.wallet_access_held, access)
     expect(sent.cipher).toBe('AQ==')
     expect(await decode(syncTables.wallet_access_held, sent)).toEqual(access)
@@ -564,7 +569,38 @@ describe('sync engine', () => {
     expect(server.stored.map((r) => r.id)).toEqual([good.id])
   })
 
-  it('fetches the wallet of a new grant, which its stream cannot push', async () => {
+  it('unwraps the grants it stored before starting, which their stream never delivers again', async () => {
+    await createLocalStore(db).applyRemote(syncTables.wallet_access_held, [
+      grant(),
+    ])
+    const key = getDomainKey(WALLET)
+    loginAgain()
+
+    await engine.start(USER)
+
+    expect(getDomainKey(WALLET)).toEqual(key)
+  })
+
+  it('opens a wallet stream only once a held grant unwrapped its key, so no row is skipped', async () => {
+    server.initial.set(`account:${WALLET}`, [
+      await wire(syncTables.account, account()),
+    ])
+    const held = await wire(syncTables.wallet_access_held, grant())
+    loginAgain()
+
+    await engine.start(USER)
+    engine.setDemand('test', ['account'], [WALLET])
+    await waitFor(() => engine.status.live > 0)
+    await sleep(200)
+    expect(server.opened(`account:${WALLET}`)).toHaveLength(0)
+
+    server.current(`wallet_access_held:${USER}`)!.reply({ rows: [held] })
+    await waitFor(
+      async () => (await db.select().from(schema.account)).length === 1,
+    )
+  })
+
+  it('fetches the wallet of a grant claimed on another device, which its stream cannot push', async () => {
     server.wallets = [
       await wire(syncTables.wallet, {
         id: WALLET,
@@ -575,11 +611,9 @@ describe('sync engine', () => {
       }),
     ]
     server.initial.set(`wallet_access_held:${USER}`, [
-      await wire(
-        syncTables.wallet_access_held,
-        grant({ grantedBy: crypto.randomUUID() }),
-      ),
+      await wire(syncTables.wallet_access_held, grant()),
     ])
+    loginAgain()
 
     await engine.start(USER)
 

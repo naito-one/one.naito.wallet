@@ -1,5 +1,6 @@
 import type { PGliteWithLive } from '@electric-sql/pglite/live'
 import { reactive } from 'vue'
+import { getDomainKey, unwrapHeldGrants } from '../lib/session'
 import { decode } from './codec'
 import { Connection, StreamClosedError, type OpenStream } from './connection'
 import {
@@ -78,6 +79,8 @@ const QUEUED_QUERY =
  *
  * Downloads: every demanded stream is open, plus `wallet_access_held` always, and stores what arrives in any order. Each stream resumes from its own cursor
  *
+ * Keys: held grants are unwrapped on start and whenever they arrive, and a stream whose rows are sealed under a domain key opens only once that key is held
+ *
  * Uploads: every local write lands in the outbox by trigger. The engine opens whichever streams the outbox needs, demanded or not, and sends them level by level within each wallet, waiting for every acknowledgement before the next level
  */
 export class SyncEngine {
@@ -99,10 +102,18 @@ export class SyncEngine {
   private connections = new Map<string, Connection>()
   private refused = new Set<string>()
   private retries = new Map<string, { attempts: number; at: number }>()
-  // `${table}:${id}` of rows in a batch the server refused, resent one at a time
+  /**
+   * `${table}:${id}` of rows in a batch the server refused, resent one at a time
+   */
   private suspects = new Set<string>()
-  // outbox entries per SQL table name
+  /**
+   * outbox entries per SQL table name
+   */
   private queued = new Map<string, number>()
+  /**
+   * Whether held grants completed their initial sync since starting, so every key the `wallet` stream needs is unwrapped
+   */
+  private grantsSynced = false
   private unsubscribe?: () => Promise<void>
   private running?: Promise<void>
   private again = false
@@ -133,6 +144,8 @@ export class SyncEngine {
     }
     await this.stop()
     this.userId = userId
+    // grants stored before this session are never delivered again
+    await unwrapHeldGrants(await this.store.heldGrants(userId))
     // called with the current counts first, then on every change
     const live = await this.deps.pg.live.query<{
       table_name: string
@@ -147,6 +160,7 @@ export class SyncEngine {
 
   async stop() {
     this.userId = null
+    this.grantsSynced = false
     clearTimeout(this.timer)
     this.timer = undefined
     const unsubscribe = this.unsubscribe
@@ -225,7 +239,10 @@ export class SyncEngine {
     const wanted = userId && this.online ? await this.wanted(userId) : new Map()
 
     for (const [key, connection] of this.connections) {
-      if (!wanted.has(key)) {
+      if (
+        !wanted.has(key) ||
+        !this.readable(connection.table, connection.domainId)
+      ) {
         connection.close()
         this.connections.delete(key)
       }
@@ -304,7 +321,8 @@ export class SyncEngine {
       !this.userId ||
       this.connections.has(key) ||
       this.refused.has(key) ||
-      (this.retries.get(key)?.at ?? 0) > Date.now()
+      (this.retries.get(key)?.at ?? 0) > Date.now() ||
+      !this.readable(target.table, target.domainId)
     ) {
       return
     }
@@ -317,6 +335,19 @@ export class SyncEngine {
     const openedAt = Date.now()
     this.connections.set(key, connection)
     void connection.closed.then(() => this.onClosed(connection, openedAt))
+  }
+
+  /**
+   * Whether the key `table`'s rows are sealed under is held, since a row that can't be opened is skipped and the stream's cursor moves past it
+   */
+  private readable(table: ClientSyncTable, domainId: string) {
+    if (!table.wallet || !table.plaintext) {
+      return true
+    }
+    // `wallet` spans every held wallet
+    return table.scope === 'wallet'
+      ? getDomainKey(domainId) !== undefined
+      : this.grantsSynced
   }
 
   private onClosed(connection: Connection, openedAt: number) {
@@ -426,13 +457,22 @@ export class SyncEngine {
     }
   }
 
-  private onApplied(connection: Connection, rows: Row[]) {
+  private async onApplied(connection: Connection, rows: Row[]) {
+    const userId = this.userId
     if (
       connection.table !== syncTables.wallet_access_held ||
-      rows.length === 0
+      rows.length === 0 ||
+      !userId
     ) {
       return
     }
+    // the stored versions, which a stale received row doesn't replace
+    await unwrapHeldGrants(
+      await this.store.heldGrants(
+        userId,
+        rows.map((row) => row.id as string),
+      ),
+    )
     // a new grant may open a stream that was refused
     this.refused.clear()
     if (connection.status === 'live') {
@@ -445,7 +485,9 @@ export class SyncEngine {
     this.retries.delete(connection.key)
     this.updateLive()
     if (connection.table === syncTables.wallet_access_held) {
+      this.grantsSynced = true
       void this.fetchMissingWallets()
+      this.schedule()
     }
   }
 

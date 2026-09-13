@@ -9,6 +9,7 @@ import {
 import {
   grantMessage,
   grantSuite,
+  unwrapDomainKey,
   wrapDomainKey,
   type AccessLevel,
   type Grant,
@@ -218,12 +219,40 @@ export async function unlock(password: string): Promise<void> {
 }
 
 /**
- * Verify each grant the current user holds and unwrap its domain key, on connection and whenever grants change (docs/security-whitepaper.md, Sections 8.1 and 8.3)
+ * Verify each grant the current user holds and unwrap its domain key, forgetting the key of a dropped grant (docs/security-whitepaper.md, Sections 8.1 and 8.3). A grant that fails is logged and leaves no key behind
  *
- * TODO: verifying a grant issued by someone else needs their `PK_S`, and no endpoint returns a user's published keys yet. Also needs a caller: the engine's `wallet_access_held` handling, or a live query on `wallet_access`
+ * TODO: a grant issued by someone else is refused until the known-users list can vouch for the granter's `PK_S` (Section 7.4), since the key the server publishes for them proves nothing by itself
  */
 export async function unwrapHeldGrants(grants: WalletAccess[]): Promise<void> {
-  throw new Error('Not implemented')
+  const { userId, keys } = unlocked()
+  for (const grant of grants) {
+    // remove the potential existing key
+    domainKeys.delete(grant.walletId)
+    // skip deleted grants
+    if (grant.deleted) {
+      continue
+    }
+    try {
+      if (grant.grantedBy !== userId) {
+        throw new Error('Grants issued by someone else are not accepted yet')
+      }
+      const PK_S = keys.sign.publicKey
+      // casting because the signature is what vouches for the access level
+      const message = grantMessage(grant as Grant, PK_S)
+      if (!keys.suite.sign.Verify(grant.signature, message, PK_S)) {
+        throw new Error('Invalid signature')
+      }
+      domainKeys.set(
+        grant.walletId,
+        unwrapDomainKey(grant, keys.crypt.secretKey),
+      )
+    } catch (err) {
+      console.error(
+        `Skipping unreadable grant ${grant.id} on wallet ${grant.walletId}`,
+        err,
+      )
+    }
+  }
 }
 
 /**

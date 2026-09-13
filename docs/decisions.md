@@ -214,6 +214,24 @@ It is the only such case. Every other table that reaches its domain through a jo
 
 **Rejected: the grantor rewriting the wallet when sharing**, so its `op_time` moves and the stream pushes it. `op_time` is bound into the payload's associated data, so this means re-sealing the wallet, which turns sharing into an edit that last-write-wins lets overwrite a concurrent real one, and pushes it to every holder for a change that is not one.
 
+### A stream opens only once the key its rows are sealed under is held
+
+**Decision.** The sync engine unwraps held grants itself: those already stored when it starts, since their stream never delivers them again, and those `wallet_access_held` delivers, before that stream counts as live and before the wallets they name are fetched. A wallet-scoped stream opens only once its wallet's domain key is held, and the `wallet` stream, which spans every held wallet, once the held grants have completed their initial sync.
+
+A row that cannot be opened is skipped, and the stream's cursor still moves past it. A stream opened before its key arrived would therefore lose those rows for good rather than merely receive them late.
+
+**Rejected: a live query on `wallet_access` in the app**, calling `unwrapHeldGrants` on every change. It needs nothing from the engine, but nothing orders it before the streams and the wallet fetch that need its keys.
+
+**Rejected: holding the cursor back behind an unreadable row**, and reopening the stream once its key arrives. It would also recover rows skipped for other reasons, but needs the engine to track which rows failed and why, where not opening the stream prevents the case that actually happens.
+
+### Only grants issued to oneself are accepted, until known users exist
+
+**Decision.** A grant the user issued to themselves is verified against the signing key derived from their own password, not the one the server publishes for them. A grant issued by anyone else is refused, and its wallet stays unreadable.
+
+Verifying it needs the granter's `PK_S`, and a key fetched from the server is only the server's word until it is checked against a known-users entry (whitepaper Section 7.4), which does not exist yet. Since no client can share a wallet yet either, such a grant can only have been forged.
+
+**Rejected: verifying against the granter's published keys in the meantime.** It would let sharing be exercised before known users exist, but proves nothing against the one adversary the signature is there to stop.
+
 ### Grants and known users are stored in the local database
 
 **Decision.** `wallet_access` and `known_user` are ordinary tables in the client schema, synchronised into PGlite like everything else, with `known_user` held decrypted.
@@ -412,6 +430,12 @@ Most of that is already there. Pending writes stay in the outbox until acknowled
 What is missing is telling this refusal apart. A row the server refuses on its own is dropped from the outbox for good, which is right for a row that can never be accepted and wrong for one refused only until the rotation ends. The lock needs its own error code, under which the engine keeps the rows and retries later.
 
 ---
+
+### Verifying a grant from someone the grantee never verified
+
+A greeting link runs one way: Alice sends Bob hers, so Bob verifies Alice and Alice verifies no one. Section 8.1 step 4 then has Alice check Bob's signature against his keys, re-checked as in Section 7.4, which needs a known-users entry for Bob that this flow never created. Either sharing requires both parties to exchange greeting links, or the grant needs some other way to carry trust in its granter.
+
+Section 7.4's re-check has a related gap: the fingerprint `h` is derived with the link's `salt_g` and nickname, and a `known_user` entry stores `h` and the nickname but not `salt_g`, so a re-fetched `PK_S` cannot be hashed again to compare against it.
 
 ## Deferred
 

@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { WalletAccess } from '../db/schema'
 import { fromBase64 } from '../utils'
 import type { users } from './client'
-import { deriveAccountKeys, resolveAccountSuite } from './crypto/account'
-import { grantMessage, unwrapDomainKey } from './crypto/grant'
+import { resolveAccountSuite } from './crypto/account'
+import { grantMessage, type SignedGrant } from './crypto/grant'
 import {
   claimWallet,
   endSession,
@@ -12,6 +13,7 @@ import {
   logout,
   session,
   signup,
+  unwrapHeldGrants,
 } from './session'
 
 /**
@@ -104,6 +106,20 @@ const USERNAME = 'brave-otter-42'
 const PASSWORD = 'correct horse battery staple'
 const WALLET = '22222222-2222-4222-8222-222222222222'
 
+// a claim as the local database holds it once synced
+function held(
+  claim: SignedGrant,
+  overrides: Partial<WalletAccess> = {},
+): WalletAccess {
+  return {
+    id: crypto.randomUUID(),
+    ...claim,
+    opTime: new Date(),
+    deleted: false,
+    ...overrides,
+  }
+}
+
 beforeEach(() => {
   server = fakeServer()
 })
@@ -194,7 +210,7 @@ describe('signup', () => {
 })
 
 describe('claimWallet', () => {
-  it('signs a grant that unwraps to the key the wallet is sealed under', async () => {
+  it('signs a grant to ourselves with our published signing key', async () => {
     await signup(USERNAME, PASSWORD)
     const { userId } = session.value!
 
@@ -212,18 +228,46 @@ describe('claimWallet', () => {
     expect(
       suite.sign.Verify(claim.signature, grantMessage(claim, PK_S), PK_S),
     ).toBe(true)
-    // TODO: through unwrapHeldGrants once it exists, rather than deriving the keys again here
-    const keys = deriveAccountKeys(
-      new TextEncoder().encode(PASSWORD),
-      fromBase64(account.salt),
-      suite,
-    )
-    expect(unwrapDomainKey(claim, keys.crypt.secretKey)).toEqual(
-      getDomainKey(WALLET),
-    )
   })
 
   it('refuses while logged out', () => {
     expect(() => claimWallet(WALLET)).toThrow(/Not logged in/)
+  })
+})
+
+describe('unwrapHeldGrants', () => {
+  it('recovers the key of a wallet claimed on another device', async () => {
+    await signup(USERNAME, PASSWORD)
+    const claim = claimWallet(WALLET)
+    const key = getDomainKey(WALLET)
+    await logout()
+    await login(USERNAME, PASSWORD)
+    expect(getDomainKey(WALLET)).toBeUndefined()
+
+    await unwrapHeldGrants([held(claim)])
+
+    expect(getDomainKey(WALLET)).toEqual(key)
+  })
+
+  it('refuses a grant whose signed fields were altered, or that someone else issued', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await signup(USERNAME, PASSWORD)
+
+    await unwrapHeldGrants([held(claimWallet(WALLET), { accessLevel: 'read' })])
+    expect(getDomainKey(WALLET)).toBeUndefined()
+
+    await unwrapHeldGrants([
+      held(claimWallet(WALLET), { grantedBy: crypto.randomUUID() }),
+    ])
+    expect(getDomainKey(WALLET)).toBeUndefined()
+    expect(error).toHaveBeenCalledTimes(2)
+  })
+
+  it('forgets the key of a dropped grant', async () => {
+    await signup(USERNAME, PASSWORD)
+
+    await unwrapHeldGrants([held(claimWallet(WALLET), { deleted: true })])
+
+    expect(getDomainKey(WALLET)).toBeUndefined()
   })
 })

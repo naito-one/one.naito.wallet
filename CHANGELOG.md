@@ -28,6 +28,7 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 ### Fixed
 
 - A newly created wallet uploads from the device that created it, instead of staying queued for want of its domain key.
+- A wallet syncs to every device its owner logs in on, and again after logging back in following a reload, instead of only from the device that created it until a reload. Its rows are no longer skipped for good when they arrive before its key.
 - Uploading a large batch through the sync engine no longer fails once it exceeds about 200 rows.
 - Sync streams on tables with encrypted or key columns no longer hang without sending their initial sync; binary columns now travel as base64.
 - Writes sent over a sync stream no longer fail on their timestamps.

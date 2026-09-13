@@ -41,7 +41,7 @@ export function createLocalStore(db: LocalDb) {
       cursor?: { stream: string; syncedAt: Date },
     ) {
       await db.transaction(async (tx) => {
-        // read by the triggers of app/db/migrations/0003_sync_outbox.sql, and reset when the transaction ends
+        // read by the triggers `stamp_op_time`, `replace_if_newer` and `queue_upload` and reset when the transaction ends
         await tx.execute(sql`SELECT set_config('nt1.remote', 'on', true)`)
         for (let i = 0; i < rows.length; i += APPLY_CHUNK_SIZE) {
           await tx
@@ -66,6 +66,9 @@ export function createLocalStore(db: LocalDb) {
       })
     },
 
+    /**
+     * Get cursor by stream or undefined if there isn't one
+     */
     async getCursor(stream: string): Promise<Date | undefined> {
       const rows = await db
         .select({ syncedAt: syncCursor.syncedAt })
@@ -170,6 +173,24 @@ export function createLocalStore(db: LocalDb) {
           and(
             eq(syncOutbox.tableName, table.sqlName),
             inArray(syncOutbox.rowId, ids),
+          ),
+        )
+    },
+
+    /**
+     * Grants `userId` holds, dropped ones included, or only those among `ids`
+     */
+    async heldGrants(
+      userId: string,
+      ids?: string[],
+    ): Promise<schema.WalletAccess[]> {
+      return db
+        .select()
+        .from(schema.walletAccess)
+        .where(
+          and(
+            eq(schema.walletAccess.userId, userId),
+            ids && inArray(schema.walletAccess.id, ids),
           ),
         )
     },
