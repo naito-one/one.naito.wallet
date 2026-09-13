@@ -14,6 +14,7 @@ const dbName = 'one.naito.wallet'
 
 const dialect = new PgDialect()
 export const pg = new PGlite(`idb://${dbName}`, {
+  // https://github.com/electric-sql/pglite/issues/1065
   relaxedDurability: true,
   extensions: { live },
 }) as PGlite &
