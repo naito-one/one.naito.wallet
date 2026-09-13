@@ -7,6 +7,8 @@ export interface Session {
 
 const KEY = 'nt1:wallet:session'
 
+const accountKeys = useAccountKeys()
+
 function read(): Session | null {
   try {
     const stored = localStorage.getItem(KEY)
@@ -16,12 +18,25 @@ function read(): Session | null {
   }
 }
 
+const s = ref<Session | null>(null)
+
 /**
  * The logged-in user, as returned by `POST /api/users` or `POST /api/sessions`
  *
- * TODO: Phase 3, set by the login and registration flow, which derives the authentication key (docs/security-whitepaper.md, Section 5)
+ * Can only be set if accountKeys are set
  */
-export const session = ref<Session | null>(read())
+const session = computed({
+  get() {
+    return s.value
+  },
+  set(value) {
+    if (accountKeys.value) {
+      s.value = value
+    }
+  },
+})
+
+session.value = read()
 
 watch(session, (value) => {
   if (value) {
@@ -30,3 +45,7 @@ watch(session, (value) => {
     localStorage.removeItem(KEY)
   }
 })
+
+export default function useSession() {
+  return session
+}

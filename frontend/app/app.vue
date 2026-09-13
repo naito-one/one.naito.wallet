@@ -8,7 +8,11 @@ if (import.meta.client) {
 </script>
 
 <template>
-  <main>
-    <NuxtPage />
-  </main>
+  <UApp>
+    <NuxtRouteAnnouncer />
+    <NuxtLoadingIndicator />
+    <NuxtLayout>
+      <NuxtPage />
+    </NuxtLayout>
+  </UApp>
 </template>

@@ -1,9 +1,8 @@
-import { hash, verify } from '@node-rs/argon2'
-import { createHmac, randomBytes } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { secret } from 'encore.dev/config'
 import { db } from '../db/database'
 import { users } from '../db/schema'
+import { MAC, PRG, sHASH, verifySHASH } from '../lib/crypto'
 
 /**
  * In bytes, PRG(32) (docs/security-whitepaper.md, Section 5.2). Also the length of a decoy salt, so the two cannot be told apart
@@ -16,30 +15,17 @@ export const SALT_LENGTH = 32
 const decoySaltKey = secret('DecoySaltKey')
 
 // verified against when the username is unknown, so a login takes as long whether or not the account exists
-const dummyHash = hashAuthKey(randomBytes(64))
+const dummyHash = sHASH(PRG(64).toString('base64'))
 
 // binary values are base64. docs/security-whitepaper.md, Section 5.2 describes each one
 export interface NewUser {
   username: string
   salt: string
-  authKey: string // AK, stored only as sHASH(AK)
+  authKey: string // AK, stored only as sHASH(AK) of this base64 text, since sHASH only takes UTF-8
   encryptionPublicKey: string
   signingPublicKey: string
   encryptionPublicKeySignature: string
   cipherSuite: string
-}
-
-/**
- * sHASH(AK): Argon2id, the library's default algorithm, at RFC 9106's second recommended option. The PHC string it returns carries its own salt and parameters
- *
- * AK is hashed as its canonical base64 text, since `verify` rejects a password that is not valid UTF-8
- */
-function hashAuthKey(authKey: Buffer) {
-  return hash(authKey.toString('base64'), {
-    memoryCost: 65536,
-    timeCost: 3,
-    parallelism: 4,
-  })
 }
 
 /**
@@ -51,7 +37,7 @@ export async function createUser(user: NewUser): Promise<string | undefined> {
     .values({
       username: user.username,
       salt: user.salt,
-      authKeyHash: await hashAuthKey(Buffer.from(user.authKey, 'base64')),
+      authKeyHash: await sHASH(user.authKey),
       encryptionPublicKey: user.encryptionPublicKey,
       signingPublicKey: user.signingPublicKey,
       encryptionPublicKeySignature: user.encryptionPublicKeySignature,
@@ -77,11 +63,7 @@ export async function authenticateUser(
     .from(users)
     .where(eq(users.username, username))
 
-  const valid = await verify(
-    user?.authKeyHash ?? dummy,
-    // same canonical base64 text as hashAuthKey
-    Buffer.from(authKey, 'base64').toString('base64'),
-  )
+  const valid = await verifySHASH(user?.authKeyHash ?? dummy, authKey)
   return valid ? user?.id : undefined
 }
 
@@ -95,7 +77,7 @@ export async function findSalt(username: string): Promise<string> {
   if (!key) {
     throw new Error('The DecoySaltKey secret is not set')
   }
-  const dummySalt = createHmac('sha256', key).update(username).digest('base64')
+  const dummySalt = MAC(key, username).toString('base64')
 
   const [user] = await db
     .select({ salt: users.salt })

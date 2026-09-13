@@ -3,6 +3,7 @@ import { reactive } from 'vue'
 import { decode } from './codec'
 import { Connection, StreamClosedError, type OpenStream } from './connection'
 import {
+  SyncLevel,
   syncTableList,
   syncTables,
   type ClientSyncTable,
@@ -48,13 +49,15 @@ const DEFAULT_RETRY_DELAY = 1000
 /**
  * In ms
  */
-const MAX_RETRY_DELAY = 30_000
+const MAX_RETRY_DELAY = 30 * 1000
 /**
  * A stream that stayed up at least this long, in ms, reconnects at once when it drops
  */
-const STABLE_AFTER = 30_000
+const STABLE_AFTER = 30 * 1000
 /**
  * Rows per uploaded batch
+ *
+ * This limit is somewhat arbitrary and it's goal is to prevent sending gigantic messages through the websocket
  */
 const UPLOAD_BATCH_SIZE = 200
 
@@ -64,8 +67,9 @@ const LEVELS = [...new Set(syncTableList.map((t) => t.level))].sort(
 // every wallet stream needs the user's own grant stored on the server, which is uploaded below this level
 const FIRST_WALLET_LEVEL = Math.min(
   ...syncTableList.filter((t) => t.scope === 'wallet').map((t) => t.level),
-)
+) as SyncLevel
 
+// not made with drizzle as it is used with the live query system
 const QUEUED_QUERY =
   'SELECT table_name, count(*)::int AS count FROM sync_outbox GROUP BY table_name'
 

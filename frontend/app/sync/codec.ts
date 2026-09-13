@@ -1,5 +1,5 @@
 import { Buffer } from 'buffer'
-import { getDomainKey, getOwnSealingKey } from '../lib/crypto/keyStore'
+import { getDomainKey, getKnownUserKey } from '../lib/crypto/keyStore'
 import { CURRENT_AEAD_SUITE, aeadSuites } from '../lib/crypto/primitives'
 import { resolveSuite } from '../lib/crypto/registry'
 import type { ClientSyncTable, Row } from './registry'
@@ -48,16 +48,16 @@ function associatedData(table: ClientSyncTable, wire: Row): Uint8Array {
 }
 
 /**
- * The key `table`'s rows are sealed under: the wallet's domain key, or, for `known_user`, the current user's own key (docs/security-whitepaper.md, Sections 6.1 and 7.3)
+ * The key `table`'s rows are sealed under: the wallet's domain key, or, for `known_user`, the current user's known-user key (docs/security-whitepaper.md, Sections 6.1 and 7.3)
  *
  * @param walletId The connection's domain, for a table reached through a wallet. Not needed for `wallet` itself, whose own id names the wallet it belongs to
  * @throws If the key isn't in `../lib/crypto/keyStore` yet
  */
 function sealingKey(table: ClientSyncTable, wire: Row, walletId?: string) {
   if (!table.wallet) {
-    const key = getOwnSealingKey()
+    const key = getKnownUserKey()
     if (!key) {
-      throw new Error(`No sealing key to seal ${table.name}`)
+      throw new Error(`No known-user key to seal ${table.name}`)
     }
     return key
   }
@@ -94,12 +94,15 @@ export async function encode(
       sealed[key] = value
     }
   }
-  wire.cipherSuite = CURRENT_AEAD_SUITE
+  wire.cipherSuite = CURRENT_AEAD_SUITE.cipherSuite
 
   const key = sealingKey(table, wire, walletId)
   const ad = associatedData(table, wire)
-  const aead = resolveSuite(aeadSuites, CURRENT_AEAD_SUITE, 'AEAD')
-  const ciphertext = aead.encrypt(key, Buffer.from(JSON.stringify(sealed)), ad)
+  const ciphertext = CURRENT_AEAD_SUITE.SymEnc(
+    key,
+    Buffer.from(JSON.stringify(sealed)),
+    ad,
+  )
   wire.payload = Buffer.from(ciphertext).toString('base64')
   return wire
 }
@@ -122,7 +125,7 @@ export async function decode(
     const ad = associatedData(table, wire)
     const ciphertext = Buffer.from(wire.payload as string, 'base64')
     const sealed = JSON.parse(
-      Buffer.from(aead.decrypt(key, ciphertext, ad)).toString(),
+      Buffer.from(aead.SymDec(key, ciphertext, ad)).toString(),
     )
     flat = { ...sealed, ...wire }
   }

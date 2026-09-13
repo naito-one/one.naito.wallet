@@ -18,6 +18,37 @@ import {
 // untyped because it is shared across tables of different shapes, real typing lives in app/db/schema.ts
 export type Row = Record<string, unknown>
 
+export enum SyncLevel {
+  /**
+   * Wallets and known users
+   */
+  FIRST,
+  /**
+   * Wallet access held
+   */
+  SECOND,
+  /**
+   * Wallet access issued, accounts, categories, labels
+   */
+  THIRD,
+  /**
+   * Debts, planned
+   */
+  FOURTH,
+  /**
+   * Planned entries, planned lebels
+   */
+  FITH,
+  /**
+   * Records
+   */
+  SIXTH,
+  /**
+   * Record labels
+   */
+  SEVENTH,
+}
+
 interface ClientSyncTableInput {
   /**
    * The server registration it syncs with (backend/sync/tables/), given in the handshake
@@ -27,7 +58,7 @@ interface ClientSyncTableInput {
   /**
    * Uploads go level by level within a wallet, each acknowledged before the next starts, so the server's foreign keys never see a child before its parent (docs/architecture.md)
    */
-  level: number
+  level: SyncLevel
   /**
    * Whether the stream is opened with the user's own id or with a wallet's
    */
@@ -104,7 +135,7 @@ export const syncTables = {
   known_user: define({
     name: 'known_user',
     table: knownUser,
-    level: 1,
+    level: SyncLevel.FIRST,
     scope: 'user',
     domain: knownUser.ownerId,
     wallet: null,
@@ -113,7 +144,7 @@ export const syncTables = {
   wallet: define({
     name: 'wallet',
     table: wallet,
-    level: 1,
+    level: SyncLevel.FIRST,
     scope: 'user',
     domain: walletAccess.userId,
     wallet: wallet.id,
@@ -124,7 +155,7 @@ export const syncTables = {
   wallet_access_held: define({
     name: 'wallet_access_held',
     table: walletAccess,
-    level: 2,
+    level: SyncLevel.SECOND,
     scope: 'user',
     domain: walletAccess.userId,
     wallet: walletAccess.walletId,
@@ -133,7 +164,7 @@ export const syncTables = {
   wallet_access_issued: define({
     name: 'wallet_access_issued',
     table: walletAccess,
-    level: 3,
+    level: SyncLevel.THIRD,
     scope: 'user',
     domain: walletAccess.grantedBy,
     wallet: walletAccess.walletId,
@@ -142,7 +173,7 @@ export const syncTables = {
   account: define({
     name: 'account',
     table: account,
-    level: 3,
+    level: SyncLevel.THIRD,
     scope: 'wallet',
     domain: account.walletId,
     wallet: account.walletId,
@@ -151,7 +182,7 @@ export const syncTables = {
   category: define({
     name: 'category',
     table: category,
-    level: 3,
+    level: SyncLevel.THIRD,
     scope: 'wallet',
     domain: category.walletId,
     wallet: category.walletId,
@@ -160,7 +191,7 @@ export const syncTables = {
   label: define({
     name: 'label',
     table: label,
-    level: 3,
+    level: SyncLevel.THIRD,
     scope: 'wallet',
     domain: label.walletId,
     wallet: label.walletId,
@@ -169,7 +200,7 @@ export const syncTables = {
   debt: define({
     name: 'debt',
     table: debt,
-    level: 4,
+    level: SyncLevel.FOURTH,
     scope: 'wallet',
     domain: debt.walletId,
     wallet: debt.walletId,
@@ -178,7 +209,7 @@ export const syncTables = {
   planned: define({
     name: 'planned',
     table: planned,
-    level: 4,
+    level: SyncLevel.FOURTH,
     scope: 'wallet',
     domain: account.walletId,
     wallet: account.walletId,
@@ -188,7 +219,7 @@ export const syncTables = {
   planned_entry: define({
     name: 'planned_entry',
     table: plannedEntry,
-    level: 5,
+    level: SyncLevel.FITH,
     scope: 'wallet',
     domain: account.walletId,
     wallet: account.walletId,
@@ -201,7 +232,7 @@ export const syncTables = {
   planned_label: define({
     name: 'planned_label',
     table: plannedLabel,
-    level: 5,
+    level: SyncLevel.FITH,
     scope: 'wallet',
     domain: account.walletId,
     wallet: account.walletId,
@@ -214,7 +245,7 @@ export const syncTables = {
   record: define({
     name: 'record',
     table: record,
-    level: 6,
+    level: SyncLevel.SIXTH,
     scope: 'wallet',
     domain: account.walletId,
     wallet: account.walletId,
@@ -224,7 +255,7 @@ export const syncTables = {
   record_label: define({
     name: 'record_label',
     table: recordLabel,
-    level: 7,
+    level: SyncLevel.SEVENTH,
     scope: 'wallet',
     domain: account.walletId,
     wallet: account.walletId,
@@ -234,7 +265,7 @@ export const syncTables = {
       ),
     plaintext: null,
   }),
-}
+} as const
 
 export type SyncTableName = keyof typeof syncTables
 

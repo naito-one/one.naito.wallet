@@ -10,7 +10,7 @@ import type { sync } from '../lib/client'
 import {
   clearDomainKeys,
   setDomainKey,
-  setOwnSealingKey,
+  setKnownUserKey,
 } from '../lib/crypto/keyStore'
 import { CURRENT_AEAD_SUITE } from '../lib/crypto/primitives'
 import { decode, encode } from './codec'
@@ -202,8 +202,8 @@ function grant(
     userId: USER,
     walletId: WALLET,
     grantedBy: USER,
-    encapsulatedKey: new Uint8Array([1]),
-    wrappedDomainKey: new Uint8Array([2]),
+    cipher: new Uint8Array([1]),
+    encDomainKey: new Uint8Array([2]),
     accessLevel: 'write',
     grantedAt: JANUARY,
     cipherSuite: 'test',
@@ -241,14 +241,14 @@ beforeEach(async () => {
   })
   // codec.ts needs a key to seal and open rows against; real wallet creation, sharing and login don't exist yet (docs/roadmap.md, Phase 3), so tests stand in for them
   setDomainKey(WALLET, new Uint8Array(32).fill(7))
-  setOwnSealingKey(new Uint8Array(32).fill(9))
+  setKnownUserKey(new Uint8Array(32).fill(9))
 })
 
 afterEach(async () => {
   await engine.stop()
   await pg.close()
   clearDomainKeys()
-  setOwnSealingKey(undefined)
+  setKnownUserKey(undefined)
 })
 
 const outbox = () => db.select().from(schema.syncOutbox)
@@ -302,7 +302,7 @@ describe('codec', () => {
     expect(sent).toMatchObject({
       id: row.id,
       walletId: WALLET,
-      cipherSuite: CURRENT_AEAD_SUITE,
+      cipherSuite: CURRENT_AEAD_SUITE.cipherSuite,
     })
     expect(sent).not.toHaveProperty('name')
     expect(await decode(syncTables.account, sent, WALLET)).toEqual(row)
@@ -324,7 +324,7 @@ describe('codec', () => {
   it('carries binary columns as base64, sealed or not', async () => {
     const access = grant()
     const sent = await encode(syncTables.wallet_access_held, access)
-    expect(sent.encapsulatedKey).toBe('AQ==')
+    expect(sent.cipher).toBe('AQ==')
     expect(await decode(syncTables.wallet_access_held, sent)).toEqual(access)
 
     const peer: schema.KnownUser = {

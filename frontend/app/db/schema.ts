@@ -33,8 +33,8 @@ export const walletAccess = p.pgTable('wallet_access', {
   walletId: p.uuid('wallet_id').notNull(),
   // whoever signed `signature`
   grantedBy: p.uuid('granted_by').notNull(),
-  encapsulatedKey: bytea('encapsulated_key').notNull(),
-  wrappedDomainKey: bytea('wrapped_domain_key').notNull(),
+  cipher: bytea('cipher').notNull(),
+  encDomainKey: bytea('enc_domain_key').notNull(),
   // "read" or "write"
   accessLevel: p.text('access_level').notNull(),
   grantedAt: p.timestamp('granted_at', { withTimezone: true }).notNull(),

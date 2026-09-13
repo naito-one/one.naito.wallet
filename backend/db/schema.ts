@@ -83,7 +83,7 @@ export const session = p.pgTable(
       .uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    // SHA-256 of the token
+    // HASH(token) (docs/security-whitepaper.md, Section 5.3)
     tokenHash: rawBytea('token_hash').notNull().unique(),
     createdAt: p
       .timestamp('created_at', { withTimezone: true })
@@ -96,7 +96,7 @@ export const session = p.pgTable(
 )
 
 /**
- * A signed, encrypted grant of one user's access to one wallet (docs/security-whitepaper.md, Section 8.1). The security boundary is whether the grantee holds a key that decrypts `wrappedDomainKey`, not this row (Section 8.2)
+ * A signed, encrypted grant of one user's access to one wallet (docs/security-whitepaper.md, Section 8.1). The security boundary is whether the grantee holds a key that decrypts `encDomainKey`, not this row (Section 8.2)
  *
  * Synchronised to the grantee, whose user id is its domain, so a change to what they can reach reaches them live. The client stores it as-is
  */
@@ -121,11 +121,11 @@ export const walletAccess = p.pgTable(
       .notNull()
       .references(() => users.id),
 
-    // Encap(PK_E_user): the KEM ciphertext the grantee decapsulates to recover the secret that unwraps `wrappedDomainKey`
-    encapsulatedKey: bytea('encapsulated_key').notNull(),
+    // (secret, cipher) = Encap(PK_E_user): the KEM ciphertext the grantee decapsulates to recover the secret that unwraps `encDomainKey`
+    cipher: bytea('cipher').notNull(),
 
-    // SymEnc(K_wrap, DOM_KEY_W, ad): the wallet's domain key, wrapped for this user
-    wrappedDomainKey: bytea('wrapped_domain_key').notNull(),
+    // ENC_DOM_KEY = SymEnc(K_wrap, DOM_KEY_W): the wallet's domain key, wrapped for this user
+    encDomainKey: bytea('enc_domain_key').notNull(),
 
     // "read" or "write" (Section 8.2), to be enforced by the sync engine and not cryptographically — restricted to those two values at the application layer, not by a constraint
     // TODO: the engine has no read/write distinction yet, so every grant is effectively "write"
@@ -133,7 +133,7 @@ export const walletAccess = p.pgTable(
 
     grantedAt: p.timestamp('granted_at', { withTimezone: true }).notNull(),
 
-    // names the KEM suite `encapsulatedKey` and `wrappedDomainKey` were produced under, so an old grant stays readable even once a newer suite is preferred (Section 4)
+    // names the KEM suite `cipher` and `encDomainKey` were produced under, so an old grant stays readable even once a newer suite is preferred (Section 4)
     cipherSuite: p.text('cipher_suite').notNull(),
 
     // Sign(walletId || userId || PK_S_user || accessLevel || grantedAt, SK_S_grantedBy)

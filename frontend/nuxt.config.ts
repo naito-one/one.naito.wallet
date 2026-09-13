@@ -11,5 +11,73 @@ export default defineNuxtConfig({
 
   vite: {
     plugins: [tailwindcss()],
+    optimizeDeps: {
+      include: [
+        "@noble/ciphers/aes.js",
+        "@noble/ciphers/chacha.js",
+        "@noble/ciphers/utils.js",
+        "@noble/curves/ed448.js",
+        "@noble/curves/nist.js",
+        "@noble/hashes/argon2.js",
+        "@noble/hashes/hkdf.js",
+        "@noble/hashes/scrypt.js",
+        "@noble/hashes/sha2.js",
+        "@noble/hashes/sha3.js",
+        "@noble/hashes/utils.js",
+        "@noble/post-quantum/hybrid.js",
+        "@noble/post-quantum/ml-dsa.js",
+        "@noble/post-quantum/ml-kem.js",
+        "@electric-sql/pglite",
+        "@electric-sql/pglite/live",
+        "@electric-sql/pglite-vue",
+        "@electric-sql/pglite-repl/webcomponent",
+        "buffer",
+        "drizzle-orm",
+        "drizzle-orm/pg-core",
+        "drizzle-orm/pg-core/dialect",
+        "drizzle-orm/pglite",
+        "zod",
+      ],
+      exclude: ["@electric-sql/pglite"],
+    },
+  },
+
+  ogImage: {
+    enabled: false,
+  },
+  sitemap: {
+    enabled: true,
+  },
+  robots: {
+    enabled: true,
+  },
+  seo: {
+    // seo utils
+    enabled: true,
+  },
+  schemaOrg: {
+    enabled: false,
+  },
+  linkChecker: {
+    enabled: false,
+  },
+
+  i18n: {
+    // TODO: from env
+    baseUrl: 'https://dev.wallet.naito.one',
+    strategy: 'no_prefix',
+    defaultLocale: 'en',
+    locales: [
+      {
+        code: 'en',
+        language: 'en-US',
+        file: 'en.ts',
+      },
+      {
+        code: 'de',
+        language: 'de-CH',
+        file: 'de.ts',
+      },
+    ],
   },
 })

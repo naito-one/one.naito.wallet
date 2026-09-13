@@ -1,6 +1,6 @@
 # Naito Wallet: End-to-End Encrypted Personal Finance
 
-**Version 0.3 (draft).** Changelog in Appendix A.
+**Version 0.4 (draft).** Changelog in Appendix A.
 
 ## Abstract
 
@@ -81,6 +81,8 @@ The following are the v1 defaults.
 - `PRG(L)` — the platform's cryptographically secure pseudo-random generator, returning `L` bytes.
 - `KDF(x, salt, L)` — key derivation, returning `L` bytes. **scrypt** ([RFC 7914](https://datatracker.ietf.org/doc/html/rfc7914)) with `N = 2^16`, `r = 8`, `p = 1`.
 - `sHASH(x)` — server-side password hashing. **Argon2id** ([RFC 9106](https://datatracker.ietf.org/doc/html/rfc9106)), applied by the server to the value it receives at login, with its own salt.
+- `HASH(x)` — server-side fast hashing, for an input that is already high-entropy and needs no stretching. **SHA-256** ([FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final)).
+- `MAC(K, m)` — server-side keyed hashing, returning 32 bytes. **HMAC-SHA-256** ([RFC 2104](https://datatracker.ietf.org/doc/html/rfc2104)).
 - `SymEnc(K, m, ad)` / `SymDec(K, c, ad)` — authenticated symmetric encryption with associated data. **XChaCha20-Poly1305** ([RFC 8439](https://datatracker.ietf.org/doc/html/rfc8439), [draft-irtf-cfrg-xchacha](https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-xchacha-03)), with a fresh 192-bit nonce drawn from `PRG` for every operation and prepended to the ciphertext.
 - `KGenE(seed) → (PK_E, SK_E)` — key encapsulation keypair. **ML-KEM-1024 / P-521**, in the QSF hybrid construction of [draft-irtf-cfrg-concrete-hybrid-kems](https://cfrg.github.io/draft-irtf-cfrg-concrete-hybrid-kems/draft-irtf-cfrg-concrete-hybrid-kems.html).
 - `KGenS(seed) → (PK_S, SK_S)` — signing keypair. **Hybrid ML-DSA-87 / P-521**, combining the post-quantum signature with a classical elliptic-curve signature so that forgery requires breaking both.
@@ -127,9 +129,9 @@ The self-signature is what makes `PK_E` trustworthy to anyone who has verified `
 
 ### 5.3 Login
 
-The client sends the username; the server returns the corresponding salt. For an unknown username it returns a deterministic pseudo-random salt derived from the username and a server-side secret, so that repeated queries are consistent and the response shape does not distinguish existing users from absent ones.
+The client sends the username; the server returns the corresponding salt. For an unknown username it returns `MAC(K_decoy, username)`, where `K_decoy` is a server-side secret: a deterministic pseudo-random salt of the same length as a real one, so that repeated queries are consistent and the response shape does not distinguish existing users from absent ones.
 
-The client derives `MK` and `AK` as above and sends `AK`. The server compares `sHASH(AK)` against the stored value and, on success, issues a session token. `MK` never leaves the device. The server stores only a hash of the token, so like `sHASH(AK)` it cannot be replayed from a database dump.
+The client derives `MK` and `AK` as above and sends `AK`. The server compares `sHASH(AK)` against the stored value and, on success, issues a session token `token = PRG(32)`. `MK` never leaves the device. The server stores only `HASH(token)`, so like `sHASH(AK)` it cannot be replayed from a database dump. A fast hash suffices here because the token, unlike a password, is uniformly random and cannot be guessed.
 
 ### 5.4 Password rotation
 
@@ -172,8 +174,12 @@ The domain key is never stored unwrapped. For each user `U` authorised on `W`, t
 ```
 (secret, cipher) = Encap(PK_E_U)
 K_wrap           = KDF(secret, salt_W, 32)
-ENC_DOM_KEY      = SymEnc(K_wrap, DOM_KEY_W, ad)
+ENC_DOM_KEY      = SymEnc(K_wrap, DOM_KEY_W)
 ```
+
+`Encap` and `Decap` bind `cipher` to `U`'s keypair, not to `W`: the same `PK_E_U` receives every wallet `U` is authorised on, so nothing in the KEM step distinguishes one of `U`'s wraps from another. `salt_W`, `W`'s own identifier, supplies that missing binding.
+
+Without it, a server could swap the `(cipher, ENC_DOM_KEY)` pair between two of `U`'s own grants. `Decap` would succeed either way, since both target the same keypair, and `U` would recover a genuine domain key — just the wrong wallet's. If the wallet the swapped-in pair actually belongs to happens to hold no records yet, there is nothing for that wrong key to fail against: `U` would go on encrypting new records under it, silently handing them to whoever else holds that other wallet.
 
 The owner's own copy is produced by the same routine against their own public key, so there is exactly one code path for wrapping and one for unwrapping, whether the recipient is oneself or a peer.
 
@@ -343,6 +349,8 @@ The design presented here holds a user's financial history in a form the operato
 Its cost is a set of limitations we prefer to state plainly rather than paper over: a forgotten password is unrecoverable, forward secrecy is out of reach, write permissions are a convenience rather than a guarantee, and a web application cannot defend against its own compromised delivery. Several of these are consequences of the threat model rather than defects within it — a system that could recover a forgotten password would be a system that could read the data.
 
 ## Appendix A — Changelog
+
+**0.4** — Adds `HASH` and `MAC` to the notation (Section 4), and states the session token and the decoy salt in terms of them (Section 5.3).
 
 **0.3** — Renames the stored suite identifier to `cipherSuite` everywhere it appears — a sealed row's `method` (Section 6.2, 6.3), a `wallet_access` grant's (Section 8.1), and a `users` account's (Section 5.1, 5.2, previously `keyMethod`) — and documents `cipherSuite` in the registration payload, which the previous draft omitted.
 

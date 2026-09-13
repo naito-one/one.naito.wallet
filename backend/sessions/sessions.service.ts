@@ -1,7 +1,7 @@
-import { createHash, randomBytes } from 'node:crypto'
 import { and, eq, gt, lt } from 'drizzle-orm'
 import { db } from '../db/database'
 import { session } from '../db/schema'
+import { HASH, PRG } from '../lib/crypto'
 
 /**
  * In ms, measured from the last use
@@ -18,13 +18,9 @@ export interface IssuedSession {
   userId: string
 }
 
-// the token is 32 random bytes, so a fast hash is enough for a database dump to yield no usable session
-function hashToken(token: string) {
-  return createHash('sha256').update(token).digest()
-}
-
 export async function createSession(userId: string): Promise<IssuedSession> {
-  const token = randomBytes(32).toString('base64url')
+  // high-entropy, so HASH rather than sHASH is enough for a database dump to yield no usable session
+  const token = PRG(32).toString('base64')
 
   // expired sessions are only ever cleared here
   await db
@@ -33,7 +29,7 @@ export async function createSession(userId: string): Promise<IssuedSession> {
 
   await db.insert(session).values({
     userId,
-    tokenHash: hashToken(token),
+    tokenHash: HASH(token),
     expiresAt: new Date(Date.now() + SESSION_TTL),
   })
 
@@ -53,7 +49,7 @@ export async function findSession(token: string) {
     .from(session)
     .where(
       and(
-        eq(session.tokenHash, hashToken(token)),
+        eq(session.tokenHash, HASH(token)),
         gt(session.expiresAt, new Date()),
       ),
     )

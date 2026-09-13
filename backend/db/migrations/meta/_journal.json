@@ -43,6 +43,13 @@
       "when": 1789232728572,
       "tag": "0005_cipher_suite_rename",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1789307285519,
+      "tag": "0006_wallet_access_cipher_rename",
+      "breakpoints": true
     }
   ]
 }

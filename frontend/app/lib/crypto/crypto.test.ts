@@ -1,10 +1,10 @@
-import { randomBytes } from '@noble/hashes/utils.js'
 import { describe, expect, it } from 'vitest'
 import { accountSuites, deriveAccountKeys } from './account'
 import { kemSuites, signerSuites } from './publicKey'
 import {
   CURRENT_AEAD_SUITE,
-  CURRENT_KDF,
+  CURRENT_KDF_SUITE,
+  PRG,
   aeadSuites,
   kdfSuites,
 } from './primitives'
@@ -19,101 +19,91 @@ describe('resolveSuite', () => {
 })
 
 describe('kdfSuites', () => {
-  for (const [name, kdf] of Object.entries(kdfSuites)) {
-    describe(name, () => {
+  for (const suite of Object.values(kdfSuites)) {
+    describe(suite.cipherSuite, () => {
       it('is deterministic for the same input and salt', () => {
         const x = encode('correct horse battery staple')
-        const salt = randomBytes(32)
-        expect(kdf(x, salt, 32)).toEqual(kdf(x, salt, 32))
+        const salt = PRG(32)
+        expect(suite.KDF(x, salt, 32)).toEqual(suite.KDF(x, salt, 32))
       })
 
       it('differs for a different salt', () => {
         const x = encode('correct horse battery staple')
-        expect(kdf(x, randomBytes(32), 32)).not.toEqual(
-          kdf(x, randomBytes(32), 32),
-        )
+        expect(suite.KDF(x, PRG(32), 32)).not.toEqual(suite.KDF(x, PRG(32), 32))
       })
     })
   }
 
-  it('CURRENT_KDF names a registered suite', () => {
-    expect(kdfSuites[CURRENT_KDF]).toBeDefined()
+  it('has CURRENT_KDF_SUITE registered', () => {
+    expect(kdfSuites[CURRENT_KDF_SUITE.cipherSuite]).toBe(CURRENT_KDF_SUITE)
   })
 })
 
 describe('aeadSuites', () => {
-  for (const [name, aead] of Object.entries(aeadSuites)) {
-    describe(name, () => {
+  for (const suite of Object.values(aeadSuites)) {
+    describe(suite.cipherSuite, () => {
       it('round-trips', () => {
-        const key = randomBytes(32)
-        const plaintext = encode('a transaction record')
+        const K = PRG(32)
+        const m = encode('a transaction record')
         const ad = encode('associated data')
-        const ciphertext = aead.encrypt(key, plaintext, ad)
-        expect(aead.decrypt(key, ciphertext, ad)).toEqual(plaintext)
+        const c = suite.SymEnc(K, m, ad)
+        expect(suite.SymDec(K, c, ad)).toEqual(m)
       })
 
       it('refuses to open under the wrong key', () => {
-        const plaintext = encode('a transaction record')
+        const m = encode('a transaction record')
         const ad = encode('associated data')
-        const ciphertext = aead.encrypt(randomBytes(32), plaintext, ad)
-        expect(() => aead.decrypt(randomBytes(32), ciphertext, ad)).toThrow()
+        const c = suite.SymEnc(PRG(32), m, ad)
+        expect(() => suite.SymDec(PRG(32), c, ad)).toThrow()
       })
 
       it('refuses to open when the associated data changed', () => {
-        const key = randomBytes(32)
-        const plaintext = encode('a transaction record')
-        const ciphertext = aead.encrypt(key, plaintext, encode('a'))
-        expect(() => aead.decrypt(key, ciphertext, encode('b'))).toThrow()
+        const K = PRG(32)
+        const m = encode('a transaction record')
+        const c = suite.SymEnc(K, m, encode('a'))
+        expect(() => suite.SymDec(K, c, encode('b'))).toThrow()
       })
     })
   }
 
-  it('CURRENT_AEAD_SUITE names a registered suite', () => {
-    expect(aeadSuites[CURRENT_AEAD_SUITE]).toBeDefined()
+  it('has CURRENT_AEAD_SUITE registered', () => {
+    expect(aeadSuites[CURRENT_AEAD_SUITE.cipherSuite]).toBe(CURRENT_AEAD_SUITE)
   })
 })
 
 describe('kemSuites', () => {
-  for (const [name, kem] of Object.entries(kemSuites)) {
-    describe(name, () => {
+  for (const suite of Object.values(kemSuites)) {
+    describe(suite.cipherSuite, () => {
       it('encapsulates and decapsulates to the same shared secret', () => {
-        const { publicKey, secretKey } = kem.keygen(
-          randomBytes(kem.lengths.seed),
-        )
-        const { sharedSecret, cipherText } = kem.encapsulate(publicKey)
-        expect(kem.decapsulate(cipherText, secretKey)).toEqual(sharedSecret)
+        const { publicKey, secretKey } = suite.KGenE(PRG(suite.lengths.seed))
+        const { secret, cipher } = suite.Encap(publicKey)
+        expect(suite.Decap(secretKey, cipher)).toEqual(secret)
       })
 
       it('is deterministic from its seed', () => {
-        const seed = randomBytes(kem.lengths.seed)
-        expect(kem.keygen(seed)).toEqual(kem.keygen(seed))
+        const seed = PRG(suite.lengths.seed)
+        expect(suite.KGenE(seed)).toEqual(suite.KGenE(seed))
       })
     })
   }
 })
 
 describe('signerSuites', () => {
-  for (const [name, signer] of Object.entries(signerSuites)) {
-    describe(name, () => {
+  for (const suite of Object.values(signerSuites)) {
+    describe(suite.cipherSuite, () => {
       it('verifies its own signature and rejects a tampered message', () => {
-        const { publicKey, secretKey } = signer.keygen(
-          randomBytes(signer.lengths.seed),
-        )
-        const message = encode('grant Alice read access')
-        const signature = signer.sign(message, secretKey)
-        expect(signer.verify(signature, message, publicKey)).toBe(true)
+        const { publicKey, secretKey } = suite.KGenS(PRG(suite.lengths.seed))
+        const m = encode('grant Alice read access')
+        const sig = suite.Sign(m, secretKey)
+        expect(suite.Verify(sig, m, publicKey)).toBe(true)
         expect(
-          signer.verify(
-            signature,
-            encode('grant Alice write access'),
-            publicKey,
-          ),
+          suite.Verify(sig, encode('grant Alice write access'), publicKey),
         ).toBe(false)
       })
 
       it('is deterministic from its seed', () => {
-        const seed = randomBytes(signer.lengths.seed)
-        expect(signer.keygen(seed)).toEqual(signer.keygen(seed))
+        const seed = PRG(suite.lengths.seed)
+        expect(suite.KGenS(seed)).toEqual(suite.KGenS(seed))
       })
     })
   }
@@ -124,7 +114,7 @@ describe('deriveAccountKeys', () => {
     describe(suite.cipherSuite, () => {
       it('is deterministic for the same password and salt', () => {
         const password = encode('correct horse battery staple')
-        const salt = randomBytes(32)
+        const salt = PRG(32)
         expect(deriveAccountKeys(password, salt, suite)).toEqual(
           deriveAccountKeys(password, salt, suite),
         )
@@ -132,33 +122,27 @@ describe('deriveAccountKeys', () => {
 
       it('derives keys that work with the suite’s own crypt and sign', () => {
         const password = encode('correct horse battery staple')
-        const salt = randomBytes(32)
+        const salt = PRG(32)
         const keys = deriveAccountKeys(password, salt, suite)
 
-        const { sharedSecret, cipherText } = suite.crypt.encapsulate(
-          keys.encryption.publicKey,
-        )
-        expect(
-          suite.crypt.decapsulate(cipherText, keys.encryption.secretKey),
-        ).toEqual(sharedSecret)
+        const { secret, cipher } = suite.crypt.Encap(keys.crypt.publicKey)
+        expect(suite.crypt.Decap(keys.crypt.secretKey, cipher)).toEqual(secret)
 
-        const message = encode('a signed message')
-        const signature = suite.sign.sign(message, keys.signing.secretKey)
-        expect(
-          suite.sign.verify(signature, message, keys.signing.publicKey),
-        ).toBe(true)
+        const m = encode('a signed message')
+        const sig = suite.sign.Sign(m, keys.sign.secretKey)
+        expect(suite.sign.Verify(sig, m, keys.sign.publicKey)).toBe(true)
       })
     })
   }
 
   it('keeps the master key, authentication key and known-user key disjoint', () => {
     const password = encode('correct horse battery staple')
-    const salt = randomBytes(32)
+    const salt = PRG(32)
     const keys = deriveAccountKeys(password, salt)
-    expect(keys.masterKey).not.toEqual(keys.authenticationKey)
+    expect(keys.masterKey).not.toEqual(keys.authKey)
     expect(keys.knownUserKey).not.toEqual(keys.masterKey)
     expect(keys.masterKey).toHaveLength(64)
-    expect(keys.authenticationKey).toHaveLength(64)
+    expect(keys.authKey).toHaveLength(64)
     expect(keys.knownUserKey).toHaveLength(32)
   })
 })

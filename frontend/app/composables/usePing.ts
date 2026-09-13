@@ -23,7 +23,6 @@ export default async function usePing(ws: WebSocket) {
 
   // TODO: only ping INTERVAL after last transmission to reduce traffic
   interval = setInterval(() => {
-    console.debug('ping')
     if (ws.readyState === WebSocket.OPEN) {
       ws.send('ping')
     } else {
