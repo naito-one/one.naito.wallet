@@ -3,6 +3,7 @@ import { secret } from 'encore.dev/config'
 import { db } from '../db/database'
 import { users } from '../db/schema'
 import { MAC, PRG, sHASH, verifySHASH } from '../lib/crypto'
+import { CURRENT_ACCOUNT_CIPHER_SUITE } from '../lib/shared'
 
 /**
  * In bytes, PRG(32) (docs/security-whitepaper.md, Section 5.2). Also the length of a decoy salt, so the two cannot be told apart
@@ -67,10 +68,17 @@ export async function authenticateUser(
   return valid ? user?.id : undefined
 }
 
+export interface KeyDerivation {
+  salt: string
+  cipherSuite: string
+}
+
 /**
- * The user's salt, or for an unknown username a decoy that is deterministic and indistinguishable from a real one without the server's key
+ * What the user's keys are derived with, or for an unknown username a decoy: a salt that is deterministic and indistinguishable from a real one without the server's key, and the suite a new account would register under
  */
-export async function findSalt(username: string): Promise<string> {
+export async function findKeyDerivation(
+  username: string,
+): Promise<KeyDerivation> {
   // always generate the dummy salt to prevent side-channel attacks
   const key = decoySaltKey()
   // an unset secret reads as empty on self-hosted environments too, which would let anyone compute the decoys
@@ -80,13 +88,9 @@ export async function findSalt(username: string): Promise<string> {
   const dummySalt = MAC(key, username).toString('base64')
 
   const [user] = await db
-    .select({ salt: users.salt })
+    .select({ salt: users.salt, cipherSuite: users.cipherSuite })
     .from(users)
     .where(eq(users.username, username))
 
-  if (user) {
-    return user.salt
-  }
-
-  return dummySalt
+  return user ?? { salt: dummySalt, cipherSuite: CURRENT_ACCOUNT_CIPHER_SUITE }
 }

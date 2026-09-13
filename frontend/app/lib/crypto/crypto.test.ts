@@ -1,20 +1,76 @@
 import { describe, expect, it } from 'vitest'
-import { accountSuites, deriveAccountKeys } from './account'
-import { kemSuites, signerSuites } from './publicKey'
+import {
+  CURRENT_ACCOUNT_SUITE,
+  accountSuite,
+  deriveAccountKeys,
+  resolveAccountSuite,
+} from './account'
+import {
+  grantSuite,
+  resolveGrantSuite,
+  unwrapDomainKey,
+  wrapDomainKey,
+} from './grant'
+import {
+  ML_DSA_87,
+  ML_DSA_87_P521_CONCAT,
+  ML_KEM_1024,
+  ML_KEM_1024_P521_QSF,
+  P521_ECDH,
+  P521_ECDSA,
+  kemSuites,
+  signerSuites,
+} from './publicKey'
 import {
   CURRENT_AEAD_SUITE,
   CURRENT_KDF_SUITE,
+  HKDF_SHA512,
   PRG,
+  SCRYPT,
   aeadSuites,
   kdfSuites,
 } from './primitives'
-import { resolveSuite } from './registry'
+import { registerSuites, resolveSuite, splitSuite } from './registry'
 
 const encode = (s: string) => new TextEncoder().encode(s)
 
 describe('resolveSuite', () => {
   it('throws on a name that was never registered, or was removed', () => {
     expect(() => resolveSuite({}, 'made-up', 'test')).toThrow(/made-up/)
+  })
+})
+
+describe('registerSuites', () => {
+  it('refuses a name containing the separator', () => {
+    expect(() => registerSuites([{ cipherSuite: 'a_b' }])).toThrow(/a_b/)
+  })
+})
+
+describe('splitSuite', () => {
+  it('throws on the wrong number of components', () => {
+    expect(() => splitSuite('a_b', 3)).toThrow(/a_b/)
+  })
+})
+
+describe('resolveAccountSuite', () => {
+  it('names KDF, KGenE and KGenS in that order', () => {
+    expect(CURRENT_ACCOUNT_SUITE.cipherSuite).toBe(
+      [
+        CURRENT_ACCOUNT_SUITE.kdf.cipherSuite,
+        CURRENT_ACCOUNT_SUITE.crypt.cipherSuite,
+        CURRENT_ACCOUNT_SUITE.sign.cipherSuite,
+      ].join('_'),
+    )
+    expect(resolveAccountSuite(CURRENT_ACCOUNT_SUITE.cipherSuite)).toEqual(
+      CURRENT_ACCOUNT_SUITE,
+    )
+  })
+
+  it('refuses a KDF that is not safe for a password', () => {
+    const { crypt, sign } = CURRENT_ACCOUNT_SUITE
+    expect(() =>
+      resolveAccountSuite(accountSuite(HKDF_SHA512, crypt, sign).cipherSuite),
+    ).toThrow(/hkdf-sha512/)
   })
 })
 
@@ -110,7 +166,12 @@ describe('signerSuites', () => {
 })
 
 describe('deriveAccountKeys', () => {
-  for (const suite of Object.values(accountSuites)) {
+  const suites = [
+    accountSuite(SCRYPT, ML_KEM_1024, ML_DSA_87),
+    accountSuite(SCRYPT, P521_ECDH, P521_ECDSA),
+    accountSuite(SCRYPT, ML_KEM_1024_P521_QSF, ML_DSA_87_P521_CONCAT),
+  ]
+  for (const suite of suites) {
     describe(suite.cipherSuite, () => {
       it('is deterministic for the same password and salt', () => {
         const password = encode('correct horse battery staple')
@@ -144,5 +205,49 @@ describe('deriveAccountKeys', () => {
     expect(keys.masterKey).toHaveLength(64)
     expect(keys.authKey).toHaveLength(64)
     expect(keys.knownUserKey).toHaveLength(32)
+  })
+})
+
+describe('wrapDomainKey', () => {
+  const walletId = crypto.randomUUID()
+
+  for (const crypt of Object.values(kemSuites)) {
+    for (const kdf of Object.values(kdfSuites)) {
+      for (const aead of Object.values(aeadSuites)) {
+        const suite = grantSuite(crypt, kdf, aead)
+        describe(suite.cipherSuite, () => {
+          const { publicKey, secretKey } = crypt.KGenE(PRG(crypt.lengths.seed))
+          const DOM_KEY_W = PRG(32)
+          const wrapped = wrapDomainKey(DOM_KEY_W, walletId, publicKey, suite)
+
+          it('unwraps under the suites its cipherSuite names', () => {
+            expect(resolveGrantSuite(wrapped.cipherSuite)).toEqual(suite)
+            expect(
+              unwrapDomainKey({ walletId, ...wrapped }, secretKey),
+            ).toEqual(DOM_KEY_W)
+          })
+
+          it('refuses to unwrap for another wallet', () => {
+            expect(() =>
+              unwrapDomainKey(
+                { walletId: crypto.randomUUID(), ...wrapped },
+                secretKey,
+              ),
+            ).toThrow()
+          })
+        })
+      }
+    }
+  }
+
+  it('names KGenE, KDF and SymEnc in that order, defaulting to the current KDF and AEAD', () => {
+    const suite = grantSuite(ML_KEM_1024_P521_QSF)
+    expect(suite.cipherSuite).toBe(
+      [
+        ML_KEM_1024_P521_QSF.cipherSuite,
+        CURRENT_KDF_SUITE.cipherSuite,
+        CURRENT_AEAD_SUITE.cipherSuite,
+      ].join('_'),
+    )
   })
 })

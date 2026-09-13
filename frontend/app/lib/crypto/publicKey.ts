@@ -90,7 +90,7 @@ export const ML_KEM_1024_P521_QSF = kemSuite(
 )
 
 /**
- * Every key encapsulation suite this client can still use, by the name a `users` account or a `wallet_access` grant names it with. Deleting an entry here is what actually retires a suite — anything still tagged with a name no longer listed can no longer be decapsulated
+ * Every key encapsulation suite this client can still use, by the name a `users` account's or a `wallet_access` grant's `cipherSuite` names it with. Deleting an entry here is what actually retires a suite — anything still tagged with a name no longer listed can no longer be decapsulated
  */
 export const kemSuites = registerSuites([
   ML_KEM_1024,
@@ -103,7 +103,7 @@ export const kemSuites = registerSuites([
  */
 export const ML_DSA_87 = signerSuite('ml-dsa87', ml_dsa87)
 /**
- * NIST P-521 ECDSA, no post-quantum component. Stored under the same name as `P521_ECDH`, since a KEM name and a signer name never share a registry
+ * NIST P-521 ECDSA, no post-quantum component. Stored under the same name as `P521_ECDH`, since a KEM name and a signer name never share a registry, and a composite `cipherSuite` tells them apart by position
  */
 export const P521_ECDSA = signerSuite('p521', p521Signer)
 /**
@@ -115,7 +115,7 @@ export const ML_DSA_87_P521_CONCAT = signerSuite(
 )
 
 /**
- * Every signing suite this client can still use, by the name a `users` account names it with. Deleting an entry here is what actually retires a suite
+ * Every signing suite this client can still use, by the name a `users` account's `cipherSuite` names it with. Deleting an entry here is what actually retires a suite
  */
 export const signerSuites = registerSuites([
   ML_DSA_87,

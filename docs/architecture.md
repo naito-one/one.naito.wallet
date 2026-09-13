@@ -192,7 +192,7 @@ Two _conflicting_ real actions on one occurrence — approved on one device, dis
 `backend/users` registers accounts and answers the salt lookup, `backend/sessions` logs in and out, and `backend/auth` resolves the session behind every authenticated request. What the client derives and sends is Section 5 of `security-whitepaper.md`.
 
 - `POST /api/users` registers an account from its username, salt, `AK`, public keys and self-signature, and logs it in. The account is usable immediately.
-- `GET /api/users/:username/salt` returns the salt to derive `AK` with. An unknown username gets a decoy instead, HMAC-SHA256 of the username under the `DecoySaltKey` secret, so the answer never reveals whether an account exists.
+- `GET /api/users/:username/salt` returns the salt and the account's `cipherSuite` to derive `AK` with. An unknown username gets a decoy instead, HMAC-SHA256 of the username under the `DecoySaltKey` secret beside the suite a new account would register under, so the answer does not reveal whether an account exists.
 - `POST /api/sessions` logs in with the username and `AK`. An unknown username is verified against a dummy hash, so the timing does not reveal it either.
 - `DELETE /api/sessions/current` logs out the session making the call.
 

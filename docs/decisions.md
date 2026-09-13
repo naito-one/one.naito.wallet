@@ -334,7 +334,27 @@ Each primitive is a registry: a name to a suite, in `frontend/app/lib/crypto/pub
 
 Naming each hybrid precisely, rather than reusing the proof of concept's single generic "hybrid" for both the KEM and the signer, is what makes this safe: `ml-kem1024-p521-qsf` and `ml-dsa87-p521-concat` each name one specific construction, so a future, differently-built pairing of the same two algorithms gets its own name instead of silently replacing this one under a shared label. See "The classical partner in both hybrids is P-521, not P-384" above for how those two are built.
 
-**`KemSuite` and `SignerSuite` are the interface this is built on**, in `publicKey.ts`. Both wrap the shape `@noble/post-quantum/hybrid.js` already builds every KEM and signer to, under the whitepaper's names: `KGenE`/`Encap`/`Decap` and `KGenS`/`Sign`/`Verify`. A bare post-quantum algorithm, a classical curve wrapped with the library's `ecdhKem`/`ecSigner`, and a hybrid combiner built from `combineKEMS`/`combineSigners` all satisfy it identically, so nothing that calls into a suite — `deriveAccountKeys` today, the wrap/unwrap and sign/verify paths sharing and rotation will need — has to know which kind it was given.
+**`KemSuite` and `SignerSuite` are the interface this is built on**, in `publicKey.ts`. Both wrap the shape `@noble/post-quantum/hybrid.js` already builds every KEM and signer to, under the whitepaper's names: `KGenE`/`Encap`/`Decap` and `KGenS`/`Sign`/`Verify`. A bare post-quantum algorithm, a classical curve wrapped with the library's `ecdhKem`/`ecSigner`, and a hybrid combiner built from `combineKEMS`/`combineSigners` all satisfy it identically, so nothing that calls into a suite — `deriveAccountKeys`, `wrapDomainKey` and `unwrapDomainKey` today, the sign/verify paths sharing and rotation will need — has to know which kind it was given.
+
+### A `cipherSuite` names everything needed to reverse it, joined in order
+
+**Decision.** Each `cipherSuite` names every suite needed to open, unwrap or re-derive what it labels, joined with `_` in the order they are applied: `SymEnc` on a sealed row, `KDF_KGenE_KGenS` on a `users` account, `KGenE_KDF_SymEnc` on a `wallet_access` grant. Section 4 of the whitepaper specifies them. Each component resolves in its own registry, so any combination of registered suites can be read, and `registerSuites` refuses a name containing `_` so a composite is never ambiguous.
+
+An account's used to name only its KEM and signer, and a grant's only a KEM, so the KDF of both and the AEAD of a grant were whatever the code's current default happened to be — the dependency crypto-agility exists to remove. Login also derived under the current suite rather than the account's own, because nothing returned it.
+
+**The grant carries its KEM, although the grantee's account names one too.** A password rotation (whitepaper Section 5.4) changes the account's suite before every grant has been rewrapped, and a grant should be openable on what it carries.
+
+**The grant does not carry its signer.** Which suite the signing key belongs to is a fact about the granter's account, published beside `PK_S`. A copy on the grant could only disagree with it.
+
+**The account's KDF resolves in a narrower registry.** The server supplies the account's `cipherSuite` before login, so it chooses what the client stretches the password with. `passwordKdfSuites` holds only suites fit for a password, so the most a server can do is name another of those.
+
+**The decoy for an unknown username names the current account suite**, `CURRENT_ACCOUNT_CIPHER_SUITE` in `shared/shared.ts`, where the server can read it too. Client and server ship as one image, so it always matches what a new account registers under.
+
+**Cost accepted.** An account registered under an older suite answers with a suite no unknown username gets, so it can be told apart from a missing one. Usernames are random and identify no one (see The username is random, system-assigned, and stored in plaintext), so this reveals only that some random handle exists. We would need a deterministic random suite from a list of previously used suites in production to prevent this leak.
+
+**Rejected: one column per primitive.** Would undo the single `cipherSuite` column decided above for a structure only the client ever parses, and a sealed row's `cipherSuite`, bound into its associated data, would become several.
+
+**Rejected: registering every combination as a named suite**, as account suites used to be. A grant's KEM is dictated by whoever receives it, so the combinations a client must read cannot be listed in advance, and such a list grows multiplicatively with every new component.
 
 ---
 

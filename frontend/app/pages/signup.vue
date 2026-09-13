@@ -3,7 +3,7 @@ import * as z from 'zod'
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { coercedString } from '~/utils'
 import getRequestClient from '~/lib/getRequestClient'
-import { CURRENT_ACCOUNT_SUITE, deriveAccountKeys } from '~/lib/crypto/account'
+import { deriveAccountKeys } from '~/lib/crypto/account'
 import { PRG } from '~/lib/crypto/primitives'
 import { Buffer } from 'buffer'
 
@@ -45,12 +45,14 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     const password = encoder.encode(state.password)
     const salt = PRG(32)
 
+    // when registering, the cipherSuite will be the current default
     keys.value = deriveAccountKeys(password, salt)
+    const { suite } = keys.value
 
     session.value = await client.users.signup({
       username: state.username,
       authKey: Buffer.from(keys.value.authKey).toString('base64'),
-      cipherSuite: CURRENT_ACCOUNT_SUITE.cipherSuite,
+      cipherSuite: suite.cipherSuite,
       encryptionPublicKey: Buffer.from(keys.value.crypt.publicKey).toString(
         'base64',
       ),
@@ -58,10 +60,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
         'base64',
       ),
       encryptionPublicKeySignature: Buffer.from(
-        CURRENT_ACCOUNT_SUITE.sign.Sign(
-          keys.value.crypt.publicKey,
-          keys.value.sign.secretKey,
-        ),
+        suite.sign.Sign(keys.value.crypt.publicKey, keys.value.sign.secretKey),
       ).toString('base64'),
       salt: Buffer.from(salt).toString('base64'),
     })

@@ -14,10 +14,11 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - Authenticated endpoints, the sync stream included, take a session token as `Authorization: Bearer <token>` instead of accepting a bare username.
 - Wallet data is now end-to-end encrypted before it reaches the server: every synced row's non-identifying columns are sealed into `payload` under the wallet's domain key, with the row's plaintext columns bound in as associated data, replacing the placeholder `unsealed` payload format. Key encapsulation and signing default to hybrid ML-KEM-1024/P-521 and ML-DSA-87/P-521, alongside bare and classical-only alternatives (`docs/security-whitepaper.md`).
 - The column naming the cipher suite a value was produced under is now `cipherSuite` everywhere it appears, instead of `method` on sealed rows and `wallet_access` grants and `keyMethod` on `users` accounts.
+- An account's `cipherSuite` names its KDF as well as its KEM and signer, and a grant's names its KEM, KDF and AEAD, so neither depends on the app's current defaults to be read. Logging in derives keys under the account's own suite, and refuses one whose KDF is unfit for a password.
 
 ### Added
 
-- Accounts: `POST /api/users` registers one and logs it in, `GET /api/users/:username/salt` returns the salt to derive the authentication key with, and `POST /api/sessions` and `DELETE /api/sessions/current` log in and out.
+- Accounts: `POST /api/users` registers one and logs it in, `GET /api/users/:username/salt` returns the salt and cipher suite to derive the authentication key with, and `POST /api/sessions` and `DELETE /api/sessions/current` log in and out.
 
 - `GET /api/wallets` returns the wallets a newly received access grant names, which the sync stream cannot push.
 - Sharing a wallet: the grants a user issued sync on `wallet_access_issued`, where they can share a wallet they hold, unshare it, or rewrite a grant's key material. The grants a user holds sync on `wallet_access_held`, where they can claim a new wallet or drop their own access.

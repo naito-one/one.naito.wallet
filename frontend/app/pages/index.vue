@@ -2,12 +2,8 @@
 import { eq, not } from 'drizzle-orm'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
-import { CURRENT_ACCOUNT_SUITE } from '~/lib/crypto/account'
-import {
-  CURRENT_AEAD_SUITE,
-  CURRENT_KDF_SUITE,
-  PRG,
-} from '~/lib/crypto/primitives'
+import { grantSuite, wrapDomainKey } from '~/lib/crypto/grant'
+import { PRG } from '~/lib/crypto/primitives'
 import { Buffer } from 'buffer'
 
 definePageMeta({ sync: ['wallet'] })
@@ -58,6 +54,7 @@ async function createWallet(name: string, userId: string) {
       .returning({ id: schema.wallet.id })
     // TODO: Phase 3, wrap a new domain key for ourselves and sign the grant (docs/security-whitepaper.md, Section 8.1)
 
+    const { suite } = keys.value
     const accessLevel = 'write'
     const grantedAt = new Date()
     const DOM_KEY_W = PRG(32)
@@ -66,23 +63,20 @@ async function createWallet(name: string, userId: string) {
     const bAccessLevel = encoder.encode(accessLevel)
     const bGrantedAt = encoder.encode(grantedAt.toJSON())
 
-    // encapsulate for ourselves
-    const { secret, cipher } = CURRENT_ACCOUNT_SUITE.crypt.Encap(
-      keys.value.crypt.publicKey,
-    )
-    const K_wrap = CURRENT_KDF_SUITE.KDF(secret, bWalletId, 32)
-    const ENC_DOM_KEY = CURRENT_AEAD_SUITE.SymEnc(K_wrap, DOM_KEY_W)
-
     await tx.insert(schema.walletAccess).values({
       userId,
       walletId: created!.id,
       grantedBy: userId,
       accessLevel,
       grantedAt,
-      cipherSuite: CURRENT_ACCOUNT_SUITE.cipherSuite, // TODO: needs to know about aead as well
-      cipher,
-      encDomainKey: ENC_DOM_KEY,
-      signature: CURRENT_ACCOUNT_SUITE.sign.Sign(
+      // encapsulate for ourselves
+      ...wrapDomainKey(
+        DOM_KEY_W,
+        created!.id,
+        keys.value.crypt.publicKey,
+        grantSuite(suite.crypt),
+      ),
+      signature: suite.sign.Sign(
         Buffer.concat([
           bWalletId,
           bUserId,

@@ -3,7 +3,7 @@ import * as z from 'zod'
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { coercedString } from '~/utils'
 import getRequestClient from '~/lib/getRequestClient'
-import { deriveAccountKeys } from '~/lib/crypto/account'
+import { deriveAccountKeys, resolveAccountSuite } from '~/lib/crypto/account'
 import { Buffer } from 'buffer'
 
 const session = useSession()
@@ -42,12 +42,13 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
 
   try {
     const password = encoder.encode(state.password)
-    const salt = Buffer.from(
-      (await client.users.getSalt(state.username)).salt,
-      'base64',
-    )
+    const { salt, cipherSuite } = await client.users.getSalt(state.username)
 
-    keys.value = deriveAccountKeys(password, salt)
+    keys.value = deriveAccountKeys(
+      password,
+      Buffer.from(salt, 'base64'),
+      resolveAccountSuite(cipherSuite),
+    )
 
     session.value = await client.sessions.login({
       authKey: Buffer.from(keys.value.authKey).toString('base64'),

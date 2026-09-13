@@ -39,12 +39,17 @@ export const HKDF_SHA512: KdfSuite = {
 }
 
 /**
- * Every KDF this client can still reproduce existing key material with, by the name a `users` account or a wrapped domain key names it with
+ * Every KDF this client can still reproduce existing key material with, by the name a `wallet_access` grant's `cipherSuite` names it with
  */
 export const kdfSuites = registerSuites([SCRYPT, HKDF_SHA512])
 
 /**
- * The KDF new account and domain key material is derived under. Existing material keeps whatever suite it was derived with — see `kdfSuites`
+ * The subset of `kdfSuites` safe to stretch a password with, and the only ones a `users` account's `cipherSuite` may name. The server supplies that name before login, so accepting any KDF there would let it choose a fast one and receive an `AK` cheap enough to grind the password from
+ */
+export const passwordKdfSuites = registerSuites([SCRYPT])
+
+/**
+ * The KDF a new grant wraps its domain key under. An existing grant keeps whatever suite it names — see `kdfSuites`. A new account's KDF is part of `CURRENT_ACCOUNT_SUITE` instead
  */
 export const CURRENT_KDF_SUITE = SCRYPT
 
@@ -84,11 +89,11 @@ export const XCHACHA20POLY1305 = managedAead(
 export const AES256GCMSIV = managedAead('aes256gcmsiv', gcmsiv)
 
 /**
- * Every symmetric suite this client can still open a sealed `payload` with, by the name its `cipherSuite` column names it with. Deleting an entry here is what actually retires a suite — an existing row tagged with a removed name can no longer be opened
+ * Every symmetric suite this client can still open a sealed `payload` or a wrapped domain key with, by the name a sealed row's or a `wallet_access` grant's `cipherSuite` names it with. Deleting an entry here is what actually retires a suite — anything still tagged with a removed name can no longer be opened
  */
 export const aeadSuites = registerSuites([XCHACHA20POLY1305, AES256GCMSIV])
 
 /**
- * The suite new rows are sealed under. An existing row keeps whatever suite it was sealed with, named in its own `cipherSuite` column — see `aeadSuites`
+ * The suite new rows are sealed and new domain keys are wrapped under. An existing row or grant keeps whatever suite its own `cipherSuite` names — see `aeadSuites`
  */
 export const CURRENT_AEAD_SUITE = XCHACHA20POLY1305

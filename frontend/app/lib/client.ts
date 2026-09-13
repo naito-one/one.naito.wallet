@@ -273,6 +273,11 @@ export namespace users {
          * As base64
          */
         salt: string
+
+        /**
+         * The account's `KDF_KGenE_KGenS` (docs/security-whitepaper.md, Section 4)
+         */
+        cipherSuite: string
     }
 
     export class ServiceClient {
@@ -285,7 +290,7 @@ export namespace users {
         }
 
         /**
-         * The salt to derive the authentication key with before logging in (docs/security-whitepaper.md, Section 5.3)
+         * The salt and cipher suite to derive the authentication key with before logging in (docs/security-whitepaper.md, Section 5.3)
          * 
          * Answers for any username, so it cannot be used to tell which ones exist
          */

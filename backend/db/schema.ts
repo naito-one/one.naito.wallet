@@ -41,7 +41,7 @@ const syncColumns = {
  */
 const sealedColumns = {
   payload: bytea('payload').notNull(),
-  // names the AEAD suite `payload` was sealed under, so a suite can be retired without breaking rows sealed under it (Section 4)
+  // `SymEnc`, the one suite `payload` was sealed under, such as "xchacha20poly1305" (Section 4). The key it was sealed with carries no suite of its own
   cipherSuite: p.text('cipher_suite').notNull(),
 }
 
@@ -68,7 +68,7 @@ export const users = p.pgTable('users', {
     'encryption_public_key_signature',
   ).notNull(),
 
-  // names the KEM and signer this account's four public keys above were generated under, joined into one name (Section 4) — see frontend/app/lib/crypto/account.ts
+  // `KDF_KGenE_KGenS`, such as "scrypt_ml-kem1024-p521-qsf_ml-dsa87-p521-concat": the KDF every key of the account is derived with, then the suites of the two keypairs above (Section 4). Returned with `salt` at login, since it is needed before `AK` can be derived — see frontend/app/lib/crypto/account.ts
   cipherSuite: p.text('cipher_suite').notNull(),
 })
 
@@ -133,10 +133,10 @@ export const walletAccess = p.pgTable(
 
     grantedAt: p.timestamp('granted_at', { withTimezone: true }).notNull(),
 
-    // names the KEM suite `cipher` and `encDomainKey` were produced under, so an old grant stays readable even once a newer suite is preferred (Section 4)
+    // `KGenE_KDF_SymEnc`, such as "ml-kem1024-p521-qsf_scrypt_xchacha20poly1305": the grantee's KEM `cipher` was produced under, the KDF that turns its secret into K_wrap, and the AEAD `encDomainKey` was sealed under (Section 4) — see frontend/app/lib/crypto/grant.ts
     cipherSuite: p.text('cipher_suite').notNull(),
 
-    // Sign(walletId || userId || PK_S_user || accessLevel || grantedAt, SK_S_grantedBy)
+    // Sign(walletId || userId || PK_S_user || accessLevel || grantedAt, SK_S_grantedBy), under the signer `grantedBy`'s own account `cipherSuite` names
     signature: bytea('signature').notNull(),
 
     ...syncColumns,

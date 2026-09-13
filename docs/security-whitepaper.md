@@ -1,6 +1,6 @@
 # Naito Wallet: End-to-End Encrypted Personal Finance
 
-**Version 0.4 (draft).** Changelog in Appendix A.
+**Version 0.5 (draft).** Changelog in Appendix A.
 
 ## Abstract
 
@@ -76,6 +76,14 @@ Synchronisation uses a single bidirectional WebSocket per table, opened after au
 
 Crypto-agility — the ability to substitute a different algorithm for each primitive — is a design goal. It serves portability across execution environments, allows trading performance against security for a given deployment, and allows a primitive to be replaced if it is broken without redesigning the system. Every stored ciphertext and key record therefore carries a `cipherSuite` identifier naming the primitives used to produce it, so a database may contain records made under several suites simultaneously and a rotation to a new suite can be gradual. This applies on a sealed row (Section 6.3), on a `wallet_access` grant (Section 8.1), and on a `users` account (Section 5.2).
 
+A `cipherSuite` names every suite needed to open, unwrap or re-derive what it labels, and nothing else. Where that is more than one, their names are joined with `_` in the order the operations are applied; no individual suite's name contains `_`, so the components are recovered by position.
+
+| Carried by                            | Format             | Example                                           | Covers                                                                                                                                                                                        |
+| ------------------------------------- | ------------------ | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a sealed row (Section 6.3)            | `SymEnc`           | `xchacha20poly1305`                               | The payload. Its key is a random domain key, or the known-user key the owner's account suite covers, so it needs no suite of its own                                                          |
+| a `users` account (Section 5.2)       | `KDF_KGenE_KGenS`  | `scrypt_ml-kem1024-p521-qsf_ml-dsa87-p521-concat` | Every key derived from the password (Section 5.1), the known-user key included, every signature the account makes, and every encapsulation to it                                              |
+| a `wallet_access` grant (Section 8.1) | `KGenE_KDF_SymEnc` | `ml-kem1024-p521-qsf_scrypt_xchacha20poly1305`    | The wrapped domain key (Section 6.1). `KGenE` is the grantee's, the suite their `PK_E` was generated under. The grant's signature is verified under the granter's account suite, not this one |
+
 The following are the v1 defaults.
 
 - `PRG(L)` — the platform's cryptographically secure pseudo-random generator, returning `L` bytes.
@@ -121,7 +129,7 @@ The client generates `salt = PRG(32)`, derives the values above, and sends to th
 - `AK`;
 - `PK_E` and `PK_S`;
 - `Sign(PK_E, SK_S)`, the user's own signature over their encryption public key;
-- `cipherSuite`, naming the `KGenE`/`KGenS` pairing `PK_E` and `PK_S` were generated under (Section 4).
+- `cipherSuite`, naming the `KDF` everything above was derived with and the `KGenE` and `KGenS` suites `PK_E` and `PK_S` were generated under (Section 4).
 
 The server stores the username, the salt, the two public keys, the signature and `cipherSuite` as given, and stores `sHASH(AK)` rather than `AK` itself, so that a database dump does not yield a value that can be replayed to log in.
 
@@ -129,7 +137,9 @@ The self-signature is what makes `PK_E` trustworthy to anyone who has verified `
 
 ### 5.3 Login
 
-The client sends the username; the server returns the corresponding salt. For an unknown username it returns `MAC(K_decoy, username)`, where `K_decoy` is a server-side secret: a deterministic pseudo-random salt of the same length as a real one, so that repeated queries are consistent and the response shape does not distinguish existing users from absent ones.
+The client sends the username; the server returns the corresponding salt and the account's `cipherSuite`, since both are needed before anything can be derived. For an unknown username it returns `MAC(K_decoy, username)`, where `K_decoy` is a server-side secret: a deterministic pseudo-random salt of the same length as a real one, so that repeated queries are consistent and the response shape does not distinguish existing users from absent ones. Beside it, it returns the `cipherSuite` a new registration would use.
+
+The client refuses a `cipherSuite` whose `KDF` is not fit to stretch a password. The server chooses what that name says, and without this check could name a fast `KDF` and receive an `AK` from which the password is far cheaper to grind.
 
 The client derives `MK` and `AK` as above and sends `AK`. The server compares `sHASH(AK)` against the stored value and, on success, issues a session token `token = PRG(32)`. `MK` never leaves the device. The server stores only `HASH(token)`, so like `sHASH(AK)` it cannot be replayed from a database dump. A fast hash suffices here because the token, unlike a password, is uniformly random and cannot be guessed.
 
@@ -271,13 +281,13 @@ Bob grants Alice access to wallet `W`, having verified her as in Section 7:
 
 1. Bob's client re-verifies Alice's keys (Section 7.4).
 2. It computes `(secret, cipher) = Encap(PK_E_alice)` and wraps the domain key as in Section 6.1, yielding `ENC_DOM_KEY`.
-3. It uploads an access grant: `(wallet_id, user_id, cipher, ENC_DOM_KEY, access_level, granted_at, cipherSuite, sig)`, where `cipherSuite` names the `KGenE` suite `cipher` was produced under, and
+3. It uploads an access grant: `(wallet_id, user_id, cipher, ENC_DOM_KEY, access_level, granted_at, cipherSuite, sig)`, where `cipherSuite` names the `KGenE`, `KDF` and `SymEnc` suites the domain key was wrapped under (Section 4), `KGenE` being the one Alice's account names, and
 
    ```
    sig = Sign(wallet_id || user_id || PK_S_alice || access_level || granted_at, SK_S_bob)
    ```
 
-4. Alice's client is notified of the new grant on its next connection, or immediately if it is already connected. It verifies `sig` against Bob's signing key — re-fetched and re-checked as in Section 7.4 — recovers the shared secret with `Decap(SK_E_alice, cipher)`, unwraps `DOM_KEY_W`, and can read the wallet.
+4. Alice's client is notified of the new grant on its next connection, or immediately if it is already connected. It verifies `sig` against Bob's signing key, under the `KGenS` his account names — re-fetched and re-checked as in Section 7.4 — recovers the shared secret with `Decap(SK_E_alice, cipher)`, unwraps `DOM_KEY_W`, and can read the wallet.
 
 The signature binds the grant to Alice's _signing key_, not merely to her user id. A server that swapped which user an id refers to, or that altered the access level, would invalidate the signature.
 
@@ -349,6 +359,8 @@ The design presented here holds a user's financial history in a form the operato
 Its cost is a set of limitations we prefer to state plainly rather than paper over: a forgotten password is unrecoverable, forward secrecy is out of reach, write permissions are a convenience rather than a guarantee, and a web application cannot defend against its own compromised delivery. Several of these are consequences of the threat model rather than defects within it — a system that could recover a forgotten password would be a system that could read the data.
 
 ## Appendix A — Changelog
+
+**0.5** — Specifies the format of every `cipherSuite` (Section 4): an account's names its `KDF` as well as `KGenE` and `KGenS`, and a grant's names `KGenE`, `KDF` and `SymEnc` rather than `KGenE` alone. The salt lookup returns the account's `cipherSuite`, and the client refuses one whose `KDF` is unfit for a password (Section 5.3).
 
 **0.4** — Adds `HASH` and `MAC` to the notation (Section 4), and states the session token and the decoy salt in terms of them (Section 5.3).
 

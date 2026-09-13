@@ -1,51 +1,58 @@
 import { Buffer } from 'buffer'
+import { CURRENT_ACCOUNT_CIPHER_SUITE } from '../shared'
 import {
-  ML_DSA_87,
-  ML_DSA_87_P521_CONCAT,
-  ML_KEM_1024,
-  ML_KEM_1024_P521_QSF,
-  P521_ECDH,
-  P521_ECDSA,
+  kemSuites,
+  signerSuites,
   type KemSuite,
   type SignerSuite,
 } from './publicKey'
-import { CURRENT_KDF_SUITE, type KdfSuite } from './primitives'
-import { registerSuites } from './registry'
+import { passwordKdfSuites, type KdfSuite } from './primitives'
+import { composeSuite, resolveSuite, splitSuite } from './registry'
 
 /**
- * The paired KEM and signer a `users` account's four public keys were generated under, named by joining both suites' own names
+ * The suites a `users` account derives its keys under, named `KDF_KGenE_KGenS` in its `cipherSuite` column (docs/security-whitepaper.md, Section 4)
  */
 export interface AccountSuite {
   cipherSuite: string
+  kdf: KdfSuite
   crypt: KemSuite
   sign: SignerSuite
 }
 
-function accountSuite(crypt: KemSuite, sign: SignerSuite): AccountSuite {
-  return {
-    cipherSuite: `${crypt.cipherSuite}_${sign.cipherSuite}`,
-    crypt,
-    sign,
-  }
+export function accountSuite(
+  kdf: KdfSuite,
+  crypt: KemSuite,
+  sign: SignerSuite,
+): AccountSuite {
+  return { cipherSuite: composeSuite(kdf, crypt, sign), kdf, crypt, sign }
 }
 
-const HYBRID = accountSuite(ML_KEM_1024_P521_QSF, ML_DSA_87_P521_CONCAT)
+/**
+ * The account suite a `users` row's `cipherSuite` names. Its KDF must be in `passwordKdfSuites`, since the server supplies this name before login
+ *
+ * @throws If the name doesn't have three components, or any of them isn't registered
+ */
+export function resolveAccountSuite(cipherSuite: string): AccountSuite {
+  const [kdf, crypt, sign] = splitSuite(cipherSuite, 3)
+  return accountSuite(
+    resolveSuite(passwordKdfSuites, kdf!, 'password KDF'),
+    resolveSuite(kemSuites, crypt!, 'KEM'),
+    resolveSuite(signerSuites, sign!, 'signer'),
+  )
+}
 
 /**
- * Every account suite this client can still derive keys under, by the name a `users` account names its `cipherSuite` column with. Deleting an entry here is what actually retires a suite — an account still tagged with a removed name can no longer log in
+ * The suite a new registration derives its keys under. An existing account keeps whatever suite its own `cipherSuite` names — see `resolveAccountSuite`
  */
-export const accountSuites = registerSuites([
-  accountSuite(ML_KEM_1024, ML_DSA_87),
-  accountSuite(P521_ECDH, P521_ECDSA),
-  HYBRID,
-])
-
-/**
- * The suite a new registration derives its keys under. An existing account keeps whatever suite it registered with, named in its own `cipherSuite` column — see `accountSuites`
- */
-export const CURRENT_ACCOUNT_SUITE = HYBRID
+export const CURRENT_ACCOUNT_SUITE = resolveAccountSuite(
+  CURRENT_ACCOUNT_CIPHER_SUITE,
+)
 
 export interface AccountKeys {
+  /**
+   * What every key below was derived under, and what signing and encapsulating to this account use
+   */
+  suite: AccountSuite
   /**
    * `MK`. Never sent to the server. Everything else here is derived from it
    */
@@ -67,15 +74,14 @@ export interface AccountKeys {
  *
  * @param password UTF-8 encoded
  * @param salt Unique per account, generated at registration and never secret
- * @param suite The account's own suite: `CURRENT_ACCOUNT_SUITE` when registering, whatever `accountSuites[account.cipherSuite]` resolves to when logging in
- * @param kdf The account's own KDF, the same way: `CURRENT_KDF_SUITE` when registering, whatever the account was registered with when logging in
+ * @param suite `CURRENT_ACCOUNT_SUITE` when registering, the account's own `cipherSuite` resolved with `resolveAccountSuite` when logging in
  */
 export function deriveAccountKeys(
   password: Uint8Array,
   salt: Uint8Array,
   suite: AccountSuite = CURRENT_ACCOUNT_SUITE,
-  kdf: KdfSuite = CURRENT_KDF_SUITE,
 ): AccountKeys {
+  const { kdf } = suite
   const K = kdf.KDF(password, salt, 128)
   const masterKey = K.slice(0, 64)
   const authKey = K.slice(64, 128)
@@ -101,6 +107,7 @@ export function deriveAccountKeys(
   )
 
   return {
+    suite,
     masterKey,
     authKey,
     crypt: { publicKey: crypt.publicKey, secretKey: crypt.secretKey },
