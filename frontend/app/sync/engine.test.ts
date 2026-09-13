@@ -7,12 +7,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import migrations from '../db/migrations/export.json'
 import * as schema from '../db/schema'
 import type { sync } from '../lib/client'
-import {
-  clearDomainKeys,
-  setDomainKey,
-  setKnownUserKey,
-} from '../lib/crypto/keyStore'
-import { CURRENT_AEAD_SUITE } from '../lib/crypto/primitives'
+import { accountSuite, deriveAccountKeys } from '../lib/crypto/account'
+import { CURRENT_AEAD_SUITE, HKDF_SHA512 } from '../lib/crypto/primitives'
+import { P521_ECDH, P521_ECDSA } from '../lib/crypto/publicKey'
+import { endSession, setDomainKey, startSession } from '../lib/session'
 import { decode, encode } from './codec'
 import type { WireStream } from './connection'
 import { SyncEngine } from './engine'
@@ -153,6 +151,12 @@ class FakeServer {
 
 const USER = '11111111-1111-4111-8111-111111111111'
 const WALLET = '22222222-2222-4222-8222-222222222222'
+// fast suites, since nothing here needs a password stretched
+const KEYS = deriveAccountKeys(
+  new Uint8Array(32),
+  new Uint8Array(32),
+  accountSuite(HKDF_SHA512, P521_ECDH, P521_ECDSA),
+)
 const JANUARY = new Date('2026-01-01T00:00:00.000Z')
 
 async function waitFor(
@@ -239,16 +243,15 @@ beforeEach(async () => {
       server.wallets.filter((w) => ids.includes(w.id as string)),
     retryDelay: 10,
   })
-  // codec.ts needs a key to seal and open rows against; real wallet creation, sharing and login don't exist yet (docs/roadmap.md, Phase 3), so tests stand in for them
+  // codec.ts needs a key to seal and open rows against, so tests stand in for login and for unwrapping a held grant
+  startSession({ token: 'token', userId: USER }, 'test', KEYS)
   setDomainKey(WALLET, new Uint8Array(32).fill(7))
-  setKnownUserKey(new Uint8Array(32).fill(9))
 })
 
 afterEach(async () => {
   await engine.stop()
   await pg.close()
-  clearDomainKeys()
-  setKnownUserKey(undefined)
+  endSession()
 })
 
 const outbox = () => db.select().from(schema.syncOutbox)

@@ -15,6 +15,7 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - Wallet data is now end-to-end encrypted before it reaches the server: every synced row's non-identifying columns are sealed into `payload` under the wallet's domain key, with the row's plaintext columns bound in as associated data, replacing the placeholder `unsealed` payload format. Key encapsulation and signing default to hybrid ML-KEM-1024/P-521 and ML-DSA-87/P-521, alongside bare and classical-only alternatives (`docs/security-whitepaper.md`).
 - The column naming the cipher suite a value was produced under is now `cipherSuite` everywhere it appears, instead of `method` on sealed rows and `wallet_access` grants and `keyMethod` on `users` accounts.
 - An account's `cipherSuite` names its KDF as well as its KEM and signer, and a grant's names its KEM, KDF and AEAD, so neither depends on the app's current defaults to be read. Logging in derives keys under the account's own suite, and refuses one whose KDF is unfit for a password.
+- Logging out ends the session on the server too, and forgets the account's keys and every wallet key on the device.
 
 ### Added
 
@@ -26,6 +27,7 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 ### Fixed
 
+- A newly created wallet uploads from the device that created it, instead of staying queued for want of its domain key.
 - Uploading a large batch through the sync engine no longer fails once it exceeds about 200 rows.
 - Sync streams on tables with encrypted or key columns no longer hang without sending their initial sync; binary columns now travel as base64.
 - Writes sent over a sync stream no longer fail on their timestamps.

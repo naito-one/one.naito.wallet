@@ -1,9 +1,10 @@
 <script setup lang="ts">
-const session = useSession()
+import { logout, session } from '~/lib/session'
+
 const localePath = useLocalePath()
 
-async function logout() {
-  session.value = null
+async function onLogout() {
+  await logout()
   await navigateTo(localePath('/login'))
 }
 </script>
@@ -13,7 +14,7 @@ async function logout() {
       class="fixed top-0 left-0 z-20 flex h-16 w-full items-center gap-4 bg-white p-4 shadow"
     >
       <span v-if="session" class="ml-auto"> Welcome {{ session.userId }} </span>
-      <UButton v-if="session" @click="logout"> Logout </UButton>
+      <UButton v-if="session" @click="onLogout"> Logout </UButton>
     </header>
     <slot />
   </main>

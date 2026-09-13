@@ -1,5 +1,5 @@
 import { db, pg } from '~/db/database'
-import getRequestClient from '~/lib/getRequestClient'
+import { authenticatedClient, session } from '~/lib/session'
 import { SyncEngine } from '~/sync/engine'
 import type { SyncTableName } from '~/sync/registry'
 import usePing from '~/composables/usePing'
@@ -14,13 +14,7 @@ declare module '#app' {
 }
 
 export default defineNuxtPlugin(() => {
-  const session = useSession()
-  const client = getRequestClient().with({
-    auth: () =>
-      session.value
-        ? { authorization: `Bearer ${session.value.token}` }
-        : undefined,
-  })
+  const client = authenticatedClient()
 
   const engine = new SyncEngine({
     db,

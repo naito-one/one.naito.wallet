@@ -2,18 +2,14 @@
 import { eq, not } from 'drizzle-orm'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
-import { grantSuite, wrapDomainKey } from '~/lib/crypto/grant'
-import { PRG } from '~/lib/crypto/primitives'
-import { Buffer } from 'buffer'
+import { claimWallet, session } from '~/lib/session'
 
 definePageMeta({ sync: ['wallet'] })
 
 const localePath = useLocalePath()
-const session = useSession()
-const keys = useAccountKeys()
 const { status } = useNuxtApp().$sync
 
-if (!session.value || !keys.value) {
+if (!session.value) {
   await navigateTo(localePath('/login'))
 }
 
@@ -41,52 +37,13 @@ const showModal = computed({
 /**
  * Store a wallet and grant ourselves access to it, which claims it on the server (docs/architecture.md)
  */
-async function createWallet(name: string, userId: string) {
-  const encoder = new TextEncoder()
+async function createWallet(name: string) {
   await db.transaction(async (tx) => {
-    if (!keys.value) {
-      // TODO: shouldn't happen, but handle anyways
-      return
-    }
     const [created] = await tx
       .insert(schema.wallet)
       .values({ name, created: new Date() })
       .returning({ id: schema.wallet.id })
-    // TODO: Phase 3, wrap a new domain key for ourselves and sign the grant (docs/security-whitepaper.md, Section 8.1)
-
-    const { suite } = keys.value
-    const accessLevel = 'write'
-    const grantedAt = new Date()
-    const DOM_KEY_W = PRG(32)
-    const bWalletId = encoder.encode(created!.id)
-    const bUserId = encoder.encode(userId)
-    const bAccessLevel = encoder.encode(accessLevel)
-    const bGrantedAt = encoder.encode(grantedAt.toJSON())
-
-    await tx.insert(schema.walletAccess).values({
-      userId,
-      walletId: created!.id,
-      grantedBy: userId,
-      accessLevel,
-      grantedAt,
-      // encapsulate for ourselves
-      ...wrapDomainKey(
-        DOM_KEY_W,
-        created!.id,
-        keys.value.crypt.publicKey,
-        grantSuite(suite.crypt),
-      ),
-      signature: suite.sign.Sign(
-        Buffer.concat([
-          bWalletId,
-          bUserId,
-          keys.value.sign.publicKey,
-          bAccessLevel,
-          bGrantedAt,
-        ]),
-        keys.value.sign.secretKey,
-      ),
-    })
+    await tx.insert(schema.walletAccess).values(claimWallet(created!.id))
   })
 }
 
@@ -102,7 +59,7 @@ async function save() {
         .set({ name: edited.name })
         .where(eq(schema.wallet.id, edited.id))
     } else {
-      await createWallet(edited.name, session.value.userId)
+      await createWallet(edited.name)
     }
     editedWallet.value = null
   } catch (e) {

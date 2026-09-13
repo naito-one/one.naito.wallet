@@ -46,14 +46,45 @@ export function resolveGrantSuite(cipherSuite: string): GrantSuite {
 }
 
 /**
- * The key material of a grant wrapping `DOM_KEY_W` for the holder of `PK_E` (docs/security-whitepaper.md, Section 6.1), named as the `wallet_access` columns it goes in
+ * Enforced by the server, not cryptographically (docs/security-whitepaper.md, Section 8.2)
+ */
+export type AccessLevel = 'read' | 'write'
+
+/**
+ * Who may reach a wallet, and who said so
+ */
+export interface Grant {
+  walletId: string
+  userId: string
+  grantedBy: string
+  accessLevel: AccessLevel
+  grantedAt: Date
+}
+
+/**
+ * A grant as a `wallet_access` row holds it: `DOM_KEY_W` wrapped for the grantee, and the granter's signature over it
+ */
+export interface SignedGrant extends Grant {
+  cipherSuite: string
+  cipher: Uint8Array
+  encDomainKey: Uint8Array
+  signature: Uint8Array
+}
+
+type WrappedDomainKey = Pick<
+  SignedGrant,
+  'cipherSuite' | 'cipher' | 'encDomainKey'
+>
+
+/**
+ * The key material of a grant wrapping `DOM_KEY_W` for the holder of `PK_E` (docs/security-whitepaper.md, Section 6.1)
  */
 export function wrapDomainKey(
   DOM_KEY_W: Uint8Array,
   walletId: string,
   PK_E: Uint8Array,
   suite: GrantSuite,
-) {
+): WrappedDomainKey {
   const { secret, cipher } = suite.crypt.Encap(PK_E)
   const K_wrap = suite.kdf.KDF(secret, Buffer.from(walletId), 32)
   return {
@@ -64,17 +95,25 @@ export function wrapDomainKey(
 }
 
 /**
+ * What a grant's `signature` covers, `PK_S` being the grantee's (docs/security-whitepaper.md, Section 8.1)
+ */
+export function grantMessage(grant: Grant, PK_S: Uint8Array): Uint8Array {
+  return Buffer.concat([
+    Buffer.from(grant.walletId),
+    Buffer.from(grant.userId),
+    PK_S,
+    Buffer.from(grant.accessLevel),
+    Buffer.from(grant.grantedAt.toJSON()),
+  ])
+}
+
+/**
  * `DOM_KEY_W` from a grant held by the owner of `SK_E`, under the suites its `cipherSuite` names
  *
  * @throws If the grant's suite isn't supported, or it wasn't wrapped for `SK_E` and this wallet
  */
 export function unwrapDomainKey(
-  grant: {
-    walletId: string
-    cipherSuite: string
-    cipher: Uint8Array
-    encDomainKey: Uint8Array
-  },
+  grant: Pick<SignedGrant, 'walletId'> & WrappedDomainKey,
   SK_E: Uint8Array,
 ): Uint8Array {
   const suite = resolveGrantSuite(grant.cipherSuite)

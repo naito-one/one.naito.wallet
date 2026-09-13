@@ -11,22 +11,12 @@ import {
   unwrapDomainKey,
   wrapDomainKey,
 } from './grant'
-import {
-  ML_DSA_87,
-  ML_DSA_87_P521_CONCAT,
-  ML_KEM_1024,
-  ML_KEM_1024_P521_QSF,
-  P521_ECDH,
-  P521_ECDSA,
-  kemSuites,
-  signerSuites,
-} from './publicKey'
+import { ML_KEM_1024_P521_QSF, kemSuites, signerSuites } from './publicKey'
 import {
   CURRENT_AEAD_SUITE,
   CURRENT_KDF_SUITE,
   HKDF_SHA512,
   PRG,
-  SCRYPT,
   aeadSuites,
   kdfSuites,
 } from './primitives'
@@ -165,37 +155,8 @@ describe('signerSuites', () => {
   }
 })
 
+// logging in again and the grants it signs are covered end to end in ../session.test.ts
 describe('deriveAccountKeys', () => {
-  const suites = [
-    accountSuite(SCRYPT, ML_KEM_1024, ML_DSA_87),
-    accountSuite(SCRYPT, P521_ECDH, P521_ECDSA),
-    accountSuite(SCRYPT, ML_KEM_1024_P521_QSF, ML_DSA_87_P521_CONCAT),
-  ]
-  for (const suite of suites) {
-    describe(suite.cipherSuite, () => {
-      it('is deterministic for the same password and salt', () => {
-        const password = encode('correct horse battery staple')
-        const salt = PRG(32)
-        expect(deriveAccountKeys(password, salt, suite)).toEqual(
-          deriveAccountKeys(password, salt, suite),
-        )
-      })
-
-      it('derives keys that work with the suite’s own crypt and sign', () => {
-        const password = encode('correct horse battery staple')
-        const salt = PRG(32)
-        const keys = deriveAccountKeys(password, salt, suite)
-
-        const { secret, cipher } = suite.crypt.Encap(keys.crypt.publicKey)
-        expect(suite.crypt.Decap(keys.crypt.secretKey, cipher)).toEqual(secret)
-
-        const m = encode('a signed message')
-        const sig = suite.sign.Sign(m, keys.sign.secretKey)
-        expect(suite.sign.Verify(sig, m, keys.sign.publicKey)).toBe(true)
-      })
-    })
-  }
-
   it('keeps the master key, authentication key and known-user key disjoint', () => {
     const password = encode('correct horse battery staple')
     const salt = PRG(32)

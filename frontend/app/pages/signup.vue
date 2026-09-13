@@ -2,19 +2,12 @@
 import * as z from 'zod'
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { coercedString } from '~/utils'
-import getRequestClient from '~/lib/getRequestClient'
-import { deriveAccountKeys } from '~/lib/crypto/account'
-import { PRG } from '~/lib/crypto/primitives'
-import { Buffer } from 'buffer'
-
-const session = useSession()
-const client = getRequestClient()
-const keys = useAccountKeys()
+import { session, signup } from '~/lib/session'
 
 const localePath = useLocalePath()
 const { t } = useI18n()
 
-if (session.value && keys.value) {
+if (session.value) {
   await navigateTo(localePath('/'))
 }
 
@@ -39,31 +32,8 @@ const state = reactive<Schema>({
 
 const toast = useToast()
 async function onSubmit(event: FormSubmitEvent<Schema>) {
-  const encoder = new TextEncoder()
-
   try {
-    const password = encoder.encode(state.password)
-    const salt = PRG(32)
-
-    // when registering, the cipherSuite will be the current default
-    keys.value = deriveAccountKeys(password, salt)
-    const { suite } = keys.value
-
-    session.value = await client.users.signup({
-      username: state.username,
-      authKey: Buffer.from(keys.value.authKey).toString('base64'),
-      cipherSuite: suite.cipherSuite,
-      encryptionPublicKey: Buffer.from(keys.value.crypt.publicKey).toString(
-        'base64',
-      ),
-      signingPublicKey: Buffer.from(keys.value.sign.publicKey).toString(
-        'base64',
-      ),
-      encryptionPublicKeySignature: Buffer.from(
-        suite.sign.Sign(keys.value.crypt.publicKey, keys.value.sign.secretKey),
-      ).toString('base64'),
-      salt: Buffer.from(salt).toString('base64'),
-    })
+    await signup(state.username, state.password)
 
     // TODO: store the fact that you have logged in at some point, so if you try to use the app without logging in, you get a warning
     // (non-paid users can use the app client-only without creating an account, so there is a legitimate use-case to not log in, but once you have, you probably want to log in again to continue syncing)

@@ -87,7 +87,7 @@ Run from `frontend/`.
 | `pnpm build` / `pnpm generate` | SSR build / static generation. `generate` is what CI runs, and its output is embedded into the backend Docker image |
 | `pnpm preview` | Serve a built app |
 | `pnpm format` | Prettier over the whole workspace |
-| `pnpm test` | Vitest. The sync engine tests run against an in-memory PGlite and a fake server, no backend needed |
+| `pnpm test` | Vitest. The sync engine tests run against an in-memory PGlite and a fake server, the session tests against a fake accounts server and an in-memory `localStorage`, no backend needed |
 `postinstall` runs `nuxt prepare` automatically.
 
 ### Local database

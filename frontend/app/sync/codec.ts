@@ -1,7 +1,8 @@
 import { Buffer } from 'buffer'
-import { getDomainKey, getKnownUserKey } from '../lib/crypto/keyStore'
 import { CURRENT_AEAD_SUITE, aeadSuites } from '../lib/crypto/primitives'
 import { resolveSuite } from '../lib/crypto/registry'
+import { getDomainKey, getKnownUserKey } from '../lib/session'
+import { fromBase64, toBase64 } from '../utils'
 import type { ClientSyncTable, Row } from './registry'
 
 // the wire is JSON, so dates travel as ISO strings and binary as base64
@@ -11,7 +12,7 @@ function toJson(row: Row): Row {
     if (value instanceof Date) {
       json[key] = value.toJSON()
     } else if (value instanceof Uint8Array) {
-      json[key] = Buffer.from(value).toString('base64')
+      json[key] = toBase64(value)
     } else {
       json[key] = value
     }
@@ -27,8 +28,7 @@ function fromJson(table: ClientSyncTable, key: string, value: unknown) {
     return new Date(value as string)
   }
   if (table.binaryKeys.has(key)) {
-    // a copy, since the schema's bytea is a plain Uint8Array
-    return new Uint8Array(Buffer.from(value as string, 'base64'))
+    return fromBase64(value as string)
   }
   return value
 }
@@ -51,7 +51,7 @@ function associatedData(table: ClientSyncTable, wire: Row): Uint8Array {
  * The key `table`'s rows are sealed under: the wallet's domain key, or, for `known_user`, the current user's known-user key (docs/security-whitepaper.md, Sections 6.1 and 7.3)
  *
  * @param walletId The connection's domain, for a table reached through a wallet. Not needed for `wallet` itself, whose own id names the wallet it belongs to
- * @throws If the key isn't in `../lib/crypto/keyStore` yet
+ * @throws If `../lib/session` doesn't hold the key yet
  */
 function sealingKey(table: ClientSyncTable, wire: Row, walletId?: string) {
   if (!table.wallet) {
@@ -103,7 +103,7 @@ export async function encode(
     Buffer.from(JSON.stringify(sealed)),
     ad,
   )
-  wire.payload = Buffer.from(ciphertext).toString('base64')
+  wire.payload = toBase64(ciphertext)
   return wire
 }
 
@@ -123,7 +123,7 @@ export async function decode(
     const aead = resolveSuite(aeadSuites, wire.cipherSuite as string, 'AEAD')
     const key = sealingKey(table, wire, walletId)
     const ad = associatedData(table, wire)
-    const ciphertext = Buffer.from(wire.payload as string, 'base64')
+    const ciphertext = fromBase64(wire.payload as string)
     const sealed = JSON.parse(
       Buffer.from(aead.SymDec(key, ciphertext, ad)).toString(),
     )
