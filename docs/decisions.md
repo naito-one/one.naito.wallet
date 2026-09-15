@@ -530,6 +530,14 @@ An account's used to name only its KEM and signer, and a grant's only a KEM, so 
 
 ---
 
+### Base64 goes through the `buffer` package
+
+**Decision.** Both sides convert base64 with `Buffer`. The frontend imports it from the `buffer` package, since browsers have no global `Buffer`, and wraps it in `toBase64` and `fromBase64`.
+
+**Rejected: `btoa` and `atob`.** They are deprecated.
+
+**Rejected: the native `Uint8Array.prototype.toBase64` and `Uint8Array.fromBase64`.** They only became baseline in browsers in 2025, which is too recent. The pinned Node 22 lacks them, so they needed a type declaration and a Vitest polyfill. A small, well-established dependency costs less. Worth revisiting once browser support is broader and the pinned Node ships them.
+
 ## Open questions
 
 ### Default categories and duplicate keys

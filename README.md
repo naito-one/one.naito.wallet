@@ -21,6 +21,8 @@ A local-first, end-to-end encrypted, self-hostable personal finance app.
 
 ## Developing
 
+Both workspaces run on Node 22, as `frontend/package.json`'s `devEngines` and the CI workflows declare.
+
 Backend:
 
 ```bash
@@ -46,6 +48,39 @@ There is no login screen yet, so nothing syncs until the browser holds a session
 ```js
 localStorage.setItem("nt1:wallet:session", JSON.stringify({ token, userId }));
 ```
+
+### Code best practices
+
+- **Drizzle over raw SQL.** Queries use Drizzle's builders, `INSERT ... SELECT` and `ON CONFLICT` included. A raw `sql` template is only for what Drizzle can't express, such as `set_config`, and for the live query system, which needs plain SQL.
+- **One home per thing.** A constant is defined once, in the module that owns the concept, and imported everywhere else. A query used in more than one place goes in a shared module, such as `frontend/app/sync/store.ts`.
+- **A new helper applies everywhere it fits.** When you extract a helper, a spread object or a column group, convert every existing site with the same shape. A site deliberately left out gets a comment saying why.
+- **Pass the existing type.** A function takes the type that already holds what it needs, such as `AccountKeys` or `PeerKeys`. Don't invent a new shape that callers have to build through a converter.
+- **Real reactivity in Vue.** Use reactive collections (`reactive(new Map())`), computed properties or effects. Don't bump a counter by hand to force a re-render.
+- **The whitepaper's names, verbatim.** Where `docs/security-whitepaper.md` names something, the code uses that exact name, even against TypeScript conventions: `KDF`, `SymEnc`, `KGenE`, `Encap`, `sHASH`, `PRG`, `K_wrap`. The exceptions are `MK` and `AK`, spelled out as `masterKey` and `authKey`. A primitive the whitepaper names is exported under that name, even if it only aliases a library function. Where the whitepaper sets no name, pick one name per concept, prefer the shorter one (`crypt` over `encryption`), and use it everywhere.
+- **Base64 through `Buffer`.** Never `btoa`/`atob`. The frontend converts only through `toBase64` and `fromBase64` in `frontend/app/utils.ts`. `fromBase64` returns a plain `Uint8Array`, which PGlite's `bytea` columns expect.
+- **Base64 only at the API boundary.** Binary the server creates and reads itself, such as a token hash, stays a `Buffer` and goes in a `rawBytea` column.
+- **Namespace as `nt1`.** This covers Postgres custom settings (`nt1.remote`), browser storage keys (`nt1:wallet:session`) and similar identifiers. The product name stays in names, such as the database `one.naito.wallet`.
+- **Don't hide which accounts exist.** An unknown username or id gets a plain 404, with no decoys and no timing equalisation. Don't validate an id's format before querying. Wrap the query in `orBadRequest` from `backend/lib/errors.ts` instead, which turns Postgres's parse error into a 400.
+- **Server checks route data, they don't protect it.** The security boundary is who holds the key. Don't add a server-side guard against something the key design already neutralises, such as a restored grant after a rotation. Access conditions go in `canAccess` and helpers like `canAccessWallet`, never in `joinDomain`.
+
+### Test writing best practices
+
+Tests should be written from the spec, not from the code:
+
+1. Before writing code, write down the spec of the change and pick the fewest tests that prove the spec holds.
+2. Write those tests first. Use stubs and `TODO:` notes where the code they call doesn't exist yet.
+3. Implement the change.
+4. Turn the tests into runnable code and execute them. When one fails, find which assumption was wrong, then fix the test or the code. Don't edit a test just to make it pass.
+
+A bug found by hand gets a failing test that reproduces it (if it's relevant, see below) before it is fixed. When that test passes after the fix, it proves the bug is gone and that the diagnosis was right.
+
+Before adding a test, weigh three things:
+
+- **Cost of a regression.** Crypto, permissions and data integrity rank highest.
+- **Likelihood of a regression.** Permissions and business logic change often. Low-level code whose behaviour is obvious from reading it rarely does.
+- **Maintenance cost.** A test that is hard to read or fragile gets disabled when it fails, not fixed.
+
+A test must call the real function it covers. A hand-written copy of a function that touches the database, such as a table's `protect`, only proves the copy behaves as written. If the real function can't run under `npm test`, leave it for an `encore test` suite rather than testing a copy.
 
 ### Database migrations
 
