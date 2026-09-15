@@ -1,5 +1,12 @@
 import { db, pg } from '~/db/database'
-import { authenticatedClient, session } from '~/lib/session'
+import {
+  attachLocalData,
+  authenticatedClient,
+  discardUntrusted,
+  leave,
+  session,
+  unloadLosesChanges,
+} from '~/lib/session'
 import { SyncEngine } from '~/sync/engine'
 import type { SyncTableName } from '~/sync/registry'
 import usePing from '~/composables/usePing'
@@ -13,7 +20,7 @@ declare module '#app' {
   }
 }
 
-export default defineNuxtPlugin(() => {
+export default defineNuxtPlugin(async () => {
   const client = authenticatedClient()
 
   const engine = new SyncEngine({
@@ -28,6 +35,19 @@ export default defineNuxtPlugin(() => {
       return (await client.wallets.find({ ids })).rows
     },
   })
+
+  attachLocalData({
+    pending: () => engine.status.pending,
+    clear: () => engine.clear(),
+  })
+  await discardUntrusted()
+  window.addEventListener('beforeunload', (event) => {
+    if (unloadLosesChanges()) {
+      event.preventDefault()
+    }
+  })
+  // TODO: confirm this is necessary, and when it even fires
+  window.addEventListener('pagehide', leave)
 
   watch(
     session,

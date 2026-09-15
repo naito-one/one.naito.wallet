@@ -54,6 +54,10 @@ export interface AccountKeys {
    */
   suite: AccountSuite
   /**
+   * What every key below was derived with, beside the password. Not secret
+   */
+  salt: Uint8Array
+  /**
    * `MK`. Never sent to the server. Everything else here is derived from it
    */
   masterKey: Uint8Array
@@ -108,6 +112,7 @@ export function deriveAccountKeys(
 
   return {
     suite,
+    salt,
     masterKey,
     authKey,
     crypt: { publicKey: crypt.publicKey, secretKey: crypt.secretKey },

@@ -1,4 +1,4 @@
-import { InferSelectModel } from 'drizzle-orm'
+import { InferSelectModel, SQL } from 'drizzle-orm'
 import { PgColumn, PgSelect, PgTable } from 'drizzle-orm/pg-core'
 
 // untyped because this module is shared across tables of different shapes, real typing lives in each `sync/tables/*.ts` and the Drizzle schema it wraps
@@ -33,7 +33,7 @@ export interface SyncStore {
    */
   selectByIdsInDomain(domainId: string, ids: string[]): Promise<Row[]>
   /**
-   * Ids among `ids` that exist but belong to a different domain, which must be rejected
+   * Ids among `ids` that exist in a different domain, which must be rejected unless they are in `domainId` too, as a row reached through a many-to-many join can be
    */
   selectIdsOutsideDomain(domainId: string, ids: string[]): Promise<string[]>
   /**
@@ -113,15 +113,27 @@ export interface SyncTableInput<T extends PgTable = PgTable> {
    */
   canAccess: (userId: string, domainId: string) => Promise<boolean>
   /**
+   * Whether `userId` may write rows scoped to `domainId`, checked on every incoming batch since an access level can change while a stream is open. Mandatory for the same reason as `protect`, so every table has decided explicitly
+   *
+   * For a table scoped to a user, the domain says nothing about which wallet a row writes to, so `protect` checks that per row instead
+   */
+  canWrite: (userId: string, domainId: string) => Promise<boolean>
+  /**
    * Adds whatever joins are needed to reach the domain onto a select already scoped to `table`. If no joins are needed, don't provide the function, and the select is used as-is
    */
   joinDomain?: (query: PgSelect) => PgSelect
+  /**
+   * A condition a row must also meet to be delivered in its domain, such as the joined row reaching the domain not being deleted
+   *
+   * Applied to reads in the domain only, never to the check for rows in other domains, which must see every domain a row is in
+   */
+  visible?: SQL
   /**
    * Overwrite columns that shouldn't be modified by the user. This prevents (re)assigning to a domain we don't have permissions for.
    *
    * If oldRow is provided, prefer silently replacing with old valid values. If the row cannot be fixed, throw an error.
    *
-   * This method musn't handle read/write access. It must assumes write access. It must also assume the "id" column is safe. Giving the function is mandatory so protection is explicit, even if there are no fields to overwrite.
+   * This method musn't handle read/write access to the domain, `canWrite` has already granted it. A table scoped to a user checks write access to the wallet a row names here. It must also assume the "id" column is safe. Giving the function is mandatory so protection is explicit, even if there are no fields to overwrite.
    *
    * @param domainId The domain id bound to the stream, that we verified the user can access
    * @param row The current row to protect

@@ -79,6 +79,43 @@ export async function canAccessWallet(
 }
 
 /**
+ * Whether `userId` holds a grant to wallet `walletId` that hasn't been dropped and lets them write (docs/security-whitepaper.md, Section 8.2)
+ *
+ * Unlike `canAccessWallet`, this is the one access decision the server makes rather than a routing one: a read-only holder has the domain key and could seal a valid row
+ */
+export async function canWriteWallet(
+  userId: string,
+  walletId: string,
+): Promise<boolean> {
+  return (
+    (
+      await db
+        .select({ id: walletAccess.id })
+        .from(walletAccess)
+        .where(
+          and(
+            eq(walletAccess.userId, userId),
+            eq(walletAccess.walletId, walletId),
+            eq(walletAccess.accessLevel, 'write'),
+            not(walletAccess.deleted),
+          ),
+        )
+        .limit(1)
+    ).length > 0
+  )
+}
+
+/**
+ * Whether `domainId` is the user themselves, for a table scoped to a user rather than a wallet
+ */
+export async function isOwnDomain(
+  userId: string,
+  domainId: string,
+): Promise<boolean> {
+  return userId === domainId
+}
+
+/**
  * Whether `walletId` has no access grant at all, which is the case for a wallet the client has just created and is about to claim by granting itself access
  *
  * A dropped grant still counts, so a wallet everyone has left can't be claimed by someone new

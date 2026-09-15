@@ -16,6 +16,9 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - The column naming the cipher suite a value was produced under is now `cipherSuite` everywhere it appears, instead of `method` on sealed rows and `wallet_access` grants and `keyMethod` on `users` accounts.
 - An account's `cipherSuite` names its KDF as well as its KEM and signer, and a grant's names its KEM, KDF and AEAD, so neither depends on the app's current defaults to be read. Logging in derives keys under the account's own suite, and refuses one whose KDF is unfit for a password.
 - Logging out ends the session on the server too, and forgets the account's keys and every wallet key on the device.
+- Logging out clears the local database, after warning about changes not uploaded yet. Logging in as someone else over a stored session clears it too.
+- The server enforces access levels: a user with read access to a wallet can no longer write to it, or share it with anyone.
+- Deleting or leaving a wallet removes its accounts, records and everything else in it from the device.
 
 ### Added
 
@@ -24,6 +27,11 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - `GET /api/wallets` returns the wallets a newly received access grant names, which the sync stream cannot push.
 - Sharing a wallet: the grants a user issued sync on `wallet_access_issued`, where they can share a wallet they hold, unshare it, or rewrite a grant's key material. The grants a user holds sync on `wallet_access_held`, where they can claim a new wallet or drop their own access.
 - The app syncs by itself: every change made on the device is uploaded as soon as the server is reachable, and each page downloads the data it shows, resuming where it last stopped.
+- Greeting links: create a link introducing yourself, and open someone else's to check it against the keys the server publishes for them and add them to your known users, which sync across your devices.
+- Share a wallet with a known user, with read or write access. A wallet someone shared with you opens once you have added them to your known users too.
+- Change your password. Your keys change with it, along with every grant and known user depending on them, in one request, and every other device is logged out.
+- A session that survived a reload unlocks with the password alone, without reaching the server.
+- `GET /api/users/:id/keys` returns a user's published keys, and `PUT /api/users/current/keys` replaces the current user's.
 
 ### Fixed
 
@@ -33,10 +41,13 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - Sync streams on tables with encrypted or key columns no longer hang without sending their initial sync; binary columns now travel as base64.
 - Writes sent over a sync stream no longer fail on their timestamps.
 - A sync stream that runs into an error, a refused connection included, now tells the client why and closes, instead of going silent.
-- A dropped wallet grant no longer opens the sync streams of the wallet's accounts, records and other contents.
+- A dropped wallet grant stops the sync of the wallet and everything in it, streams already open included.
 - A change made offline and uploaded later now reaches devices that synced in the meantime, instead of being skipped by their catch-up sync.
+- Renaming or deleting a wallet held by more than one user is no longer silently dropped by the server.
+- A read-only wallet you deleted appears again when it is shared with you anew, instead of staying hidden on your device.
 
 ### Changed
 
 - The sync engine's WebSocket connection (`/api/sync`) no longer gets silently dropped by the load balancer after sitting idle — see `docs/deployment.md` §3.
 - Static assets are now served with gzip compression and a Cache-Control policy (long-lived immutable caching for Nuxt's hashed build output, no caching for anything that can change between deploys).
+- Opening a greeting link from someone you already verified with the same keys says so and links back to your known users, instead of asking you to verify them again.

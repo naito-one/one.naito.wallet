@@ -1,6 +1,6 @@
 # Naito Wallet: End-to-End Encrypted Personal Finance
 
-**Version 0.5 (draft).** Changelog in Appendix A.
+**Version 0.6 (draft).** Changelog in Appendix A.
 
 ## Abstract
 
@@ -145,15 +145,17 @@ The client derives `MK` and `AK` as above and sends `AK`. The server compares `s
 
 ### 5.4 Password rotation
 
-A logged-in user can change their password. Because the keypairs are derived from it, this necessarily replaces them, and everything wrapped under the old key material must be rewrapped:
+A logged-in user can change their password. Because the keypairs are derived from it, this necessarily replaces them, and everything wrapped, signed or sealed under the old key material must be redone:
 
-1. Derive the new `salt'`, `MK'`, `AK'`, `(PK_E', SK_E')`, `(PK_S', SK_S')`.
-2. Rewrap the domain key of every wallet the user can access — those they own **and those shared with them by someone else** — unwrapping under the old material and rewrapping under the new (Section 6.1). A wrapped domain key is wrapped for a specific recipient keypair, so a user's own access to a shared wallet is theirs to re-establish; the sharer is not involved and need not be online.
-3. Re-encrypt the known-users list under the new material (Section 7.3).
-4. Publish `PK_E'`, `PK_S'` and `Sign(PK_E', SK_S')`, and upload `salt'` and `AK'`.
-5. Re-sign every access grant the user has issued (Section 8.1), since those signatures were made under the old signing key.
+1. Derive the new `salt'`, `MK'`, `AK'`, `(PK_E', SK_E')`, `(PK_S', SK_S')`, under the current account suite (Section 4).
+2. Rewrap the domain key of every wallet the user granted themselves for `PK_E'` (Section 6.1), and sign those grants anew with `SK_S'`.
+3. Re-sign every other access grant the user issued on a wallet they can write to (Section 8.1), since those signatures were made under the old signing key.
+4. Re-encrypt the known-users list under the new material (Section 7.3).
+5. Send the current `AK`, proving the current password, with `salt'`, `AK'`, `PK_E'`, `PK_S'`, `Sign(PK_E', SK_S')`, the new `cipherSuite` and every row rewritten above. The server replaces the account's values and stores the rows in one transaction, so a failure cannot leave the user's wallets wrapped for keys they no longer have. It then ends every other session of the user, since those devices hold the old keys.
 
-Step 5 is what makes rotation visible to a user's peers: their next re-verification (Section 7.4) will find that the signing key has changed and will ask them to verify the new fingerprint out of band. This is intentional. A signing key change is indistinguishable, to a peer, from the server substituting a key, and must therefore be treated as requiring re-verification.
+Steps 2 and 3 are what make rotation visible to a user's peers: a grant signed under `SK_S'` no longer verifies against the signing key their known-users entry recorded (Section 8.1), and their next re-verification (Section 7.4) finds that key changed, so either way they are asked to verify the new fingerprint out of band. This is intentional. A signing key change is indistinguishable, to a peer, from the server substituting a key, and must therefore be treated as requiring re-verification.
+
+A grant someone else issued to the user cannot be carried over. Its signature covers the user's old `PK_S`, so it no longer verifies, and only its granter can sign a new one — once they have verified the new fingerprint, as above. Until then, that wallet is unreadable to the user.
 
 Rotating the password does not by itself rotate the wallets' domain keys. Where a password is believed to have been compromised, the domain keys must also be rotated, by the procedure in Section 8.3.
 
@@ -241,7 +243,8 @@ Alice, who wants Bob to share a wallet with her, generates a **greeting link** f
 - her user id, which is what Bob's client uses to look her published keys up;
 - a nickname `x` of her choosing, which Bob's client will suggest as the local label for her;
 - `salt_g = PRG(32)`;
-- the fingerprint `h = KDF(user_id_alice || PK_S_alice || x, salt_g, 30)`.
+- the fingerprint `h = KDF(user_id_alice || PK_S_alice || x, salt_g, 30)`;
+- the name of the `KDF` suite `h` was derived with, so the default can change without invalidating links already sent.
 
 She conveys the link — as a link, or as the QR code her client renders from it — to Bob over a channel they both trust: in person, a call, or a messaging application they already rely on.
 
@@ -253,7 +256,7 @@ The salt prevents an attacker from pre-computing a public key that will collide 
 
 ### 7.3 The known-users list
 
-Once verified, a peer is recorded so that the verification need not be repeated. Each entry holds the peer's user id, the fingerprint of their signing key, the nickname, and the date of verification.
+Once verified, a peer is recorded so that the verification need not be repeated. Each entry holds the peer's user id, the signing public key `PK_S` and account `cipherSuite` they were verified with, the nickname, and the date of verification. The fingerprint `h` is not kept: every later check compares the recorded key itself.
 
 The list synchronises through the server like any other data, so a user's verified relationships survive onto a new device — necessary in a local-first application where a device may be replaced. It is encrypted under a key derived from the owner's master key, so only they can read it, with the entry's row identity and the owner's user id bound in as associated data.
 
@@ -263,7 +266,7 @@ What the AEAD does not prevent is the server withholding an entry, or serving an
 
 ### 7.4 Systematic re-verification
 
-Before any operation that depends on a peer's identity — sharing a wallet with them, or rewrapping a domain key for them during rotation — the client re-fetches their published keys, re-checks them against the stored fingerprint, and re-verifies `Sign(PK_E, SK_S)`.
+Before any operation that depends on a peer's identity — sharing a wallet with them, or rewrapping a domain key for them during rotation — the client re-fetches their published keys, compares `PK_S` and the account's `cipherSuite` byte for byte with those the known-users entry recorded, and re-verifies `Sign(PK_E, SK_S)`. A grant the peer issued is verified against the recorded `PK_S` directly (Section 8.1), which is the same check without the fetch.
 
 A mismatch means either that the peer rotated their password, or that the server is substituting keys. These are indistinguishable from the outside, so the client treats them identically: it warns, and requires the user to verify the new fingerprint out of band before continuing. This is what satisfies the requirement that a change in a verified user's key material forces renewed verification.
 
@@ -271,13 +274,13 @@ A mismatch means either that the peer rotated their password, or that the server
 
 This matters precisely when a peer's password is compromised and they rotate in response. Their old keys are exactly the ones the attacker holds, so the attacker's interest is in keeping those keys in circulation: when Bob comes to verify Alice's new fingerprint, the server offers him the old entry he already verified. Nothing cryptographic separates the two. Both are keys Alice genuinely published and signed, and the nickname is almost certainly unchanged, so the familiar name is no signal at all.
 
-The defence is presentational rather than cryptographic. Each known-user entry records the date its fingerprint was verified, and the client surfaces that date wherever the entry is used rather than burying it. Where one nickname resolves to more than one fingerprint, the client shows them together and marks the older ones, so that a user about to grant access against a key they verified two years ago is shown that fact instead of a name they recognise.
+The defence is presentational rather than cryptographic. Each known-user entry records the date its key was verified, and the client surfaces that date wherever the entry is used rather than burying it. Where one nickname resolves to more than one signing key, the client shows them together and marks the older ones, so that a user about to grant access against a key they verified two years ago is shown that fact instead of a name they recognise.
 
 ## 8. Sharing and access control
 
 ### 8.1 Granting access
 
-Bob grants Alice access to wallet `W`, having verified her as in Section 7:
+Bob grants Alice access to wallet `W`. Each of them must have verified the other as in Section 7: Bob to know which key to encrypt to, Alice to know whose signature she is accepting. A greeting link only runs one way, so they exchange one each.
 
 1. Bob's client re-verifies Alice's keys (Section 7.4).
 2. It computes `(secret, cipher) = Encap(PK_E_alice)` and wraps the domain key as in Section 6.1, yielding `ENC_DOM_KEY`.
@@ -287,7 +290,7 @@ Bob grants Alice access to wallet `W`, having verified her as in Section 7:
    sig = Sign(wallet_id || user_id || PK_S_alice || access_level || granted_at, SK_S_bob)
    ```
 
-4. Alice's client is notified of the new grant on its next connection, or immediately if it is already connected. It verifies `sig` against Bob's signing key, under the `KGenS` his account names — re-fetched and re-checked as in Section 7.4 — recovers the shared secret with `Decap(SK_E_alice, cipher)`, unwraps `DOM_KEY_W`, and can read the wallet.
+4. Alice's client is notified of the new grant on its next connection, or immediately if it is already connected. It verifies `sig` against the signing key and under the `KGenS` her known-users entry for Bob recorded, recovers the shared secret with `Decap(SK_E_alice, cipher)`, unwraps `DOM_KEY_W`, and can read the wallet. A grant from someone Alice has not verified stays unreadable until she does.
 
 The signature binds the grant to Alice's _signing key_, not merely to her user id. A server that swapped which user an id refers to, or that altered the access level, would invalidate the signature.
 
@@ -295,7 +298,7 @@ Once Bob and Alice have verified each other, sharing any further wallet repeats 
 
 ### 8.2 Read and write access
 
-`access_level` is stored in plaintext and is the one access decision the server makes: the synchronisation engine rejects writes to a wallet from a user whose grant is read-only.
+`access_level` is stored in plaintext and is the one access decision the server makes: the synchronisation engine rejects writes to a wallet from a user whose grant is read-only. Issuing a grant on a wallet counts as writing to it, so a read-only user cannot hand anyone access, of either level.
 
 This is server-enforced and not cryptographic. An adversary controlling the server can disregard it, and a read-only user who holds the domain key can produce a validly encrypted row that other clients will decrypt without complaint. We accept this, for a reason specific to this threat model: write integrity is already unattainable against an adversary that controls the server (Section 2.3), since it can delete, roll back or refuse any row regardless of who signed it. A cryptographic write-permission scheme would add a second keypair per wallet and a signature on every row to defend a property the system does not otherwise have. Confidentiality — the property this design does provide — is unaffected either way: a read-only user is a user who has been given the ability to read.
 
@@ -359,6 +362,8 @@ The design presented here holds a user's financial history in a form the operato
 Its cost is a set of limitations we prefer to state plainly rather than paper over: a forgotten password is unrecoverable, forward secrecy is out of reach, write permissions are a convenience rather than a guarantee, and a web application cannot defend against its own compromised delivery. Several of these are consequences of the threat model rather than defects within it — a system that could recover a forgotten password would be a system that could read the data.
 
 ## Appendix A — Changelog
+
+**0.6** — A known-users entry records the peer's signing key and account `cipherSuite` in place of the fingerprint, and re-verification compares them directly (Sections 7.3, 7.4). The greeting link names the `KDF` of its fingerprint (Section 7.2). Sharing needs both parties to have verified each other, and a grant is verified against the granter's recorded key (Section 8.1). Issuing a grant needs write access (Section 8.2). Password rotation is one transaction that also ends the user's other sessions, and grants others issued to the user do not survive it (Section 5.4).
 
 **0.5** — Specifies the format of every `cipherSuite` (Section 4): an account's names its `KDF` as well as `KGenE` and `KGenS`, and a grant's names `KGenE`, `KDF` and `SymEnc` rather than `KGenE` alone. The salt lookup returns the account's `cipherSuite`, and the client refuses one whose `KDF` is unfit for a password (Section 5.3).
 

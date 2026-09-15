@@ -5,6 +5,7 @@ import {
   canAccessAccount,
   canAccessCategory,
   canAccessWallet,
+  canWriteWallet,
   keepOrRestore,
 } from './access'
 
@@ -19,6 +20,7 @@ export const plannedSync = defineSyncTable({
     domain: account.walletId,
   },
   canAccess: canAccessWallet,
+  canWrite: canWriteWallet,
   joinDomain(query) {
     return query.innerJoin(account, eq(account.id, planned.accountId))
   },

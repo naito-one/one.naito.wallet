@@ -196,7 +196,7 @@ No per-user domain concept had to be added, and no second mechanism outside the 
 
 ### A grant is managed by whoever issued it
 
-**Decision.** `wallet_access` is registered twice. `wallet_access_held` has the grantee as its domain: it delivers the grants a user holds, their own wallets and the ones shared with them alike, and accepts only a grant to themselves on a wallet that has never had one, which is how creating a wallet claims it, and the dropping of a grant they hold. `wallet_access_issued` has the grantor as its domain: it delivers the grants a user issued, and accepts any write to them, new ones included, as long as the user holds the wallet the grant names, always recording them as its grantor. Sharing, unsharing and rotating a wallet's key are all writes there.
+**Decision.** `wallet_access` is registered twice. `wallet_access_held` has the grantee as its domain: it delivers the grants a user holds, their own wallets and the ones shared with them alike, and accepts only a grant to themselves on a wallet that has never had one, which is how creating a wallet claims it, and the dropping of a grant they hold. `wallet_access_issued` has the grantor as its domain: it delivers the grants a user issued, and accepts any write to them, new ones included, as long as the user holds the wallet the grant names with write access, always recording them as its grantor. Sharing, unsharing and rotating a wallet's key are all writes there.
 
 `granted_by` therefore plays the part of an owner, per grant rather than per wallet: whoever issued a grant is the one who can change it. `wallet` carries no owner of its own. A wallet has to be claimed before it can be shared, since issuing a grant needs a grant of your own.
 
@@ -214,9 +214,17 @@ It is the only such case. Every other table that reaches its domain through a jo
 
 **Rejected: the grantor rewriting the wallet when sharing**, so its `op_time` moves and the stream pushes it. `op_time` is bound into the payload's associated data, so this means re-sealing the wallet, which turns sharing into an edit that last-write-wins lets overwrite a concurrent real one, and pushes it to every holder for a change that is not one.
 
+### A dropped grant is filtered beside the join, not in it
+
+**Decision.** A registration may give a `visible` condition, which the store adds to every read in the domain: the initial sync, the lookup behind a live push, and the lookup of the rows an incoming write replaces. `wallet` uses it to leave out a wallet whose grant to the connecting user was dropped. Every stream also checks `canAccess` again before a live push, so one opened before its grant was dropped ends instead of delivering.
+
+**Rejected: filtering in `joinDomain`.** The join only says how a table reaches its domain column, and every store query reuses it, the check for rows in other domains included, which has to see every domain a row is in.
+
+Neither is a security boundary. A dropped grant forgets its key on the client, and a revocation rotates it. They only stop the server routing ciphertext to someone who no longer holds the wallet.
+
 ### A stream opens only once the key its rows are sealed under is held
 
-**Decision.** The sync engine unwraps held grants itself: those already stored when it starts, since their stream never delivers them again, and those `wallet_access_held` delivers, before that stream counts as live and before the wallets they name are fetched. A wallet-scoped stream opens only once its wallet's domain key is held, and the `wallet` stream, which spans every held wallet, once the held grants have completed their initial sync.
+**Decision.** The sync engine unwraps held grants itself: those already stored when it starts, since their stream never delivers them again, and those `wallet_access_held` delivers, before that stream counts as live and before the wallets they name are fetched. A wallet-scoped stream opens only once its wallet's domain key is held, and the `wallet` stream, which spans every held wallet, once the held grants and the known users vouching for their granters have completed their initial sync.
 
 A row that cannot be opened is skipped, and the stream's cursor still moves past it. A stream opened before its key arrived would therefore lose those rows for good rather than merely receive them late.
 
@@ -224,13 +232,63 @@ A row that cannot be opened is skipped, and the stream's cursor still moves past
 
 **Rejected: holding the cursor back behind an unreadable row**, and reopening the stream once its key arrives. It would also recover rows skipped for other reasons, but needs the engine to track which rows failed and why, where not opening the stream prevents the case that actually happens.
 
-### Only grants issued to oneself are accepted, until known users exist
+### A grant is verified against the known-users entry of whoever issued it
 
-**Decision.** A grant the user issued to themselves is verified against the signing key derived from their own password, not the one the server publishes for them. A grant issued by anyone else is refused, and its wallet stays unreadable.
+**Decision.** A grant the user issued to themselves is verified against the signing key derived from their own password. Any other is verified against the signing key the user's known-users entry for its granter recorded, and without such an entry it is refused, its wallet unreadable, until the user verifies the granter. The engine unwraps the grants of a peer again whenever their entry changes, so verifying someone opens what they already shared.
 
-Verifying it needs the granter's `PK_S`, and a key fetched from the server is only the server's word until it is checked against a known-users entry (whitepaper Section 7.4), which does not exist yet. Since no client can share a wallet yet either, such a grant can only have been forged.
+Sharing therefore needs both people to have verified each other: a greeting link runs one way, so they exchange one each.
 
-**Rejected: verifying against the granter's published keys in the meantime.** It would let sharing be exercised before known users exist, but proves nothing against the one adversary the signature is there to stop.
+**Rejected: verifying against the granter's published keys.** A key fetched from the server is only its word until checked against a known-users entry, and proves nothing against the one adversary the signature is there to stop.
+
+**Rejected: a greeting link carrying a return proof**, such as a MAC keyed from `salt_g` on the grant, so the grantee accepts a grant from whoever received their link and one link is enough. It saves one exchange, but the grantee has to remember the salt of every link they sent, and every grant carries a field only its first use needs.
+
+### A known-users entry records the verified key, not the fingerprint
+
+**Decision.** An entry holds the peer's `PK_S` and account `cipherSuite` as they were verified. Re-verification compares both byte for byte with what the server publishes, and a grant is verified against the recorded `PK_S` without fetching anything.
+
+The fingerprint `h` is derived from the link's `salt_g` and the nickname `x`, neither of which an entry kept, so it could not be recomputed from a re-fetched key; and the nickname is the user's to rename. Recording the key needs neither, costs no scrypt derivation per peer, and is exactly as tamper-evident, since the entry is sealed either way. `h` only exists inside the link, where its 30 bytes stand in for a key of 2.7 KB.
+
+Recording the suite catches a server naming other suites for the same key bytes.
+
+**Rejected: keeping `h`, with `salt_g`, `x` and the KDF's name stored beside it.** Every re-check would repeat a memory-hard derivation to reach a comparison the key gives directly.
+
+### Issuing a grant needs write access
+
+**Decision.** `wallet_access_issued` accepts a write only from a user whose own grant on that wallet is `write`. A read-only holder can neither share the wallet nor rewrite a grant they issued on it.
+
+Otherwise the access level would be decorative: a reader could issue a `write` grant to a second account they control. Handing on read access alone would be harmless, since a reader holds the key and could leak it anyway, but one rule for every level is simpler than deciding which levels a reader may give.
+
+Every registration supplies `canWrite`, checked on each incoming batch since an access level can change while a stream is open. A wallet-scoped table needs a `write` grant on the connection's wallet; `wallet` and `wallet_access_issued`, whose domain is the user, check the wallet each row names in `protect`. A refused write ends the stream with `permission_denied`, and the client drops the row from its outbox.
+
+### A password change is one request
+
+**Decision.** `PUT /api/users/current/keys` replaces the account's salt, `AK` hash and published keys, and stores every grant the user issued, rewritten, and their known-users list, re-sealed, in one transaction. The rows go through the `wallet_access_issued` and `known_user` registrations, write checks and `protect` included, and the request fails as a whole if last-write-wins would keep any stored row over its rewrite. It then ends every other session of the user.
+
+Split in two, a failure between replacing the account and uploading the grants leaves the user's wallets wrapped for keys they can no longer derive, since the old salt is gone, and the other order fails the same way. Nothing on the server could recover either.
+
+The request carries the current `AK` beside the token, so a session token alone is not enough to replace what logs the account in.
+
+**Rejected: an endpoint replacing the account only**, with the rows following through sync. Simpler, but the window above is unrecoverable.
+
+**Rejected: rotating the domain keys as part of it.** A password change rewraps them only. Rotation needs the server's rotation flag and has the open questions below; after a suspected breach, the user rotates as well.
+
+**Cost accepted.** A grant someone else issued to the user can't be rewritten by them, since its signature covers their old `PK_S` and only the granter can sign again. Those wallets stay unreadable until each granter verifies the new key and shares again.
+
+### Logging out clears the local database
+
+**Decision.** Logging out deletes every synced row, cursor and queued change from the device, after asking when changes are still waiting to upload. So does logging in as someone else over a stored session.
+
+The local database holds the user's data in plaintext, so leaving it behind a logout would hand it to whoever uses the device next.
+
+A session the user did not mark as trusted is logged out when its tab closes, asking the same way from `beforeunload`. An unload cannot wait for a logout, so `pagehide` starts it and the next start finishes it: an untrusted session still stored at startup outlived its tab.
+
+Open: another tab open on the same untrusted session loses its data when either one closes.
+
+### A session that survived a reload unlocks offline
+
+**Decision.** Beside the token, the client stores the account's salt, `cipherSuite` and `PK_S`. `unlock` derives the keys from the password and those, and keeps them only if they reproduce `PK_S`.
+
+None of the three is secret: the salt lookup answers the first two for any username, and the third is published. Storing them lets the app open without the server, and catches a wrong password before it derives keys that silently open nothing.
 
 ### Grants and known users are stored in the local database
 
@@ -290,7 +348,7 @@ The comparison starts a minute before `lastOnline`. A row is stamped when it is 
 
 ### Pages declare the streams they need
 
-**Decision.** A page declares the tables it shows in its route meta, and wallet tables follow the route's `walletId` parameter. On every navigation the router replaces its demand with the new route's, and the engine diffs the two: streams both routes need stay open, the others close, and missing ones open. Only `wallet_access_held` is always open, since grants decide which wallets can be reached and bring in newly shared ones. Uploads are not tied to pages: the outbox opens whatever streams it needs.
+**Decision.** A page declares the tables it shows in its route meta, and wallet tables follow the route's `walletId` parameter. On every navigation the router replaces its demand with the new route's, and the engine diffs the two: streams both routes need stay open, the others close, and missing ones open. Only `wallet_access_held` and `known_user` are always open, since together they decide which wallets can be reached and bring in newly shared ones. Uploads are not tied to pages: the outbox opens whatever streams it needs.
 
 Demands are held per source, the router being one, so something other than navigation can hold streams open beside it.
 
@@ -300,7 +358,7 @@ This is `wallet-spa`'s `importantChanges`, which listed the document types a vie
 
 **Rejected: each component holding streams while it is mounted**, released when it unmounts. The outgoing page unmounts before the incoming one mounts, so streams both need would close and reopen on every navigation, unless held open for a grace period that keeps unneeded ones open too.
 
-**Open: going offline.** A stream no page has opened lately is behind, so a device about to go offline may lack changes to pages the user has not visited. The planned "go offline" button sets a demand of its own, beside the router's, for every table of every wallet the user holds a grant for, waits for each stream's initial sync and an empty outbox, then clears it. The engine already supports the first and last: a demand can name any tables for any number of wallets, and each connection's `ready` settles on its initial sync. What is missing is waiting on all of them together, and deciding what the interface shows meanwhile.
+**Open: going offline.** A stream no page has opened lately is behind, so a device about to go offline may lack changes to pages the user has not visited. The planned "go offline" button sets a demand of its own, beside the router's, for every table of every wallet the user holds a grant for, waits for each stream's initial sync and an empty outbox, then clears it. The engine already supports this for a given set: `settle` holds a demand for any tables of any number of wallets until each stream has completed its initial sync and uploaded its queue. What is missing is the button itself, and deciding what the interface shows meanwhile.
 
 ### References within a table are not foreign keys
 
@@ -430,12 +488,6 @@ Most of that is already there. Pending writes stay in the outbox until acknowled
 What is missing is telling this refusal apart. A row the server refuses on its own is dropped from the outbox for good, which is right for a row that can never be accepted and wrong for one refused only until the rotation ends. The lock needs its own error code, under which the engine keeps the rows and retries later.
 
 ---
-
-### Verifying a grant from someone the grantee never verified
-
-A greeting link runs one way: Alice sends Bob hers, so Bob verifies Alice and Alice verifies no one. Section 8.1 step 4 then has Alice check Bob's signature against his keys, re-checked as in Section 7.4, which needs a known-users entry for Bob that this flow never created. Either sharing requires both parties to exchange greeting links, or the grant needs some other way to carry trust in its granter.
-
-Section 7.4's re-check has a related gap: the fingerprint `h` is derived with the link's `salt_g` and nickname, and a `known_user` entry stores `h` and the nickname but not `salt_g`, so a re-fetched `PK_S` cannot be hashed again to compare against it.
 
 ## Deferred
 

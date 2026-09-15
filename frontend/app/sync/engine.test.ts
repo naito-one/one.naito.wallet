@@ -3,20 +3,34 @@ import { live, type PGliteWithLive } from '@electric-sql/pglite/live'
 import { eq } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core/dialect'
 import { drizzle } from 'drizzle-orm/pglite'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import migrations from '../db/migrations/export.json'
 import * as schema from '../db/schema'
 import type { sync } from '../lib/client'
 import { accountSuite, deriveAccountKeys } from '../lib/crypto/account'
-import { CURRENT_AEAD_SUITE, HKDF_SHA512 } from '../lib/crypto/primitives'
+import {
+  grantMessage,
+  grantSuite,
+  wrapDomainKey,
+  type Grant,
+  type SignedGrant,
+} from '../lib/crypto/grant'
+import {
+  CURRENT_AEAD_SUITE,
+  HKDF_SHA512,
+  PRG,
+  SCRYPT,
+} from '../lib/crypto/primitives'
 import { P521_ECDH, P521_ECDSA } from '../lib/crypto/publicKey'
-import type { SignedGrant } from '../lib/crypto/grant'
+import { composeSuite } from '../lib/crypto/registry'
 import {
   claimWallet,
   endSession,
   getDomainKey,
+  setDomainKey,
   startSession,
 } from '../lib/session'
+import { delay } from '../lib/shared'
 import { decode, encode } from './codec'
 import type { WireStream } from './connection'
 import { SyncEngine } from './engine'
@@ -163,6 +177,13 @@ const KEYS = deriveAccountKeys(
   new Uint8Array(32),
   accountSuite(HKDF_SHA512, P521_ECDH, P521_ECDSA),
 )
+const PEER = '33333333-3333-4333-8333-333333333333'
+const PEER_KEYS = deriveAccountKeys(
+  new Uint8Array(32).fill(1),
+  new Uint8Array(32),
+  accountSuite(HKDF_SHA512, P521_ECDH, P521_ECDSA),
+)
+const SHARED_WALLET = '44444444-4444-4444-8444-444444444444'
 const JANUARY = new Date('2026-01-01T00:00:00.000Z')
 
 async function waitFor(
@@ -174,15 +195,13 @@ async function waitFor(
     if (Date.now() - start > timeoutMs) {
       throw new Error('timed out waiting for condition')
     }
-    await sleep(10)
+    await delay(10)
   }
 }
 
-function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
-// the server's form of a local row, as a stream delivers it
+/**
+ * The server's form of a local row, as a stream delivers it
+ */
 async function wire(table: ClientSyncTable, row: Row, syncedAt = new Date()) {
   return {
     ...(await encode(table, row, WALLET)),
@@ -204,7 +223,9 @@ function account(overrides: Partial<schema.Account> = {}): schema.Account {
   }
 }
 
-// the grant claiming WALLET, as a local row
+/**
+ * The grant claiming WALLET, as a local row
+ */
 function grant(
   overrides: Partial<schema.WalletAccess> = {},
 ): schema.WalletAccess {
@@ -217,9 +238,54 @@ function grant(
   }
 }
 
-// what logging in anew does, on another device or after a reload: no domain key is held
+/**
+ * What logging in anew does, on another device or after a reload: no domain key is held
+ */
 function loginAgain() {
-  startSession({ token: 'token', userId: USER }, 'test', KEYS)
+  void startSession({ token: 'token', userId: USER }, 'test', KEYS)
+}
+
+// USER's entry for PEER, as the local database holds it
+function knownPeer(
+  overrides: Partial<schema.KnownUser> = {},
+): schema.KnownUser {
+  return {
+    id: crypto.randomUUID(),
+    ownerId: USER,
+    userId: PEER,
+    signingPublicKey: PEER_KEYS.sign.publicKey,
+    // only the signing suite is used
+    accountSuite: composeSuite(SCRYPT, P521_ECDH, P521_ECDSA),
+    nickname: 'Bob',
+    verifiedAt: JANUARY,
+    opTime: JANUARY,
+    deleted: false,
+    ...overrides,
+  }
+}
+
+// a grant PEER issued USER on `walletId`, as the local database holds it
+function peerGrant(walletId: string, DOM_KEY_W: Uint8Array) {
+  const issued: Grant = {
+    walletId,
+    userId: USER,
+    grantedBy: PEER,
+    accessLevel: 'write',
+    grantedAt: JANUARY,
+  }
+  return grant({
+    ...issued,
+    ...wrapDomainKey(
+      DOM_KEY_W,
+      walletId,
+      KEYS.crypt.publicKey,
+      grantSuite(KEYS.suite.crypt),
+    ),
+    signature: PEER_KEYS.suite.sign.Sign(
+      grantMessage(issued, KEYS.sign.publicKey),
+      PEER_KEYS.sign.secretKey,
+    ),
+  })
 }
 
 // ---------------------------------------------------------------------------
@@ -300,6 +366,43 @@ describe('local database', () => {
     const [stored] = await db.select().from(schema.account)
     expect(stored!.name).toBe('Cash')
   })
+
+  it('forgets everything in a wallet, rows reached through their parents included, and nothing of another wallet', async () => {
+    const store = createLocalStore(db)
+    const kept = account({ walletId: SHARED_WALLET })
+    const forgotten = account()
+    const spent = {
+      id: crypto.randomUUID(),
+      accountId: forgotten.id,
+      categoryId: crypto.randomUUID(),
+      value: '12.5000',
+      datetime: JANUARY,
+      created: JANUARY,
+      opTime: JANUARY,
+      deleted: false,
+    }
+    await store.applyRemote(syncTables.account, [kept, forgotten], {
+      stream: `account:${WALLET}`,
+      syncedAt: JANUARY,
+    })
+    await store.applyRemote(syncTables.record, [spent], {
+      stream: `account:${SHARED_WALLET}`,
+      syncedAt: JANUARY,
+    })
+    await db.insert(schema.recordLabel).values({
+      recordId: spent.id,
+      labelId: crypto.randomUUID(),
+    })
+
+    await store.forgetWalletContents(WALLET)
+
+    expect(await db.select().from(schema.account)).toEqual([kept])
+    expect(await db.select().from(schema.record)).toEqual([])
+    expect(await db.select().from(schema.recordLabel)).toEqual([])
+    expect(await outbox()).toEqual([])
+    expect(await store.getCursor(`account:${WALLET}`)).toBeUndefined()
+    expect(await store.getCursor(`account:${SHARED_WALLET}`)).toEqual(JANUARY)
+  })
 })
 
 describe('codec', () => {
@@ -335,16 +438,7 @@ describe('codec', () => {
     expect(sent.cipher).toBe('AQ==')
     expect(await decode(syncTables.wallet_access_held, sent)).toEqual(access)
 
-    const peer: schema.KnownUser = {
-      id: crypto.randomUUID(),
-      ownerId: USER,
-      userId: crypto.randomUUID(),
-      fingerprint: new Uint8Array([9, 8, 7]),
-      nickname: 'Bob',
-      verifiedAt: JANUARY,
-      opTime: JANUARY,
-      deleted: false,
-    }
+    const peer = knownPeer()
     expect(
       await decode(
         syncTables.known_user,
@@ -461,7 +555,7 @@ describe('sync engine', () => {
     await waitFor(
       async () => (await db.select().from(schema.account)).length === 1,
     )
-    await sleep(200)
+    await delay(200)
     expect(server.log.filter((e) => e.startsWith('send'))).toEqual([])
 
     await db
@@ -524,7 +618,7 @@ describe('sync engine', () => {
     engine.setDemand('test', ['account'], [WALLET])
 
     await waitFor(() => server.opened(`account:${WALLET}`).length === 1)
-    await sleep(300)
+    await delay(300)
     expect(server.opened(`account:${WALLET}`)).toHaveLength(1)
 
     server.refused.clear()
@@ -558,6 +652,8 @@ describe('sync engine', () => {
   })
 
   it('resends a refused batch row by row, and drops only the row the server refuses', async () => {
+    // we expect errors, this prevents them from showing in the test run output
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const good = account({ name: 'Good' })
     const bad = account({ name: 'Bad' })
     server.refuse = (rows) => rows.some((r) => r.id === bad.id)
@@ -567,6 +663,7 @@ describe('sync engine', () => {
 
     await waitFor(async () => (await outbox()).length === 0)
     expect(server.stored.map((r) => r.id)).toEqual([good.id])
+    error.mockRestore()
   })
 
   it('unwraps the grants it stored before starting, which their stream never delivers again', async () => {
@@ -591,7 +688,7 @@ describe('sync engine', () => {
     await engine.start(USER)
     engine.setDemand('test', ['account'], [WALLET])
     await waitFor(() => engine.status.live > 0)
-    await sleep(200)
+    await delay(200)
     expect(server.opened(`account:${WALLET}`)).toHaveLength(0)
 
     server.current(`wallet_access_held:${USER}`)!.reply({ rows: [held] })
@@ -622,6 +719,73 @@ describe('sync engine', () => {
     )
     const [stored] = await db.select().from(schema.wallet)
     expect(stored!.name).toBe('Shared')
+    expect(await outbox()).toEqual([])
+  })
+
+  it("doesn't read a grant from someone unverified, but opens it and fetches its wallet once they are a known user", async () => {
+    // we expect errors, this prevents them from showing in the test run output
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const DOM_KEY_W = PRG(32)
+    setDomainKey(SHARED_WALLET, DOM_KEY_W)
+    server.wallets = [
+      await wire(syncTables.wallet, {
+        id: SHARED_WALLET,
+        name: 'From Bob',
+        created: JANUARY,
+        opTime: JANUARY,
+        deleted: false,
+      }),
+    ]
+    server.initial.set(`wallet_access_held:${USER}`, [
+      await wire(
+        syncTables.wallet_access_held,
+        peerGrant(SHARED_WALLET, DOM_KEY_W),
+      ),
+    ])
+    loginAgain()
+
+    await engine.start(USER)
+    await waitFor(() => engine.status.live >= 2)
+    await delay(200)
+    expect(getDomainKey(SHARED_WALLET)).toBeUndefined()
+    expect(await db.select().from(schema.wallet)).toEqual([])
+
+    server.current(`known_user:${USER}`)!.reply({
+      rows: [await wire(syncTables.known_user, knownPeer())],
+    })
+    await waitFor(
+      async () => (await db.select().from(schema.wallet)).length === 1,
+    )
+    expect(getDomainKey(SHARED_WALLET)).toEqual(DOM_KEY_W)
+    error.mockRestore()
+  })
+
+  it('settles once the streams we asked for have completed their initial sync and uploaded what they had queued', async () => {
+    server.ackDelay = 50
+    await engine.start(USER)
+    await db.insert(schema.account).values(account())
+
+    await engine.settle(['account'], [WALLET])
+
+    expect(await outbox()).toEqual([])
+    expect(server.stored).toHaveLength(1)
+  })
+
+  it('clears every synced row, cursor and queued change', async () => {
+    server.initial.set(`known_user:${USER}`, [
+      await wire(syncTables.known_user, knownPeer()),
+    ])
+    await engine.start(USER)
+    await waitFor(
+      async () => (await db.select().from(schema.knownUser)).length === 1,
+    )
+    await db.insert(schema.account).values(account())
+
+    await engine.clear()
+
+    expect(await db.select().from(schema.knownUser)).toEqual([])
+    expect(await db.select().from(schema.account)).toEqual([])
+    expect(await db.select().from(schema.syncCursor)).toEqual([])
     expect(await outbox()).toEqual([])
   })
 })

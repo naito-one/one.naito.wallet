@@ -127,8 +127,7 @@ export const walletAccess = p.pgTable(
     // ENC_DOM_KEY = SymEnc(K_wrap, DOM_KEY_W): the wallet's domain key, wrapped for this user
     encDomainKey: bytea('enc_domain_key').notNull(),
 
-    // "read" or "write" (Section 8.2), to be enforced by the sync engine and not cryptographically — restricted to those two values at the application layer, not by a constraint
-    // TODO: the engine has no read/write distinction yet, so every grant is effectively "write"
+    // "read" or "write" (Section 8.2), enforced by the sync engine and not cryptographically — restricted to those two values at the application layer, not by a constraint
     accessLevel: p.text('access_level').notNull(),
 
     grantedAt: p.timestamp('granted_at', { withTimezone: true }).notNull(),
@@ -145,7 +144,7 @@ export const walletAccess = p.pgTable(
 )
 
 /**
- * One verified peer in a user's known-users list (docs/security-whitepaper.md, Section 7.3). The row's identity and its owner are plaintext, since the server needs both to scope and route it, but everything the entry actually says — the peer's user id, the fingerprint of their signing key, the nickname, and the verification date — is inside `payload`, sealed under a key derived from the owner's own master key so only they can read it
+ * One verified peer in a user's known-users list (docs/security-whitepaper.md, Section 7.3). The row's identity and its owner are plaintext, since the server needs both to scope and route it, but everything the entry actually says — the peer's user id, the signing key and account suite they were verified with, the nickname, and the verification date — is inside `payload`, sealed under a key derived from the owner's own master key so only they can read it
  *
  * Synchronised with the owner's user id as its domain, rather than a wallet. The client stores it decrypted, see frontend/app/db/schema.ts
  */
@@ -156,7 +155,7 @@ export const knownUser = p.pgTable('known_user', {
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
 
-  // sealed under the owner's key rather than a domain key: SymEnc(K, serialise(peer user id, fingerprint, nickname, verified-at), ad = id || ownerId)
+  // sealed under the owner's key rather than a domain key: SymEnc(K, serialise(peer user id, signing key, account suite, nickname, verified-at), ad = id || ownerId)
   ...sealedColumns,
   ...syncColumns,
 })

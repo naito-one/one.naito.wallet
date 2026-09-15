@@ -7,6 +7,7 @@
   "type": "module",
   "scripts": {
     "encore:client:gen": "encore gen client --output=../frontend/app/lib/client.ts --env=local",
+    "db:migration:generate": "cd db && drizzle-kit generate",
     "decoy-salt-key:gen": "node -e \"console.log(require('node:crypto').randomBytes(32).toString('base64'))\"",
     "format": "prettier --write .",
     "test": "vitest run"

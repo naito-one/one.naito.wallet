@@ -11,6 +11,7 @@
     "postinstall": "nuxt prepare",
     "format": "prettier --write .",
     "test": "vitest",
+    "typecheck": "nuxt typecheck",
     "db:client:migration:export": "tsx app/db/scripts/exportLocalDbMigrations.ts",
     "db:migration:generate": "drizzle-kit generate && pnpm run db:client:migration:export"
   },
@@ -47,7 +48,9 @@
     "prettier": "3.9.6",
     "prettier-plugin-tailwindcss": "0.8.1",
     "tsx": "^4.23.13",
-    "vitest": "^4.1.11"
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.11",
+    "vue-tsc": "^3.3.11"
   },
   "packageManager": "pnpm@12.3.1+sha512.3c14c15408d1489d350f8ed7f93361d26cc707054f6849a4eea3bb7407ff4fe4564b413a1c421a773a176ab1168a8df1c7d548f2cd0dc7d344f58c4e680a5b18",
   "devEngines": {

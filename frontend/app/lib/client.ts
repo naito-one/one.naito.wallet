@@ -258,6 +258,15 @@ export namespace users {
     /**
      * binary values are base64. docs/security-whitepaper.md, Section 5.2 describes each one
      */
+    export interface AccountKeys {
+        salt: string
+        authKey: string
+        encryptionPublicKey: string
+        signingPublicKey: string
+        encryptionPublicKeySignature: string
+        cipherSuite: string
+    }
+
     export interface NewUser {
         username: string
         salt: string
@@ -266,6 +275,23 @@ export namespace users {
         signingPublicKey: string
         encryptionPublicKeySignature: string
         cipherSuite: string
+    }
+
+    /**
+     * What any peer needs to encrypt to a user and verify their signatures (docs/security-whitepaper.md, Section 7.1). Binary values are base64
+     */
+    export interface PublishedKeys {
+        encryptionPublicKey: string
+        signingPublicKey: string
+        encryptionPublicKeySignature: string
+        cipherSuite: string
+    }
+
+    export interface ReplaceKeysParams {
+        authKey: string
+        keys: AccountKeys
+        grants: sync.Row[]
+        knownUsers: sync.Row[]
     }
 
     export interface SaltResponse {
@@ -285,8 +311,19 @@ export namespace users {
 
         constructor(baseClient: BaseClient) {
             this.baseClient = baseClient
+            this.getPublishedKeys = this.getPublishedKeys.bind(this)
             this.getSalt = this.getSalt.bind(this)
+            this.replaceKeys = this.replaceKeys.bind(this)
             this.signup = this.signup.bind(this)
+        }
+
+        /**
+         * A user's published keys (docs/security-whitepaper.md, Section 7.1). Only the server's word until checked against a greeting link or a known-users entry
+         */
+        public async getPublishedKeys(id: string): Promise<PublishedKeys> {
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI("GET", `/api/users/${encodeURIComponent(id)}/keys`)
+            return await resp.json() as PublishedKeys
         }
 
         /**
@@ -298,6 +335,13 @@ export namespace users {
             // Now make the actual call to the API
             const resp = await this.baseClient.callTypedAPI("GET", `/api/users/${encodeURIComponent(username)}/salt`)
             return await resp.json() as SaltResponse
+        }
+
+        /**
+         * Replace the account's salt, authentication key and published keys after a password change, along with the grants and known users sealed or signed under them, then end every other session (docs/security-whitepaper.md, Section 5.4)
+         */
+        public async replaceKeys(params: ReplaceKeysParams): Promise<void> {
+            await this.baseClient.callTypedAPI("PUT", `/api/users/current/keys`, JSON.stringify(params))
         }
 
         /**
@@ -332,7 +376,7 @@ export namespace wallets {
         }
 
         /**
-         * Wallets among `ids` the caller holds a grant for, which the wallet stream cannot push when the grant is new (docs/architecture.md)
+         * Wallets among `ids` the caller holds a grant for, which the wallet stream cannot push when the grant is new 
          */
         public async find(params: FindParams): Promise<FindResponse> {
             // Convert our params into the objects we need for the request

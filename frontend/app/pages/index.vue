@@ -1,28 +1,73 @@
 <script setup lang="ts">
-import { eq, not } from 'drizzle-orm'
+import { and, eq, getTableColumns, not } from 'drizzle-orm'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
-import { claimWallet, session } from '~/lib/session'
+import type { AccessLevel } from '~/lib/crypto/grant'
+import { claimWallet, lockedSession, session, shareWallet } from '~/lib/session'
+import { deleteWallet } from '~/lib/wallet'
 
-definePageMeta({ sync: ['wallet'] })
+// issued grants too, so sharing again updates the grant the server already holds
+definePageMeta({
+  sync: ['wallet', 'wallet_access_issued', 'wallet_access_held'],
+})
 
 const localePath = useLocalePath()
+const toast = useToast()
 const { status } = useNuxtApp().$sync
 
-if (!session.value) {
+// a locked session is unlocked in place, see layouts/default.vue
+if (!session.value && !lockedSession.value) {
   await navigateTo(localePath('/login'))
 }
 
-// every wallet stored locally, even those we don't have push access for anymore
-// TODO: the UI will note this and propose to the user to push their own copy or delete the local wallet
-const wallets = liveIncrementalQuery<schema.Wallet>(
+type WalletWithAccess = schema.Wallet & Pick<schema.WalletAccess, 'accessLevel'>
+
+// past the redirect above, one of the two is set
+const { userId } = (session.value ?? lockedSession.value)!
+
+// every wallet stored locally. Revoked access will automatically remove the wallet at the moment
+// TODO: the UI should note a revoked access and propose to the user to push their own copy or delete the local wallet
+const walletsWithAccess = liveIncrementalQuery<WalletWithAccess[]>(
   db
-    .select()
+    .select({
+      ...getTableColumns(schema.wallet),
+      accessLevel: schema.walletAccess.accessLevel,
+    })
     .from(schema.wallet)
+    // only our own grant, since grants we issued are stored too and the live query needs one row per wallet
+    .innerJoin(
+      schema.walletAccess,
+      and(
+        eq(schema.walletAccess.walletId, schema.wallet.id),
+        eq(schema.walletAccess.userId, userId),
+      ),
+    )
     .where(not(schema.wallet.deleted))
     .orderBy(schema.wallet.created),
-  'id',
+  schema.wallet.id,
 )
+
+const peers = liveIncrementalQuery(
+  db
+    .select()
+    .from(schema.knownUser)
+    .where(not(schema.knownUser.deleted))
+    .orderBy(schema.knownUser.nickname),
+  schema.knownUser.id,
+)
+const sharing = ref<{
+  wallet: WalletWithAccess
+  userId?: string
+  accessLevel: AccessLevel
+} | null>(null)
+const showShare = computed({
+  get: () => sharing.value !== null,
+  set: (open) => {
+    if (!open) {
+      sharing.value = null
+    }
+  },
+})
 
 const editedWallet = ref<{ id?: string; name: string } | null>(null)
 const showModal = computed({
@@ -67,11 +112,44 @@ async function save() {
   }
 }
 
-async function del(wallet: schema.Wallet) {
-  await db
-    .update(schema.wallet)
-    .set({ deleted: true })
-    .where(eq(schema.wallet.id, wallet.id))
+/**
+ * Grant a known user access, replacing the grant they already hold from us, since the server keeps one per user and wallet
+ */
+async function share() {
+  const peer = peers.rows.value?.find((p) => p.userId === sharing.value?.userId)
+  if (!sharing.value || !peer) {
+    return
+  }
+  const { wallet, accessLevel } = sharing.value
+  try {
+    const grant = await shareWallet(wallet.id, peer, accessLevel)
+    const [existing] = await db
+      .select({ id: schema.walletAccess.id })
+      .from(schema.walletAccess)
+      .where(
+        and(
+          eq(schema.walletAccess.walletId, wallet.id),
+          eq(schema.walletAccess.userId, peer.userId),
+        ),
+      )
+    if (existing) {
+      await db
+        .update(schema.walletAccess)
+        .set({ ...grant, deleted: false })
+        .where(eq(schema.walletAccess.id, existing.id))
+    } else {
+      await db.insert(schema.walletAccess).values(grant)
+    }
+    sharing.value = null
+  } catch (e) {
+    console.error(e)
+    toast.add({
+      title: 'Sharing failed',
+      description: String(e),
+      color: 'error',
+      icon: 'i-material-symbols-error-outline',
+    })
+  }
 }
 </script>
 
@@ -83,7 +161,7 @@ async function del(wallet: schema.Wallet) {
     <span class="mb-8 text-center">{{ $t('home.select-wallet') }}</span>
     <ul class="flex w-full flex-col gap-2 p-4 sm:w-2/3 md:w-1/2 lg:w-1/3">
       <li
-        v-for="wallet of wallets.rows.value"
+        v-for="wallet of walletsWithAccess.rows.value"
         :key="wallet.id"
         class="nt-clickable flex rounded-md bg-zinc-100 transition-shadow hover:shadow-md dark:bg-zinc-900"
       >
@@ -94,13 +172,21 @@ async function del(wallet: schema.Wallet) {
         >
         <button
           class="material-icons nt-focus-ring p-4"
+          @click="sharing = { wallet, accessLevel: 'read' }"
+          :disabled="wallet.accessLevel !== 'write'"
+        >
+          share
+        </button>
+        <button
+          class="material-icons nt-focus-ring p-4"
           @click="editedWallet = { id: wallet.id, name: wallet.name }"
+          :disabled="wallet.accessLevel !== 'write'"
         >
           edit
         </button>
         <button
           class="material-icons nt-focus-ring rounded-r-md p-4"
-          @click="del(wallet)"
+          @click="deleteWallet(userId, wallet.id, wallet.accessLevel)"
         >
           delete
         </button>
@@ -132,6 +218,34 @@ async function del(wallet: schema.Wallet) {
         <form v-if="editedWallet" class="flex gap-2" @submit.prevent="save">
           <UInput v-model="editedWallet.name" class="grow" autofocus />
           <UButton type="submit" :disabled="!editedWallet.name">Save</UButton>
+        </form>
+      </template>
+    </UModal>
+    <UModal v-model:open="showShare" :title="`Share ${sharing?.wallet.name}`">
+      <template #body>
+        <p v-if="!peers.rows.value?.length">
+          Add someone to your known users with their greeting link first.
+        </p>
+        <form v-else-if="sharing" class="flex gap-2" @submit.prevent="share">
+          <USelect
+            v-model="sharing.userId"
+            :items="
+              peers.rows.value.map((p) => ({
+                label: p.nickname,
+                value: p.userId,
+              }))
+            "
+            placeholder="Known user"
+            class="grow"
+          />
+          <USelect
+            v-model="sharing.accessLevel"
+            :items="[
+              { label: 'Can read', value: 'read' },
+              { label: 'Can write', value: 'write' },
+            ]"
+          />
+          <UButton type="submit" :disabled="!sharing.userId">Share</UButton>
         </form>
       </template>
     </UModal>

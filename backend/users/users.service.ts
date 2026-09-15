@@ -4,6 +4,12 @@ import { db } from '../db/database'
 import { users } from '../db/schema'
 import { MAC, PRG, sHASH, verifySHASH } from '../lib/crypto'
 import { CURRENT_ACCOUNT_CIPHER_SUITE } from '../lib/shared'
+import { prepareWrites } from '../sync/engine'
+import { getSyncTable } from '../sync/registry'
+import { createDrizzleSyncStore } from '../sync/store'
+import { knownUserSync } from '../sync/tables/knownUser'
+import { issuedWalletAccessSync } from '../sync/tables/walletAccess'
+import { Row, SyncTableConfig } from '../sync/types'
 
 /**
  * In bytes, PRG(32) (docs/security-whitepaper.md, Section 5.2). Also the length of a decoy salt, so the two cannot be told apart
@@ -19,8 +25,7 @@ const decoySaltKey = secret('DecoySaltKey')
 const dummyHash = sHASH(PRG(64).toString('base64'))
 
 // binary values are base64. docs/security-whitepaper.md, Section 5.2 describes each one
-export interface NewUser {
-  username: string
+export interface AccountKeys {
   salt: string
   authKey: string // AK, stored only as sHASH(AK) of this base64 text, since sHASH only takes UTF-8
   encryptionPublicKey: string
@@ -28,6 +33,28 @@ export interface NewUser {
   encryptionPublicKeySignature: string
   cipherSuite: string
 }
+
+export interface NewUser extends AccountKeys {
+  username: string
+}
+
+/**
+ * What any peer needs to encrypt to a user and verify their signatures (docs/security-whitepaper.md, Section 7.1). Binary values are base64
+ */
+export interface PublishedKeys {
+  encryptionPublicKey: string
+  signingPublicKey: string
+  encryptionPublicKeySignature: string
+  /**
+   * `KDF_KGenE_KGenS`, naming the suites the keys above belong to
+   */
+  cipherSuite: string
+}
+
+/**
+ * A rewritten row was no newer than the stored version, so the `replace_if_newer` trigger kept the one sealed or signed under the old keys
+ */
+export class StaleRowError extends Error {}
 
 /**
  * The new user's id, or undefined if `username` is taken
@@ -66,6 +93,95 @@ export async function authenticateUser(
 
   const valid = await verifySHASH(user?.authKeyHash ?? dummy, authKey)
   return valid ? user?.id : undefined
+}
+
+export async function findPublishedKeys(
+  userId: string,
+): Promise<PublishedKeys | undefined> {
+  const [user] = await db
+    .select({
+      encryptionPublicKey: users.encryptionPublicKey,
+      signingPublicKey: users.signingPublicKey,
+      encryptionPublicKeySignature: users.encryptionPublicKeySignature,
+      cipherSuite: users.cipherSuite,
+    })
+    .from(users)
+    .where(eq(users.id, userId))
+  return user
+}
+
+/**
+ * Replace the account's key material, and store the grants it issued and its known-users list rewritten under the new keys, all in one transaction so a failure can't leave the account's wallets wrapped for keys it no longer has (docs/security-whitepaper.md, Section 5.4)
+ *
+ * The rows go through the registrations of the streams that would otherwise carry them, so they are checked exactly as those would check them
+ *
+ * @param authKey The account's current `AK`
+ * @param grants As `wallet_access_issued` accepts them
+ * @param knownUsers As `known_user` accepts them
+ * @returns False if `authKey` isn't the account's
+ * @throws StaleRowError if a row wasn't newer than the stored version
+ * @throws ProtectionError, SyncPermissionError or InvalidRowError as a stream would
+ */
+export async function replaceKeys(
+  userId: string,
+  authKey: string,
+  keys: AccountKeys,
+  grants: Row[],
+  knownUsers: Row[],
+): Promise<boolean> {
+  const [user] = await db
+    .select({ authKeyHash: users.authKeyHash })
+    .from(users)
+    .where(eq(users.id, userId))
+  // TODO: prevent side channel attack similar to login
+  // check the identify from the old user's auth key
+  if (!user || !(await verifySHASH(user.authKeyHash, authKey))) {
+    return false
+  }
+  // hash the new auth key
+  const authKeyHash = await sHASH(keys.authKey)
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(users)
+      .set({
+        salt: keys.salt,
+        authKeyHash,
+        encryptionPublicKey: keys.encryptionPublicKey,
+        signingPublicKey: keys.signingPublicKey,
+        encryptionPublicKeySignature: keys.encryptionPublicKeySignature,
+        cipherSuite: keys.cipherSuite,
+      })
+      .where(eq(users.id, userId))
+
+    const writes: [SyncTableConfig, Row[]][] = [
+      [getSyncTable(issuedWalletAccessSync.name), grants],
+      [getSyncTable(knownUserSync.name), knownUsers],
+    ]
+    for (const [config, rows] of writes) {
+      const store = createDrizzleSyncStore(config, tx)
+      const written = await prepareWrites(config, userId, userId, rows, store)
+      await store.upsert(written)
+
+      const stored = new Map(
+        (
+          await store.selectByIdsInDomain(
+            userId,
+            written.map((row) => row[config.keys.id] as string),
+          )
+        ).map((row) => [row[config.keys.id], row[config.keys.opTime] as Date]),
+      )
+      for (const row of written) {
+        const opTime = row[config.keys.opTime] as Date
+        if (stored.get(row[config.keys.id])?.valueOf() !== opTime.valueOf()) {
+          throw new StaleRowError(
+            `${config.name} row ${row[config.keys.id]} is older than the stored one`,
+          )
+        }
+      }
+    }
+  })
+  return true
 }
 
 export interface KeyDerivation {

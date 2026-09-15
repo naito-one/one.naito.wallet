@@ -2,10 +2,11 @@
 import * as z from 'zod'
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { coercedString } from '~/utils'
-import { login, session } from '~/lib/session'
+import { lockedSession, login, session, unlock } from '~/lib/session'
 
 const localePath = useLocalePath()
 const { t } = useI18n()
+const toast = useToast()
 
 if (session.value) {
   await navigateTo(localePath('/'))
@@ -26,14 +27,18 @@ const schema = computed(() =>
 type Schema = z.output<typeof schema.value>
 
 const state = reactive<Schema>({
-  username: '',
+  username: lockedSession.value?.username ?? '',
   password: '',
 })
 
-const toast = useToast()
 async function onSubmit(event: FormSubmitEvent<Schema>) {
   try {
-    await login(state.username, state.password)
+    // a session that survived a reload only needs its keys back, which works offline
+    if (lockedSession.value?.username === state.username) {
+      await unlock(state.password)
+    } else {
+      await login(state.username, state.password)
+    }
 
     // TODO: store the fact that you have logged in at some point, so if you try to use the app without logging in, you get a warning (non-paid users can use the app client-only without creating an account)
 

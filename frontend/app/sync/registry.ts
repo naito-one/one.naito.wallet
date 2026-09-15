@@ -56,7 +56,7 @@ interface ClientSyncTableInput {
   name: string
   table: PgTable
   /**
-   * Uploads go level by level within a wallet, each acknowledged before the next starts, so the server's foreign keys never see a child before its parent (docs/architecture.md)
+   * Uploads go level by level within a wallet, each acknowledged before the next starts, so the server's foreign keys never see a child before its parent
    */
   level: SyncLevel
   /**

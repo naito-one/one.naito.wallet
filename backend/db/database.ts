@@ -18,6 +18,12 @@ const DB = new SQLDatabase('one.naito.wallet', {
  */
 export const db = drizzle(DB.connectionString, { schema })
 
+/**
+ * `db` or a transaction opened on it
+ */
+export type Executor =
+  typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0]
+
 // apply migrations on jelastic deploy, where Encore does not run them itself
 if (process.env.CLOUD_PROVIDER === 'jelastic') {
   log.info('Migrating database on jelastic with')

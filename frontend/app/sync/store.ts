@@ -12,7 +12,7 @@ import {
 import type { PgliteDatabase } from 'drizzle-orm/pglite'
 import * as schema from '../db/schema'
 import { buildConflictUpdateColumns } from '../lib/shared'
-import type { ClientSyncTable, Row } from './registry'
+import { syncTableList, type ClientSyncTable, type Row } from './registry'
 
 export type LocalDb = PgliteDatabase<typeof schema>
 
@@ -178,25 +178,40 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
-     * Grants `userId` holds, dropped ones included, or only those among `ids`
+     * Grants `userId` holds, including soft-deleted ones
      */
-    async heldGrants(
-      userId: string,
-      ids?: string[],
-    ): Promise<schema.WalletAccess[]> {
+    async heldGrants(userId: string): Promise<schema.WalletAccess[]> {
       return db
         .select()
         .from(schema.walletAccess)
-        .where(
-          and(
-            eq(schema.walletAccess.userId, userId),
-            ids && inArray(schema.walletAccess.id, ids),
-          ),
-        )
+        .where(eq(schema.walletAccess.userId, userId))
     },
 
     /**
-     * Wallets `userId` holds a grant for that aren't stored locally, which their stream can't push (docs/architecture.md)
+     * Known users of `ownerId`, including soft-deleted ones
+     */
+    async knownUsers(ownerId: string): Promise<schema.KnownUser[]> {
+      return db
+        .select()
+        .from(schema.knownUser)
+        .where(eq(schema.knownUser.ownerId, ownerId))
+    },
+
+    /**
+     * Delete every synced row, cursor and queued change
+     */
+    async clear() {
+      await db.transaction(async (tx) => {
+        for (const table of new Set(syncTableList.map((t) => t.table))) {
+          await tx.delete(table)
+        }
+        await tx.delete(syncCursor)
+        await tx.delete(syncOutbox)
+      })
+    },
+
+    /**
+     * Get ids of wallets for which `userId` has a grant but that we don't have locally
      */
     async missingWallets(userId: string): Promise<string[]> {
       const rows = await db
@@ -214,6 +229,36 @@ export function createLocalStore(db: LocalDb) {
           ),
         )
       return rows.map((r) => r.walletId)
+    },
+
+    /**
+     * Delete everything in a wallet from this device, including the cursors of its streams so we can sync again from scratch if needed. The caller must delete the wallet and grants themselves
+     *
+     * Since we don't have any integrity constraints, rows that cannot be traced back to their wallet (ex: record with missing account) won't be deleted
+     *
+     * To prevent orphaned data, the caller should therefore settle the required tables from the sync engine before calling
+     */
+    async forgetWalletContents(walletId: string) {
+      // children first, since they reach their wallet through their parents
+      const tables = syncTableList
+        .filter((t) => t.scope === 'wallet')
+        .sort((a, b) => b.level - a.level)
+      await db.transaction(async (tx) => {
+        for (const table of tables) {
+          const ids = table
+            .joinDomain(
+              tx.select({ id: table.id }).from(table.table).$dynamic(),
+            )
+            .where(eq(table.wallet!, walletId))
+          await tx.delete(table.table).where(inArray(table.id, ids))
+        }
+        await tx.delete(syncCursor).where(
+          inArray(
+            syncCursor.stream,
+            tables.map((t) => `${t.name}:${walletId}`),
+          ),
+        )
+      })
     },
   }
 }

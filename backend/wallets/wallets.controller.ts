@@ -12,7 +12,7 @@ interface FindResponse {
 }
 
 /**
- * Wallets among `ids` the caller holds a grant for, which the wallet stream cannot push when the grant is new (docs/architecture.md)
+ * Wallets among `ids` the caller holds a grant for, which the wallet stream cannot push when the grant is new
  */
 export const find = api(
   { expose: true, auth: true, method: 'GET', path: '/api/wallets' },

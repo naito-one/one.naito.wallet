@@ -138,6 +138,65 @@ export function toSyncError(err: unknown): SyncError {
 }
 
 /**
+ * Turn incoming rows into what may be stored, the way a stream accepts a batch: dates parsed, rows of another domain dropped, write access checked, each row merged onto its stored version and protected
+ *
+ * Shared with endpoints that write synced rows outside a stream, so they accept exactly what a stream would
+ *
+ * @throws SyncPermissionError when `userId` may only read `domainId`
+ * @throws ProtectionError when a row can't be fixed
+ * @throws InvalidRowError when a row can't be read
+ */
+export async function prepareWrites(
+  config: SyncTableConfig,
+  userId: string,
+  domainId: string,
+  incoming: Row[],
+  store: SyncStore,
+): Promise<Row[]> {
+  const { keys } = config
+  const rows = incoming.map((r) => parseDates(r, config.dateKeys))
+  const ids = rows
+    .map((r) => r[keys.id] as string | undefined)
+    .filter((id): id is string => Boolean(id))
+
+  if (ids.length === 0) {
+    return []
+  }
+
+  if (!(await config.canWrite(userId, domainId))) {
+    throw new SyncPermissionError(
+      `You can only read this "${config.name}" domain`,
+    )
+  }
+
+  const [validExisting, invalidIds] = await Promise.all([
+    store.selectByIdsInDomain(domainId, ids),
+    store.selectIdsOutsideDomain(domainId, ids),
+  ])
+
+  const byId = new Map(
+    validExisting.map((row) => [row[keys.id] as string, row]),
+  )
+  const invalidIdSet = new Set(invalidIds)
+
+  // merge onto the existing row so the store receives a complete one to upsert
+  return Promise.all(
+    rows
+      // a row reached through a many-to-many join, like a wallet held by several users, is in several domains at once, so it is outside only when none of them is this one
+      .filter(
+        (r) =>
+          !invalidIdSet.has(r[keys.id] as string) ||
+          byId.has(r[keys.id] as string),
+      )
+      .map((r) => {
+        const existing = byId.get(r[keys.id] as string)
+        const merged: Row = existing ? { ...existing, ...r } : { ...r }
+        return config.protect(domainId, merged, existing)
+      }),
+  )
+}
+
+/**
  * Run the sync protocol for one client connection against one registered table
  *
  * On connect, sends every row changed since `lastOnline`, or every non-deleted row on a first-ever connect
@@ -186,9 +245,16 @@ export async function runSyncStream(
         payload.ids,
       )
       const filtered = filterEcho(rows, echo, keys.id, keys.opTime)
-      if (filtered.length > 0) {
-        await stream.send({ rows: filtered })
+      if (filtered.length === 0) {
+        return
       }
+      // access checked at the handshake can be dropped while the stream is open
+      if (!(await config.canAccess(userId, handshake.domainId))) {
+        throw new SyncPermissionError(
+          `You no longer have access to this "${config.name}" domain`,
+        )
+      }
+      await stream.send({ rows: filtered })
     } catch (err) {
       await fail(err)
     }
@@ -220,47 +286,18 @@ export async function runSyncStream(
     events.onChange(listener)
 
     for await (const incoming of stream) {
-      const rows = incoming.rows.map((r) => parseDates(r, config.dateKeys))
-      const ids = rows
-        .map((r) => r[keys.id] as string | undefined)
-        .filter((id): id is string => Boolean(id))
-
-      if (ids.length === 0) {
-        await acknowledge(incoming.batch)
-        continue
+      const rows = await prepareWrites(
+        config,
+        userId,
+        handshake.domainId,
+        incoming.rows,
+        store,
+      )
+      // recorded before storing, so the notification the write causes finds it
+      for (const row of rows) {
+        echo.set(row[keys.id] as string, row[keys.opTime] as Date)
       }
-
-      const [validExisting, invalidIds] = await Promise.all([
-        store.selectByIdsInDomain(handshake.domainId, ids),
-        store.selectIdsOutsideDomain(handshake.domainId, ids),
-      ])
-
-      const byId = new Map(
-        validExisting.map((row) => [row[keys.id] as string, row]),
-      )
-      const invalidIdSet = new Set(invalidIds)
-
-      // merge onto the existing row so the store receives a complete one to upsert
-      const toUpsert = await Promise.all(
-        rows
-          .filter((r) => !invalidIdSet.has(r[keys.id] as string))
-          .map(async (r) => {
-            const id = r[keys.id] as string
-            const existing = byId.get(id)
-
-            const merged: Row = existing ? { ...existing, ...r } : { ...r }
-            const protect = await config.protect(
-              handshake.domainId,
-              merged,
-              existing,
-            )
-            // record this write so its own echo is filtered out later. do it after call to protect in case that errors out
-            echo.set(id, r[keys.opTime] as Date)
-            return protect
-          }),
-      )
-
-      await store.upsert(toUpsert)
+      await store.upsert(rows)
       await acknowledge(incoming.batch)
     }
   } catch (err) {

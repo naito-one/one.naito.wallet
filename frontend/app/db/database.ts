@@ -5,8 +5,27 @@ import { PgDialect } from 'drizzle-orm/pg-core/dialect'
 import migrations from './migrations/export.json'
 import * as schema from './schema'
 import { useLiveIncrementalQuery } from '@electric-sql/pglite-vue'
-import type { WatchSource } from 'vue-demi'
-import type { SQLWrapper } from 'drizzle-orm'
+import { computed } from 'vue'
+import {
+  mapResultRow,
+  orderSelectedFields,
+  type AnyColumn,
+  type SelectedFieldsOrdered,
+  type SQLWrapper,
+} from 'drizzle-orm'
+import type { PgColumn, PgSelectConfig } from 'drizzle-orm/pg-core'
+
+// exported at runtime but marked @internal, so missing from drizzle-orm's typings
+declare module 'drizzle-orm' {
+  function orderSelectedFields(
+    fields: Record<string, unknown>,
+  ): SelectedFieldsOrdered<AnyColumn>
+  function mapResultRow<T>(
+    columns: SelectedFieldsOrdered<AnyColumn>,
+    row: unknown[],
+    joinsNotNullableMap: Record<string, boolean> | undefined,
+  ): T
+}
 
 const isDev = process.env.NODE_ENV === 'development'
 
@@ -41,10 +60,31 @@ if (!isLocalDBSchemaSynced) {
   }
 }
 
-export function liveIncrementalQuery<Q>(
-  query: SQLWrapper,
-  key: string | WatchSource<string>,
+/**
+ * Live query on a Drizzle select, with rows mapped the way Drizzle maps its own results: property names and decoded values
+ * @param query The select to watch, typed from the builder itself
+ * @param key The column that identifies a row, which the incremental query diffs by
+ */
+export function liveIncrementalQuery<T extends unknown[]>(
+  query: SQLWrapper & { _: { result: T; config: PgSelectConfig } },
+  key: PgColumn,
 ) {
   const sqlData = dialect.sqlToQuery(query.getSQL())
-  return useLiveIncrementalQuery<Q>(sqlData.sql, sqlData.params, key)
+  const live = useLiveIncrementalQuery<Record<string, unknown>>(
+    sqlData.sql,
+    sqlData.params,
+    key.name,
+  )
+  const fields = orderSelectedFields(query._.config.fields)
+  const rows = computed(() => {
+    const columns = live.fields.value
+    return live.rows.value?.map((row) =>
+      mapResultRow<T[number]>(
+        fields,
+        columns!.map(({ name }) => row[name]),
+        undefined,
+      ),
+    ) as T | undefined
+  })
+  return { rows }
 }

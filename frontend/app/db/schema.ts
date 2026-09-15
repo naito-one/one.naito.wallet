@@ -3,7 +3,7 @@ import * as p from 'drizzle-orm/pg-core'
 
 // plaintext form of every synced table. the server holds wallet data and known users with every column that isn't an identifier, a foreign key or sync metadata sealed into one payload, see backend/db/schema.ts
 // `users` is never stored on the client, so user ids here are plain uuids
-// no constraint beyond primary keys: streams deliver tables in any order and any subset, so a row must be storable before its parent or without it (docs/architecture.md)
+// no constraint beyond primary keys: streams deliver tables in any order and any subset, so a row must be storable before its parent or without it
 
 const defaultUuid = sql`uuidv4()`
 
@@ -52,8 +52,10 @@ export const knownUser = p.pgTable('known_user', {
   ownerId: p.uuid('owner_id').notNull(),
   // the verified peer
   userId: p.uuid('user_id').notNull(),
-  // fingerprint of the peer's signing key
-  fingerprint: bytea('fingerprint').notNull(),
+  // the peer's `PK_S` as verified, compared byte for byte with what the server publishes on every re-verification (Section 7.4)
+  signingPublicKey: bytea('signing_public_key').notNull(),
+  // the peer's account `KDF_KGenE_KGenS` as verified, so a server naming other suites for the same keys is caught too
+  accountSuite: p.text('account_suite').notNull(),
   // the owner's label for the peer, suggested by the greeting link
   nickname: p.text().notNull(),
   // surfaced wherever the entry is used, so a verification against an old key is visible (Section 7.4)

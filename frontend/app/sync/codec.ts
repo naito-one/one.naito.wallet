@@ -73,11 +73,13 @@ function sealingKey(table: ClientSyncTable, wire: Row, walletId?: string) {
  * The server's form of a local row: its plaintext columns as they are, every other one sealed into `payload`
  *
  * @param walletId The connection uploading it, for a table reached through a wallet
+ * @param sealWith A key to seal under in place of the default key resolved based on the table
  */
 export async function encode(
   table: ClientSyncTable,
   row: Row,
   walletId?: string,
+  sealWith?: Uint8Array,
 ): Promise<Row> {
   const json = toJson(row)
   if (!table.plaintext) {
@@ -96,7 +98,7 @@ export async function encode(
   }
   wire.cipherSuite = CURRENT_AEAD_SUITE.cipherSuite
 
-  const key = sealingKey(table, wire, walletId)
+  const key = sealWith ?? sealingKey(table, wire, walletId)
   const ad = associatedData(table, wire)
   const ciphertext = CURRENT_AEAD_SUITE.SymEnc(
     key,

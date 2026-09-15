@@ -1,4 +1,4 @@
-import { and, eq, gt, lt } from 'drizzle-orm'
+import { and, eq, gt, lt, ne } from 'drizzle-orm'
 import { db } from '../db/database'
 import { session } from '../db/schema'
 import { HASH, PRG } from '../lib/crypto'
@@ -71,4 +71,13 @@ export async function findSession(token: string) {
 
 export async function deleteSession(id: string) {
   await db.delete(session).where(eq(session.id, id))
+}
+
+/**
+ * End every session of `userId` except `keepId`, such as once the account's keys were replaced and the others hold the old ones
+ */
+export async function deleteOtherSessions(userId: string, keepId: string) {
+  await db
+    .delete(session)
+    .where(and(eq(session.userId, userId), ne(session.id, keepId)))
 }

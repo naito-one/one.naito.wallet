@@ -1,6 +1,8 @@
-import { eq } from 'drizzle-orm'
+import { eq, not } from 'drizzle-orm'
 import { wallet, walletAccess } from '../../db/schema'
 import { defineSyncTable } from '../registry'
+import { ProtectionError } from '../types'
+import { canClaimWallet, canWriteWallet, isOwnDomain } from './access'
 
 /**
  * The domain of wallets is the user id, from the wallet_access table.
@@ -17,14 +19,22 @@ export const walletSync = defineSyncTable({
     syncedAt: wallet.syncedAt,
     domain: walletAccess.userId,
   },
-  async canAccess(userId, domainId) {
-    return userId === domainId
-  },
+  canAccess: isOwnDomain,
+  canWrite: isOwnDomain,
   joinDomain(query) {
     return query.innerJoin(walletAccess, eq(walletAccess.walletId, wallet.id))
   },
-  async protect(_, row) {
+  visible: not(walletAccess.deleted),
+  async protect(domainId, row) {
     // wallet has a many-to-many relationship through wallet_access, so there are no fields the user could overwrite here to relocate the wallet
+    // a wallet nobody holds yet is one being created, whose claim is uploaded right after it
+    const [canWrite, canClaim] = await Promise.all([
+      canWriteWallet(domainId, row.id),
+      canClaimWallet(row.id),
+    ])
+    if (!canWrite && !canClaim) {
+      throw new ProtectionError('Tried to write to a wallet you can only read')
+    }
     return row
   },
 })

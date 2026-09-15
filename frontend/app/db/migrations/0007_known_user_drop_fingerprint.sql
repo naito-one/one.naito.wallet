@@ -1,0 +1,1 @@
+ALTER TABLE "known_user" DROP COLUMN "fingerprint";

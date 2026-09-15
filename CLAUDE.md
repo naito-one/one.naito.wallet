@@ -4,6 +4,10 @@ Local-first, end-to-end encrypted personal finance app. `backend/` is Encore (Ty
 
 Backend-specific Encore guidance is in `backend/.claude/CLAUDE.md` (CLI-generated, do not hand-edit).
 
+The README is the developer guide and is imported below; this file only adds what is specific to working as an agent. Put information useful to any developer in the README rather than here.
+
+@README.md
+
 ## Docs and tracking
 
 - **Current progress** is on the [Trello board](https://trello.com/b/wGwOItBV/naito-wallet) and, in phased form, in `docs/roadmap.md`.
@@ -24,6 +28,13 @@ Backend-specific Encore guidance is in `backend/.claude/CLAUDE.md` (CLI-generate
 - `frontend/` uses **pnpm** (`pnpm-lock.yaml`, `pnpm-workspace.yaml`)
 
 Never run `npm` in `frontend/` or `pnpm` in `backend/`.
+
+## Database migrations
+
+The policy, commands and reset procedures are in the README's "Database migrations" section. On top of it:
+
+- A column or table rename makes `drizzle-kit generate` ask interactively whether it is a rename or a drop and add, which you cannot answer. Finish the rest of the work, then tell the user they need to run the generate command themselves.
+- When you regenerate or rewrite migrations, tell the user which resets it implies. Never reset a deployed database; `encore db reset` on the local one is fine, then verify the result by querying the database directly rather than trusting the log.
 
 ## Backend
 
@@ -55,25 +66,7 @@ Endpoints return the resource directly, never a `{ success, result }` envelope, 
 
 ### Migrations
 
-Drizzle config is `backend/db/drizzle.config.ts` with paths relative to it, so generation must run from `backend/db/`:
-
-```bash
-cd backend/db
-npx drizzle-kit generate                          # from schema.ts changes
-npx drizzle-kit generate --custom --name=triggers # hand-authored SQL
-```
-
-Migrations apply automatically: Encore runs them at boot locally, and `db/database.ts` runs them explicitly when `CLOUD_PROVIDER=jelastic`.
-
-**Encore tracks applied migrations by filename.** Rewriting an existing migration in place is silently skipped, with no error and no warning. After editing a migration that has already run:
-
-```bash
-encore db reset one.naito.wallet
-```
-
-Then verify the result by querying the database directly rather than trusting the log.
-
-`0001_triggers.sql` and `0004_synced_at.sql` are hand-authored and generate the sync triggers with PL/pgSQL loops over a table-name array. A new synced table gets its triggers from a new custom migration running the same loops over its name, not from an edit to those arrays.
+`0001_triggers.sql` and `0004_synced_at.sql` are custom and generate the sync triggers with PL/pgSQL loops over a table-name array. A new synced table needs the same loops run over its name: add it to those arrays while migrations are still being regenerated, or in a new custom migration once they are committed.
 
 A change to wallet data usually touches both schemas. A new value goes only in `frontend/app/db/schema.ts`, since on the server it lives inside `payload`; a new table goes in both, with a registration on each side (`backend/sync/tables/` and `frontend/app/sync/registry.ts`); a new foreign key goes only in the server's, since the client schema has no constraints beyond primary keys.
 
@@ -87,20 +80,15 @@ Run from `frontend/`.
 | `pnpm build` / `pnpm generate` | SSR build / static generation. `generate` is what CI runs, and its output is embedded into the backend Docker image |
 | `pnpm preview` | Serve a built app |
 | `pnpm format` | Prettier over the whole workspace |
+| `pnpm typecheck` | `vue-tsc` over the whole app, `.vue` files included. Use this to verify a change type checks. TypeScript stays on 6, since `vue-tsc` doesn't run on 7 |
 | `pnpm test` | Vitest. The sync engine tests run against an in-memory PGlite and a fake server, the session tests against a fake accounts server and an in-memory `localStorage`, no backend needed |
 `postinstall` runs `nuxt prepare` automatically.
 
 ### Local database
 
-`app/db/schema.ts` is the client's schema: every synced table, with wallet data and known users in plaintext, plus the local-only `sync_outbox` and `sync_cursor`. `app/db/migrations/0001_triggers.sql` and `0003_sync_outbox.sql` are hand-authored and install the sync triggers on every table through a table-name array, like the backend's; a new synced table needs them too, by a new custom migration running the same loops over its name.
+`app/db/schema.ts` is the client's schema: every synced table, with wallet data and known users in plaintext, plus the local-only `sync_outbox` and `sync_cursor`. `app/db/migrations/0001_triggers.sql` and `0003_sync_outbox.sql` are custom and install the sync triggers on every table through a table-name array, like the backend's; a new synced table needs them too, the same way as on the backend.
 
-The app never sets `op_time` and never talks to the sync engine directly: it writes to PGlite, and a page declares the tables it shows with `definePageMeta({ sync: [...] })`, and wallet tables follow the route's `walletId` parameter. See `docs/architecture.md`. After changing the schema, run from `frontend/`:
-
-```bash
-pnpm db:migration:generate
-```
-
-This runs `drizzle-kit generate` into `app/db/migrations/`, then bundles every migration into `app/db/migrations/export.json`, which `app/db/database.ts` applies to PGlite at startup. Commit both. For hand-authored SQL, `pnpm exec drizzle-kit generate --custom --name=<name>`, fill it in, then `pnpm db:client:migration:export`.
+The app never sets `op_time` and never talks to the sync engine directly: it writes to PGlite, and a page declares the tables it shows with `definePageMeta({ sync: [...] })`, and wallet tables follow the route's `walletId` parameter. See `docs/architecture.md`.
 
 ### Native binding pin
 
@@ -130,6 +118,8 @@ export const WATER_DENSITY = 1
 Separate paragraphs inside a block with a bare `*` line. Use `@param name Description` with **no dash** before the description.
 
 JSDoc above a declaration: capital first letter, usually no trailing period, often just a unit or a semantic note. Inline `//` comments: lowercase, terse fragment, no trailing period — `sum R values then invert for U value`.
+
+On a property of a type or interface, a comment relevant to whoever uses the type goes in a `/**` block above it, so it shows on hover. An implementation note only relevant to whoever maintains the code goes in a `//` comment at the end of the same line. A property can have both.
 
 Most functions get no comment at all. Comment only what the code cannot say itself: a unit, a constraint, the reason for an odd cast, a link to where an algorithm came from. Never restate what the next line does, and never narrate history — see `docs/decisions.md` for where rationale belongs.
 

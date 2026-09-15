@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { account } from '../db/schema'
+import { delay } from '../lib/shared'
 import {
   runSyncStream,
   SyncDeps,
@@ -194,7 +195,7 @@ async function waitFor(
     if (Date.now() - start > timeoutMs) {
       throw new Error('timed out waiting for condition')
     }
-    await new Promise((resolve) => setTimeout(resolve, 5))
+    await delay(5)
   }
 }
 
@@ -215,6 +216,7 @@ const testAccountTable = defineSyncTable({
   },
   // no db access for this test, so we just say yes. the access restriction is table specific and not tested here
   canAccess: async () => true,
+  canWrite: async () => true,
   async protect(domainId, row, oldRow) {
     // prevent the user from relocating to another wallet
     return {
@@ -341,7 +343,7 @@ describe('sync engine', () => {
       rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
     })
     await waitFor(() => store.get(row.id as string) !== undefined)
-    await new Promise((resolve) => setTimeout(resolve, 30))
+    await delay(30)
 
     expect(stream.sent.some((m) => m.ack !== undefined)).toBe(false)
 
@@ -362,6 +364,32 @@ describe('sync engine', () => {
 
     expect(stream.sent).toHaveLength(1)
     expect(stream.sent[0]!.error?.code).toBe('permission_denied')
+    expect(stream.closed).toBe(true)
+  })
+
+  it('still serves a user who may only read, but ends the stream when they write, telling the client why', async () => {
+    const readable = makeRow()
+    store.seed(readable)
+    const run = runSyncStream(
+      configWith({ canWrite: async () => false }),
+      'user-1',
+      handshake,
+      stream,
+      deps,
+    )
+    await waitFor(() => stream.sent.length > 0)
+    expect(stream.sent[0]!.rows.map((r) => r.id)).toEqual([readable.id])
+
+    const row = makeRow()
+    stream.push({
+      batch: 'batch-5',
+      rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
+    })
+
+    await expect(run).rejects.toThrow(/only read/)
+    expect(store.get(row.id as string)).toBeUndefined()
+    expect(stream.sent.some((m) => m.ack === 'batch-5')).toBe(false)
+    expect(stream.sent.at(-1)?.error?.code).toBe('permission_denied')
     expect(stream.closed).toBe(true)
   })
 
@@ -414,7 +442,7 @@ describe('sync engine', () => {
         },
       ],
     })
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await delay(50)
     expect(store.get(existing.id as string)?.payload).toBe('New name')
 
     stream.end()
@@ -443,6 +471,31 @@ describe('sync engine', () => {
     await run
   })
 
+  it('ends the stream instead of pushing a live change once access to the domain is dropped, telling the client why', async () => {
+    let access = true
+    const run = runSyncStream(
+      configWith({ canAccess: async () => access }),
+      'user-1',
+      handshake,
+      stream,
+      deps,
+    )
+    await waitFor(() => events.hasListeners())
+
+    access = false
+    const row = makeRow()
+    store.seed(row)
+    events.emit({
+      ids: [row.id as string],
+      action: 'INSERT',
+      timestamp: new Date().toISOString(),
+    })
+
+    await expect(run).rejects.toThrow()
+    expect(pushed().flatMap((m) => m.rows)).toEqual([])
+    expect(stream.sent.at(-1)?.error?.code).toBe('permission_denied')
+  })
+
   it("suppresses an echo of the client's own write, but forwards later independent changes", async () => {
     const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
     await waitFor(() => events.hasListeners())
@@ -456,7 +509,7 @@ describe('sync engine', () => {
 
     // simulate the trigger firing for this exact write — should be suppressed
     events.emit({ ids: [id], action: 'INSERT', timestamp: opTime })
-    await new Promise((resolve) => setTimeout(resolve, 30))
+    await delay(30)
     expect(pushed()).toHaveLength(0)
 
     // a later, independent change to the same row must NOT be suppressed
@@ -500,13 +553,34 @@ describe('sync engine', () => {
         },
       ],
     })
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await delay(50)
 
     // payload would be "Hijacked" if row wasn't properly rejected
     expect(store.get('shared-id')).toMatchObject({
       payload: 'Not yours',
       walletId: OTHER_DOMAIN,
     })
+
+    stream.end()
+    await run
+  })
+
+  it('accepts a write to a row that is in this domain as well as another, like a wallet held by several users', async () => {
+    const shared = makeRow({ payload: 'Old name' })
+    store.seed(shared)
+    store.selectIdsOutsideDomain = async () => [shared.id as string]
+
+    const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
+    stream.push({
+      rows: [
+        {
+          id: shared.id,
+          payload: 'New name',
+          opTime: '2026-01-02T00:00:00.000Z',
+        },
+      ],
+    })
+    await waitFor(() => store.get(shared.id as string)?.payload === 'New name')
 
     stream.end()
     await run

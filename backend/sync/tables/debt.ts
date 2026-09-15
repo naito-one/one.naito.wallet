@@ -1,6 +1,6 @@
 import { debt } from '../../db/schema'
 import { defineSyncTable } from '../registry'
-import { canAccessWallet } from './access'
+import { canAccessWallet, canWriteWallet } from './access'
 
 export const debtSync = defineSyncTable({
   name: 'debt',
@@ -13,6 +13,7 @@ export const debtSync = defineSyncTable({
     domain: debt.walletId,
   },
   canAccess: canAccessWallet,
+  canWrite: canWriteWallet,
   async protect(domainId, row) {
     // prevent the user from relocating to another wallet
     return {

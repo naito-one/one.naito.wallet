@@ -1,9 +1,54 @@
 <script setup lang="ts">
-import { logout, session } from '~/lib/session'
+import {
+  lockedSession,
+  logout,
+  pendingChanges,
+  session,
+  unlock,
+} from '~/lib/session'
 
 const localePath = useLocalePath()
+const route = useRoute()
+const toast = useToast()
+
+// TODO: quick and dirty, until the interface is ported
+const showUnlock = computed(
+  () =>
+    lockedSession.value !== null &&
+    ![localePath('/login'), localePath('/signup')].includes(route.path),
+)
+const password = ref('')
+const unlocking = ref(false)
+
+async function onUnlock() {
+  unlocking.value = true
+  try {
+    await unlock(password.value)
+    password.value = ''
+  } catch (e) {
+    console.error(e)
+    toast.add({
+      title: 'Unlocking failed',
+      description: String(e),
+      color: 'error',
+      icon: 'i-material-symbols-error-outline',
+    })
+  } finally {
+    unlocking.value = false
+  }
+}
 
 async function onLogout() {
+  const pending = pendingChanges()
+  // TODO: only lost if untrusted device
+  if (
+    pending > 0 &&
+    !confirm(
+      `${pending} changes haven't been uploaded yet and will be lost. Log out anyway?`,
+    )
+  ) {
+    return
+  }
   await logout()
   await navigateTo(localePath('/login'))
 }
@@ -13,9 +58,39 @@ async function onLogout() {
     <header
       class="fixed top-0 left-0 z-20 flex h-16 w-full items-center gap-4 bg-white p-4 shadow"
     >
-      <span v-if="session" class="ml-auto"> Welcome {{ session.userId }} </span>
-      <UButton v-if="session" @click="onLogout"> Logout </UButton>
+      <template v-if="session">
+        <ULink :to="localePath('/')">Wallets</ULink>
+        <ULink :to="localePath('/known-users')">Known users</ULink>
+        <ULink :to="localePath('/account')">Account</ULink>
+        <span class="ml-auto"> Welcome {{ session.username }} </span>
+        <UButton @click="onLogout"> Logout </UButton>
+      </template>
     </header>
     <slot />
+    <UModal
+      :open="showUnlock"
+      :dismissible="false"
+      :close="false"
+      :title="`Unlock ${lockedSession?.username}`"
+    >
+      <template #body>
+        <form class="flex flex-col gap-2" @submit.prevent="onUnlock">
+          <UInput
+            v-model="password"
+            type="password"
+            placeholder="Password"
+            autofocus
+          />
+          <div class="flex gap-2">
+            <UButton type="submit" :loading="unlocking" :disabled="!password">
+              Unlock
+            </UButton>
+            <UButton color="neutral" variant="ghost" @click="onLogout">
+              Log out
+            </UButton>
+          </div>
+        </form>
+      </template>
+    </UModal>
   </main>
 </template>

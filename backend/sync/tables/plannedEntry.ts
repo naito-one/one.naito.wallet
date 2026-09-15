@@ -1,7 +1,12 @@
 import { eq } from 'drizzle-orm'
 import { account, planned, plannedEntry } from '../../db/schema'
 import { defineSyncTable } from '../registry'
-import { canAccessPlanned, canAccessWallet, keepOrRestore } from './access'
+import {
+  canAccessPlanned,
+  canAccessWallet,
+  canWriteWallet,
+  keepOrRestore,
+} from './access'
 
 export const plannedEntrySync = defineSyncTable({
   name: 'planned_entry',
@@ -14,6 +19,7 @@ export const plannedEntrySync = defineSyncTable({
     domain: account.walletId,
   },
   canAccess: canAccessWallet,
+  canWrite: canWriteWallet,
   joinDomain(query) {
     return query
       .innerJoin(planned, eq(planned.id, plannedEntry.plannedId))

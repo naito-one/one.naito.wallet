@@ -1,6 +1,8 @@
 import type { PGliteWithLive } from '@electric-sql/pglite/live'
 import { reactive } from 'vue'
+import { walletAccess, type WalletAccess } from '../db/schema'
 import { getDomainKey, unwrapHeldGrants } from '../lib/session'
+import { delay } from '../lib/shared'
 import { decode } from './codec'
 import { Connection, StreamClosedError, type OpenStream } from './connection'
 import {
@@ -61,6 +63,22 @@ const STABLE_AFTER = 30 * 1000
  * This limit is somewhat arbitrary and it's goal is to prevent sending gigantic messages through the websocket
  */
 const UPLOAD_BATCH_SIZE = 200
+/**
+ * How often `settle` checks, in ms
+ */
+const SETTLE_INTERVAL = 100
+/**
+ * In ms
+ */
+const SETTLE_TIMEOUT = 30 * 1000
+
+/**
+ * Always open, since together they decide which domain keys are held: the grants, and the known users vouching for whoever issued them
+ */
+const KEY_TABLES: ClientSyncTable[] = [
+  syncTables.wallet_access_held,
+  syncTables.known_user,
+]
 
 const LEVELS = [...new Set(syncTableList.map((t) => t.level))].sort(
   (a, b) => a - b,
@@ -77,9 +95,9 @@ const QUEUED_QUERY =
 /**
  * Keeps the local database and the server in step, with nothing asked of the app beyond ordinary writes to PGlite and saying which tables it needs
  *
- * Downloads: every demanded stream is open, plus `wallet_access_held` always, and stores what arrives in any order. Each stream resumes from its own cursor
+ * Downloads: opens every demanded stream, plus always `wallet_access_held` and `known_user`, and stores what arrives in any order. Each stream resumes from its own cursor
  *
- * Keys: held grants are unwrapped on start and whenever they arrive, and a stream whose rows are sealed under a domain key opens only once that key is held
+ * Keys: held grants are unwrapped on start, whenever they arrive, and whenever the known user who issued one changes, and a stream whose rows are sealed under a domain key opens only once that key is held
  *
  * Uploads: every local write lands in the outbox by trigger. The engine opens whichever streams the outbox needs, demanded or not, and sends them level by level within each wallet, waiting for every acknowledgement before the next level
  */
@@ -111,9 +129,9 @@ export class SyncEngine {
    */
   private queued = new Map<string, number>()
   /**
-   * Whether held grants completed their initial sync since starting, so every key the `wallet` stream needs is unwrapped
+   * `KEY_TABLES` that completed their initial sync since starting. Once all have, every key the `wallet` stream needs is unwrapped
    */
-  private grantsSynced = false
+  private keysLive = new Set<ClientSyncTable>()
   private unsubscribe?: () => Promise<void>
   private running?: Promise<void>
   private again = false
@@ -145,7 +163,7 @@ export class SyncEngine {
     await this.stop()
     this.userId = userId
     // grants stored before this session are never delivered again
-    await unwrapHeldGrants(await this.store.heldGrants(userId))
+    await this.unwrap(userId, () => true)
     // called with the current counts first, then on every change
     const live = await this.deps.pg.live.query<{
       table_name: string
@@ -158,9 +176,12 @@ export class SyncEngine {
     this.unsubscribe = () => live.unsubscribe()
   }
 
+  /**
+   * Stop, and keep everything synced to this device
+   */
   async stop() {
     this.userId = null
-    this.grantsSynced = false
+    this.keysLive.clear()
     clearTimeout(this.timer)
     this.timer = undefined
     const unsubscribe = this.unsubscribe
@@ -182,7 +203,65 @@ export class SyncEngine {
   }
 
   /**
-   * Replace the streams `source` needs open. The next pass diffs the result against what is open, so streams still needed stay open and the rest close
+   * Stop, and delete everything synced to this device
+   */
+  async clear() {
+    await this.stop()
+    await this.store.clear()
+  }
+
+  /**
+   * Store rows the server already holds, written outside a stream, as if a stream had delivered them
+   */
+  async applyRemote(name: SyncTableName, rows: Row[]) {
+    const table = syncTables[name]
+    await this.store.applyRemote(table, rows)
+    await this.onApplied(table, rows)
+  }
+
+  /**
+   * Hold `tables` open until each has completed its initial sync and uploaded everything queued for it, for an operation that needs a complete local copy
+   *
+   * @param walletIds The wallets to sync wallet tables of
+   * @throws If the engine isn't running, or it takes longer than `SETTLE_TIMEOUT`
+   */
+  async settle(tables: SyncTableName[], walletIds: string[] = []) {
+    const source = `settle:${crypto.randomUUID()}`
+    this.setDemand(source, tables, walletIds)
+    try {
+      const start = Date.now()
+      while (!(await this.settled(tables, walletIds))) {
+        if (Date.now() - start > SETTLE_TIMEOUT) {
+          throw new Error(`Timed out syncing ${tables.join(', ')}`)
+        }
+        await delay(SETTLE_INTERVAL)
+      }
+    } finally {
+      this.setDemand(source, [])
+    }
+  }
+
+  private async settled(tables: SyncTableName[], walletIds: string[]) {
+    const userId = this.userId
+    if (!userId) {
+      throw new Error('Not syncing')
+    }
+    for (const name of tables) {
+      const table = syncTables[name]
+      for (const domainId of table.scope === 'user' ? [userId] : walletIds) {
+        if (this.connections.get(`${name}:${domainId}`)?.status !== 'live') {
+          return false
+        }
+        if ((await this.store.queuedRows(table, domainId, 1, [])).length > 0) {
+          return false
+        }
+      }
+    }
+    return true
+  }
+
+  /**
+   * Set the streams that `source` requires. Schedules a "pass" to diffs the result against what is open, so streams still needed stay open and the rest close
    *
    * @param source Who needs them, such as the router, so several can hold streams at once
    * @param tables Nothing to clear the demand
@@ -289,7 +368,9 @@ export class SyncEngine {
     }
 
     // grants decide which wallets can be reached, and bring in newly shared ones
-    add(syncTables.wallet_access_held, userId)
+    for (const table of KEY_TABLES) {
+      add(table, userId)
+    }
 
     for (const { tables, walletIds } of this.demands.values()) {
       for (const name of tables) {
@@ -329,7 +410,7 @@ export class SyncEngine {
     const connection = new Connection(key, target.table, target.domainId, {
       open: this.deps.open,
       store: this.store,
-      onApplied: (c, rows) => this.onApplied(c, rows),
+      onApplied: (c, rows) => this.onApplied(c.table, rows),
       onLive: (c) => this.onLive(c),
     })
     const openedAt = Date.now()
@@ -347,7 +428,25 @@ export class SyncEngine {
     // `wallet` spans every held wallet
     return table.scope === 'wallet'
       ? getDomainKey(domainId) !== undefined
-      : this.grantsSynced
+      : this.keysSynced()
+  }
+
+  private keysSynced() {
+    return this.keysLive.size === KEY_TABLES.length
+  }
+
+  /**
+   * Unwrap the grants `userId` holds that `which` selects, against the known users stored
+   */
+  private async unwrap(
+    userId: string,
+    which: (grant: WalletAccess) => boolean,
+  ) {
+    const [grants, knownUsers] = await Promise.all([
+      this.store.heldGrants(userId),
+      this.store.knownUsers(userId),
+    ])
+    await unwrapHeldGrants(grants.filter(which), knownUsers)
   }
 
   private onClosed(connection: Connection, openedAt: number) {
@@ -457,25 +556,24 @@ export class SyncEngine {
     }
   }
 
-  private async onApplied(connection: Connection, rows: Row[]) {
+  private async onApplied(table: ClientSyncTable, rows: Row[]) {
     const userId = this.userId
-    if (
-      connection.table !== syncTables.wallet_access_held ||
-      rows.length === 0 ||
-      !userId
-    ) {
+    if (rows.length === 0 || !userId) {
       return
     }
     // the stored versions, which a stale received row doesn't replace
-    await unwrapHeldGrants(
-      await this.store.heldGrants(
-        userId,
-        rows.map((row) => row.id as string),
-      ),
-    )
-    // a new grant may open a stream that was refused
+    if (table.table === walletAccess) {
+      const ids = new Set(rows.map((row) => row.id))
+      await this.unwrap(userId, (grant) => ids.has(grant.id))
+    } else if (table === syncTables.known_user) {
+      const peers = new Set(rows.map((row) => row.userId))
+      await this.unwrap(userId, (grant) => peers.has(grant.grantedBy))
+    } else {
+      return
+    }
+    // a new key may open a stream that was refused, or a wallet whose row was skipped
     this.refused.clear()
-    if (connection.status === 'live') {
+    if (this.keysSynced()) {
       void this.fetchMissingWallets()
     }
     this.schedule()
@@ -484,25 +582,29 @@ export class SyncEngine {
   private onLive(connection: Connection) {
     this.retries.delete(connection.key)
     this.updateLive()
-    if (connection.table === syncTables.wallet_access_held) {
-      this.grantsSynced = true
-      void this.fetchMissingWallets()
-      this.schedule()
+    if (KEY_TABLES.includes(connection.table)) {
+      this.keysLive.add(connection.table)
+      if (this.keysSynced()) {
+        void this.fetchMissingWallets()
+        this.schedule()
+      }
     }
   }
 
   /**
-   * Store the wallets of grants whose wallet isn't stored locally, which its stream never pushes (docs/architecture.md)
+   * Fetch all missing wallets, based on grants stored locally for which we don't have a wallet locally
    *
-   * Driven by the local grants rather than by the rows just received, so a failed fetch is retried the next time grants arrive or the stream reconnects
+   * The sync engine can't automatically fetch them from the stream: once we get a grant, it syncs down, but the wallet itself hasn't changed, so it doesn't get syned down
    */
   private async fetchMissingWallets() {
-    const userId = this.userId
-    if (!userId) {
+    if (!this.userId) {
       return
     }
     try {
-      const ids = await this.store.missingWallets(userId)
+      // ignore wallets for which we don't have a key yet. we will retry next time `fetchMissingWallets` is called
+      const ids = (await this.store.missingWallets(this.userId)).filter((id) =>
+        getDomainKey(id),
+      )
       if (ids.length === 0) {
         return
       }
