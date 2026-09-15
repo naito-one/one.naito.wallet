@@ -1,28 +1,18 @@
 import { eq } from 'drizzle-orm'
-import { secret } from 'encore.dev/config'
 import { db } from '../db/database'
 import { users } from '../db/schema'
-import { MAC, PRG, sHASH, verifySHASH } from '../lib/crypto'
-import { CURRENT_ACCOUNT_CIPHER_SUITE } from '../lib/shared'
+import { sHASH, verifySHASH } from '../lib/crypto'
 import { prepareWrites } from '../sync/engine'
 import { getSyncTable } from '../sync/registry'
 import { createDrizzleSyncStore } from '../sync/store'
 import { knownUserSync } from '../sync/tables/knownUser'
 import { issuedWalletAccessSync } from '../sync/tables/walletAccess'
-import { Row, SyncTableConfig } from '../sync/types'
+import { Caller, Row, SyncTableConfig } from '../sync/types'
 
 /**
- * In bytes, PRG(32) (docs/security-whitepaper.md, Section 5.2). Also the length of a decoy salt, so the two cannot be told apart
+ * In bytes, PRG(32) (docs/security-whitepaper.md, Section 5.2)
  */
 export const SALT_LENGTH = 32
-
-/**
- * Keys the decoy salts returned for unknown usernames (docs/security-whitepaper.md, Section 5.3)
- */
-const decoySaltKey = secret('DecoySaltKey')
-
-// verified against when the username is unknown, so a login takes as long whether or not the account exists
-const dummyHash = sHASH(PRG(64).toString('base64'))
 
 // binary values are base64. docs/security-whitepaper.md, Section 5.2 describes each one
 export interface AccountKeys {
@@ -83,18 +73,19 @@ export async function authenticateUser(
   username: string,
   authKey: string,
 ): Promise<string | undefined> {
-  // always generate the dummy hash to prevent side-channel attacks
-  const dummy = await dummyHash
-
   const [user] = await db
     .select({ id: users.id, authKeyHash: users.authKeyHash })
     .from(users)
     .where(eq(users.username, username))
-
-  const valid = await verifySHASH(user?.authKeyHash ?? dummy, authKey)
-  return valid ? user?.id : undefined
+  if (!user || !(await verifySHASH(user.authKeyHash, authKey))) {
+    return undefined
+  }
+  return user.id
 }
 
+/**
+ * The keys `userId` published, if the account exists
+ */
 export async function findPublishedKeys(
   userId: string,
 ): Promise<PublishedKeys | undefined> {
@@ -123,18 +114,17 @@ export async function findPublishedKeys(
  * @throws ProtectionError, SyncPermissionError or InvalidRowError as a stream would
  */
 export async function replaceKeys(
-  userId: string,
+  caller: Caller,
   authKey: string,
   keys: AccountKeys,
   grants: Row[],
   knownUsers: Row[],
 ): Promise<boolean> {
+  const { userId } = caller
   const [user] = await db
     .select({ authKeyHash: users.authKeyHash })
     .from(users)
     .where(eq(users.id, userId))
-  // TODO: prevent side channel attack similar to login
-  // check the identify from the old user's auth key
   if (!user || !(await verifySHASH(user.authKeyHash, authKey))) {
     return false
   }
@@ -160,7 +150,7 @@ export async function replaceKeys(
     ]
     for (const [config, rows] of writes) {
       const store = createDrizzleSyncStore(config, tx)
-      const written = await prepareWrites(config, userId, userId, rows, store)
+      const written = await prepareWrites(config, caller, userId, rows, store)
       await store.upsert(written)
 
       const stored = new Map(
@@ -190,23 +180,14 @@ export interface KeyDerivation {
 }
 
 /**
- * What the user's keys are derived with, or for an unknown username a decoy: a salt that is deterministic and indistinguishable from a real one without the server's key, and the suite a new account would register under
+ * What the user's keys are derived with, if the account exists
  */
 export async function findKeyDerivation(
   username: string,
-): Promise<KeyDerivation> {
-  // always generate the dummy salt to prevent side-channel attacks
-  const key = decoySaltKey()
-  // an unset secret reads as empty on self-hosted environments too, which would let anyone compute the decoys
-  if (!key) {
-    throw new Error('The DecoySaltKey secret is not set')
-  }
-  const dummySalt = MAC(key, username).toString('base64')
-
+): Promise<KeyDerivation | undefined> {
   const [user] = await db
     .select({ salt: users.salt, cipherSuite: users.cipherSuite })
     .from(users)
     .where(eq(users.username, username))
-
-  return user ?? { salt: dummySalt, cipherSuite: CURRENT_ACCOUNT_CIPHER_SUITE }
+  return user
 }

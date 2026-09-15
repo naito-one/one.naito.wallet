@@ -182,7 +182,7 @@ export namespace sync {
      * Why the server ended a stream. `code` takes the values of Encore's `ErrCode`, so the client can handle it like any other API error
      */
     export interface SyncError {
-        code: "permission_denied" | "invalid_argument" | "internal"
+        code: "permission_denied" | "invalid_argument" | "unavailable" | "not_found" | "internal"
         message: string
     }
 
@@ -284,13 +284,31 @@ export namespace users {
         encryptionPublicKey: string
         signingPublicKey: string
         encryptionPublicKeySignature: string
+        /**
+         * `KDF_KGenE_KGenS`, naming the suites the keys above belong to
+         */
         cipherSuite: string
     }
 
     export interface ReplaceKeysParams {
+        /**
+         * The current AK, base64, so a session token alone can't replace what logs the account in
+         */
         authKey: string
+
+        /**
+         * The new keys
+         */
         keys: AccountKeys
+
+        /**
+         * Every grant the account issued, rewritten under `keys`, as `wallet_access_issued` accepts them
+         */
         grants: sync.Row[]
+
+        /**
+         * The account's known-users list, sealed under `keys`, as `known_user` accepts it
+         */
         knownUsers: sync.Row[]
     }
 
@@ -311,10 +329,19 @@ export namespace users {
 
         constructor(baseClient: BaseClient) {
             this.baseClient = baseClient
+            this.getKeyDerivation = this.getKeyDerivation.bind(this)
             this.getPublishedKeys = this.getPublishedKeys.bind(this)
-            this.getSalt = this.getSalt.bind(this)
             this.replaceKeys = this.replaceKeys.bind(this)
             this.signup = this.signup.bind(this)
+        }
+
+        /**
+         * The salt and cipher suite to derive the authentication key with before logging in (docs/security-whitepaper.md, Section 5.3)
+         */
+        public async getKeyDerivation(username: string): Promise<SaltResponse> {
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI("GET", `/api/users/${encodeURIComponent(username)}/salt`)
+            return await resp.json() as SaltResponse
         }
 
         /**
@@ -324,17 +351,6 @@ export namespace users {
             // Now make the actual call to the API
             const resp = await this.baseClient.callTypedAPI("GET", `/api/users/${encodeURIComponent(id)}/keys`)
             return await resp.json() as PublishedKeys
-        }
-
-        /**
-         * The salt and cipher suite to derive the authentication key with before logging in (docs/security-whitepaper.md, Section 5.3)
-         * 
-         * Answers for any username, so it cannot be used to tell which ones exist
-         */
-        public async getSalt(username: string): Promise<SaltResponse> {
-            // Now make the actual call to the API
-            const resp = await this.baseClient.callTypedAPI("GET", `/api/users/${encodeURIComponent(username)}/salt`)
-            return await resp.json() as SaltResponse
         }
 
         /**
@@ -367,16 +383,25 @@ export namespace wallets {
         rows: sync.Row[]
     }
 
+    export interface LockParams {
+        /**
+         * Take the flag over from another session of the owner, which lost its token or expired while the rotation it started on this device was unfinished
+         */
+        takeOver?: boolean
+    }
+
     export class ServiceClient {
         private baseClient: BaseClient
 
         constructor(baseClient: BaseClient) {
             this.baseClient = baseClient
             this.find = this.find.bind(this)
+            this.lockRotation = this.lockRotation.bind(this)
+            this.unlockRotation = this.unlockRotation.bind(this)
         }
 
         /**
-         * Wallets among `ids` the caller holds a grant for, which the wallet stream cannot push when the grant is new 
+         * Wallets among `ids` the caller holds a grant for, which the wallet stream cannot push when the grant is new
          */
         public async find(params: FindParams): Promise<FindResponse> {
             // Convert our params into the objects we need for the request
@@ -387,6 +412,22 @@ export namespace wallets {
             // Now make the actual call to the API
             const resp = await this.baseClient.callTypedAPI("GET", `/api/wallets`, undefined, {query})
             return await resp.json() as FindResponse
+        }
+
+        /**
+         * Set the rotation flag of a wallet the caller owns, naming their session. Every other session looses access to the wallet until the same session clears it (docs/security-whitepaper.md, Section 8.3)
+         * 
+         * Setting it again from the same session succeeds, so a rotation can resume. With `takeOver`, it succeeds even when another session holds it, so a rotation outlives the session that started it
+         */
+        public async lockRotation(id: string, params: LockParams): Promise<void> {
+            await this.baseClient.callTypedAPI("POST", `/api/wallets/${encodeURIComponent(id)}/rotation`, JSON.stringify(params))
+        }
+
+        /**
+         * Clear the rotation flag the caller's session set. Clearing a flag nobody holds succeeds, so a rotation can resume
+         */
+        public async unlockRotation(id: string): Promise<void> {
+            await this.baseClient.callTypedAPI("DELETE", `/api/wallets/${encodeURIComponent(id)}/rotation`)
         }
     }
 }

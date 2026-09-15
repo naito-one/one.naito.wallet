@@ -2,7 +2,7 @@
 
 A local-first, end-to-end encrypted, self-hostable personal finance app.
 
-**Status: early development.** The sync engine on both sides, the wallet data model, and the CI/deploy pipeline are built; the wallet interface and the end-to-end encryption layer are not yet implemented. See [`docs/roadmap.md`](docs/roadmap.md) for what's done and what's next.
+**Status: early development.** The sync engine on both sides, the wallet data model, the end-to-end encryption layer, and the CI/deploy pipeline are built; the wallet interface is not yet implemented. See [`docs/roadmap.md`](docs/roadmap.md) for what's done and what's next.
 
 ## Docs
 

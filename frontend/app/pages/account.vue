@@ -1,11 +1,19 @@
 <script setup lang="ts">
+import { and, eq, not } from 'drizzle-orm'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
-import { changePassword, lockedSession, session } from '~/lib/session'
+import {
+  changePassword,
+  checkPassword,
+  lockedSession,
+  session,
+} from '~/lib/session'
+import { REKEYED_TABLES } from '~/sync/registry'
+import { createLocalStore } from '~/sync/store'
 
 const localePath = useLocalePath()
 const toast = useToast()
-const { $sync } = useNuxtApp()
+const { $sync, $rotation } = useNuxtApp()
 
 // a locked session is unlocked in place, see layouts/default.vue
 if (!session.value && !lockedSession.value) {
@@ -14,7 +22,11 @@ if (!session.value && !lockedSession.value) {
 
 const state = reactive({ current: '', next: '', repeat: '' })
 const busy = ref(false)
+const progress = ref('')
 
+/**
+ * Rotate every wallet the user owns, then replace the account's keys (docs/security-whitepaper.md, Section 5.4)
+ */
 async function onSubmit() {
   if (state.next !== state.repeat) {
     toast.add({ title: "The new passwords don't match", color: 'error' })
@@ -22,16 +34,28 @@ async function onSubmit() {
   }
   busy.value = true
   try {
-    // everything rewritten under the new keys must be complete first
-    await $sync.settle([
-      'known_user',
-      'wallet_access_held',
-      'wallet_access_issued',
-    ])
-    const [grants, knownUsers] = await Promise.all([
-      db.select().from(schema.walletAccess),
-      db.select().from(schema.knownUser),
-    ])
+    // rotating is long, so a wrong password is caught before it starts
+    checkPassword(state.current)
+    const { userId } = session.value!
+    await $sync.settle(REKEYED_TABLES)
+    const owned = await db
+      .select({ walletId: schema.walletAccess.walletId })
+      .from(schema.walletAccess)
+      .where(
+        and(
+          eq(schema.walletAccess.userId, userId),
+          eq(schema.walletAccess.grantedBy, userId),
+          not(schema.walletAccess.deleted),
+        ),
+      )
+    for (const [i, { walletId }] of owned.entries()) {
+      progress.value = `Rotating wallet ${i + 1} of ${owned.length}`
+      await $rotation.rotate(walletId)
+    }
+    progress.value = 'Replacing your keys'
+    await $sync.settle(REKEYED_TABLES)
+    const { grants, knownUsers } =
+      await createLocalStore(db).grantsAndKnownUsers()
     const rekeyed = await changePassword(
       state.current,
       state.next,
@@ -52,6 +76,7 @@ async function onSubmit() {
     })
   } finally {
     busy.value = false
+    progress.value = ''
   }
 }
 </script>
@@ -62,7 +87,9 @@ async function onSubmit() {
     <p class="text-sm">
       Your keys change with your password, so every other device is logged out,
       your known users need your new greeting link, and wallets others shared
-      with you have to be shared again once they verified it.
+      with you have to be shared again once they verified it. Every wallet you
+      own gets a new key first, which takes longer the more it holds. Keep this
+      page open until it's done.
     </p>
     <form class="flex flex-col gap-2" @submit.prevent="onSubmit">
       <UFormField label="Current password">
@@ -81,6 +108,9 @@ async function onSubmit() {
       >
         Change password
       </UButton>
+      <p v-if="progress" class="text-sm">
+        {{ progress }}, {{ $sync.status.pending }} changes waiting to upload
+      </p>
     </form>
   </div>
 </template>

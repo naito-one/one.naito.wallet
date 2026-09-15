@@ -48,11 +48,6 @@ Run from `backend/`.
 | `encore test` | Vitest with Encore provisioning isolated test infra. Only needed once tests touch real infra |
 | `npm run encore:client:gen` | Regenerate the typed API client into `../frontend/app/lib/client.ts`. Re-run after changing any endpoint signature |
 | `npm run format` | Prettier over the whole workspace |
-| `npm run decoy-salt-key:gen` | Print a fresh value for the `DecoySaltKey` secret |
-
-### Secrets
-
-`DecoySaltKey` keys the decoy salts returned for unknown usernames. Generate a value with `npm run decoy-salt-key:gen`. Locally, put `DecoySaltKey: "<value>"` in `backend/.secrets.local.cue`, which is gitignored; without it, a salt lookup for an unknown username fails. Deployed environments take it from `DECOY_SALT_KEY`, see `docs/deployment.md`.
 
 ### Services
 

@@ -60,6 +60,10 @@ export const knownUser = p.pgTable('known_user', {
   nickname: p.text().notNull(),
   // surfaced wherever the entry is used, so a verification against an old key is visible (Section 7.4)
   verifiedAt: p.timestamp('verified_at', { withTimezone: true }).notNull(),
+  /**
+   * 1 for the first entry for a peer, and one more than the entry it replaced for each new key verified. Where two entries for a peer are stored, the higher version is the current one
+   */
+  version: p.integer().notNull().default(1),
   ...syncColumns,
 })
 
@@ -216,8 +220,24 @@ export const syncCursor = p.pgTable('sync_cursor', {
   syncedAt: p.timestamp('synced_at', { withTimezone: true }).notNull(),
 })
 
+/**
+ * A domain key rotation this device started and hasn't completed, so it resumes after a restart (docs/security-whitepaper.md, Section 8.3). Never synced
+ */
+export const keyRotation = p.pgTable('key_rotation', {
+  walletId: p.uuid('wallet_id').primaryKey(),
+  // DOM_KEY_W', in plaintext like the wallet's rows it seals
+  domainKey: bytea('domain_key').notNull(),
+  // see `RotationStage` in app/sync/rotation.ts
+  stage: p.text().notNull(),
+  startedAt: p
+    .timestamp('started_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+})
+
 export type WalletAccess = typeof walletAccess.$inferSelect
 export type KnownUser = typeof knownUser.$inferSelect
+export type KeyRotation = typeof keyRotation.$inferSelect
 export type Wallet = typeof wallet.$inferSelect
 export type Account = typeof account.$inferSelect
 export type Category = typeof category.$inferSelect

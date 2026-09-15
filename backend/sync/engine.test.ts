@@ -11,6 +11,7 @@ import {
 } from './engine'
 import { defineSyncTable } from './registry'
 import {
+  Caller,
   Changes,
   InitialSyncFilter,
   InvalidRowError,
@@ -18,6 +19,8 @@ import {
   SyncEvents,
   SyncStore,
   SyncTableConfig,
+  WalletLockedError,
+  WalletNotFoundError,
 } from './types'
 
 /**
@@ -228,6 +231,7 @@ const testAccountTable = defineSyncTable({
 
 const DOMAIN = '11111111-1111-1111-1111-111111111111'
 const OTHER_DOMAIN = '22222222-2222-2222-2222-222222222222'
+const CALLER: Caller = { userId: 'user-1', sessionId: 'session-1' }
 
 function makeRow(overrides: Partial<Row> = {}): Row {
   return {
@@ -270,7 +274,7 @@ describe('sync engine', () => {
   }
 
   it('answers the handshake even when there is nothing to send', async () => {
-    const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
     await waitFor(() => stream.sent.length > 0)
     expect(stream.sent[0]).toEqual({ rows: [], initial: true })
@@ -293,7 +297,7 @@ describe('sync engine', () => {
     store.seed(seen)
     handshake.lastOnline = new Date('2026-02-15T00:00:00.000Z')
 
-    const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
     await waitFor(() => stream.sent.length > 0)
     expect(stream.sent[0]!.rows.map((r) => r.id)).toEqual([late.id])
@@ -303,7 +307,7 @@ describe('sync engine', () => {
   })
 
   it('acknowledges a batch once its rows are stored', async () => {
-    const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
     const row = makeRow()
     stream.push({
@@ -321,7 +325,7 @@ describe('sync engine', () => {
   it('acknowledges a batch even when every row in it was dropped', async () => {
     store.seed(makeRow({ id: 'shared-id', walletId: OTHER_DOMAIN }))
 
-    const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
     stream.push({
       batch: 'batch-3',
@@ -336,7 +340,7 @@ describe('sync engine', () => {
   })
 
   it('sends no acknowledgement for a write without a batch', async () => {
-    const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
     const row = makeRow()
     stream.push({
@@ -355,7 +359,7 @@ describe('sync engine', () => {
     await expect(
       runSyncStream(
         configWith({ canAccess: async () => false }),
-        'user-1',
+        CALLER,
         handshake,
         stream,
         deps,
@@ -367,12 +371,77 @@ describe('sync engine', () => {
     expect(stream.closed).toBe(true)
   })
 
+  it('tells the client when another session is rotating the wallet, or it no longer exists', async () => {
+    await expect(
+      runSyncStream(
+        configWith({
+          canAccess: async () => {
+            throw new WalletLockedError('locked')
+          },
+        }),
+        CALLER,
+        handshake,
+        stream,
+        deps,
+      ),
+    ).rejects.toThrow(WalletLockedError)
+    expect(stream.sent.at(-1)?.error?.code).toBe('unavailable')
+
+    const gone = new TestStream()
+    await expect(
+      runSyncStream(
+        configWith({
+          canAccess: async () => {
+            throw new WalletNotFoundError('gone')
+          },
+        }),
+        CALLER,
+        handshake,
+        gone,
+        deps,
+      ),
+    ).rejects.toThrow(WalletNotFoundError)
+    expect(gone.sent.at(-1)?.error?.code).toBe('not_found')
+  })
+
+  it('ends the stream instead of pushing a live change once a rotation starts, telling the client why', async () => {
+    let locked = false
+    const run = runSyncStream(
+      configWith({
+        canAccess: async () => {
+          if (locked) {
+            throw new WalletLockedError('locked')
+          }
+          return true
+        },
+      }),
+      CALLER,
+      handshake,
+      stream,
+      deps,
+    )
+    await waitFor(() => events.hasListeners())
+
+    locked = true
+    const row = makeRow({ payload: 'Sealed under the new key' })
+    store.seed(row)
+    events.emit({
+      ids: [row.id as string],
+      action: 'UPDATE',
+      timestamp: new Date().toISOString(),
+    })
+
+    await expect(run).rejects.toThrow(WalletLockedError)
+    expect(pushed().flatMap((m) => m.rows)).toEqual([])
+    expect(stream.sent.at(-1)?.error?.code).toBe('unavailable')
+  })
+
   it('still serves a user who may only read, but ends the stream when they write, telling the client why', async () => {
     const readable = makeRow()
     store.seed(readable)
     const run = runSyncStream(
       configWith({ canWrite: async () => false }),
-      'user-1',
+      CALLER,
       handshake,
       stream,
       deps,
@@ -394,7 +463,7 @@ describe('sync engine', () => {
   })
 
   it('writes a newly created row to the store', async () => {
-    const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
     const row = makeRow()
     stream.push({
@@ -418,7 +487,7 @@ describe('sync engine', () => {
     })
     store.seed(existing)
 
-    const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
     stream.push({
       rows: [
@@ -450,7 +519,7 @@ describe('sync engine', () => {
   })
 
   it('pushes a live change to the client while connected', async () => {
-    const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
     await waitFor(() => events.hasListeners())
 
     const row = makeRow({ payload: 'Added by another client' })
@@ -475,7 +544,7 @@ describe('sync engine', () => {
     let access = true
     const run = runSyncStream(
       configWith({ canAccess: async () => access }),
-      'user-1',
+      CALLER,
       handshake,
       stream,
       deps,
@@ -497,7 +566,7 @@ describe('sync engine', () => {
   })
 
   it("suppresses an echo of the client's own write, but forwards later independent changes", async () => {
-    const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
     await waitFor(() => events.hasListeners())
 
     const id = crypto.randomUUID()
@@ -542,7 +611,7 @@ describe('sync engine', () => {
     })
     store.seed(foreignRow)
 
-    const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
     stream.push({
       rows: [
@@ -570,7 +639,7 @@ describe('sync engine', () => {
     store.seed(shared)
     store.selectIdsOutsideDomain = async () => [shared.id as string]
 
-    const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
     stream.push({
       rows: [
         {
@@ -587,7 +656,7 @@ describe('sync engine', () => {
   })
 
   it('calls the protect function before inserting a row', async () => {
-    const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
     // the sneaky client is trying to create a row with an arbitrary domain that doesn't match the sync's domain
     // the protect function is defined in the test (above), and replaces the domain with the sync's domain. so all we are testing is that the protect function is in fact called
@@ -609,7 +678,7 @@ describe('sync engine', () => {
   })
 
   it('parses incoming date strings into dates before storing', async () => {
-    const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
     const row = makeRow()
     stream.push({ rows: [{ ...row, opTime: '2026-01-03T00:00:00.000Z' }] })
@@ -624,7 +693,7 @@ describe('sync engine', () => {
   })
 
   it('ends the stream with an error when an incoming date does not parse', async () => {
-    const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
     stream.push({ rows: [{ ...makeRow(), opTime: 'yesterday' }] })
 
@@ -637,7 +706,7 @@ describe('sync engine', () => {
     store.upsert = async () => {
       throw new Error('database unavailable')
     }
-    const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
     const row = makeRow()
     stream.push({
@@ -656,7 +725,7 @@ describe('sync engine', () => {
   })
 
   it('closes the stream when a live push fails, so the client reconnects and catches up', async () => {
-    const run = runSyncStream(configWith(), 'user-1', handshake, stream, deps)
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
     await waitFor(() => events.hasListeners())
 
     store.selectByIdsInDomain = async () => {

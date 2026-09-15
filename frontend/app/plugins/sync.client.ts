@@ -1,4 +1,5 @@
 import { db, pg } from '~/db/database'
+import { APIError, ErrCode } from '~/lib/client'
 import {
   attachLocalData,
   authenticatedClient,
@@ -9,6 +10,7 @@ import {
 } from '~/lib/session'
 import { SyncEngine } from '~/sync/engine'
 import type { SyncTableName } from '~/sync/registry'
+import { KeyRotation } from '~/sync/rotation'
 import usePing from '~/composables/usePing'
 
 declare module '#app' {
@@ -36,6 +38,28 @@ export default defineNuxtPlugin(async () => {
     },
   })
 
+  const rotation = new KeyRotation({
+    db,
+    engine,
+    async lock(walletId, takeOver) {
+      try {
+        await client.wallets.lockRotation(walletId, { takeOver })
+        return true
+      } catch (err) {
+        if (
+          err instanceof APIError &&
+          err.code === ErrCode.FailedPrecondition
+        ) {
+          return false
+        }
+        throw err
+      }
+    },
+    async unlock(walletId) {
+      await client.wallets.unlockRotation(walletId)
+    },
+  })
+
   attachLocalData({
     pending: () => engine.status.pending,
     clear: () => engine.clear(),
@@ -51,7 +75,14 @@ export default defineNuxtPlugin(async () => {
 
   watch(
     session,
-    (value) => (value ? engine.start(value.userId) : engine.stop()),
+    async (value) => {
+      if (value) {
+        await engine.start(value.userId)
+        await rotation.resume()
+      } else {
+        await engine.stop()
+      }
+    },
     { immediate: true },
   )
 
@@ -71,5 +102,5 @@ export default defineNuxtPlugin(async () => {
     { immediate: true },
   )
 
-  return { provide: { sync: engine } }
+  return { provide: { sync: engine, rotation } }
 })

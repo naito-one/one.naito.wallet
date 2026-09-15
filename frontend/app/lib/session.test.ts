@@ -25,16 +25,20 @@ import {
   getDomainKey,
   getKnownUserKey,
   greetingLink,
+  issuedFor,
   KeysChangedError,
   login,
   logout,
+  rewrapGrants,
   session,
+  setRotatingKey,
   shareWallet,
   signup,
   unlock,
   unwrapHeldGrants,
   type VerifiedPeer,
 } from './session'
+import { PRG } from './crypto/primitives'
 
 /**
  * Runs the real session against a fake accounts server and an in-memory `localStorage`
@@ -98,7 +102,7 @@ function fakeServer() {
           accounts.set(params.username, { ...params, userId })
           return issue(userId)
         },
-        async getSalt(username: string) {
+        async getKeyDerivation(username: string) {
           reach()
           const { salt, cipherSuite } = accounts.get(username)!
           return { salt, cipherSuite }
@@ -415,6 +419,21 @@ describe('greeting links', () => {
       /introduces you/,
     )
   })
+
+  it('sets the version to 1 for a new greeting, otherwise +1 of the last version for the same user, including deleted versions', async () => {
+    const peer = await asPeer()
+    await signup(USERNAME, PASSWORD)
+
+    const first = known(await acceptGreeting(peer.link))
+    expect(first.version).toBe(1)
+
+    const replaced = await acceptGreeting(peer.link, undefined, [
+      first,
+      { ...first, id: crypto.randomUUID(), version: 3, deleted: true },
+      { ...first, userId: crypto.randomUUID(), version: 7 },
+    ])
+    expect(replaced.version).toBe(4)
+  })
 })
 
 describe('sharing', () => {
@@ -426,13 +445,9 @@ describe('sharing', () => {
     let grant: SignedGrant | undefined
     let key: Uint8Array | undefined
     const peer = await asPeer(async () => {
-      claimWallet(WALLET)
+      const own = held(claimWallet(WALLET))
       key = getDomainKey(WALLET)
-      grant = await shareWallet(
-        WALLET,
-        known(await acceptGreeting(ours)),
-        'read',
-      )
+      grant = await shareWallet(own, known(await acceptGreeting(ours)), 'read')
     })
 
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -452,19 +467,100 @@ describe('sharing', () => {
   it('refuses a peer whose published keys changed since they were verified', async () => {
     const peer = await asPeer()
     await signup(USERNAME, PASSWORD)
-    claimWallet(WALLET)
+    const own = held(claimWallet(WALLET))
     const entry = known(await acceptGreeting(peer.link))
 
     await expect(
-      shareWallet(WALLET, { ...entry, accountSuite: 'other' }, 'write'),
+      shareWallet(own, { ...entry, accountSuite: 'other' }, 'write'),
     ).rejects.toThrow(KeysChangedError)
     await expect(
       shareWallet(
-        WALLET,
+        own,
         { ...entry, signingPublicKey: new Uint8Array(8) },
         'write',
       ),
     ).rejects.toThrow(KeysChangedError)
+  })
+
+  it('refuses a wallet someone else owns, since only its owner issues grants on it', async () => {
+    const peer = await asPeer()
+    await signup(USERNAME, PASSWORD)
+    const own = held(claimWallet(WALLET), { grantedBy: peer.userId })
+
+    await expect(
+      shareWallet(own, known(await acceptGreeting(peer.link)), 'read'),
+    ).rejects.toThrow(/Only the owner/)
+  })
+
+  it('tells a grant issued for the key a peer was verified with from one issued for an earlier key', async () => {
+    const peer = await asPeer()
+    await signup(USERNAME, PASSWORD)
+    const own = held(claimWallet(WALLET))
+    const entry = known(await acceptGreeting(peer.link))
+    const grant = held(await shareWallet(own, entry, 'read'))
+
+    expect(issuedFor(grant, entry)).toBe(true)
+    expect(
+      issuedFor(grant, { ...entry, signingPublicKey: new Uint8Array(8) }),
+    ).toBe(false)
+  })
+})
+
+describe('rewrapGrants', () => {
+  it('wraps the new key for ourselves and every peer we shared with, and drops a peer whose keys changed', async () => {
+    await signup(USERNAME, PASSWORD)
+    const ours = greetingLink('Otter')
+    await logout()
+    const stranger = await asPeer()
+    await signup('sly-fox-1', PASSWORD)
+    const foxLink = greetingLink('Fox')
+    await logout()
+
+    await login(PEER_USERNAME, PASSWORD)
+    const own = held(claimWallet(WALLET))
+    const toOtter = known(await acceptGreeting(ours))
+    const toFox = known(await acceptGreeting(foxLink))
+    const shared = [
+      own,
+      held(await shareWallet(own, toOtter, 'write')),
+      held(await shareWallet(own, toFox, 'read')),
+    ]
+    // Fox changed their password since
+    const fox = server.accounts.get('sly-fox-1')!
+    const {
+      encryptionPublicKey,
+      signingPublicKey,
+      encryptionPublicKeySignature,
+    } = server.accounts.get(USERNAME)!
+    server.accounts.set('sly-fox-1', {
+      ...fox,
+      encryptionPublicKey,
+      signingPublicKey,
+      encryptionPublicKeySignature,
+    })
+    const DOM_KEY_W = PRG(32)
+    setRotatingKey(WALLET, DOM_KEY_W)
+
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const rewrapped = await rewrapGrants(WALLET, shared, [toOtter, toFox])
+    expect(error).toHaveBeenCalledOnce()
+
+    expect(rewrapped.map((g) => [g.id, g.deleted])).toEqual([
+      [shared[0]!.id, false],
+      [shared[1]!.id, false],
+      [shared[2]!.id, true],
+    ])
+    await unwrapHeldGrants([rewrapped[0]!], [])
+    setRotatingKey(WALLET)
+    expect(getDomainKey(WALLET)).toEqual(DOM_KEY_W)
+
+    await logout()
+    await login(USERNAME, PASSWORD)
+    await unwrapHeldGrants(
+      [rewrapped[1]!],
+      [known(await acceptGreeting(stranger.link))],
+    )
+    expect(getDomainKey(WALLET)).toEqual(DOM_KEY_W)
   })
 })
 
@@ -507,6 +603,38 @@ describe('unwrapHeldGrants', () => {
 
     expect(getDomainKey(WALLET)).toBeUndefined()
   })
+
+  it("verifies a peer's grant against their entry with the highest version, whatever its date", async () => {
+    await signup(USERNAME, PASSWORD)
+    const ours = greetingLink('Otter')
+    await logout()
+    let grant: SignedGrant | undefined
+    const peer = await asPeer(async () => {
+      const own = held(claimWallet(WALLET))
+      grant = await shareWallet(own, known(await acceptGreeting(ours)), 'read')
+    })
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await login(USERNAME, PASSWORD)
+    const current = known(await acceptGreeting(peer.link))
+    // an entry for another key, dated later but with a lower version, such as a replay
+    const replayed: KnownUser = {
+      ...current,
+      id: crypto.randomUUID(),
+      signingPublicKey: new Uint8Array(8),
+      verifiedAt: new Date(Date.now() + 60_000),
+      version: 0,
+    }
+
+    await unwrapHeldGrants([held(grant!)], [replayed, current])
+    expect(getDomainKey(WALLET)).toBeDefined()
+
+    await unwrapHeldGrants(
+      [held(grant!)],
+      [{ ...replayed, version: 2 }, current],
+    )
+    expect(getDomainKey(WALLET)).toBeUndefined()
+    expect(error).toHaveBeenCalledOnce()
+  })
 })
 
 describe('changePassword', () => {
@@ -535,7 +663,7 @@ describe('changePassword', () => {
     await expect(login(USERNAME, PASSWORD)).rejects.toThrow()
     await login(USERNAME, NEW_PASSWORD)
     await unwrapHeldGrants(rekeyed.grants, rekeyed.knownUsers)
-    // TODO: changing password will eventually rotate the key as well
+    // rotating the domain keys is carried out separatly by the caller. not tested here
     expect(getDomainKey(WALLET)).toEqual(key)
   })
 

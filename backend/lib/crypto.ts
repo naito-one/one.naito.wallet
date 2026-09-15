@@ -1,5 +1,5 @@
 import { hash, verify } from '@node-rs/argon2'
-import { createHash, createHmac, randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 
 /**
  * The platform's cryptographically secure pseudo-random generator, returning `L` bytes (docs/security-whitepaper.md, Section 4's `PRG`)
@@ -11,13 +11,6 @@ export const PRG: (L: number) => Buffer = randomBytes
  */
 export function HASH(x: string | Buffer): Buffer {
   return createHash('sha256').update(x).digest()
-}
-
-/**
- * HMAC-SHA-256 (docs/security-whitepaper.md, Section 4's `MAC`)
- */
-export function MAC(K: string | Buffer, m: string | Buffer): Buffer {
-  return createHmac('sha256', K).update(m).digest()
 }
 
 /**

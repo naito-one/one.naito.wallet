@@ -1,5 +1,4 @@
 import { Buffer } from 'buffer'
-import { CURRENT_ACCOUNT_CIPHER_SUITE } from '../shared'
 import {
   kemSuites,
   signerSuites,
@@ -45,7 +44,7 @@ export function resolveAccountSuite(cipherSuite: string): AccountSuite {
  * The suite a new registration derives its keys under. An existing account keeps whatever suite its own `cipherSuite` names — see `resolveAccountSuite`
  */
 export const CURRENT_ACCOUNT_SUITE = resolveAccountSuite(
-  CURRENT_ACCOUNT_CIPHER_SUITE,
+  'scrypt_ml-kem1024-p521-qsf_ml-dsa87-p521-concat',
 )
 
 export interface AccountKeys {

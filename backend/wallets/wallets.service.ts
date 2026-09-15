@@ -1,11 +1,73 @@
+import { and, eq } from 'drizzle-orm'
+import { db } from '../db/database'
+import { walletRotation } from '../db/schema'
 import { getSyncTable } from '../sync/registry'
 import { createDrizzleSyncStore } from '../sync/store'
+import { ownsWallet } from '../sync/tables/access'
 import { walletSync } from '../sync/tables/wallet'
-import { Row } from '../sync/types'
+import { Caller, Row } from '../sync/types'
 
 // scoped by the wallet sync registration, so this never returns a wallet the stream wouldn't
 const store = createDrizzleSyncStore(getSyncTable(walletSync.name))
 
 export function findWallets(userId: string, ids: string[]): Promise<Row[]> {
   return store.selectByIdsInDomain(userId, ids)
+}
+
+/**
+ * The rotation lock after setting it: held by the caller's session, including when it already was, held by another session, or refused because only the owner rotates a wallet
+ */
+export type LockResult = 'held' | 'held_elsewhere' | 'not_owner'
+
+/**
+ * Set the rotation flag of a wallet `caller` owns, naming their session (docs/security-whitepaper.md, Section 8.3)
+ *
+ * @param takeOver Move the flag to the caller's session when another session of theirs holds it, such as one that expired before the rotation completed
+ */
+export async function lockWallet(
+  caller: Caller,
+  walletId: string,
+  takeOver = false,
+): Promise<LockResult> {
+  if (!(await ownsWallet(caller.userId, walletId))) {
+    return 'not_owner'
+  }
+  const insert = db
+    .insert(walletRotation)
+    .values({ walletId, sessionId: caller.sessionId })
+  await (takeOver
+    ? insert.onConflictDoUpdate({
+        target: walletRotation.walletId,
+        set: { sessionId: caller.sessionId },
+      })
+    : insert.onConflictDoNothing({ target: walletRotation.walletId }))
+  const [lock] = await db
+    .select({ sessionId: walletRotation.sessionId })
+    .from(walletRotation)
+    .where(eq(walletRotation.walletId, walletId))
+  return lock?.sessionId === caller.sessionId ? 'held' : 'held_elsewhere'
+}
+
+/**
+ * Clear the rotation flag of `walletId` if the caller's session holds it
+ *
+ * @returns False if another session holds it
+ */
+export async function unlockWallet(
+  caller: Caller,
+  walletId: string,
+): Promise<boolean> {
+  await db
+    .delete(walletRotation)
+    .where(
+      and(
+        eq(walletRotation.walletId, walletId),
+        eq(walletRotation.sessionId, caller.sessionId),
+      ),
+    )
+  const [lock] = await db
+    .select({ sessionId: walletRotation.sessionId })
+    .from(walletRotation)
+    .where(eq(walletRotation.walletId, walletId))
+  return !lock
 }

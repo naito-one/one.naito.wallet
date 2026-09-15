@@ -19,6 +19,9 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - Logging out clears the local database, after warning about changes not uploaded yet. Logging in as someone else over a stored session clears it too.
 - The server enforces access levels: a user with read access to a wallet can no longer write to it, or share it with anyone.
 - Deleting or leaving a wallet removes its accounts, records and everything else in it from the device.
+- Revoking someone's access to a wallet gives it a new key: every row, deleted ones included, is re-encrypted and uploaded again while the server refuses the wallet to every other session, and the key is wrapped again for everyone who keeps access. An interrupted rotation resumes where it stopped.
+- Changing your password first gives every wallet you own a new key, since the old password unwraps the old ones.
+- Only a wallet's owner can share it.
 
 ### Added
 
@@ -32,6 +35,11 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - Change your password. Your keys change with it, along with every grant and known user depending on them, in one request, and every other device is logged out.
 - A session that survived a reload unlocks with the password alone, without reaching the server.
 - `GET /api/users/:id/keys` returns a user's published keys, and `PUT /api/users/current/keys` replaces the current user's.
+- Fork a wallet: copy what your device holds of it into a new wallet you own, shared with no one. Useful when your access was revoked, its owner left, or it is locked by a rotation that can't complete.
+- Known users carry a version, shown beside the date they were verified. Opening a greeting link that carries new keys for someone you already know offers to replace their entry with the next version.
+- `POST /api/wallets/:id/rotation` and `DELETE /api/wallets/:id/rotation` set and clear a wallet's rotation flag. With `takeOver`, the owner moves the flag to their current session.
+- A key rotation whose session ended before it completed, such as by expiring, can be continued from the home page after logging in again on the device that started it.
+- The home page says when a wallet was revoked, is being rotated, or can't be read until its owner shares it again.
 
 ### Fixed
 
@@ -51,3 +59,7 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - The sync engine's WebSocket connection (`/api/sync`) no longer gets silently dropped by the load balancer after sitting idle — see `docs/deployment.md` §3.
 - Static assets are now served with gzip compression and a Cache-Control policy (long-lived immutable caching for Nuxt's hashed build output, no caching for anything that can change between deploys).
 - Opening a greeting link from someone you already verified with the same keys says so and links back to your known users, instead of asking you to verify them again.
+- Deleting a wallet you own deletes it for everyone you shared it with, and deleting one someone else owns leaves it, whatever your access level.
+- A wallet the server no longer has, such as one deleted while your device was offline, shows as revoked instead of retrying forever.
+- Looking up an unknown username's salt answers 404 instead of a decoy salt, so deployments no longer need the `DECOY_SALT_KEY` environment variable.
+- A malformed id in a request answers 400 instead of an internal error.

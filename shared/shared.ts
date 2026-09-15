@@ -2,14 +2,6 @@ import { getTableColumns, SQL, sql } from 'drizzle-orm'
 import { PgTable } from 'drizzle-orm/pg-core'
 
 /**
- * The `cipherSuite` new accounts register under, `KDF_KGenE_KGenS` (docs/security-whitepaper.md, Section 4)
- *
- * Here rather than in frontend/app/lib/crypto/account.ts because the server answers a salt lookup for an unknown username with it, so the decoy names the same suite a new account would
- */
-export const CURRENT_ACCOUNT_CIPHER_SUITE =
-  'scrypt_ml-kem1024-p521-qsf_ml-dsa87-p521-concat'
-
-/**
  * Wait `ms` milliseconds then resolve
  */
 export function delay(ms: number): Promise<void> {

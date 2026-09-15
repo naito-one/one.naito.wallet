@@ -8,9 +8,16 @@ import {
   label,
   planned,
   record,
+  wallet,
   walletAccess,
+  walletRotation,
 } from '../../db/schema'
-import { ProtectionError } from '../types'
+import {
+  Caller,
+  ProtectionError,
+  WalletLockedError,
+  WalletNotFoundError,
+} from '../types'
 
 // TODO: would want to cache these because they might get called a lot if you are bulk inserting, but they guarantee integrity, so they should be rechecked everytime
 // probably just need an alternative endpoint for bulk insert (when rotating keys) that only checks once then does everything in a transaction
@@ -53,66 +60,112 @@ async function inWalletThroughAccount(
 }
 
 /**
- * Whether `userId` holds a grant to wallet `walletId` that hasn't been dropped, shared by every table who has a walletId column
+ * The grant `userId` holds on `walletId` that hasn't been dropped, with the session holding the wallet's rotation lock if there is one
+ */
+async function heldGrant(
+  userId: string,
+  walletId: string,
+): Promise<
+  | { accessLevel: string; grantedBy: string; lockedBy: string | null }
+  | undefined
+> {
+  const [grant] = await db
+    .select({
+      accessLevel: walletAccess.accessLevel,
+      grantedBy: walletAccess.grantedBy,
+      lockedBy: walletRotation.sessionId,
+    })
+    .from(walletAccess)
+    .leftJoin(
+      walletRotation,
+      eq(walletRotation.walletId, walletAccess.walletId),
+    )
+    .where(
+      and(
+        eq(walletAccess.userId, userId),
+        eq(walletAccess.walletId, walletId),
+        not(walletAccess.deleted),
+      ),
+    )
+    .limit(1)
+  return grant
+}
+
+/**
+ * @throws WalletLockedError if a session other than the caller's is rotating the wallet
+ */
+function checkUnlocked(caller: Caller, lockedBy: string | null) {
+  if (lockedBy !== null && lockedBy !== caller.sessionId) {
+    throw new WalletLockedError('Another session is rotating this wallet')
+  }
+}
+
+/**
+ * Whether `caller` holds a grant to wallet `walletId` that hasn't been dropped, shared by every table who has a walletId column
  *
  * This decides only whether the sync engine routes ciphertext to a user. It is not the security boundary, which is whether they hold a key that decrypts it. See docs/security-whitepaper.md
+ *
+ * @throws WalletLockedError while another session rotates the wallet, since its re-encrypted rows would reach a session that can't open them yet
+ * @throws WalletNotFoundError if the wallet doesn't exist at all
  */
 export async function canAccessWallet(
-  userId: string,
+  caller: Caller,
   walletId: string,
 ): Promise<boolean> {
-  return (
-    (
-      await db
-        .select()
-        .from(walletAccess)
-        .where(
-          and(
-            eq(walletAccess.userId, userId),
-            eq(walletAccess.walletId, walletId),
-            not(walletAccess.deleted),
-          ),
-        )
-        .limit(1)
-    ).length > 0
-  )
+  const grant = await heldGrant(caller.userId, walletId)
+  if (!grant) {
+    const [exists] = await db
+      .select({ id: wallet.id })
+      .from(wallet)
+      .where(eq(wallet.id, walletId))
+      .limit(1)
+    if (!exists) {
+      throw new WalletNotFoundError('This wallet no longer exists')
+    }
+    return false
+  }
+  checkUnlocked(caller, grant.lockedBy)
+  return true
 }
 
 /**
- * Whether `userId` holds a grant to wallet `walletId` that hasn't been dropped and lets them write (docs/security-whitepaper.md, Section 8.2)
+ * Whether `caller` holds a grant to wallet `walletId` that hasn't been dropped and lets them write (docs/security-whitepaper.md, Section 8.2)
  *
  * Unlike `canAccessWallet`, this is the one access decision the server makes rather than a routing one: a read-only holder has the domain key and could seal a valid row
+ *
+ * @throws WalletLockedError while another session rotates the wallet
  */
 export async function canWriteWallet(
-  userId: string,
+  caller: Caller,
   walletId: string,
 ): Promise<boolean> {
-  return (
-    (
-      await db
-        .select({ id: walletAccess.id })
-        .from(walletAccess)
-        .where(
-          and(
-            eq(walletAccess.userId, userId),
-            eq(walletAccess.walletId, walletId),
-            eq(walletAccess.accessLevel, 'write'),
-            not(walletAccess.deleted),
-          ),
-        )
-        .limit(1)
-    ).length > 0
-  )
+  const grant = await heldGrant(caller.userId, walletId)
+  if (!grant) {
+    return false
+  }
+  checkUnlocked(caller, grant.lockedBy)
+  return grant.accessLevel === 'write'
 }
 
 /**
- * Whether `domainId` is the user themselves, for a table scoped to a user rather than a wallet
+ * Whether `userId` owns `walletId`: their own grant on it is one they issued themselves
+ */
+export async function ownsWallet(
+  userId: string,
+  walletId: string,
+): Promise<boolean> {
+  const grant = await heldGrant(userId, walletId)
+  return grant?.grantedBy === userId
+}
+
+/**
+ * Whether `domainId` is the caller themselves, for a table scoped to a user rather than a wallet
  */
 export async function isOwnDomain(
-  userId: string,
+  caller: Caller,
   domainId: string,
 ): Promise<boolean> {
-  return userId === domainId
+  return caller.userId === domainId
 }
 
 /**

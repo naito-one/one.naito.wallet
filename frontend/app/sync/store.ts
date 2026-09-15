@@ -17,6 +17,11 @@ import { syncTableList, type ClientSyncTable, type Row } from './registry'
 export type LocalDb = PgliteDatabase<typeof schema>
 
 /**
+ * A transaction opened on `LocalDb`
+ */
+export type LocalTx = Parameters<Parameters<LocalDb['transaction']>[0]>[0]
+
+/**
  * Rows per INSERT statement when applying received rows, far under Postgres's 65535 bind parameters for the widest table
  */
 const APPLY_CHUNK_SIZE = 500
@@ -178,23 +183,17 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
-     * Grants `userId` holds, including soft-deleted ones
+     * Every grant and known-users entry stored, deleted ones included. The local database only holds ones for the current user: the grants they hold or issued, and their own known users
      */
-    async heldGrants(userId: string): Promise<schema.WalletAccess[]> {
-      return db
-        .select()
-        .from(schema.walletAccess)
-        .where(eq(schema.walletAccess.userId, userId))
-    },
-
-    /**
-     * Known users of `ownerId`, including soft-deleted ones
-     */
-    async knownUsers(ownerId: string): Promise<schema.KnownUser[]> {
-      return db
-        .select()
-        .from(schema.knownUser)
-        .where(eq(schema.knownUser.ownerId, ownerId))
+    async grantsAndKnownUsers(): Promise<{
+      grants: schema.WalletAccess[]
+      knownUsers: schema.KnownUser[]
+    }> {
+      const [grants, knownUsers] = await Promise.all([
+        db.select().from(schema.walletAccess),
+        db.select().from(schema.knownUser),
+      ])
+      return { grants, knownUsers }
     },
 
     /**
@@ -207,6 +206,122 @@ export function createLocalStore(db: LocalDb) {
         }
         await tx.delete(syncCursor)
         await tx.delete(syncOutbox)
+        await tx.delete(schema.keyRotation)
+      })
+    },
+
+    /**
+     * Rotations this device started and hasn't completed
+     */
+    async rotations(): Promise<schema.KeyRotation[]> {
+      return db.select().from(schema.keyRotation)
+    },
+
+    /**
+     * Rewind the cursor of every stream of `walletId`, so each downloads every row again next time it opens, deleted ones included
+     */
+    async rewindCursors(walletId: string) {
+      const origin = new Date(0)
+      await db
+        .insert(syncCursor)
+        .values(
+          syncTableList
+            .filter((t) => t.scope === 'wallet')
+            .map((t) => ({
+              stream: `${t.name}:${walletId}`,
+              syncedAt: origin,
+            })),
+        )
+        .onConflictDoUpdate({
+          target: syncCursor.stream,
+          set: { syncedAt: origin },
+        })
+    },
+
+    /**
+     * Queue every sealed row of `walletId` for upload again, the wallet's own and deleted rows included, one millisecond later than it is stored so the server takes it over its own version
+     *
+     * @param alongside More writes, made in the same transaction
+     */
+    async requeueWallet(
+      walletId: string,
+      alongside?: (tx: LocalTx) => Promise<unknown>,
+    ) {
+      const tables = syncTableList.filter((t) => t.wallet && t.plaintext)
+      await db.transaction(async (tx) => {
+        for (const table of tables) {
+          const ids = table
+            .joinDomain(
+              tx.select({ id: table.id }).from(table.table).$dynamic(),
+            )
+            .where(eq(table.wallet!, walletId))
+          const opTime = getTableColumns(table.table).opTime!
+          // read by the triggers: the update keeps the opTime given here rather than stamping its own, and queues nothing, so the outbox is filled below
+          await tx.execute(sql`SELECT set_config('nt1.remote', 'on', true)`)
+          await tx
+            .update(table.table)
+            .set({ opTime: sql`${opTime} + interval '1 millisecond'` })
+            .where(inArray(table.id, ids))
+          await tx.execute(sql`SELECT set_config('nt1.remote', 'off', true)`)
+          await tx
+            .insert(syncOutbox)
+            .select(
+              tx
+                .select({
+                  tableName: sql<string>`${table.sqlName}::text`.as(
+                    'table_name',
+                  ),
+                  rowId: table.id,
+                  opTime,
+                })
+                .from(table.table)
+                .where(inArray(table.id, ids)),
+            )
+            .onConflictDoUpdate({
+              target: [syncOutbox.tableName, syncOutbox.rowId],
+              set: { opTime: sql`excluded.op_time` },
+            })
+        }
+        await alongside?.(tx)
+      })
+    },
+
+    /**
+     * Every row stored in `walletId`, by table, deleted ones left out
+     */
+    async walletContents(
+      walletId: string,
+    ): Promise<Map<ClientSyncTable, Row[]>> {
+      const contents = new Map<ClientSyncTable, Row[]>()
+      for (const table of syncTableList.filter((t) => t.scope === 'wallet')) {
+        const columns = getTableColumns(table.table)
+        const rows = await table
+          .joinDomain(db.select(columns).from(table.table).$dynamic())
+          .where(and(eq(table.wallet!, walletId), not(columns.deleted!)))
+        contents.set(table, rows as Row[])
+      }
+      return contents
+    },
+
+    /**
+     * Drop the grant `userId` holds on `walletId` as if the server had delivered it dropped, for a wallet the server no longer has
+     */
+    async dropHeldGrant(userId: string, walletId: string) {
+      const { walletAccess } = schema
+      await db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT set_config('nt1.remote', 'on', true)`)
+        await tx
+          .update(walletAccess)
+          .set({
+            deleted: true,
+            opTime: sql`${walletAccess.opTime} + interval '1 millisecond'`,
+          })
+          .where(
+            and(
+              eq(walletAccess.userId, userId),
+              eq(walletAccess.walletId, walletId),
+            ),
+          )
       })
     },
 

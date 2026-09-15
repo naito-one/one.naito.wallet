@@ -24,14 +24,20 @@ export const syncStream = api.streamInOut<
   { expose: true, auth: true, path: '/api/sync' },
   async (handshake, stream) => {
     // auth: true guarantees auth data
-    const userId = getAuthData()!.userID
+    const { userID, sessionId } = getAuthData()!
     const config = getSyncTable(handshake.table)
     const deps = {
       store: createDrizzleSyncStore(config),
       events: createPgSyncEvents(config.channel),
     }
     try {
-      await runSyncStream(config, userId, handshake, stream, deps)
+      await runSyncStream(
+        config,
+        { userId: userID, sessionId },
+        handshake,
+        stream,
+        deps,
+      )
     } catch (err) {
       // the client has already been told and the stream closed, this is for Encore's logs and traces
       const { code, message } = toSyncError(err)

@@ -68,7 +68,7 @@ interface ClientSyncTableInput {
    */
   domain: PgColumn
   /**
-   * The wallet a row belongs to, reached the same way. Null for a table outside any wallet
+   * The wallet a row belongs to, reached through `joinDomain` when it isn't on `table`. Null for a table outside any wallet
    */
   wallet: PgColumn | null
   joinDomain?: (query: PgSelect) => PgSelect
@@ -82,6 +82,10 @@ export interface ClientSyncTable extends ClientSyncTableInput {
   joinDomain: (query: PgSelect) => PgSelect
   sqlName: string
   id: PgColumn
+  /**
+   * The JS key of `wallet` when it is a column of `table` itself, null when it is reached through a join
+   */
+  walletKey: string | null
   /**
    * Every column's JS property key
    */
@@ -101,6 +105,8 @@ function define(input: ClientSyncTableInput): ClientSyncTable {
     joinDomain: input.joinDomain ?? ((query) => query),
     sqlName: getTableName(input.table),
     id: getTableColumns(input.table).id!,
+    walletKey:
+      columns.find(([, column]) => column === input.wallet)?.[0] ?? null,
     keys: columns.map(([key]) => key),
     // a missing id or opTime would silently take the local default
     requiredKeys: columns
@@ -270,3 +276,16 @@ export const syncTables = {
 export type SyncTableName = keyof typeof syncTables
 
 export const syncTableList: ClientSyncTable[] = Object.values(syncTables)
+
+/**
+ * Always open while a user is logged in, since together they decide which domain keys are held: the grants, and the known users vouching for whoever issued them
+ */
+export const KEY_TABLES: SyncTableName[] = ['wallet_access_held', 'known_user']
+
+/**
+ * What rotating a wallet or changing the password rewrites: every grant and known-users entry
+ */
+export const REKEYED_TABLES: SyncTableName[] = [
+  ...KEY_TABLES,
+  'wallet_access_issued',
+]

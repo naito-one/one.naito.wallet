@@ -144,6 +144,22 @@ export const walletAccess = p.pgTable(
 )
 
 /**
+ * The rotation flag of a wallet whose domain key is being replaced (docs/security-whitepaper.md, Section 8.3). While a row exists, the sync engine refuses the wallet to every session but `sessionId`. Never synchronised
+ */
+export const walletRotation = p.pgTable('wallet_rotation', {
+  walletId: p
+    .uuid('wallet_id')
+    .primaryKey()
+    .references(() => wallet.id, { onDelete: 'cascade' }),
+  // no foreign key: the lock outlives a session that ends before the rotation completes, until the device holding the rotation takes it over from a new session
+  sessionId: p.uuid('session_id').notNull(),
+  startedAt: p
+    .timestamp('started_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+})
+
+/**
  * One verified peer in a user's known-users list (docs/security-whitepaper.md, Section 7.3). The row's identity and its owner are plaintext, since the server needs both to scope and route it, but everything the entry actually says — the peer's user id, the signing key and account suite they were verified with, the nickname, and the verification date — is inside `payload`, sealed under a key derived from the owner's own master key so only they can read it
  *
  * Synchronised with the owner's user id as its domain, rather than a wallet. The client stores it decrypted, see frontend/app/db/schema.ts
@@ -291,6 +307,7 @@ export const recordLabel = p.pgTable(
 export type User = typeof users.$inferSelect
 export type Session = typeof session.$inferSelect
 export type WalletAccess = typeof walletAccess.$inferSelect
+export type WalletRotation = typeof walletRotation.$inferSelect
 export type KnownUser = typeof knownUser.$inferSelect
 export type Wallet = typeof wallet.$inferSelect
 export type Account = typeof account.$inferSelect

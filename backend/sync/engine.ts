@@ -1,4 +1,5 @@
 import {
+  Caller,
   Changes,
   InvalidRowError,
   ProtectionError,
@@ -8,6 +9,8 @@ import {
   SyncPermissionError,
   SyncStore,
   SyncTableConfig,
+  WalletLockedError,
+  WalletNotFoundError,
 } from './types'
 
 export interface SyncHandshake {
@@ -134,6 +137,12 @@ export function toSyncError(err: unknown): SyncError {
   if (err instanceof InvalidRowError) {
     return { code: 'invalid_argument', message: err.message }
   }
+  if (err instanceof WalletLockedError) {
+    return { code: 'unavailable', message: err.message }
+  }
+  if (err instanceof WalletNotFoundError) {
+    return { code: 'not_found', message: err.message }
+  }
   return { code: 'internal', message: 'Internal error' }
 }
 
@@ -142,13 +151,14 @@ export function toSyncError(err: unknown): SyncError {
  *
  * Shared with endpoints that write synced rows outside a stream, so they accept exactly what a stream would
  *
- * @throws SyncPermissionError when `userId` may only read `domainId`
+ * @throws SyncPermissionError when `caller` may only read `domainId`
  * @throws ProtectionError when a row can't be fixed
  * @throws InvalidRowError when a row can't be read
+ * @throws WalletLockedError when another session is rotating a wallet a row writes to
  */
 export async function prepareWrites(
   config: SyncTableConfig,
-  userId: string,
+  caller: Caller,
   domainId: string,
   incoming: Row[],
   store: SyncStore,
@@ -163,7 +173,7 @@ export async function prepareWrites(
     return []
   }
 
-  if (!(await config.canWrite(userId, domainId))) {
+  if (!(await config.canWrite(caller, domainId))) {
     throw new SyncPermissionError(
       `You can only read this "${config.name}" domain`,
     )
@@ -191,7 +201,7 @@ export async function prepareWrites(
       .map((r) => {
         const existing = byId.get(r[keys.id] as string)
         const merged: Row = existing ? { ...existing, ...r } : { ...r }
-        return config.protect(domainId, merged, existing)
+        return config.protect(domainId, merged, existing, caller)
       }),
   )
 }
@@ -207,7 +217,7 @@ export async function prepareWrites(
  */
 export async function runSyncStream(
   config: SyncTableConfig,
-  userId: string,
+  caller: Caller,
   handshake: SyncHandshake,
   stream: SyncStream,
   deps: SyncDeps,
@@ -248,8 +258,8 @@ export async function runSyncStream(
       if (filtered.length === 0) {
         return
       }
-      // access checked at the handshake can be dropped while the stream is open
-      if (!(await config.canAccess(userId, handshake.domainId))) {
+      // access checked at the handshake can be dropped while the stream is open, and a rotation can start. a row it re-encrypted must not reach a session that doesn't hold the new key yet, since that session would skip it for good
+      if (!(await config.canAccess(caller, handshake.domainId))) {
         throw new SyncPermissionError(
           `You no longer have access to this "${config.name}" domain`,
         )
@@ -261,9 +271,9 @@ export async function runSyncStream(
   }
 
   try {
-    if (!(await config.canAccess(userId, handshake.domainId))) {
+    if (!(await config.canAccess(caller, handshake.domainId))) {
       throw new SyncPermissionError(
-        `You do not have permission to access this "${config.name}" domain, or it doesn't exist`,
+        `You do not have permission to access this "${config.name}" domain`,
       )
     }
 
@@ -288,7 +298,7 @@ export async function runSyncStream(
     for await (const incoming of stream) {
       const rows = await prepareWrites(
         config,
-        userId,
+        caller,
         handshake.domainId,
         incoming.rows,
         store,

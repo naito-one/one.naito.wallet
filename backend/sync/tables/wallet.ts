@@ -2,7 +2,12 @@ import { eq, not } from 'drizzle-orm'
 import { wallet, walletAccess } from '../../db/schema'
 import { defineSyncTable } from '../registry'
 import { ProtectionError } from '../types'
-import { canClaimWallet, canWriteWallet, isOwnDomain } from './access'
+import {
+  canClaimWallet,
+  canWriteWallet,
+  isOwnDomain,
+  ownsWallet,
+} from './access'
 
 /**
  * The domain of wallets is the user id, from the wallet_access table.
@@ -25,11 +30,15 @@ export const walletSync = defineSyncTable({
     return query.innerJoin(walletAccess, eq(walletAccess.walletId, wallet.id))
   },
   visible: not(walletAccess.deleted),
-  async protect(domainId, row) {
+  async protect(domainId, row, oldRow, caller) {
+    // the owner deleting the wallet is them leaving it, which a rotation lock doesn't stop (docs/security-whitepaper.md, Section 8.3)
+    if (row.deleted && (await ownsWallet(caller.userId, row.id))) {
+      return row
+    }
     // wallet has a many-to-many relationship through wallet_access, so there are no fields the user could overwrite here to relocate the wallet
     // a wallet nobody holds yet is one being created, whose claim is uploaded right after it
     const [canWrite, canClaim] = await Promise.all([
-      canWriteWallet(domainId, row.id),
+      canWriteWallet(caller, row.id),
       canClaimWallet(row.id),
     ])
     if (!canWrite && !canClaim) {

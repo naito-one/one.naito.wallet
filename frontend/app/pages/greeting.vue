@@ -3,7 +3,7 @@ import { and, eq, not } from 'drizzle-orm'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
 import { decodeGreeting, introduces } from '~/lib/crypto/greeting'
-import { acceptGreeting, session } from '~/lib/session'
+import { acceptGreeting, latestPeers, session } from '~/lib/session'
 
 const route = useRoute()
 const localePath = useLocalePath()
@@ -18,46 +18,48 @@ const greeting = computed(() => {
 })
 const nickname = ref(greeting.value?.nickname ?? '')
 
-const peers = liveIncrementalQuery(
-  db.select().from(schema.knownUser).where(not(schema.knownUser.deleted)),
+// deleted entries too, since a new entry takes the version after all of them
+const knownUsers = liveIncrementalQuery(
+  db.select().from(schema.knownUser),
   schema.knownUser.id,
 )
-// if we already verified this user with the key the link introduces, there is nothing left to verify
-const alreadyKnown = computed(() => {
+// our current entry for whoever the link introduces
+const current = computed(() => {
   const introduced = greeting.value
-  if (!introduced) {
-    return undefined
-  }
-  return peers.rows.value?.find(
-    (peer) =>
-      peer.userId === introduced.userId &&
-      introduces(introduced, peer.signingPublicKey),
-  )
+  return introduced
+    ? latestPeers(knownUsers.rows.value ?? []).get(introduced.userId)
+    : undefined
 })
+// if we already verified this user with the key the link introduces, there is nothing left to verify
+const alreadyKnown = computed(
+  () =>
+    current.value &&
+    greeting.value &&
+    introduces(greeting.value, current.value.signingPublicKey),
+)
 
 /**
- * Record the peer, replacing an earlier entry for them, such as once their keys changed
+ * Record the peer. An entry for an earlier key of theirs is replaced by one with the next version (docs/security-whitepaper.md, Section 7.3)
  */
 async function verify() {
   try {
-    const peer = await acceptGreeting(route.hash, nickname.value)
-    const [existing] = await db
-      .select({ id: schema.knownUser.id })
-      .from(schema.knownUser)
-      .where(
-        and(
-          eq(schema.knownUser.userId, peer.userId),
-          not(schema.knownUser.deleted),
-        ),
-      )
-    if (existing) {
-      await db
+    const peer = await acceptGreeting(
+      route.hash,
+      nickname.value,
+      knownUsers.rows.value ?? [],
+    )
+    await db.transaction(async (tx) => {
+      await tx
         .update(schema.knownUser)
-        .set(peer)
-        .where(eq(schema.knownUser.id, existing.id))
-    } else {
-      await db.insert(schema.knownUser).values(peer)
-    }
+        .set({ deleted: true })
+        .where(
+          and(
+            eq(schema.knownUser.userId, peer.userId),
+            not(schema.knownUser.deleted),
+          ),
+        )
+      await tx.insert(schema.knownUser).values(peer)
+    })
     await navigateTo(localePath('/known-users'))
   } catch (e) {
     console.error(e)
@@ -79,8 +81,8 @@ async function verify() {
     <template v-else-if="alreadyKnown">
       <p>
         You already verified this user as
-        <strong>{{ alreadyKnown.nickname }}</strong
-        >, with the same keys.
+        <strong>{{ current!.nickname }}</strong
+        >, with the same keys (version {{ current!.version }}).
       </p>
       <UButton :to="localePath('/known-users')" class="self-start">
         Back to known users
@@ -92,10 +94,21 @@ async function verify() {
         <strong>{{ greeting.nickname }}</strong
         >. Only verify them if this link reached you over a channel you trust.
       </p>
+      <p v-if="current">
+        You verified this user before as
+        <strong>{{ current.nickname }}</strong
+        >, version {{ current.version }}, on
+        {{ new Date(current.verifiedAt).toLocaleDateString() }}. This link
+        carries different keys: they changed their password, or the server is
+        substituting keys. Only replace the entry if they sent you this link
+        themselves. The new entry will be version {{ current.version + 1 }}.
+      </p>
       <UFormField label="Your name for them">
         <UInput v-model="nickname" />
       </UFormField>
-      <UButton type="submit" :disabled="!nickname">Verify</UButton>
+      <UButton type="submit" :disabled="!nickname" class="self-start">
+        {{ current ? 'Replace' : 'Verify' }}
+      </UButton>
     </form>
   </div>
 </template>

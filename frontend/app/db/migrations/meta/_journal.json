@@ -57,6 +57,13 @@
       "when": 1789330023040,
       "tag": "0007_known_user_drop_fingerprint",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1789468258213,
+      "tag": "0008_milky_bromley",
+      "breakpoints": true
     }
   ]
 }

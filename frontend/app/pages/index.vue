@@ -1,10 +1,18 @@
 <script setup lang="ts">
-import { and, eq, getTableColumns, not } from 'drizzle-orm'
+import { eq, not } from 'drizzle-orm'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
 import type { AccessLevel } from '~/lib/crypto/grant'
-import { claimWallet, lockedSession, session, shareWallet } from '~/lib/session'
-import { deleteWallet } from '~/lib/wallet'
+import {
+  claimWallet,
+  hasDomainKey,
+  issuedFor,
+  latestPeers,
+  lockedSession,
+  session,
+  shareWallet,
+} from '~/lib/session'
+import { deleteWallet, forkWallet } from '~/lib/wallet'
 
 // issued grants too, so sharing again updates the grant the server already holds
 definePageMeta({
@@ -13,50 +21,150 @@ definePageMeta({
 
 const localePath = useLocalePath()
 const toast = useToast()
-const { status } = useNuxtApp().$sync
+const { $sync, $rotation } = useNuxtApp()
 
 // a locked session is unlocked in place, see layouts/default.vue
 if (!session.value && !lockedSession.value) {
   await navigateTo(localePath('/login'))
 }
 
-type WalletWithAccess = schema.Wallet & Pick<schema.WalletAccess, 'accessLevel'>
-
 // past the redirect above, one of the two is set
 const { userId } = (session.value ?? lockedSession.value)!
 
-// every wallet stored locally. Revoked access will automatically remove the wallet at the moment
-// TODO: the UI should note a revoked access and propose to the user to push their own copy or delete the local wallet
-const walletsWithAccess = liveIncrementalQuery<WalletWithAccess[]>(
+/**
+ * Why a wallet can't be used as usual
+ */
+enum WalletStatus {
+  /**
+   * Can be used
+   */
+  ok,
+  /**
+   * Currently being rotated by this session
+   */
+  rotating,
+  /**
+   * Its rotation was started on this device by a session that ended, such as by expiring, and waits to be taken over
+   */
+  stuck,
+  /**
+   * Access was revoked. either:
+   * - intentionally by the owner
+   * - the owner deleted the wallet
+   * - the wallet cannot be found on the server
+   */
+  revoked,
+  /**
+   * Currently being rotated by another session
+   */
+  locked,
+  /**
+   * No keys to read it.
+   *
+   * TODO: when ?
+   */
+  unreadable,
+}
+
+const STATUS_TEXT: Record<WalletStatus, string> = {
+  [WalletStatus.ok]: '',
+  [WalletStatus.rotating]: 'Rotating its key',
+  [WalletStatus.stuck]:
+    'Its key rotation was started by a session that ended, continue it to unlock the wallet',
+  [WalletStatus.revoked]: 'Your access was revoked, or its owner left it',
+  [WalletStatus.locked]: 'Its owner is rotating its key',
+  [WalletStatus.unreadable]:
+    "Can't be read until its owner shares it with you again",
+}
+
+interface WalletItem {
+  wallet: schema.Wallet
+  held: schema.WalletAccess
+  owner: boolean
+  /**
+   * The grants we issued to others on it
+   */
+  issued: schema.WalletAccess[]
+  status: WalletStatus
+}
+
+const wallets = liveIncrementalQuery(
   db
-    .select({
-      ...getTableColumns(schema.wallet),
-      accessLevel: schema.walletAccess.accessLevel,
-    })
+    .select()
     .from(schema.wallet)
-    // only our own grant, since grants we issued are stored too and the live query needs one row per wallet
-    .innerJoin(
-      schema.walletAccess,
-      and(
-        eq(schema.walletAccess.walletId, schema.wallet.id),
-        eq(schema.walletAccess.userId, userId),
-      ),
-    )
     .where(not(schema.wallet.deleted))
     .orderBy(schema.wallet.created),
   schema.wallet.id,
 )
-
-const peers = liveIncrementalQuery(
-  db
-    .select()
-    .from(schema.knownUser)
-    .where(not(schema.knownUser.deleted))
-    .orderBy(schema.knownUser.nickname),
+const grants = liveIncrementalQuery(
+  db.select().from(schema.walletAccess),
+  schema.walletAccess.id,
+)
+const knownUsers = liveIncrementalQuery(
+  db.select().from(schema.knownUser),
   schema.knownUser.id,
 )
+const peers = computed(() =>
+  [...latestPeers(knownUsers.rows.value ?? []).values()].sort((a, b) =>
+    a.nickname.localeCompare(b.nickname),
+  ),
+)
+
+const items = computed<WalletItem[]>(() => {
+  const all = grants.rows.value ?? []
+  return (wallets.rows.value ?? []).flatMap((wallet) => {
+    const held = all.find(
+      (g) => g.walletId === wallet.id && g.userId === userId,
+    )
+    if (!held) {
+      return []
+    }
+    let status = WalletStatus.ok
+    if ($rotation.status.stuck.includes(wallet.id)) {
+      status = WalletStatus.stuck
+    } else if ($rotation.status.rotating.includes(wallet.id)) {
+      status = WalletStatus.rotating
+    } else if (held.deleted) {
+      status = WalletStatus.revoked
+    } else if ($sync.status.locked.includes(wallet.id)) {
+      status = WalletStatus.locked
+    } else if (!hasDomainKey(wallet.id)) {
+      status = WalletStatus.unreadable
+    }
+    return [
+      {
+        wallet,
+        held,
+        owner: held.grantedBy === userId && !held.deleted,
+        issued: all.filter(
+          (g) =>
+            g.walletId === wallet.id &&
+            g.grantedBy === userId &&
+            g.userId !== userId &&
+            !g.deleted,
+        ),
+        status,
+      },
+    ]
+  })
+})
+
+function nickname(peerId: string) {
+  return peers.value.find((p) => p.userId === peerId)?.nickname ?? peerId
+}
+
+function failed(title: string, e: unknown) {
+  console.error(e)
+  toast.add({
+    title,
+    description: String(e),
+    color: 'error',
+    icon: 'i-material-symbols-error-outline',
+  })
+}
+
 const sharing = ref<{
-  wallet: WalletWithAccess
+  item: WalletItem
   userId?: string
   accessLevel: AccessLevel
 } | null>(null)
@@ -80,7 +188,7 @@ const showModal = computed({
 })
 
 /**
- * Store a wallet and grant ourselves access to it, which claims it on the server (docs/architecture.md)
+ * Store a wallet and grant ourselves access to it, which claims it on the server
  */
 async function createWallet(name: string) {
   await db.transaction(async (tx) => {
@@ -114,24 +222,20 @@ async function save() {
 
 /**
  * Grant a known user access, replacing the grant they already hold from us, since the server keeps one per user and wallet
+ *
+ * If that known user has changed their password since it was last shared, also rotates the domain key of the wallet. The key of a wallet shared with a user who changes their password or shouldn't have access anymore should always be rotated (docs/security-whitepaper.md, Section 5.4). This function does it autmatically for the case where we want to share it again with them under their new keys
  */
 async function share() {
-  const peer = peers.rows.value?.find((p) => p.userId === sharing.value?.userId)
+  const peer = peers.value.find((p) => p.userId === sharing.value?.userId)
   if (!sharing.value || !peer) {
     return
   }
-  const { wallet, accessLevel } = sharing.value
+  const { item, accessLevel } = sharing.value
   try {
-    const grant = await shareWallet(wallet.id, peer, accessLevel)
-    const [existing] = await db
-      .select({ id: schema.walletAccess.id })
-      .from(schema.walletAccess)
-      .where(
-        and(
-          eq(schema.walletAccess.walletId, wallet.id),
-          eq(schema.walletAccess.userId, peer.userId),
-        ),
-      )
+    const grant = await shareWallet(item.held, peer, accessLevel)
+    const existing = grants.rows.value?.find(
+      (g) => g.walletId === item.wallet.id && g.userId === peer.userId,
+    )
     if (existing) {
       await db
         .update(schema.walletAccess)
@@ -141,14 +245,84 @@ async function share() {
       await db.insert(schema.walletAccess).values(grant)
     }
     sharing.value = null
+    if (existing && !issuedFor(existing, peer)) {
+      await $rotation.rotate(item.wallet.id)
+    }
   } catch (e) {
-    console.error(e)
-    toast.add({
-      title: 'Sharing failed',
-      description: String(e),
-      color: 'error',
-      icon: 'i-material-symbols-error-outline',
-    })
+    failed('Sharing failed', e)
+  }
+}
+
+/**
+ * Drop a grant and rotate the wallet's key, once the owner confirmed who keeps access (docs/security-whitepaper.md, Section 8.3)
+ */
+async function revoke(item: WalletItem, grant: schema.WalletAccess) {
+  const remaining = [
+    'you',
+    ...item.issued
+      .filter((g) => g.id !== grant.id)
+      .map((g) => nickname(g.userId)),
+  ]
+  // TODO: security risk: in the final UI, we will show the full list, where the user can choose to unselect other users, and where the known user's version and date are clearly visible
+  // because this is where the server could attempt to replay an old known user (in practice remove the more recent known user so an older one becomes the latest version) for which they know the keys, and gain access while we are revoking another user
+  if (
+    !confirm(
+      `Revoking ${nickname(grant.userId)} gives ${item.wallet.name} a new key. Afterwards, only ${remaining.join(', ')} can read it. Continue?`,
+    )
+  ) {
+    return
+  }
+  try {
+    await db
+      .update(schema.walletAccess)
+      .set({ deleted: true })
+      .where(eq(schema.walletAccess.id, grant.id))
+    sharing.value = null
+    await $rotation.rotate(item.wallet.id)
+  } catch (e) {
+    failed('Revoking failed', e)
+  }
+}
+
+/**
+ * Take the rotation flag over from the session that started the rotation on this device (docs/security-whitepaper.md, Section 8.3)
+ */
+async function continueRotation(item: WalletItem) {
+  if (
+    !confirm(
+      `The key rotation of ${item.wallet.name} was started on this device by a session that has since ended, and its data waits here. Only continue if you started it on this device. If another device is rotating it right now, continuing here stalls that rotation. Continue?`,
+    )
+  ) {
+    return
+  }
+  try {
+    await $rotation.takeOver(item.wallet.id)
+  } catch (e) {
+    failed('Continuing the rotation failed', e)
+  }
+}
+
+async function fork(item: WalletItem) {
+  try {
+    await forkWallet(item.wallet.id, `${item.wallet.name} (fork)`)
+  } catch (e) {
+    failed('Forking failed', e)
+  }
+}
+
+async function remove(item: WalletItem) {
+  // TODO: final UI: explain that everyone who has a copy can decide to keep it and there is nothing we can do about it. they won't get further changes from now on
+  if (
+    item.owner &&
+    !confirm(`Delete ${item.wallet.name} for everyone you shared it with?`)
+  ) {
+    return
+  }
+  // TODO: final UI: if you are not the owner, explain that you are only removing your personnal access to it, which could get granted to you again
+  try {
+    await deleteWallet(item.held)
+  } catch (e) {
+    failed('Deleting failed', e)
   }
 }
 </script>
@@ -161,32 +335,60 @@ async function share() {
     <span class="mb-8 text-center">{{ $t('home.select-wallet') }}</span>
     <ul class="flex w-full flex-col gap-2 p-4 sm:w-2/3 md:w-1/2 lg:w-1/3">
       <li
-        v-for="wallet of walletsWithAccess.rows.value"
-        :key="wallet.id"
+        v-for="item of items"
+        :key="item.wallet.id"
         class="nt-clickable flex rounded-md bg-zinc-100 transition-shadow hover:shadow-md dark:bg-zinc-900"
       >
         <RouterLink
-          :to="`wallets/${wallet.id}`"
-          class="nt-focus-ring w-0 grow truncate rounded-l-md p-4"
-          >{{ wallet.name }}</RouterLink
+          :to="`wallets/${item.wallet.id}`"
+          class="nt-focus-ring flex w-0 grow flex-col rounded-l-md p-4"
         >
+          <span class="truncate">{{ item.wallet.name }}</span>
+          <span
+            v-if="item.status !== WalletStatus.ok"
+            class="text-sm text-zinc-500"
+          >
+            {{ STATUS_TEXT[item.status] }}
+          </span>
+        </RouterLink>
+        <button
+          v-if="item.status === WalletStatus.stuck"
+          class="material-icons nt-focus-ring p-4"
+          title="Continue the rotation"
+          @click="continueRotation(item)"
+        >
+          lock_reset
+        </button>
         <button
           class="material-icons nt-focus-ring p-4"
-          @click="sharing = { wallet, accessLevel: 'read' }"
-          :disabled="wallet.accessLevel !== 'write'"
+          title="Share"
+          @click="sharing = { item, accessLevel: 'read' }"
+          :disabled="!item.owner || item.status !== WalletStatus.ok"
         >
           share
         </button>
         <button
           class="material-icons nt-focus-ring p-4"
-          @click="editedWallet = { id: wallet.id, name: wallet.name }"
-          :disabled="wallet.accessLevel !== 'write'"
+          title="Rename"
+          @click="editedWallet = { id: item.wallet.id, name: item.wallet.name }"
+          :disabled="
+            item.held.accessLevel !== 'write' || item.status !== WalletStatus.ok
+          "
         >
           edit
         </button>
         <button
+          class="material-icons nt-focus-ring p-4"
+          title="Fork"
+          @click="fork(item)"
+          :disabled="!session"
+        >
+          fork_right
+        </button>
+        <button
           class="material-icons nt-focus-ring rounded-r-md p-4"
-          @click="deleteWallet(userId, wallet.id, wallet.accessLevel)"
+          :title="item.owner ? 'Delete' : 'Leave'"
+          @click="remove(item)"
         >
           delete
         </button>
@@ -205,8 +407,8 @@ async function share() {
       class="mt-auto mb-4 rounded-md bg-zinc-100 p-4 text-sm shadow-md dark:bg-zinc-900"
     >
       <template v-if="session">
-        {{ status.live }} streams live, {{ status.pending }} changes waiting to
-        upload
+        {{ $sync.status.live }} streams live, {{ $sync.status.pending }} changes
+        waiting to upload
       </template>
       <template v-else>Not logged in, nothing syncs</template>
     </div>
@@ -221,32 +423,55 @@ async function share() {
         </form>
       </template>
     </UModal>
-    <UModal v-model:open="showShare" :title="`Share ${sharing?.wallet.name}`">
+    <UModal
+      v-model:open="showShare"
+      :title="`Share ${sharing?.item.wallet.name}`"
+    >
       <template #body>
-        <p v-if="!peers.rows.value?.length">
-          Add someone to your known users with their greeting link first.
-        </p>
-        <form v-else-if="sharing" class="flex gap-2" @submit.prevent="share">
-          <USelect
-            v-model="sharing.userId"
-            :items="
-              peers.rows.value.map((p) => ({
-                label: p.nickname,
-                value: p.userId,
-              }))
-            "
-            placeholder="Known user"
-            class="grow"
-          />
-          <USelect
-            v-model="sharing.accessLevel"
-            :items="[
-              { label: 'Can read', value: 'read' },
-              { label: 'Can write', value: 'write' },
-            ]"
-          />
-          <UButton type="submit" :disabled="!sharing.userId">Share</UButton>
-        </form>
+        <div v-if="sharing" class="flex flex-col gap-4">
+          <ul v-if="sharing.item.issued.length" class="flex flex-col gap-2">
+            <li
+              v-for="grant of sharing.item.issued"
+              :key="grant.id"
+              class="flex items-center gap-2"
+            >
+              <span class="grow truncate">
+                {{ nickname(grant.userId) }}, can {{ grant.accessLevel }}
+              </span>
+              <UButton
+                color="neutral"
+                variant="ghost"
+                @click="revoke(sharing.item, grant)"
+              >
+                Revoke
+              </UButton>
+            </li>
+          </ul>
+          <p v-if="!peers.length">
+            Add someone to your known users with their greeting link first.
+          </p>
+          <form v-else class="flex gap-2" @submit.prevent="share">
+            <USelect
+              v-model="sharing.userId"
+              :items="
+                peers.map((p) => ({
+                  label: `${p.nickname} (version ${p.version})`,
+                  value: p.userId,
+                }))
+              "
+              placeholder="Known user"
+              class="grow"
+            />
+            <USelect
+              v-model="sharing.accessLevel"
+              :items="[
+                { label: 'Can read', value: 'read' },
+                { label: 'Can write', value: 'write' },
+              ]"
+            />
+            <UButton type="submit" :disabled="!sharing.userId">Share</UButton>
+          </form>
+        </div>
       </template>
     </UModal>
   </main>

@@ -1,5 +1,6 @@
 import { api, APIError, ErrCode } from 'encore.dev/api'
 import { getAuthData } from '~encore/auth'
+import { orBadRequest } from '../lib/errors'
 import {
   createSession,
   deleteOtherSessions,
@@ -81,13 +82,15 @@ export const signup = api(
 
 /**
  * The salt and cipher suite to derive the authentication key with before logging in (docs/security-whitepaper.md, Section 5.3)
- *
- * Answers for any username, so it cannot be used to tell which ones exist
  */
-export const getSalt = api(
+export const getKeyDerivation = api(
   { expose: true, method: 'GET', path: '/api/users/:username/salt' },
   async ({ username }: SaltParams): Promise<SaltResponse> => {
-    return findKeyDerivation(username)
+    const derivation = await findKeyDerivation(username)
+    if (!derivation) {
+      throw APIError.notFound('user not found')
+    }
+    return derivation
   },
 )
 
@@ -97,9 +100,8 @@ export const getSalt = api(
 export const getPublishedKeys = api(
   { expose: true, method: 'GET', path: '/api/users/:id/keys' },
   async ({ id }: PublishedKeysParams): Promise<PublishedKeys> => {
-    const keys = await findPublishedKeys(id)
+    const keys = await orBadRequest(findPublishedKeys(id))
     if (!keys) {
-      // TODO: return dummy deterministic keys to avoid snooping existing users
       throw APIError.notFound('user not found')
     }
     return keys
@@ -124,7 +126,7 @@ export const replaceKeys = api(
     let replaced: boolean
     try {
       replaced = await replaceAccountKeys(
-        userID,
+        { userId: userID, sessionId },
         authKey,
         keys,
         grants,

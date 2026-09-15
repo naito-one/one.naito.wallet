@@ -1,6 +1,6 @@
 # Naito Wallet: End-to-End Encrypted Personal Finance
 
-**Version 0.7 (draft).** Changelog in Appendix A.
+**Version 0.8 (draft).** Changelog in Appendix A.
 
 ## Abstract
 
@@ -66,6 +66,8 @@ Being clear about what is out of reach is as important as claiming what is in it
 
 **Metadata is not hidden.** Identifiers, the relationships between rows, and the timing of every change are stored in plaintext, so the server sees the complete shape of a user's data: how many wallets they have, how many accounts and records each holds, which records belong to which account and category, and when any of it last changed. It sees none of the content. Section 6.2 states exactly what is exposed and why this trade was made.
 
+**Which accounts exist is not hidden.** A salt lookup for an unknown username, and a published-keys lookup for an unknown user id, answer that no such account exists (Sections 5.3 and 7.1), as the synchronisation engine does for a wallet id that no longer exists. Nor is timing equalised: a login for an unknown username skips `sHASH`, so it is answered faster. We accept both. Usernames and identifiers are random and meaningless (Sections 5.6 and 6.2), so learning that one exists reveals nothing about a person, and the adversary this design is built against holds the database which always answers these questions.
+
 ## 3. Client–server communication
 
 All traffic uses TLS. TLS authenticates the server to the client and protects against network adversaries, but it is not part of the security argument against the server itself: every property in Section 2.2 holds even if TLS is terminated by the adversary, because the payloads it carries are already encrypted.
@@ -90,7 +92,6 @@ The following are the v1 defaults.
 - `KDF(x, salt, L)` — key derivation, returning `L` bytes. **scrypt** ([RFC 7914](https://datatracker.ietf.org/doc/html/rfc7914)) with `N = 2^16`, `r = 8`, `p = 1`.
 - `sHASH(x)` — server-side password hashing. **Argon2id** ([RFC 9106](https://datatracker.ietf.org/doc/html/rfc9106)), applied by the server to the value it receives at login, with its own salt.
 - `HASH(x)` — server-side fast hashing, for an input that is already high-entropy and needs no stretching. **SHA-256** ([FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final)).
-- `MAC(K, m)` — server-side keyed hashing, returning 32 bytes. **HMAC-SHA-256** ([RFC 2104](https://datatracker.ietf.org/doc/html/rfc2104)).
 - `SymEnc(K, m, ad)` / `SymDec(K, c, ad)` — authenticated symmetric encryption with associated data. **XChaCha20-Poly1305** ([RFC 8439](https://datatracker.ietf.org/doc/html/rfc8439), [draft-irtf-cfrg-xchacha](https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-xchacha-03)), with a fresh 192-bit nonce drawn from `PRG` for every operation and prepended to the ciphertext.
 - `KGenE(seed) → (PK_E, SK_E)` — key encapsulation keypair. **ML-KEM-1024 / P-521**, in the QSF hybrid construction of [draft-irtf-cfrg-concrete-hybrid-kems](https://cfrg.github.io/draft-irtf-cfrg-concrete-hybrid-kems/draft-irtf-cfrg-concrete-hybrid-kems.html).
 - `KGenS(seed) → (PK_S, SK_S)` — signing keypair. **Hybrid ML-DSA-87 / P-521**, combining the post-quantum signature with a classical elliptic-curve signature so that forgery requires breaking both.
@@ -137,7 +138,7 @@ The self-signature is what makes `PK_E` trustworthy to anyone who has verified `
 
 ### 5.3 Login
 
-The client sends the username; the server returns the corresponding salt and the account's `cipherSuite`, since both are needed before anything can be derived. For an unknown username it returns `MAC(K_decoy, username)`, where `K_decoy` is a server-side secret: a deterministic pseudo-random salt of the same length as a real one, so that repeated queries are consistent and the response shape does not distinguish existing users from absent ones. Beside it, it returns the `cipherSuite` a new registration would use.
+The client sends the username; the server returns the corresponding salt and the account's `cipherSuite`, since both are needed before anything can be derived. For an unknown username it answers that no such account exists (Section 2.3).
 
 The client refuses a `cipherSuite` whose `KDF` is not fit to stretch a password. The server chooses what that name says, and without this check could name a fast `KDF` and receive an `AK` from which the password is far cheaper to grind.
 
@@ -316,14 +317,14 @@ Removing an access grant does not revoke anything. The revoked user may have kep
 
 To revoke:
 
-1. The owner sets a rotation flag on the wallet, naming the session that performs the rotation. While it is set, the server refuses writes into that wallet from every other session, including those of the owner, which prevents a client that has not yet learned of the rotation from writing under the superseded key. The rotating session keeps syncing the wallet as usual. Refused rows are not lost: the client keeps them and re-sends them once the rotation has completed and it holds the new key.
+1. The owner sets a rotation flag on the wallet, naming the session that performs the rotation. While it is set, the server refuses the wallet to every other session, including those of the owner. It accepts no write from them, which prevents a client that has not yet learned of the rotation from writing under the superseded key. It delivers them no row either, since a row re-encrypted under the new key would reach a client that cannot open it yet. The rotating session keeps syncing the wallet as usual. Refused rows are not lost: the client keeps them and re-sends them once the rotation has completed and it holds the new key.
 2. The client displays the complete list of users who will hold access after the rotation and requires the owner to confirm it.
 3. It generates `DOM_KEY_W' = PRG(32)`.
-4. It decrypts every row of the wallet under the old key and re-encrypts it under the new one, uploading the results.
+4. It decrypts every row of the wallet under the old key, deleted rows included, and re-encrypts it under the new one, uploading the results.
 5. It rewraps `DOM_KEY_W'` for every remaining user the owner granted access, re-verifying each one's keys first (Section 7.4), and writes the new grants. A grant anyone else issued is not rewrapped (Section 8.2).
 6. It clears the rotation flag.
 
-The rotation survives the owner's device losing its connection or restarting. The flag stays set, and the rotation resumes once the device is back online. If the device loses its local copy of the rotation first, the wallet stays locked for good, just as a lost password loses the account. The same happens if the session expires before the device comes back, since no other session can write to the wallet. Anyone who holds the wallet, the owner on another device included, can still recover its contents by forking it (Section 8.2). The lock does not stop the owner dropping their own grant, which deletes the wallet (Section 8.2). A session still rotating it receives the dropped grant and stops.
+The rotation survives the owner's device losing its connection or restarting. The flag stays set, and the rotation resumes once the device is back online. It also survives the session that set the flag ending first, by expiring or by losing its token. The device still holds the rotation, so the owner can log in again from that device and take over the flag: the server moves it to the new session, and the rotation resumes. Only the owner can take over the flag, and the client offers it only on a device holding an unfinished rotation whose flag another session holds. If the device loses its local copy of the rotation, nothing can complete it, and the wallet stays locked for good, just as a lost password loses the account. Anyone who holds the wallet, the owner on another device included, can still recover its contents by forking it (Section 8.2). The lock does not stop the owner dropping their own grant, which deletes the wallet (Section 8.2). A session still rotating it receives the dropped grant and stops.
 
 Re-encrypting the entire wallet, rather than leaving existing rows under the old key, is what gives SP 5 its second half. The revoked user's copy of the old plaintext is beyond recall, but a database dump obtained after the rotation decrypts to nothing under the old key. Without step 4, such a dump would still yield the wallet's entire history to anyone holding a superseded key.
 
@@ -370,6 +371,8 @@ The design presented here holds a user's financial history in a form the operato
 Its cost is a set of limitations we prefer to state plainly rather than paper over: a forgotten password is unrecoverable, forward secrecy is out of reach, write permissions are a convenience rather than a guarantee, and a web application cannot defend against its own compromised delivery. Several of these are consequences of the threat model rather than defects within it — a system that could recover a forgotten password would be a system that could read the data.
 
 ## Appendix A — Changelog
+
+**0.8** — The salt lookup answers an unknown username with no decoy, and `MAC` leaves the notation (Sections 4 and 5.3). Section 2.3 states that which accounts exist is not hidden, timing included. The rotation flag also stops the server delivering the wallet's rows to other sessions, a rotation re-encrypts deleted rows too, and the owner can take the flag over from a session that ended before the rotation completed (Section 8.3).
 
 **0.7** — A password change rotates the domain key of every wallet the user owns, and an owner sharing a wallet again with a user who changed their password rotates it too (Section 5.4). A known-users entry carries a version, surfaced with its verification date (Sections 7.3, 7.4). Only a wallet's owner issues grants on it, and a rotation rewraps only theirs (Sections 8.2, 8.3). A wallet whose owner leaves is soft deleted along with its grants (Section 8.2). A user can fork any wallet they hold, which also recovers a wallet locked for good, and the owner can drop their grant on a locked wallet to delete it (Sections 8.2, 8.3). The rotation flag exempts only the session doing the rotation. An unfinished rotation resumes after that device goes offline, and keeps the wallet locked for good if the device loses it or the session expires (Section 8.3).
 

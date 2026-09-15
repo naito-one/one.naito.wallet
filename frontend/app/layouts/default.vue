@@ -10,6 +10,7 @@ import {
 const localePath = useLocalePath()
 const route = useRoute()
 const toast = useToast()
+const { $rotation } = useNuxtApp()
 
 // TODO: quick and dirty, until the interface is ported
 const showUnlock = computed(
@@ -39,8 +40,18 @@ async function onUnlock() {
 }
 
 async function onLogout() {
+  // the flag names this session, so nothing else can complete the rotation (docs/security-whitepaper.md, Section 8.3)
+  // TODO: adjust message based on wether session is trusted or not. if trusted, the warning is about remembering the old and new password in case the session expired by the time we are back
+  if (
+    $rotation.status.rotating.length > 0 &&
+    !confirm(
+      'A wallet is getting a new key on this device. Logging out now locks it for good, and only forking it recovers its contents. Log out anyway?',
+    )
+  ) {
+    return
+  }
   const pending = pendingChanges()
-  // TODO: only lost if untrusted device
+  // TODO: like above, only lost if untrusted device
   if (
     pending > 0 &&
     !confirm(

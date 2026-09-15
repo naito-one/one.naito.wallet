@@ -57,6 +57,17 @@ export interface SyncEvents {
 }
 
 /**
+ * Who opened a stream or made a request
+ */
+export interface Caller {
+  userId: string
+  /**
+   * A rotation lock names the session holding it, not the user (docs/security-whitepaper.md, Section 8.3)
+   */
+  sessionId: string
+}
+
+/**
  * Thrown by `runSyncStream` when the caller is not authorized for a domain
  *
  * A plain Error rather than an Encore `APIError`, because importing `encore.dev/api` pulls in the native runtime that the engine and its tests deliberately avoid. `sync.controller.ts` translates it
@@ -74,10 +85,25 @@ export class ProtectionError extends Error {}
 export class InvalidRowError extends Error {}
 
 /**
+ * Thrown when another session holds the wallet's rotation lock (docs/security-whitepaper.md, Section 8.3). The client keeps what was refused and tries again once it holds the new domain key
+ */
+export class WalletLockedError extends Error {}
+
+/**
+ * Thrown when the wallet a stream names doesn't exist, such as one hard deleted while a device was offline. The client treats it like revoked access
+ */
+export class WalletNotFoundError extends Error {}
+
+/**
  * Why the server ended a stream. `code` takes the values of Encore's `ErrCode`, so the client can handle it like any other API error
  */
 export interface SyncError {
-  code: 'permission_denied' | 'invalid_argument' | 'internal'
+  code:
+    | 'permission_denied'
+    | 'invalid_argument'
+    | 'unavailable'
+    | 'not_found'
+    | 'internal'
   message: string
 }
 
@@ -109,15 +135,19 @@ export interface SyncTableInput<T extends PgTable = PgTable> {
   table: T
   columns: SyncColumns<PgColumn>
   /**
-   * Whether `userId` may read and write rows scoped to `domainId`
+   * Whether `caller` may read and write rows scoped to `domainId`
+   *
+   * @throws WalletLockedError or WalletNotFoundError to end the stream with its own code
    */
-  canAccess: (userId: string, domainId: string) => Promise<boolean>
+  canAccess: (caller: Caller, domainId: string) => Promise<boolean>
   /**
-   * Whether `userId` may write rows scoped to `domainId`, checked on every incoming batch since an access level can change while a stream is open. Mandatory for the same reason as `protect`, so every table has decided explicitly
+   * Whether `caller` may write rows scoped to `domainId`, checked on every incoming batch since an access level can change while a stream is open. Mandatory for the same reason as `protect`, so every table has decided explicitly
    *
    * For a table scoped to a user, the domain says nothing about which wallet a row writes to, so `protect` checks that per row instead
+   *
+   * @throws WalletLockedError to end the stream with its own code
    */
-  canWrite: (userId: string, domainId: string) => Promise<boolean>
+  canWrite: (caller: Caller, domainId: string) => Promise<boolean>
   /**
    * Adds whatever joins are needed to reach the domain onto a select already scoped to `table`. If no joins are needed, don't provide the function, and the select is used as-is
    */
@@ -133,18 +163,20 @@ export interface SyncTableInput<T extends PgTable = PgTable> {
    *
    * If oldRow is provided, prefer silently replacing with old valid values. If the row cannot be fixed, throw an error.
    *
-   * This method musn't handle read/write access to the domain, `canWrite` has already granted it. A table scoped to a user checks write access to the wallet a row names here. It must also assume the "id" column is safe. Giving the function is mandatory so protection is explicit, even if there are no fields to overwrite.
+   * This method musn't handle write access to a wallet domain, `canWrite` has already granted it. However, a table scoped to a user has to check write access here. It must also assume the "id" column is safe. Giving the function is mandatory so protection is explicit, even if there are no fields to overwrite.
    *
    * @param domainId The domain id bound to the stream, that we verified the user can access
    * @param row The current row to protect
    * @param oldRow In case the row is being modified, this is the previous valid version of the row
+   * @param caller Who is writing, for a table scoped to a user that checks write access per row
    * @returns A new row that contains valid column values only
    * @throws ProtectionError in case it's a new row and it is attached to invalid ids
    */
   protect: (
     domainId: string,
     row: InferSelectModel<T>,
-    oldRow?: InferSelectModel<T>,
+    oldRow: InferSelectModel<T> | undefined,
+    caller: Caller,
   ) => Promise<InferSelectModel<T>>
 }
 

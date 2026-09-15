@@ -204,6 +204,14 @@ Registrations are named explicitly, and the name is what the client gives in its
 
 **Rejected: a dedicated sharing endpoint.** The grantor's stream already batches, acknowledges and stores the grant, and the grantee's stream already delivers it live; an endpoint would repeat the same checks outside the engine.
 
+### A grant you issued yourself is rewritten on `wallet_access_held`
+
+**Decision.** `wallet_access_held` accepts a rewrite of a grant the user issued to themselves, with the same write check as `wallet_access_issued`. A grant someone else issued can still only be dropped there.
+
+The user's own grant is in both domains, and the client uploads it on `wallet_access_held`, the lower level, since that is the only stream that accepts a claim. A rotation rewrapping the owner's own grant therefore goes up there too. Keeping only `op_time` and `deleted` from it, as for any other grant, would silently discard the new key material and acknowledge the write.
+
+**Rejected: routing the rewrite to `wallet_access_issued`.** The client would have to tell a claim from a rewrite, which it can't from the local row alone, since both are local writes of the same grant.
+
 ### A newly granted wallet is fetched, not pushed
 
 **Decision.** The `wallet` stream is not told about new grants. A client that receives one on its `wallet_access_held` stream fetches the wallet from `GET /api/wallets`, which scopes its query through the `wallet` table's sync registration and so returns exactly what the stream would.
@@ -227,6 +235,8 @@ Neither is a security boundary. A dropped grant forgets its key on the client, a
 **Decision.** The sync engine unwraps held grants itself: those already stored when it starts, since their stream never delivers them again, and those `wallet_access_held` delivers, before that stream counts as live and before the wallets they name are fetched. A wallet-scoped stream opens only once its wallet's domain key is held, and the `wallet` stream, which spans every held wallet, once the held grants and the known users vouching for their granters have completed their initial sync.
 
 A row that cannot be opened is skipped, and the stream's cursor still moves past it. A stream opened before its key arrived would therefore lose those rows for good rather than merely receive them late.
+
+Every wallet-scoped stream also waits for that initial sync, even when a key for its wallet is already held. A grant may carry a key rotated while the device was away, and the wallet's rows sealed under it could otherwise arrive before the grant does.
 
 **Rejected: a live query on `wallet_access` in the app**, calling `unwrapHeldGrants` on every change. It needs nothing from the engine, but nothing orders it before the streams and the wallet fetch that need its keys.
 
@@ -272,6 +282,8 @@ Otherwise the access level would be decorative: a reader could issue a `write` g
 
 Every registration supplies `canWrite`, checked on each incoming batch since an access level can change while a stream is open. A wallet-scoped table needs a `write` grant on the connection's wallet; `wallet` and `wallet_access_issued`, whose domain is the user, check the wallet each row names in `protect`. A refused write ends the stream with `permission_denied`, and the client drops the row from its outbox.
 
+**Dropping a grant you issued needs no write access.** When the owner leaves a wallet, their client drops their own grant and the ones they issued in one go. Their own goes up first, on `wallet_access_held`, so by the time the others arrive on `wallet_access_issued` the owner has no write access left. Dropping a grant gives nobody access, so the exception costs nothing.
+
 ### Only the wallet's owner shares it
 
 **Decision.** The owner is the user who claimed the wallet, and they issue every grant on it. The client shares a wallet only if the current user's own grant on it is one they issued themselves. A user with write access writes to the wallet's data but doesn't share it further.
@@ -304,9 +316,25 @@ The request carries the current `AK` beside the token, so a session token alone 
 
 The owner's device can lose its connection or restart halfway. The flag stays set and keeps blocking every other client's writes, and the rotation resumes once the device is back online.
 
-If the device loses its local database first, nothing can finish the rotation, and the wallet stays locked for good. This is in line with losing a password. The same happens if the session expires before the device comes back online, since no other session can write to the wallet. Sessions last 30 days, which is an acceptable margin. Anyone who holds the wallet, the owner on another device included, can still recover its contents by forking it (see A user can fork any wallet they hold). So a rotation needs a trusted session, since an untrusted one clears the local database when its tab closes. Clearing the browser's data in the middle of a rotation loses the wallet the same way.
+If the device loses its local database first, nothing can finish the rotation, and the wallet stays locked for good. This is in line with losing a password. Anyone who holds the wallet, the owner on another device included, can still recover its contents by forking it (see A user can fork any wallet they hold). So a rotation needs a trusted session, since an untrusted one clears the local database when its tab closes. Clearing the browser's data in the middle of a rotation loses the wallet the same way.
+
+**The flag can be taken over from a session that ended.** A session can expire before the device comes back online, or lose its token from local storage. The device still holds the rotation's progress and new key, so it can finish once the owner logs in again, as long as the flag moves to the new session. `POST /api/wallets/:id/rotation` does so with `takeOver`, for the owner only. The client offers it only on a device holding an unfinished rotation whose flag another session holds, after warning to continue only if this device started the rotation. Taking the flag from a session still rotating on another device would stall that rotation, since the server refuses its writes from then on.
+
+**Rejected: a foreign key from the flag to its session**, cascading the session's deletion. An expired session would clear the flag of a wallet whose rows are half re-encrypted, and let every other session write under the old key again.
 
 A password change rotates every wallet the user owns this way first. It then sends the one request that replaces the account's keys, along with the new grants and known users (see A password change is one request).
+
+**The flag also stops the server delivering the wallet to other sessions.** Their streams of the wallet end with `unavailable`. A client refused this way keeps the wallet's streams closed and its rows queued until it holds a different key than the one it held when refused, which is how its rewrapped grant shows. Otherwise a row re-encrypted under the new key would reach it before that grant, be skipped, and the stream's cursor would move past it for good (see A stream opens only once the key its rows are sealed under is held).
+
+The `wallet` stream spans every wallet the user holds, so it can't be refused for one of them. It skips the wallet row re-encrypted under the new key, and the client fetches that row again from `GET /api/wallets` once a grant brings the new key.
+
+**Refused rows are kept.** `unavailable` is the lock's own error code. The engine keeps a row refused under it in the outbox and sends it once the wallet is readable again, where a row refused under any other code is dropped for good.
+
+**The re-encrypted rows take their stored `op_time` plus one millisecond**, the least last-write-wins accepts. Another device may have edited a row offline after its stored version, and upload the edit once the rotation completed. The edit is later than the rotation's version, so it still wins. Stamped with the current time, the rotation would silently overwrite it.
+
+**The rotating client downloads the whole wallet again first, deleted rows included.** A first sync leaves deleted rows out, so a device holds only those deleted after it first synced. The server keeps the others under the old key, which a database dump taken after the rotation would still open.
+
+**The lock lets the owner leave.** The owner deleting the wallet row, and anyone dropping a grant, pass whatever the flag. So can the owner leave a wallet whose rotation is stuck.
 
 **Rejected: a lock per user.** The owner's other devices could then keep writing under the superseded key during the rotation.
 
@@ -362,7 +390,7 @@ Ownership is not transferred. A holder who wants to keep the wallet forks it and
 
 A shared wallet whose owner lost their password stays on the server, since the owner never leaves it. The other holders keep reading and writing it, but nobody can share it further or rotate it. They can still fork it.
 
-Later, a server task will likely hard delete soft deleted rows six months after their `op_time`. A device that was offline all that time misses the soft delete, and still holds the grant and the wallet locally. Its next upload into the wallet fails because the wallet no longer exists, and the client treats that error like revoked access.
+Later, a server task will likely hard delete soft deleted rows six months after their `op_time`. A device that was offline all that time misses the soft delete, and still holds the grant and the wallet locally. The server refuses its streams of the wallet with `not_found`, and the client drops its grant on the device as if the server had delivered it dropped, which reads as revoked access. This tells a prober whether a wallet id exists, which says nothing, since wallet ids are random and meaningless.
 
 ### A user can fork any wallet they hold
 
@@ -370,13 +398,21 @@ Later, a server task will likely hard delete soft deleted rows six months after 
 
 The client offers it in particular when the user's access is revoked, when the owner leaves, when the wallet is locked for rotation, and when the user changed their password and waits for the owner to issue them a new grant.
 
-A wallet locked for good, because the rotating session lost its local database or expired, can be recovered this way by anyone it was shared with. So can a wallet whose owner lost their password. The new owner can then share the fork back with the original owner, so forking also serves as a recovery path.
+A wallet locked for good, because the device rotating it lost its local database, can be recovered this way by anyone it was shared with. So can a wallet whose owner lost their password. The new owner can then share the fork back with the original owner, so forking also serves as a recovery path.
 
 Forking your own wallet makes a copy. It also recovers your own wallet when its rotation is stuck. Your other devices can't upload into it, since the lock belongs to the session doing the rotation, but they can fork it.
 
 The owner can drop their own grant while the wallet is locked. That is the owner leaving, so the wallet is deleted (see A wallet is deleted when its owner leaves). If a rotation is actually running, the session doing it receives the dropped grant and stops. If the rotation was stuck, this removes the stuck wallet from the owner's wallets, usually after forking it.
 
-A fork holds what the user's device held when they forked it. Changes that never reached that device are not in it.
+A fork holds what the user's device held when they forked it. Changes that never reached that device are not in it. Deleted rows are left out, and so is a row whose required reference the device doesn't hold.
+
+### Which accounts exist is not hidden
+
+**Decision.** A salt lookup for an unknown username, and a published-keys lookup for an unknown user id, answer 404. A login for an unknown username skips `sHASH`, so it is answered faster, and no other endpoint equalises its timing either. Section 2.3 of the whitepaper states it.
+
+Usernames and user ids are random and meaningless (see The username is random, system-assigned, and stored in plaintext), so learning that one exists reveals only that some random handle exists, as `not_found` already does for wallet ids (see A wallet is deleted when its owner leaves). The adversary this design is built against holds the database anyway.
+
+**Rejected: decoy answers with equalised timing** don't serve the threat model described, made the backend slower, and required duplicating some crypto libraries to reproduce deterministic keys the frontend would generate. It could however technically be implemented so that every endpoint returns plausible, deterministic decoys, which sounds fun, but again, doesn't serve our threat model.
 
 ### The client schema has no constraints, and uploads go by dependency level
 
@@ -488,10 +524,6 @@ An account's used to name only its KEM and signer, and a grant's only a KEM, so 
 
 **The account's KDF resolves in a narrower registry.** The server supplies the account's `cipherSuite` before login, so it chooses what the client stretches the password with. `passwordKdfSuites` holds only suites fit for a password, so the most a server can do is name another of those.
 
-**The decoy for an unknown username names the current account suite**, `CURRENT_ACCOUNT_CIPHER_SUITE` in `shared/shared.ts`, where the server can read it too. Client and server ship as one image, so it always matches what a new account registers under.
-
-**Cost accepted.** An account registered under an older suite answers with a suite no unknown username gets, so it can be told apart from a missing one. Usernames are random and identify no one (see The username is random, system-assigned, and stored in plaintext), so this reveals only that some random handle exists. We would need a deterministic random suite from a list of previously used suites in production to prevent this leak.
-
 **Rejected: one column per primitive.** Would undo the single `cipherSuite` column decided above for a structure only the client ever parses, and a sealed row's `cipherSuite`, bound into its associated data, would become several.
 
 **Rejected: registering every combination as a named suite**, as account suites used to be. A grant's KEM is dictated by whoever receives it, so the combinations a client must read cannot be listed in advance, and such a list grows multiplicatively with every new component.
@@ -510,7 +542,11 @@ The same would help `planned_label` and `record_label`, whose pairs the server d
 
 ### Rotation cost on large wallets
 
-Revocation re-encrypts an entire wallet on the owner's device while holding a lock that blocks every other client's writes. For a wallet with years of history this may take long enough to matter. Open: whether to chunk the re-encryption with progress reporting, and what a client should show other users during the lock. Resuming after the owner's device goes offline is settled (see A rotation uploads through the sync streams and survives going offline). Needs a measurement against a realistically sized wallet before it can be answered.
+Revocation re-encrypts an entire wallet on the owner's device while holding a lock that blocks every other client's writes. For a wallet with years of history this may take long enough to matter. Resuming after the owner's device goes offline is settled (see A rotation uploads through the sync streams and survives going offline), and so is progress: the rows go up in batches of 200, and the count of changes waiting to upload is the progress.
+
+**Measured on the client**, with PGlite in Node on an Intel i7-9750H: queueing every record again, reading them back in batches and sealing them takes about 2 seconds for 10,000 records, and 11 seconds for 50,000. They make 5.5 and 28 MiB to upload. The rotating client first downloads the whole wallet again, so the transfer is about twice that. The client's own work is small next to the transfer.
+
+Open: the server's share, which isn't measured. `protect` checks each foreign key of an incoming record with its own query, up to four per record, so the server likely dominates for a large wallet. Checking a batch's references in one query per table would fix it (see the TODO in `backend/sync/tables/access.ts`). Also open: what other users should see during the lock, beyond the home page saying its owner is rotating it.
 
 ### Payment processors, and matching payments to claims
 
@@ -536,14 +572,6 @@ Two candidate answers, neither adopted:
 - **Backups encrypted under an admin secret that never touches the server.** Backup and restore become manual, and there is one person who can be coerced into surrendering the key. That is a real weakness but a bounded one: the threat model already grants the adversary the server from the start, so they can take their own copies whenever they like. What this buys is protection in the narrower case where the only copy an attacker can obtain is one taken too late to be useful — which is precisely the case rotation is supposed to cover.
 
 Dependent on the answer, and also unresolved: the retention period, which must be chosen and published for the privacy policy, and what deleting a user account means in the presence of whatever backups end up existing. Backups are deliberately not described in the whitepaper until this is settled.
-
-### Resuming writes that were refused during a rotation
-
-While a wallet is being rotated the server refuses writes into it, and clients hold the refused rows to re-send once the new key is in place.
-
-Most of that is already there. Pending writes stay in the outbox until acknowledged, in plaintext, so they are sealed under whichever key is current when they are finally sent, and every stream resumes from its own cursor, so a wallet under rotation holds back nothing else.
-
-What is missing is telling this refusal apart. A row the server refuses on its own is dropped from the outbox for good, which is right for a row that can never be accepted and wrong for one refused only until the rotation ends. The lock needs its own error code, under which the engine keeps the rows and retries later.
 
 ---
 
