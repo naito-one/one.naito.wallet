@@ -1,6 +1,6 @@
 # Naito Wallet: End-to-End Encrypted Personal Finance
 
-**Version 0.6 (draft).** Changelog in Appendix A.
+**Version 0.7 (draft).** Changelog in Appendix A.
 
 ## Abstract
 
@@ -145,19 +145,17 @@ The client derives `MK` and `AK` as above and sends `AK`. The server compares `s
 
 ### 5.4 Password rotation
 
-A logged-in user can change their password. Because the keypairs are derived from it, this necessarily replaces them, and everything wrapped, signed or sealed under the old key material must be redone:
+A logged-in user can change their password. Because the keypairs are derived from it, this necessarily replaces them. A password change also means the old password may be compromised, and the attacker could then derive the old `SK_E` and unwrap every domain key the user holds. So a password change rotates the domain key of every wallet the user owns as well. Everything wrapped, signed or sealed under the old key material must be redone:
 
 1. Derive the new `salt'`, `MK'`, `AK'`, `(PK_E', SK_E')`, `(PK_S', SK_S')`, under the current account suite (Section 4).
-2. Rewrap the domain key of every wallet the user granted themselves for `PK_E'` (Section 6.1), and sign those grants anew with `SK_S'`.
-3. Re-sign every other access grant the user issued on a wallet they can write to (Section 8.1), since those signatures were made under the old signing key.
+2. Rotate the domain key of every wallet the user owns (Section 8.2), by the procedure in Section 8.3: re-encrypt its rows under a new domain key, and wrap that key for `PK_E'` and for every other remaining user.
+3. Sign every new grant with `SK_S'` (Section 8.1).
 4. Re-encrypt the known-users list under the new material (Section 7.3).
-5. Send the current `AK`, proving the current password, with `salt'`, `AK'`, `PK_E'`, `PK_S'`, `Sign(PK_E', SK_S')`, the new `cipherSuite` and every row rewritten above. The server replaces the account's values and stores the rows in one transaction, so a failure cannot leave the user's wallets wrapped for keys they no longer have. It then ends every other session of the user, since those devices hold the old keys.
+5. Send the current `AK`, proving the current password, with `salt'`, `AK'`, `PK_E'`, `PK_S'`, `Sign(PK_E', SK_S')`, the new `cipherSuite`, the new grants and the re-encrypted known-users list. The server replaces the account's values and stores those rows in one transaction, so a failure cannot leave the user's wallets wrapped for keys they no longer have. It then ends every other session of the user, since those devices hold the old keys.
 
-Steps 2 and 3 are what make rotation visible to a user's peers: a grant signed under `SK_S'` no longer verifies against the signing key their known-users entry recorded (Section 8.1), and their next re-verification (Section 7.4) finds that key changed, so either way they are asked to verify the new fingerprint out of band. This is intentional. A signing key change is indistinguishable, to a peer, from the server substituting a key, and must therefore be treated as requiring re-verification.
+Step 3 is what makes rotation visible to a user's peers: a grant signed under `SK_S'` no longer verifies against the signing key their known-users entry recorded (Section 8.1), and their next re-verification (Section 7.4) finds that key changed, so either way they are asked to verify the new fingerprint out of band. This is intentional. A signing key change is indistinguishable, to a peer, from the server substituting a key, and must therefore be treated as requiring re-verification.
 
-A grant someone else issued to the user cannot be carried over. Its signature covers the user's old `PK_S`, so it no longer verifies, and only its granter can sign a new one — once they have verified the new fingerprint, as above. Until then, that wallet is unreadable to the user.
-
-Rotating the password does not by itself rotate the wallets' domain keys. Where a password is believed to have been compromised, the domain keys must also be rotated, by the procedure in Section 8.3.
+A grant the user holds on a wallet someone else owns cannot be carried over. Its signature covers the user's old `PK_S`, so it no longer verifies, and only the owner can sign a new one — once they have verified the new fingerprint, as above. Until then, that wallet is unreadable to the user, who can fork their local copy in the meantime (Section 8.2). When the owner shares it again, they rotate its domain key too (Section 8.3), since the old `SK_E` still unwraps the old grant.
 
 ### 5.5 No password recovery
 
@@ -256,13 +254,15 @@ The salt prevents an attacker from pre-computing a public key that will collide 
 
 ### 7.3 The known-users list
 
-Once verified, a peer is recorded so that the verification need not be repeated. Each entry holds the peer's user id, the signing public key `PK_S` and account `cipherSuite` they were verified with, the nickname, and the date of verification. The fingerprint `h` is not kept: every later check compares the recorded key itself.
+Once verified, a peer is recorded so that the verification need not be repeated. Each entry holds the peer's user id, the signing public key `PK_S` and account `cipherSuite` they were verified with, the nickname, the date of verification, and a version. The fingerprint `h` is not kept: every later check compares the recorded key itself.
+
+The first entry for a peer is version 1. When the user verifies a new key for a peer they already know, the new entry takes the next version and the old one is deleted. An entry holds no link to the one it replaced.
 
 The list synchronises through the server like any other data, so a user's verified relationships survive onto a new device — necessary in a local-first application where a device may be replaced. It is encrypted under a key derived from the owner's master key, so only they can read it, with the entry's row identity and the owner's user id bound in as associated data.
 
 Since the entry is sealed with an AEAD under a key nobody else holds, the tag already provides exactly the tamper-evidence a self-signature would: any modification by the server prevents decryption. A separate signature over the same content would be redundant, and is not used.
 
-What the AEAD does not prevent is the server withholding an entry, or serving an older but genuinely authored version of one. That is the attack Section 7.4 addresses, and it is the reason the verification date is part of the entry rather than incidental to it.
+What the AEAD does not prevent is the server withholding an entry, or serving an older but genuinely authored version of one. That is the attack Section 7.4 addresses, and it is the reason the version and the verification date are part of the entry rather than incidental to it.
 
 ### 7.4 Systematic re-verification
 
@@ -274,13 +274,13 @@ A mismatch means either that the peer rotated their password, or that the server
 
 This matters precisely when a peer's password is compromised and they rotate in response. Their old keys are exactly the ones the attacker holds, so the attacker's interest is in keeping those keys in circulation: when Bob comes to verify Alice's new fingerprint, the server offers him the old entry he already verified. Nothing cryptographic separates the two. Both are keys Alice genuinely published and signed, and the nickname is almost certainly unchanged, so the familiar name is no signal at all.
 
-The defence is presentational rather than cryptographic. Each known-user entry records the date its key was verified, and the client surfaces that date wherever the entry is used rather than burying it. Where one nickname resolves to more than one signing key, the client shows them together and marks the older ones, so that a user about to grant access against a key they verified two years ago is shown that fact instead of a name they recognise.
+The defence is presentational rather than cryptographic. Each known-users entry records its version and the date its key was verified, and the client surfaces both wherever the entry is used rather than burying them. The date alone is a weak signal: if the attacker waits a few months after the re-verification, the old entry and the new one both read as verified some months ago, and nobody remembers the exact day. The version is a small number the user can remember. The AEAD covers it, so a replayed entry still carries the version it was written with: an entry reading version 1 for a peer the user has already re-verified is visibly an old one. Where two entries for the same peer are present, the client uses the one with the higher version. This still relies on the user remembering the version, and is not foolproof.
 
 ## 8. Sharing and access control
 
 ### 8.1 Granting access
 
-Bob grants Alice access to wallet `W`. Each of them must have verified the other as in Section 7: Bob to know which key to encrypt to, Alice to know whose signature she is accepting. A greeting link only runs one way, so they exchange one each.
+Bob, who owns wallet `W`, grants Alice access to it. Each of them must have verified the other as in Section 7: Bob to know which key to encrypt to, Alice to know whose signature she is accepting. A greeting link only runs one way, so they exchange one each.
 
 1. Bob's client re-verifies Alice's keys (Section 7.4).
 2. It computes `(secret, cipher) = Encap(PK_E_alice)` and wraps the domain key as in Section 6.1, yielding `ENC_DOM_KEY`.
@@ -300,6 +300,12 @@ Once Bob and Alice have verified each other, sharing any further wallet repeats 
 
 `access_level` is stored in plaintext and is the one access decision the server makes: the synchronisation engine rejects writes to a wallet from a user whose grant is read-only. Issuing a grant on a wallet counts as writing to it, so a read-only user cannot hand anyone access, of either level.
 
+Only a wallet's owner, the user who created it, issues grants on it. A user with write access writes to its data but does not share it further. The server enforces only the write check above, so a holder who bypasses the client can still issue a grant. Such a grant does not survive the next rotation: the owner rewraps the new domain key only in the grants they issued (Section 8.3), so it stays under the old key and opens nothing.
+
+When the owner leaves a wallet, the wallet and every grant on it are soft deleted, like any other deletion (Section 6.2). For every other holder this is the same as having their access revoked: their device still holds a decrypted copy, which they can delete or fork.
+
+A user can fork any wallet they hold, their own included, at any time. Their client uploads its copy as a new wallet, under new identifiers and a new domain key, owned by them and shared with no one. This is also how a wallet locked for good by an unfinished rotation (Section 8.3) is recovered: anyone it was shared with forks it, and can then share the fork back with the original owner. The original owner themselves could fork it from another device holding a decrypted copy.
+
 This is server-enforced and not cryptographic. An adversary controlling the server can disregard it, and a read-only user who holds the domain key can produce a validly encrypted row that other clients will decrypt without complaint. We accept this, for a reason specific to this threat model: write integrity is already unattainable against an adversary that controls the server (Section 2.3), since it can delete, roll back or refuse any row regardless of who signed it. A cryptographic write-permission scheme would add a second keypair per wallet and a signature on every row to defend a property the system does not otherwise have. Confidentiality — the property this design does provide — is unaffected either way: a read-only user is a user who has been given the ability to read.
 
 The distinction is therefore honest as a feature and not offered as a defence. `decisions.md` records what a cryptographic version would require, should the guarantee ever be wanted.
@@ -310,12 +316,14 @@ Removing an access grant does not revoke anything. The revoked user may have kep
 
 To revoke:
 
-1. The owner sets a rotation flag on the wallet. While it is set, the server refuses writes into that wallet from every client, which prevents a client that has not yet learned of the rotation from writing under the superseded key. Refused rows are not lost: the client keeps them and re-sends them once the rotation has completed and it holds the new key.
+1. The owner sets a rotation flag on the wallet, naming the session that performs the rotation. While it is set, the server refuses writes into that wallet from every other session, including those of the owner, which prevents a client that has not yet learned of the rotation from writing under the superseded key. The rotating session keeps syncing the wallet as usual. Refused rows are not lost: the client keeps them and re-sends them once the rotation has completed and it holds the new key.
 2. The client displays the complete list of users who will hold access after the rotation and requires the owner to confirm it.
 3. It generates `DOM_KEY_W' = PRG(32)`.
 4. It decrypts every row of the wallet under the old key and re-encrypts it under the new one, uploading the results.
-5. It rewraps `DOM_KEY_W'` for every remaining authorised user, re-verifying each one's keys first (Section 7.4), and writes the new grants.
+5. It rewraps `DOM_KEY_W'` for every remaining user the owner granted access, re-verifying each one's keys first (Section 7.4), and writes the new grants. A grant anyone else issued is not rewrapped (Section 8.2).
 6. It clears the rotation flag.
+
+The rotation survives the owner's device losing its connection or restarting. The flag stays set, and the rotation resumes once the device is back online. If the device loses its local copy of the rotation first, the wallet stays locked for good, just as a lost password loses the account. The same happens if the session expires before the device comes back, since no other session can write to the wallet. Anyone who holds the wallet, the owner on another device included, can still recover its contents by forking it (Section 8.2). The lock does not stop the owner dropping their own grant, which deletes the wallet (Section 8.2). A session still rotating it receives the dropped grant and stops.
 
 Re-encrypting the entire wallet, rather than leaving existing rows under the old key, is what gives SP 5 its second half. The revoked user's copy of the old plaintext is beyond recall, but a database dump obtained after the rotation decrypts to nothing under the old key. Without step 4, such a dump would still yield the wallet's entire history to anyone holding a superseded key.
 
@@ -349,7 +357,7 @@ This is a consequence of how web applications are delivered rather than of anyth
 
 Neither will be mandatory. A user who simply opens the site gets the same web application with the same exposure, because requiring otherwise would put the product out of reach of most of the people it is for. Verified delivery is available to users whose risk justifies the friction, alongside self-hosting, and this section exists so that the choice is an informed one.
 
-**Compromise of the user's password.** Every property collapses to this one secret. The vectors are the familiar ones — an unattended unlocked device, credentials stored unencrypted, a weak password manager, phishing, coercion, brute force — and only the last is addressed cryptographically, by the memory-hardness of the key derivation. The rest are addressed by user practice: full disk encryption, device locking, a reputable password manager, a unique high-entropy password. Under best practice the realistic residual vectors are coercion and phishing, and neither has a technical remedy. Because there is no administrator, a user who suspects compromise must themselves rotate their password and their wallets' domain keys; a user who does not realise their password leaked will not, and this is a genuine weakness of a design with no privileged role to notice on their behalf.
+**Compromise of the user's password.** Every property collapses to this one secret. The vectors are the familiar ones — an unattended unlocked device, credentials stored unencrypted, a weak password manager, phishing, coercion, brute force — and only the last is addressed cryptographically, by the memory-hardness of the key derivation. The rest are addressed by user practice: full disk encryption, device locking, a reputable password manager, a unique high-entropy password. Under best practice the realistic residual vectors are coercion and phishing, and neither has a technical remedy. Because there is no administrator, a user who suspects compromise must themselves change their password, which also rotates their wallets' domain keys (Section 5.4); a user who does not realise their password leaked will not, and this is a genuine weakness of a design with no privileged role to notice on their behalf.
 
 **Traffic and timing analysis.** The server observes when each client synchronises and how many rows change. Over time this reveals activity patterns — when a user is awake, when they travel, roughly how heavily they use the application — without revealing content.
 
@@ -362,6 +370,8 @@ The design presented here holds a user's financial history in a form the operato
 Its cost is a set of limitations we prefer to state plainly rather than paper over: a forgotten password is unrecoverable, forward secrecy is out of reach, write permissions are a convenience rather than a guarantee, and a web application cannot defend against its own compromised delivery. Several of these are consequences of the threat model rather than defects within it — a system that could recover a forgotten password would be a system that could read the data.
 
 ## Appendix A — Changelog
+
+**0.7** — A password change rotates the domain key of every wallet the user owns, and an owner sharing a wallet again with a user who changed their password rotates it too (Section 5.4). A known-users entry carries a version, surfaced with its verification date (Sections 7.3, 7.4). Only a wallet's owner issues grants on it, and a rotation rewraps only theirs (Sections 8.2, 8.3). A wallet whose owner leaves is soft deleted along with its grants (Section 8.2). A user can fork any wallet they hold, which also recovers a wallet locked for good, and the owner can drop their grant on a locked wallet to delete it (Sections 8.2, 8.3). The rotation flag exempts only the session doing the rotation. An unfinished rotation resumes after that device goes offline, and keeps the wallet locked for good if the device loses it or the session expires (Section 8.3).
 
 **0.6** — A known-users entry records the peer's signing key and account `cipherSuite` in place of the fingerprint, and re-verification compares them directly (Sections 7.3, 7.4). The greeting link names the `KDF` of its fingerprint (Section 7.2). Sharing needs both parties to have verified each other, and a grant is verified against the granter's recorded key (Section 8.1). Issuing a grant needs write access (Section 8.2). Password rotation is one transaction that also ends the user's other sessions, and grants others issued to the user do not survive it (Section 5.4).
 

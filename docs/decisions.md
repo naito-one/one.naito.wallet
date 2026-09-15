@@ -198,7 +198,7 @@ No per-user domain concept had to be added, and no second mechanism outside the 
 
 **Decision.** `wallet_access` is registered twice. `wallet_access_held` has the grantee as its domain: it delivers the grants a user holds, their own wallets and the ones shared with them alike, and accepts only a grant to themselves on a wallet that has never had one, which is how creating a wallet claims it, and the dropping of a grant they hold. `wallet_access_issued` has the grantor as its domain: it delivers the grants a user issued, and accepts any write to them, new ones included, as long as the user holds the wallet the grant names with write access, always recording them as its grantor. Sharing, unsharing and rotating a wallet's key are all writes there.
 
-`granted_by` therefore plays the part of an owner, per grant rather than per wallet: whoever issued a grant is the one who can change it. `wallet` carries no owner of its own. A wallet has to be claimed before it can be shared, since issuing a grant needs a grant of your own.
+`granted_by` therefore plays the part of an owner, per grant rather than per wallet: whoever issued a grant is the one who can change it. `wallet` carries no owner column: its owner is the user whose own grant on it they issued themselves (see Only the wallet's owner shares it). A wallet has to be claimed before it can be shared, since issuing a grant needs a grant of your own.
 
 Registrations are named explicitly, and the name is what the client gives in its handshake. **Rejected: deriving the name** from the table and the domain column, as `${table}-${column}`. It would stop the same pair being registered twice, but two domain columns on different tables can share a name, so it is not unique either.
 
@@ -252,6 +252,18 @@ Recording the suite catches a server naming other suites for the same key bytes.
 
 **Rejected: keeping `h`, with `salt_g`, `x` and the KDF's name stored beside it.** Every re-check would repeat a memory-hard derivation to reach a comparison the key gives directly.
 
+### A known-users entry carries a version
+
+**Decision.** An entry's sealed payload carries a version. The first entry for a peer is version 1. When the user verifies a new key for a peer they already know, the new entry takes the old one's version plus one, and the old one is soft deleted. Where two entries for the same peer are present, the client uses the higher version.
+
+A verification date alone doesn't reveal a replayed old entry. If the attacker waits a few months after the re-verification, both entries read as verified some months ago, and nobody remembers the exact day. A version is a small number the user can remember. The AEAD covers it, so a replayed first entry still reads version 1.
+
+It is not foolproof, since it relies on the user remembering the version.
+
+**Rejected: linking the new entry to the one it replaces.** The server may one day hard delete soft deleted rows to free space, and the link would then point at nothing. It adds no security either, since the user still has to remember something to notice a replayed entry.
+
+This doesn't contradict No key generation counter on wallets. That counter would have detected a replayed grant, which re-encryption already makes inert. A replayed known-users entry holds a key the peer genuinely published and signed, and nothing makes it inert, so the user noticing is the only defence.
+
 ### Issuing a grant needs write access
 
 **Decision.** `wallet_access_issued` accepts a write only from a user whose own grant on that wallet is `write`. A read-only holder can neither share the wallet nor rewrite a grant they issued on it.
@@ -259,6 +271,16 @@ Recording the suite catches a server naming other suites for the same key bytes.
 Otherwise the access level would be decorative: a reader could issue a `write` grant to a second account they control. Handing on read access alone would be harmless, since a reader holds the key and could leak it anyway, but one rule for every level is simpler than deciding which levels a reader may give.
 
 Every registration supplies `canWrite`, checked on each incoming batch since an access level can change while a stream is open. A wallet-scoped table needs a `write` grant on the connection's wallet; `wallet` and `wallet_access_issued`, whose domain is the user, check the wallet each row names in `protect`. A refused write ends the stream with `permission_denied`, and the client drops the row from its outbox.
+
+### Only the wallet's owner shares it
+
+**Decision.** The owner is the user who claimed the wallet, and they issue every grant on it. The client shares a wallet only if the current user's own grant on it is one they issued themselves. A user with write access writes to the wallet's data but doesn't share it further.
+
+A rotation rewraps the new domain key in every remaining grant, and a user can only rewrite the grants they issued. With one issuer, one user can always rotate the wallet.
+
+The server doesn't enforce it. A holder with write access who bypasses the client can still issue a grant, since `wallet_access_issued` checks only write access. At the next rotation the owner doesn't rewrap that grant, so it stays under the old key and opens nothing.
+
+**Rejected: every holder with write access is an owner at the same level.** A writer already holds the domain key and could hand it on outside the app, so letting them share looks free. But nobody could rotate a wallet that several holders shared, so revocation and password changes would stop working for it.
 
 ### A password change is one request
 
@@ -270,9 +292,25 @@ The request carries the current `AK` beside the token, so a session token alone 
 
 **Rejected: an endpoint replacing the account only**, with the rows following through sync. Simpler, but the window above is unrecoverable.
 
-**Rejected: rotating the domain keys as part of it.** A password change rewraps them only. Rotation needs the server's rotation flag and has the open questions below; after a suspected breach, the user rotates as well.
+**It also rotates the domain key of every wallet the user owns.** A password change means the old password may be compromised. With it, an attacker derives the old `SK_E` and unwraps every domain key the user held. The rows re-encrypted under the new keys are uploaded under each wallet's rotation flag, before the request (see A rotation uploads through the sync streams and survives going offline, below).
 
-**Cost accepted.** A grant someone else issued to the user can't be rewritten by them, since its signature covers their old `PK_S` and only the granter can sign again. Those wallets stay unreadable until each granter verifies the new key and shares again.
+**Rejected: rewrapping the domain keys only**, and leaving rotation to the user after a suspected breach. It is cheaper, but it revokes nothing, for the same reason as in Long-term keys are derived from the password: an attacker holding the old password still opens everything the old keys wrapped (as long as they have a database backup, which we assume they do in our threat model). A user who suspects a breach would also have to remember a second step.
+
+**Cost accepted.** A grant the user holds on a wallet someone else owns can't be rewritten by them, since its signature covers their old `PK_S` and only the owner can sign again. Those wallets stay unreadable until each owner verifies the new key and shares again.
+
+### A rotation uploads through the sync streams and survives going offline
+
+**Decision.** The owner sets and clears a wallet's rotation flag through a REST endpoint. The flag names the session doing the rotation, not the user. The server refuses writes into the wallet from every other session, the owner's other devices included. The rotating session keeps syncing as usual, so the re-encrypted rows go up through the wallet's ordinary sync streams, which already batch and acknowledge writes. The client keeps the rotation's progress and the new domain key in the local database until the rotation completes. The local database already holds the wallet in plaintext, so storing the key there exposes nothing new.
+
+The owner's device can lose its connection or restart halfway. The flag stays set and keeps blocking every other client's writes, and the rotation resumes once the device is back online.
+
+If the device loses its local database first, nothing can finish the rotation, and the wallet stays locked for good. This is in line with losing a password. The same happens if the session expires before the device comes back online, since no other session can write to the wallet. Sessions last 30 days, which is an acceptable margin. Anyone who holds the wallet, the owner on another device included, can still recover its contents by forking it (see A user can fork any wallet they hold). So a rotation needs a trusted session, since an untrusted one clears the local database when its tab closes. Clearing the browser's data in the middle of a rotation loses the wallet the same way.
+
+A password change rotates every wallet the user owns this way first. It then sends the one request that replaces the account's keys, along with the new grants and known users (see A password change is one request).
+
+**Rejected: a lock per user.** The owner's other devices could then keep writing under the superseded key during the rotation.
+
+**Rejected: the re-encrypted rows in the password change request.** A wallet with years of history may be too large for one transaction, and the request would repeat the batching the streams already do.
 
 ### Logging out clears the local database
 
@@ -312,7 +350,33 @@ It is a hard delete rather than the usual `deleted` flag, since there is no clie
 
 Open: how much margin the task leaves before collecting a wallet, which has to be more than the gap between the two writes of a normal creation so it cannot race a client that is part-way through one.
 
-Open: a wallet whose grants have all been dropped, by its holders leaving or by revocation. Dropping is a soft delete, so the grant rows remain and the rule above never collects the wallet. Unlike the unclaimed case, the domain key still exists wrapped inside those rows, for users who chose to leave or were revoked, so whether and when such a wallet can be collected needs deciding separately.
+A wallet whose grants have all been dropped has lost its owner's grant too, so it is deleted when its owner leaves (see A wallet is deleted when its owner leaves).
+
+### A wallet is deleted when its owner leaves
+
+**Decision.** When the owner leaves a wallet, the wallet and every grant on it are soft deleted. The change reaches every holder's devices through the sync streams like any other. A user deleting their account soft deletes their data the same way, so every wallet they own goes as if they had left it.
+
+For every other holder, this is the same as having their access revoked. Their device still holds a decrypted copy. The client offers to delete it, or to fork it (see A user can fork any wallet they hold).
+
+Ownership is not transferred. A holder who wants to keep the wallet forks it and shares it again from there.
+
+A shared wallet whose owner lost their password stays on the server, since the owner never leaves it. The other holders keep reading and writing it, but nobody can share it further or rotate it. They can still fork it.
+
+Later, a server task will likely hard delete soft deleted rows six months after their `op_time`. A device that was offline all that time misses the soft delete, and still holds the grant and the wallet locally. Its next upload into the wallet fails because the wallet no longer exists, and the client treats that error like revoked access.
+
+### A user can fork any wallet they hold
+
+**Decision.** At any time, a user can fork a wallet they hold, their own included. Forking uploads their local copy as a new wallet, under new ids and a new domain key, with the user as its owner and shared with no one. The ids have to be new, since the original rows may still exist on the server.
+
+The client offers it in particular when the user's access is revoked, when the owner leaves, when the wallet is locked for rotation, and when the user changed their password and waits for the owner to issue them a new grant.
+
+A wallet locked for good, because the rotating session lost its local database or expired, can be recovered this way by anyone it was shared with. So can a wallet whose owner lost their password. The new owner can then share the fork back with the original owner, so forking also serves as a recovery path.
+
+Forking your own wallet makes a copy. It also recovers your own wallet when its rotation is stuck. Your other devices can't upload into it, since the lock belongs to the session doing the rotation, but they can fork it.
+
+The owner can drop their own grant while the wallet is locked. That is the owner leaving, so the wallet is deleted (see A wallet is deleted when its owner leaves). If a rotation is actually running, the session doing it receives the dropped grant and stops. If the rotation was stuck, this removes the stuck wallet from the owner's wallets, usually after forking it.
+
+A fork holds what the user's device held when they forked it. Changes that never reached that device are not in it.
 
 ### The client schema has no constraints, and uploads go by dependency level
 
@@ -446,13 +510,7 @@ The same would help `planned_label` and `record_label`, whose pairs the server d
 
 ### Rotation cost on large wallets
 
-Revocation re-encrypts an entire wallet on the owner's device while holding a lock that blocks every other client's writes. For a wallet with years of history this may take long enough to matter. Open: whether to chunk the re-encryption with progress reporting, what a client should show other users during the lock, and how to resume if the owner's device goes offline halfway through. Needs a measurement against a realistically sized wallet before it can be answered.
-
-### What happens to a wallet when its owner leaves
-
-Every rotation is performed by "the owner". Undecided: whether ownership can be transferred, what happens to a shared wallet if the owner loses their password, and whether a wallet can have more than one user able to revoke. The natural answer — several users hold owner status — needs its interaction with the signed access grants worked out, since a grant is currently signed by one specific signing key. When you share with one user, you trust them. So even if it's not a feature, a user could generate a valid access entry for another user. Therefore yeah probably ever user given access to a wallet is an "owner" at the same level. this is already enforced by the way access is defined in the schema. There could even be an option, when you are revoked access, to "fork", keep your own copy and reupload it under new ids.
-
-Who may share and unshare is settled: each grant is managed by the user who issued it (see A grant is managed by whoever issued it). Still open: a rotation rewraps the new key in every remaining grant, but a user can rewrite only the grants they issued, so a wallet shared by more than one of its holders cannot be rotated by any single one of them.
+Revocation re-encrypts an entire wallet on the owner's device while holding a lock that blocks every other client's writes. For a wallet with years of history this may take long enough to matter. Open: whether to chunk the re-encryption with progress reporting, and what a client should show other users during the lock. Resuming after the owner's device goes offline is settled (see A rotation uploads through the sync streams and survives going offline). Needs a measurement against a realistically sized wallet before it can be answered.
 
 ### Payment processors, and matching payments to claims
 
