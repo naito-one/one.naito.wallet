@@ -6,6 +6,7 @@ import {
   greetingLink,
   latestPeers,
   lockedSession,
+  reverify,
   session,
 } from '~/lib/session'
 
@@ -27,6 +28,20 @@ const peers = computed(() =>
     a.nickname.localeCompare(b.nickname),
   ),
 )
+
+const reverified = ref(new Map<string, boolean>())
+
+watch(peers, () => {
+  reverified.value.clear()
+  peers.value.forEach(async (p) => {
+    try {
+      await reverify(p)
+      reverified.value.set(p.id, true)
+    } catch {
+      reverified.value.set(p.id, false)
+    }
+  })
+})
 
 const nickname = ref((session.value ?? lockedSession.value)?.username ?? '')
 const link = ref('')
@@ -68,6 +83,12 @@ async function forget(peer: schema.KnownUser) {
             version {{ peer.version }}, verified
             {{ new Date(peer.verifiedAt).toLocaleDateString() }}
           </span>
+          <span
+            v-if="!reverified.get(peer.id)"
+            class="rounded-full bg-red-500 px-2 py-1 text-sm"
+            >Keys changed</span
+          >
+
           <UButton color="neutral" variant="ghost" @click="forget(peer)">
             Forget
           </UButton>

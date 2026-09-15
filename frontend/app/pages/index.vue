@@ -28,8 +28,7 @@ if (!session.value && !lockedSession.value) {
   await navigateTo(localePath('/login'))
 }
 
-// past the redirect above, one of the two is set
-const { userId } = (session.value ?? lockedSession.value)!
+const userId = (session.value ?? lockedSession.value)?.userId
 
 /**
  * Why a wallet can't be used as usual
@@ -59,9 +58,11 @@ enum WalletStatus {
    */
   locked,
   /**
-   * No keys to read it.
-   *
-   * TODO: when ?
+   * Its grant is held but doesn't verify, so we have no domain key. Either:
+   * - its owner changed their password, and we have to verify their new keys
+   * - its owner isn't a known user yet, and we have to verify them
+   * - we changed our password, and its owner has to verify our new keys and share it again
+   * - the server tampered with the grant
    */
   unreadable,
 }
@@ -74,7 +75,7 @@ const STATUS_TEXT: Record<WalletStatus, string> = {
   [WalletStatus.revoked]: 'Your access was revoked, or its owner left it',
   [WalletStatus.locked]: 'Its owner is rotating its key',
   [WalletStatus.unreadable]:
-    "Can't be read until its owner shares it with you again",
+    "Can't be read until you verify its owner's keys with a greeting link from them, or they share it with you again",
 }
 
 interface WalletItem {
@@ -333,7 +334,7 @@ async function remove(item: WalletItem) {
       <i class="material-icons mr-2">account_balance_wallet</i> Wallet
     </h1>
     <span class="mb-8 text-center">{{ $t('home.select-wallet') }}</span>
-    <ul class="flex w-full flex-col gap-2 p-4 sm:w-2/3 md:w-1/2 lg:w-1/3">
+    <ul class="flex w-full flex-col gap-2 p-4">
       <li
         v-for="item of items"
         :key="item.wallet.id"
