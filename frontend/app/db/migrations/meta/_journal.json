@@ -5,64 +5,15 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1789132710349,
-      "tag": "0000_colossal_jackal",
+      "when": 1789500605795,
+      "tag": "0000_overjoyed_ronan",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "7",
-      "when": 1789132710898,
+      "when": 1789500614796,
       "tag": "0001_triggers",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1789220236526,
-      "tag": "0002_uneven_steve_rogers",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1789220237079,
-      "tag": "0003_sync_outbox",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1789232806195,
-      "tag": "0004_cipher_suite_rename",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1789307290404,
-      "tag": "0005_wallet_access_cipher_rename",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "7",
-      "when": 1789329846693,
-      "tag": "0006_known_user_signing_key",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "7",
-      "when": 1789330023040,
-      "tag": "0007_known_user_drop_fingerprint",
-      "breakpoints": true
-    },
-    {
-      "idx": 8,
-      "version": "7",
-      "when": 1789468258213,
-      "tag": "0008_milky_bromley",
       "breakpoints": true
     }
   ]

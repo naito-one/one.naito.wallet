@@ -5,57 +5,15 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1789132700516,
-      "tag": "0000_next_korath",
+      "when": 1789500605023,
+      "tag": "0000_purple_clint_barton",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "7",
-      "when": 1789132701385,
+      "when": 1789500614058,
       "tag": "0001_triggers",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1789216177032,
-      "tag": "0002_colorful_captain_cross",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1789220239724,
-      "tag": "0003_minor_stone_men",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1789220240527,
-      "tag": "0004_synced_at",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1789232728572,
-      "tag": "0005_cipher_suite_rename",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "7",
-      "when": 1789307285519,
-      "tag": "0006_wallet_access_cipher_rename",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "7",
-      "when": 1789468121200,
-      "tag": "0007_uneven_charles_xavier",
       "breakpoints": true
     }
   ]

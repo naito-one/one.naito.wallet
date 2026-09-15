@@ -19,11 +19,21 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;--> statement-breakpoint
 
--- last-write-wins: an update older than the stored row is silently dropped
+-- stamps a stored row with the server's clock, whatever the client sent, so an incremental sync can compare it
+CREATE FUNCTION stamp_synced_at()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.synced_at := clock_timestamp();
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;--> statement-breakpoint
+
+-- last-write-wins: an update older than the stored row is silently dropped, an accepted one is stamped like an insert
 CREATE FUNCTION replace_if_newer()
 RETURNS TRIGGER AS $$
 BEGIN
     IF NEW.op_time > OLD.op_time THEN
+        NEW.synced_at := clock_timestamp();
         RETURN NEW;
     END IF;
     RETURN NULL;
@@ -56,6 +66,12 @@ BEGIN
              FOR EACH STATEMENT
              EXECUTE FUNCTION notify_table_change()',
             t, t
+        );
+        EXECUTE format(
+            'CREATE TRIGGER stamp_synced_at
+             BEFORE INSERT ON %I
+             FOR EACH ROW EXECUTE FUNCTION stamp_synced_at()',
+            t
         );
         EXECUTE format(
             'CREATE TRIGGER replace_if_newer

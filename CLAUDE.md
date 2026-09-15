@@ -61,7 +61,7 @@ Endpoints return the resource directly, never a `{ success, result }` envelope, 
 
 ### Migrations
 
-`0001_triggers.sql` and `0004_synced_at.sql` are custom and generate the sync triggers with PL/pgSQL loops over a table-name array. A new synced table needs the same loops run over its name: add it to those arrays while migrations are still being regenerated, or in a new custom migration once they are committed.
+`0001_triggers.sql` is custom and generates the sync triggers with PL/pgSQL loops over a table-name array. A new synced table needs the same loops run over its name: add it to that array while migrations are still being regenerated, or in a new custom migration once they are committed.
 
 A change to wallet data usually touches both schemas. A new value goes only in `frontend/app/db/schema.ts`, since on the server it lives inside `payload`; a new table goes in both, with a registration on each side (`backend/sync/tables/` and `frontend/app/sync/registry.ts`); a new foreign key goes only in the server's, since the client schema has no constraints beyond primary keys.
 
@@ -81,7 +81,7 @@ Run from `frontend/`.
 
 ### Local database
 
-`app/db/schema.ts` is the client's schema: every synced table, with wallet data and known users in plaintext, plus the local-only `sync_outbox` and `sync_cursor`. `app/db/migrations/0001_triggers.sql` and `0003_sync_outbox.sql` are custom and install the sync triggers on every table through a table-name array, like the backend's; a new synced table needs them too, the same way as on the backend.
+`app/db/schema.ts` is the client's schema: every synced table, with wallet data and known users in plaintext, plus the local-only `sync_outbox` and `sync_cursor`. `app/db/migrations/0001_triggers.sql` is custom and installs the sync triggers on every table through a table-name array, like the backend's; a new synced table needs them too, the same way as on the backend.
 
 The app never sets `op_time` and never talks to the sync engine directly: it writes to PGlite, and a page declares the tables it shows with `definePageMeta({ sync: [...] })`, and wallet tables follow the route's `walletId` parameter. See `docs/architecture.md`.
 

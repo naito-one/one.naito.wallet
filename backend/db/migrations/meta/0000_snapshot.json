@@ -1,5 +1,5 @@
 {
-  "id": "769c5345-4678-44d4-ad79-d9cb43b90a4d",
+  "id": "d4594a8b-7b99-45e4-9981-b1401b698132",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -27,8 +27,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "method": {
-          "name": "method",
+        "cipher_suite": {
+          "name": "cipher_suite",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -45,6 +45,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "synced_at": {
+          "name": "synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {},
@@ -98,8 +105,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "method": {
-          "name": "method",
+        "cipher_suite": {
+          "name": "cipher_suite",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -116,6 +123,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "synced_at": {
+          "name": "synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {},
@@ -163,8 +177,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "method": {
-          "name": "method",
+        "cipher_suite": {
+          "name": "cipher_suite",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -181,6 +195,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "synced_at": {
+          "name": "synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {},
@@ -228,8 +249,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "method": {
-          "name": "method",
+        "cipher_suite": {
+          "name": "cipher_suite",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -246,6 +267,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "synced_at": {
+          "name": "synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {},
@@ -293,8 +321,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "method": {
-          "name": "method",
+        "cipher_suite": {
+          "name": "cipher_suite",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -311,6 +339,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "synced_at": {
+          "name": "synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {},
@@ -364,8 +399,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "method": {
-          "name": "method",
+        "cipher_suite": {
+          "name": "cipher_suite",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -382,6 +417,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "synced_at": {
+          "name": "synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {},
@@ -442,8 +484,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "method": {
-          "name": "method",
+        "cipher_suite": {
+          "name": "cipher_suite",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -460,6 +502,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "synced_at": {
+          "name": "synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {},
@@ -519,6 +568,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "synced_at": {
+          "name": "synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {},
@@ -612,8 +668,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "method": {
-          "name": "method",
+        "cipher_suite": {
+          "name": "cipher_suite",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -630,6 +686,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "synced_at": {
+          "name": "synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {},
@@ -728,6 +791,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "synced_at": {
+          "name": "synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {},
@@ -774,6 +844,89 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.session": {
+      "name": "session",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv4()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "session_user_id_index": {
+          "name": "session_user_id_index",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "session_user_id_users_id_fk": {
+          "name": "session_user_id_users_id_fk",
+          "tableFrom": "session",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "session_token_hash_unique": {
+          "name": "session_token_hash_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token_hash"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.users": {
       "name": "users",
       "schema": "",
@@ -799,7 +952,7 @@
         },
         "auth_key_hash": {
           "name": "auth_key_hash",
-          "type": "bytea",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
@@ -821,8 +974,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "key_method": {
-          "name": "key_method",
+        "cipher_suite": {
+          "name": "cipher_suite",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -861,8 +1014,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "method": {
-          "name": "method",
+        "cipher_suite": {
+          "name": "cipher_suite",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -879,6 +1032,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "synced_at": {
+          "name": "synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {},
@@ -918,14 +1078,14 @@
           "primaryKey": false,
           "notNull": true
         },
-        "encapsulated_key": {
-          "name": "encapsulated_key",
+        "cipher": {
+          "name": "cipher",
           "type": "bytea",
           "primaryKey": false,
           "notNull": true
         },
-        "wrapped_domain_key": {
-          "name": "wrapped_domain_key",
+        "enc_domain_key": {
+          "name": "enc_domain_key",
           "type": "bytea",
           "primaryKey": false,
           "notNull": true
@@ -942,8 +1102,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "method": {
-          "name": "method",
+        "cipher_suite": {
+          "name": "cipher_suite",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -966,6 +1126,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "synced_at": {
+          "name": "synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {},
@@ -1021,6 +1188,52 @@
           ]
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.wallet_rotation": {
+      "name": "wallet_rotation",
+      "schema": "",
+      "columns": {
+        "wallet_id": {
+          "name": "wallet_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "session_id": {
+          "name": "session_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "wallet_rotation_wallet_id_wallet_id_fk": {
+          "name": "wallet_rotation_wallet_id_wallet_id_fk",
+          "tableFrom": "wallet_rotation",
+          "tableTo": "wallet",
+          "columnsFrom": [
+            "wallet_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

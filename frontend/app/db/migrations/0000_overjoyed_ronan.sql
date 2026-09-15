@@ -1,0 +1,156 @@
+CREATE TABLE "account" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"wallet_id" uuid NOT NULL,
+	"name" text NOT NULL,
+	"color" text NOT NULL,
+	"currency" text NOT NULL,
+	"created" timestamp with time zone NOT NULL,
+	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "category" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"wallet_id" uuid NOT NULL,
+	"category_id" uuid,
+	"name" text NOT NULL,
+	"color" text NOT NULL,
+	"icon" text NOT NULL,
+	"key" text,
+	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "debt" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"wallet_id" uuid NOT NULL,
+	"payee" text NOT NULL,
+	"description" text,
+	"closed" boolean DEFAULT false NOT NULL,
+	"created" timestamp with time zone NOT NULL,
+	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "key_rotation" (
+	"wallet_id" uuid PRIMARY KEY NOT NULL,
+	"domain_key" "bytea" NOT NULL,
+	"stage" text NOT NULL,
+	"started_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "known_user" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"owner_id" uuid NOT NULL,
+	"user_id" uuid NOT NULL,
+	"signing_public_key" "bytea" NOT NULL,
+	"account_suite" text NOT NULL,
+	"nickname" text NOT NULL,
+	"verified_at" timestamp with time zone NOT NULL,
+	"version" integer DEFAULT 1 NOT NULL,
+	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "label" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"wallet_id" uuid NOT NULL,
+	"name" text NOT NULL,
+	"color" text NOT NULL,
+	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "planned" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"account_id" uuid NOT NULL,
+	"category_id" uuid NOT NULL,
+	"name" text NOT NULL,
+	"value" numeric(19, 4) NOT NULL,
+	"payee" text,
+	"description" text,
+	"start_date" timestamp with time zone NOT NULL,
+	"recurrence_rule" text,
+	"created" timestamp with time zone NOT NULL,
+	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "planned_entry" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"planned_id" uuid NOT NULL,
+	"approved" boolean DEFAULT false NOT NULL,
+	"dismissed" boolean DEFAULT false NOT NULL,
+	"planned_date" timestamp with time zone NOT NULL,
+	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "planned_label" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"planned_id" uuid NOT NULL,
+	"label_id" uuid NOT NULL,
+	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "record" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"account_id" uuid NOT NULL,
+	"category_id" uuid NOT NULL,
+	"debt_id" uuid,
+	"transfer_id" uuid,
+	"planned_id" uuid,
+	"value" numeric(19, 4) NOT NULL,
+	"payee" text,
+	"description" text,
+	"datetime" timestamp with time zone NOT NULL,
+	"created" timestamp with time zone NOT NULL,
+	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "record_label" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"record_id" uuid NOT NULL,
+	"label_id" uuid NOT NULL,
+	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "sync_cursor" (
+	"stream" text PRIMARY KEY NOT NULL,
+	"synced_at" timestamp with time zone NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "sync_outbox" (
+	"table_name" text NOT NULL,
+	"row_id" uuid NOT NULL,
+	"op_time" timestamp with time zone NOT NULL,
+	CONSTRAINT "sync_outbox_table_name_row_id_pk" PRIMARY KEY("table_name","row_id")
+);
+--> statement-breakpoint
+CREATE TABLE "wallet" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"name" text NOT NULL,
+	"created" timestamp with time zone NOT NULL,
+	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "wallet_access" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"user_id" uuid NOT NULL,
+	"wallet_id" uuid NOT NULL,
+	"granted_by" uuid NOT NULL,
+	"cipher" "bytea" NOT NULL,
+	"enc_domain_key" "bytea" NOT NULL,
+	"access_level" text NOT NULL,
+	"granted_at" timestamp with time zone NOT NULL,
+	"cipher_suite" text NOT NULL,
+	"signature" "bytea" NOT NULL,
+	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX "record_account_datetime_idx" ON "record" USING btree ("account_id","datetime") WHERE NOT "record"."deleted";
