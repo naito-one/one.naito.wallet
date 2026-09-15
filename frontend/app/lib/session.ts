@@ -1,6 +1,6 @@
 import { equalBytes } from '@noble/ciphers/utils.js'
 import { computed, ref, shallowReactive, shallowRef } from 'vue'
-import type { KnownUser, WalletAccess } from '../db/schema'
+import type { KnownUser, WalletGrant } from '../db/schema'
 import { encode } from '../sync/codec'
 import { syncTables } from '../sync/registry'
 import type { sessions, users } from './client'
@@ -80,7 +80,7 @@ export class KeysChangedError extends Error {
  * Rows `changePassword` rewrote, as the server now holds them
  */
 export interface Rekeyed {
-  grants: WalletAccess[]
+  grants: WalletGrant[]
   knownUsers: KnownUser[]
 }
 
@@ -390,7 +390,7 @@ export function setRotatingKey(walletId: string, key?: Uint8Array) {
 }
 
 /**
- * The key `known_user` rows are sealed under (docs/security-whitepaper.md, Section 7.3)
+ * The key `known_users` rows are sealed under (docs/security-whitepaper.md, Section 7.3)
  */
 export function getKnownUserKey(): Uint8Array | undefined {
   return accountKeys.value?.knownUserKey
@@ -556,7 +556,7 @@ export async function acceptGreeting(
  * @param knownUsers The current user's known-users list
  */
 export async function unwrapHeldGrants(
-  grants: WalletAccess[],
+  grants: WalletGrant[],
   knownUsers: KnownUser[],
 ): Promise<void> {
   const { userId, keys } = unlocked()
@@ -592,7 +592,7 @@ export async function unwrapHeldGrants(
  * @throws If the granter isn't the current user or a known user
  */
 function signerOf(
-  grant: WalletAccess,
+  grant: WalletGrant,
   userId: string,
   keys: AccountKeys,
   peers: Map<string, KnownUser>,
@@ -618,7 +618,7 @@ function signerOf(
  * @throws KeysChangedError if the peer's keys changed since they were verified
  */
 export async function shareWallet(
-  own: WalletAccess,
+  own: WalletGrant,
   peer: KnownUser,
   accessLevel: AccessLevel,
 ): Promise<SignedGrant> {
@@ -652,7 +652,7 @@ export async function shareWallet(
 /**
  * Whether the current user issued `grant` for the signing key `peer` was verified with. One issued before the peer changed their password wraps the domain key for an encryption key the old password still derives, so sharing the wallet with them again rotates it (docs/security-whitepaper.md, Section 5.4)
  */
-export function issuedFor(grant: WalletAccess, peer: KnownUser): boolean {
+export function issuedFor(grant: WalletGrant, peer: KnownUser): boolean {
   const { keys } = unlocked()
   try {
     return keys.suite.sign.Verify(
@@ -678,16 +678,16 @@ export function issuedFor(grant: WalletAccess, peer: KnownUser): boolean {
  */
 export async function rewrapGrants(
   walletId: string,
-  grants: WalletAccess[],
+  grants: WalletGrant[],
   knownUsers: KnownUser[],
-): Promise<WalletAccess[]> {
+): Promise<WalletGrant[]> {
   const { userId, keys } = unlocked()
   const DOM_KEY_W = getDomainKey(walletId)
   if (!DOM_KEY_W) {
     throw new Error(`No key held for wallet ${walletId}`)
   }
   const peers = latestPeers(knownUsers)
-  const rewrapped: WalletAccess[] = []
+  const rewrapped: WalletGrant[] = []
   for (const grant of grants) {
     if (
       grant.walletId !== walletId ||
@@ -763,7 +763,7 @@ function after(opTime: Date): Date {
 export async function changePassword(
   password: string,
   newPassword: string,
-  grants: WalletAccess[],
+  grants: WalletGrant[],
   knownUsers: KnownUser[],
 ): Promise<Rekeyed> {
   const { userId } = unlocked()
@@ -778,7 +778,7 @@ export async function changePassword(
       )
       .map((g) => g.walletId),
   )
-  const rekeyedGrants: WalletAccess[] = []
+  const rekeyedGrants: WalletGrant[] = []
   for (const grant of grants) {
     if (
       grant.grantedBy !== userId ||
@@ -817,12 +817,12 @@ export async function changePassword(
     keys: registration(next),
     grants: await Promise.all(
       rekeyedGrants.map((grant) =>
-        encode(syncTables.wallet_access_issued, grant),
+        encode(syncTables.wallet_grants_issued, grant),
       ),
     ),
     knownUsers: await Promise.all(
       rekeyedPeers.map((peer) =>
-        encode(syncTables.known_user, peer, undefined, next.knownUserKey),
+        encode(syncTables.known_users, peer, undefined, next.knownUserKey),
       ),
     ),
   })

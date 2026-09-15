@@ -60,9 +60,9 @@ DO $$
 DECLARE
     t TEXT;
     synced_tables TEXT[] := ARRAY[
-        'known_user', 'wallet_access',
-        'wallet', 'account', 'category', 'label', 'debt',
-        'planned', 'planned_entry', 'planned_label', 'record', 'record_label'
+        'known_users', 'wallet_grants',
+        'wallets', 'accounts', 'categories', 'labels', 'debts',
+        'planned', 'planned_entries', 'planned_labels', 'records', 'record_labels'
     ];
 BEGIN
     FOREACH t IN ARRAY synced_tables LOOP

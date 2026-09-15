@@ -82,7 +82,7 @@ Run from `frontend/`.
 
 ### Local database
 
-`app/db/schema.ts` is the client's schema: every synced table, with wallet data and known users in plaintext, plus the local-only `sync_outbox` and `sync_cursor`. `app/db/migrations/0001_triggers.sql` is custom and installs the sync triggers on every table through a table-name array, like the backend's; a new synced table needs them too, the same way as on the backend.
+`app/db/schema.ts` is the client's schema: every synced table, with wallet data and known users in plaintext, plus the local-only `sync_outbox` and `sync_cursors`. `app/db/migrations/0001_triggers.sql` is custom and installs the sync triggers on every table through a table-name array, like the backend's; a new synced table needs them too, the same way as on the backend.
 
 The app never sets `op_time` and never talks to the sync engine directly: it writes to PGlite, and a page declares the tables it shows with `definePageMeta({ sync: [...] })`, and wallet tables follow the route's `walletId` parameter. See `docs/architecture.md`.
 

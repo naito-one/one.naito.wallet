@@ -67,7 +67,7 @@ export interface AccountKeys {
   crypt: { publicKey: Uint8Array; secretKey: Uint8Array }
   sign: { publicKey: Uint8Array; secretKey: Uint8Array }
   /**
-   * Seals the user's own `known_user` rows (docs/security-whitepaper.md, Section 7.3)
+   * Seals the user's own `known_users` rows (docs/security-whitepaper.md, Section 7.3)
    */
   knownUserKey: Uint8Array
 }

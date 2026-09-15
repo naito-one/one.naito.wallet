@@ -16,7 +16,7 @@ import { deleteWallet, forkWallet } from '~/lib/wallet'
 
 // issued grants too, so sharing again updates the grant the server already holds
 definePageMeta({
-  sync: ['wallet', 'wallet_access_issued', 'wallet_access_held'],
+  sync: ['wallets', 'wallet_grants_issued', 'wallet_grants_held'],
 })
 
 const localePath = useLocalePath()
@@ -79,30 +79,30 @@ const STATUS_TEXT: Record<WalletStatus, string> = {
 
 interface WalletItem {
   wallet: schema.Wallet
-  held: schema.WalletAccess
+  held: schema.WalletGrant
   owner: boolean
   /**
    * The grants we issued to others on it
    */
-  issued: schema.WalletAccess[]
+  issued: schema.WalletGrant[]
   status: WalletStatus
 }
 
 const wallets = liveIncrementalQuery(
   db
     .select()
-    .from(schema.wallet)
-    .where(not(schema.wallet.deleted))
-    .orderBy(schema.wallet.created),
-  schema.wallet.id,
+    .from(schema.wallets)
+    .where(not(schema.wallets.deleted))
+    .orderBy(schema.wallets.created),
+  schema.wallets.id,
 )
 const grants = liveIncrementalQuery(
-  db.select().from(schema.walletAccess),
-  schema.walletAccess.id,
+  db.select().from(schema.walletGrants),
+  schema.walletGrants.id,
 )
 const knownUsers = liveIncrementalQuery(
-  db.select().from(schema.knownUser),
-  schema.knownUser.id,
+  db.select().from(schema.knownUsers),
+  schema.knownUsers.id,
 )
 const peers = computed(() =>
   [...latestPeers(knownUsers.rows.value ?? []).values()].sort((a, b) =>
@@ -193,10 +193,10 @@ const showModal = computed({
 async function createWallet(name: string) {
   await db.transaction(async (tx) => {
     const [created] = await tx
-      .insert(schema.wallet)
+      .insert(schema.wallets)
       .values({ name, created: new Date() })
-      .returning({ id: schema.wallet.id })
-    await tx.insert(schema.walletAccess).values(claimWallet(created!.id))
+      .returning({ id: schema.wallets.id })
+    await tx.insert(schema.walletGrants).values(claimWallet(created!.id))
   })
 }
 
@@ -208,9 +208,9 @@ async function save() {
   try {
     if (edited.id) {
       await db
-        .update(schema.wallet)
+        .update(schema.wallets)
         .set({ name: edited.name })
-        .where(eq(schema.wallet.id, edited.id))
+        .where(eq(schema.wallets.id, edited.id))
     } else {
       await createWallet(edited.name)
     }
@@ -238,11 +238,11 @@ async function share() {
     )
     if (existing) {
       await db
-        .update(schema.walletAccess)
+        .update(schema.walletGrants)
         .set({ ...grant, deleted: false })
-        .where(eq(schema.walletAccess.id, existing.id))
+        .where(eq(schema.walletGrants.id, existing.id))
     } else {
-      await db.insert(schema.walletAccess).values(grant)
+      await db.insert(schema.walletGrants).values(grant)
     }
     sharing.value = null
     if (existing && !issuedFor(existing, peer)) {
@@ -256,7 +256,7 @@ async function share() {
 /**
  * Drop a grant and rotate the wallet's key, once the owner confirmed who keeps access (docs/security-whitepaper.md, Section 8.3)
  */
-async function revoke(item: WalletItem, grant: schema.WalletAccess) {
+async function revoke(item: WalletItem, grant: schema.WalletGrant) {
   const remaining = [
     'you',
     ...item.issued
@@ -274,9 +274,9 @@ async function revoke(item: WalletItem, grant: schema.WalletAccess) {
   }
   try {
     await db
-      .update(schema.walletAccess)
+      .update(schema.walletGrants)
       .set({ deleted: true })
-      .where(eq(schema.walletAccess.id, grant.id))
+      .where(eq(schema.walletGrants.id, grant.id))
     sharing.value = null
     await $rotation.rotate(item.wallet.id)
   } catch (e) {

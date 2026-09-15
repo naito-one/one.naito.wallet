@@ -1,4 +1,4 @@
-import { walletAccess } from '../../db/schema'
+import { walletGrants } from '../../db/schema'
 import { defineSyncTable } from '../registry'
 import { ProtectionError } from '../types'
 import { canClaimWallet, canWriteWallet, isOwnDomain } from './access'
@@ -6,17 +6,17 @@ import { canClaimWallet, canWriteWallet, isOwnDomain } from './access'
 /**
  * Grants you hold, whoever issued them: your own wallets and the ones shared with you alike. The domain is the grantee, so a change to what you can access reaches you live
  *
- * The only grant you can create here is one to yourself on a wallet nobody holds yet, which is how creating a wallet works. The only change you can make to a grant someone else issued is setting it to deleted. A grant you issued yourself is rewritten here like on `wallet_access_issued`, such as when a rotation rewraps your own domain key
+ * The only grant you can create here is one to yourself on a wallet nobody holds yet, which is how creating a wallet works. The only change you can make to a grant someone else issued is setting it to deleted. A grant you issued yourself is rewritten here like on `wallet_grants_issued`, such as when a rotation rewraps your own domain key
  */
-export const heldWalletAccessSync = defineSyncTable({
-  name: 'wallet_access_held',
-  table: walletAccess,
+export const heldWalletGrantsSync = defineSyncTable({
+  name: 'wallet_grants_held',
+  table: walletGrants,
   columns: {
-    id: walletAccess.id,
-    opTime: walletAccess.opTime,
-    deleted: walletAccess.deleted,
-    syncedAt: walletAccess.syncedAt,
-    domain: walletAccess.userId,
+    id: walletGrants.id,
+    opTime: walletGrants.opTime,
+    deleted: walletGrants.deleted,
+    syncedAt: walletGrants.syncedAt,
+    domain: walletGrants.userId,
   },
   canAccess: isOwnDomain,
   // dropping a grant is allowed whatever its access level
@@ -65,15 +65,15 @@ export const heldWalletAccessSync = defineSyncTable({
  *
  * Every write needs you to hold the wallet it names with write access, so a wallet has to be claimed before it can be shared, and a read-only holder can't hand out access of any level. Dropping a grant you issued is the exception
  */
-export const issuedWalletAccessSync = defineSyncTable({
-  name: 'wallet_access_issued',
-  table: walletAccess,
+export const issuedWalletGrantsSync = defineSyncTable({
+  name: 'wallet_grants_issued',
+  table: walletGrants,
   columns: {
-    id: walletAccess.id,
-    opTime: walletAccess.opTime,
-    deleted: walletAccess.deleted,
-    syncedAt: walletAccess.syncedAt,
-    domain: walletAccess.grantedBy,
+    id: walletGrants.id,
+    opTime: walletGrants.opTime,
+    deleted: walletGrants.deleted,
+    syncedAt: walletGrants.syncedAt,
+    domain: walletGrants.grantedBy,
   },
   canAccess: isOwnDomain,
   canWrite: isOwnDomain,

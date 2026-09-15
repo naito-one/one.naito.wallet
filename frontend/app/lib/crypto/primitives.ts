@@ -39,7 +39,7 @@ export const HKDF_SHA512: KdfSuite = {
 }
 
 /**
- * Every KDF this client can still reproduce existing key material with, by the name a `wallet_access` grant's `cipherSuite` names it with
+ * Every KDF this client can still reproduce existing key material with, by the name a `wallet_grants` grant's `cipherSuite` names it with
  */
 export const kdfSuites = registerSuites([SCRYPT, HKDF_SHA512])
 
@@ -89,7 +89,7 @@ export const XCHACHA20POLY1305 = managedAead(
 export const AES256GCMSIV = managedAead('aes256gcmsiv', gcmsiv)
 
 /**
- * Every symmetric suite this client can still open a sealed `payload` or a wrapped domain key with, by the name a sealed row's or a `wallet_access` grant's `cipherSuite` names it with. Deleting an entry here is what actually retires a suite — anything still tagged with a removed name can no longer be opened
+ * Every symmetric suite this client can still open a sealed `payload` or a wrapped domain key with, by the name a sealed row's or a `wallet_grants` grant's `cipherSuite` names it with. Deleting an entry here is what actually retires a suite — anything still tagged with a removed name can no longer be opened
  */
 export const aeadSuites = registerSuites([XCHACHA20POLY1305, AES256GCMSIV])
 

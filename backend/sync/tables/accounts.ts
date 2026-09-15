@@ -1,16 +1,16 @@
-import { debt } from '../../db/schema'
+import { accounts } from '../../db/schema'
 import { defineSyncTable } from '../registry'
 import { canAccessWallet, canWriteWallet } from './access'
 
-export const debtSync = defineSyncTable({
-  name: 'debt',
-  table: debt,
+export const accountsSync = defineSyncTable({
+  name: 'accounts',
+  table: accounts,
   columns: {
-    id: debt.id,
-    opTime: debt.opTime,
-    deleted: debt.deleted,
-    syncedAt: debt.syncedAt,
-    domain: debt.walletId,
+    id: accounts.id,
+    opTime: accounts.opTime,
+    deleted: accounts.deleted,
+    syncedAt: accounts.syncedAt,
+    domain: accounts.walletId,
   },
   canAccess: canAccessWallet,
   canWrite: canWriteWallet,

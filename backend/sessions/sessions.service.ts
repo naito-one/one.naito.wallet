@@ -1,6 +1,6 @@
 import { and, eq, gt, lt, ne } from 'drizzle-orm'
 import { db } from '../db/database'
-import { session } from '../db/schema'
+import { sessions } from '../db/schema'
 import { HASH, PRG } from '../lib/crypto'
 
 /**
@@ -24,10 +24,10 @@ export async function createSession(userId: string): Promise<IssuedSession> {
 
   // expired sessions are only ever cleared here
   await db
-    .delete(session)
-    .where(and(eq(session.userId, userId), lt(session.expiresAt, new Date())))
+    .delete(sessions)
+    .where(and(eq(sessions.userId, userId), lt(sessions.expiresAt, new Date())))
 
-  await db.insert(session).values({
+  await db.insert(sessions).values({
     userId,
     tokenHash: HASH(token),
     expiresAt: new Date(Date.now() + SESSION_TTL),
@@ -42,15 +42,15 @@ export async function createSession(userId: string): Promise<IssuedSession> {
 export async function findSession(token: string) {
   const [found] = await db
     .select({
-      id: session.id,
-      userId: session.userId,
-      expiresAt: session.expiresAt,
+      id: sessions.id,
+      userId: sessions.userId,
+      expiresAt: sessions.expiresAt,
     })
-    .from(session)
+    .from(sessions)
     .where(
       and(
-        eq(session.tokenHash, HASH(token)),
-        gt(session.expiresAt, new Date()),
+        eq(sessions.tokenHash, HASH(token)),
+        gt(sessions.expiresAt, new Date()),
       ),
     )
 
@@ -61,16 +61,16 @@ export async function findSession(token: string) {
   const now = Date.now()
   if (found.expiresAt.getTime() < now + SESSION_TTL - RENEWAL_INTERVAL) {
     await db
-      .update(session)
+      .update(sessions)
       .set({ expiresAt: new Date(now + SESSION_TTL) })
-      .where(eq(session.id, found.id))
+      .where(eq(sessions.id, found.id))
   }
 
   return { id: found.id, userId: found.userId }
 }
 
 export async function deleteSession(id: string) {
-  await db.delete(session).where(eq(session.id, id))
+  await db.delete(sessions).where(eq(sessions.id, id))
 }
 
 /**
@@ -78,6 +78,6 @@ export async function deleteSession(id: string) {
  */
 export async function deleteOtherSessions(userId: string, keepId: string) {
   await db
-    .delete(session)
-    .where(and(eq(session.userId, userId), ne(session.id, keepId)))
+    .delete(sessions)
+    .where(and(eq(sessions.userId, userId), ne(sessions.id, keepId)))
 }

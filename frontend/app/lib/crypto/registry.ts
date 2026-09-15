@@ -1,5 +1,5 @@
 /**
- * Joins the components of a composite `cipherSuite`, such as a `users` account's or a `wallet_access` grant's (docs/security-whitepaper.md, Section 4). No registered suite name may contain it
+ * Joins the components of a composite `cipherSuite`, such as a `users` account's or a `wallet_grants` grant's (docs/security-whitepaper.md, Section 4). No registered suite name may contain it
  */
 export const SUITE_SEPARATOR = '_'
 

@@ -7,7 +7,7 @@ import {
   vi,
   type Mock,
 } from 'vitest'
-import type { KnownUser, WalletAccess } from '../db/schema'
+import type { KnownUser, WalletGrant } from '../db/schema'
 import { decode } from '../sync/codec'
 import { syncTables } from '../sync/registry'
 import { fromBase64 } from '../utils'
@@ -173,8 +173,8 @@ const WALLET = '22222222-2222-4222-8222-222222222222'
 // a grant as the local database holds it once synced
 function held(
   grant: SignedGrant,
-  overrides: Partial<WalletAccess> = {},
-): WalletAccess {
+  overrides: Partial<WalletGrant> = {},
+): WalletGrant {
   return {
     id: crypto.randomUUID(),
     ...grant,
@@ -655,7 +655,7 @@ describe('changePassword', () => {
     const [sent] = server.replaced
     expect(sent!.grants).toHaveLength(1)
     expect(
-      await decode(syncTables.known_user, sent!.knownUsers[0]!),
+      await decode(syncTables.known_users, sent!.knownUsers[0]!),
     ).toMatchObject({ id: entry.id, nickname: 'Heron' })
     expect(rekeyed.knownUsers[0]!.opTime > entry.opTime).toBe(true)
 

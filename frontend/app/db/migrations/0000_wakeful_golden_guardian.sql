@@ -1,4 +1,4 @@
-CREATE TABLE "account" (
+CREATE TABLE "accounts" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"wallet_id" uuid NOT NULL,
 	"name" text NOT NULL,
@@ -9,7 +9,7 @@ CREATE TABLE "account" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "category" (
+CREATE TABLE "categories" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"wallet_id" uuid NOT NULL,
 	"category_id" uuid,
@@ -21,7 +21,7 @@ CREATE TABLE "category" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "debt" (
+CREATE TABLE "debts" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"wallet_id" uuid NOT NULL,
 	"payee" text NOT NULL,
@@ -32,14 +32,14 @@ CREATE TABLE "debt" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "key_rotation" (
+CREATE TABLE "key_rotations" (
 	"wallet_id" uuid PRIMARY KEY NOT NULL,
 	"domain_key" "bytea" NOT NULL,
 	"stage" text NOT NULL,
 	"started_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "known_user" (
+CREATE TABLE "known_users" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"owner_id" uuid NOT NULL,
 	"user_id" uuid NOT NULL,
@@ -52,7 +52,7 @@ CREATE TABLE "known_user" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "label" (
+CREATE TABLE "labels" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"wallet_id" uuid NOT NULL,
 	"name" text NOT NULL,
@@ -76,7 +76,7 @@ CREATE TABLE "planned" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "planned_entry" (
+CREATE TABLE "planned_entries" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"planned_id" uuid NOT NULL,
 	"approved" boolean DEFAULT false NOT NULL,
@@ -86,7 +86,7 @@ CREATE TABLE "planned_entry" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "planned_label" (
+CREATE TABLE "planned_labels" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"planned_id" uuid NOT NULL,
 	"label_id" uuid NOT NULL,
@@ -94,7 +94,15 @@ CREATE TABLE "planned_label" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "record" (
+CREATE TABLE "record_labels" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"record_id" uuid NOT NULL,
+	"label_id" uuid NOT NULL,
+	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "records" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"account_id" uuid NOT NULL,
 	"category_id" uuid NOT NULL,
@@ -110,15 +118,7 @@ CREATE TABLE "record" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "record_label" (
-	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
-	"record_id" uuid NOT NULL,
-	"label_id" uuid NOT NULL,
-	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
-	"deleted" boolean DEFAULT false NOT NULL
-);
---> statement-breakpoint
-CREATE TABLE "sync_cursor" (
+CREATE TABLE "sync_cursors" (
 	"stream" text PRIMARY KEY NOT NULL,
 	"synced_at" timestamp with time zone NOT NULL
 );
@@ -130,15 +130,7 @@ CREATE TABLE "sync_outbox" (
 	CONSTRAINT "sync_outbox_table_name_row_id_pk" PRIMARY KEY("table_name","row_id")
 );
 --> statement-breakpoint
-CREATE TABLE "wallet" (
-	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
-	"name" text NOT NULL,
-	"created" timestamp with time zone NOT NULL,
-	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
-	"deleted" boolean DEFAULT false NOT NULL
-);
---> statement-breakpoint
-CREATE TABLE "wallet_access" (
+CREATE TABLE "wallet_grants" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"wallet_id" uuid NOT NULL,
@@ -153,4 +145,12 @@ CREATE TABLE "wallet_access" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE INDEX "record_account_datetime_idx" ON "record" USING btree ("account_id","datetime") WHERE NOT "record"."deleted";
+CREATE TABLE "wallets" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"name" text NOT NULL,
+	"created" timestamp with time zone NOT NULL,
+	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX "records_account_datetime_idx" ON "records" USING btree ("account_id","datetime") WHERE NOT "records"."deleted";

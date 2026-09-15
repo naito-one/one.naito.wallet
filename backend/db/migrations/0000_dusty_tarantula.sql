@@ -1,0 +1,181 @@
+CREATE TABLE "accounts" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"wallet_id" uuid NOT NULL,
+	"payload" "bytea" NOT NULL,
+	"cipher_suite" text NOT NULL,
+	"op_time" timestamp with time zone NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL,
+	"synced_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "categories" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"wallet_id" uuid NOT NULL,
+	"category_id" uuid,
+	"payload" "bytea" NOT NULL,
+	"cipher_suite" text NOT NULL,
+	"op_time" timestamp with time zone NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL,
+	"synced_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "debts" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"wallet_id" uuid NOT NULL,
+	"payload" "bytea" NOT NULL,
+	"cipher_suite" text NOT NULL,
+	"op_time" timestamp with time zone NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL,
+	"synced_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "known_users" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"owner_id" uuid NOT NULL,
+	"payload" "bytea" NOT NULL,
+	"cipher_suite" text NOT NULL,
+	"op_time" timestamp with time zone NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL,
+	"synced_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "labels" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"wallet_id" uuid NOT NULL,
+	"payload" "bytea" NOT NULL,
+	"cipher_suite" text NOT NULL,
+	"op_time" timestamp with time zone NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL,
+	"synced_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "planned" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"account_id" uuid NOT NULL,
+	"category_id" uuid NOT NULL,
+	"payload" "bytea" NOT NULL,
+	"cipher_suite" text NOT NULL,
+	"op_time" timestamp with time zone NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL,
+	"synced_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "planned_entries" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"planned_id" uuid NOT NULL,
+	"payload" "bytea" NOT NULL,
+	"cipher_suite" text NOT NULL,
+	"op_time" timestamp with time zone NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL,
+	"synced_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "planned_labels" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"planned_id" uuid NOT NULL,
+	"label_id" uuid NOT NULL,
+	"op_time" timestamp with time zone NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL,
+	"synced_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "planned_labels_planned_id_label_id_unique" UNIQUE("planned_id","label_id")
+);
+--> statement-breakpoint
+CREATE TABLE "record_labels" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"record_id" uuid NOT NULL,
+	"label_id" uuid NOT NULL,
+	"op_time" timestamp with time zone NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL,
+	"synced_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "record_labels_record_id_label_id_unique" UNIQUE("record_id","label_id")
+);
+--> statement-breakpoint
+CREATE TABLE "records" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"account_id" uuid NOT NULL,
+	"category_id" uuid NOT NULL,
+	"debt_id" uuid,
+	"transfer_id" uuid,
+	"planned_id" uuid,
+	"payload" "bytea" NOT NULL,
+	"cipher_suite" text NOT NULL,
+	"op_time" timestamp with time zone NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL,
+	"synced_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "sessions" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"user_id" uuid NOT NULL,
+	"token_hash" "bytea" NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"expires_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "sessions_token_hash_unique" UNIQUE("token_hash")
+);
+--> statement-breakpoint
+CREATE TABLE "users" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"username" text NOT NULL,
+	"salt" "bytea" NOT NULL,
+	"auth_key_hash" text NOT NULL,
+	"encryption_public_key" "bytea" NOT NULL,
+	"signing_public_key" "bytea" NOT NULL,
+	"encryption_public_key_signature" "bytea" NOT NULL,
+	"cipher_suite" text NOT NULL,
+	CONSTRAINT "users_username_unique" UNIQUE("username")
+);
+--> statement-breakpoint
+CREATE TABLE "wallet_grants" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"user_id" uuid NOT NULL,
+	"wallet_id" uuid NOT NULL,
+	"granted_by" uuid NOT NULL,
+	"cipher" "bytea" NOT NULL,
+	"enc_domain_key" "bytea" NOT NULL,
+	"access_level" text NOT NULL,
+	"granted_at" timestamp with time zone NOT NULL,
+	"cipher_suite" text NOT NULL,
+	"signature" "bytea" NOT NULL,
+	"op_time" timestamp with time zone NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL,
+	"synced_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "wallet_grants_user_id_wallet_id_unique" UNIQUE("user_id","wallet_id")
+);
+--> statement-breakpoint
+CREATE TABLE "wallet_rotations" (
+	"wallet_id" uuid PRIMARY KEY NOT NULL,
+	"session_id" uuid NOT NULL,
+	"started_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "wallets" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"payload" "bytea" NOT NULL,
+	"cipher_suite" text NOT NULL,
+	"op_time" timestamp with time zone NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL,
+	"synced_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+ALTER TABLE "accounts" ADD CONSTRAINT "accounts_wallet_id_wallets_id_fk" FOREIGN KEY ("wallet_id") REFERENCES "public"."wallets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "categories" ADD CONSTRAINT "categories_wallet_id_wallets_id_fk" FOREIGN KEY ("wallet_id") REFERENCES "public"."wallets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "debts" ADD CONSTRAINT "debts_wallet_id_wallets_id_fk" FOREIGN KEY ("wallet_id") REFERENCES "public"."wallets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "known_users" ADD CONSTRAINT "known_users_owner_id_users_id_fk" FOREIGN KEY ("owner_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "labels" ADD CONSTRAINT "labels_wallet_id_wallets_id_fk" FOREIGN KEY ("wallet_id") REFERENCES "public"."wallets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "planned" ADD CONSTRAINT "planned_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "planned" ADD CONSTRAINT "planned_category_id_categories_id_fk" FOREIGN KEY ("category_id") REFERENCES "public"."categories"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "planned_entries" ADD CONSTRAINT "planned_entries_planned_id_planned_id_fk" FOREIGN KEY ("planned_id") REFERENCES "public"."planned"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "planned_labels" ADD CONSTRAINT "planned_labels_planned_id_planned_id_fk" FOREIGN KEY ("planned_id") REFERENCES "public"."planned"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "planned_labels" ADD CONSTRAINT "planned_labels_label_id_labels_id_fk" FOREIGN KEY ("label_id") REFERENCES "public"."labels"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "record_labels" ADD CONSTRAINT "record_labels_record_id_records_id_fk" FOREIGN KEY ("record_id") REFERENCES "public"."records"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "record_labels" ADD CONSTRAINT "record_labels_label_id_labels_id_fk" FOREIGN KEY ("label_id") REFERENCES "public"."labels"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "records" ADD CONSTRAINT "records_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "records" ADD CONSTRAINT "records_category_id_categories_id_fk" FOREIGN KEY ("category_id") REFERENCES "public"."categories"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "records" ADD CONSTRAINT "records_debt_id_debts_id_fk" FOREIGN KEY ("debt_id") REFERENCES "public"."debts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "records" ADD CONSTRAINT "records_planned_id_planned_id_fk" FOREIGN KEY ("planned_id") REFERENCES "public"."planned"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "sessions" ADD CONSTRAINT "sessions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "wallet_grants" ADD CONSTRAINT "wallet_grants_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "wallet_grants" ADD CONSTRAINT "wallet_grants_wallet_id_wallets_id_fk" FOREIGN KEY ("wallet_id") REFERENCES "public"."wallets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "wallet_grants" ADD CONSTRAINT "wallet_grants_granted_by_users_id_fk" FOREIGN KEY ("granted_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "wallet_rotations" ADD CONSTRAINT "wallet_rotations_wallet_id_wallets_id_fk" FOREIGN KEY ("wallet_id") REFERENCES "public"."wallets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "sessions_user_id_index" ON "sessions" USING btree ("user_id");

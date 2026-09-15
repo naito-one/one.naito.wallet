@@ -1,18 +1,18 @@
 import { eq, getTableColumns, getTableName } from 'drizzle-orm'
 import type { PgColumn, PgSelect, PgTable } from 'drizzle-orm/pg-core'
 import {
-  account,
-  category,
-  debt,
-  knownUser,
-  label,
+  accounts,
+  categories,
+  debts,
+  knownUsers,
+  labels,
   planned,
-  plannedEntry,
-  plannedLabel,
-  record,
-  recordLabel,
-  wallet,
-  walletAccess,
+  plannedEntries,
+  plannedLabels,
+  records,
+  recordLabels,
+  wallets,
+  walletGrants,
 } from '../db/schema'
 
 // untyped because it is shared across tables of different shapes, real typing lives in app/db/schema.ts
@@ -24,11 +24,11 @@ export enum SyncLevel {
    */
   FIRST,
   /**
-   * Wallet access held
+   * Wallet grants held
    */
   SECOND,
   /**
-   * Wallet access issued, accounts, categories, labels
+   * Wallet grants issued, accounts, categories, labels
    */
   THIRD,
   /**
@@ -130,7 +130,7 @@ function define(input: ClientSyncTableInput): ClientSyncTable {
 }
 
 const throughAccount = (accountId: PgColumn) => (query: PgSelect) =>
-  query.innerJoin(account, eq(account.id, accountId))
+  query.innerJoin(accounts, eq(accounts.id, accountId))
 
 /**
  * One entry per server registration in backend/sync/tables/, with the same domain and joins, so a local row is uploaded on exactly the stream the server would deliver it on
@@ -138,78 +138,78 @@ const throughAccount = (accountId: PgColumn) => (query: PgSelect) =>
  * Levels are the dependency order of docs/architecture.md
  */
 export const syncTables = {
-  known_user: define({
-    name: 'known_user',
-    table: knownUser,
+  known_users: define({
+    name: 'known_users',
+    table: knownUsers,
     level: SyncLevel.FIRST,
     scope: 'user',
-    domain: knownUser.ownerId,
+    domain: knownUsers.ownerId,
     wallet: null,
     plaintext: ['ownerId'],
   }),
-  wallet: define({
-    name: 'wallet',
-    table: wallet,
+  wallets: define({
+    name: 'wallets',
+    table: wallets,
     level: SyncLevel.FIRST,
     scope: 'user',
-    domain: walletAccess.userId,
-    wallet: wallet.id,
+    domain: walletGrants.userId,
+    wallet: wallets.id,
     joinDomain: (query) =>
-      query.innerJoin(walletAccess, eq(walletAccess.walletId, wallet.id)),
+      query.innerJoin(walletGrants, eq(walletGrants.walletId, wallets.id)),
     plaintext: [],
   }),
-  wallet_access_held: define({
-    name: 'wallet_access_held',
-    table: walletAccess,
+  wallet_grants_held: define({
+    name: 'wallet_grants_held',
+    table: walletGrants,
     level: SyncLevel.SECOND,
     scope: 'user',
-    domain: walletAccess.userId,
-    wallet: walletAccess.walletId,
+    domain: walletGrants.userId,
+    wallet: walletGrants.walletId,
     plaintext: null,
   }),
-  wallet_access_issued: define({
-    name: 'wallet_access_issued',
-    table: walletAccess,
+  wallet_grants_issued: define({
+    name: 'wallet_grants_issued',
+    table: walletGrants,
     level: SyncLevel.THIRD,
     scope: 'user',
-    domain: walletAccess.grantedBy,
-    wallet: walletAccess.walletId,
+    domain: walletGrants.grantedBy,
+    wallet: walletGrants.walletId,
     plaintext: null,
   }),
-  account: define({
-    name: 'account',
-    table: account,
+  accounts: define({
+    name: 'accounts',
+    table: accounts,
     level: SyncLevel.THIRD,
     scope: 'wallet',
-    domain: account.walletId,
-    wallet: account.walletId,
+    domain: accounts.walletId,
+    wallet: accounts.walletId,
     plaintext: ['walletId'],
   }),
-  category: define({
-    name: 'category',
-    table: category,
+  categories: define({
+    name: 'categories',
+    table: categories,
     level: SyncLevel.THIRD,
     scope: 'wallet',
-    domain: category.walletId,
-    wallet: category.walletId,
+    domain: categories.walletId,
+    wallet: categories.walletId,
     plaintext: ['walletId', 'categoryId'],
   }),
-  label: define({
-    name: 'label',
-    table: label,
+  labels: define({
+    name: 'labels',
+    table: labels,
     level: SyncLevel.THIRD,
     scope: 'wallet',
-    domain: label.walletId,
-    wallet: label.walletId,
+    domain: labels.walletId,
+    wallet: labels.walletId,
     plaintext: ['walletId'],
   }),
-  debt: define({
-    name: 'debt',
-    table: debt,
+  debts: define({
+    name: 'debts',
+    table: debts,
     level: SyncLevel.FOURTH,
     scope: 'wallet',
-    domain: debt.walletId,
-    wallet: debt.walletId,
+    domain: debts.walletId,
+    wallet: debts.walletId,
     plaintext: ['walletId'],
   }),
   planned: define({
@@ -217,57 +217,57 @@ export const syncTables = {
     table: planned,
     level: SyncLevel.FOURTH,
     scope: 'wallet',
-    domain: account.walletId,
-    wallet: account.walletId,
+    domain: accounts.walletId,
+    wallet: accounts.walletId,
     joinDomain: throughAccount(planned.accountId),
     plaintext: ['accountId', 'categoryId'],
   }),
-  planned_entry: define({
-    name: 'planned_entry',
-    table: plannedEntry,
+  planned_entries: define({
+    name: 'planned_entries',
+    table: plannedEntries,
     level: SyncLevel.FITH,
     scope: 'wallet',
-    domain: account.walletId,
-    wallet: account.walletId,
+    domain: accounts.walletId,
+    wallet: accounts.walletId,
     joinDomain: (query) =>
       throughAccount(planned.accountId)(
-        query.innerJoin(planned, eq(planned.id, plannedEntry.plannedId)),
+        query.innerJoin(planned, eq(planned.id, plannedEntries.plannedId)),
       ),
     plaintext: ['plannedId'],
   }),
-  planned_label: define({
-    name: 'planned_label',
-    table: plannedLabel,
+  planned_labels: define({
+    name: 'planned_labels',
+    table: plannedLabels,
     level: SyncLevel.FITH,
     scope: 'wallet',
-    domain: account.walletId,
-    wallet: account.walletId,
+    domain: accounts.walletId,
+    wallet: accounts.walletId,
     joinDomain: (query) =>
       throughAccount(planned.accountId)(
-        query.innerJoin(planned, eq(planned.id, plannedLabel.plannedId)),
+        query.innerJoin(planned, eq(planned.id, plannedLabels.plannedId)),
       ),
     plaintext: null,
   }),
-  record: define({
-    name: 'record',
-    table: record,
+  records: define({
+    name: 'records',
+    table: records,
     level: SyncLevel.SIXTH,
     scope: 'wallet',
-    domain: account.walletId,
-    wallet: account.walletId,
-    joinDomain: throughAccount(record.accountId),
+    domain: accounts.walletId,
+    wallet: accounts.walletId,
+    joinDomain: throughAccount(records.accountId),
     plaintext: ['accountId', 'categoryId', 'debtId', 'transferId', 'plannedId'],
   }),
-  record_label: define({
-    name: 'record_label',
-    table: recordLabel,
+  record_labels: define({
+    name: 'record_labels',
+    table: recordLabels,
     level: SyncLevel.SEVENTH,
     scope: 'wallet',
-    domain: account.walletId,
-    wallet: account.walletId,
+    domain: accounts.walletId,
+    wallet: accounts.walletId,
     joinDomain: (query) =>
-      throughAccount(record.accountId)(
-        query.innerJoin(record, eq(record.id, recordLabel.recordId)),
+      throughAccount(records.accountId)(
+        query.innerJoin(records, eq(records.id, recordLabels.recordId)),
       ),
     plaintext: null,
   }),
@@ -280,12 +280,12 @@ export const syncTableList: ClientSyncTable[] = Object.values(syncTables)
 /**
  * Always open while a user is logged in, since together they decide which domain keys are held: the grants, and the known users vouching for whoever issued them
  */
-export const KEY_TABLES: SyncTableName[] = ['wallet_access_held', 'known_user']
+export const KEY_TABLES: SyncTableName[] = ['wallet_grants_held', 'known_users']
 
 /**
  * What rotating a wallet or changing the password rewrites: every grant and known-users entry
  */
 export const REKEYED_TABLES: SyncTableName[] = [
   ...KEY_TABLES,
-  'wallet_access_issued',
+  'wallet_grants_issued',
 ]

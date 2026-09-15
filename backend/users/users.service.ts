@@ -5,8 +5,8 @@ import { sHASH, verifySHASH } from '../lib/crypto'
 import { prepareWrites } from '../sync/engine'
 import { getSyncTable } from '../sync/registry'
 import { createDrizzleSyncStore } from '../sync/store'
-import { knownUserSync } from '../sync/tables/knownUser'
-import { issuedWalletAccessSync } from '../sync/tables/walletAccess'
+import { knownUsersSync } from '../sync/tables/knownUsers'
+import { issuedWalletGrantsSync } from '../sync/tables/walletGrants'
 import { Caller, Row, SyncTableConfig } from '../sync/types'
 
 /**
@@ -107,8 +107,8 @@ export async function findPublishedKeys(
  * The rows go through the registrations of the streams that would otherwise carry them, so they are checked exactly as those would check them
  *
  * @param authKey The account's current `AK`
- * @param grants As `wallet_access_issued` accepts them
- * @param knownUsers As `known_user` accepts them
+ * @param grants As `wallet_grants_issued` accepts them
+ * @param knownUsers As `known_users` accepts them
  * @returns False if `authKey` isn't the account's
  * @throws StaleRowError if a row wasn't newer than the stored version
  * @throws ProtectionError, SyncPermissionError or InvalidRowError as a stream would
@@ -145,8 +145,8 @@ export async function replaceKeys(
       .where(eq(users.id, userId))
 
     const writes: [SyncTableConfig, Row[]][] = [
-      [getSyncTable(issuedWalletAccessSync.name), grants],
-      [getSyncTable(knownUserSync.name), knownUsers],
+      [getSyncTable(issuedWalletGrantsSync.name), grants],
+      [getSyncTable(knownUsersSync.name), knownUsers],
     ]
     for (const [config, rows] of writes) {
       const store = createDrizzleSyncStore(config, tx)

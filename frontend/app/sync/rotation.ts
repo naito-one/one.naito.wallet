@@ -14,7 +14,7 @@ import { REKEYED_TABLES, syncTableList, type SyncTableName } from './registry'
 import { createLocalStore, type LocalDb, type LocalStore } from './store'
 
 /**
- * How far a rotation got, stored in `key_rotation` so it resumes from there after a restart
+ * How far a rotation got, stored in `key_rotations` so it resumes from there after a restart
  *
  * - `locking`: the rows are still sealed under the old key
  * - `reencrypting`: every row is queued for upload under the new key
@@ -57,10 +57,10 @@ const SETTLE_TIMEOUT = 10 * 60 * 1000
 const DEFAULT_RETRY_DELAY = 30 * 1000
 
 /**
- * `wallet` itself, and every table in a wallet
+ * `wallets` itself, and every table in a wallet
  */
 const WALLET_TABLES = [
-  'wallet',
+  'wallets',
   ...syncTableList
     .filter((t) => t.scope === 'wallet')
     .map((t) => t.name as SyncTableName),
@@ -98,10 +98,10 @@ export class KeyRotation {
       throw new Error('Rotating a wallet needs a session on a trusted device')
     }
     const [started] = await this.deps.db
-      .insert(schema.keyRotation)
+      .insert(schema.keyRotations)
       .values({ walletId, domainKey: PRG(32), stage: 'locking' })
       .onConflictDoNothing()
-      .returning({ walletId: schema.keyRotation.walletId })
+      .returning({ walletId: schema.keyRotations.walletId })
     this.track(walletId, 'rotating', true)
     try {
       await this.run(walletId)
@@ -179,8 +179,8 @@ export class KeyRotation {
     const { db, engine } = this.deps
     const [rotation] = await db
       .select()
-      .from(schema.keyRotation)
-      .where(eq(schema.keyRotation.walletId, walletId))
+      .from(schema.keyRotations)
+      .where(eq(schema.keyRotations.walletId, walletId))
     if (!rotation) {
       this.track(walletId, 'rotating', false)
       return
@@ -208,9 +208,9 @@ export class KeyRotation {
       try {
         await this.store.requeueWallet(walletId, (tx) =>
           tx
-            .update(schema.keyRotation)
+            .update(schema.keyRotations)
             .set({ stage: 'reencrypting' })
-            .where(eq(schema.keyRotation.walletId, walletId)),
+            .where(eq(schema.keyRotations.walletId, walletId)),
         )
       } catch (err) {
         setRotatingKey(walletId)
@@ -234,14 +234,14 @@ export class KeyRotation {
       await db.transaction(async (tx) => {
         for (const grant of rewrapped) {
           await tx
-            .update(schema.walletAccess)
+            .update(schema.walletGrants)
             .set(grant)
-            .where(eq(schema.walletAccess.id, grant.id))
+            .where(eq(schema.walletGrants.id, grant.id))
         }
         await tx
-          .update(schema.keyRotation)
+          .update(schema.keyRotations)
           .set({ stage: 'rewrapping' })
-          .where(eq(schema.keyRotation.walletId, walletId))
+          .where(eq(schema.keyRotations.walletId, walletId))
       })
       stage = 'rewrapping'
     }
@@ -249,8 +249,8 @@ export class KeyRotation {
     await engine.settle(REKEYED_TABLES, [], SETTLE_TIMEOUT)
     await this.deps.unlock(walletId)
     await db
-      .delete(schema.keyRotation)
-      .where(eq(schema.keyRotation.walletId, walletId))
+      .delete(schema.keyRotations)
+      .where(eq(schema.keyRotations.walletId, walletId))
     setDomainKey(walletId, rotation.domainKey)
     setRotatingKey(walletId)
     this.track(walletId, 'rotating', false)
@@ -265,13 +265,13 @@ export class KeyRotation {
       throw new Error('Not logged in')
     }
     const [own] = await this.deps.db
-      .select({ grantedBy: schema.walletAccess.grantedBy })
-      .from(schema.walletAccess)
+      .select({ grantedBy: schema.walletGrants.grantedBy })
+      .from(schema.walletGrants)
       .where(
         and(
-          eq(schema.walletAccess.userId, userId),
-          eq(schema.walletAccess.walletId, walletId),
-          not(schema.walletAccess.deleted),
+          eq(schema.walletGrants.userId, userId),
+          eq(schema.walletGrants.walletId, walletId),
+          not(schema.walletGrants.deleted),
         ),
       )
     return own?.grantedBy === userId
@@ -282,8 +282,8 @@ export class KeyRotation {
    */
   private async abandon(walletId: string) {
     await this.deps.db
-      .delete(schema.keyRotation)
-      .where(eq(schema.keyRotation.walletId, walletId))
+      .delete(schema.keyRotations)
+      .where(eq(schema.keyRotations.walletId, walletId))
     setRotatingKey(walletId)
     this.track(walletId, 'rotating', false)
     // the flag may be ours even though the wallet isn't any more

@@ -2,15 +2,15 @@ import { and, eq, not } from 'drizzle-orm'
 import { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { db } from '../../db/database'
 import {
-  account,
-  category,
-  debt,
-  label,
+  accounts,
+  categories,
+  debts,
+  labels,
   planned,
-  record,
-  wallet,
-  walletAccess,
-  walletRotation,
+  records,
+  wallets,
+  walletGrants,
+  walletRotations,
 } from '../../db/schema'
 import {
   Caller,
@@ -51,9 +51,9 @@ async function inWalletThroughAccount(
   id: string,
 ): Promise<boolean> {
   const rows = await db
-    .select({ walletId: account.walletId })
+    .select({ walletId: accounts.walletId })
     .from(table)
-    .innerJoin(account, eq(account.id, accountIdColumn))
+    .innerJoin(accounts, eq(accounts.id, accountIdColumn))
     .where(eq(idColumn, id))
     .limit(1)
   return rows[0]?.walletId === walletId
@@ -71,20 +71,20 @@ async function heldGrant(
 > {
   const [grant] = await db
     .select({
-      accessLevel: walletAccess.accessLevel,
-      grantedBy: walletAccess.grantedBy,
-      lockedBy: walletRotation.sessionId,
+      accessLevel: walletGrants.accessLevel,
+      grantedBy: walletGrants.grantedBy,
+      lockedBy: walletRotations.sessionId,
     })
-    .from(walletAccess)
+    .from(walletGrants)
     .leftJoin(
-      walletRotation,
-      eq(walletRotation.walletId, walletAccess.walletId),
+      walletRotations,
+      eq(walletRotations.walletId, walletGrants.walletId),
     )
     .where(
       and(
-        eq(walletAccess.userId, userId),
-        eq(walletAccess.walletId, walletId),
-        not(walletAccess.deleted),
+        eq(walletGrants.userId, userId),
+        eq(walletGrants.walletId, walletId),
+        not(walletGrants.deleted),
       ),
     )
     .limit(1)
@@ -115,9 +115,9 @@ export async function canAccessWallet(
   const grant = await heldGrant(caller.userId, walletId)
   if (!grant) {
     const [exists] = await db
-      .select({ id: wallet.id })
-      .from(wallet)
-      .where(eq(wallet.id, walletId))
+      .select({ id: wallets.id })
+      .from(wallets)
+      .where(eq(wallets.id, walletId))
       .limit(1)
     if (!exists) {
       throw new WalletNotFoundError('This wallet no longer exists')
@@ -177,9 +177,9 @@ export async function canClaimWallet(walletId: string): Promise<boolean> {
   return (
     (
       await db
-        .select({ walletId: walletAccess.walletId })
-        .from(walletAccess)
-        .where(eq(walletAccess.walletId, walletId))
+        .select({ walletId: walletGrants.walletId })
+        .from(walletGrants)
+        .where(eq(walletGrants.walletId, walletId))
         .limit(1)
     ).length === 0
   )
@@ -192,7 +192,7 @@ export function canAccessAccount(
   walletId: string,
   accountId: string,
 ): Promise<boolean> {
-  return inWallet(walletId, account, account.id, account.walletId, accountId)
+  return inWallet(walletId, accounts, accounts.id, accounts.walletId, accountId)
 }
 
 /**
@@ -204,9 +204,9 @@ export function canAccessCategory(
 ): Promise<boolean> {
   return inWallet(
     walletId,
-    category,
-    category.id,
-    category.walletId,
+    categories,
+    categories.id,
+    categories.walletId,
     categoryId,
   )
 }
@@ -218,7 +218,7 @@ export function canAccessLabel(
   walletId: string,
   labelId: string,
 ): Promise<boolean> {
-  return inWallet(walletId, label, label.id, label.walletId, labelId)
+  return inWallet(walletId, labels, labels.id, labels.walletId, labelId)
 }
 
 /**
@@ -228,7 +228,7 @@ export function canAccessDebt(
   walletId: string,
   debtId: string,
 ): Promise<boolean> {
-  return inWallet(walletId, debt, debt.id, debt.walletId, debtId)
+  return inWallet(walletId, debts, debts.id, debts.walletId, debtId)
 }
 
 /**
@@ -256,9 +256,9 @@ export function canAccessRecord(
 ): Promise<boolean> {
   return inWalletThroughAccount(
     walletId,
-    record,
-    record.id,
-    record.accountId,
+    records,
+    records.id,
+    records.accountId,
     recordId,
   )
 }

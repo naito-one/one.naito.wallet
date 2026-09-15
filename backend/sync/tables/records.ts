@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm'
-import { account, record } from '../../db/schema'
+import { accounts, records } from '../../db/schema'
 import { defineSyncTable } from '../registry'
 import {
   canAccessAccount,
@@ -11,20 +11,20 @@ import {
   keepOrRestore,
 } from './access'
 
-export const recordSync = defineSyncTable({
-  name: 'record',
-  table: record,
+export const recordsSync = defineSyncTable({
+  name: 'records',
+  table: records,
   columns: {
-    id: record.id,
-    opTime: record.opTime,
-    deleted: record.deleted,
-    syncedAt: record.syncedAt,
-    domain: account.walletId,
+    id: records.id,
+    opTime: records.opTime,
+    deleted: records.deleted,
+    syncedAt: records.syncedAt,
+    domain: accounts.walletId,
   },
   canAccess: canAccessWallet,
   canWrite: canWriteWallet,
   joinDomain(query) {
-    return query.innerJoin(account, eq(account.id, record.accountId))
+    return query.innerJoin(accounts, eq(accounts.id, records.accountId))
   },
   async protect(domainId, row, oldRow) {
     // transferId is left unchecked, since the other half of a transfer arrives in the same batch and isn't stored yet (docs/decisions.md)

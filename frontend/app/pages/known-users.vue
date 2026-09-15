@@ -18,8 +18,8 @@ if (!session.value && !lockedSession.value) {
 }
 
 const knownUsers = liveIncrementalQuery(
-  db.select().from(schema.knownUser),
-  schema.knownUser.id,
+  db.select().from(schema.knownUsers),
+  schema.knownUsers.id,
 )
 // the version is shown so an entry the server serves again for an old key reads as older (docs/security-whitepaper.md, Section 7.4)
 const peers = computed(() =>
@@ -44,9 +44,9 @@ async function copyLink() {
 
 async function forget(peer: schema.KnownUser) {
   await db
-    .update(schema.knownUser)
+    .update(schema.knownUsers)
     .set({ deleted: true })
-    .where(eq(schema.knownUser.id, peer.id))
+    .where(eq(schema.knownUsers.id, peer.id))
 }
 </script>
 

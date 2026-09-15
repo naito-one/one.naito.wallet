@@ -48,9 +48,9 @@ function associatedData(table: ClientSyncTable, wire: Row): Uint8Array {
 }
 
 /**
- * The key `table`'s rows are sealed under: the wallet's domain key, or, for `known_user`, the current user's known-user key (docs/security-whitepaper.md, Sections 6.1 and 7.3)
+ * The key `table`'s rows are sealed under: the wallet's domain key, or, for `known_users`, the current user's known-user key (docs/security-whitepaper.md, Sections 6.1 and 7.3)
  *
- * @param walletId The connection's domain, for a table reached through a wallet. Not needed for `wallet` itself, whose own id names the wallet it belongs to
+ * @param walletId The connection's domain, for a table reached through a wallet. Not needed for `wallets` itself, whose own id names the wallet it belongs to
  * @throws If `../lib/session` doesn't hold the key yet
  */
 function sealingKey(table: ClientSyncTable, wire: Row, walletId?: string) {

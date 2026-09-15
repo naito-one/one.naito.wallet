@@ -1,11 +1,11 @@
 {
-  "id": "d4594a8b-7b99-45e4-9981-b1401b698132",
+  "id": "6a94ba44-c68f-470f-a617-2a9eb131c9ee",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.account": {
-      "name": "account",
+    "public.accounts": {
+      "name": "accounts",
       "schema": "",
       "columns": {
         "id": {
@@ -56,10 +56,10 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "account_wallet_id_wallet_id_fk": {
-          "name": "account_wallet_id_wallet_id_fk",
-          "tableFrom": "account",
-          "tableTo": "wallet",
+        "accounts_wallet_id_wallets_id_fk": {
+          "name": "accounts_wallet_id_wallets_id_fk",
+          "tableFrom": "accounts",
+          "tableTo": "wallets",
           "columnsFrom": [
             "wallet_id"
           ],
@@ -76,8 +76,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.category": {
-      "name": "category",
+    "public.categories": {
+      "name": "categories",
       "schema": "",
       "columns": {
         "id": {
@@ -134,10 +134,10 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "category_wallet_id_wallet_id_fk": {
-          "name": "category_wallet_id_wallet_id_fk",
-          "tableFrom": "category",
-          "tableTo": "wallet",
+        "categories_wallet_id_wallets_id_fk": {
+          "name": "categories_wallet_id_wallets_id_fk",
+          "tableFrom": "categories",
+          "tableTo": "wallets",
           "columnsFrom": [
             "wallet_id"
           ],
@@ -154,8 +154,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.debt": {
-      "name": "debt",
+    "public.debts": {
+      "name": "debts",
       "schema": "",
       "columns": {
         "id": {
@@ -206,10 +206,10 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "debt_wallet_id_wallet_id_fk": {
-          "name": "debt_wallet_id_wallet_id_fk",
-          "tableFrom": "debt",
-          "tableTo": "wallet",
+        "debts_wallet_id_wallets_id_fk": {
+          "name": "debts_wallet_id_wallets_id_fk",
+          "tableFrom": "debts",
+          "tableTo": "wallets",
           "columnsFrom": [
             "wallet_id"
           ],
@@ -226,8 +226,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.known_user": {
-      "name": "known_user",
+    "public.known_users": {
+      "name": "known_users",
       "schema": "",
       "columns": {
         "id": {
@@ -278,9 +278,9 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "known_user_owner_id_users_id_fk": {
-          "name": "known_user_owner_id_users_id_fk",
-          "tableFrom": "known_user",
+        "known_users_owner_id_users_id_fk": {
+          "name": "known_users_owner_id_users_id_fk",
+          "tableFrom": "known_users",
           "tableTo": "users",
           "columnsFrom": [
             "owner_id"
@@ -298,8 +298,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.label": {
-      "name": "label",
+    "public.labels": {
+      "name": "labels",
       "schema": "",
       "columns": {
         "id": {
@@ -350,10 +350,10 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "label_wallet_id_wallet_id_fk": {
-          "name": "label_wallet_id_wallet_id_fk",
-          "tableFrom": "label",
-          "tableTo": "wallet",
+        "labels_wallet_id_wallets_id_fk": {
+          "name": "labels_wallet_id_wallets_id_fk",
+          "tableFrom": "labels",
+          "tableTo": "wallets",
           "columnsFrom": [
             "wallet_id"
           ],
@@ -428,10 +428,10 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "planned_account_id_account_id_fk": {
-          "name": "planned_account_id_account_id_fk",
+        "planned_account_id_accounts_id_fk": {
+          "name": "planned_account_id_accounts_id_fk",
           "tableFrom": "planned",
-          "tableTo": "account",
+          "tableTo": "accounts",
           "columnsFrom": [
             "account_id"
           ],
@@ -441,10 +441,10 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "planned_category_id_category_id_fk": {
-          "name": "planned_category_id_category_id_fk",
+        "planned_category_id_categories_id_fk": {
+          "name": "planned_category_id_categories_id_fk",
           "tableFrom": "planned",
-          "tableTo": "category",
+          "tableTo": "categories",
           "columnsFrom": [
             "category_id"
           ],
@@ -461,8 +461,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.planned_entry": {
-      "name": "planned_entry",
+    "public.planned_entries": {
+      "name": "planned_entries",
       "schema": "",
       "columns": {
         "id": {
@@ -513,9 +513,9 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "planned_entry_planned_id_planned_id_fk": {
-          "name": "planned_entry_planned_id_planned_id_fk",
-          "tableFrom": "planned_entry",
+        "planned_entries_planned_id_planned_id_fk": {
+          "name": "planned_entries_planned_id_planned_id_fk",
+          "tableFrom": "planned_entries",
           "tableTo": "planned",
           "columnsFrom": [
             "planned_id"
@@ -533,8 +533,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.planned_label": {
-      "name": "planned_label",
+    "public.planned_labels": {
+      "name": "planned_labels",
       "schema": "",
       "columns": {
         "id": {
@@ -579,9 +579,9 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "planned_label_planned_id_planned_id_fk": {
-          "name": "planned_label_planned_id_planned_id_fk",
-          "tableFrom": "planned_label",
+        "planned_labels_planned_id_planned_id_fk": {
+          "name": "planned_labels_planned_id_planned_id_fk",
+          "tableFrom": "planned_labels",
           "tableTo": "planned",
           "columnsFrom": [
             "planned_id"
@@ -592,10 +592,10 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "planned_label_label_id_label_id_fk": {
-          "name": "planned_label_label_id_label_id_fk",
-          "tableFrom": "planned_label",
-          "tableTo": "label",
+        "planned_labels_label_id_labels_id_fk": {
+          "name": "planned_labels_label_id_labels_id_fk",
+          "tableFrom": "planned_labels",
+          "tableTo": "labels",
           "columnsFrom": [
             "label_id"
           ],
@@ -608,8 +608,8 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "planned_label_planned_id_label_id_unique": {
-          "name": "planned_label_planned_id_label_id_unique",
+        "planned_labels_planned_id_label_id_unique": {
+          "name": "planned_labels_planned_id_label_id_unique",
           "nullsNotDistinct": false,
           "columns": [
             "planned_id",
@@ -621,8 +621,96 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.record": {
-      "name": "record",
+    "public.record_labels": {
+      "name": "record_labels",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv4()"
+        },
+        "record_id": {
+          "name": "record_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label_id": {
+          "name": "label_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "op_time": {
+          "name": "op_time",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deleted": {
+          "name": "deleted",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "synced_at": {
+          "name": "synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "record_labels_record_id_records_id_fk": {
+          "name": "record_labels_record_id_records_id_fk",
+          "tableFrom": "record_labels",
+          "tableTo": "records",
+          "columnsFrom": [
+            "record_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "record_labels_label_id_labels_id_fk": {
+          "name": "record_labels_label_id_labels_id_fk",
+          "tableFrom": "record_labels",
+          "tableTo": "labels",
+          "columnsFrom": [
+            "label_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "record_labels_record_id_label_id_unique": {
+          "name": "record_labels_record_id_label_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "record_id",
+            "label_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.records": {
+      "name": "records",
       "schema": "",
       "columns": {
         "id": {
@@ -697,10 +785,10 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "record_account_id_account_id_fk": {
-          "name": "record_account_id_account_id_fk",
-          "tableFrom": "record",
-          "tableTo": "account",
+        "records_account_id_accounts_id_fk": {
+          "name": "records_account_id_accounts_id_fk",
+          "tableFrom": "records",
+          "tableTo": "accounts",
           "columnsFrom": [
             "account_id"
           ],
@@ -710,10 +798,10 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "record_category_id_category_id_fk": {
-          "name": "record_category_id_category_id_fk",
-          "tableFrom": "record",
-          "tableTo": "category",
+        "records_category_id_categories_id_fk": {
+          "name": "records_category_id_categories_id_fk",
+          "tableFrom": "records",
+          "tableTo": "categories",
           "columnsFrom": [
             "category_id"
           ],
@@ -723,10 +811,10 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "record_debt_id_debt_id_fk": {
-          "name": "record_debt_id_debt_id_fk",
-          "tableFrom": "record",
-          "tableTo": "debt",
+        "records_debt_id_debts_id_fk": {
+          "name": "records_debt_id_debts_id_fk",
+          "tableFrom": "records",
+          "tableTo": "debts",
           "columnsFrom": [
             "debt_id"
           ],
@@ -736,9 +824,9 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "record_planned_id_planned_id_fk": {
-          "name": "record_planned_id_planned_id_fk",
-          "tableFrom": "record",
+        "records_planned_id_planned_id_fk": {
+          "name": "records_planned_id_planned_id_fk",
+          "tableFrom": "records",
           "tableTo": "planned",
           "columnsFrom": [
             "planned_id"
@@ -756,96 +844,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.record_label": {
-      "name": "record_label",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv4()"
-        },
-        "record_id": {
-          "name": "record_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "label_id": {
-          "name": "label_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "op_time": {
-          "name": "op_time",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "deleted": {
-          "name": "deleted",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "synced_at": {
-          "name": "synced_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "record_label_record_id_record_id_fk": {
-          "name": "record_label_record_id_record_id_fk",
-          "tableFrom": "record_label",
-          "tableTo": "record",
-          "columnsFrom": [
-            "record_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "record_label_label_id_label_id_fk": {
-          "name": "record_label_label_id_label_id_fk",
-          "tableFrom": "record_label",
-          "tableTo": "label",
-          "columnsFrom": [
-            "label_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "record_label_record_id_label_id_unique": {
-          "name": "record_label_record_id_label_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "record_id",
-            "label_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.session": {
-      "name": "session",
+    "public.sessions": {
+      "name": "sessions",
       "schema": "",
       "columns": {
         "id": {
@@ -882,8 +882,8 @@
         }
       },
       "indexes": {
-        "session_user_id_index": {
-          "name": "session_user_id_index",
+        "sessions_user_id_index": {
+          "name": "sessions_user_id_index",
           "columns": [
             {
               "expression": "user_id",
@@ -899,9 +899,9 @@
         }
       },
       "foreignKeys": {
-        "session_user_id_users_id_fk": {
-          "name": "session_user_id_users_id_fk",
-          "tableFrom": "session",
+        "sessions_user_id_users_id_fk": {
+          "name": "sessions_user_id_users_id_fk",
+          "tableFrom": "sessions",
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
@@ -915,8 +915,8 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "session_token_hash_unique": {
-          "name": "session_token_hash_unique",
+        "sessions_token_hash_unique": {
+          "name": "sessions_token_hash_unique",
           "nullsNotDistinct": false,
           "columns": [
             "token_hash"
@@ -997,60 +997,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.wallet": {
-      "name": "wallet",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "uuidv4()"
-        },
-        "payload": {
-          "name": "payload",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "cipher_suite": {
-          "name": "cipher_suite",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "op_time": {
-          "name": "op_time",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "deleted": {
-          "name": "deleted",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "synced_at": {
-          "name": "synced_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.wallet_access": {
-      "name": "wallet_access",
+    "public.wallet_grants": {
+      "name": "wallet_grants",
       "schema": "",
       "columns": {
         "id": {
@@ -1137,9 +1085,9 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "wallet_access_user_id_users_id_fk": {
-          "name": "wallet_access_user_id_users_id_fk",
-          "tableFrom": "wallet_access",
+        "wallet_grants_user_id_users_id_fk": {
+          "name": "wallet_grants_user_id_users_id_fk",
+          "tableFrom": "wallet_grants",
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
@@ -1150,10 +1098,10 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "wallet_access_wallet_id_wallet_id_fk": {
-          "name": "wallet_access_wallet_id_wallet_id_fk",
-          "tableFrom": "wallet_access",
-          "tableTo": "wallet",
+        "wallet_grants_wallet_id_wallets_id_fk": {
+          "name": "wallet_grants_wallet_id_wallets_id_fk",
+          "tableFrom": "wallet_grants",
+          "tableTo": "wallets",
           "columnsFrom": [
             "wallet_id"
           ],
@@ -1163,9 +1111,9 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "wallet_access_granted_by_users_id_fk": {
-          "name": "wallet_access_granted_by_users_id_fk",
-          "tableFrom": "wallet_access",
+        "wallet_grants_granted_by_users_id_fk": {
+          "name": "wallet_grants_granted_by_users_id_fk",
+          "tableFrom": "wallet_grants",
           "tableTo": "users",
           "columnsFrom": [
             "granted_by"
@@ -1179,8 +1127,8 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "wallet_access_user_id_wallet_id_unique": {
-          "name": "wallet_access_user_id_wallet_id_unique",
+        "wallet_grants_user_id_wallet_id_unique": {
+          "name": "wallet_grants_user_id_wallet_id_unique",
           "nullsNotDistinct": false,
           "columns": [
             "user_id",
@@ -1192,8 +1140,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.wallet_rotation": {
-      "name": "wallet_rotation",
+    "public.wallet_rotations": {
+      "name": "wallet_rotations",
       "schema": "",
       "columns": {
         "wallet_id": {
@@ -1218,10 +1166,10 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "wallet_rotation_wallet_id_wallet_id_fk": {
-          "name": "wallet_rotation_wallet_id_wallet_id_fk",
-          "tableFrom": "wallet_rotation",
-          "tableTo": "wallet",
+        "wallet_rotations_wallet_id_wallets_id_fk": {
+          "name": "wallet_rotations_wallet_id_wallets_id_fk",
+          "tableFrom": "wallet_rotations",
+          "tableTo": "wallets",
           "columnsFrom": [
             "wallet_id"
           ],
@@ -1232,6 +1180,58 @@
           "onUpdate": "no action"
         }
       },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.wallets": {
+      "name": "wallets",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv4()"
+        },
+        "payload": {
+          "name": "payload",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cipher_suite": {
+          "name": "cipher_suite",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "op_time": {
+          "name": "op_time",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deleted": {
+          "name": "deleted",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "synced_at": {
+          "name": "synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},

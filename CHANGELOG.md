@@ -13,7 +13,7 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - Production traffic is now redirected from HTTP to HTTPS at the load balancer, and responses carry HSTS and baseline hardening headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`).
 - Authenticated endpoints, the sync stream included, take a session token as `Authorization: Bearer <token>` instead of accepting a bare username.
 - Wallet data is now end-to-end encrypted before it reaches the server: every synced row's non-identifying columns are sealed into `payload` under the wallet's domain key, with the row's plaintext columns bound in as associated data, replacing the placeholder `unsealed` payload format. Key encapsulation and signing default to hybrid ML-KEM-1024/P-521 and ML-DSA-87/P-521, alongside bare and classical-only alternatives (`docs/security-whitepaper.md`).
-- The column naming the cipher suite a value was produced under is now `cipherSuite` everywhere it appears, instead of `method` on sealed rows and `wallet_access` grants and `keyMethod` on `users` accounts.
+- The column naming the cipher suite a value was produced under is now `cipherSuite` everywhere it appears, instead of `method` on sealed rows and `wallet_grants` grants and `keyMethod` on `users` accounts.
 - An account's `cipherSuite` names its KDF as well as its KEM and signer, and a grant's names its KEM, KDF and AEAD, so neither depends on the app's current defaults to be read. Logging in derives keys under the account's own suite, and refuses one whose KDF is unfit for a password.
 - Logging out ends the session on the server too, and forgets the account's keys and every wallet key on the device.
 - Logging out clears the local database, after warning about changes not uploaded yet. Logging in as someone else over a stored session clears it too.
@@ -28,7 +28,7 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - Accounts: `POST /api/users` registers one and logs it in, `GET /api/users/:username/salt` returns the salt and cipher suite to derive the authentication key with, and `POST /api/sessions` and `DELETE /api/sessions/current` log in and out.
 
 - `GET /api/wallets` returns the wallets a newly received access grant names, which the sync stream cannot push.
-- Sharing a wallet: the grants a user issued sync on `wallet_access_issued`, where they can share a wallet they hold, unshare it, or rewrite a grant's key material. The grants a user holds sync on `wallet_access_held`, where they can claim a new wallet or drop their own access.
+- Sharing a wallet: the grants a user issued sync on `wallet_grants_issued`, where they can share a wallet they hold, unshare it, or rewrite a grant's key material. The grants a user holds sync on `wallet_grants_held`, where they can claim a new wallet or drop their own access.
 - The app syncs by itself: every change made on the device is uploaded as soon as the server is reachable, and each page downloads the data it shows, resuming where it last stopped.
 - Greeting links: create a link introducing yourself, and open someone else's to check it against the keys the server publishes for them and add them to your known users, which sync across your devices.
 - Share a wallet with a known user, with read or write access. A wallet someone shared with you opens once you have added them to your known users too.

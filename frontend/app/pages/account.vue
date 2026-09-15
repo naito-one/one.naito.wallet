@@ -39,13 +39,13 @@ async function onSubmit() {
     const { userId } = session.value!
     await $sync.settle(REKEYED_TABLES)
     const owned = await db
-      .select({ walletId: schema.walletAccess.walletId })
-      .from(schema.walletAccess)
+      .select({ walletId: schema.walletGrants.walletId })
+      .from(schema.walletGrants)
       .where(
         and(
-          eq(schema.walletAccess.userId, userId),
-          eq(schema.walletAccess.grantedBy, userId),
-          not(schema.walletAccess.deleted),
+          eq(schema.walletGrants.userId, userId),
+          eq(schema.walletGrants.grantedBy, userId),
+          not(schema.walletGrants.deleted),
         ),
       )
     for (const [i, { walletId }] of owned.entries()) {
@@ -62,8 +62,8 @@ async function onSubmit() {
       grants,
       knownUsers,
     )
-    await $sync.applyRemote('wallet_access_issued', rekeyed.grants)
-    await $sync.applyRemote('known_user', rekeyed.knownUsers)
+    await $sync.applyRemote('wallet_grants_issued', rekeyed.grants)
+    await $sync.applyRemote('known_users', rekeyed.knownUsers)
     Object.assign(state, { current: '', next: '', repeat: '' })
     toast.add({ title: 'Password changed', color: 'success' })
   } catch (e) {

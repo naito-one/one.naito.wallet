@@ -76,7 +76,7 @@ Synchronisation uses a single bidirectional WebSocket per table, opened after au
 
 ## 4. Notation
 
-Crypto-agility — the ability to substitute a different algorithm for each primitive — is a design goal. It serves portability across execution environments, allows trading performance against security for a given deployment, and allows a primitive to be replaced if it is broken without redesigning the system. Every stored ciphertext and key record therefore carries a `cipherSuite` identifier naming the primitives used to produce it, so a database may contain records made under several suites simultaneously and a rotation to a new suite can be gradual. This applies on a sealed row (Section 6.3), on a `wallet_access` grant (Section 8.1), and on a `users` account (Section 5.2).
+Crypto-agility — the ability to substitute a different algorithm for each primitive — is a design goal. It serves portability across execution environments, allows trading performance against security for a given deployment, and allows a primitive to be replaced if it is broken without redesigning the system. Every stored ciphertext and key record therefore carries a `cipherSuite` identifier naming the primitives used to produce it, so a database may contain records made under several suites simultaneously and a rotation to a new suite can be gradual. This applies on a sealed row (Section 6.3), on a `wallet_grants` grant (Section 8.1), and on a `users` account (Section 5.2).
 
 A `cipherSuite` names every suite needed to open, unwrap or re-derive what it labels, and nothing else. Where that is more than one, their names are joined with `_` in the order the operations are applied; no individual suite's name contains `_`, so the components are recovered by position.
 
@@ -84,7 +84,7 @@ A `cipherSuite` names every suite needed to open, unwrap or re-derive what it la
 | ------------------------------------- | ------------------ | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | a sealed row (Section 6.3)            | `SymEnc`           | `xchacha20poly1305`                               | The payload. Its key is a random domain key, or the known-user key the owner's account suite covers, so it needs no suite of its own                                                          |
 | a `users` account (Section 5.2)       | `KDF_KGenE_KGenS`  | `scrypt_ml-kem1024-p521-qsf_ml-dsa87-p521-concat` | Every key derived from the password (Section 5.1), the known-user key included, every signature the account makes, and every encapsulation to it                                              |
-| a `wallet_access` grant (Section 8.1) | `KGenE_KDF_SymEnc` | `ml-kem1024-p521-qsf_scrypt_xchacha20poly1305`    | The wrapped domain key (Section 6.1). `KGenE` is the grantee's, the suite their `PK_E` was generated under. The grant's signature is verified under the granter's account suite, not this one |
+| a `wallet_grants` grant (Section 8.1) | `KGenE_KDF_SymEnc` | `ml-kem1024-p521-qsf_scrypt_xchacha20poly1305`    | The wrapped domain key (Section 6.1). `KGenE` is the grantee's, the suite their `PK_E` was generated under. The grant's signature is verified under the granter's account suite, not this one |
 
 The following are the v1 defaults.
 

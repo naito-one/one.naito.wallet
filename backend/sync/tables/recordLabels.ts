@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm'
-import { account, record, recordLabel } from '../../db/schema'
+import { accounts, records, recordLabels } from '../../db/schema'
 import { defineSyncTable } from '../registry'
 import {
   canAccessLabel,
@@ -9,22 +9,22 @@ import {
   keepOrRestore,
 } from './access'
 
-export const recordLabelSync = defineSyncTable({
-  name: 'record_label',
-  table: recordLabel,
+export const recordLabelsSync = defineSyncTable({
+  name: 'record_labels',
+  table: recordLabels,
   columns: {
-    id: recordLabel.id,
-    opTime: recordLabel.opTime,
-    deleted: recordLabel.deleted,
-    syncedAt: recordLabel.syncedAt,
-    domain: account.walletId,
+    id: recordLabels.id,
+    opTime: recordLabels.opTime,
+    deleted: recordLabels.deleted,
+    syncedAt: recordLabels.syncedAt,
+    domain: accounts.walletId,
   },
   canAccess: canAccessWallet,
   canWrite: canWriteWallet,
   joinDomain(query) {
     return query
-      .innerJoin(record, eq(record.id, recordLabel.recordId))
-      .innerJoin(account, eq(account.id, record.accountId))
+      .innerJoin(records, eq(records.id, recordLabels.recordId))
+      .innerJoin(accounts, eq(accounts.id, records.accountId))
   },
   async protect(domainId, row, oldRow) {
     const [canRecord, canLabel] = await Promise.all([

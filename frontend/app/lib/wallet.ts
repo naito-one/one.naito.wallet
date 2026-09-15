@@ -12,7 +12,7 @@ import { claimWallet, forgetDomainKey } from './session'
  *
  * @param grant The current user's own grant on the wallet
  */
-export async function deleteWallet(grant: schema.WalletAccess) {
+export async function deleteWallet(grant: schema.WalletGrant) {
   const { userId, walletId } = grant
   // if the function is called on a grant already deleted, we fall in the second branch and still hard delete the wallet
   // this will happen if we are revoked access, and the user decides to not keep the wallet
@@ -20,16 +20,16 @@ export async function deleteWallet(grant: schema.WalletAccess) {
     // soft delete, which syncs to every holder. the key stays held until the wallet row is uploaded sealed under it
     await db.transaction(async (tx) => {
       await tx
-        .update(schema.wallet)
+        .update(schema.wallets)
         .set({ deleted: true })
-        .where(eq(schema.wallet.id, walletId))
+        .where(eq(schema.wallets.id, walletId))
       await tx
-        .update(schema.walletAccess)
+        .update(schema.walletGrants)
         .set({ deleted: true })
         .where(
           and(
-            eq(schema.walletAccess.walletId, walletId),
-            eq(schema.walletAccess.grantedBy, userId),
+            eq(schema.walletGrants.walletId, walletId),
+            eq(schema.walletGrants.grantedBy, userId),
           ),
         )
     })
@@ -38,11 +38,11 @@ export async function deleteWallet(grant: schema.WalletAccess) {
     await db.transaction(async (tx) => {
       if (!grant.deleted) {
         await tx
-          .update(schema.walletAccess)
+          .update(schema.walletGrants)
           .set({ deleted: true })
-          .where(eq(schema.walletAccess.id, grant.id))
+          .where(eq(schema.walletGrants.id, grant.id))
       }
-      await tx.delete(schema.wallet).where(eq(schema.wallet.id, walletId))
+      await tx.delete(schema.wallets).where(eq(schema.wallets.id, walletId))
     })
     forgetDomainKey(walletId)
   }
@@ -70,9 +70,9 @@ export async function forkWallet(walletId: string, name: string) {
 
   await db.transaction(async (tx) => {
     await tx
-      .insert(schema.wallet)
+      .insert(schema.wallets)
       .values({ id: forkId, name, created: new Date() })
-    await tx.insert(schema.walletAccess).values(claimWallet(forkId))
+    await tx.insert(schema.walletGrants).values(claimWallet(forkId))
     // parents first, so a row whose parent was left out is left out too
     const tables = [...contents.keys()].sort((a, b) => a.level - b.level)
     for (const table of tables) {

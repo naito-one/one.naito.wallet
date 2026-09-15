@@ -11,7 +11,7 @@ import { kemSuites, type KemSuite } from './publicKey'
 import { composeSuite, resolveSuite, splitSuite } from './registry'
 
 /**
- * The suites a `wallet_access` grant's domain key is wrapped under, named `KGenE_KDF_SymEnc` in its `cipherSuite` column (docs/security-whitepaper.md, Section 4)
+ * The suites a `wallet_grants` grant's domain key is wrapped under, named `KGenE_KDF_SymEnc` in its `cipherSuite` column (docs/security-whitepaper.md, Section 4)
  *
  * The grant's signature is not covered: it is verified under the granter's own account suite, since it is their signing key that made it
  */
@@ -62,7 +62,7 @@ export interface Grant {
 }
 
 /**
- * A grant as a `wallet_access` row holds it: `DOM_KEY_W` wrapped for the grantee, and the granter's signature over it
+ * A grant as a `wallet_grants` row holds it: `DOM_KEY_W` wrapped for the grantee, and the granter's signature over it
  */
 export interface SignedGrant extends Grant {
   cipherSuite: string

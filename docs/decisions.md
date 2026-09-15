@@ -46,7 +46,7 @@ The username is a unique handle, not a security parameter. Anonymity comes from 
 
 ### Sessions are opaque tokens, stored hashed
 
-**Decision.** Logging in issues 32 random bytes as a bearer token. The server stores only its SHA-256 hash, in a `session` row, looks it up on every authenticated request, and deletes the row on logout. A session expires after 30 days without use; each use pushes that back, at most once a day so an active client does not write on every request. Expired rows are cleared when their user next logs in.
+**Decision.** Logging in issues 32 random bytes as a bearer token. The server stores only its SHA-256 hash, in a `sessions` row, looks it up on every authenticated request, and deletes the row on logout. A session expires after 30 days without use; each use pushes that back, at most once a day so an active client does not write on every request. Expired rows are cleared when their user next logs in.
 
 A fast hash is enough because the token is high-entropy, so there is nothing to grind. Hashing it at all keeps to the rule that a database dump yields nothing replayable.
 
@@ -178,7 +178,7 @@ ML-KEM-1024 and ML-DSA-87 are both NIST Category 5, roughly AES-256-equivalent. 
 
 ### A table reaches its domain by a join, not by a denormalised column
 
-**Decision.** `defineSyncTable` keeps a single `domain` column, but that column may live on another table, and the registration supplies a `joinDomain` function adding the joins that reach it. `record` and `planned` join through `account`; `planned_entry`, `planned_label` and `record_label` join through `planned` or `record` and then `account`.
+**Decision.** `defineSyncTable` keeps a single `domain` column, but that column may live on another table, and the registration supplies a `joinDomain` function adding the joins that reach it. `records` and `planned` join through `accounts`; `planned_entries`, `planned_labels` and `record_labels` join through `planned` or `records` and then `accounts`.
 
 **Rejected: denormalising `wallet_id` onto every synchronised table.** It would have left the engine untouched, at the cost of a redundant column on nine tables and the standing risk of it drifting out of agreement with the relation it duplicates. Since clients write rows, the engine would have had to overwrite that column from the connection's domain on every write anyway, so the simplicity was partly illusory.
 
@@ -188,43 +188,43 @@ What the join does not solve is write protection. A client that leaves the domai
 
 ### The sync domain can be a user, not only a wallet
 
-**Decision.** A domain is whatever the table's `domain` column holds, so a table scoped to its owner names a user column and syncs with the connecting user's own id as the domain. `known_user` is registered this way, `wallet_access` twice (see the next entry), and `wallet` already was, through `wallet_access.user_id`.
+**Decision.** A domain is whatever the table's `domain` column holds, so a table scoped to its owner names a user column and syncs with the connecting user's own id as the domain. `known_users` is registered this way, `wallet_grants` twice (see the next entry), and `wallets` already was, through `wallet_grants.user_id`.
 
 No per-user domain concept had to be added, and no second mechanism outside the general engine: connecting to a user-scoped table with your own user id is the same operation as connecting to a wallet-scoped one with a wallet id, and `canAccess` reduces to comparing the two.
 
-`wallet_access` needed an `id` primary key and the `op_time`/`deleted` pair to be registrable at all, since the engine addresses rows by a single identifier. The composite key it had before survives as a unique constraint.
+`wallet_grants` needed an `id` primary key and the `op_time`/`deleted` pair to be registrable at all, since the engine addresses rows by a single identifier. The composite key it had before survives as a unique constraint.
 
 ### A grant is managed by whoever issued it
 
-**Decision.** `wallet_access` is registered twice. `wallet_access_held` has the grantee as its domain: it delivers the grants a user holds, their own wallets and the ones shared with them alike, and accepts only a grant to themselves on a wallet that has never had one, which is how creating a wallet claims it, and the dropping of a grant they hold. `wallet_access_issued` has the grantor as its domain: it delivers the grants a user issued, and accepts any write to them, new ones included, as long as the user holds the wallet the grant names with write access, always recording them as its grantor. Sharing, unsharing and rotating a wallet's key are all writes there.
+**Decision.** `wallet_grants` is registered twice. `wallet_grants_held` has the grantee as its domain: it delivers the grants a user holds, their own wallets and the ones shared with them alike, and accepts only a grant to themselves on a wallet that has never had one, which is how creating a wallet claims it, and the dropping of a grant they hold. `wallet_grants_issued` has the grantor as its domain: it delivers the grants a user issued, and accepts any write to them, new ones included, as long as the user holds the wallet the grant names with write access, always recording them as its grantor. Sharing, unsharing and rotating a wallet's key are all writes there.
 
-`granted_by` therefore plays the part of an owner, per grant rather than per wallet: whoever issued a grant is the one who can change it. `wallet` carries no owner column: its owner is the user whose own grant on it they issued themselves (see Only the wallet's owner shares it). A wallet has to be claimed before it can be shared, since issuing a grant needs a grant of your own.
+`granted_by` therefore plays the part of an owner, per grant rather than per wallet: whoever issued a grant is the one who can change it. `wallets` carries no owner column: its owner is the user whose own grant on it they issued themselves (see Only the wallet's owner shares it). A wallet has to be claimed before it can be shared, since issuing a grant needs a grant of your own.
 
 Registrations are named explicitly, and the name is what the client gives in its handshake. **Rejected: deriving the name** from the table and the domain column, as `${table}-${column}`. It would stop the same pair being registered twice, but two domain columns on different tables can share a name, so it is not unique either.
 
 **Rejected: a dedicated sharing endpoint.** The grantor's stream already batches, acknowledges and stores the grant, and the grantee's stream already delivers it live; an endpoint would repeat the same checks outside the engine.
 
-### A grant you issued yourself is rewritten on `wallet_access_held`
+### A grant you issued yourself is rewritten on `wallet_grants_held`
 
-**Decision.** `wallet_access_held` accepts a rewrite of a grant the user issued to themselves, with the same write check as `wallet_access_issued`. A grant someone else issued can still only be dropped there.
+**Decision.** `wallet_grants_held` accepts a rewrite of a grant the user issued to themselves, with the same write check as `wallet_grants_issued`. A grant someone else issued can still only be dropped there.
 
-The user's own grant is in both domains, and the client uploads it on `wallet_access_held`, the lower level, since that is the only stream that accepts a claim. A rotation rewrapping the owner's own grant therefore goes up there too. Keeping only `op_time` and `deleted` from it, as for any other grant, would silently discard the new key material and acknowledge the write.
+The user's own grant is in both domains, and the client uploads it on `wallet_grants_held`, the lower level, since that is the only stream that accepts a claim. A rotation rewrapping the owner's own grant therefore goes up there too. Keeping only `op_time` and `deleted` from it, as for any other grant, would silently discard the new key material and acknowledge the write.
 
-**Rejected: routing the rewrite to `wallet_access_issued`.** The client would have to tell a claim from a rewrite, which it can't from the local row alone, since both are local writes of the same grant.
+**Rejected: routing the rewrite to `wallet_grants_issued`.** The client would have to tell a claim from a rewrite, which it can't from the local row alone, since both are local writes of the same grant.
 
 ### A newly granted wallet is fetched, not pushed
 
-**Decision.** The `wallet` stream is not told about new grants. A client that receives one on its `wallet_access_held` stream fetches the wallet from `GET /api/wallets`, which scopes its query through the `wallet` table's sync registration and so returns exactly what the stream would.
+**Decision.** The `wallets` stream is not told about new grants. A client that receives one on its `wallet_grants_held` stream fetches the wallet from `GET /api/wallets`, which scopes its query through the `wallets` table's sync registration and so returns exactly what the stream would.
 
 It is the only such case. Every other table that reaches its domain through a join does so along foreign keys `protect` keeps inside one wallet, so its rows cannot enter a domain without changing themselves and being pushed as usual.
 
-**Rejected: making the stream follow its join.** The `wallet` stream would listen on `wallet_access_changes` beside its own channel, and its incremental sync would compare the grant's `op_time` as well as the wallet's. Both are special cases in the generic engine for one table, where the fetch costs one request per connection that brings new grants.
+**Rejected: making the stream follow its join.** The `wallets` stream would listen on `wallet_grants_changes` beside its own channel, and its incremental sync would compare the grant's `op_time` as well as the wallet's. Both are special cases in the generic engine for one table, where the fetch costs one request per connection that brings new grants.
 
 **Rejected: the grantor rewriting the wallet when sharing**, so its `op_time` moves and the stream pushes it. `op_time` is bound into the payload's associated data, so this means re-sealing the wallet, which turns sharing into an edit that last-write-wins lets overwrite a concurrent real one, and pushes it to every holder for a change that is not one.
 
 ### A dropped grant is filtered beside the join, not in it
 
-**Decision.** A registration may give a `visible` condition, which the store adds to every read in the domain: the initial sync, the lookup behind a live push, and the lookup of the rows an incoming write replaces. `wallet` uses it to leave out a wallet whose grant to the connecting user was dropped. Every stream also checks `canAccess` again before a live push, so one opened before its grant was dropped ends instead of delivering.
+**Decision.** A registration may give a `visible` condition, which the store adds to every read in the domain: the initial sync, the lookup behind a live push, and the lookup of the rows an incoming write replaces. `wallets` uses it to leave out a wallet whose grant to the connecting user was dropped. Every stream also checks `canAccess` again before a live push, so one opened before its grant was dropped ends instead of delivering.
 
 **Rejected: filtering in `joinDomain`.** The join only says how a table reaches its domain column, and every store query reuses it, the check for rows in other domains included, which has to see every domain a row is in.
 
@@ -232,13 +232,13 @@ Neither is a security boundary. A dropped grant forgets its key on the client, a
 
 ### A stream opens only once the key its rows are sealed under is held
 
-**Decision.** The sync engine unwraps held grants itself: those already stored when it starts, since their stream never delivers them again, and those `wallet_access_held` delivers, before that stream counts as live and before the wallets they name are fetched. A wallet-scoped stream opens only once its wallet's domain key is held, and the `wallet` stream, which spans every held wallet, once the held grants and the known users vouching for their granters have completed their initial sync.
+**Decision.** The sync engine unwraps held grants itself: those already stored when it starts, since their stream never delivers them again, and those `wallet_grants_held` delivers, before that stream counts as live and before the wallets they name are fetched. A wallet-scoped stream opens only once its wallet's domain key is held, and the `wallets` stream, which spans every held wallet, once the held grants and the known users vouching for their granters have completed their initial sync.
 
 A row that cannot be opened is skipped, and the stream's cursor still moves past it. A stream opened before its key arrived would therefore lose those rows for good rather than merely receive them late.
 
 Every wallet-scoped stream also waits for that initial sync, even when a key for its wallet is already held. A grant may carry a key rotated while the device was away, and the wallet's rows sealed under it could otherwise arrive before the grant does.
 
-**Rejected: a live query on `wallet_access` in the app**, calling `unwrapHeldGrants` on every change. It needs nothing from the engine, but nothing orders it before the streams and the wallet fetch that need its keys.
+**Rejected: a live query on `wallet_grants` in the app**, calling `unwrapHeldGrants` on every change. It needs nothing from the engine, but nothing orders it before the streams and the wallet fetch that need its keys.
 
 **Rejected: holding the cursor back behind an unreadable row**, and reopening the stream once its key arrives. It would also recover rows skipped for other reasons, but needs the engine to track which rows failed and why, where not opening the stream prevents the case that actually happens.
 
@@ -276,13 +276,13 @@ This doesn't contradict No key generation counter on wallets. That counter would
 
 ### Issuing a grant needs write access
 
-**Decision.** `wallet_access_issued` accepts a write only from a user whose own grant on that wallet is `write`. A read-only holder can neither share the wallet nor rewrite a grant they issued on it.
+**Decision.** `wallet_grants_issued` accepts a write only from a user whose own grant on that wallet is `write`. A read-only holder can neither share the wallet nor rewrite a grant they issued on it.
 
 Otherwise the access level would be decorative: a reader could issue a `write` grant to a second account they control. Handing on read access alone would be harmless, since a reader holds the key and could leak it anyway, but one rule for every level is simpler than deciding which levels a reader may give.
 
-Every registration supplies `canWrite`, checked on each incoming batch since an access level can change while a stream is open. A wallet-scoped table needs a `write` grant on the connection's wallet; `wallet` and `wallet_access_issued`, whose domain is the user, check the wallet each row names in `protect`. A refused write ends the stream with `permission_denied`, and the client drops the row from its outbox.
+Every registration supplies `canWrite`, checked on each incoming batch since an access level can change while a stream is open. A wallet-scoped table needs a `write` grant on the connection's wallet; `wallets` and `wallet_grants_issued`, whose domain is the user, check the wallet each row names in `protect`. A refused write ends the stream with `permission_denied`, and the client drops the row from its outbox.
 
-**Dropping a grant you issued needs no write access.** When the owner leaves a wallet, their client drops their own grant and the ones they issued in one go. Their own goes up first, on `wallet_access_held`, so by the time the others arrive on `wallet_access_issued` the owner has no write access left. Dropping a grant gives nobody access, so the exception costs nothing.
+**Dropping a grant you issued needs no write access.** When the owner leaves a wallet, their client drops their own grant and the ones they issued in one go. Their own goes up first, on `wallet_grants_held`, so by the time the others arrive on `wallet_grants_issued` the owner has no write access left. Dropping a grant gives nobody access, so the exception costs nothing.
 
 ### Only the wallet's owner shares it
 
@@ -290,13 +290,13 @@ Every registration supplies `canWrite`, checked on each incoming batch since an 
 
 A rotation rewraps the new domain key in every remaining grant, and a user can only rewrite the grants they issued. With one issuer, one user can always rotate the wallet.
 
-The server doesn't enforce it. A holder with write access who bypasses the client can still issue a grant, since `wallet_access_issued` checks only write access. At the next rotation the owner doesn't rewrap that grant, so it stays under the old key and opens nothing.
+The server doesn't enforce it. A holder with write access who bypasses the client can still issue a grant, since `wallet_grants_issued` checks only write access. At the next rotation the owner doesn't rewrap that grant, so it stays under the old key and opens nothing.
 
 **Rejected: every holder with write access is an owner at the same level.** A writer already holds the domain key and could hand it on outside the app, so letting them share looks free. But nobody could rotate a wallet that several holders shared, so revocation and password changes would stop working for it.
 
 ### A password change is one request
 
-**Decision.** `PUT /api/users/current/keys` replaces the account's salt, `AK` hash and published keys, and stores every grant the user issued, rewritten, and their known-users list, re-sealed, in one transaction. The rows go through the `wallet_access_issued` and `known_user` registrations, write checks and `protect` included, and the request fails as a whole if last-write-wins would keep any stored row over its rewrite. It then ends every other session of the user.
+**Decision.** `PUT /api/users/current/keys` replaces the account's salt, `AK` hash and published keys, and stores every grant the user issued, rewritten, and their known-users list, re-sealed, in one transaction. The rows go through the `wallet_grants_issued` and `known_users` registrations, write checks and `protect` included, and the request fails as a whole if last-write-wins would keep any stored row over its rewrite. It then ends every other session of the user.
 
 Split in two, a failure between replacing the account and uploading the grants leaves the user's wallets wrapped for keys they can no longer derive, since the old salt is gone, and the other order fails the same way. Nothing on the server could recover either.
 
@@ -326,7 +326,7 @@ A password change rotates every wallet the user owns this way first. It then sen
 
 **The flag also stops the server delivering the wallet to other sessions.** Their streams of the wallet end with `unavailable`. A client refused this way keeps the wallet's streams closed and its rows queued until it holds a different key than the one it held when refused, which is how its rewrapped grant shows. Otherwise a row re-encrypted under the new key would reach it before that grant, be skipped, and the stream's cursor would move past it for good (see A stream opens only once the key its rows are sealed under is held).
 
-The `wallet` stream spans every wallet the user holds, so it can't be refused for one of them. It skips the wallet row re-encrypted under the new key, and the client fetches that row again from `GET /api/wallets` once a grant brings the new key.
+The `wallets` stream spans every wallet the user holds, so it can't be refused for one of them. It skips the wallet row re-encrypted under the new key, and the client fetches that row again from `GET /api/wallets` once a grant brings the new key.
 
 **Refused rows are kept.** `unavailable` is the lock's own error code. The engine keeps a row refused under it in the outbox and sends it once the wallet is readable again, where a row refused under any other code is dropped for good.
 
@@ -358,7 +358,7 @@ None of the three is secret: the salt lookup answers the first two for any usern
 
 ### Grants and known users are stored in the local database
 
-**Decision.** `wallet_access` and `known_user` are ordinary tables in the client schema, synchronised into PGlite like everything else, with `known_user` held decrypted.
+**Decision.** `wallet_grants` and `known_users` are ordinary tables in the client schema, synchronised into PGlite like everything else, with `known_users` held decrypted.
 
 Neither needs to be available offline for its own sake: everything that acts on them — sealing an upload under a domain key, sharing, unsharing — needs the server anyway, and while connected the live stream keeps them current. What they need is somewhere to live between arriving and being used, and the local database already is that place. The `replace_if_newer` trigger resolves conflicts on them like on any other table, and looking up a grant by wallet or a peer by user id is an ordinary query.
 
@@ -368,9 +368,9 @@ Nothing is exposed that the local database did not already hold: the wallet data
 
 ### A wallet nobody has access to is deleted
 
-**Decision.** A scheduled task deletes every wallet with no rows in `wallet_access`, along with everything under it. The foreign keys already cascade from `wallet`, so removing that one row removes the whole tree.
+**Decision.** A scheduled task deletes every wallet with no rows in `wallet_grants`, along with everything under it. The foreign keys already cascade from `wallets`, so removing that one row removes the whole tree.
 
-This covers a wallet that was created and never claimed, since creating a wallet is two writes — the `wallet` row, then the grant the creator issues to themselves — and a client that stops between them leaves an orphan behind.
+This covers a wallet that was created and never claimed, since creating a wallet is two writes — the `wallets` row, then the grant the creator issues to themselves — and a client that stops between them leaves an orphan behind.
 
 The data is already unreachable, not merely unclaimed. The domain key exists only wrapped inside the grants, so with no grant at all there is no copy of it anywhere the server can see, and nothing under the wallet can be decrypted by anyone — a new user or the server itself. Deleting it removes ciphertext that nobody will ever read again rather than destroying anything recoverable.
 
@@ -448,7 +448,7 @@ The comparison starts a minute before `lastOnline`. A row is stamped when it is 
 
 ### Pages declare the streams they need
 
-**Decision.** A page declares the tables it shows in its route meta, and wallet tables follow the route's `walletId` parameter. On every navigation the router replaces its demand with the new route's, and the engine diffs the two: streams both routes need stay open, the others close, and missing ones open. Only `wallet_access_held` and `known_user` are always open, since together they decide which wallets can be reached and bring in newly shared ones. Uploads are not tied to pages: the outbox opens whatever streams it needs.
+**Decision.** A page declares the tables it shows in its route meta, and wallet tables follow the route's `walletId` parameter. On every navigation the router replaces its demand with the new route's, and the engine diffs the two: streams both routes need stay open, the others close, and missing ones open. Only `wallet_grants_held` and `known_users` are always open, since together they decide which wallets can be reached and bring in newly shared ones. Uploads are not tied to pages: the outbox opens whatever streams it needs.
 
 Demands are held per source, the router being one, so something other than navigation can hold streams open beside it.
 
@@ -462,7 +462,7 @@ This is `wallet-spa`'s `importantChanges`, which listed the document types a vie
 
 ### References within a table are not foreign keys
 
-**Decision.** `record.transfer_id` and `category.category_id` are plain columns in both schemas: no constraint, and the sync engine does not check them against the domain on write.
+**Decision.** `records.transfer_id` and `categories.category_id` are plain columns in both schemas: no constraint, and the sync engine does not check them against the domain on write.
 
 The two halves of a transfer name each other, so neither can be stored first and no ordering of writes satisfies a constraint on both. A category hierarchy is a tree and could be ordered, by uploading each depth in its own acknowledged batch, but that burdens the client for nothing the constraint would protect. Unconstrained, related rows of one table travel in the same batch in any order.
 
@@ -494,7 +494,7 @@ Means a suite can be replaced without a flag day: new records use the new suite,
 
 ### The stored suite identifier is `cipherSuite`, everywhere
 
-**Decision.** Every column that names the suite a value was produced under is called `cipherSuite`: a sealed row's, a `wallet_access` grant's, and a `users` account's — previously `method` on the first two and `keyMethod` on the third.
+**Decision.** Every column that names the suite a value was produced under is called `cipherSuite`: a sealed row's, a `wallet_grants` grant's, and a `users` account's — previously `method` on the first two and `keyMethod` on the third.
 
 The two existing names disagreed with each other for no reason: `method` and `keyMethod` named the same kind of thing on different tables, and neither read as anything more specific than "how", which a column full of values like `xchacha20poly1305` or `ml-kem1024-p521-qsf` badly needs. `cipherSuite` says on the column what the value actually is — a named bundle of cryptographic algorithms, the sense TLS uses the term in — and reads the same wherever it appears.
 
@@ -514,7 +514,7 @@ Naming each hybrid precisely, rather than reusing the proof of concept's single 
 
 ### A `cipherSuite` names everything needed to reverse it, joined in order
 
-**Decision.** Each `cipherSuite` names every suite needed to open, unwrap or re-derive what it labels, joined with `_` in the order they are applied: `SymEnc` on a sealed row, `KDF_KGenE_KGenS` on a `users` account, `KGenE_KDF_SymEnc` on a `wallet_access` grant. Section 4 of the whitepaper specifies them. Each component resolves in its own registry, so any combination of registered suites can be read, and `registerSuites` refuses a name containing `_` so a composite is never ambiguous.
+**Decision.** Each `cipherSuite` names every suite needed to open, unwrap or re-derive what it labels, joined with `_` in the order they are applied: `SymEnc` on a sealed row, `KDF_KGenE_KGenS` on a `users` account, `KGenE_KDF_SymEnc` on a `wallet_grants` grant. Section 4 of the whitepaper specifies them. Each component resolves in its own registry, so any combination of registered suites can be read, and `registerSuites` refuses a name containing `_` so a composite is never ambiguous.
 
 An account's used to name only its KEM and signer, and a grant's only a KEM, so the KDF of both and the AEAD of a grant were whatever the code's current default happened to be — the dependency crypto-agility exists to remove. Login also derived under the current suite rather than the account's own, because nothing returned it.
 
@@ -546,7 +546,7 @@ A category's `key` is sealed inside the payload like any other value, so the ser
 
 Open: deriving the default categories' identifiers deterministically, as `uuidv5(wallet.id, "category:" + key)`, the same way planned occurrences are. A duplicate would then collide on the primary key and resolve by last-write-wins rather than exist as a second row.
 
-The same would help `planned_label` and `record_label`, whose pairs the server does keep unique. Two offline devices attaching the same label to the same record create two rows, and the server refuses whichever arrives second, which its device then drops from its outbox. With `uuidv5(record.id, "label:" + label.id)` both would be the same row.
+The same would help `planned_labels` and `record_labels`, whose pairs the server does keep unique. Two offline devices attaching the same label to the same record create two rows, and the server refuses whichever arrives second, which its device then drops from its outbox. With `uuidv5(record.id, "label:" + label.id)` both would be the same row.
 
 ### Rotation cost on large wallets
 
@@ -566,7 +566,7 @@ Posting cash is the only method that closes the linkability window completely, s
 
 ### Whether `plannedEntry.approved` is needed at all
 
-If a `record`'s existence, matched by its deterministic identifier, is itself proof that a planned occurrence was approved, then `plannedEntry` may only ever need to record dismissals. Left for whoever implements materialisation. See `architecture.md`.
+If a `records` row's existence, matched by its deterministic identifier, is itself proof that a planned occurrence was approved, then `plannedEntry` may only ever need to record dismissals. Left for whoever implements materialisation. See `architecture.md`.
 
 ### How backups work at all
 

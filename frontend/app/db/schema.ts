@@ -26,7 +26,7 @@ const syncColumns = {
 /**
  * Stored exactly as the server holds it (backend/db/schema.ts), so the grant can be verified and its domain key unwrapped when needed. The domain key itself is never stored unwrapped
  */
-export const walletAccess = p.pgTable('wallet_access', {
+export const walletGrants = p.pgTable('wallet_grants', {
   id: p.uuid().primaryKey().default(defaultUuid),
   // the grantee
   userId: p.uuid('user_id').notNull(),
@@ -47,7 +47,7 @@ export const walletAccess = p.pgTable('wallet_access', {
 /**
  * One verified peer in the owner's known-users list (docs/security-whitepaper.md, Section 7.3). The server seals everything but `id` and `ownerId`, under a key derived from the owner's master key rather than a domain key
  */
-export const knownUser = p.pgTable('known_user', {
+export const knownUsers = p.pgTable('known_users', {
   id: p.uuid().primaryKey().default(defaultUuid),
   ownerId: p.uuid('owner_id').notNull(),
   // the verified peer
@@ -67,7 +67,7 @@ export const knownUser = p.pgTable('known_user', {
   ...syncColumns,
 })
 
-export const wallet = p.pgTable('wallet', {
+export const wallets = p.pgTable('wallets', {
   id: p.uuid().primaryKey().default(defaultUuid),
   name: p.text().notNull(),
   created: p.timestamp({ withTimezone: true }).notNull(),
@@ -75,11 +75,11 @@ export const wallet = p.pgTable('wallet', {
 })
 
 /**
- * No `balance` column: the balance at any date is computed live from `record`, never stored
+ * No `balance` column: the balance at any date is computed live from `records`, never stored
  *
- * Setting a starting balance and correcting drift are both an adjustment `record` under the wallet's protected "adjustments" category
+ * Setting a starting balance and correcting drift are both an adjustment record under the wallet's protected "adjustments" category
  */
-export const account = p.pgTable('account', {
+export const accounts = p.pgTable('accounts', {
   id: p.uuid().primaryKey().default(defaultUuid),
   walletId: p.uuid('wallet_id').notNull(),
   name: p.text().notNull(),
@@ -91,7 +91,7 @@ export const account = p.pgTable('account', {
 })
 
 // hierarchical via `categoryId`. if the parent isn't found, we consider there is no parent
-export const category = p.pgTable('category', {
+export const categories = p.pgTable('categories', {
   id: p.uuid().primaryKey().default(defaultUuid),
   walletId: p.uuid('wallet_id').notNull(),
   categoryId: p.uuid('category_id'),
@@ -107,7 +107,7 @@ export const category = p.pgTable('category', {
   ...syncColumns,
 })
 
-export const label = p.pgTable('label', {
+export const labels = p.pgTable('labels', {
   id: p.uuid().primaryKey().default(defaultUuid),
   walletId: p.uuid('wallet_id').notNull(),
   name: p.text().notNull(),
@@ -116,11 +116,11 @@ export const label = p.pgTable('label', {
 })
 
 /**
- * No `balance` column, for the same reason as `account`: it is `SUM(record.value) WHERE debt_id = X`, computed live
+ * No `balance` column, for the same reason as `accounts`: it is `SUM(record.value) WHERE debt_id = X`, computed live
  *
  * `closed` stays stored because it can be set independently of the balance, such as when writing off a remainder
  */
-export const debt = p.pgTable('debt', {
+export const debts = p.pgTable('debts', {
   id: p.uuid().primaryKey().default(defaultUuid),
   walletId: p.uuid('wallet_id').notNull(),
   payee: p.text().notNull(),
@@ -146,14 +146,14 @@ export const planned = p.pgTable('planned', {
 })
 
 // labels attached to a planned payment, many-to-many
-export const plannedLabel = p.pgTable('planned_label', {
+export const plannedLabels = p.pgTable('planned_labels', {
   id: p.uuid().primaryKey().default(defaultUuid),
   plannedId: p.uuid('planned_id').notNull(),
   labelId: p.uuid('label_id').notNull(),
   ...syncColumns,
 })
 
-export const plannedEntry = p.pgTable('planned_entry', {
+export const plannedEntries = p.pgTable('planned_entries', {
   id: p.uuid().primaryKey().default(defaultUuid),
   plannedId: p.uuid('planned_id').notNull(),
   approved: p.boolean().notNull().default(false),
@@ -163,8 +163,8 @@ export const plannedEntry = p.pgTable('planned_entry', {
 })
 
 // a transfer is two records naming each other in `transferId`. a link whose target isn't stored is not a link
-export const record = p.pgTable(
-  'record',
+export const records = p.pgTable(
+  'records',
   {
     id: p.uuid().primaryKey().default(defaultUuid),
     accountId: p.uuid('account_id').notNull(),
@@ -182,14 +182,14 @@ export const record = p.pgTable(
   (table) => [
     // backs the live balance query: SUM(value) WHERE account_id = X AND datetime <= asOf AND NOT deleted
     p
-      .index('record_account_datetime_idx')
+      .index('records_account_datetime_idx')
       .on(table.accountId, table.datetime)
       .where(sql`NOT ${table.deleted}`),
   ],
 )
 
 // labels attached to a record, many-to-many
-export const recordLabel = p.pgTable('record_label', {
+export const recordLabels = p.pgTable('record_labels', {
   id: p.uuid().primaryKey().default(defaultUuid),
   recordId: p.uuid('record_id').notNull(),
   labelId: p.uuid('label_id').notNull(),
@@ -213,7 +213,7 @@ export const syncOutbox = p.pgTable(
 /**
  * How far each stream has downloaded, sent as `lastOnline` when it reconnects. Never synced
  */
-export const syncCursor = p.pgTable('sync_cursor', {
+export const syncCursors = p.pgTable('sync_cursors', {
   // `${registration}:${domainId}`
   stream: p.text().primaryKey(),
   // the latest server `syncedAt` received, in the server's clock
@@ -223,7 +223,7 @@ export const syncCursor = p.pgTable('sync_cursor', {
 /**
  * A domain key rotation this device started and hasn't completed, so it resumes after a restart (docs/security-whitepaper.md, Section 8.3). Never synced
  */
-export const keyRotation = p.pgTable('key_rotation', {
+export const keyRotations = p.pgTable('key_rotations', {
   walletId: p.uuid('wallet_id').primaryKey(),
   // DOM_KEY_W', in plaintext like the wallet's rows it seals
   domainKey: bytea('domain_key').notNull(),
@@ -235,16 +235,16 @@ export const keyRotation = p.pgTable('key_rotation', {
     .defaultNow(),
 })
 
-export type WalletAccess = typeof walletAccess.$inferSelect
-export type KnownUser = typeof knownUser.$inferSelect
-export type KeyRotation = typeof keyRotation.$inferSelect
-export type Wallet = typeof wallet.$inferSelect
-export type Account = typeof account.$inferSelect
-export type Category = typeof category.$inferSelect
-export type Label = typeof label.$inferSelect
-export type Debt = typeof debt.$inferSelect
+export type WalletGrant = typeof walletGrants.$inferSelect
+export type KnownUser = typeof knownUsers.$inferSelect
+export type KeyRotation = typeof keyRotations.$inferSelect
+export type Wallet = typeof wallets.$inferSelect
+export type Account = typeof accounts.$inferSelect
+export type Category = typeof categories.$inferSelect
+export type Label = typeof labels.$inferSelect
+export type Debt = typeof debts.$inferSelect
 export type Planned = typeof planned.$inferSelect
-export type PlannedLabel = typeof plannedLabel.$inferSelect
-export type PlannedEntry = typeof plannedEntry.$inferSelect
-export type Record = typeof record.$inferSelect
-export type RecordLabel = typeof recordLabel.$inferSelect
+export type PlannedLabel = typeof plannedLabels.$inferSelect
+export type PlannedEntry = typeof plannedEntries.$inferSelect
+export type Record = typeof records.$inferSelect
+export type RecordLabel = typeof recordLabels.$inferSelect

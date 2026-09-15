@@ -1,19 +1,19 @@
-import { knownUser } from '../../db/schema'
+import { knownUsers } from '../../db/schema'
 import { defineSyncTable } from '../registry'
 import { isOwnDomain } from './access'
 
 /**
  * The domain of known users is the owner's user id: you sync your own known-users list and nobody else's
  */
-export const knownUserSync = defineSyncTable({
-  name: 'known_user',
-  table: knownUser,
+export const knownUsersSync = defineSyncTable({
+  name: 'known_users',
+  table: knownUsers,
   columns: {
-    id: knownUser.id,
-    opTime: knownUser.opTime,
-    deleted: knownUser.deleted,
-    syncedAt: knownUser.syncedAt,
-    domain: knownUser.ownerId,
+    id: knownUsers.id,
+    opTime: knownUsers.opTime,
+    deleted: knownUsers.deleted,
+    syncedAt: knownUsers.syncedAt,
+    domain: knownUsers.ownerId,
   },
   canAccess: isOwnDomain,
   canWrite: isOwnDomain,

@@ -20,8 +20,8 @@ const nickname = ref(greeting.value?.nickname ?? '')
 
 // deleted entries too, since a new entry takes the version after all of them
 const knownUsers = liveIncrementalQuery(
-  db.select().from(schema.knownUser),
-  schema.knownUser.id,
+  db.select().from(schema.knownUsers),
+  schema.knownUsers.id,
 )
 // our current entry for whoever the link introduces
 const current = computed(() => {
@@ -50,15 +50,15 @@ async function verify() {
     )
     await db.transaction(async (tx) => {
       await tx
-        .update(schema.knownUser)
+        .update(schema.knownUsers)
         .set({ deleted: true })
         .where(
           and(
-            eq(schema.knownUser.userId, peer.userId),
-            not(schema.knownUser.deleted),
+            eq(schema.knownUsers.userId, peer.userId),
+            not(schema.knownUsers.deleted),
           ),
         )
-      await tx.insert(schema.knownUser).values(peer)
+      await tx.insert(schema.knownUsers).values(peer)
     })
     await navigateTo(localePath('/known-users'))
   } catch (e) {

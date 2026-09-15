@@ -1,14 +1,14 @@
 import { and, eq } from 'drizzle-orm'
 import { db } from '../db/database'
-import { walletRotation } from '../db/schema'
+import { walletRotations } from '../db/schema'
 import { getSyncTable } from '../sync/registry'
 import { createDrizzleSyncStore } from '../sync/store'
 import { ownsWallet } from '../sync/tables/access'
-import { walletSync } from '../sync/tables/wallet'
+import { walletsSync } from '../sync/tables/wallets'
 import { Caller, Row } from '../sync/types'
 
 // scoped by the wallet sync registration, so this never returns a wallet the stream wouldn't
-const store = createDrizzleSyncStore(getSyncTable(walletSync.name))
+const store = createDrizzleSyncStore(getSyncTable(walletsSync.name))
 
 export function findWallets(userId: string, ids: string[]): Promise<Row[]> {
   return store.selectByIdsInDomain(userId, ids)
@@ -33,18 +33,18 @@ export async function lockWallet(
     return 'not_owner'
   }
   const insert = db
-    .insert(walletRotation)
+    .insert(walletRotations)
     .values({ walletId, sessionId: caller.sessionId })
   await (takeOver
     ? insert.onConflictDoUpdate({
-        target: walletRotation.walletId,
+        target: walletRotations.walletId,
         set: { sessionId: caller.sessionId },
       })
-    : insert.onConflictDoNothing({ target: walletRotation.walletId }))
+    : insert.onConflictDoNothing({ target: walletRotations.walletId }))
   const [lock] = await db
-    .select({ sessionId: walletRotation.sessionId })
-    .from(walletRotation)
-    .where(eq(walletRotation.walletId, walletId))
+    .select({ sessionId: walletRotations.sessionId })
+    .from(walletRotations)
+    .where(eq(walletRotations.walletId, walletId))
   return lock?.sessionId === caller.sessionId ? 'held' : 'held_elsewhere'
 }
 
@@ -58,16 +58,16 @@ export async function unlockWallet(
   walletId: string,
 ): Promise<boolean> {
   await db
-    .delete(walletRotation)
+    .delete(walletRotations)
     .where(
       and(
-        eq(walletRotation.walletId, walletId),
-        eq(walletRotation.sessionId, caller.sessionId),
+        eq(walletRotations.walletId, walletId),
+        eq(walletRotations.sessionId, caller.sessionId),
       ),
     )
   const [lock] = await db
-    .select({ sessionId: walletRotation.sessionId })
-    .from(walletRotation)
-    .where(eq(walletRotation.walletId, walletId))
+    .select({ sessionId: walletRotations.sessionId })
+    .from(walletRotations)
+    .where(eq(walletRotations.walletId, walletId))
   return !lock
 }

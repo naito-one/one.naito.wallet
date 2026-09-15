@@ -75,8 +75,8 @@ export const users = p.pgTable('users', {
 /**
  * A logged-in client. The server keeps only a hash of its bearer token, so a database dump yields no usable session
  */
-export const session = p.pgTable(
-  'session',
+export const sessions = p.pgTable(
+  'sessions',
   {
     id: p.uuid().primaryKey().default(defaultUuid),
     userId: p
@@ -100,8 +100,8 @@ export const session = p.pgTable(
  *
  * Synchronised to the grantee, whose user id is its domain, so a change to what they can reach reaches them live. The client stores it as-is
  */
-export const walletAccess = p.pgTable(
-  'wallet_access',
+export const walletGrants = p.pgTable(
+  'wallet_grants',
   {
     id: p.uuid().primaryKey().default(defaultUuid),
 
@@ -113,7 +113,7 @@ export const walletAccess = p.pgTable(
     walletId: p
       .uuid('wallet_id')
       .notNull()
-      .references(() => wallet.id, { onDelete: 'cascade' }),
+      .references(() => wallets.id, { onDelete: 'cascade' }),
 
     // whoever signed `signature` below — SK_S_bob in the whitepaper's notation. No ON DELETE rule: what happens to grants a user issued to others, once that user is deleted, is still open (docs/decisions.md)
     grantedBy: p
@@ -146,11 +146,11 @@ export const walletAccess = p.pgTable(
 /**
  * The rotation flag of a wallet whose domain key is being replaced (docs/security-whitepaper.md, Section 8.3). While a row exists, the sync engine refuses the wallet to every session but `sessionId`. Never synchronised
  */
-export const walletRotation = p.pgTable('wallet_rotation', {
+export const walletRotations = p.pgTable('wallet_rotations', {
   walletId: p
     .uuid('wallet_id')
     .primaryKey()
-    .references(() => wallet.id, { onDelete: 'cascade' }),
+    .references(() => wallets.id, { onDelete: 'cascade' }),
   // no foreign key: the lock outlives a session that ends before the rotation completes, until the device holding the rotation takes it over from a new session
   sessionId: p.uuid('session_id').notNull(),
   startedAt: p
@@ -164,7 +164,7 @@ export const walletRotation = p.pgTable('wallet_rotation', {
  *
  * Synchronised with the owner's user id as its domain, rather than a wallet. The client stores it decrypted, see frontend/app/db/schema.ts
  */
-export const knownUser = p.pgTable('known_user', {
+export const knownUsers = p.pgTable('known_users', {
   id: p.uuid().primaryKey().default(defaultUuid),
   ownerId: p
     .uuid('owner_id')
@@ -176,50 +176,50 @@ export const knownUser = p.pgTable('known_user', {
   ...syncColumns,
 })
 
-export const wallet = p.pgTable('wallet', {
+export const wallets = p.pgTable('wallets', {
   id: p.uuid().primaryKey().default(defaultUuid),
   ...sealedColumns,
   ...syncColumns,
 })
 
-export const account = p.pgTable('account', {
+export const accounts = p.pgTable('accounts', {
   id: p.uuid().primaryKey().default(defaultUuid),
   walletId: p
     .uuid('wallet_id')
     .notNull()
-    .references(() => wallet.id, { onDelete: 'cascade' }),
+    .references(() => wallets.id, { onDelete: 'cascade' }),
   ...sealedColumns,
   ...syncColumns,
 })
 
 // hierarchical via `categoryId`, which has no foreign key so a parent and its children can be written in one batch in any order (docs/decisions.md)
-export const category = p.pgTable('category', {
+export const categories = p.pgTable('categories', {
   id: p.uuid().primaryKey().default(defaultUuid),
   walletId: p
     .uuid('wallet_id')
     .notNull()
-    .references(() => wallet.id, { onDelete: 'cascade' }),
+    .references(() => wallets.id, { onDelete: 'cascade' }),
   categoryId: p.uuid('category_id'),
   ...sealedColumns,
   ...syncColumns,
 })
 
-export const label = p.pgTable('label', {
+export const labels = p.pgTable('labels', {
   id: p.uuid().primaryKey().default(defaultUuid),
   walletId: p
     .uuid('wallet_id')
     .notNull()
-    .references(() => wallet.id, { onDelete: 'cascade' }),
+    .references(() => wallets.id, { onDelete: 'cascade' }),
   ...sealedColumns,
   ...syncColumns,
 })
 
-export const debt = p.pgTable('debt', {
+export const debts = p.pgTable('debts', {
   id: p.uuid().primaryKey().default(defaultUuid),
   walletId: p
     .uuid('wallet_id')
     .notNull()
-    .references(() => wallet.id, { onDelete: 'cascade' }),
+    .references(() => wallets.id, { onDelete: 'cascade' }),
   ...sealedColumns,
   ...syncColumns,
 })
@@ -229,18 +229,18 @@ export const planned = p.pgTable('planned', {
   accountId: p
     .uuid('account_id')
     .notNull()
-    .references(() => account.id, { onDelete: 'cascade' }),
+    .references(() => accounts.id, { onDelete: 'cascade' }),
   categoryId: p
     .uuid('category_id')
     .notNull()
-    .references(() => category.id, { onDelete: 'cascade' }),
+    .references(() => categories.id, { onDelete: 'cascade' }),
   ...sealedColumns,
   ...syncColumns,
 })
 
 // labels attached to a planned payment, many-to-many. nothing to seal
-export const plannedLabel = p.pgTable(
-  'planned_label',
+export const plannedLabels = p.pgTable(
+  'planned_labels',
   {
     id: p.uuid().primaryKey().default(defaultUuid),
     plannedId: p
@@ -250,13 +250,13 @@ export const plannedLabel = p.pgTable(
     labelId: p
       .uuid('label_id')
       .notNull()
-      .references(() => label.id, { onDelete: 'cascade' }),
+      .references(() => labels.id, { onDelete: 'cascade' }),
     ...syncColumns,
   },
   (table) => [p.unique().on(table.plannedId, table.labelId)],
 )
 
-export const plannedEntry = p.pgTable('planned_entry', {
+export const plannedEntries = p.pgTable('planned_entries', {
   id: p.uuid().primaryKey().default(defaultUuid),
   plannedId: p
     .uuid('planned_id')
@@ -267,17 +267,19 @@ export const plannedEntry = p.pgTable('planned_entry', {
 })
 
 // a transfer is two records naming each other in `transferId`, which has no foreign key so both halves can be written in one batch (docs/decisions.md)
-export const record = p.pgTable('record', {
+export const records = p.pgTable('records', {
   id: p.uuid().primaryKey().default(defaultUuid),
   accountId: p
     .uuid('account_id')
     .notNull()
-    .references(() => account.id, { onDelete: 'cascade' }),
+    .references(() => accounts.id, { onDelete: 'cascade' }),
   categoryId: p
     .uuid('category_id')
     .notNull()
-    .references(() => category.id, { onDelete: 'cascade' }),
-  debtId: p.uuid('debt_id').references(() => debt.id, { onDelete: 'set null' }),
+    .references(() => categories.id, { onDelete: 'cascade' }),
+  debtId: p
+    .uuid('debt_id')
+    .references(() => debts.id, { onDelete: 'set null' }),
   transferId: p.uuid('transfer_id'),
   plannedId: p
     .uuid('planned_id')
@@ -287,35 +289,35 @@ export const record = p.pgTable('record', {
 })
 
 // labels attached to a record, many-to-many. nothing to seal
-export const recordLabel = p.pgTable(
-  'record_label',
+export const recordLabels = p.pgTable(
+  'record_labels',
   {
     id: p.uuid().primaryKey().default(defaultUuid),
     recordId: p
       .uuid('record_id')
       .notNull()
-      .references(() => record.id, { onDelete: 'cascade' }),
+      .references(() => records.id, { onDelete: 'cascade' }),
     labelId: p
       .uuid('label_id')
       .notNull()
-      .references(() => label.id, { onDelete: 'cascade' }),
+      .references(() => labels.id, { onDelete: 'cascade' }),
     ...syncColumns,
   },
   (table) => [p.unique().on(table.recordId, table.labelId)],
 )
 
 export type User = typeof users.$inferSelect
-export type Session = typeof session.$inferSelect
-export type WalletAccess = typeof walletAccess.$inferSelect
-export type WalletRotation = typeof walletRotation.$inferSelect
-export type KnownUser = typeof knownUser.$inferSelect
-export type Wallet = typeof wallet.$inferSelect
-export type Account = typeof account.$inferSelect
-export type Category = typeof category.$inferSelect
-export type Label = typeof label.$inferSelect
-export type Debt = typeof debt.$inferSelect
+export type Session = typeof sessions.$inferSelect
+export type WalletGrant = typeof walletGrants.$inferSelect
+export type WalletRotation = typeof walletRotations.$inferSelect
+export type KnownUser = typeof knownUsers.$inferSelect
+export type Wallet = typeof wallets.$inferSelect
+export type Account = typeof accounts.$inferSelect
+export type Category = typeof categories.$inferSelect
+export type Label = typeof labels.$inferSelect
+export type Debt = typeof debts.$inferSelect
 export type Planned = typeof planned.$inferSelect
-export type PlannedLabel = typeof plannedLabel.$inferSelect
-export type PlannedEntry = typeof plannedEntry.$inferSelect
-export type Record = typeof record.$inferSelect
-export type RecordLabel = typeof recordLabel.$inferSelect
+export type PlannedLabel = typeof plannedLabels.$inferSelect
+export type PlannedEntry = typeof plannedEntries.$inferSelect
+export type Record = typeof records.$inferSelect
+export type RecordLabel = typeof recordLabels.$inferSelect

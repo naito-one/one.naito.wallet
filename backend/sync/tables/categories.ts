@@ -1,16 +1,16 @@
-import { category } from '../../db/schema'
+import { categories } from '../../db/schema'
 import { defineSyncTable } from '../registry'
 import { canAccessWallet, canWriteWallet } from './access'
 
-export const categorySync = defineSyncTable({
-  name: 'category',
-  table: category,
+export const categoriesSync = defineSyncTable({
+  name: 'categories',
+  table: categories,
   columns: {
-    id: category.id,
-    opTime: category.opTime,
-    deleted: category.deleted,
-    syncedAt: category.syncedAt,
-    domain: category.walletId,
+    id: categories.id,
+    opTime: categories.opTime,
+    deleted: categories.deleted,
+    syncedAt: categories.syncedAt,
+    domain: categories.walletId,
   },
   canAccess: canAccessWallet,
   canWrite: canWriteWallet,

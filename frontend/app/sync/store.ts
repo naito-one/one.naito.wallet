@@ -30,7 +30,7 @@ const APPLY_CHUNK_SIZE = 500
  * Everything the sync engine reads and writes in the local database
  */
 export function createLocalStore(db: LocalDb) {
-  const { syncCursor, syncOutbox } = schema
+  const { syncCursors, syncOutbox } = schema
 
   // joins a table onto its own outbox entries
   const queued = (table: ClientSyncTable) =>
@@ -59,12 +59,12 @@ export function createLocalStore(db: LocalDb) {
         }
         if (cursor) {
           await tx
-            .insert(syncCursor)
+            .insert(syncCursors)
             .values(cursor)
             .onConflictDoUpdate({
-              target: syncCursor.stream,
+              target: syncCursors.stream,
               set: {
-                syncedAt: sql`greatest(${syncCursor.syncedAt}, excluded.synced_at)`,
+                syncedAt: sql`greatest(${syncCursors.syncedAt}, excluded.synced_at)`,
               },
             })
         }
@@ -76,9 +76,9 @@ export function createLocalStore(db: LocalDb) {
      */
     async getCursor(stream: string): Promise<Date | undefined> {
       const rows = await db
-        .select({ syncedAt: syncCursor.syncedAt })
-        .from(syncCursor)
-        .where(eq(syncCursor.stream, stream))
+        .select({ syncedAt: syncCursors.syncedAt })
+        .from(syncCursors)
+        .where(eq(syncCursors.stream, stream))
       return rows[0]?.syncedAt
     },
 
@@ -186,12 +186,12 @@ export function createLocalStore(db: LocalDb) {
      * Every grant and known-users entry stored, deleted ones included. The local database only holds ones for the current user: the grants they hold or issued, and their own known users
      */
     async grantsAndKnownUsers(): Promise<{
-      grants: schema.WalletAccess[]
+      grants: schema.WalletGrant[]
       knownUsers: schema.KnownUser[]
     }> {
       const [grants, knownUsers] = await Promise.all([
-        db.select().from(schema.walletAccess),
-        db.select().from(schema.knownUser),
+        db.select().from(schema.walletGrants),
+        db.select().from(schema.knownUsers),
       ])
       return { grants, knownUsers }
     },
@@ -204,9 +204,9 @@ export function createLocalStore(db: LocalDb) {
         for (const table of new Set(syncTableList.map((t) => t.table))) {
           await tx.delete(table)
         }
-        await tx.delete(syncCursor)
+        await tx.delete(syncCursors)
         await tx.delete(syncOutbox)
-        await tx.delete(schema.keyRotation)
+        await tx.delete(schema.keyRotations)
       })
     },
 
@@ -214,7 +214,7 @@ export function createLocalStore(db: LocalDb) {
      * Rotations this device started and hasn't completed
      */
     async rotations(): Promise<schema.KeyRotation[]> {
-      return db.select().from(schema.keyRotation)
+      return db.select().from(schema.keyRotations)
     },
 
     /**
@@ -223,7 +223,7 @@ export function createLocalStore(db: LocalDb) {
     async rewindCursors(walletId: string) {
       const origin = new Date(0)
       await db
-        .insert(syncCursor)
+        .insert(syncCursors)
         .values(
           syncTableList
             .filter((t) => t.scope === 'wallet')
@@ -233,7 +233,7 @@ export function createLocalStore(db: LocalDb) {
             })),
         )
         .onConflictDoUpdate({
-          target: syncCursor.stream,
+          target: syncCursors.stream,
           set: { syncedAt: origin },
         })
     },
@@ -307,19 +307,19 @@ export function createLocalStore(db: LocalDb) {
      * Drop the grant `userId` holds on `walletId` as if the server had delivered it dropped, for a wallet the server no longer has
      */
     async dropHeldGrant(userId: string, walletId: string) {
-      const { walletAccess } = schema
+      const { walletGrants } = schema
       await db.transaction(async (tx) => {
         await tx.execute(sql`SELECT set_config('nt1.remote', 'on', true)`)
         await tx
-          .update(walletAccess)
+          .update(walletGrants)
           .set({
             deleted: true,
-            opTime: sql`${walletAccess.opTime} + interval '1 millisecond'`,
+            opTime: sql`${walletGrants.opTime} + interval '1 millisecond'`,
           })
           .where(
             and(
-              eq(walletAccess.userId, userId),
-              eq(walletAccess.walletId, walletId),
+              eq(walletGrants.userId, userId),
+              eq(walletGrants.walletId, walletId),
             ),
           )
       })
@@ -330,17 +330,17 @@ export function createLocalStore(db: LocalDb) {
      */
     async missingWallets(userId: string): Promise<string[]> {
       const rows = await db
-        .select({ walletId: schema.walletAccess.walletId })
-        .from(schema.walletAccess)
+        .select({ walletId: schema.walletGrants.walletId })
+        .from(schema.walletGrants)
         .leftJoin(
-          schema.wallet,
-          eq(schema.wallet.id, schema.walletAccess.walletId),
+          schema.wallets,
+          eq(schema.wallets.id, schema.walletGrants.walletId),
         )
         .where(
           and(
-            eq(schema.walletAccess.userId, userId),
-            not(schema.walletAccess.deleted),
-            isNull(schema.wallet.id),
+            eq(schema.walletGrants.userId, userId),
+            not(schema.walletGrants.deleted),
+            isNull(schema.wallets.id),
           ),
         )
       return rows.map((r) => r.walletId)
@@ -367,9 +367,9 @@ export function createLocalStore(db: LocalDb) {
             .where(eq(table.wallet!, walletId))
           await tx.delete(table.table).where(inArray(table.id, ids))
         }
-        await tx.delete(syncCursor).where(
+        await tx.delete(syncCursors).where(
           inArray(
-            syncCursor.stream,
+            syncCursors.stream,
             tables.map((t) => `${t.name}:${walletId}`),
           ),
         )

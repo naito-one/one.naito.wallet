@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { account } from '../db/schema'
+import { accounts } from '../db/schema'
 import { delay } from '../lib/shared'
 import {
   runSyncStream,
@@ -203,19 +203,19 @@ async function waitFor(
 }
 
 /**
- * A standalone registration against the real `account` schema, so that column resolution is exercised for real
+ * A standalone registration against the real `accounts` schema, so that column resolution is exercised for real
  *
- * Registered without importing `sync/tables/account.ts`, which would pull in the real database module
+ * Registered without importing `sync/tables/accounts.ts`, which would pull in the real database module
  */
 const testAccountTable = defineSyncTable({
   name: 'account-test',
-  table: account,
+  table: accounts,
   columns: {
-    id: account.id,
-    opTime: account.opTime,
-    deleted: account.deleted,
-    syncedAt: account.syncedAt,
-    domain: account.walletId,
+    id: accounts.id,
+    opTime: accounts.opTime,
+    deleted: accounts.deleted,
+    syncedAt: accounts.syncedAt,
+    domain: accounts.walletId,
   },
   // no db access for this test, so we just say yes. the access restriction is table specific and not tested here
   canAccess: async () => true,

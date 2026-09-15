@@ -90,7 +90,7 @@ export const ML_KEM_1024_P521_QSF = kemSuite(
 )
 
 /**
- * Every key encapsulation suite this client can still use, by the name a `users` account's or a `wallet_access` grant's `cipherSuite` names it with. Deleting an entry here is what actually retires a suite — anything still tagged with a name no longer listed can no longer be decapsulated
+ * Every key encapsulation suite this client can still use, by the name a `users` account's or a `wallet_grants` grant's `cipherSuite` names it with. Deleting an entry here is what actually retires a suite — anything still tagged with a name no longer listed can no longer be decapsulated
  */
 export const kemSuites = registerSuites([
   ML_KEM_1024,

@@ -302,12 +302,12 @@ export namespace users {
         keys: AccountKeys
 
         /**
-         * Every grant the account issued, rewritten under `keys`, as `wallet_access_issued` accepts them
+         * Every grant the account issued, rewritten under `keys`, as `wallet_grants_issued` accepts them
          */
         grants: sync.Row[]
 
         /**
-         * The account's known-users list, sealed under `keys`, as `known_user` accepts it
+         * The account's known-users list, sealed under `keys`, as `known_users` accepts it
          */
         knownUsers: sync.Row[]
     }

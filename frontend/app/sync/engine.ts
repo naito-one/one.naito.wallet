@@ -1,7 +1,7 @@
 import type { PGliteWithLive } from '@electric-sql/pglite/live'
 import { equalBytes } from '@noble/ciphers/utils.js'
 import { reactive } from 'vue'
-import { walletAccess, type WalletAccess } from '../db/schema'
+import { walletGrants, type WalletGrant } from '../db/schema'
 import { getDomainKey, setRotatingKey, unwrapHeldGrants } from '../lib/session'
 import { delay } from '../lib/shared'
 import { decode } from './codec'
@@ -89,7 +89,7 @@ const QUEUED_QUERY =
 /**
  * Keeps the local database and the server in step, with nothing asked of the app beyond ordinary writes to PGlite and saying which tables it needs
  *
- * Downloads: opens every demanded stream, plus always `wallet_access_held` and `known_user`, and stores what arrives in any order. Each stream resumes from its own cursor
+ * Downloads: opens every demanded stream, plus always `wallet_grants_held` and `known_users`, and stores what arrives in any order. Each stream resumes from its own cursor
  *
  * Keys: held grants are unwrapped on start, whenever they arrive, and whenever the known user who issued one changes, and a stream whose rows are sealed under a domain key opens only once that key is held
  *
@@ -129,7 +129,7 @@ export class SyncEngine {
    */
   private queued = new Map<string, number>()
   /**
-   * `KEY_TABLES` that completed their initial sync since starting. Once all have, every key the `wallet` stream needs is unwrapped
+   * `KEY_TABLES` that completed their initial sync since starting. Once all have, every key the `wallets` stream needs is unwrapped
    */
   private keysLive = new Set<SyncTableName>()
   /**
@@ -479,7 +479,7 @@ export class SyncEngine {
     if (!this.keysSynced()) {
       return false
     }
-    // `wallet` spans every held wallet
+    // `wallets` spans every held wallet
     return (
       table.scope === 'user' ||
       (getDomainKey(domainId) !== undefined && !this.heldBack(domainId))
@@ -528,10 +528,7 @@ export class SyncEngine {
   /**
    * Unwrap the grants `userId` holds that `which` selects, against the known users stored
    */
-  private async unwrap(
-    userId: string,
-    which: (grant: WalletAccess) => boolean,
-  ) {
+  private async unwrap(userId: string, which: (grant: WalletGrant) => boolean) {
     const { grants, knownUsers } = await this.store.grantsAndKnownUsers()
     await unwrapHeldGrants(
       grants.filter((grant) => grant.userId === userId && which(grant)),
@@ -690,11 +687,11 @@ export class SyncEngine {
     if (rows.length === 0 || !userId) {
       return
     }
-    let which: (grant: WalletAccess) => boolean
-    if (table.table === walletAccess) {
+    let which: (grant: WalletGrant) => boolean
+    if (table.table === walletGrants) {
       const ids = new Set(rows.map((row) => row.id))
       which = (grant) => ids.has(grant.id)
-    } else if (table === syncTables.known_user) {
+    } else if (table === syncTables.known_users) {
       const peers = new Set(rows.map((row) => row.userId))
       which = (grant) => peers.has(grant.grantedBy)
     } else {
@@ -709,7 +706,7 @@ export class SyncEngine {
       affected.map((grant) => [grant.walletId, getDomainKey(grant.walletId)]),
     )
     await unwrapHeldGrants(affected, knownUsers)
-    // the `wallet` stream skipped a wallet row re-encrypted under a key this device didn't hold yet
+    // the `wallets` stream skipped a wallet row re-encrypted under a key this device didn't hold yet
     const rotated = [...before]
       .filter(([walletId, key]) => {
         const now = getDomainKey(walletId)
@@ -743,7 +740,7 @@ export class SyncEngine {
   /**
    * Fetch the wallets we hold a grant for but we don't have locally as well as `stale` ones for which the key was rotated
    *
-   * The `wallet` stream can't deliver either: a wallet a new grant brings into reach hasn't changed itself, and a wallet row re-encrypted under a key we didn't hold yet was skipped
+   * The `wallets` stream can't deliver either: a wallet a new grant brings into reach hasn't changed itself, and a wallet row re-encrypted under a key we didn't hold yet was skipped
    */
   private async fetchWallets(stale: string[] = []) {
     if (!this.userId) {
@@ -763,12 +760,12 @@ export class SyncEngine {
       const rows: Row[] = []
       for (const row of await this.deps.findWallets(ids)) {
         try {
-          rows.push(await decode(syncTables.wallet, row))
+          rows.push(await decode(syncTables.wallets, row))
         } catch (err) {
           console.error(`Skipping unreadable wallet ${row.id}`, err)
         }
       }
-      await this.store.applyRemote(syncTables.wallet, rows)
+      await this.store.applyRemote(syncTables.wallets, rows)
     } catch (err) {
       console.error('Failed to fetch newly granted wallets', err)
     }
