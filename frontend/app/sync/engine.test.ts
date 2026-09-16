@@ -779,6 +779,32 @@ describe('sync engine', () => {
     error.mockRestore()
   })
 
+  it('reads a grant from someone unverified once the app verifies them, without waiting for the entry to come back from the server', async () => {
+    // we expect errors, this prevents them from showing in the test run output
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const DOM_KEY_W = PRG(32)
+    setDomainKey(SHARED_WALLET, DOM_KEY_W)
+    server.initial.set(`wallet_grants_held:${USER}`, [
+      await wire(
+        syncTables.wallet_grants_held,
+        peerGrant(SHARED_WALLET, DOM_KEY_W),
+      ),
+    ])
+    loginAgain()
+
+    await engine.start(USER)
+    await waitFor(() => engine.status.live >= 2)
+    await delay(200)
+    expect(getDomainKey(SHARED_WALLET)).toBeUndefined()
+
+    // what accepting a greeting link writes, before the engine uploads it
+    await db.insert(schema.knownUsers).values(knownPeer())
+
+    await waitFor(() => getDomainKey(SHARED_WALLET) !== undefined)
+    expect(getDomainKey(SHARED_WALLET)).toEqual(DOM_KEY_W)
+    error.mockRestore()
+  })
+
   it('settles once the streams we asked for have completed their initial sync and uploaded what they had queued', async () => {
     server.ackDelay = 50
     await engine.start(USER)

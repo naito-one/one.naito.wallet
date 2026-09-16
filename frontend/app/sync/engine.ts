@@ -85,6 +85,7 @@ const FIRST_WALLET_LEVEL = Math.min(
 // not made with drizzle as it is used with the live query system
 const QUEUED_QUERY =
   'SELECT table_name, count(*)::int AS count FROM sync_outbox GROUP BY table_name'
+const PEERS_QUERY = 'SELECT user_id FROM known_users WHERE NOT deleted'
 
 /**
  * Keeps the local database and the server in step, with nothing asked of the app beyond ordinary writes to PGlite and saying which tables it needs
@@ -141,6 +142,7 @@ export class SyncEngine {
    */
   private resyncing = new Set<string>()
   private unsubscribe?: () => Promise<void>
+  private rekeying: Promise<void> = Promise.resolve()
   private running?: Promise<void>
   private again = false
   private timer?: ReturnType<typeof setTimeout>
@@ -176,16 +178,24 @@ export class SyncEngine {
     for (const rotation of await this.store.rotations()) {
       setRotatingKey(rotation.walletId, rotation.domainKey)
     }
-    // called with the current counts first, then on every change
-    const live = await this.deps.pg.live.query<{
-      table_name: string
-      count: number
-    }>(QUEUED_QUERY, [], (results) => this.onQueued(results.rows))
+    // called with the current rows first, then on every change
+    const [queued, peers] = await Promise.all([
+      this.deps.pg.live.query<{
+        table_name: string
+        count: number
+      }>(QUEUED_QUERY, [], (results) => this.onQueued(results.rows)),
+      // the app writes a known user itself when it accepts a greeting link, so watching the table unwraps the grants they issued without waiting for the entry to come back from the server
+      this.deps.pg.live.query<{ user_id: string }>(PEERS_QUERY, [], (results) =>
+        this.onKnownUsers(results.rows.map((peer) => peer.user_id)),
+      ),
+    ])
     if (this.userId !== userId) {
-      await live.unsubscribe()
+      await Promise.all([queued.unsubscribe(), peers.unsubscribe()])
       return
     }
-    this.unsubscribe = () => live.unsubscribe()
+    this.unsubscribe = async () => {
+      await Promise.all([queued.unsubscribe(), peers.unsubscribe()])
+    }
   }
 
   /**
@@ -683,18 +693,37 @@ export class SyncEngine {
   }
 
   private async onApplied(table: ClientSyncTable, rows: Row[]) {
-    const userId = this.userId
-    if (rows.length === 0 || !userId) {
+    // a known-users row goes through the live query in `start` instead, which sees it however it was written
+    if (rows.length === 0 || table.table !== walletGrants) {
       return
     }
-    let which: (grant: WalletGrant) => boolean
-    if (table.table === walletGrants) {
-      const ids = new Set(rows.map((row) => row.id))
-      which = (grant) => ids.has(grant.id)
-    } else if (table === syncTables.known_users) {
-      const peers = new Set(rows.map((row) => row.userId))
-      which = (grant) => peers.has(grant.grantedBy)
-    } else {
+    const ids = new Set(rows.map((row) => row.id))
+    await this.rekey((grant) => ids.has(grant.id))
+  }
+
+  /**
+   * Unwrap the grants these peers issued again, whether their entry arrived from a stream or the app just verified them
+   */
+  private onKnownUsers(userIds: string[]) {
+    const peers = new Set(userIds)
+    void this.rekey((grant) => peers.has(grant.grantedBy))
+  }
+
+  /**
+   * Unwrap the grants `which` selects again, and open what their keys reach
+   *
+   * Waits for previous invocations to complete: unwrapping forgets a key before setting it again, so two conccurent runs would leave a row unreadable
+   */
+  private rekey(which: (grant: WalletGrant) => boolean): Promise<void> {
+    this.rekeying = this.rekeying
+      .then(() => this.rekeyGrants(which))
+      .catch((err) => console.error('Failed to unwrap grants again', err))
+    return this.rekeying
+  }
+
+  private async rekeyGrants(which: (grant: WalletGrant) => boolean) {
+    const userId = this.userId
+    if (!userId) {
       return
     }
     // the stored versions, which a stale received row doesn't replace
@@ -702,6 +731,9 @@ export class SyncEngine {
     const affected = grants.filter(
       (grant) => grant.userId === userId && which(grant),
     )
+    if (affected.length === 0) {
+      return
+    }
     const before = new Map(
       affected.map((grant) => [grant.walletId, getDomainKey(grant.walletId)]),
     )
