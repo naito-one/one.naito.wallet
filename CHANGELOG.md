@@ -25,6 +25,10 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 ### Added
 
+- Logging in or signing up asks the browser to keep the local database, so it isn't evicted when the device runs short of room, along with anything written offline that hasn't been uploaded yet.
+
+- The local database runs in a web worker that every open tab shares through a leader election, so the app can be used in several tabs at once. A tab that is hidden closes its sync streams and its connection to that worker, so the browser can restore the page from its back/forward cache, and opens them again when it does. A session on a device the user didn't trust is still discarded when its tab goes away, which by design limits it to one tab.
+
 - Accounts: `POST /api/users` registers one and logs it in, `GET /api/users/:username/salt` returns the salt and cipher suite to derive the authentication key with, and `POST /api/sessions` and `DELETE /api/sessions/current` log in and out.
 
 - `GET /api/wallets` returns the wallets a newly received access grant names, which the sync stream cannot push.

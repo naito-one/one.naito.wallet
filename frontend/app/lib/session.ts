@@ -331,30 +331,28 @@ export async function logout() {
 /**
  * True if we would loose changes by unloading the page (untrusted device & pending changes).
  *
- * Used in `beforeunload` event
+ * Used to toggle the `beforeunload` event
  */
 export function unloadLosesChanges(): boolean {
-  return stored.value?.trusted === false && pendingChanges() > 0
+  return untrustedSession() && pendingChanges() > 0
 }
 
 /**
- * Called on the tab's `pagehide`. If the session isn't trusted, we log out, which also clears the local database
- *
- * The tab can close before the logout finishes, so `discardUntrusted` logs out again on the next start
- *
- * TODO: closing one tab also logs out every other tab open on the same session
+ * Whether a session is stored that the user didn't trust this device with. Closing the tab discards it and the local database with it, so it is the one session a tab cannot be frozen with (docs/decisions.md)
  */
-export function leave() {
-  if (stored.value?.trusted === false) {
-    void logout()
-  }
+export function untrustedSession(): boolean {
+  return stored.value?.trusted === false
 }
 
 /**
- * Called on startup, once the local database is attached. If a tab got closed before the logout finished, an untrusted session could still be stored, so we log it out now
+ * Call logout if the session is untrusted
+ *
+ * Called on pagehide to attempt to remove the session before unloading or going into bfcache
+ *
+ * Called on startup once the local database is attached and on pageshow. If a tab got closed before the logout finished, an untrusted session could still be stored, so we log it out now
  */
 export async function discardUntrusted() {
-  if (stored.value?.trusted === false) {
+  if (untrustedSession()) {
     await logout()
   }
 }

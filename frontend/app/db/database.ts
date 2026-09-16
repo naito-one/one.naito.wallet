@@ -1,11 +1,6 @@
-import { PGlite, type PGliteInterfaceExtensions } from '@electric-sql/pglite'
+import type { PGlite, PGliteInterfaceExtensions } from '@electric-sql/pglite'
 import { live } from '@electric-sql/pglite/live'
-import { drizzle } from 'drizzle-orm/pglite'
-import { PgDialect } from 'drizzle-orm/pg-core/dialect'
-import migrations from './migrations/export.json'
-import * as schema from './schema'
-import { useLiveIncrementalQuery } from '@electric-sql/pglite-vue'
-import { computed } from 'vue'
+import { PGliteWorker } from '@electric-sql/pglite/worker'
 import {
   mapResultRow,
   orderSelectedFields,
@@ -14,6 +9,11 @@ import {
   type SQLWrapper,
 } from 'drizzle-orm'
 import type { PgColumn, PgSelectConfig } from 'drizzle-orm/pg-core'
+import { PgDialect } from 'drizzle-orm/pg-core/dialect'
+import { drizzle, type PgliteDatabase } from 'drizzle-orm/pglite'
+import { onScopeDispose, shallowRef, watch } from 'vue'
+import { DB_NAME } from './name'
+import * as schema from './schema'
 
 // exported at runtime but marked @internal, so missing from drizzle-orm's typings
 declare module 'drizzle-orm' {
@@ -29,39 +29,77 @@ declare module 'drizzle-orm' {
 
 const isDev = process.env.NODE_ENV === 'development'
 
-const dbName = 'one.naito.wallet'
-
 const dialect = new PgDialect()
-export const pg = new PGlite(`idb://${dbName}`, {
-  // https://github.com/electric-sql/pglite/issues/1065
-  relaxedDurability: true,
-  extensions: { live },
-}) as PGlite &
-  PGliteInterfaceExtensions<{
-    live: typeof live
-  }>
 
-export const db = drizzle(pg, { schema: schema, logger: isDev })
+/**
+ * The connection to the worker holding the database, `undefined` between `closeDatabase` and the next `openDatabase`
+ */
+// reactive, so a live query resubscribes against the connection a restored tab opened
+const current = shallowRef<LocalPg>()
 
-// prevent multiple schema migrations to be run
-let isLocalDBSchemaSynced = false
+export type LocalPg = PGliteWorker &
+  PGliteInterfaceExtensions<{ live: typeof live }>
 
-if (!isLocalDBSchemaSynced) {
-  const start = performance.now()
-  try {
-    // @ts-ignore for a bit, TS realized the `session` key existed on `db._` but now it again thinks not...
-    await dialect.migrate(migrations, db._.session, dbName)
-    isLocalDBSchemaSynced = true
-    console.info(
-      `✅ Local database ready in ${Math.round(performance.now() - start)}ms`,
-    )
-  } catch (e) {
-    console.error('❌ Local database schema migration failed', e)
+export type LocalDb = PgliteDatabase<typeof schema>
+
+/**
+ * The database, through whichever tab is currently the leader
+ */
+export let pg!: LocalPg
+
+/**
+ * Drizzle over `pg`. Reassigned by `openDatabase`, so read it at the point of use rather than keeping a copy
+ */
+export let db!: LocalDb
+
+/**
+ * Connect to the worker holding the database, joining the leader election
+ */
+export async function openDatabase() {
+  if (current.value) {
+    return
   }
+  const connection = (await PGliteWorker.create(
+    new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }),
+    { id: DB_NAME, extensions: { live } },
+  )) as LocalPg
+  pg = connection
+  db = drizzle(connection as unknown as PGlite, { schema, logger: isDev })
+  current.value = connection
 }
 
 /**
+ * Disconnect from the worker, which releases the lock the leader holds and hands the database to another tab
+ */
+export async function closeDatabase() {
+  const connection = current.value
+  current.value = undefined
+  await connection?.close()
+}
+
+/**
+ * Ask the browser to keep the local database when the device runs out of room, which it otherwise evicts without asking. Everything written offline and not uploaded yet lives here
+ *
+ * Chrome decides from how much the site is used and Firefox asks the user, so this belongs in a click and never in startup code. A refusal is silent, and asking again later is allowed
+ *
+ * @returns Whether the storage is kept now
+ */
+export async function requestPersistence(): Promise<boolean> {
+  if (typeof navigator.storage?.persist !== 'function') {
+    return false
+  }
+  return (
+    (await navigator.storage.persisted()) || (await navigator.storage.persist())
+  )
+}
+
+await openDatabase()
+
+/**
  * Live query on a Drizzle select, with rows mapped the way Drizzle maps its own results: property names and decoded values
+ *
+ * Resubscribes when the tab reconnects to the worker, since the connection it was closed with delivers nothing
+ *
  * @param query The select to watch, typed from the builder itself
  * @param key The column that identifies a row, which the incremental query diffs by
  */
@@ -69,22 +107,52 @@ export function liveIncrementalQuery<T extends unknown[]>(
   query: SQLWrapper & { _: { result: T; config: PgSelectConfig } },
   key: PgColumn,
 ) {
-  const sqlData = dialect.sqlToQuery(query.getSQL())
-  const live = useLiveIncrementalQuery<Record<string, unknown>>(
-    sqlData.sql,
-    sqlData.params,
-    key.name,
-  )
+  const { sql, params } = dialect.sqlToQuery(query.getSQL())
   const fields = orderSelectedFields(query._.config.fields)
-  const rows = computed(() => {
-    const columns = live.fields.value
-    return live.rows.value?.map((row) =>
-      mapResultRow<T[number]>(
-        fields,
-        columns!.map(({ name }) => row[name]),
-        undefined,
-      ),
-    ) as T | undefined
-  })
+  const rows = shallowRef<T>()
+  let unsubscribe: (() => Promise<void>) | undefined
+
+  async function stop() {
+    const previous = unsubscribe
+    unsubscribe = undefined
+    await previous?.()
+  }
+
+  watch(
+    current,
+    (connection) => {
+      void stop()
+      if (!connection) {
+        return
+      }
+      // the connection this subscription belongs to, so one opened later isn't unsubscribed by an answer arriving late
+      const subscribed = connection
+      void connection.live
+        .incrementalQuery<Record<string, unknown>>(
+          sql,
+          params,
+          key.name,
+          (results) => {
+            rows.value = results.rows.map((row) =>
+              mapResultRow<T[number]>(
+                fields,
+                results.fields.map(({ name }) => row[name]),
+                undefined,
+              ),
+            ) as T
+          },
+        )
+        .then((subscription) => {
+          if (current.value === subscribed) {
+            unsubscribe = () => subscription.unsubscribe()
+          } else {
+            void subscription.unsubscribe()
+          }
+        })
+    },
+    { immediate: true },
+  )
+  onScopeDispose(() => void stop())
+
   return { rows }
 }

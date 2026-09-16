@@ -326,8 +326,8 @@ beforeEach(async () => {
   await new PgDialect().migrate(migrations, db._.session, 'test')
   server = new FakeServer()
   engine = new SyncEngine({
-    db,
-    pg,
+    db: () => db,
+    pg: () => pg,
     open: server.open,
     findWallets: async (ids) =>
       server.wallets.filter((w) => ids.includes(w.id as string)),
@@ -973,7 +973,7 @@ describe('key rotation', () => {
 
   function rotationWith(log: string[]) {
     return new KeyRotation({
-      db,
+      db: () => db,
       engine,
       lock: async (walletId) => {
         log.push(`lock ${walletId}`)
@@ -1056,7 +1056,7 @@ describe('key rotation', () => {
     await engine.start(USER)
     const log: string[] = []
     const rotation = new KeyRotation({
-      db,
+      db: () => db,
       engine,
       lock: async (walletId, takeOver) => {
         log.push(`lock ${walletId}${takeOver ? ' taking over' : ''}`)

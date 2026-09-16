@@ -18,8 +18,11 @@ import {
 import { createLocalStore, type LocalDb, type LocalStore } from './store'
 
 export interface SyncEngineDeps {
-  db: LocalDb
-  pg: PGliteWithLive
+  /**
+   * Read on each use, since reconnecting to the worker holding the database replaces it and everything built on it
+   */
+  db: () => LocalDb
+  pg: () => PGliteWithLive
   open: OpenStream
   /**
    * `GET /api/wallets`, for the wallets a new grant brings into reach
@@ -113,7 +116,7 @@ export class SyncEngine {
      */
     locked: [] as string[],
   })
-  private store: LocalStore
+  private cachedStore?: { db: LocalDb; store: LocalStore }
   private userId: string | null = null
   // undefined outside a browser
   private online = globalThis.navigator?.onLine ?? true
@@ -149,7 +152,6 @@ export class SyncEngine {
   private timerAt = 0
 
   constructor(private deps: SyncEngineDeps) {
-    this.store = createLocalStore(deps.db)
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => {
         this.online = true
@@ -161,6 +163,17 @@ export class SyncEngine {
         this.schedule()
       })
     }
+  }
+
+  /**
+   * Made again when the tab reconnects to the worker, since a store holds the database it was made with
+   */
+  private get store(): LocalStore {
+    const db = this.deps.db()
+    if (this.cachedStore?.db !== db) {
+      this.cachedStore = { db, store: createLocalStore(db) }
+    }
+    return this.cachedStore.store
   }
 
   /**
@@ -180,14 +193,16 @@ export class SyncEngine {
     }
     // called with the current rows first, then on every change
     const [queued, peers] = await Promise.all([
-      this.deps.pg.live.query<{
+      this.deps.pg().live.query<{
         table_name: string
         count: number
       }>(QUEUED_QUERY, [], (results) => this.onQueued(results.rows)),
       // the app writes a known user itself when it accepts a greeting link, so watching the table unwraps the grants they issued without waiting for the entry to come back from the server
-      this.deps.pg.live.query<{ user_id: string }>(PEERS_QUERY, [], (results) =>
-        this.onKnownUsers(results.rows.map((peer) => peer.user_id)),
-      ),
+      this.deps
+        .pg()
+        .live.query<{ user_id: string }>(PEERS_QUERY, [], (results) =>
+          this.onKnownUsers(results.rows.map((peer) => peer.user_id)),
+        ),
     ])
     if (this.userId !== userId) {
       await Promise.all([queued.unsubscribe(), peers.unsubscribe()])

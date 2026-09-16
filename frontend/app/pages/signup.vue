@@ -2,6 +2,7 @@
 import * as z from 'zod'
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { coercedString } from '~/utils'
+import { requestPersistence } from '~/db/database'
 import { session, signup } from '~/lib/session'
 
 const localePath = useLocalePath()
@@ -34,6 +35,9 @@ const toast = useToast()
 async function onSubmit(event: FormSubmitEvent<Schema>) {
   try {
     await signup(state.username, state.password)
+
+    // asked from the submit handler, since the browser weighs a request made in a click differently from one made on load. not awaited, so a prompt doesn't hold up the redirect
+    void requestPersistence()
 
     // TODO: store the fact that you have logged in at some point, so if you try to use the app without logging in, you get a warning
     // (non-paid users can use the app client-only without creating an account, so there is a legitimate use-case to not log in, but once you have, you probably want to log in again to continue syncing)

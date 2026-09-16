@@ -23,7 +23,10 @@ import { createLocalStore, type LocalDb, type LocalStore } from './store'
 export type RotationStage = 'locking' | 'reencrypting' | 'rewrapping'
 
 export interface RotationDeps {
-  db: LocalDb
+  /**
+   * Read on each use, since reconnecting to the worker holding the database replaces it and everything built on it
+   */
+  db: () => LocalDb
   engine: SyncEngine
   /**
    * `POST /api/wallets/:id/rotation`
@@ -80,11 +83,20 @@ export class KeyRotation {
      */
     stuck: [] as string[],
   })
-  private store: LocalStore
+  private cachedStore?: { db: LocalDb; store: LocalStore }
   private running = new Map<string, Promise<void>>()
 
-  constructor(private deps: RotationDeps) {
-    this.store = createLocalStore(deps.db)
+  constructor(private deps: RotationDeps) {}
+
+  /**
+   * Made again when the tab reconnects to the worker, since a store holds the database it was made with
+   */
+  private get store(): LocalStore {
+    const db = this.deps.db()
+    if (this.cachedStore?.db !== db) {
+      this.cachedStore = { db, store: createLocalStore(db) }
+    }
+    return this.cachedStore.store
   }
 
   /**
@@ -97,7 +109,8 @@ export class KeyRotation {
     if (!session.value?.trusted) {
       throw new Error('Rotating a wallet needs a session on a trusted device')
     }
-    const [started] = await this.deps.db
+    const [started] = await this.deps
+      .db()
       .insert(schema.keyRotations)
       .values({ walletId, domainKey: PRG(32), stage: 'locking' })
       .onConflictDoNothing()
@@ -176,7 +189,8 @@ export class KeyRotation {
   }
 
   private async steps(walletId: string, takeOver: boolean) {
-    const { db, engine } = this.deps
+    const { engine } = this.deps
+    const db = this.deps.db()
     const [rotation] = await db
       .select()
       .from(schema.keyRotations)
@@ -264,7 +278,8 @@ export class KeyRotation {
     if (!userId) {
       throw new Error('Not logged in')
     }
-    const [own] = await this.deps.db
+    const [own] = await this.deps
+      .db()
       .select({ grantedBy: schema.walletGrants.grantedBy })
       .from(schema.walletGrants)
       .where(
@@ -281,7 +296,8 @@ export class KeyRotation {
    * Stop rotating `walletId` for good. Rows already queued under the new key are sealed under the old one again when they are uploaded
    */
   private async abandon(walletId: string) {
-    await this.deps.db
+    await this.deps
+      .db()
       .delete(schema.keyRotations)
       .where(eq(schema.keyRotations.walletId, walletId))
     setRotatingKey(walletId)

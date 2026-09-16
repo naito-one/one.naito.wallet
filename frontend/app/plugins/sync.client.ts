@@ -1,12 +1,13 @@
-import { db, pg } from '~/db/database'
+import { closeDatabase, db, openDatabase, pg } from '~/db/database'
 import { APIError, ErrCode } from '~/lib/client'
 import {
   attachLocalData,
   authenticatedClient,
   discardUntrusted,
-  leave,
+  logout,
   session,
   unloadLosesChanges,
+  untrustedSession,
 } from '~/lib/session'
 import { SyncEngine } from '~/sync/engine'
 import type { SyncTableName } from '~/sync/registry'
@@ -26,8 +27,9 @@ export default defineNuxtPlugin(async () => {
   const client = authenticatedClient()
 
   const engine = new SyncEngine({
-    db,
-    pg,
+    // read through, since reconnecting to the worker replaces both
+    db: () => db,
+    pg: () => pg,
     async open(handshake) {
       const stream = await client.sync.syncStream(handshake)
       usePing(stream.socket.ws).catch(console.error)
@@ -39,7 +41,7 @@ export default defineNuxtPlugin(async () => {
   })
 
   const rotation = new KeyRotation({
-    db,
+    db: () => db,
     engine,
     async lock(walletId, takeOver) {
       try {
@@ -65,20 +67,55 @@ export default defineNuxtPlugin(async () => {
     clear: () => engine.clear(),
   })
   await discardUntrusted()
-  window.addEventListener('beforeunload', (event) => {
+
+  async function startSyncing(userId: string) {
+    await engine.start(userId)
+    await rotation.resume()
+  }
+
+  // the listener is added only while leaving would lose changes, since holding one otherwise keeps the page out of the bfcache
+  let warnOnUnload: ((event: BeforeUnloadEvent) => void) | undefined
+  watchEffect(() => {
     if (unloadLosesChanges()) {
-      event.preventDefault()
+      if (!warnOnUnload) {
+        warnOnUnload = (event) => event.preventDefault()
+        window.addEventListener('beforeunload', warnOnUnload)
+      }
+    } else if (warnOnUnload) {
+      window.removeEventListener('beforeunload', warnOnUnload)
+      warnOnUnload = undefined
     }
   })
-  // TODO: confirm this is necessary, and when it even fires
-  window.addEventListener('pagehide', leave)
+
+  window.addEventListener('pagehide', () => {
+    if (untrustedSession()) {
+      // the tab can go away before the logout finishes, so the next start logs out again
+      void logout()
+      return
+    }
+    // a frozen page must hold neither a socket nor the leader's lock: holding the lock would stall every other tab, and either one keeps this page out of the bfcache
+    void engine.stop()
+    void closeDatabase()
+  })
+
+  window.addEventListener('pageshow', async (event) => {
+    // an ordinary load already opened the database and started the engine below
+    if (!event.persisted) {
+      return
+    }
+    await openDatabase()
+    await discardUntrusted()
+    const value = session.value
+    if (value) {
+      await startSyncing(value.userId)
+    }
+  })
 
   watch(
     session,
     async (value) => {
       if (value) {
-        await engine.start(value.userId)
-        await rotation.resume()
+        await startSyncing(value.userId)
       } else {
         await engine.stop()
       }

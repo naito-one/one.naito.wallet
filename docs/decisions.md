@@ -348,7 +348,31 @@ The local database holds the user's data in plaintext, so leaving it behind a lo
 
 A session the user did not mark as trusted is logged out when its tab closes, asking the same way from `beforeunload`. An unload cannot wait for a logout, so `pagehide` starts it and the next start finishes it: an untrusted session still stored at startup outlived its tab.
 
-Open: another tab open on the same untrusted session loses its data when either one closes.
+An untrusted session is one tab, by design. Closing that tab discards the session and the data for every tab open on it, and opening another tab finds the stored untrusted session and discards it the same way. Nothing counts how many tabs are open, and nothing needs to: a session the user did not trust the device with leaves nothing behind either way. A trusted session has no such limit, and several tabs share one database through the worker below.
+
+### The database runs in a worker, and a hidden tab hands it on
+
+**Decision.** PGlite runs in a web worker. Every tab connects to it with `PGliteWorker`, the tabs elect one leader, and the leader holds IndexedDB and answers the queries of all of them. On `pagehide`, a tab holding a trusted session closes its sync streams and its connection to the worker, and opens both again on `pageshow` when the page comes back from the back/forward cache.
+
+One database per browser rather than one per tab is what makes several tabs safe. PGlite is single-writer, so two tabs opening the same IndexedDB database collide.
+
+Closing the connection when the tab is hidden is what makes the back/forward cache work. A page holding a Web Lock is not eligible for it, and the leader holds one for as long as it leads; an open WebSocket keeps some browsers from caching the page as well. Closing both also passes the lock on, so a frozen tab never stalls the tabs still in use.
+
+A restored tab opens a new connection and joins the election again. `frontend/app/db/database.ts` therefore hands out the database as a binding it replaces on each reconnection rather than as one fixed value, the sync engine and the key rotation read `db` through an accessor for the same reason, and `liveIncrementalQuery` subscribes again whenever that binding changes.
+
+**Rejected: holding the connection open while the tab is frozen.** It saves reconnecting, but the leader's lock would stay held by a page that cannot answer, so every other tab would wait on a database that is asleep.
+
+**Rejected: `@electric-sql/pglite-vue`'s `useLiveIncrementalQuery`.** It resolves the database once, when the component sets up, and never again, so every live query in a restored tab would stay bound to the connection that tab closed.
+
+**Rejected: the pre-populated filesystem**, `@electric-sql/pglite-prepopulatedfs`. It ships a 4.3 MB data directory that PGlite loads instead of running `initdb`, which its benchmark puts at 263 ms against 886 ms. That saving happens once per browser: `initdb` runs only when the data directory is empty, and every boot after the first reuses the copy in IndexedDB. Downloading 4.3 MB costs more than the 620 ms it saves on a slow connection, and the image we host carries it for every user forever. `loadDataDir` also refuses a directory that already holds a database rather than ignoring it, so the worker would have to probe IndexedDB to choose how to start, and the package pins one exact PGlite version, which has to be bumped in step or it fails at runtime.
+
+### Persistent storage is asked for at login, not on load
+
+**Decision.** A successful login or signup calls `navigator.storage.persist()`. Without it the browser may evict the local database when the device runs short of room, which takes every change written offline and not uploaded yet with it.
+
+The request is made from the submit handler rather than from startup code. Chrome decides from how much the site is used, Firefox asks the user, and a request made during a click is the one a browser weighs best and a user understands. A refusal is silent and costs nothing, and the next login asks again.
+
+**Rejected: asking when the app starts.** That is the moment the browser is least inclined to grant it, and the device holds nothing of the user's yet to protect.
 
 ### A session that survived a reload unlocks offline
 
