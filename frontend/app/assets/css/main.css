@@ -1,27 +1,46 @@
-@import 'tailwindcss' theme(static);
+@import 'tailwindcss';
+@import '@nuxt/ui';
 
 @theme {
-  --color-blue: oklch(39.419% 0.07959 255.38);
-  --color-blue-50: oklch(92.374% 0.02114 227.54);
-  --color-blue-100: oklch(89.335% 0.02957 230.32);
-  --color-blue-200: oklch(82.762% 0.04773 236.54);
-  --color-blue-300: oklch(76.2% 0.06478 239.39);
-  --color-blue-400: oklch(69.415% 0.08262 242.62);
-  --color-blue-500: oklch(62.256% 0.10336 247.42);
-  --color-blue-600: oklch(54.736% 0.10737 250.76);
-  --color-blue-700: oklch(47.104% 0.09329 253.07);
-  --color-blue-800: oklch(39.419% 0.07959 255.38);
-  --color-blue-900: oklch(27.954% 0.05393 257.59);
-  --color-blue-950: oklch(22.036% 0.03771 257.17);
-
-  --font-sans: 'Raleway', sans-serif;
-  --font-numbers: 'Fira Sans', sans-serif;
-
-  --radius-3xl: 1.25rem;
-  --breakpoint-xs: 25rem;
+  --font-sans: 'Public Sans', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
 }
 
-@import '@nuxt/ui';
+@theme static {
+  --color-custom-primary-50: oklch(94.2% 0.018 159.826);
+  --color-custom-primary-100: oklch(92.7% 0.051 160.037);
+  --color-custom-primary-200: oklch(88.4% 0.091 159.157);
+  --color-custom-primary-300: oklch(82.5% 0.142 156.267);
+  --color-custom-primary-400: oklch(75.4% 0.204 150.703);
+  --color-custom-primary-500: oklch(67.6% 0.199 147.357);
+  --color-custom-primary-600: oklch(59.2% 0.174 147.315);
+  --color-custom-primary-700: oklch(50.4% 0.143 148.81);
+  --color-custom-primary-800: oklch(41.3% 0.111 151.097);
+  --color-custom-primary-900: oklch(32% 0.081 153.858);
+  --color-custom-primary-950: oklch(22.6% 0.054 156.934);
+}
+
+:root {
+  --ui-radius: 0.5rem;
+}
+
+:root,
+.light {
+  --ui-primary: var(--ui-color-primary-600);
+  --ui-bg: var(--ui-color-neutral-50);
+  --ui-bg-muted: var(--ui-color-neutral-100);
+  --ui-text-inverted: var(--ui-color-neutral-50);
+}
+
+.dark {
+  --ui-text-highlighted: var(--ui-color-neutral-50);
+  --ui-bg-inverted: var(--ui-color-neutral-50);
+  --ui-border-inverted: var(--ui-color-neutral-50);
+  --ui-primary: var(--ui-color-primary-400);
+  --ui-bg: var(--ui-color-neutral-900);
+  --ui-bg-muted: var(--ui-color-neutral-800);
+  --ui-text-inverted: var(--ui-color-neutral-900);
+}
 
 /* Standard style for any label */
 .nt-form-label {
@@ -109,20 +128,4 @@
   &:hover {
     @apply bg-bottom-right text-black;
   }
-}
-
-/* base of dark theme */
-body {
-  @apply bg-white text-black dark:bg-black dark:text-white;
-}
-
-html.dark,
-html.dark * {
-  scrollbar-color: theme('colors.zinc.600') theme('colors.zinc.800');
-}
-
-.w-stretch {
-  width: stretch;
-  width: -webkit-fill-available;
-  width: -moz-available;
 }

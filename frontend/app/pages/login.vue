@@ -5,6 +5,10 @@ import { coercedString } from '~/utils'
 import { requestPersistence } from '~/db/database'
 import { lockedSession, login, session, unlock } from '~/lib/session'
 
+definePageMeta({
+  layout: 'logged-out',
+})
+
 const localePath = useLocalePath()
 const { t } = useI18n()
 const toast = useToast()
@@ -16,12 +20,12 @@ if (session.value) {
 const schema = computed(() =>
   z.object({
     username: coercedString.pipe(
-      z.string().nonempty({ error: t('validation.username') }),
+      z.string().nonempty({ error: t('validation.nonempty') }),
     ),
-    // TODO: proper requirements
     password: coercedString.pipe(
-      z.string().min(1, { error: t('validation.password') }),
+      z.string().nonempty({ error: t('validation.nonempty') }),
     ),
+    trusted: z.boolean(),
   }),
 )
 
@@ -30,6 +34,7 @@ type Schema = z.output<typeof schema.value>
 const state = reactive<Schema>({
   username: lockedSession.value?.username ?? '',
   password: '',
+  trusted: false,
 })
 
 async function onSubmit(event: FormSubmitEvent<Schema>) {
@@ -38,7 +43,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     if (lockedSession.value?.username === state.username) {
       await unlock(state.password)
     } else {
-      await login(state.username, state.password)
+      await login(state.username, state.password, state.trusted)
     }
 
     // asked from the submit handler, since the browser weighs a request made in a click differently from one made on load. not awaited, so a prompt doesn't hold up the redirect
@@ -61,24 +66,70 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
 </script>
 
 <template>
-  <div class="flex h-full w-full flex-col items-center gap-4 p-4">
+  <div
+    class="mt-16 flex h-full w-full flex-col items-center p-7 text-neutral-900 sm:mx-auto sm:w-md dark:text-white"
+  >
+    <div class="flex items-center gap-2">
+      <Icon name="material-symbols:account-balance-wallet-outline" size="36" />
+      <h1 class="text-3xl font-medium">{{ $t('nuxtSiteConfig.name') }}</h1>
+    </div>
+    <h2 class="text-muted mt-2 text-center text-lg">
+      {{ $t('nuxtSiteConfig.description') }}
+    </h2>
     <UForm
       :schema="schema"
       :state="state"
-      class="mt-12 space-y-4"
       @submit="onSubmit"
+      class="mt-8 w-full"
     >
-      <UFormField label="Username" name="username">
+      <h3
+        class="text-center text-xl font-medium text-neutral-900 dark:text-white"
+      >
+        {{ $t('pages.login.login') }}
+      </h3>
+      <UFormField
+        required
+        :label="$t('pages.login.form.username')"
+        name="username"
+        class="mt-6"
+      >
         <UInput v-model="state.username" />
       </UFormField>
 
-      <UFormField label="Password" name="password">
+      <UFormField
+        required
+        :label="$t('pages.login.form.password')"
+        name="password"
+        class="mt-2"
+      >
         <UInput v-model="state.password" type="password" />
       </UFormField>
 
-      <UButton type="submit">Login</UButton>
+      <UCheckbox
+        v-model="state.trusted"
+        size="xl"
+        :label="$t('pages.login.form.trust')"
+        class="mt-2"
+      />
+
+      <UButton block type="submit" class="mt-6">{{
+        $t('pages.login.login')
+      }}</UButton>
     </UForm>
-    <p>No account yet ?</p>
-    <UButton :href="localePath('/signup')">Signup instead</UButton>
+
+    <UButton color="neutral" variant="soft" block class="mt-2">{{
+      $t('pages.login.passwordForgotten')
+    }}</UButton>
+
+    <div class="mt-6 flex gap-2 text-center">
+      <ULink class="text-primary underline" to="/signup">{{
+        $t('pages.login.createAccount')
+      }}</ULink>
+      <ULink class="text-primary underline" to="/">{{
+        $t('pages.login.noAccount')
+      }}</ULink>
+    </div>
+
+    <SettingsAccessibilityHorizontal />
   </div>
 </template>

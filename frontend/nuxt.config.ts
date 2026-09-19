@@ -78,6 +78,11 @@ export default defineNuxtConfig({
         language: 'de-CH',
         file: 'de.ts',
       },
+      {
+        code: 'fr',
+        language: 'fr-CH',
+        file: 'fr.ts',
+      },
     ],
   },
 })
