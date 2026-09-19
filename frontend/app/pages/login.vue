@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import * as z from 'zod'
 import type { FormSubmitEvent } from '@nuxt/ui'
-import { coercedString } from '~/utils'
+import { coercedString, runAfterRedraw } from '~/utils'
 import { requestPersistence } from '~/db/database'
 import { lockedSession, login, session, unlock } from '~/lib/session'
 
@@ -37,7 +37,15 @@ const state = reactive<Schema>({
   trusted: false,
 })
 
+const busy = ref(false)
+
 async function onSubmit(event: FormSubmitEvent<Schema>) {
+  if (busy.value) {
+    return
+  }
+  busy.value = true
+  // make sure we draw the submit button as loading before we start doing the work
+  await runAfterRedraw()
   try {
     // a session that survived a reload only needs its keys back, which works offline
     if (lockedSession.value?.username === state.username) {
@@ -61,13 +69,15 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       color: 'error',
       icon: 'i-material-symbols-error-outline',
     })
+  } finally {
+    busy.value = false
   }
 }
 </script>
 
 <template>
   <div
-    class="mt-16 flex h-full w-full flex-col items-center p-7 text-neutral-900 sm:mx-auto sm:w-md dark:text-white"
+    class="flex h-full w-full flex-col items-center p-7 pt-16 text-neutral-900 sm:mx-auto sm:w-md dark:text-white"
   >
     <div class="flex items-center gap-2">
       <Icon name="material-symbols:account-balance-wallet-outline" size="36" />
@@ -105,14 +115,16 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
         <UInput v-model="state.password" type="password" />
       </UFormField>
 
-      <UCheckbox
-        v-model="state.trusted"
-        size="xl"
-        :label="$t('pages.login.form.trust')"
-        class="mt-2"
-      />
+      <UFormField name="trusted">
+        <UCheckbox
+          v-model="state.trusted"
+          size="xl"
+          :label="$t('pages.login.form.trust')"
+          class="mt-2"
+        />
+      </UFormField>
 
-      <UButton block type="submit" class="mt-6">{{
+      <UButton :loading="busy" block type="submit" class="mt-6">{{
         $t('pages.login.login')
       }}</UButton>
     </UForm>

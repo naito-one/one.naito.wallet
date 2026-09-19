@@ -14,6 +14,10 @@ export default {
      * Generic message for validating a nonempty field
      */
     nonempty: 'Ne peut pas être vide',
+    /**
+     * Generic message for validating a boolean field that must be true
+     */
+    mustCheck: 'Doit être coché',
   },
   general: {
     /**
@@ -37,11 +41,11 @@ export default {
       login: 'Se connecter',
       form: {
         /**
-         * Label of the username field in the login form
+         * Label of the username field in the login and signup forms
          */
         username: 'Identifiant',
         /**
-         * Label of the password field in the login form
+         * Label of the password field in the login and signup forms
          */
         password: 'Mot de passe',
         /**
@@ -54,13 +58,65 @@ export default {
        */
       passwordForgotten: "J'ai oublié mon mot de passe :(",
       /**
-       * Label of the button that links to the signup page
+       * Label of the button that links to the signup page from the login page
        */
       createAccount: 'Créer un compte',
       /**
        * Label of the button that links to the home page without logging in
        */
       noAccount: 'Utiliser hors ligne sans compte',
+    },
+    signup: {
+      /**
+       * Shown above the signup form and as a label of the form submit button
+       */
+      signup: "S'inscrire",
+      form: {
+        /**
+         * Label of the password confirmation field in the signup form
+         */
+        confirmPassword: 'Confirmer le mot de passe',
+        /**
+         * Label of the button to generate another username in the signup form
+         */
+        generate: 'En générer un autre',
+        /**
+         * Placeholder for the username field while waiting for a username to be generated in the signup form
+         */
+        generating: 'Génération...',
+        readManual: {
+          /**
+           * Label of the checkbox to confirm the user read the Naito Wallet user manual in the signup form
+           *
+           * Base text in which the content below is interpolated as a link
+           */
+          base: "J'ai lu {manual} et je comprends les conséquences d'un mot de passe oublié",
+          /**
+           * Name of the link to the Naito Wallet user manual in the signup form
+           *
+           * Content interpolated in the string above as a link
+           */
+          manual: 'le manuel',
+        },
+        stayInformed: {
+          /**
+           * Label of the checkbox to confirm the user takes responsability to stay informed in the signup form
+           *
+           * Base text in which the content below is interpolated as a link
+           */
+          base: "Je comprends que Naito One ne peut pas me contacter via mon compte pour des mises à jour légales, et je prends l'entière responsabilité de rester au courant via l'un des {channels}",
+          /**
+           * Name of the link to the page listing public channels of Naito Wallet in the signup form
+           *
+           * Content interpolated in the string above as a link
+           */
+          channels: 'canaux publics',
+        },
+      },
+      /**
+       * Label of the button that links to the login page from the signup page
+       */
+      withAccount: 'Utiliser un compte existant',
     },
   },
 } as const

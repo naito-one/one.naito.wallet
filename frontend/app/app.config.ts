@@ -93,6 +93,7 @@ export default defineAppConfig({
     formField: {
       slots: {
         label: 'font-normal text-base',
+        error: 'mt-1',
       },
       variants: {
         orientation: {
@@ -105,6 +106,11 @@ export default defineAppConfig({
     checkbox: {
       slots: {
         label: 'font-normal',
+      },
+    },
+    tooltip: {
+      slots: {
+        content: 'text-sm',
       },
     },
   },

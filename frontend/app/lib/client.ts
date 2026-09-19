@@ -267,6 +267,10 @@ export namespace users {
         cipherSuite: string
     }
 
+    export interface GeneratedUsername {
+        username: string
+    }
+
     export interface NewUser {
         username: string
         salt: string
@@ -329,10 +333,20 @@ export namespace users {
 
         constructor(baseClient: BaseClient) {
             this.baseClient = baseClient
+            this.generateUsername = this.generateUsername.bind(this)
             this.getKeyDerivation = this.getKeyDerivation.bind(this)
             this.getPublishedKeys = this.getPublishedKeys.bind(this)
             this.replaceKeys = this.replaceKeys.bind(this)
             this.signup = this.signup.bind(this)
+        }
+
+        /**
+         * A free username to register with. The user doesn't choose their own (docs/security-whitepaper.md, Section 5.6)
+         */
+        public async generateUsername(): Promise<GeneratedUsername> {
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI("GET", `/api/users/username`)
+            return await resp.json() as GeneratedUsername
         }
 
         /**

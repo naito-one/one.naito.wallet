@@ -125,7 +125,7 @@ Deriving the long-term keypairs from the password, rather than generating them r
 
 The client generates `salt = PRG(32)`, derives the values above, and sends to the server:
 
-- the username, a random human-readable identifier the client generates (the user may not choose it — see Section 5.6);
+- the username, a random human-readable identifier the server hands out (the user may not choose it freely — see Section 5.6);
 - `salt`;
 - `AK`;
 - `PK_E` and `PK_S`;

@@ -219,6 +219,7 @@ Two _conflicting_ real actions on one occurrence — approved on one device, dis
 
 `backend/users` registers accounts and answers the salt lookup, `backend/sessions` logs in and out, and `backend/auth` resolves the session behind every authenticated request. What the client derives and sends is Section 5 of `security-whitepaper.md`.
 
+- `GET /api/users/username` returns a free username to register with, as two words of a curated English wordlist joined by a dash. Nothing reserves it, so a registration can still lose the race and has to ask again.
 - `POST /api/users` registers an account from its username, salt, `AK`, public keys and self-signature, and logs it in. The account is usable immediately.
 - `GET /api/users/:username/salt` returns the salt and the account's `cipherSuite` to derive `AK` with, or 404 for an unknown username.
 - `GET /api/users/:id/keys` returns a user's published keys (Section 7.1) to anyone. They are the server's word until the client checks them against a greeting link or a known-users entry. An unknown id gets 404.

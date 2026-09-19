@@ -1,5 +1,6 @@
 import { Buffer } from 'buffer'
 import { z } from 'zod'
+import { nextTick } from 'vue'
 
 export function toBase64(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString('base64')
@@ -42,3 +43,19 @@ export const coercedString = z.preprocess(
   },
   z.string(),
 )
+
+/**
+ * Returns once it is safe to execute operations dependent on visual rendering
+ */
+export async function runAfterRedraw() {
+  // wait for Vue DOM update
+  await nextTick()
+
+  // wait for browser paint to complete
+  await new Promise((resolve) => {
+    requestAnimationFrame(() => {
+      // double rAF ensures one render has been completed
+      requestAnimationFrame(resolve)
+    })
+  })
+}

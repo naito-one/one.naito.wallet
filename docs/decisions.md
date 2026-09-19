@@ -36,7 +36,9 @@ Revisit only if the threat model is ever relaxed — for a deployment where the 
 
 ### The username is random, system-assigned, and stored in plaintext
 
-**Decision.** The client generates a random human-readable username. Users cannot choose it. The server stores it as-is.
+**Decision.** The server generates a random human-readable username and the client asks for one. Users cannot choose it. The server stores it as-is.
+
+The server generates it to avoid loading a huge word list in the frontend, and because only it can see which usernames are taken. It draws two words from a curated English wordlist, joined by a dash, and hands back one no account holds. Nothing reserves the name, so a registration can still lose the unique constraint to a concurrent one and has to ask again.
 
 The username is a unique handle, not a security parameter. Anonymity comes from it being meaningless, not from it being hidden. The design already requires a strong password kept in a password manager, and the username is expected to live beside it.
 

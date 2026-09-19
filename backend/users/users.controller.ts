@@ -13,6 +13,7 @@ import {
   createUser,
   findKeyDerivation,
   findPublishedKeys,
+  getUniqueRandomUsername,
   NewUser,
   PublishedKeys,
   replaceKeys as replaceAccountKeys,
@@ -33,6 +34,10 @@ interface SaltResponse {
    * The account's `KDF_KGenE_KGenS` (docs/security-whitepaper.md, Section 4)
    */
   cipherSuite: string
+}
+
+interface GeneratedUsername {
+  username: string
 }
 
 interface PublishedKeysParams {
@@ -145,4 +150,14 @@ export const replaceKeys = api(
       await deleteOtherSessions(userID, sessionId)
     }
   },
+)
+
+/**
+ * A free username to register with. The user doesn't choose their own (docs/security-whitepaper.md, Section 5.6)
+ */
+export const generateUsername = api(
+  { expose: true, method: 'GET', path: '/api/users/username' },
+  async (): Promise<GeneratedUsername> => ({
+    username: await getUniqueRandomUsername(),
+  }),
 )

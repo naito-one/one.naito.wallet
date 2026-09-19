@@ -33,12 +33,13 @@ Name the file after the language's ISO 639-1 code: `fr.ts`, `it.ts`. Copy the re
   code: 'fr',
   language: 'fr-CH',
   file: 'fr.ts',
+  name: 'Français'
 }
 ```
 
 The `language` tag carries a region. Match the region to the most common region for that language, unless the user specified a region.
 
-Also add a new entry in the component `frontend/app/components/settings/LanguageSelector.vue` under `localeNames`.
+Also add a new entry in the component `frontend/app/components/settings/LanguageSelector.vue` under `languageToCountry` if it's missing for the new language. This country code is used to derive the Unicode for the corresponding flag.
 
 ## Rules for the file
 
@@ -46,6 +47,7 @@ Also add a new entry in the component `frontend/app/components/settings/Language
 - The file ends with `as const`, like the reference.
 - A key whose comment says to not translate it keeps the reference value.
 - Never edit an existing translation. The one exception is a key whose reference value or comment changed meaning: retranslate that one, and say so in the report.
+- If the JSDoc was updated in the reference, reflect that change in the file you're editing
 
 ## Rules for the text
 

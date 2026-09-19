@@ -1,4 +1,5 @@
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
+import { randomInt } from 'node:crypto'
 import { db } from '../db/database'
 import { users } from '../db/schema'
 import { sHASH, verifySHASH } from '../lib/crypto'
@@ -8,6 +9,7 @@ import { createDrizzleSyncStore } from '../sync/store'
 import { knownUsersSync } from '../sync/tables/knownUsers'
 import { issuedWalletGrantsSync } from '../sync/tables/walletGrants'
 import { Caller, Row, SyncTableConfig } from '../sync/types'
+import { WORDS } from './words'
 
 /**
  * In bytes, PRG(32) (docs/security-whitepaper.md, Section 5.2)
@@ -190,4 +192,56 @@ export async function findKeyDerivation(
     .from(users)
     .where(eq(users.username, username))
   return user
+}
+
+/**
+ * How many candidates one round offers the database at once. A round costs a single query whatever this is, and the odds that every candidate is taken fall off a cliff with each one
+ */
+const CANDIDATES_PER_ROUND = 8
+
+/**
+ * How many rounds to draw before giving up, which only happens once the dictionary is nearly exhausted
+ */
+const ROUNDS = 4
+
+/**
+ * Two different words joined by a dash, each drawn uniformly from `WORDS`. Not necessarily free
+ */
+function drawUsername(): string {
+  const first = randomInt(WORDS.length)
+  // shift the second draw past the first so the two words always differ, without rejecting and drawing again
+  const second = (first + 1 + randomInt(WORDS.length - 1)) % WORDS.length
+  return `${WORDS[first]}-${WORDS[second]}`
+}
+
+/**
+ * A username no account holds, for the client to register with (docs/security-whitepaper.md, Section 5.6)
+ *
+ * Nothing reserves it, so two clients asking at the same moment can be handed the same one and the second registration loses the unique constraint on `users.username`. The client asks again in that case
+ *
+ * @throws Error if every candidate drawn was taken
+ */
+export async function getUniqueRandomUsername(): Promise<string> {
+  for (let round = 0; round < ROUNDS; round++) {
+    const candidates = new Set<string>()
+    while (candidates.size < CANDIDATES_PER_ROUND) {
+      candidates.add(drawUsername())
+    }
+
+    const taken = await db
+      .select({ username: users.username })
+      .from(users)
+      .where(inArray(users.username, [...candidates]))
+    for (const { username } of taken) {
+      candidates.delete(username)
+    }
+
+    const [free] = candidates
+    if (free) {
+      return free
+    }
+  }
+  throw new Error(
+    `no free username in ${ROUNDS * CANDIDATES_PER_ROUND} candidates`,
+  )
 }
