@@ -338,15 +338,15 @@ The service is paid for, and payment is the one point at which a real person wou
 
 A user account carries an expiry date and nothing else relating to payment. Payment is initiated on the client:
 
-1. The client generates a random UUID.
-2. The user pays by whichever method they prefer, carrying that UUID as payment metadata — the reference field of a bank transfer, the note on a PayPal payment, or, for cash sent by post, written or printed on a slip inside the envelope.
-3. The client tells the server that a payment is being made for a given user account, with that UUID, on that date. The server stores this claim.
-4. When an incoming payment is matched against a claim, the user account's expiry date is extended in proportion to the amount paid and the claim row is **deleted**. Whether matching is done by hand or automatically is an operational question and does not affect this design.
-5. A background job deletes unredeemed claims after 90 days. This is stated plainly on the payment page, since a user who pays late loses the claim rather than the money's association with it.
+1. The client generates a random transaction id `PRG(16)`.
+2. The user pays by whichever method they prefer, carrying that id as payment metadata — the reference field of a bank transfer, the note on a PayPal payment, or, for cash sent by post, written or printed on a slip inside the envelope.
+3. The client tells the server that a payment is being made for a given user account, with that transaction id, on that date. The server stores this claim.
+4. When an incoming payment is matched against a claim, the user account's expiry date is extended in proportion to the amount paid and the claim row is **hard deleted**. Whether matching is done by hand or automatically is an operational question and does not affect this design.
+5. A background job deletes unredeemed claims after 90 days.
 
 What remains after redemption is an expiry date on a user account, and nothing that points at a person. A database obtained afterwards contains no link at all. A database obtained _during_ the window between steps 3 and 4 contains the claim, and so links the user account to a payment that the processor can in turn link to a payer.
 
-That window is the only exposure, and posting cash closes it entirely. With a bank or PayPal payment there is a third party who knows both the UUID and the payer, so unlinkability depends on that party's records; with cash there is no such party, no processor record, and no payer name anywhere in the chain. Full unlinkability is therefore achievable in principle, without any blockchain, at the cost of trusting the post.
+That window is the only exposure, and posting cash closes it entirely. With a bank or PayPal payment there is a third party who knows both the payment id and the payer, so unlinkability depends on that party's records; with cash there is no such party, no processor record, and no payer name anywhere in the chain. Full unlinkability is therefore achievable in principle, without any blockchain, as long as you can anonymously use the post.
 
 Subscription validity is server-controlled and can be altered by an adversary controlling the server. This is accepted: it affects whether the service can be used, not whether data can be read, and falls under the availability limitation of Section 2.3.
 

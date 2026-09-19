@@ -43,9 +43,9 @@ enum WalletStatus {
    */
   rotating,
   /**
-   * Its rotation was started on this device by a session that ended, such as by expiring, and waits to be taken over
+   * Its rotation was started on this device by a session that ended, such as by expiring, and waits to be continued
    */
-  stuck,
+  resumable,
   /**
    * Access was revoked. either:
    * - intentionally by the owner
@@ -56,7 +56,7 @@ enum WalletStatus {
   /**
    * Currently being rotated by another session
    */
-  locked,
+  rotatingElsewhere,
   /**
    * Its grant is held but doesn't verify, so we have no domain key. Either:
    * - its owner changed their password, and we have to verify their new keys
@@ -70,10 +70,10 @@ enum WalletStatus {
 const STATUS_TEXT: Record<WalletStatus, string> = {
   [WalletStatus.ok]: '',
   [WalletStatus.rotating]: 'Rotating its key',
-  [WalletStatus.stuck]:
+  [WalletStatus.resumable]:
     'Its key rotation was started by a session that ended, continue it to unlock the wallet',
   [WalletStatus.revoked]: 'Your access was revoked, or its owner left it',
-  [WalletStatus.locked]: 'Its owner is rotating its key',
+  [WalletStatus.rotatingElsewhere]: 'Its owner is rotating its key',
   [WalletStatus.unreadable]:
     "Can't be read until you verify its owner's keys with a greeting link from them, or they share it with you again",
 }
@@ -122,13 +122,13 @@ const items = computed<WalletItem[]>(() => {
     }
     let status = WalletStatus.ok
     if ($rotation.status.stuck.includes(wallet.id)) {
-      status = WalletStatus.stuck
+      status = WalletStatus.resumable
     } else if ($rotation.status.rotating.includes(wallet.id)) {
       status = WalletStatus.rotating
     } else if (held.deleted) {
       status = WalletStatus.revoked
     } else if ($sync.status.locked.includes(wallet.id)) {
-      status = WalletStatus.locked
+      status = WalletStatus.rotatingElsewhere
     } else if (!hasDomainKey(wallet.id)) {
       status = WalletStatus.unreadable
     }
@@ -353,7 +353,7 @@ async function remove(item: WalletItem) {
           </span>
         </RouterLink>
         <button
-          v-if="item.status === WalletStatus.stuck"
+          v-if="item.status === WalletStatus.resumable"
           class="material-icons nt-focus-ring p-4"
           title="Continue the rotation"
           @click="continueRotation(item)"
