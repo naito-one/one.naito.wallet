@@ -32,7 +32,12 @@ import {
   startSession,
 } from '../lib/session'
 import { delay } from '../lib/shared'
-import { forkWallet } from '../lib/wallet'
+import {
+  claimLocalWallets,
+  createWallet,
+  deleteWallet,
+  forkWallet,
+} from '../lib/wallet'
 import { decode, encode } from './codec'
 import type { WireStream } from './connection'
 import { SyncEngine } from './engine'
@@ -872,6 +877,41 @@ describe('sync engine', () => {
     expect(server.opened(`accounts:${WALLET}`)).toHaveLength(1)
   })
 
+  it('deletes a wallet whose own grant comes back dropped, which another session deleted while this device was offline', async () => {
+    const store = createLocalStore(db)
+    const held = grant()
+    await store.applyRemote(syncTables.wallets, [
+      {
+        id: WALLET,
+        name: 'Home',
+        created: JANUARY,
+        opTime: JANUARY,
+        deleted: false,
+      },
+    ])
+    await store.applyRemote(syncTables.wallet_grants_held, [held])
+    loginAgain()
+    await engine.start(USER)
+    await waitFor(() => engine.status.live >= 2)
+
+    // the other session deleted the wallet, which drops every grant on it. the `wallets` stream joins through our grant, so it never carries the deleted wallet row to us
+    server.current(`wallet_grants_held:${USER}`)!.reply({
+      rows: [
+        await wire(syncTables.wallet_grants_held, {
+          ...held,
+          deleted: true,
+          opTime: new Date('2026-02-01T00:00:00.000Z'),
+        }),
+      ],
+    })
+
+    await waitFor(
+      async () => (await db.select().from(schema.wallets))[0]?.deleted === true,
+    )
+    expect(getDomainKey(WALLET)).toBeUndefined()
+    expect(await outbox()).toEqual([])
+  })
+
   it('fetches a wallet again once its grant carries a rotated key, since the wallet stream skipped its re-encrypted row', async () => {
     const home = {
       id: WALLET,
@@ -1170,5 +1210,54 @@ describe('forking', () => {
       .from(schema.walletGrants)
       .where(eq(schema.walletGrants.walletId, forkId))
     expect(claimed).toMatchObject({ userId: USER, grantedBy: USER })
+  })
+})
+
+describe('wallets created without an account', () => {
+  it('are stored without a grant, and claimed by the next session', async () => {
+    await db.insert(schema.walletGrants).values(grant())
+    await db
+      .insert(schema.wallets)
+      .values({ id: WALLET, name: 'Home', created: JANUARY })
+    await endSession()
+
+    const offline = await createWallet('Offline')
+
+    expect(
+      await db
+        .select()
+        .from(schema.walletGrants)
+        .where(eq(schema.walletGrants.walletId, offline)),
+    ).toEqual([])
+
+    loginAgain()
+    await claimLocalWallets()
+
+    const [claimed] = await db
+      .select()
+      .from(schema.walletGrants)
+      .where(eq(schema.walletGrants.walletId, offline))
+    expect(claimed).toMatchObject({
+      userId: USER,
+      grantedBy: USER,
+      accessLevel: 'write',
+    })
+    expect(getDomainKey(offline)).toBeDefined()
+    // the wallet that already had a grant is left alone
+    expect(
+      await db
+        .select()
+        .from(schema.walletGrants)
+        .where(eq(schema.walletGrants.walletId, WALLET)),
+    ).toHaveLength(1)
+  })
+
+  it('are hard deleted, since no one else knows about them', async () => {
+    await endSession()
+    const offline = await createWallet('Offline')
+
+    await deleteWallet(offline)
+
+    expect(await db.select().from(schema.wallets)).toEqual([])
   })
 })

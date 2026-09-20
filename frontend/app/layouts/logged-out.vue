@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { t } = useI18n()
+const { t, localeProperties } = useI18n()
 const route = useRoute()
 
 useHead({
@@ -8,6 +8,9 @@ useHead({
     return titleChunk
       ? `${$t(`pages.${route.name?.toString()}.${route.name?.toString()}`)} | ${t('nuxtSiteConfig.name')}`
       : t('nuxtSiteConfig.name')
+  },
+  htmlAttrs: {
+    dir: () => localeProperties.value.dir || 'ltr',
   },
 })
 </script>

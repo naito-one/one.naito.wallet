@@ -57,7 +57,7 @@ jobs:
         run: cd backend && npm ci
 
       - name: Run backend tests
-        run: cd backend && npm test
+        run: cd backend && /home/runner/.encore/bin/encore telemetry disable && /home/runner/.encore/bin/encore test
 
       - name: Install frontend dependencies
         uses: pnpm/setup@v2

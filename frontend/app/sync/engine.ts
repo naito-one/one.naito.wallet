@@ -187,6 +187,8 @@ export class SyncEngine {
     this.userId = userId
     // grants stored before this session are never delivered again
     await this.unwrap(userId, () => true)
+    // a grant dropped while this device was away is the only sign it has of a wallet deleted elsewhere
+    await this.store.deleteWalletsLeftElsewhere(userId)
     // a rotation this device started seals under its new key, whatever the grants unwrap to
     for (const rotation of await this.store.rotations()) {
       setRotatingKey(rotation.walletId, rotation.domainKey)
@@ -714,6 +716,9 @@ export class SyncEngine {
     }
     const ids = new Set(rows.map((row) => row.id))
     await this.rekey((grant) => ids.has(grant.id))
+    if (this.userId && rows.some((row) => row.deleted)) {
+      await this.store.deleteWalletsLeftElsewhere(this.userId)
+    }
   }
 
   /**

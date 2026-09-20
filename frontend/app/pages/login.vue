@@ -11,7 +11,7 @@ definePageMeta({
 
 const localePath = useLocalePath()
 const { t } = useI18n()
-const toast = useToast()
+const failed = useErrorToast()
 
 if (session.value) {
   await navigateTo(localePath('/'))
@@ -61,14 +61,8 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
 
     await navigateTo(localePath('/'))
   } catch (e) {
-    console.error(e)
-    toast.add({
-      title: 'Login failed',
-      // TODO: i18n api error messages
-      description: String(e),
-      color: 'error',
-      icon: 'i-material-symbols-error-outline',
-    })
+    // TODO: i18n error title
+    failed('Login failed', e)
   } finally {
     busy.value = false
   }
@@ -77,9 +71,9 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
 
 <template>
   <div
-    class="flex h-full w-full flex-col items-center p-7 pt-16 text-neutral-900 sm:mx-auto sm:w-md dark:text-white"
+    class="flex h-full w-full flex-col items-center p-7 pt-16 sm:mx-auto sm:w-md"
   >
-    <div class="flex items-center gap-2">
+    <div class="text-highlighted flex items-center gap-2">
       <Icon name="material-symbols:account-balance-wallet-outline" size="36" />
       <h1 class="text-3xl font-medium">{{ $t('nuxtSiteConfig.name') }}</h1>
     </div>
@@ -92,9 +86,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       @submit="onSubmit"
       class="mt-8 w-full"
     >
-      <h3
-        class="text-center text-xl font-medium text-neutral-900 dark:text-white"
-      >
+      <h3 class="text-highlighted text-center text-xl font-medium">
         {{ $t('pages.login.login') }}
       </h3>
       <UFormField

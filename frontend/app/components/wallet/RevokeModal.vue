@@ -1,0 +1,134 @@
+<script setup lang="ts">
+import { inArray } from 'drizzle-orm'
+import { db } from '~/db/database'
+import * as schema from '~/db/schema'
+import type { WalletItem } from '~/lib/wallet'
+import { runAfterRedraw } from '~/utils'
+
+const props = defineProps<{ peers: schema.KnownUser[] }>()
+const target = defineModel<{
+  item: WalletItem
+  grant: schema.WalletGrant
+} | null>({ required: true })
+const emit = defineEmits<{ revoked: [] }>()
+
+const { localeProperties } = useI18n()
+const failed = useErrorToast()
+const accessLevelLabel = useAccessLevelLabel()
+const { $rotation } = useNuxtApp()
+
+const open = useTargetModal(target)
+
+/**
+ * The grants as they stood when the modal opened, so confirming acts on the list the owner was shown rather than on one a sync changed under them
+ */
+const issued = ref<schema.WalletGrant[]>([])
+
+/**
+ * Whether each issued grant survives the revocation, by grant id
+ */
+const keep = reactive<Record<string, boolean>>({})
+
+watch(target, (revoking) => {
+  for (const key of Object.keys(keep)) {
+    delete keep[key]
+  }
+  issued.value = revoking?.item.issued ?? []
+  for (const grant of issued.value) {
+    keep[grant.id] = grant.id !== revoking?.grant.id
+  }
+})
+
+const revoked = computed(() => issued.value.filter((g) => !keep[g.id]))
+
+const busy = ref(false)
+
+function peer(userId: string) {
+  return props.peers.find((p) => p.userId === userId)
+}
+
+function verifiedAt(userId: string) {
+  const verified = peer(userId)?.verifiedAt
+  return verified
+    ? verified.toLocaleString(localeProperties.value.language)
+    : '?'
+}
+
+/**
+ * Drop the grants the owner unchecked and rotate the wallet's key, so what they read from now on is sealed under a key they don't hold (docs/security-whitepaper.md, Section 8.3)
+ */
+async function onConfirm() {
+  const revoking = target.value
+  if (busy.value || !revoking || revoked.value.length === 0) {
+    return
+  }
+  busy.value = true
+  // make sure we draw the confirm button as loading before we start doing the work
+  await runAfterRedraw()
+  try {
+    await db
+      .update(schema.walletGrants)
+      .set({ deleted: true })
+      .where(
+        inArray(
+          schema.walletGrants.id,
+          revoked.value.map((g) => g.id),
+        ),
+      )
+    target.value = null
+    emit('revoked')
+    await $rotation.rotate(revoking.item.wallet.id)
+  } catch (e) {
+    failed('Revoking failed', e)
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+<template>
+  <!-- the whole list is shown rather than the single revoked user, since this is where the server could replay an old known user, whose keys it knows, as the latest version of a peer who keeps access -->
+  <UModal v-model:open="open" title="Revoke access">
+    <template #body>
+      <div v-if="target" class="flex flex-col gap-4">
+        <p>
+          Everyone you uncheck loses access to
+          {{ target.item.wallet.name }}, which gets a new key. They keep the
+          copy already on their device and receive no further change.
+        </p>
+        <p>
+          Check the version and the verification date of everyone who keeps
+          access. If one of them isn't the version you verified, cancel and
+          verify them again with a greeting link before revoking.
+        </p>
+        <ul class="flex flex-col gap-2">
+          <li v-for="grant of issued" :key="grant.id">
+            <UCheckbox v-model="keep[grant.id]" size="xl">
+              <template #label>
+                {{ peer(grant.userId)?.nickname ?? grant.userId }},
+                {{ accessLevelLabel(grant) }}
+              </template>
+              <template #description>
+                Version {{ peer(grant.userId)?.version ?? '?' }}, verified on
+                {{ verifiedAt(grant.userId) }}
+              </template>
+            </UCheckbox>
+          </li>
+        </ul>
+        <div class="mt-3 flex gap-2">
+          <UButton color="neutral" block variant="soft" @click="target = null">
+            {{ $t('general.cancel') }}
+          </UButton>
+          <UButton
+            color="error"
+            block
+            :loading="busy"
+            :disabled="!revoked.length"
+            @click="onConfirm"
+          >
+            Revoke
+          </UButton>
+        </div>
+      </div>
+    </template>
+  </UModal>
+</template>

@@ -12,6 +12,7 @@ definePageMeta({
 
 const localePath = useLocalePath()
 const { t } = useI18n()
+const failed = useErrorToast()
 
 if (session.value) {
   await navigateTo(localePath('/'))
@@ -53,7 +54,6 @@ const state = reactive<Schema>({
 
 const busy = ref(false)
 
-const toast = useToast()
 async function onSubmit(event: FormSubmitEvent<Schema>) {
   if (busy.value) {
     return
@@ -72,14 +72,8 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
 
     await navigateTo(localePath('/'))
   } catch (e) {
-    console.error(e)
-    toast.add({
-      title: 'Login failed',
-      // TODO: i18n api error messages
-      description: String(e),
-      color: 'error',
-      icon: 'i-material-symbols-error-outline',
-    })
+    // TODO: i18n error title
+    failed('Signup failed', e)
   } finally {
     busy.value = false
   }
@@ -103,9 +97,9 @@ onMounted(() => {
 
 <template>
   <div
-    class="flex h-full w-full flex-col items-center p-7 pt-16 text-neutral-900 sm:mx-auto sm:w-md dark:text-white"
+    class="flex h-full w-full flex-col items-center p-7 pt-16 sm:mx-auto sm:w-md"
   >
-    <div class="flex items-center gap-2">
+    <div class="text-highlighted flex items-center gap-2">
       <Icon name="material-symbols:account-balance-wallet-outline" size="36" />
       <h1 class="text-3xl font-medium">{{ $t('nuxtSiteConfig.name') }}</h1>
     </div>
@@ -118,9 +112,7 @@ onMounted(() => {
       @submit="onSubmit"
       class="mt-8 w-full"
     >
-      <h3
-        class="text-center text-xl font-medium text-neutral-900 dark:text-white"
-      >
+      <h3 class="text-highlighted text-center text-xl font-medium">
         {{ $t('pages.signup.signup') }}
       </h3>
       <UFormField
@@ -129,8 +121,8 @@ onMounted(() => {
         name="username"
         class="mt-6"
       >
+        <!-- TODO: make input disabled for prod -->
         <UInput
-          disabled
           variant="subtle"
           v-model="state.username"
           :placeholder="$t('pages.signup.form.generating')"
@@ -141,7 +133,7 @@ onMounted(() => {
                 color="neutral"
                 variant="link"
                 size="sm"
-                icon="material-symbols:cached"
+                icon="material-symbols:cached-rounded"
                 :aria-label="$t('pages.signup.form.generate')"
                 @click="refreshUsername"
               />
@@ -174,8 +166,8 @@ onMounted(() => {
             <i18n-t keypath="pages.signup.form.readManual.base" tag="span">
               <template v-slot:manual>
                 <ULink
-                  class="text-primary inline-flex items-center align-[-0.2rem] underline"
-                  ><UIcon name="material-symbols:open-in-new" />
+                  class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
+                  ><UIcon name="material-symbols:open-in-new-rounded" />
                   {{ $t('pages.signup.form.readManual.manual') }}</ULink
                 >
               </template>
@@ -190,8 +182,8 @@ onMounted(() => {
             <i18n-t keypath="pages.signup.form.stayInformed.base" tag="span">
               <template v-slot:channels>
                 <ULink
-                  class="text-primary inline-flex items-center align-[-0.2rem] underline"
-                  ><UIcon name="material-symbols:open-in-new" />
+                  class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
+                  ><UIcon name="material-symbols:open-in-new-rounded" />
                   {{ $t('pages.signup.form.stayInformed.channels') }}</ULink
                 >
               </template>

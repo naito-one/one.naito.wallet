@@ -31,7 +31,7 @@ npm install
 encore run
 ```
 
-Runs against a local Postgres that Encore provisions automatically. `npm test` runs the sync engine's test suite — fully isolated from Postgres and the Encore runtime, no infra needed.
+Runs against a local Postgres that Encore provisions automatically. `npm test` runs the suites that need no infrastructure, the sync engine's among them — fully isolated from Postgres and the Encore runtime. `encore test` runs those and the database suites, named `*.db.test.ts`, against a database of its own, separate from the one `encore run` uses.
 
 Frontend:
 
@@ -81,7 +81,7 @@ Before adding a test, weigh three things:
 - **Likelihood of a regression.** Permissions and business logic change often. Low-level code whose behaviour is obvious from reading it rarely does.
 - **Maintenance cost.** A test that is hard to read or fragile gets disabled when it fails, not fixed.
 
-A test must call the real function it covers. A hand-written copy of a function that touches the database, such as a table's `protect`, only proves the copy behaves as written. If the real function can't run under `npm test`, leave it for an `encore test` suite rather than testing a copy.
+A test must call the real function it covers. A hand-written copy of a function that touches the database, such as a table's `protect`, only proves the copy behaves as written. A function that needs Postgres to answer for it, such as a sync registration's `visible` condition, goes in a suite named `*.db.test.ts` beside the code it covers, which `encore test` runs and `npm test` leaves out. Such a test does its writes inside a transaction it rolls back at the end, so no test sees what another one wrote. `backend/sync/tables/wallets.db.test.ts` is the reference.
 
 ### Database migrations
 

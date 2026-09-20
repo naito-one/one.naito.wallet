@@ -45,8 +45,8 @@ Run from `backend/`.
 | --- | --- |
 | `encore run` | Start the app against a local Postgres that Encore provisions |
 | `encore check` | Compile + boot + health-check without leaving anything running. Use this to verify a change builds |
-| `npm test` | Vitest. The sync engine tests are fully mocked — no database, no Encore runtime needed |
-| `encore test` | Vitest with Encore provisioning isolated test infra. Only needed once tests touch real infra |
+| `npm test` | Vitest, without the `*.db.test.ts` suites. The sync engine tests are fully mocked — no database, no Encore runtime needed |
+| `encore test` | Vitest with Encore provisioning test infra, which adds the `*.db.test.ts` suites and gives them a database of their own. Use it after touching anything the database answers for, such as a registration's `visible` condition |
 | `npm run encore:client:gen` | Regenerate the typed API client into `../frontend/app/lib/client.ts`. Re-run after changing any endpoint signature |
 | `npm run format` | Prettier over the whole workspace |
 

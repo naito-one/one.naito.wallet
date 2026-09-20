@@ -22,8 +22,11 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - Revoking someone's access to a wallet gives it a new key: every row, deleted ones included, is re-encrypted and uploaded again while the server refuses the wallet to every other session, and the key is wrapped again for everyone who keeps access. An interrupted rotation resumes where it stopped.
 - Changing your password first gives every wallet you own a new key, since the old password unwraps the old ones.
 - Only a wallet's owner can share it.
+- Revoking someone's access now asks the owner to confirm the full list of people who keep access, with the version and verification date of each one's verified keys, so a known user the server replayed under an old key is visible before the wallet is rewrapped for them.
 
 ### Added
+
+- The app can be used without an account: wallets are created, renamed, forked and deleted with no session at all, and the data stays on the device. Creating an account later, or logging into one, claims every wallet made that way and syncs it.
 
 - The login page's language selector lists every language the app is translated into, and switching picks it up right away.
 
@@ -61,6 +64,8 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - A change made offline and uploaded later now reaches devices that synced in the meantime, instead of being skipped by their catch-up sync.
 - Renaming or deleting a wallet held by more than one user is no longer silently dropped by the server.
 - A read-only wallet you deleted appears again when it is shared with you anew, instead of staying hidden on your device.
+- A wallet deleted from another session while this device was offline is deleted here too once it reconnects, instead of reading as revoked.
+- A wallet its owner deleted now reads as revoked on the devices of everyone it was shared with, so they can keep or drop their copy, instead of vanishing from a device that was online when it happened.
 
 ### Changed
 
@@ -71,3 +76,5 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - A wallet the server no longer has, such as one deleted while your device was offline, shows as revoked instead of retrying forever.
 - Looking up an unknown username's salt answers 404 instead of a decoy salt, so deployments no longer need the `DECOY_SALT_KEY` environment variable.
 - A malformed id in a request answers 400 instead of an internal error.
+- Deleting or leaving a wallet, and continuing a key rotation an ended session left behind, now ask for confirmation in the app and spell out what happens, instead of the browser's own dialog.
+- Copying a wallet shows the copy being made, and the button stays disabled until it is stored.

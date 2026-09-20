@@ -46,6 +46,16 @@ export default {
      * Label of the button that closes a modal without doing anything
      */
     cancel: 'Cancel',
+    accessLevel: {
+      /**
+       * Access level that lets a known user read a wallet without changing it, shown in the list of people a wallet is shared with and as an option of the access level selector
+       */
+      read: 'Can read',
+      /**
+       * Access level that lets a known user change a wallet, shown in the list of people a wallet is shared with and as an option of the access level selector
+       */
+      write: 'Can write',
+    },
   },
   pages: {
     login: {
@@ -132,6 +142,74 @@ export default {
        */
       withAccount: 'Use existing account',
     },
+    index: {
+      /**
+       * Title of the page, shown as tooltip in the nav
+       */
+      index: 'Home',
+      /**
+       * Label of the button to create a new wallet on the home page
+       */
+      create: 'Create wallet',
+      status: {
+        /**
+         * Shown under the name of a wallet whose key is being replaced by this device right now
+         */
+        rotating: 'Rotating its key',
+        /**
+         * Shown under the name of a wallet whose key replacement was interrupted and waits to be continued on this device
+         */
+        resumable:
+          'Its key rotation was started by a session that ended, continue it to unlock the wallet',
+        /**
+         * Shown under the name of a wallet the current user cannot open anymore, either because its owner took their access away or because the owner left the wallet
+         */
+        revoked: 'Your access was revoked, or its owner left it',
+        /**
+         * Shown under the name of a wallet whose key is being replaced by its owner on another device
+         */
+        rotatingElsewhere: 'Its owner is rotating its key',
+        /**
+         * Shown under the name of a wallet whose key the current user cannot unwrap, because the keys of its owner changed, or because the owner is not a known user yet
+         */
+        unreadable:
+          "Can't be read until you verify its owner's keys with a greeting link from them, or they share it with you again",
+      },
+      actions: {
+        /**
+         * Tooltip of the button that continues a key rotation an ended session left behind
+         */
+        continueRotation: 'Continue the rotation',
+        /**
+         * Tooltip of the button that opens the modal to share a wallet with a known user
+         */
+        share: 'Share',
+        /**
+         * Tooltip of the button that opens the modal to rename a wallet
+         */
+        rename: 'Rename',
+        /**
+         * Tooltip of the button that copies a wallet into a new one, shared with no one
+         */
+        fork: 'Fork',
+        /**
+         * Tooltip of the button that deletes a wallet the current user owns, for everyone it was shared with
+         */
+        delete: 'Delete',
+        /**
+         * Tooltip of the button that removes the current user's own access to a wallet somebody else owns
+         */
+        leave: 'Leave',
+      },
+      /**
+       * Name given to the copy a fork creates, where the name of the wallet it was copied from is interpolated as {name}
+       */
+      forkName: '{name} (fork)',
+      /**
+       * Title of the error notification shown when a wallet could not be copied
+       */
+      forkFailed: 'Forking failed',
+    },
   },
   components: {
     logoutModal: {
@@ -156,6 +234,88 @@ export default {
        */
       pending:
         "{count} change hasn't been uploaded yet and will be lost. | {count} changes haven't been uploaded yet and will be lost.",
+    },
+    walletCreateModal: {
+      /**
+       * Title of the modal that creates a wallet
+       */
+      title: 'Create wallet',
+      /**
+       * Label of the wallet name field, in the modals that create and rename a wallet
+       */
+      name: 'Name',
+      /**
+       * Label of the button that submits the wallet creation form
+       */
+      create: 'Create',
+      /**
+       * Title of the error notification shown when the wallet could not be created
+       */
+      failed: 'Creating the wallet failed',
+    },
+    walletEditModal: {
+      /**
+       * Title of the modal that renames a wallet
+       */
+      title: 'Rename wallet',
+      /**
+       * Label of the button that submits the wallet rename form
+       */
+      save: 'Save',
+      /**
+       * Title of the error notification shown when the wallet could not be renamed
+       */
+      failed: 'Renaming the wallet failed',
+    },
+    walletShareModal: {
+      /**
+       * Title of the modal that shares a wallet with a known user, where the name of the wallet is interpolated as {name}
+       */
+      title: 'Share {name}',
+      /**
+       * Placeholder of the selector naming the known user to share the wallet with
+       */
+      peer: 'Known user',
+      /**
+       * Option of the known user selector, where the name the current user gave the known user is interpolated as {nickname} and the version of their verified keys as {version}
+       */
+      peerOption: '{nickname} (version {version})',
+      /**
+       * Shown instead of the sharing form when the current user has no known user to share the wallet with
+       */
+      noPeers:
+        'Add someone to your known users with their greeting link first.',
+      /**
+       * Label of the button that submits the sharing form
+       */
+      share: 'Share',
+      /**
+       * Label of the button that takes the access of a known user away, which opens a confirmation modal
+       */
+      revoke: 'Revoke',
+      /**
+       * Title of the error notification shown when the wallet could not be shared
+       */
+      failed: 'Sharing failed',
+    },
+    walletContinueRotationModal: {
+      /**
+       * Title of the modal asking the user to confirm continuing a key rotation an ended session left behind
+       */
+      title: 'Continue the key rotation?',
+      /**
+       * Paragraph of the continue rotation modal explaining what continuing here does, where the name of the wallet is interpolated as {name}
+       */
+      warning:
+        'The key rotation of {name} was started on this device by a session that has since ended, and its data waits here. Only continue if you started it on this device. If another device is rotating it right now, continuing here stalls that rotation.',
+      /**
+       * Label of the button that confirms continuing the key rotation
+       */
+      continue: 'Continue',
+      /**
+       * Title of the error notification shown when the key rotation could not be continued
+       */
+      failed: 'Continuing the rotation failed',
     },
     unlockModal: {
       /**

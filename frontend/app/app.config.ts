@@ -54,7 +54,7 @@ export default defineAppConfig({
     },
     button: {
       slots: {
-        base: 'font-normal',
+        base: 'font-normal disabled:opacity-50 aria-disabled:opacity-50',
       },
       variants: {
         color: {
@@ -112,6 +112,21 @@ export default defineAppConfig({
       slots: {
         content: 'text-sm',
       },
+    },
+    alert: {
+      slots: {
+        title: 'text-base text-highlighted',
+        description: 'text-base',
+      },
+      compoundVariants: [
+        {
+          color: 'neutral',
+          variant: 'soft',
+          class: {
+            root: 'text-default bg-elevated',
+          },
+        },
+      ],
     },
   },
 })

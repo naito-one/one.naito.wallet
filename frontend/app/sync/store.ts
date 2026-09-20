@@ -326,6 +326,35 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
+     * Mark deleted the wallets `userId` owns whose grant to themselves is dropped, which another of their sessions deleted, as if the server had delivered the wallet deleted
+     *
+     * The owner deleting a wallet drops their own grant on it, and the `wallets` stream joins through that grant, so it stops carrying the wallet row to them. A wallet deleted while this device was offline therefore reaches it through the grant alone
+     */
+    async deleteWalletsLeftElsewhere(userId: string) {
+      const { wallets, walletGrants } = schema
+      await db.transaction(async (tx) => {
+        const left = tx
+          .select({ walletId: walletGrants.walletId })
+          .from(walletGrants)
+          .where(
+            and(
+              eq(walletGrants.userId, userId),
+              eq(walletGrants.grantedBy, userId),
+              eq(walletGrants.deleted, true),
+            ),
+          )
+        await tx.execute(sql`SELECT set_config('nt1.remote', 'on', true)`)
+        await tx
+          .update(wallets)
+          .set({
+            deleted: true,
+            opTime: sql`${wallets.opTime} + interval '1 millisecond'`,
+          })
+          .where(and(not(wallets.deleted), inArray(wallets.id, left)))
+      })
+    },
+
+    /**
      * Get ids of wallets for which `userId` has a grant but that we don't have locally
      */
     async missingWallets(userId: string): Promise<string[]> {

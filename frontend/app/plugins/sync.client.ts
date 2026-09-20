@@ -9,6 +9,7 @@ import {
   unloadLosesChanges,
   untrustedSession,
 } from '~/lib/session'
+import { claimLocalWallets } from '~/lib/wallet'
 import { SyncEngine } from '~/sync/engine'
 import type { SyncTableName } from '~/sync/registry'
 import { KeyRotation } from '~/sync/rotation'
@@ -69,6 +70,8 @@ export default defineNuxtPlugin(async () => {
   await discardUntrusted()
 
   async function startSyncing(userId: string) {
+    // wallets created without an account hold no key, so they are claimed before the engine has anything to upload
+    await claimLocalWallets()
     await engine.start(userId)
     await rotation.resume()
   }

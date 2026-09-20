@@ -1,22 +1,127 @@
-import { and, eq, getTableColumns } from 'drizzle-orm'
+import { and, eq, getTableColumns, isNull } from 'drizzle-orm'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import type { ClientSyncTable, Row } from '~/sync/registry'
-import { createLocalStore } from '~/sync/store'
-import { claimWallet, forgetDomainKey } from './session'
+import { createLocalStore, type LocalTx } from '~/sync/store'
+import { claimWallet, forgetDomainKey, session } from './session'
+
+/**
+ * Why a wallet can't be used as usual
+ */
+export enum WalletStatus {
+  /**
+   * Can be used
+   */
+  ok,
+  /**
+   * Currently being rotated by this session
+   */
+  rotating,
+  /**
+   * Its rotation was started on this device by a session that ended, such as by expiring, and waits to be continued
+   */
+  resumable,
+  /**
+   * Access was revoked. either:
+   * - intentionally by the owner
+   * - the owner deleted the wallet
+   * - the wallet cannot be found on the server
+   */
+  revoked,
+  /**
+   * Currently being rotated by another session
+   */
+  rotatingElsewhere,
+  /**
+   * Its grant is held but doesn't verify, so we have no domain key. Either:
+   * - the session is locked, or the keys haven't finished unwrapping yet
+   * - its owner changed their password, and we have to verify their new keys
+   * - its owner isn't a known user yet, and we have to verify them
+   * - we changed our password, and its owner has to verify our new keys and share it again
+   * - the server tampered with the grant
+   */
+  unreadable,
+}
+
+/**
+ * A wallet as the interface shows it, with what the current user may do with it
+ */
+export interface WalletItem {
+  wallet: schema.Wallet
+  /**
+   * Our own grant on it. None for a wallet created without an account, which the next session claims
+   */
+  held?: schema.WalletGrant
+  owner: boolean
+  /**
+   * The grants we issued to others on it
+   */
+  issued: schema.WalletGrant[]
+  status: WalletStatus
+}
+
+/**
+ * Store a wallet, and a grant to ourselves on it when a session is open, which claims it on the server (docs/security-whitepaper.md, Section 8.1)
+ *
+ * Without an account we hold no keys to wrap a domain key with, so the wallet is stored without a grant and stays on this device until `claimLocalWallets` claims it. A session with no connection claims it here like any other, and its grant waits in the outbox
+ */
+async function insertWallet(tx: LocalTx, id: string, name: string) {
+  await tx.insert(schema.wallets).values({ id, name, created: new Date() })
+  if (session.value) {
+    await tx.insert(schema.walletGrants).values(claimWallet(id))
+  }
+}
+
+/**
+ * Create an empty wallet
+ *
+ * @returns The new wallet's id
+ */
+export async function createWallet(name: string) {
+  const walletId = crypto.randomUUID()
+  await db.transaction(async (tx) => {
+    await insertWallet(tx, walletId, name)
+  })
+  return walletId
+}
+
+/**
+ * Claim every wallet stored here that no grant covers, each under a fresh domain key
+ *
+ * Called when a session opens, since a wallet created without an account has no grant and no domain key, and only a claim makes it sync
+ */
+export async function claimLocalWallets() {
+  const unclaimed = await db
+    .select({ id: schema.wallets.id })
+    .from(schema.wallets)
+    .leftJoin(
+      schema.walletGrants,
+      eq(schema.walletGrants.walletId, schema.wallets.id),
+    )
+    .where(isNull(schema.walletGrants.id))
+  if (unclaimed.length === 0) {
+    return
+  }
+  await db
+    .insert(schema.walletGrants)
+    .values(unclaimed.map((wallet) => claimWallet(wallet.id)))
+}
 
 /**
  * Leave a wallet, and remove everything in it from this device except orphan data
  *
  * The owner leaving deletes the wallet and every grant on it for everyone (docs/security-whitepaper.md, Section 8.2). Anyone else only drops their own grant
  *
- * @param grant The current user's own grant on the wallet
+ * @param grant The current user's own grant on the wallet. None for a wallet created without an account, which nothing but this device knows about, so it is hard deleted
  */
-export async function deleteWallet(grant: schema.WalletGrant) {
-  const { userId, walletId } = grant
+export async function deleteWallet(
+  walletId: string,
+  grant?: schema.WalletGrant,
+) {
   // if the function is called on a grant already deleted, we fall in the second branch and still hard delete the wallet
   // this will happen if we are revoked access, and the user decides to not keep the wallet
-  if (grant.grantedBy === userId && !grant.deleted) {
+  if (grant && grant.grantedBy === grant.userId && !grant.deleted) {
+    const { userId } = grant
     // soft delete, which syncs to every holder. the key stays held until the wallet row is uploaded sealed under it
     await db.transaction(async (tx) => {
       await tx
@@ -35,8 +140,9 @@ export async function deleteWallet(grant: schema.WalletGrant) {
     })
   } else {
     // we don't own it, so we have to hard delete locally. if we only soft deleted, upon getting granted access again, it would stay soft deleted and inaccessible. hard deleting forces it to be synced again
+    // an unclaimed wallet is hard deleted too, since nothing outside this device knows it exists
     await db.transaction(async (tx) => {
-      if (!grant.deleted) {
+      if (grant && !grant.deleted) {
         await tx
           .update(schema.walletGrants)
           .set({ deleted: true })
@@ -51,7 +157,7 @@ export async function deleteWallet(grant: schema.WalletGrant) {
 }
 
 /**
- * Copy a wallet this device holds into a new one the current user owns, under new ids and a new domain key, shared with no one. It holds what this device held, deleted rows left out
+ * Copy a wallet this device holds into a new one, under new ids and a new domain key, shared with no one. It holds what this device held, deleted rows left out
  *
  * TODO: planned occurrences will derive their ids from the planned payment's with uuidv5, so a fork will have to derive them again from the copy's
  *
@@ -69,10 +175,7 @@ export async function forkWallet(walletId: string, name: string) {
   }
 
   await db.transaction(async (tx) => {
-    await tx
-      .insert(schema.wallets)
-      .values({ id: forkId, name, created: new Date() })
-    await tx.insert(schema.walletGrants).values(claimWallet(forkId))
+    await insertWallet(tx, forkId, name)
     // parents first, so a row whose parent was left out is left out too
     const tables = [...contents.keys()].sort((a, b) => a.level - b.level)
     for (const table of tables) {

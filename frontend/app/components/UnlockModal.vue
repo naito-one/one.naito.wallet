@@ -4,7 +4,7 @@ import { lockedSession, unlock } from '~/lib/session'
 import { coercedString, runAfterRedraw } from '~/utils'
 const localePath = useLocalePath()
 const route = useRoute()
-const toast = useToast()
+const failed = useErrorToast()
 const { onLogout } = useLogout()
 const { t } = useI18n()
 
@@ -43,14 +43,7 @@ async function onSubmit() {
     await unlock(state.password)
     state.password = ''
   } catch (e) {
-    console.error(e)
-    toast.add({
-      title: t('components.unlockModal.failed'),
-      // TODO: i18n api error messages
-      description: String(e),
-      color: 'error',
-      icon: 'i-material-symbols-error-outline',
-    })
+    failed(t('components.unlockModal.failed'), e)
   } finally {
     busy.value = false
   }

@@ -1,4 +1,4 @@
-import { eq, not } from 'drizzle-orm'
+import { and, eq, not, or } from 'drizzle-orm'
 import { wallets, walletGrants } from '../../db/schema'
 import { defineSyncTable } from '../registry'
 import { ProtectionError } from '../types'
@@ -29,7 +29,11 @@ export const walletsSync = defineSyncTable({
   joinDomain(query) {
     return query.innerJoin(walletGrants, eq(walletGrants.walletId, wallets.id))
   },
-  visible: not(walletGrants.deleted),
+  visible: and(
+    not(walletGrants.deleted),
+    // the owner is the only one told their wallet is deleted. to everyone else it reads as their access being revoked, so the copy on their device stays until they choose to keep it or drop it
+    or(not(wallets.deleted), eq(walletGrants.grantedBy, walletGrants.userId)),
+  ),
   async protect(domainId, row, oldRow, caller) {
     // the owner deleting the wallet is them leaving it, which a rotation lock doesn't stop (docs/security-whitepaper.md, Section 8.3)
     if (row.deleted && (await ownsWallet(caller.userId, row.id))) {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { session } from '~/lib/session'
 
-const { t } = useI18n()
+const { t, localeProperties } = useI18n()
 const route = useRoute()
 
 useHead({
@@ -11,10 +11,13 @@ useHead({
       ? `${$t(`pages.${route.name?.toString()}.${route.name?.toString()}`)} | ${t('nuxtSiteConfig.name')}`
       : t('nuxtSiteConfig.name')
   },
+  htmlAttrs: {
+    dir: () => localeProperties.value.dir || 'ltr',
+  },
 })
 </script>
 <template>
-  <main class="flex">
+  <main class="flex min-h-screen">
     <header
       class="fixed top-0 left-0 z-20 flex w-full items-center justify-between gap-6 p-6"
     >
