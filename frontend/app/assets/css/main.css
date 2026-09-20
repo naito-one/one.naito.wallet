@@ -20,7 +20,7 @@
   --color-custom-primary-950: oklch(22.6% 0.054 156.934);
 }
 @utility wallet-primary {
-  @apply bg-linear-to-r from-emerald-600 via-green-500 to-teal-400 bg-size-[200%] bg-top-left font-medium text-emerald-50 transition-[background-position,color] duration-300;
+  @apply bg-linear-to-r from-emerald-600 via-green-500 to-teal-400 bg-size-[200%] bg-top-left font-medium text-emerald-50! transition-[background-position,color] duration-300;
 }
 
 @utility wallet-primary-hover {
@@ -28,7 +28,7 @@
 }
 
 @utility wallet-secondary {
-  @apply bg-linear-to-r from-yellow-300 via-amber-200 to-yellow-300 bg-size-[200%] bg-top-left text-yellow-950 transition-[background-position,color] duration-300;
+  @apply bg-linear-to-r from-yellow-300 via-amber-200 to-yellow-300 bg-size-[200%] bg-top-left text-yellow-950! transition-[background-position,color] duration-300;
 }
 
 @utility wallet-secondary-hover {
