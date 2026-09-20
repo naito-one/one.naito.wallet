@@ -72,6 +72,8 @@ export default defineNuxtConfig({
     provider: 'none',
     clientBundle: {
       icons: [
+        // nuxt ui icons
+        // TODO: purge unused
         'material-symbols:arrow-downward-rounded',
         'material-symbols:arrow-back-rounded',
         'material-symbols:arrow-forward-rounded',
@@ -115,6 +117,7 @@ export default defineNuxtConfig({
         'material-symbols:lightbulb-outline-rounded',
         'material-symbols:upload-rounded',
         'material-symbols:warning-outline-rounded',
+        // additional icons
         'material-symbols:login-rounded',
         'material-symbols:logout-rounded',
         'material-symbols:accessibility-new-rounded',
@@ -126,9 +129,10 @@ export default defineNuxtConfig({
         'material-symbols:edit-outline-rounded',
         'material-symbols:delete-outline-rounded',
         'material-symbols:lock-reset-rounded',
+        'material-symbols:encrypted-outline-rounded',
+        'material-symbols:sim-card-outline-rounded',
       ],
     },
-    mode: 'svg',
   },
 
   app: {

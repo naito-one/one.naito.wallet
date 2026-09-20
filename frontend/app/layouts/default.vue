@@ -17,7 +17,7 @@ useHead({
 })
 </script>
 <template>
-  <main class="flex min-h-screen">
+  <main class="flex min-h-screen flex-col">
     <header
       class="fixed top-0 left-0 z-20 flex w-full items-center justify-between gap-6 p-6"
     >
@@ -26,7 +26,8 @@ useHead({
       <NavLogin v-else />
     </header>
     <slot />
-    <UnlockModal />
-    <LogoutModal />
+    <NavBar />
   </main>
+  <UnlockModal />
+  <LogoutModal />
 </template>

@@ -54,12 +54,12 @@ export default defineAppConfig({
     },
     button: {
       slots: {
-        base: 'font-normal disabled:opacity-50 aria-disabled:opacity-50',
+        base: 'font-normal transition-[background-position,color] disabled:opacity-50 aria-disabled:opacity-50',
       },
       variants: {
         color: {
-          primary: 'wallet-primary',
-          secondary: 'wallet-secondary',
+          primary: 'wallet-primary hover:wallet-primary-hover',
+          secondary: 'wallet-secondary hover:wallet-secondary-hover',
         },
         size: {
           md: {
