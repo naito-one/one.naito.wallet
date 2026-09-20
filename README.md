@@ -66,22 +66,9 @@ localStorage.setItem("nt1:wallet:session", JSON.stringify({ token, userId }));
 
 ### Test writing best practices
 
-Tests should be written from the spec, not from the code:
-
-1. Before writing code, write down the spec of the change and pick the fewest tests that prove the spec holds.
-2. Write those tests first. Use stubs and `TODO:` notes where the code they call doesn't exist yet.
-3. Implement the change.
-4. Turn the tests into runnable code and execute them. When one fails, find which assumption was wrong, then fix the test or the code. Don't edit a test just to make it pass.
-
-A bug found by hand gets a failing test that reproduces it (if it's relevant, see below) before it is fixed. When that test passes after the fix, it proves the bug is gone and that the diagnosis was right.
-
-Before adding a test, weigh three things:
-
-- **Cost of a regression.** Crypto, permissions and data integrity rank highest.
-- **Likelihood of a regression.** Permissions and business logic change often. Low-level code whose behaviour is obvious from reading it rarely does.
-- **Maintenance cost.** A test that is hard to read or fragile gets disabled when it fails, not fixed.
-
-A test must call the real function it covers. A hand-written copy of a function that touches the database, such as a table's `protect`, only proves the copy behaves as written. A function that needs Postgres to answer for it, such as a sync registration's `visible` condition, goes in a suite named `*.db.test.ts` beside the code it covers, which `encore test` runs and `npm test` leaves out. Such a test does its writes inside a transaction it rolls back at the end, so no test sees what another one wrote. `backend/sync/tables/wallets.db.test.ts` is the reference.
+- Crypto, permissions and sync correctness are the paths where a regression costs the most, so they get tests first.
+- A test must call the real function it covers. A hand-written copy of a function that touches the database, such as a table's `protect`, only proves the copy behaves as written.
+- A function that needs Postgres to answer for it, such as a sync registration's `visible` condition, goes in a suite named `*.db.test.ts` beside the code it covers, which `encore test` runs and `npm test` leaves out. Such a test does its writes inside a transaction it rolls back at the end, so no test sees what another one wrote. `backend/sync/tables/wallets.db.test.ts` is the reference.
 
 ### Database migrations
 
