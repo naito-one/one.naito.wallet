@@ -136,7 +136,10 @@ async function fork(item: WalletItem) {
     class="flex w-full grow flex-col items-center p-7 pt-16 sm:mx-auto sm:max-w-lg md:max-w-xl"
   >
     <div class="text-highlighted flex items-center gap-2">
-      <Icon name="material-symbols:account-balance-wallet-outline" size="36" />
+      <Icon
+        name="material-symbols:account-balance-wallet-outline"
+        class="text-4xl"
+      />
       <h1 class="text-3xl font-medium">{{ $t('nuxtSiteConfig.name') }}</h1>
     </div>
     <h2 class="text-muted mt-2 text-center text-lg">
