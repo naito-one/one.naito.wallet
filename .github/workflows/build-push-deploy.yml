@@ -53,12 +53,6 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install backend dependencies
-        run: cd backend && npm ci
-
-      - name: Run backend tests
-        run: cd backend && /home/runner/.encore/bin/encore telemetry disable && /home/runner/.encore/bin/encore test
-
       - name: Install frontend dependencies
         uses: pnpm/setup@v2
         with:
@@ -70,6 +64,13 @@ jobs:
       # Generate frontend and copy output in place of the dev symlink to include it in the docker image
       - name: Generate frontend
         run: cd frontend && pnpm generate && rm ../backend/spa/dist  && cp -r .output/public ../backend/spa/dist
+
+      - name: Install backend dependencies
+        run: cd backend && npm ci
+
+      # Runs after the frontend is generated: `encore test` parses the whole app, and spa.controller.ts fails to compile until backend/spa/dist exists
+      - name: Run backend tests
+        run: cd backend && /home/runner/.encore/bin/encore telemetry disable && /home/runner/.encore/bin/encore test
 
       - name: Build Docker image
         run: cd backend && /home/runner/.encore/bin/encore telemetry disable && /home/runner/.encore/bin/encore build docker myapp --config infra.${{ steps.meta.outputs.tag-names }}.json --base node:22-bookworm
