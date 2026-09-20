@@ -32,6 +32,20 @@ export default {
      * Label of the theme selector
      */
     theme: 'テーマ',
+    /**
+     * Label of every button that logs out: the header button, the confirmation button of the logout modal and the button of the unlock modal
+     *
+     * Logging out clears all local data for untrusted sessions, ends the session and redirects to the login page
+     */
+    logout: 'ログアウト',
+    /**
+     * Aria Label of the header login button that redirects to the login page
+     */
+    login: 'ログイン',
+    /**
+     * Label of the button that closes a modal without doing anything
+     */
+    cancel: 'キャンセル',
   },
   pages: {
     login: {
@@ -117,6 +131,47 @@ export default {
        * Label of the button that links to the login page from the signup page
        */
       withAccount: '既存のアカウントを使う',
+    },
+  },
+  components: {
+    logoutModal: {
+      /**
+       * Title of the modal asking the user to confirm logging out
+       */
+      title: 'ログアウトしますか？',
+      /**
+       * Paragraph of the logout modal explaining that logging out deletes the local data
+       */
+      warning:
+        'ログアウトすると、このデバイスからすべてのウォレット、取引、未送信の変更が削除されます。次回ログインしたときに利用できるのは、サーバーに同期済みの内容だけです。',
+      /**
+       * Paragraph of the logout modal shown while a wallet is getting a new key on this device
+       */
+      rotating:
+        'このデバイスでウォレットが新しい鍵を受け取っている最中です。いまログアウトすると、そのウォレットは壊れます。復元できるのは、そのウォレットの完全なコピーがある別の信頼済みデバイスがある場合だけです。',
+      /**
+       * Paragraph of the logout modal shown when changes are still waiting to be uploaded
+       *
+       * The number of changes is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      pending:
+        'まだアップロードされていない変更が {count} 件あり、失われます。',
+    },
+    unlockModal: {
+      /**
+       * Title of the modal asking the user for their password to unlock their session
+       *
+       * The username is interpolated as {username}
+       */
+      title: 'ユーザー「{username}」のロックを解除',
+      /**
+       * Label of the button that submits the unlock form
+       */
+      unlock: 'ロック解除',
+      /**
+       * Title of the error notification shown when the password does not unlock the session
+       */
+      failed: 'ロック解除に失敗しました',
     },
   },
 } as const

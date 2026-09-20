@@ -1,5 +1,9 @@
 import tailwindcss from '@tailwindcss/vite'
 
+const appName = 'Naito Wallet'
+// TODO: from env
+const baseUrl = 'https://dev.wallet.naito.one'
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   modules: ['@nuxt/ui', '@nuxtjs/i18n', '@nuxtjs/seo'],
@@ -62,9 +66,38 @@ export default defineNuxtConfig({
     enabled: false,
   },
 
+  site: { url: baseUrl, name: appName },
+
+  icon: {
+    provider: 'none',
+    clientBundle: { scan: true },
+    mode: 'svg',
+  },
+
+  app: {
+    head: {
+      link: [
+        {
+          rel: 'icon',
+          type: 'image/png',
+          href: '/favicon-96x96.png',
+          sizes: '96x96',
+        },
+        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+        { rel: 'shortcut icon', href: '/favicon.ico' },
+        {
+          rel: 'apple-touch-icon',
+          sizes: '180x180',
+          href: '/apple-touch-icon.png',
+        },
+        { rel: 'manifest', href: '/site.webmanifest' },
+      ],
+      meta: [{ name: 'apple-mobile-web-app-title', content: appName }],
+    },
+  },
+
   i18n: {
-    // TODO: from env
-    baseUrl: 'https://dev.wallet.naito.one',
+    baseUrl,
     strategy: 'no_prefix',
     defaultLocale: 'en',
     locales: [

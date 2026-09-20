@@ -62,7 +62,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
   // make sure we draw the submit button as loading before we start doing the work
   await runAfterRedraw()
   try {
-    await signup(state.username, state.password)
+    await signup(state.username, state.password, state.trusted)
 
     // asked from the submit handler, since the browser weighs a request made in a click differently from one made on load. not awaited, so a prompt doesn't hold up the redirect
     void requestPersistence()
@@ -168,25 +168,14 @@ onMounted(() => {
         <UInput v-model="state.confirmPassword" type="password" />
       </UFormField>
 
-      <UFormField name="trusted">
-        <UCheckbox
-          v-model="state.trusted"
-          size="xl"
-          :label="$t('pages.login.form.trust')"
-          class="mt-2"
-        />
-      </UFormField>
-
       <UFormField name="readManual">
         <UCheckbox required v-model="state.readManual" size="xl" class="mt-2">
           <template #label>
             <i18n-t keypath="pages.signup.form.readManual.base" tag="span">
               <template v-slot:manual>
-                <ULink class="text-primary underline"
-                  ><UIcon
-                    name="material-symbols:open-in-new"
-                    class="align-[-0.2em]"
-                  />
+                <ULink
+                  class="text-primary inline-flex items-center align-[-0.2rem] underline"
+                  ><UIcon name="material-symbols:open-in-new" />
                   {{ $t('pages.signup.form.readManual.manual') }}</ULink
                 >
               </template>
@@ -200,17 +189,24 @@ onMounted(() => {
           <template #label>
             <i18n-t keypath="pages.signup.form.stayInformed.base" tag="span">
               <template v-slot:channels>
-                <ULink class="text-primary underline"
-                  ><UIcon
-                    name="material-symbols:open-in-new"
-                    class="align-[-0.2em]"
-                  />
+                <ULink
+                  class="text-primary inline-flex items-center align-[-0.2rem] underline"
+                  ><UIcon name="material-symbols:open-in-new" />
                   {{ $t('pages.signup.form.stayInformed.channels') }}</ULink
                 >
               </template>
             </i18n-t>
           </template>
         </UCheckbox>
+      </UFormField>
+
+      <UFormField name="trusted">
+        <UCheckbox
+          v-model="state.trusted"
+          size="xl"
+          :label="$t('pages.login.form.trust')"
+          class="mt-2"
+        />
       </UFormField>
 
       <UButton :loading="busy" block type="submit" class="mt-6">{{

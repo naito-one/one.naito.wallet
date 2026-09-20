@@ -32,6 +32,20 @@ export default {
      * Label of the theme selector
      */
     theme: 'Thème',
+    /**
+     * Label of every button that logs out: the header button, the confirmation button of the logout modal and the button of the unlock modal
+     *
+     * Logging out clears all local data for untrusted sessions, ends the session and redirects to the login page
+     */
+    logout: 'Se déconnecter',
+    /**
+     * Aria Label of the header login button that redirects to the login page
+     */
+    login: 'Se connecter',
+    /**
+     * Label of the button that closes a modal without doing anything
+     */
+    cancel: 'Annuler',
   },
   pages: {
     login: {
@@ -117,6 +131,47 @@ export default {
        * Label of the button that links to the login page from the signup page
        */
       withAccount: 'Utiliser un compte existant',
+    },
+  },
+  components: {
+    logoutModal: {
+      /**
+       * Title of the modal asking the user to confirm logging out
+       */
+      title: 'Se déconnecter ?',
+      /**
+       * Paragraph of the logout modal explaining that logging out deletes the local data
+       */
+      warning:
+        'Se déconnecter supprime de cet appareil chaque portefeuille, chaque opération et chaque modification en attente. Seul ce qui a été synchronisé avec le serveur sera disponible à votre prochaine connexion.',
+      /**
+       * Paragraph of the logout modal shown while a wallet is getting a new key on this device
+       */
+      rotating:
+        'Un portefeuille est en train de recevoir une nouvelle clé sur cet appareil. Se déconnecter maintenant le corromprait. Il ne pourrait être récupéré que depuis un autre appareil de confiance contenant une copie complète de ce portefeuille.',
+      /**
+       * Paragraph of the logout modal shown when changes are still waiting to be uploaded
+       *
+       * The number of changes is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      pending:
+        "{count} modification n'a pas encore été envoyée et sera perdue. | {count} modifications n'ont pas encore été envoyées et seront perdues.",
+    },
+    unlockModal: {
+      /**
+       * Title of the modal asking the user for their password to unlock their session
+       *
+       * The username is interpolated as {username}
+       */
+      title: 'Déverrouiller le compte « {username} »',
+      /**
+       * Label of the button that submits the unlock form
+       */
+      unlock: 'Déverrouiller',
+      /**
+       * Title of the error notification shown when the password does not unlock the session
+       */
+      failed: 'Échec du déverrouillage',
     },
   },
 } as const

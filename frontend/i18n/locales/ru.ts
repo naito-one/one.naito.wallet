@@ -32,6 +32,20 @@ export default {
      * Label of the theme selector
      */
     theme: 'Тема',
+    /**
+     * Label of every button that logs out: the header button, the confirmation button of the logout modal and the button of the unlock modal
+     *
+     * Logging out clears all local data for untrusted sessions, ends the session and redirects to the login page
+     */
+    logout: 'Выйти',
+    /**
+     * Aria Label of the header login button that redirects to the login page
+     */
+    login: 'Войти',
+    /**
+     * Label of the button that closes a modal without doing anything
+     */
+    cancel: 'Отмена',
   },
   pages: {
     login: {
@@ -117,6 +131,47 @@ export default {
        * Label of the button that links to the login page from the signup page
        */
       withAccount: 'Использовать существующий аккаунт',
+    },
+  },
+  components: {
+    logoutModal: {
+      /**
+       * Title of the modal asking the user to confirm logging out
+       */
+      title: 'Выйти?',
+      /**
+       * Paragraph of the logout modal explaining that logging out deletes the local data
+       */
+      warning:
+        'При выходе с этого устройства удаляются все кошельки, все операции и все изменения в очереди. При следующем входе будет доступно только то, что синхронизировано с сервером.',
+      /**
+       * Paragraph of the logout modal shown while a wallet is getting a new key on this device
+       */
+      rotating:
+        'На этом устройстве кошелёк получает новый ключ. Выход сейчас повредит его. Восстановить его можно будет только с другого доверенного устройства с полной копией этого кошелька.',
+      /**
+       * Paragraph of the logout modal shown when changes are still waiting to be uploaded
+       *
+       * The number of changes is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      pending:
+        '{count} изменение ещё не выгружено и будет потеряно. | {count} изменения ещё не выгружены и будут потеряны. | {count} изменений ещё не выгружено и будет потеряно.',
+    },
+    unlockModal: {
+      /**
+       * Title of the modal asking the user for their password to unlock their session
+       *
+       * The username is interpolated as {username}
+       */
+      title: 'Разблокировать аккаунт «{username}»',
+      /**
+       * Label of the button that submits the unlock form
+       */
+      unlock: 'Разблокировать',
+      /**
+       * Title of the error notification shown when the password does not unlock the session
+       */
+      failed: 'Не удалось разблокировать',
     },
   },
 } as const

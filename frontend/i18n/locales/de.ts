@@ -32,6 +32,20 @@ export default {
      * Label of the theme selector
      */
     theme: 'Design',
+    /**
+     * Label of every button that logs out: the header button, the confirmation button of the logout modal and the button of the unlock modal
+     *
+     * Logging out clears all local data for untrusted sessions, ends the session and redirects to the login page
+     */
+    logout: 'Abmelden',
+    /**
+     * Aria Label of the header login button that redirects to the login page
+     */
+    login: 'Anmelden',
+    /**
+     * Label of the button that closes a modal without doing anything
+     */
+    cancel: 'Abbrechen',
   },
   pages: {
     login: {
@@ -117,6 +131,47 @@ export default {
        * Label of the button that links to the login page from the signup page
        */
       withAccount: 'Bestehendes Konto verwenden',
+    },
+  },
+  components: {
+    logoutModal: {
+      /**
+       * Title of the modal asking the user to confirm logging out
+       */
+      title: 'Abmelden?',
+      /**
+       * Paragraph of the logout modal explaining that logging out deletes the local data
+       */
+      warning:
+        'Beim Abmelden werden alle Wallets, Buchungen und ausstehenden Änderungen von diesem Gerät gelöscht. Beim nächsten Anmelden ist nur noch verfügbar, was mit dem Server synchronisiert wurde.',
+      /**
+       * Paragraph of the logout modal shown while a wallet is getting a new key on this device
+       */
+      rotating:
+        'Ein Wallet erhält auf diesem Gerät gerade einen neuen Schlüssel. Jetzt abzumelden würde es beschädigen. Wiederherstellen liesse es sich nur mit einem anderen vertrauenswürdigen Gerät, das eine vollständige Kopie dieses Wallets hat.',
+      /**
+       * Paragraph of the logout modal shown when changes are still waiting to be uploaded
+       *
+       * The number of changes is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      pending:
+        '{count} Änderung wurde noch nicht hochgeladen und geht verloren. | {count} Änderungen wurden noch nicht hochgeladen und gehen verloren.',
+    },
+    unlockModal: {
+      /**
+       * Title of the modal asking the user for their password to unlock their session
+       *
+       * The username is interpolated as {username}
+       */
+      title: 'Konto „{username}“ entsperren',
+      /**
+       * Label of the button that submits the unlock form
+       */
+      unlock: 'Entsperren',
+      /**
+       * Title of the error notification shown when the password does not unlock the session
+       */
+      failed: 'Entsperren fehlgeschlagen',
     },
   },
 } as const

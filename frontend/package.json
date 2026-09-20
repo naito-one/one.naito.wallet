@@ -39,6 +39,7 @@
     "zod": "^4.6.2"
   },
   "devDependencies": {
+    "@iconify-json/material-symbols": "^1.2.92",
     "@oxc-parser/binding-linux-x64-gnu": "^0.149.0",
     "@oxc-transform/binding-linux-x64-gnu": "^0.149.0",
     "@rolldown/binding-linux-x64-gnu": "1.2.7",

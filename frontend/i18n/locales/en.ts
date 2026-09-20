@@ -32,6 +32,20 @@ export default {
      * Label of the theme selector
      */
     theme: 'Theme',
+    /**
+     * Label of every button that logs out: the header button, the confirmation button of the logout modal and the button of the unlock modal
+     *
+     * Logging out clears all local data for untrusted sessions, ends the session and redirects to the login page
+     */
+    logout: 'Logout',
+    /**
+     * Aria Label of the header login button that redirects to the login page
+     */
+    login: 'Login',
+    /**
+     * Label of the button that closes a modal without doing anything
+     */
+    cancel: 'Cancel',
   },
   pages: {
     login: {
@@ -117,6 +131,47 @@ export default {
        * Label of the button that links to the login page from the signup page
        */
       withAccount: 'Use existing account',
+    },
+  },
+  components: {
+    logoutModal: {
+      /**
+       * Title of the modal asking the user to confirm logging out
+       */
+      title: 'Log out?',
+      /**
+       * Paragraph of the logout modal explaining that logging out deletes the local data
+       */
+      warning:
+        'Logging out deletes every wallet, record and queued change from this device. Only what was synced to the server will be available next time you login.',
+      /**
+       * Paragraph of the logout modal shown while a wallet is getting a new key on this device
+       */
+      rotating:
+        'A wallet is getting a new key on this device. Logging out now would corrupt it. It could only be recovered if you have another trusted device with a full copy of that wallet.',
+      /**
+       * Paragraph of the logout modal shown when changes are still waiting to be uploaded
+       *
+       * The number of changes is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      pending:
+        "{count} change hasn't been uploaded yet and will be lost. | {count} changes haven't been uploaded yet and will be lost.",
+    },
+    unlockModal: {
+      /**
+       * Title of the modal asking the user for their password to unlock their session
+       *
+       * The username is interpolated as {username}
+       */
+      title: 'Unlock user "{username}"',
+      /**
+       * Label of the button that submits the unlock form
+       */
+      unlock: 'Unlock',
+      /**
+       * Title of the error notification shown when the password does not unlock the session
+       */
+      failed: 'Unlocking failed',
     },
   },
 } as const

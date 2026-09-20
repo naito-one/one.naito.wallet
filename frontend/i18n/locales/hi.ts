@@ -32,6 +32,20 @@ export default {
      * Label of the theme selector
      */
     theme: 'थीम',
+    /**
+     * Label of every button that logs out: the header button, the confirmation button of the logout modal and the button of the unlock modal
+     *
+     * Logging out clears all local data for untrusted sessions, ends the session and redirects to the login page
+     */
+    logout: 'लॉग आउट करें',
+    /**
+     * Aria Label of the header login button that redirects to the login page
+     */
+    login: 'लॉग इन करें',
+    /**
+     * Label of the button that closes a modal without doing anything
+     */
+    cancel: 'रद्द करें',
   },
   pages: {
     login: {
@@ -117,6 +131,47 @@ export default {
        * Label of the button that links to the login page from the signup page
        */
       withAccount: 'मौजूदा खाते का इस्तेमाल करें',
+    },
+  },
+  components: {
+    logoutModal: {
+      /**
+       * Title of the modal asking the user to confirm logging out
+       */
+      title: 'लॉग आउट करें?',
+      /**
+       * Paragraph of the logout modal explaining that logging out deletes the local data
+       */
+      warning:
+        'लॉग आउट करने पर इस डिवाइस से हर वॉलेट, हर लेन-देन और अपलोड के लिए बाकी हर बदलाव मिट जाता है। अगली बार लॉग इन करने पर सिर्फ़ वही उपलब्ध होगा जो सर्वर से सिंक हो चुका है।',
+      /**
+       * Paragraph of the logout modal shown while a wallet is getting a new key on this device
+       */
+      rotating:
+        'इस डिवाइस पर एक वॉलेट को नई कुंजी मिल रही है। अभी लॉग आउट करने पर वह ख़राब हो जाएगा। उसे सिर्फ़ तभी वापस पाया जा सकेगा, जब आपके पास उस वॉलेट की पूरी कॉपी वाला कोई दूसरा भरोसेमंद डिवाइस हो।',
+      /**
+       * Paragraph of the logout modal shown when changes are still waiting to be uploaded
+       *
+       * The number of changes is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      pending:
+        '{count} बदलाव अभी तक अपलोड नहीं हुआ है और खो जाएगा। | {count} बदलाव अभी तक अपलोड नहीं हुए हैं और खो जाएंगे।',
+    },
+    unlockModal: {
+      /**
+       * Title of the modal asking the user for their password to unlock their session
+       *
+       * The username is interpolated as {username}
+       */
+      title: 'उपयोगकर्ता "{username}" को अनलॉक करें',
+      /**
+       * Label of the button that submits the unlock form
+       */
+      unlock: 'अनलॉक करें',
+      /**
+       * Title of the error notification shown when the password does not unlock the session
+       */
+      failed: 'अनलॉक नहीं हो सका',
     },
   },
 } as const

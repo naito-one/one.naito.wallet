@@ -32,6 +32,20 @@ export default {
      * Label of the theme selector
      */
     theme: 'المظهر',
+    /**
+     * Label of every button that logs out: the header button, the confirmation button of the logout modal and the button of the unlock modal
+     *
+     * Logging out clears all local data for untrusted sessions, ends the session and redirects to the login page
+     */
+    logout: 'تسجيل الخروج',
+    /**
+     * Aria Label of the header login button that redirects to the login page
+     */
+    login: 'تسجيل الدخول',
+    /**
+     * Label of the button that closes a modal without doing anything
+     */
+    cancel: 'إلغاء',
   },
   pages: {
     login: {
@@ -117,6 +131,47 @@ export default {
        * Label of the button that links to the login page from the signup page
        */
       withAccount: 'استخدام حساب موجود',
+    },
+  },
+  components: {
+    logoutModal: {
+      /**
+       * Title of the modal asking the user to confirm logging out
+       */
+      title: 'تسجيل الخروج؟',
+      /**
+       * Paragraph of the logout modal explaining that logging out deletes the local data
+       */
+      warning:
+        'يؤدي تسجيل الخروج إلى حذف كل محفظة وكل معاملة وكل تغيير في قائمة الانتظار من هذا الجهاز. في المرة القادمة لن يتوفّر سوى ما تمت مزامنته مع الخادم.',
+      /**
+       * Paragraph of the logout modal shown while a wallet is getting a new key on this device
+       */
+      rotating:
+        'هناك محفظة تحصل على مفتاح جديد على هذا الجهاز. تسجيل الخروج الآن سيُتلفها. ولا يمكن استعادتها إلا إذا كان لديك جهاز موثوق آخر يحتوي على نسخة كاملة من تلك المحفظة.',
+      /**
+       * Paragraph of the logout modal shown when changes are still waiting to be uploaded
+       *
+       * The number of changes is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      pending:
+        'لا توجد تغييرات لم تُرفع بعد. | تغيير واحد لم يُرفع بعد وسيُفقد. | تغييران لم يُرفعا بعد وسيُفقدان. | {count} تغييرات لم تُرفع بعد وستُفقد. | {count} تغييرًا لم يُرفع بعد وسيُفقد. | {count} تغيير لم يُرفع بعد وسيُفقد.',
+    },
+    unlockModal: {
+      /**
+       * Title of the modal asking the user for their password to unlock their session
+       *
+       * The username is interpolated as {username}
+       */
+      title: 'إلغاء قفل حساب "{username}"',
+      /**
+       * Label of the button that submits the unlock form
+       */
+      unlock: 'إلغاء القفل',
+      /**
+       * Title of the error notification shown when the password does not unlock the session
+       */
+      failed: 'فشل إلغاء القفل',
     },
   },
 } as const

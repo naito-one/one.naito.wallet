@@ -1,0 +1,94 @@
+<script setup lang="ts">
+import z from 'zod'
+import { lockedSession, unlock } from '~/lib/session'
+import { coercedString, runAfterRedraw } from '~/utils'
+const localePath = useLocalePath()
+const route = useRoute()
+const toast = useToast()
+const { onLogout } = useLogout()
+const { t } = useI18n()
+
+/**
+ * Routes on which we don't show the unlock modal
+ */
+const ignoredRoutes = [localePath('/login'), localePath('/signup')]
+
+const showUnlock = computed(
+  () => lockedSession.value !== null && !ignoredRoutes.includes(route.path),
+)
+
+const schema = computed(() =>
+  z.object({
+    password: coercedString.pipe(
+      z.string().nonempty({ error: t('validation.nonempty') }),
+    ),
+  }),
+)
+
+type Schema = z.output<typeof schema.value>
+
+const state = reactive<Schema>({
+  password: '',
+})
+
+const busy = ref(false)
+
+async function onSubmit() {
+  if (busy.value) {
+    return
+  }
+  busy.value = true
+  await runAfterRedraw()
+  try {
+    await unlock(state.password)
+    state.password = ''
+  } catch (e) {
+    console.error(e)
+    toast.add({
+      title: t('components.unlockModal.failed'),
+      // TODO: i18n api error messages
+      description: String(e),
+      color: 'error',
+      icon: 'i-material-symbols-error-outline',
+    })
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+<template>
+  <UModal
+    :open="showUnlock"
+    :dismissible="false"
+    :close="false"
+    :title="
+      $t('components.unlockModal.title', { username: lockedSession?.username })
+    "
+  >
+    <template #body>
+      <UForm :schema="schema" :state="state" @submit="onSubmit" class="w-full">
+        <UFormField
+          required
+          :label="$t('pages.login.form.password')"
+          name="password"
+        >
+          <UInput v-model="state.password" type="password" />
+        </UFormField>
+
+        <div class="mt-6 flex gap-2">
+          <UButton
+            type="button"
+            color="neutral"
+            variant="soft"
+            @click="onLogout"
+            class="shrink-0"
+            >{{ $t('general.logout') }}</UButton
+          >
+          <UButton type="submit" block :loading="busy">
+            {{ $t('components.unlockModal.unlock') }}
+          </UButton>
+        </div>
+      </UForm>
+    </template>
+  </UModal>
+</template>

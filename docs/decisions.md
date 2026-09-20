@@ -344,11 +344,13 @@ The `wallets` stream spans every wallet the user holds, so it can't be refused f
 
 ### Logging out clears the local database
 
-**Decision.** Logging out deletes every synced row, cursor and queued change from the device, after asking when changes are still waiting to upload. So does logging in as someone else over a stored session.
+**Decision.** Logging out deletes every synced row, cursor, queued change and unfinished key rotation from the device, whether the session is trusted or not. So does logging in as someone else over a stored session. The logout button asks first, and the confirmation names what the device loses: the changes not uploaded yet, and the wallet a deleted rotation locks for good (see A rotation uploads through the sync streams and survives going offline).
 
-The local database holds the user's data in plaintext, so leaving it behind a logout would hand it to whoever uses the device next.
+The local database holds the user's data in plaintext, so leaving it behind a logout would hand it to whoever uses the device next. Trust decides what closing the tab does, not what logging out does.
 
 A session the user did not mark as trusted is logged out when its tab closes, asking the same way from `beforeunload`. An unload cannot wait for a logout, so `pagehide` starts it and the next start finishes it: an untrusted session still stored at startup outlived its tab.
+
+A trusted session keeps its local database when its tab closes, and holds an unfinished rotation until the user is back. Opening a tab again unlocks the session with the password, and the rotation resumes. A session that expired meanwhile is logged into again, and the rotation continues once the flag moves to the new session.
 
 An untrusted session is one tab, by design. Closing that tab discards the session and the data for every tab open on it, and opening another tab finds the stored untrusted session and discards it the same way. Nothing counts how many tabs are open, and nothing needs to: a session the user did not trust the device with leaves nothing behind either way. A trusted session has no such limit, and several tabs share one database through the worker below.
 

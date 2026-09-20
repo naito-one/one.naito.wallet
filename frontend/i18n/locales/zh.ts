@@ -32,6 +32,20 @@ export default {
      * Label of the theme selector
      */
     theme: '主题',
+    /**
+     * Label of every button that logs out: the header button, the confirmation button of the logout modal and the button of the unlock modal
+     *
+     * Logging out clears all local data for untrusted sessions, ends the session and redirects to the login page
+     */
+    logout: '退出登录',
+    /**
+     * Aria Label of the header login button that redirects to the login page
+     */
+    login: '登录',
+    /**
+     * Label of the button that closes a modal without doing anything
+     */
+    cancel: '取消',
   },
   pages: {
     login: {
@@ -117,6 +131,46 @@ export default {
        * Label of the button that links to the login page from the signup page
        */
       withAccount: '使用已有账户',
+    },
+  },
+  components: {
+    logoutModal: {
+      /**
+       * Title of the modal asking the user to confirm logging out
+       */
+      title: '退出登录？',
+      /**
+       * Paragraph of the logout modal explaining that logging out deletes the local data
+       */
+      warning:
+        '退出登录会从此设备删除所有钱包、交易记录和待上传的更改。下次登录时，只有已同步到服务器的内容可用。',
+      /**
+       * Paragraph of the logout modal shown while a wallet is getting a new key on this device
+       */
+      rotating:
+        '有一个钱包正在此设备上更换新密钥。现在退出登录会损坏它。只有在另一台拥有该钱包完整副本的受信任设备上才能恢复。',
+      /**
+       * Paragraph of the logout modal shown when changes are still waiting to be uploaded
+       *
+       * The number of changes is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      pending: '还有 {count} 项更改尚未上传，将会丢失。',
+    },
+    unlockModal: {
+      /**
+       * Title of the modal asking the user for their password to unlock their session
+       *
+       * The username is interpolated as {username}
+       */
+      title: '解锁账户「{username}」',
+      /**
+       * Label of the button that submits the unlock form
+       */
+      unlock: '解锁',
+      /**
+       * Title of the error notification shown when the password does not unlock the session
+       */
+      failed: '解锁失败',
     },
   },
 } as const
