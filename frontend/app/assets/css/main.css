@@ -7,17 +7,33 @@
 }
 
 @theme static {
-  --color-custom-primary-50: oklch(94.2% 0.018 159.826);
-  --color-custom-primary-100: oklch(92.7% 0.051 160.037);
-  --color-custom-primary-200: oklch(88.4% 0.091 159.157);
-  --color-custom-primary-300: oklch(82.5% 0.142 156.267);
-  --color-custom-primary-400: oklch(75.4% 0.204 150.703);
-  --color-custom-primary-500: oklch(67.6% 0.199 147.357);
-  --color-custom-primary-600: oklch(59.2% 0.174 147.315);
-  --color-custom-primary-700: oklch(50.4% 0.143 148.81);
-  --color-custom-primary-800: oklch(41.3% 0.111 151.097);
-  --color-custom-primary-900: oklch(32% 0.081 153.858);
-  --color-custom-primary-950: oklch(22.6% 0.054 156.934);
+  --color-wallet-primary-50: oklch(94.2% 0.018 159.826);
+  --color-wallet-primary-100: oklch(92.7% 0.051 160.037);
+  --color-wallet-primary-200: oklch(88.4% 0.091 159.157);
+  --color-wallet-primary-300: oklch(82.5% 0.142 156.267);
+  --color-wallet-primary-400: oklch(75.4% 0.204 150.703);
+  --color-wallet-primary-500: oklch(67.6% 0.199 147.357);
+  --color-wallet-primary-600: oklch(59.2% 0.174 147.315);
+  --color-wallet-primary-700: oklch(50.4% 0.143 148.81);
+  --color-wallet-primary-800: oklch(41.3% 0.111 151.097);
+  --color-wallet-primary-900: oklch(32% 0.081 153.858);
+  --color-wallet-primary-950: oklch(22.6% 0.054 156.934);
+
+  --color-wallet-secondary-50: oklch(100% 0 0);
+  --color-wallet-secondary-100: oklch(98.4% 0.078 107.209);
+  --color-wallet-secondary-200: oklch(96.4% 0.139 106.355);
+  --color-wallet-secondary-300: oklch(93.7% 0.164 102.757);
+  --color-wallet-secondary-400: oklch(89.1% 0.179 95.855);
+  --color-wallet-secondary-500: oklch(81.6% 0.167 86.051);
+  --color-wallet-secondary-600: oklch(71.8% 0.151 75.595);
+  --color-wallet-secondary-700: oklch(61.5% 0.136 67.085);
+  --color-wallet-secondary-800: oklch(51.5% 0.119 61.464);
+  --color-wallet-secondary-900: oklch(41.7% 0.099 58.473);
+  --color-wallet-secondary-950: oklch(32.4% 0.078 57.573);
+
+  --color-stale: #f0e5c2;
+  --color-good: #cfedce;
+  --color-problem: #e9c8d3;
 }
 @utility wallet-primary {
   @apply bg-linear-to-r from-emerald-600 via-green-500 to-teal-400 bg-size-[200%] bg-top-left font-medium text-emerald-50! transition-[background-position,color] duration-300;
@@ -28,11 +44,23 @@
 }
 
 @utility wallet-secondary {
-  @apply bg-linear-to-r from-yellow-300 via-amber-200 to-yellow-300 bg-size-[200%] bg-top-left text-yellow-950! transition-[background-position,color] duration-300;
+  @apply text-wallet-secondary-950! bg-linear-to-r from-yellow-300 via-amber-200 to-yellow-300 bg-size-[200%] bg-top-left transition-[background-position,color] duration-300;
 }
 
 @utility wallet-secondary-hover {
   @apply bg-bottom-right text-black;
+}
+
+@utility stripes {
+  background-image: repeating-linear-gradient(
+    110deg,
+    transparent,
+    transparent calc(var(--spacing) * 6),
+    color-mix(in oklab, var(--ui-text-inverted) 30%, transparent)
+      calc(var(--spacing) * 6),
+    color-mix(in oklab, var(--ui-text-inverted) 30%, transparent)
+      calc(var(--spacing) * 12)
+  );
 }
 
 :root {
@@ -55,4 +83,8 @@
   --ui-bg: var(--ui-color-neutral-900);
   --ui-bg-muted: var(--ui-color-neutral-800);
   --ui-text-inverted: var(--ui-color-neutral-900);
+
+  --color-stale: #413c2d;
+  --color-good: #313f31;
+  --color-problem: #472f37;
 }

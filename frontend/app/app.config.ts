@@ -1,8 +1,8 @@
 export default defineAppConfig({
   ui: {
     colors: {
-      primary: 'custom-primary',
-      secondary: 'yellow',
+      primary: 'wallet-primary',
+      secondary: 'wallet-secondary',
       neutral: 'mauve',
     },
     icons: {
@@ -127,6 +127,15 @@ export default defineAppConfig({
           },
         },
       ],
+    },
+    badge: {
+      slots: {},
+      variants: {
+        color: {
+          primary: 'wallet-primary',
+          secondary: 'wallet-secondary',
+        },
+      },
     },
   },
 })
