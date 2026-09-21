@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { accounts } from '../db/schema'
 import { delay } from '../lib/shared'
 import {
+  LAST_ONLINE_MARGIN,
   runSyncStream,
   SyncDeps,
   SyncHandshake,
@@ -301,6 +302,28 @@ describe('sync engine', () => {
 
     await waitFor(() => stream.sent.length > 0)
     expect(stream.sent[0]!.rows.map((r) => r.id)).toEqual([late.id])
+
+    stream.end()
+    await run
+  })
+
+  it('reaches back before lastOnline, so a row committed around a disconnection is not missed by both syncs', async () => {
+    const lastOnline = new Date('2026-02-15T00:00:00.000Z')
+    // stamped just before the client went away, but only visible once its transaction committed just after
+    const straddling = makeRow({
+      syncedAt: new Date(lastOnline.valueOf() - LAST_ONLINE_MARGIN / 2),
+    })
+    const older = makeRow({
+      syncedAt: new Date(lastOnline.valueOf() - LAST_ONLINE_MARGIN * 2),
+    })
+    store.seed(straddling)
+    store.seed(older)
+    handshake.lastOnline = lastOnline
+
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+
+    await waitFor(() => stream.sent.length > 0)
+    expect(stream.sent[0]!.rows.map((r) => r.id)).toEqual([straddling.id])
 
     stream.end()
     await run

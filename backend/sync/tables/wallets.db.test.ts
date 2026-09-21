@@ -1,10 +1,11 @@
 import { eq } from 'drizzle-orm'
 import { afterAll, describe, expect, it } from 'vitest'
 import { db, Executor, subscriber } from '../../db/database'
-import { users, walletGrants, wallets } from '../../db/schema'
+import { walletGrants, wallets } from '../../db/schema'
 import { getSyncTable } from '../registry'
 import { createDrizzleSyncStore } from '../store'
 import { Row } from '../types'
+import { BEFORE, createFixtures } from './fixtures'
 import { walletsSync } from './wallets'
 
 /**
@@ -12,12 +13,6 @@ import { walletsSync } from './wallets'
  *
  * `encore test` gives the run a database of its own, and every write here goes in a transaction that is rolled back, so no test sees what another one wrote
  */
-
-// every row is written before this, so an incremental sync since it covers the whole test
-const BEFORE = new Date(Date.now() - 60 * 1000)
-
-// nothing here reads key material, so every binary column holds one byte
-const MATERIAL = Buffer.from([0]).toString('base64')
 
 // the database module opens a listener connection when it is imported, which would hold the process open after the last test
 afterAll(async () => {
@@ -45,35 +40,14 @@ async function rollback(use: (tx: Executor) => Promise<void>) {
  * A wallet its owner shared with one other user, each holding a grant on it
  */
 async function shared(tx: Executor) {
-  const account = (name: string) => ({
-    username: `${name}-${crypto.randomUUID()}`,
-    salt: MATERIAL,
-    authKeyHash: 'hash',
-    encryptionPublicKey: MATERIAL,
-    signingPublicKey: MATERIAL,
-    encryptionPublicKeySignature: MATERIAL,
-    cipherSuite: 'suite',
-  })
-  const [owner] = await tx.insert(users).values(account('owner')).returning()
-  const [holder] = await tx.insert(users).values(account('holder')).returning()
-  const [wallet] = await tx
-    .insert(wallets)
-    .values({ payload: MATERIAL, cipherSuite: 'suite', opTime: BEFORE })
-    .returning()
-  const grant = (userId: string) => ({
-    userId,
-    walletId: wallet!.id,
-    grantedBy: owner!.id,
-    cipher: MATERIAL,
-    encDomainKey: MATERIAL,
-    accessLevel: 'write',
-    grantedAt: BEFORE,
-    cipherSuite: 'suite',
-    signature: MATERIAL,
-    opTime: BEFORE,
-  })
-  await tx.insert(walletGrants).values([grant(owner!.id), grant(holder!.id)])
-  return { ownerId: owner!.id, holderId: holder!.id, walletId: wallet!.id }
+  const fixtures = createFixtures(tx)
+  const ownerId = await fixtures.user()
+  const holderId = await fixtures.user()
+  const walletId = await fixtures.wallet()
+  for (const userId of [ownerId, holderId]) {
+    await fixtures.grant({ userId, walletId, grantedBy: ownerId })
+  }
+  return { ownerId, holderId, walletId }
 }
 
 /**
