@@ -73,7 +73,7 @@ interface ClientSyncTableInput {
   wallet: PgColumn | null
   joinDomain?: (query: PgSelect) => PgSelect
   /**
-   * Keys the server holds in plaintext beside `id` and the sync columns, every other one is sealed into `payload`. Null for a table the server stores exactly as the client does
+   * Keys the server holds in plaintext beside `id` and the sync columns, every other one is sealed into `payload`. Null for a table the server stores exactly as the client does, which only the grants are, since their signature covers them instead
    */
   plaintext: string[] | null
 }
@@ -246,7 +246,7 @@ export const syncTables = {
       throughAccount(planned.accountId)(
         query.innerJoin(planned, eq(planned.id, plannedLabels.plannedId)),
       ),
-    plaintext: null,
+    plaintext: ['plannedId', 'labelId'],
   }),
   records: define({
     name: 'records',
@@ -269,7 +269,7 @@ export const syncTables = {
       throughAccount(records.accountId)(
         query.innerJoin(records, eq(records.id, recordLabels.recordId)),
       ),
-    plaintext: null,
+    plaintext: ['recordId', 'labelId'],
   }),
 } as const
 

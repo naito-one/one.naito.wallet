@@ -121,12 +121,7 @@ export async function canAccessWallet(
 ): Promise<boolean> {
   const grant = await heldGrant(caller.userId, walletId, executor)
   if (!grant) {
-    const [exists] = await executor
-      .select({ id: wallets.id })
-      .from(wallets)
-      .where(eq(wallets.id, walletId))
-      .limit(1)
-    if (!exists) {
+    if (!(await walletExists(walletId, executor))) {
       throw new WalletNotFoundError('This wallet no longer exists')
     }
     return false
@@ -187,6 +182,21 @@ export async function isOwnDomain(
   domainId: string,
 ): Promise<boolean> {
   return caller.userId === domainId
+}
+
+/**
+ * Whether a `wallets` row with id `walletId` is stored, whoever holds it
+ */
+export async function walletExists(
+  walletId: string,
+  executor: Executor,
+): Promise<boolean> {
+  const [found] = await executor
+    .select({ id: wallets.id })
+    .from(wallets)
+    .where(eq(wallets.id, walletId))
+    .limit(1)
+  return found !== undefined
 }
 
 /**

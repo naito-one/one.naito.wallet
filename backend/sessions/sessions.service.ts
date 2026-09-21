@@ -1,5 +1,5 @@
 import { and, eq, gt, lt, ne } from 'drizzle-orm'
-import { db } from '../db/database'
+import { db, type Executor } from '../db/database'
 import { sessions } from '../db/schema'
 import { HASH, PRG } from '../lib/crypto'
 
@@ -69,15 +69,38 @@ export async function findSession(token: string) {
   return { id: found.id, userId: found.userId }
 }
 
+/**
+ * Whether the session `id` still exists and hasn't expired. Unlike `findSession`, it doesn't push the expiry back, since a stream checks it on every batch and push
+ *
+ * The row is locked until `executor`'s transaction ends, so ending the session waits for a batch checked against it to be stored
+ */
+export async function sessionActive(
+  id: string,
+  executor: Executor = db,
+): Promise<boolean> {
+  const [found] = await executor
+    .select({ id: sessions.id })
+    .from(sessions)
+    .where(and(eq(sessions.id, id), gt(sessions.expiresAt, new Date())))
+    .for('share')
+  return found !== undefined
+}
+
 export async function deleteSession(id: string) {
   await db.delete(sessions).where(eq(sessions.id, id))
 }
 
 /**
  * End every session of `userId` except `keepId`, such as once the account's keys were replaced and the others hold the old ones
+ *
+ * @param executor The transaction replacing the keys, so neither happens without the other
  */
-export async function deleteOtherSessions(userId: string, keepId: string) {
-  await db
+export async function deleteOtherSessions(
+  userId: string,
+  keepId: string,
+  executor: Executor = db,
+) {
+  await executor
     .delete(sessions)
     .where(and(eq(sessions.userId, userId), ne(sessions.id, keepId)))
 }

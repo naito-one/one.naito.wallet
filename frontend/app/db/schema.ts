@@ -23,11 +23,8 @@ const syncColumns = {
   deleted: p.boolean().notNull().default(false),
 }
 
-/**
- * Stored exactly as the server holds it (backend/db/schema.ts), so the grant can be verified and its domain key unwrapped when needed. The domain key itself is never stored unwrapped
- */
-export const walletGrants = p.pgTable('wallet_grants', {
-  id: p.uuid().primaryKey().default(defaultUuid),
+// what a grant says and who signed it (docs/security-whitepaper.md, Section 8.1)
+const grantColumns = {
   // the grantee
   userId: p.uuid('user_id').notNull(),
   walletId: p.uuid('wallet_id').notNull(),
@@ -37,11 +34,36 @@ export const walletGrants = p.pgTable('wallet_grants', {
   encDomainKey: bytea('enc_domain_key').notNull(),
   // "read" or "write"
   accessLevel: p.text('access_level').notNull(),
+  // when the grant was issued, later on every reissue
   grantedAt: p.timestamp('granted_at', { withTimezone: true }).notNull(),
   // `KGenE_KDF_SymEnc`, see app/lib/crypto/grant.ts
   cipherSuite: p.text('cipher_suite').notNull(),
   signature: bytea('signature').notNull(),
+}
+
+/**
+ * Stored exactly as the server holds it (backend/db/schema.ts), so the grant can be verified and its domain key unwrapped when needed. The domain key itself is never stored unwrapped
+ */
+export const walletGrants = p.pgTable('wallet_grants', {
+  id: p.uuid().primaryKey().default(defaultUuid),
+  ...grantColumns,
   ...syncColumns,
+})
+
+/**
+ * The grant each wallet's domain key came from, copied when it was accepted, so a grant the server replays or delivers for someone else's wallet can be refused (docs/security-whitepaper.md, Section 8.1). Never synced, and never cleared but by logging out: a cleared record would let the server's next replay through
+ *
+ * A copy rather than a reference, since last-write-wins lets a replayed row with a newer `opTime` overwrite the accepted one in `wallet_grants`
+ */
+export const keySources = p.pgTable('key_sources', {
+  ...grantColumns,
+  walletId: p.uuid('wallet_id').primaryKey(),
+  // the id of the grant in `wallet_grants`
+  grantId: p.uuid('grant_id').notNull(),
+  /**
+   * Whether the grant was dropped since, which forgets the key but keeps the record
+   */
+  dropped: p.boolean().notNull().default(false),
 })
 
 /**
@@ -54,7 +76,7 @@ export const knownUsers = p.pgTable('known_users', {
   userId: p.uuid('user_id').notNull(),
   // the peer's `PK_S` as verified, compared byte for byte with what the server publishes on every re-verification (Section 7.4)
   signingPublicKey: bytea('signing_public_key').notNull(),
-  // the peer's account `KDF_KGenE_KGenS` as verified, so a server naming other suites for the same keys is caught too
+  // the peer's account `PBKDF_KDF_KGenE_KGenS` as verified, so a server naming other suites for the same keys is caught too
   accountSuite: p.text('account_suite').notNull(),
   // the owner's label for the peer, suggested by the greeting link
   nickname: p.text().notNull(),
@@ -146,6 +168,7 @@ export const planned = p.pgTable('planned', {
 })
 
 // labels attached to a planned payment, many-to-many
+// sealed like every wallet table, with an empty payload that only binds its references (docs/security-whitepaper.md, Section 6.3)
 export const plannedLabels = p.pgTable('planned_labels', {
   id: p.uuid().primaryKey().default(defaultUuid),
   plannedId: p.uuid('planned_id').notNull(),
@@ -189,6 +212,7 @@ export const records = p.pgTable(
 )
 
 // labels attached to a record, many-to-many
+// sealed like every wallet table, with an empty payload that only binds its references (docs/security-whitepaper.md, Section 6.3)
 export const recordLabels = p.pgTable('record_labels', {
   id: p.uuid().primaryKey().default(defaultUuid),
   recordId: p.uuid('record_id').notNull(),
@@ -247,6 +271,12 @@ export const keyRotations = p.pgTable('key_rotations', {
   domainKey: bytea('domain_key').notNull(),
   // see `RotationStage` in app/sync/rotation.ts
   stage: p.text().notNull(),
+  /**
+   * Who the owner confirmed keeps access, besides themselves. The rotation rewraps the new key for exactly these, whatever grants the server serves meanwhile (docs/security-whitepaper.md, Section 8.3)
+   */
+  keep: p.jsonb().$type<KeptGrant[]>().notNull(),
+  // the `PK_S` of the account the rotation runs under. a password change prepares its rotations under the new keys before replacing them, and a session holding other keys leaves them alone
+  signingPublicKey: bytea('signing_public_key').notNull(),
   startedAt: p
     .timestamp('started_at', { withTimezone: true })
     .notNull()
@@ -254,6 +284,11 @@ export const keyRotations = p.pgTable('key_rotations', {
 })
 
 export type WalletGrant = typeof walletGrants.$inferSelect
+export type KeySource = typeof keySources.$inferSelect
+/**
+ * A grant the owner confirmed keeps access through a rotation, as the owner was shown it
+ */
+export type KeptGrant = Pick<WalletGrant, 'id' | 'userId' | 'accessLevel'>
 export type KnownUser = typeof knownUsers.$inferSelect
 export type KeyRotation = typeof keyRotations.$inferSelect
 export type SyncUndecoded = typeof syncUndecoded.$inferSelect

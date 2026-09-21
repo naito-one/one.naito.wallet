@@ -2,12 +2,7 @@ import { and, eq, not, or } from 'drizzle-orm'
 import { wallets, walletGrants } from '../../db/schema'
 import { defineSyncTable } from '../registry'
 import { ProtectionError } from '../types'
-import {
-  canClaimWallet,
-  canWriteWallet,
-  isOwnDomain,
-  ownsWallet,
-} from './access'
+import { canWriteWallet, isOwnDomain, ownsWallet, walletExists } from './access'
 
 /**
  * The domain of wallets is the user id, from the wallet_grants table.
@@ -40,12 +35,12 @@ export const walletsSync = defineSyncTable({
       return row
     }
     // wallet has a many-to-many relationship through wallet_grants, so there are no fields the user could overwrite here to relocate the wallet
-    // a wallet nobody holds yet is one being created, whose claim is uploaded right after it
-    const [canWrite, canClaim] = await Promise.all([
+    // a wallet not stored yet is one being created, whose claim is uploaded right after it. once stored, only its claim makes it writable, so nobody else can overwrite it before. `oldRow` can't tell, since the stream reaches a wallet through its grants and an unclaimed one has none
+    const [canWrite, exists] = await Promise.all([
       canWriteWallet(caller, row.id, executor),
-      canClaimWallet(row.id, executor),
+      walletExists(row.id, executor),
     ])
-    if (!canWrite && !canClaim) {
+    if (!canWrite && exists) {
       throw new ProtectionError('Tried to write to a wallet you can only read')
     }
     return row

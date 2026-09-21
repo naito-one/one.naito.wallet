@@ -1,6 +1,6 @@
 import { getTableColumns, getTableName } from 'drizzle-orm'
 import { PgColumn, PgTable } from 'drizzle-orm/pg-core'
-import { SyncTableConfig, SyncTableInput } from './types'
+import { InvalidRowError, SyncTableConfig, SyncTableInput } from './types'
 
 const registry = new Map<string, SyncTableConfig>()
 
@@ -54,10 +54,13 @@ export function defineSyncTable<T extends PgTable>(
   return config
 }
 
+/**
+ * @throws InvalidRowError if no table is registered under `name`, which only a client sends
+ */
 export function getSyncTable(name: string): SyncTableConfig {
   const config = registry.get(name)
   if (!config) {
-    throw new Error(`Unknown sync table "${name}"`)
+    throw new InvalidRowError(`Unknown sync table "${name}"`)
   }
   return config
 }

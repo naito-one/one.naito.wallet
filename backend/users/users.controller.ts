@@ -1,11 +1,8 @@
 import { api, APIError, ErrCode } from 'encore.dev/api'
 import { getAuthData } from '~encore/auth'
 import { orBadRequest } from '../lib/errors'
-import {
-  createSession,
-  deleteOtherSessions,
-  IssuedSession,
-} from '../sessions/sessions.service'
+import { SALT_LENGTH } from '../lib/shared'
+import { createSession, IssuedSession } from '../sessions/sessions.service'
 import { toSyncError } from '../sync/engine'
 import { Row } from '../sync/types'
 import {
@@ -17,7 +14,6 @@ import {
   NewUser,
   PublishedKeys,
   replaceKeys as replaceAccountKeys,
-  SALT_LENGTH,
   StaleRowError,
 } from './users.service'
 
@@ -31,7 +27,7 @@ interface SaltResponse {
    */
   salt: string
   /**
-   * The account's `KDF_KGenE_KGenS` (docs/security-whitepaper.md, Section 4)
+   * The account's `PBKDF_KDF_KGenE_KGenS` (docs/security-whitepaper.md, Section 4)
    */
   cipherSuite: string
 }
@@ -146,8 +142,6 @@ export const replaceKeys = api(
     }
     if (!replaced) {
       throw APIError.unauthenticated('invalid authentication key')
-    } else {
-      await deleteOtherSessions(userID, sessionId)
     }
   },
 )

@@ -95,6 +95,16 @@ export class ProtectionError extends Error {}
 export class InvalidRowError extends Error {}
 
 /**
+ * Thrown by `runSyncStream` when an incoming row's `opTime` is further ahead of the server's clock than `MAX_CLOCK_SKEW` (docs/security-whitepaper.md, Section 6.2). The client keeps the row and sends it again later, since the cause is usually its own clock running ahead
+ */
+export class FutureRowError extends Error {}
+
+/**
+ * Thrown by `runSyncStream` once the session that opened the stream is deleted or expired, such as by logging out or by a password change ending the user's other sessions (docs/security-whitepaper.md, Section 3)
+ */
+export class SessionEndedError extends Error {}
+
+/**
  * Thrown when another session holds the wallet's rotation lock (docs/security-whitepaper.md, Section 8.3). The client keeps what was refused and tries again once it holds the new domain key
  */
 export class WalletLockedError extends Error {}
@@ -113,6 +123,8 @@ export interface SyncError {
     | 'invalid_argument'
     | 'unavailable'
     | 'not_found'
+    | 'out_of_range'
+    | 'unauthenticated'
     | 'internal'
   message: string
 }

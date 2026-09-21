@@ -1,5 +1,5 @@
 {
-  "id": "6a94ba44-c68f-470f-a617-2a9eb131c9ee",
+  "id": "faae022c-cf43-4792-82a0-2e70c7f45420",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -556,6 +556,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "payload": {
+          "name": "payload",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cipher_suite": {
+          "name": "cipher_suite",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
         "op_time": {
           "name": "op_time",
           "type": "timestamp with time zone",
@@ -641,6 +653,18 @@
         "label_id": {
           "name": "label_id",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cipher_suite": {
+          "name": "cipher_suite",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },

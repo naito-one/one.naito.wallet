@@ -1,20 +1,20 @@
-import { eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, not } from 'drizzle-orm'
 import { randomInt } from 'node:crypto'
 import { db } from '../db/database'
-import { users } from '../db/schema'
+import {
+  knownUsers as knownUsersTable,
+  users,
+  walletGrants,
+} from '../db/schema'
+import { deleteOtherSessions } from '../sessions/sessions.service'
 import { sHASH, verifySHASH } from '../lib/crypto'
 import { acceptWrites } from '../sync/engine'
 import { getSyncTable } from '../sync/registry'
 import { createDrizzleSyncStore } from '../sync/store'
 import { knownUsersSync } from '../sync/tables/knownUsers'
 import { issuedWalletGrantsSync } from '../sync/tables/walletGrants'
-import { Caller, Row, SyncTableConfig } from '../sync/types'
+import { Caller, InvalidRowError, Row, SyncTableConfig } from '../sync/types'
 import { WORDS } from './words'
-
-/**
- * In bytes, PRG(32) (docs/security-whitepaper.md, Section 5.2)
- */
-export const SALT_LENGTH = 32
 
 // binary values are base64. docs/security-whitepaper.md, Section 5.2 describes each one
 export interface AccountKeys {
@@ -38,7 +38,7 @@ export interface PublishedKeys {
   signingPublicKey: string
   encryptionPublicKeySignature: string
   /**
-   * `KDF_KGenE_KGenS`, naming the suites the keys above belong to
+   * `PBKDF_KDF_KGenE_KGenS`, naming the suites the keys above belong to
    */
   cipherSuite: string
 }
@@ -104,14 +104,15 @@ export async function findPublishedKeys(
 }
 
 /**
- * Replace the account's key material, and store the grants it issued and its known-users list rewritten under the new keys, all in one transaction so a failure can't leave the account's wallets wrapped for keys it no longer has (docs/security-whitepaper.md, Section 5.4)
+ * Replace the account's key material, store the grants it issued and its known-users list rewritten under the new keys, and end every other session of the account, all in one transaction so a failure can't leave the account's wallets wrapped for keys it no longer has (docs/security-whitepaper.md, Section 5.4)
  *
  * The rows go through the registrations of the streams that would otherwise carry them, so they are checked exactly as those would check them
  *
  * @param authKey The account's current `AK`
- * @param grants As `wallet_grants_issued` accepts them
- * @param knownUsers As `known_users` accepts them
+ * @param grants As `wallet_grants_issued` accepts them. Must include every grant the account issued that isn't dropped
+ * @param knownUsers As `known_users` accepts them. Must include every entry of the account's list, deleted ones too
  * @returns False if `authKey` isn't the account's
+ * @throws InvalidRowError if a grant or a known-users entry is left out
  * @throws StaleRowError if a row wasn't newer than the stored version
  * @throws ProtectionError, SyncPermissionError or InvalidRowError as a stream would
  */
@@ -123,17 +124,38 @@ export async function replaceKeys(
   knownUsers: Row[],
 ): Promise<boolean> {
   const { userId } = caller
-  const [user] = await db
-    .select({ authKeyHash: users.authKeyHash })
-    .from(users)
-    .where(eq(users.id, userId))
-  if (!user || !(await verifySHASH(user.authKeyHash, authKey))) {
-    return false
-  }
-  // hash the new auth key
-  const authKeyHash = await sHASH(keys.authKey)
 
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
+    // locked, so a second change made with the same password waits for this one and then fails its check. both slow hashes run under the lock, which only holds back another change to the same account
+    const [user] = await tx
+      .select({ authKeyHash: users.authKeyHash })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for('update')
+    if (!user || !(await verifySHASH(user.authKeyHash, authKey))) {
+      return false
+    }
+    const authKeyHash = await sHASH(keys.authKey)
+
+    await assertComplete(
+      grants,
+      tx
+        .select({ id: walletGrants.id })
+        .from(walletGrants)
+        .where(
+          and(eq(walletGrants.grantedBy, userId), not(walletGrants.deleted)),
+        ),
+      'grant',
+    )
+    await assertComplete(
+      knownUsers,
+      tx
+        .select({ id: knownUsersTable.id })
+        .from(knownUsersTable)
+        .where(eq(knownUsersTable.ownerId, userId)),
+      'known-users entry',
+    )
+
     await tx
       .update(users)
       .set({
@@ -171,8 +193,25 @@ export async function replaceKeys(
         }
       }
     }
+
+    await deleteOtherSessions(userId, caller.sessionId, tx)
+    return true
   })
-  return true
+}
+
+/**
+ * @throws InvalidRowError if a row `stored` returns is missing from `sent`
+ */
+async function assertComplete(
+  sent: Row[],
+  stored: Promise<{ id: string }[]>,
+  what: string,
+) {
+  const ids = new Set(sent.map((row) => row.id))
+  const missing = (await stored).find((row) => !ids.has(row.id))
+  if (missing) {
+    throw new InvalidRowError(`The ${what} ${missing.id} was left out`)
+  }
 }
 
 export interface KeyDerivation {

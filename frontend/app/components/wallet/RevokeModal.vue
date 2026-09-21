@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import { inArray } from 'drizzle-orm'
-import { db } from '~/db/database'
-import * as schema from '~/db/schema'
+import type * as schema from '~/db/schema'
 import type { WalletItem } from '~/lib/wallet'
 import { runAfterRedraw } from '~/utils'
 
@@ -55,7 +53,7 @@ function verifiedAt(userId: string) {
 }
 
 /**
- * Drop the grants the owner unchecked and rotate the wallet's key, so what they read from now on is sealed under a key they don't hold (docs/security-whitepaper.md, Section 8.3)
+ * Rotate the wallet's key for the grants the owner kept checked, which drops the others first, so what the revoked read from now on is sealed under a key they don't hold (docs/security-whitepaper.md, Section 8.3)
  */
 async function onConfirm() {
   const revoking = target.value
@@ -66,18 +64,13 @@ async function onConfirm() {
   // make sure we draw the confirm button as loading before we start doing the work
   await runAfterRedraw()
   try {
-    await db
-      .update(schema.walletGrants)
-      .set({ deleted: true })
-      .where(
-        inArray(
-          schema.walletGrants.id,
-          revoked.value.map((g) => g.id),
-        ),
-      )
+    // the users and access levels the owner was shown, whatever the grants say by the time the rotation rewraps them
+    const kept = issued.value
+      .filter((g) => keep[g.id])
+      .map(({ id, userId, accessLevel }) => ({ id, userId, accessLevel }))
     target.value = null
     emit('revoked')
-    await $rotation.rotate(revoking.item.wallet.id)
+    await $rotation.rotate(revoking.item.wallet.id, kept)
   } catch (e) {
     failed('Revoking failed', e)
   } finally {

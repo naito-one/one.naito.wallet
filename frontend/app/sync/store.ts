@@ -32,6 +32,15 @@ export type LocalTx = Parameters<Parameters<LocalDb['transaction']>[0]>[0]
 const APPLY_CHUNK_SIZE = 500
 
 /**
+ * Thrown inside a savepoint to undo a chunk that holds a row of another wallet
+ */
+class ForeignRowsError extends Error {
+  constructor(readonly ids: Set<string>) {
+    super('Rows of another wallet')
+  }
+}
+
+/**
  * Everything the sync engine reads and writes in the local database
  */
 export function createLocalStore(db: LocalDb) {
@@ -46,25 +55,39 @@ export function createLocalStore(db: LocalDb) {
      * Store rows received from the server without queueing them for upload, keep those that couldn't be opened, and move the stream's cursor forward
      *
      * A kept row is replaced only by a newer version, whether it can be opened or not
+     *
+     * @param walletId The wallet a wallet table's rows were delivered for. A row of another wallet is refused and logged: one whose stored version, own wallet column or stored parent names another wallet (docs/security-whitepaper.md, Section 6.3)
      */
     async applyRemote(
       table: ClientSyncTable,
       rows: Row[],
       cursor?: { stream: string; syncedAt: Date },
       undecoded: schema.SyncUndecoded[] = [],
+      walletId?: string,
     ) {
+      const insert = (executor: LocalTx, values: Row[]) =>
+        values.length === 0
+          ? Promise.resolve()
+          : executor
+              .insert(table.table)
+              .values(values)
+              .onConflictDoUpdate({
+                target: table.id,
+                set: buildConflictUpdateColumns(table.table),
+              })
       await db.transaction(async (tx) => {
         // read by the triggers `stamp_op_time`, `replace_if_newer` and `queue_upload` and reset when the transaction ends
         await tx.execute(sql`SELECT set_config('nt1.remote', 'on', true)`)
         for (let i = 0; i < rows.length; i += APPLY_CHUNK_SIZE) {
-          const chunk = rows.slice(i, i + APPLY_CHUNK_SIZE)
-          await tx
-            .insert(table.table)
-            .values(chunk)
-            .onConflictDoUpdate({
-              target: table.id,
-              set: buildConflictUpdateColumns(table.table),
-            })
+          let chunk = rows.slice(i, i + APPLY_CHUNK_SIZE)
+          if (walletId && table.scope === 'wallet') {
+            chunk = await insertWithinWallet(tx, table, chunk, walletId, insert)
+          } else {
+            await insert(tx, chunk)
+          }
+          if (chunk.length === 0) {
+            continue
+          }
           const opened = new Map(
             chunk.map((row) => [row.id as string, row.opTime as Date]),
           )
@@ -230,6 +253,34 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
+     * The grant each wallet's domain key came from
+     */
+    async keySources(): Promise<schema.KeySource[]> {
+      return db.select().from(schema.keySources)
+    },
+
+    /**
+     * Record the grant each of these wallets' domain keys came from now
+     *
+     * @param executor A transaction also storing the grants, for a grant this device wrote itself
+     */
+    async saveKeySources(
+      sources: schema.KeySource[],
+      executor: LocalDb | LocalTx = db,
+    ) {
+      if (sources.length === 0) {
+        return
+      }
+      await executor
+        .insert(schema.keySources)
+        .values(sources)
+        .onConflictDoUpdate({
+          target: schema.keySources.walletId,
+          set: buildConflictUpdateColumns(schema.keySources),
+        })
+    },
+
+    /**
      * Every grant and known-users entry stored, deleted ones included. The local database only holds ones for the current user: the grants they hold or issued, and their own known users
      */
     async grantsAndKnownUsers(): Promise<{
@@ -262,6 +313,7 @@ export function createLocalStore(db: LocalDb) {
         await tx.delete(syncOutbox)
         await tx.delete(syncUndecoded)
         await tx.delete(schema.keyRotations)
+        await tx.delete(schema.keySources)
       })
     },
 
@@ -474,3 +526,62 @@ export function createLocalStore(db: LocalDb) {
 }
 
 export type LocalStore = ReturnType<typeof createLocalStore>
+
+/**
+ * Insert the rows of `walletId` among `rows` with `insert`, and refuse the others
+ *
+ * A row's wallet is its own column or its parent's, which only the database resolves, so the chunk is inserted in a savepoint and undone if a row it stored resolves to another wallet. A row whose parent isn't stored yet resolves to nothing, and is kept
+ *
+ * @returns The rows inserted
+ */
+async function insertWithinWallet(
+  tx: LocalTx,
+  table: ClientSyncTable,
+  rows: Row[],
+  walletId: string,
+  insert: (executor: LocalTx, values: Row[]) => Promise<unknown>,
+): Promise<Row[]> {
+  const ids = rows.map((row) => row.id as string)
+  const outside = async (executor: LocalTx) => {
+    const found = (await table
+      .joinDomain(
+        executor
+          .select({ id: table.id, walletId: table.wallet! })
+          .from(table.table)
+          .$dynamic(),
+      )
+      .where(inArray(table.id, ids))) as { id: string; walletId: string }[]
+    return new Set(
+      found.filter((row) => row.walletId !== walletId).map((row) => row.id),
+    )
+  }
+
+  // a row already stored in another wallet stays there
+  const refused = await outside(tx)
+  let accepted = rows.filter((row) => !refused.has(row.id as string))
+  try {
+    await tx.transaction(async (savepoint) => {
+      await insert(savepoint, accepted)
+      const moved = await outside(savepoint)
+      if (moved.size > 0) {
+        throw new ForeignRowsError(moved)
+      }
+    })
+  } catch (err) {
+    if (!(err instanceof ForeignRowsError)) {
+      throw err
+    }
+    for (const id of err.ids) {
+      refused.add(id)
+    }
+    accepted = accepted.filter((row) => !err.ids.has(row.id as string))
+    // not checked again: a row resolves its wallet through a parent in another table, so leaving out rows of this chunk can't move the others
+    await insert(tx, accepted)
+  }
+  if (refused.size > 0) {
+    console.error(
+      `Refusing ${table.name} rows ${[...refused].join(', ')} delivered for wallet ${walletId}, which belong to another`,
+    )
+  }
+  return accepted
+}

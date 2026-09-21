@@ -147,6 +147,7 @@ export class Connection {
       rows,
       syncedAt && { stream: this.key, syncedAt },
       undecoded,
+      this.table.scope === 'wallet' ? this.domainId : undefined,
     )
     await this.deps.onApplied(this, rows)
   }

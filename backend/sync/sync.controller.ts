@@ -11,6 +11,9 @@ import {
 } from './engine'
 import { createDrizzleSyncStore } from './store'
 import { createPgSyncEvents } from './events'
+import { sessionActive } from '../sessions/sessions.service'
+import { SyncTableConfig } from './types'
+import type { Executor } from '../db/database'
 // registers every sync table as an import side effect
 import './tables'
 
@@ -25,10 +28,19 @@ export const syncStream = api.streamInOut<
   async (handshake, stream) => {
     // auth: true guarantees auth data
     const { userID, sessionId } = getAuthData()!
-    const config = getSyncTable(handshake.table)
+    let config: SyncTableConfig
+    try {
+      config = getSyncTable(handshake.table)
+    } catch (err) {
+      const error = toSyncError(err)
+      await stream.send({ rows: [], error }).catch(() => {})
+      stream.close()
+      throw new APIError(error.code as ErrCode, error.message)
+    }
     const deps = {
       store: createDrizzleSyncStore(config),
       events: createPgSyncEvents(config.channel),
+      sessionActive: (executor: Executor) => sessionActive(sessionId, executor),
     }
     try {
       await runSyncStream(

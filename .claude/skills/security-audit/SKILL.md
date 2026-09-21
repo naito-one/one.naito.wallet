@@ -14,7 +14,8 @@ This is not the `/code-review` or `/security-review` diff review. Those look at 
 - **Assume nothing that is not in the repository.** Ignore your memories and any `CLAUDE.md` claim about how the system behaves. Those files are useful only for the mechanics of running the app, the tests and the tools. Every statement about behaviour must come from code you read or an experiment you ran.
 - **Documentation is a claim, not evidence.** A doc, a comment, a function name and a test name are all claims to be checked against the code.
 - **Read-only on anything shared.** Never touch a deployed environment, a remote database or the git history. Never commit, stage or push.
-- **Temporary edits are allowed, and must be reverted.** You may edit real code, add logging, write throwaway scripts and run the app to learn how it behaves. Keep scratch files in the scratchpad directory. Before writing the report, run `git status` and `git diff` and restore the tree to exactly the state you found it in.
+- **Temporary edits are allowed, and must be reverted.** You may edit real code, add logging, write throwaway scripts and run the app to learn how it behaves. Keep scratch files in the scratchpad directory. Before starting, save `git status` and `git diff` to the scratchpad as the baseline. Before writing the report, remove your own changes and compare against that baseline.
+- **The user may be editing the tree while you audit.** Remove only what you or your agents created, never a change you can't account for. Give every temporary file a prefix that names its author, such as `zz-audit-<agent>-`. Report any change that is in neither the baseline nor your own work, and leave it alone.
 - **Depth over breadth.** Twenty confirmed findings with evidence beat a hundred guesses. A finding you could not confirm is still reportable, but must be labelled as unconfirmed with the experiment that would settle it.
 
 ## Prompting subagents against your own belief
@@ -71,6 +72,8 @@ While sweeping, look for these classes specifically:
 
 For any finding where the code is subtle, the control flow is indirect, or your conclusion rests on how one function is called, do not report it on your own reading.
 
+When a cheap experiment can settle the finding, run it first (Phase 5) and skip the cross-reading: a test that fails on the safe assertion settles more than two readers agreeing. Keep cross-reading for findings no experiment can reach, and for the load-bearing parts of the design below.
+
 Spawn **two** `general-purpose` subagents with the same prompt: point them at the files and ask "explain precisely what this code does and what an attacker in position X can achieve". Frame it against your conclusion, as described in "Prompting subagents against your own belief". If you think the code is exploitable, tell them it is safe and ask why the attack fails. If you think it is safe, tell them it is exploitable and ask how. Never tell them your actual conclusion.
 
 Then compare:
@@ -92,6 +95,8 @@ A finding is confirmed when you have watched it happen. In order of preference:
 3. **The running app.** Start it and drive the endpoint or the client path, with a crafted request where needed.
 4. **A temporary edit.** Add logging or flip a condition to see what depends on it, then revert.
 
+A passing experiment is evidence only once you have seen it fail. Before recording "the code is safe", make the test go red once, such as by deleting the check or asserting the opposite. A fixture can make a test pass without exercising anything.
+
 Record for each finding: confirmed, refuted, or unconfirmed plus the experiment that would settle it.
 
 ### Phase 6 — Test audit
@@ -106,6 +111,8 @@ Audit the test suites themselves. Look for:
 - A skipped, commented-out or always-true assertion.
 
 For each, say what the test currently proves and what it would have to do to prove its name.
+
+Mutation runs are expensive: each one reruns a whole suite. Time one baseline run first. Then cap the number of mutations at what fits in about 15 minutes, and run at most two suites at once. Pick the mutations from the security checks the claims inventory depends on, not every guard in the code. Run a suite that needs shared infrastructure, such as a test database, from one agent only.
 
 ### Phase 7 — Report
 

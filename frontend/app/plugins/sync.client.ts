@@ -5,6 +5,7 @@ import {
   authenticatedClient,
   discardUntrusted,
   logout,
+  onStorage,
   session,
   unloadLosesChanges,
   untrustedSession,
@@ -89,6 +90,9 @@ export default defineNuxtPlugin(async () => {
       warnOnUnload = undefined
     }
   })
+
+  // another tab logging out removes the stored session, which this tab follows by forgetting its keys, and the watch on `session` below stops the engine
+  window.addEventListener('storage', onStorage)
 
   window.addEventListener('pagehide', () => {
     if (untrustedSession()) {

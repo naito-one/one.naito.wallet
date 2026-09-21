@@ -1,9 +1,13 @@
+import type { Executor } from '../db/database'
+import { isRefusedValue } from '../lib/postgres'
 import {
   Caller,
   Changes,
+  FutureRowError,
   InvalidRowError,
   ProtectionError,
   Row,
+  SessionEndedError,
   SyncError,
   SyncEvents,
   SyncPermissionError,
@@ -34,6 +38,11 @@ export interface SyncHandshake {
  * `syncedAt` is stamped when a row is written but only visible once its transaction commits, and the live listener only starts after the initial sync, so a row committed around a disconnection could otherwise be missed by both. Rows sent twice are harmless
  */
 export const LAST_ONLINE_MARGIN = 60 * 1000
+
+/**
+ * How far ahead of the server's clock an incoming `opTime` may be, in ms (docs/security-whitepaper.md, Section 6.2)
+ */
+export const MAX_CLOCK_SKEW = 5 * 60 * 1000
 
 export interface SyncInMessage {
   /**
@@ -76,6 +85,10 @@ export interface SyncStream {
 export interface SyncDeps {
   store: SyncStore
   events: SyncEvents
+  /**
+   * Whether the session that opened the stream still exists and hasn't expired, read through `executor`
+   */
+  sessionActive: (executor: Executor) => Promise<boolean>
 }
 
 /**
@@ -115,6 +128,12 @@ export function toSyncError(err: unknown): SyncError {
   if (err instanceof WalletNotFoundError) {
     return { code: 'not_found', message: err.message }
   }
+  if (err instanceof FutureRowError) {
+    return { code: 'out_of_range', message: err.message }
+  }
+  if (err instanceof SessionEndedError) {
+    return { code: 'unauthenticated', message: err.message }
+  }
   return { code: 'internal', message: 'Internal error' }
 }
 
@@ -136,10 +155,27 @@ async function prepareWrites(
   }
 
   const rows = incoming.map((r) => parseDates(r, config.dateKeys))
+  const latest = Date.now() + MAX_CLOCK_SKEW
   const ids = rows.map((r) => {
     const id = r[keys.id]
+    // an id Postgres can't parse is refused by the query, as `invalid_argument` too
     if (typeof id !== 'string' || id === '') {
       throw new InvalidRowError(`A row has no "${keys.id}"`)
+    }
+    const opTime = r[keys.opTime]
+    if (!(opTime instanceof Date)) {
+      throw new InvalidRowError(`Row ${id} has no "${keys.opTime}"`)
+    }
+    if (opTime.valueOf() > latest) {
+      throw new FutureRowError(
+        `Row ${id} is dated too far ahead of the server's clock`,
+      )
+    }
+    // "f" is truthy to a check made here and false to Postgres
+    if (r[keys.deleted] !== undefined && typeof r[keys.deleted] !== 'boolean') {
+      throw new InvalidRowError(
+        `Row ${id} has a "${keys.deleted}" that isn't a boolean`,
+      )
     }
     return id
   })
@@ -185,6 +221,8 @@ async function prepareWrites(
  *
  * Shared with endpoints that write synced rows outside a stream, so they accept exactly what a stream would
  *
+ * @param sessionActive For a stream, whether its session is still active, checked in the same transaction so a session ended meanwhile can't have a batch stored after it. If not given, the caller must ensure the session is active in the store's transaction
+ * @throws SessionEndedError when `sessionActive` fails
  * @returns The rows stored, or ignored by last-write-wins
  * @throws SyncPermissionError when `caller` may only read `domainId`
  * @throws ProtectionError when a row can't be fixed
@@ -197,12 +235,25 @@ export function acceptWrites(
   domainId: string,
   incoming: Row[],
   store: SyncStore,
+  sessionActive?: SyncDeps['sessionActive'],
 ): Promise<Row[]> {
-  return store.transaction(async (tx) => {
-    const rows = await prepareWrites(config, caller, domainId, incoming, tx)
-    await tx.upsert(rows)
-    return rows
-  })
+  return store
+    .transaction(async (tx) => {
+      if (sessionActive && !(await sessionActive(tx.executor))) {
+        throw new SessionEndedError('This session has ended')
+      }
+      const rows = await prepareWrites(config, caller, domainId, incoming, tx)
+      await tx.upsert(rows)
+      return rows
+    })
+    .catch((err) => {
+      if (isRefusedValue(err)) {
+        throw new InvalidRowError('A row breaks a constraint of its table', {
+          cause: err,
+        })
+      }
+      throw err
+    })
 }
 
 /**
@@ -253,6 +304,10 @@ export async function runSyncStream(
       if (rows.length === 0) {
         return
       }
+      // the auth data is read once, at the handshake, so a session ended while the stream is open is only caught here, and in `acceptWrites` for a batch
+      if (!(await deps.sessionActive(store.executor))) {
+        throw new SessionEndedError('This session has ended')
+      }
       // access checked at the handshake can be dropped while the stream is open, and a rotation can start
       if (
         !(await config.canAccess(caller, handshake.domainId, store.executor))
@@ -299,6 +354,7 @@ export async function runSyncStream(
         handshake.domainId,
         incoming.rows,
         store,
+        deps.sessionActive,
       )
       await acknowledge(incoming.batch)
     }

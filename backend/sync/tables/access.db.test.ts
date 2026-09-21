@@ -34,7 +34,7 @@ const caller = (userId: string, sessionId = SESSION): Caller => ({
 })
 
 describe('canAccessWallet', () => {
-  it('says the wallet is gone rather than refused, so a device that was offline deletes its copy', async () => {
+  it('reports a wallet that no longer exists as not found', async () => {
     const userId = await fixtures.user()
     const walletId = await fixtures.goneWallet()
 
@@ -51,7 +51,7 @@ describe('canAccessWallet', () => {
     expect(await canAccessWallet(caller(userId), walletId, db)).toBe(false)
   })
 
-  it('refuses a wallet whose grant was dropped, instead of reporting it gone', async () => {
+  it('refuses a wallet whose grant was deleted, rather than reporting it not found', async () => {
     const userId = await fixtures.user()
     const walletId = await fixtures.wallet()
     await fixtures.grant({
@@ -64,7 +64,7 @@ describe('canAccessWallet', () => {
     expect(await canAccessWallet(caller(userId), walletId, db)).toBe(false)
   })
 
-  it('serves the session rotating the wallet and holds every other one back', async () => {
+  it('lets only the rotating session access a wallet during a rotation', async () => {
     const userId = await fixtures.user()
     const walletId = await fixtures.wallet()
     await fixtures.grant({ userId, walletId, grantedBy: userId })

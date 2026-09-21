@@ -68,12 +68,12 @@ const CARRIED = { incremental: true, push: true }
 const LEFT_OUT = { incremental: false, push: false }
 
 describe('the wallets stream', () => {
-  it('carries a wallet its owner deleted to the owner alone, so every other holder reads it as revoked instead', async () => {
+  it('carries a deleted wallet to its owner only', async () => {
     await rollback(async (tx) => {
       const { ownerId, holderId, walletId } = await shared(tx)
       expect(await carries(tx, holderId, walletId)).toEqual(CARRIED)
 
-      // deleting a wallet marks it and every grant on it deleted, the wallet first, so this is what the other holder's stream sees in between
+      // deleting a wallet soft deletes the wallet row before its grants. this is the state in between
       await tx
         .update(wallets)
         .set({ deleted: true, opTime: new Date() })
@@ -84,7 +84,7 @@ describe('the wallets stream', () => {
     })
   })
 
-  it('carries a wallet to no one once the grant it joins through is dropped', async () => {
+  it('carries a wallet to no one once every grant on it is deleted', async () => {
     await rollback(async (tx) => {
       const { ownerId, holderId, walletId } = await shared(tx)
 

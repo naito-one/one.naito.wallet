@@ -41,14 +41,14 @@ The policy, commands and reset procedures are in the README's "Database migratio
 
 Run from `backend/`.
 
-| Command | What it does |
-| --- | --- |
-| `encore run` | Start the app against a local Postgres that Encore provisions |
-| `encore check` | Compile + boot + health-check without leaving anything running. Use this to verify a change builds |
-| `npm test` | Vitest, without the `*.db.test.ts` suites. The sync engine tests are fully mocked — no database, no Encore runtime needed |
-| `encore test` | Vitest with Encore provisioning test infra, which adds the `*.db.test.ts` suites and gives them a database of their own. Use it after touching anything the database answers for, such as a registration's `visible` condition |
-| `npm run encore:client:gen` | Regenerate the typed API client into `../frontend/app/lib/client.ts`. Re-run after changing any endpoint signature |
-| `npm run format` | Prettier over the whole workspace |
+| Command                     | What it does                                                                                                                                                                                                                   |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `encore run`                | Start the app against a local Postgres that Encore provisions                                                                                                                                                                  |
+| `encore check`              | Compile + boot + health-check without leaving anything running. Use this to verify a change builds                                                                                                                             |
+| `npm test`                  | Vitest, without the `*.db.test.ts` suites. The sync engine tests are fully mocked — no database, no Encore runtime needed                                                                                                      |
+| `encore test`               | Vitest with Encore provisioning test infra, which adds the `*.db.test.ts` suites and gives them a database of their own. Use it after touching anything the database answers for, such as a registration's `visible` condition |
+| `npm run encore:client:gen` | Regenerate the typed API client into `../frontend/app/lib/client.ts`. Re-run after changing any endpoint signature                                                                                                             |
+| `npm run format`            | Prettier over the whole workspace                                                                                                                                                                                              |
 
 ### Services
 
@@ -70,14 +70,15 @@ A change to wallet data usually touches both schemas. A new value goes only in `
 
 Run from `frontend/`.
 
-| Command | What it does |
-| --- | --- |
-| `pnpm dev` | Dev server |
-| `pnpm build` / `pnpm generate` | SSR build / static generation. `generate` is what CI runs, and its output is embedded into the backend Docker image |
-| `pnpm preview` | Serve a built app |
-| `pnpm format` | Prettier over the whole workspace |
-| `pnpm typecheck` | `vue-tsc` over the whole app, `.vue` files included. Use this to verify a change type checks. TypeScript stays on 6, since `vue-tsc` doesn't run on 7 |
-| `pnpm test` | Vitest. The sync engine tests run against an in-memory PGlite and a fake server, the session tests against a fake accounts server and an in-memory `localStorage`, no backend needed |
+| Command                        | What it does                                                                                                                                                                         |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pnpm dev`                     | Dev server                                                                                                                                                                           |
+| `pnpm build` / `pnpm generate` | SSR build / static generation. `generate` is what CI runs, and its output is embedded into the backend Docker image                                                                  |
+| `pnpm preview`                 | Serve a built app                                                                                                                                                                    |
+| `pnpm format`                  | Prettier over the whole workspace                                                                                                                                                    |
+| `pnpm typecheck`               | `vue-tsc` over the whole app, `.vue` files included. Use this to verify a change type checks. TypeScript stays on 6, since `vue-tsc` doesn't run on 7                                |
+| `pnpm test`                    | Vitest. The sync engine tests run against an in-memory PGlite and a fake server, the session tests against a fake accounts server and an in-memory `localStorage`, no backend needed |
+
 `postinstall` runs `nuxt prepare` automatically.
 
 ### Local database
@@ -94,9 +95,7 @@ The app never sets `op_time` and never talks to the sync engine directly: it wri
 
 Both workspaces use Prettier with the same base config — **no semicolons, single quotes** — in `frontend/.prettierrc` and `backend/.prettierrc`. The frontend additionally loads `prettier-plugin-tailwindcss` for class sorting. Each has its own `.prettierignore`; the backend's excludes `.claude`, `.encore` and `encore.gen`.
 
-Write new code to match, and run `format` in the workspace you touched rather than reformatting by hand.
-
-Prettier was adopted after most of the backend was written, so the first `npm run format` there will produce a large mechanical diff converting the existing semicolons and double quotes. Keep that pass in its own commit, separate from any real change.
+Write valid code and don't spend effort on its style. Run `format` in each workspace you touched once, as the very last step of the task: after the typecheck and the tests, right before reporting back. Never format in between. Prettier rewrites files in ways you can't predict, and a later edit that matches the pre-format text then fails.
 
 ## Comment style
 
@@ -108,7 +107,7 @@ JSDoc always uses the three-line block form, never `/** collapsed */`:
 /**
  * kg/L
  */
-export const WATER_DENSITY = 1
+export const WATER_DENSITY = 1;
 ```
 
 Separate paragraphs inside a block with a bare `*` line. Use `@param name Description` with **no dash** before the description.
@@ -119,9 +118,11 @@ On a property of a type or interface, a comment relevant to whoever uses the typ
 
 Most functions get no comment at all. Comment only what the code cannot say itself: a unit, a constraint, the reason for an odd cast, a link to where an algorithm came from. Never restate what the next line does, and never narrate history — see `docs/decisions.md` for where rationale belongs.
 
+Write comments using plain-English sentences, without stacked clauses or ambiguous pronouns. Implementation jargon is fine, and shortened forms can be acceptable, but the highest priority is a comment you understand the first time you read it.
+
 ## Gotchas
 
 - **`backend/encore.gen/` and `backend/.encore/` are CLI-regenerated.** Never edit them. `encore.gen/` currently holds stale entries for `chat`, `pingpong` and `todos` services that no longer exist, so a bare `npx tsc --noEmit` reports errors from it that are not real. Vitest excludes it.
-- **`shared/shared.ts` is the real file**; `backend/lib/shared.ts` and `frontend/app/lib/shared.ts` are symlinks to it. Edit the real path — writing through a symlink is refused.
+- **`shared/shared.ts` is the real file**; `backend/lib/shared.ts` and `frontend/app/lib/shared.ts` are symlinks to it. Edit the real path — writing through a symlink is refused. It sits outside both workspaces' Prettier configs, so Prettier falls back to its defaults (semicolons, double quotes) on it. From `backend/`, format it with `npx prettier --config .prettierrc --write ../shared/shared.ts`.
 - **Encore's static analyser does not infer generics.** `authHandler` and similar must be called with explicit type arguments and assigned to a named const, or the build fails with "generic functions are not yet supported".
 - **Commits are the user's to make.** Do not run `git commit`, `git add` or `git push` unless explicitly asked.

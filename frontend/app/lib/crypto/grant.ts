@@ -3,6 +3,7 @@ import {
   CURRENT_AEAD_SUITE,
   CURRENT_KDF_SUITE,
   aeadSuites,
+  joinFields,
   kdfSuites,
   type AeadSuite,
   type KdfSuite,
@@ -95,15 +96,22 @@ export function wrapDomainKey(
 }
 
 /**
- * What a grant's `signature` covers, `PK_S` being the grantee's (docs/security-whitepaper.md, Section 8.1)
+ * What a grant's `signature` covers, `PK_S` being the grantee's: every field but the row's `id`, `opTime` and `deleted`, each prefixed with its length (docs/security-whitepaper.md, Section 8.1)
  */
-export function grantMessage(grant: Grant, PK_S: Uint8Array): Uint8Array {
-  return Buffer.concat([
+export function grantMessage(
+  grant: Omit<SignedGrant, 'signature'>,
+  PK_S: Uint8Array,
+): Uint8Array {
+  return joinFields([
     Buffer.from(grant.walletId),
     Buffer.from(grant.userId),
     PK_S,
+    Buffer.from(grant.grantedBy),
     Buffer.from(grant.accessLevel),
     Buffer.from(grant.grantedAt.toJSON()),
+    Buffer.from(grant.cipherSuite),
+    grant.cipher,
+    grant.encDomainKey,
   ])
 }
 

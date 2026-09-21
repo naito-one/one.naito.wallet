@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { fromBase64, toBase64Url } from './utils'
 
 describe('base64url', () => {
-  it('uses the URL safe alphabet without padding, and reads it back', () => {
+  it('round-trips bytes through the URL-safe alphabet without padding', () => {
     // "+/8=" in plain base64
     const bytes = new Uint8Array([0xfb, 0xff])
 

@@ -1,12 +1,13 @@
 import { equalBytes } from '@noble/ciphers/utils.js'
 import { computed, ref, shallowReactive, shallowRef } from 'vue'
-import type { KnownUser, WalletGrant } from '../db/schema'
+import type { KeptGrant, KeySource, KnownUser, WalletGrant } from '../db/schema'
 import { encode } from '../sync/codec'
 import { syncTables } from '../sync/registry'
 import type { sessions, users } from './client'
 import {
   deriveAccountKeys,
   resolveAccountSuite,
+  resolveLoginSuite,
   type AccountKeys,
   type AccountSuite,
 } from './crypto/account'
@@ -26,6 +27,7 @@ import {
   type SignedGrant,
 } from './crypto/grant'
 import { PRG } from './crypto/primitives'
+import { SALT_LENGTH } from './shared'
 import type { SignerSuite } from './crypto/publicKey'
 import getRequestClient from './getRequestClient'
 import { fromBase64, toBase64 } from '../utils'
@@ -219,14 +221,27 @@ export async function startSession(
 }
 
 /**
- * Forget the session, every key and the local database on this device, without telling the server
+ * Forget every key, then the local database on this device, then the session, without telling the server
+ *
+ * The session is forgotten last, so a failure to clear the database leaves it stored, and logging out again, or logging in as someone else, clears the database then
  */
 export async function endSession() {
-  stored.value = null
-  persist(null)
   accountKeys.value = null
   clearDomainKeys()
   await localData?.clear()
+  stored.value = null
+  persist(null)
+}
+
+/**
+ * Forget the keys once another tab logged out, which it signals by removing the stored session. Its `localData.clear` already emptied the database this tab shares
+ */
+export function onStorage(event: Pick<StorageEvent, 'key' | 'newValue'>) {
+  if (event.key === STORAGE_KEY && event.newValue === null) {
+    accountKeys.value = null
+    clearDomainKeys()
+    stored.value = null
+  }
 }
 
 /**
@@ -256,7 +271,11 @@ export async function signup(
   password: string,
   trusted = true,
 ) {
-  const keys = deriveAccountKeys(new TextEncoder().encode(password), PRG(32))
+  const keys = deriveAccountKeys(
+    new TextEncoder().encode(password),
+    username,
+    PRG(SALT_LENGTH),
+  )
   const issued = await getRequestClient().users.signup({
     username,
     ...registration(keys),
@@ -268,6 +287,7 @@ export async function signup(
  * Log in, deriving the keys under the account's own cipher suite (docs/security-whitepaper.md, Section 5.3)
  *
  * @param trusted Whether the session and the local database outlive the tab
+ * @throws If the server sends a salt that isn't `SALT_LENGTH` bytes, or a suite `resolveLoginSuite` refuses
  */
 export async function login(
   username: string,
@@ -276,10 +296,15 @@ export async function login(
 ) {
   const client = getRequestClient()
   const { salt, cipherSuite } = await client.users.getKeyDerivation(username)
+  const saltBytes = fromBase64(salt)
+  if (saltBytes.length !== SALT_LENGTH) {
+    throw new Error(`The server sent a salt that isn't ${SALT_LENGTH} bytes`)
+  }
   const keys = deriveAccountKeys(
     new TextEncoder().encode(password),
-    fromBase64(salt),
-    resolveAccountSuite(cipherSuite),
+    username,
+    saltBytes,
+    resolveLoginSuite(cipherSuite),
   )
   const issued = await client.sessions.login({
     username,
@@ -300,6 +325,7 @@ export async function unlock(password: string): Promise<void> {
   }
   const keys = deriveAccountKeys(
     new TextEncoder().encode(password),
+    current.username,
     fromBase64(current.salt),
     resolveAccountSuite(current.cipherSuite),
   )
@@ -314,17 +340,23 @@ export async function unlock(password: string): Promise<void> {
  * End the session on the server, then forget it and the local database here even if the server can't be reached. Changes not uploaded yet are lost, see `pendingChanges`
  */
 export async function logout() {
+  const token = stored.value?.token
+  // both start in parallel, since an unload can end the page before either finishes. the stored session outlives a failed clear, so the next start logs out again
+  const ending = token
+    ? getRequestClient()
+        .with({ auth: () => ({ authorization: `Bearer ${token}` }) })
+        .sessions.logout()
+        .catch((err) =>
+          console.error(
+            'Failed to end the session on the server. Still ending it on the client.',
+            err,
+          ),
+        )
+    : undefined
   try {
-    if (stored.value) {
-      await authenticatedClient().sessions.logout()
-    }
-  } catch (err) {
-    console.error(
-      'Failed to end the session on the server. Still ending it on the client.',
-      err,
-    )
-  } finally {
     await endSession()
+  } finally {
+    await ending
   }
 }
 
@@ -355,6 +387,14 @@ export async function discardUntrusted() {
   if (untrustedSession()) {
     await logout()
   }
+}
+
+/**
+ * Whether the current session's account keys include the signing key `PK_S`
+ */
+export function holdsSigningKey(PK_S: Uint8Array): boolean {
+  const keys = accountKeys.value
+  return keys !== null && equalBytes(keys.sign.publicKey, PK_S)
 }
 
 export function getDomainKey(walletId: string): Uint8Array | undefined {
@@ -407,7 +447,7 @@ function issue(
 ): SignedGrant {
   const PK_E = grantee ? grantee.PK_E : granter.crypt.publicKey
   const PK_S = grantee ? grantee.PK_S : granter.sign.publicKey
-  return {
+  const wrapped = {
     ...grant,
     ...wrapDomainKey(
       DOM_KEY_W,
@@ -415,10 +455,36 @@ function issue(
       PK_E,
       grantSuite((grantee ?? granter).suite.crypt),
     ),
+  }
+  return {
+    ...wrapped,
     signature: granter.suite.sign.Sign(
-      grantMessage(grant, PK_S),
+      grantMessage(wrapped, PK_S),
       granter.sign.secretKey,
     ),
+  }
+}
+
+/**
+ * The key source of a grant to ourselves this device just wrote, stored along with it so a replay of an older grant can't win over it before it comes back from the server (docs/security-whitepaper.md, Section 8.1)
+ */
+export function ownKeySource(grant: WalletGrant): KeySource {
+  return keySource(grant)
+}
+
+function keySource(grant: WalletGrant): KeySource {
+  return {
+    grantId: grant.id,
+    userId: grant.userId,
+    walletId: grant.walletId,
+    grantedBy: grant.grantedBy,
+    cipher: grant.cipher,
+    encDomainKey: grant.encDomainKey,
+    accessLevel: grant.accessLevel,
+    grantedAt: grant.grantedAt,
+    cipherSuite: grant.cipherSuite,
+    signature: grant.signature,
+    dropped: false,
   }
 }
 
@@ -445,13 +511,20 @@ export function claimWallet(walletId: string): SignedGrant {
 
 /**
  * The current entry for each verified peer, by user id: the highest version, since a lower one the server still serves may be a replay (docs/security-whitepaper.md, Section 7.4)
+ *
+ * Deleted entries count too, so a peer whose highest version is deleted is left out rather than known through an older live entry
  */
 export function latestPeers(knownUsers: KnownUser[]): Map<string, KnownUser> {
   const latest = new Map<string, KnownUser>()
   for (const peer of knownUsers) {
     const seen = latest.get(peer.userId)
-    if (!peer.deleted && (!seen || seen.version < peer.version)) {
+    if (!seen || seen.version < peer.version) {
       latest.set(peer.userId, peer)
+    }
+  }
+  for (const [userId, peer] of latest) {
+    if (peer.deleted) {
+      latest.delete(userId)
     }
   }
   return latest
@@ -510,7 +583,7 @@ export function greetingLink(nickname: string): string {
  *
  * @param fragment The link's fragment
  * @param nickname What to call them, the link's suggestion by default
- * @param knownUsers The current user's known-users list, for the version
+ * @param knownUsers The current user's known-users list, fully synced, so an entry the server withheld can't later outrank the new one
  * @throws If the published keys don't match the link, or it introduces the current user
  */
 export async function acceptGreeting(
@@ -547,43 +620,147 @@ export async function acceptGreeting(
 }
 
 /**
- * Verify each grant the current user holds and unwrap its domain key, forgetting the key of a dropped grant (docs/security-whitepaper.md, Sections 8.1 and 8.3). A grant that fails is logged and leaves no key behind
+ * A grant held, verified and unwrapped
+ */
+interface Opened {
+  grant: WalletGrant
+  DOM_KEY_W: Uint8Array
+}
+
+/**
+ * Verify the grants the current user holds and unwrap one domain key per wallet, following the grant each key came from (docs/security-whitepaper.md, Section 8.1)
  *
  * A grant is verified against the signing key of whoever issued it: the current user's own, or the one their known-users entry recorded, so a grant from someone not verified yet waits until they are
  *
+ * Per wallet, the recorded grant is a candidate beside the stored rows, so its key survives a replay that overwrote its row. Another grant is accepted only if it is issued by the same user as the recorded one and is newer than it. A grant to ourselves replaces one from a peer, never the other way around. Without a record, a peer's grant is refused for a wallet we hold a grant to ourselves on. A grant refused this way is logged and leaves the key as it is. The recorded grant dropped, or no longer opening, such as once its issuer is no longer a known user, forgets the key but keeps the record, so an older grant is still refused after
+ *
+ * @param grants The grants the current user holds, deleted ones included
  * @param knownUsers The current user's known-users list
+ * @param sources The recorded grant each key came from, by wallet
+ * @returns The records that changed, one per wallet, to store
  */
 export async function unwrapHeldGrants(
   grants: WalletGrant[],
   knownUsers: KnownUser[],
-): Promise<void> {
+  sources: KeySource[] = [],
+): Promise<KeySource[]> {
   const { userId, keys } = unlocked()
   const peers = latestPeers(knownUsers)
+  const recorded = new Map(sources.map((source) => [source.walletId, source]))
+  const byWallet = new Map<string, WalletGrant[]>()
   for (const grant of grants) {
-    // remove the potential existing key
-    domainKeys.delete(grant.walletId)
-    // skip deleted grants
-    if (grant.deleted) {
+    const arr = byWallet.get(grant.walletId) ?? []
+    arr.push(grant)
+    byWallet.set(grant.walletId, arr)
+  }
+
+  const changed = new Map<string, KeySource>()
+  for (const [walletId, stored] of byWallet) {
+    let source = recorded.get(walletId)
+    if (
+      source &&
+      !source.dropped &&
+      stored.some((grant) => grant.deleted && grant.id === source!.grantId)
+    ) {
+      source = { ...source, dropped: true }
+      changed.set(walletId, source)
+    }
+
+    const candidates = stored.filter((grant) => !grant.deleted)
+    const recordedGrant =
+      source && !source.dropped
+        ? { ...source, id: source.grantId, opTime: new Date(0), deleted: false }
+        : undefined
+    if (recordedGrant) {
+      candidates.push(recordedGrant)
+    }
+    const opened: Opened[] = []
+    for (const grant of candidates) {
+      try {
+        opened.push(open(grant, userId, keys, peers))
+      } catch (err) {
+        console.error(
+          `Skipping unreadable grant ${grant.id} on wallet ${walletId}`,
+          err,
+        )
+      }
+    }
+    const ownStored = stored.some((grant) => grant.grantedBy === userId)
+    const accepted = opened.filter(({ grant }) => {
+      if (acceptable(grant, source, userId, ownStored)) {
+        return true
+      }
+      console.error(
+        `Refusing grant ${grant.id} on wallet ${walletId}, which would replace the key its current grant gave`,
+      )
+      return false
+    })
+    const best = accepted.sort(
+      (a, b) =>
+        Number(b.grant.grantedBy === userId) -
+          Number(a.grant.grantedBy === userId) ||
+        b.grant.grantedAt.valueOf() - a.grant.grantedAt.valueOf(),
+    )[0]
+
+    if (!best) {
+      // a key stays only while the grant it came from still opens, so a refused replay can't take it away
+      if (!opened.some(({ grant }) => grant === recordedGrant)) {
+        domainKeys.delete(walletId)
+      }
       continue
     }
-    try {
-      const granter = signerOf(grant, userId, keys, peers)
-      // casting because only the signature is what vouches for the access level
-      const message = grantMessage(grant as Grant, keys.sign.publicKey)
-      if (!granter.sign.Verify(grant.signature, message, granter.PK_S)) {
-        throw new Error('Invalid signature')
-      }
-      domainKeys.set(
-        grant.walletId,
-        unwrapDomainKey(grant, keys.crypt.secretKey),
-      )
-    } catch (err) {
-      console.error(
-        `Skipping unreadable grant ${grant.id} on wallet ${grant.walletId}`,
-        err,
-      )
+    domainKeys.set(walletId, best.DOM_KEY_W)
+    if (!source || source.dropped || !isSource(best.grant, source)) {
+      changed.set(walletId, keySource(best.grant))
     }
   }
+  return [...changed.values()]
+}
+
+/**
+ * @throws If the grant doesn't verify, or doesn't unwrap under our key
+ */
+function open(
+  grant: WalletGrant,
+  userId: string,
+  keys: AccountKeys,
+  peers: Map<string, KnownUser>,
+): Opened {
+  const granter = signerOf(grant, userId, keys, peers)
+  // casting because only the signature is what vouches for the access level
+  const message = grantMessage(grant as SignedGrant, keys.sign.publicKey)
+  if (!granter.sign.Verify(grant.signature, message, granter.PK_S)) {
+    throw new Error('Invalid signature')
+  }
+  return { grant, DOM_KEY_W: unwrapDomainKey(grant, keys.crypt.secretKey) }
+}
+
+/**
+ * Whether `grant` may give its wallet's key, given the grant the current key came from
+ *
+ * @param ownStored Whether a grant we issued ourselves is stored for the wallet
+ */
+function acceptable(
+  grant: WalletGrant,
+  source: KeySource | undefined,
+  userId: string,
+  ownStored: boolean,
+): boolean {
+  const own = grant.grantedBy === userId
+  if (!source) {
+    return own || !ownStored
+  }
+  if (grant.grantedBy !== source.grantedBy) {
+    return own && source.grantedBy !== userId
+  }
+  // whatever key signed it: an issuer who changed their password issues every grant again later, so an older one under their new key is a replay
+  return isSource(grant, source) || grant.grantedAt > source.grantedAt
+}
+
+function isSource(grant: WalletGrant, source: KeySource): boolean {
+  return (
+    grant.id === source.grantId && equalBytes(grant.signature, source.signature)
+  )
 }
 
 /**
@@ -612,6 +789,7 @@ function signerOf(
  * Get a grant to a verified peer on a wallet we own, after re-verifying their published keys (docs/security-whitepaper.md, Sections 7.4 and 8.1). They need the current user among their own known users to accept it
  *
  * @param own The current user's own grant on the wallet
+ * @param existing The grant the peer already has on the wallet, dropped or not, which the new one replaces
  * @throws If the current user doesn't own the wallet, since only its owner issues grants on it (Section 8.2)
  * @throws KeysChangedError if the peer's keys changed since they were verified
  */
@@ -619,6 +797,7 @@ export async function shareWallet(
   own: WalletGrant,
   peer: KnownUser,
   accessLevel: AccessLevel,
+  existing?: WalletGrant,
 ): Promise<SignedGrant> {
   const { userId, keys } = unlocked()
   const { walletId } = own
@@ -639,7 +818,7 @@ export async function shareWallet(
       userId: peer.userId,
       grantedBy: userId,
       accessLevel,
-      grantedAt: new Date(),
+      grantedAt: existing ? after(existing.grantedAt) : new Date(),
     },
     DOM_KEY_W,
     keys,
@@ -656,7 +835,7 @@ export function issuedFor(grant: WalletGrant, peer: KnownUser): boolean {
     return keys.suite.sign.Verify(
       grant.signature,
       // casting because only the signature is what vouches for the access level
-      grantMessage(grant as Grant, peer.signingPublicKey),
+      grantMessage(grant as SignedGrant, peer.signingPublicKey),
       keys.sign.publicKey,
     )
   } catch {
@@ -665,54 +844,74 @@ export function issuedFor(grant: WalletGrant, peer: KnownUser): boolean {
 }
 
 /**
- * The grants the current user issued on `walletId`, rewrapped for the key it is sealed under now and signed again, after re-verifying each peer (docs/security-whitepaper.md, Sections 7.4 and 8.3)
+ * The grants on `walletId` after a rotation: our own and each one the owner confirmed, rewrapped for the key the wallet is sealed under now and signed again after re-verifying each peer, and every other grant we issued on it dropped (docs/security-whitepaper.md, Sections 7.4 and 8.3)
  *
- * A grant to a peer who is no longer a known user, or whose keys changed since they were verified, comes back dropped instead. The owner shares the wallet with them again once they verified the new keys
+ * A confirmed grant is issued for the user and access level the owner was shown, whatever the stored row says now. One its holder dropped stays dropped. One to a peer who is no longer a known user, or whose keys changed since they were verified, comes back dropped too. The owner shares the wallet with them again once they verified the new keys
  *
  * @param grants Every grant stored locally, fully synced
  * @param knownUsers The current user's known-users list, fully synced
- * @returns The rows to write over the stored ones
+ * @param keep The grants the owner confirmed keep access, besides our own
+ * @returns The rows to write over the stored ones: our own grant first, then the confirmed ones, then the dropped ones
  * @throws If a peer's keys can't be fetched, so a peer isn't dropped for want of a connection
  */
 export async function rewrapGrants(
   walletId: string,
   grants: WalletGrant[],
   knownUsers: KnownUser[],
+  keep: KeptGrant[],
 ): Promise<WalletGrant[]> {
   const { userId, keys } = unlocked()
   const DOM_KEY_W = getDomainKey(walletId)
   if (!DOM_KEY_W) {
     throw new Error(`No key held for wallet ${walletId}`)
   }
+  const issued = grants.filter(
+    (grant) => grant.walletId === walletId && grant.grantedBy === userId,
+  )
+  const own = issued.find((grant) => grant.userId === userId && !grant.deleted)
+  if (!own) {
+    throw new Error('Only the owner of a wallet rotates it')
+  }
   const peers = latestPeers(knownUsers)
-  const rewrapped: WalletGrant[] = []
-  for (const grant of grants) {
-    if (
-      grant.walletId !== walletId ||
-      grant.grantedBy !== userId ||
-      grant.deleted
-    ) {
+  const rewrapped: WalletGrant[] = [
+    { ...own, ...issue(ownGrant(own), DOM_KEY_W, keys) },
+  ]
+
+  for (const kept of keep) {
+    const stored = issued.find((grant) => grant.id === kept.id)
+    // our own grant is rewrapped above, whatever the list says
+    if (stored?.deleted || kept.userId === userId) {
       continue
     }
-    if (grant.userId === userId) {
-      rewrapped.push({ ...grant, ...issue(grant as Grant, DOM_KEY_W, keys) })
-      continue
+    const grant: Grant = {
+      walletId,
+      userId: kept.userId,
+      grantedBy: userId,
+      accessLevel: kept.accessLevel as AccessLevel,
+      grantedAt: stored ? after(stored.grantedAt) : new Date(),
     }
-    const peer = peers.get(grant.userId)
+    const row = { opTime: new Date(), ...stored, id: kept.id, deleted: false }
+    const peer = peers.get(kept.userId)
     try {
       if (!peer) {
-        throw new Error(`${grant.userId} isn't a known user`)
+        throw new Error(`${kept.userId} isn't a known user`)
       }
       const grantee = await reverify(peer)
-      rewrapped.push({
-        ...grant,
-        ...issue(grant as Grant, DOM_KEY_W, keys, grantee),
-      })
+      rewrapped.push({ ...row, ...issue(grant, DOM_KEY_W, keys, grantee) })
     } catch (err) {
       if (peer && !(err instanceof KeysChangedError)) {
         throw err
       }
-      console.error(`Dropping the grant of ${grant.userId}`, err)
+      console.error(`Dropping the grant of ${kept.userId}`, err)
+      if (stored) {
+        rewrapped.push({ ...stored, deleted: true })
+      }
+    }
+  }
+
+  const kept = new Set(keep.map((grant) => grant.id))
+  for (const grant of issued) {
+    if (grant.userId !== userId && !grant.deleted && !kept.has(grant.id)) {
       rewrapped.push({ ...grant, deleted: true })
     }
   }
@@ -728,6 +927,7 @@ export function checkPassword(password: string): AccountKeys {
   const { keys } = unlocked()
   const derived = deriveAccountKeys(
     new TextEncoder().encode(password),
+    stored.value!.username,
     keys.salt,
     keys.suite,
   )
@@ -738,6 +938,19 @@ export function checkPassword(password: string): AccountKeys {
 }
 
 /**
+ * Our own grant `grant`, issued again later and always letting us write, whatever access level the server serves it with
+ */
+function ownGrant(grant: WalletGrant): Grant {
+  return {
+    walletId: grant.walletId,
+    userId: grant.userId,
+    grantedBy: grant.grantedBy,
+    accessLevel: 'write',
+    grantedAt: after(grant.grantedAt),
+  }
+}
+
+/**
  * Later than `opTime`, so last-write-wins lets a rewritten row replace the stored one
  */
 function after(opTime: Date): Date {
@@ -745,65 +958,60 @@ function after(opTime: Date): Date {
 }
 
 /**
- * Derive new keys from `newPassword` and replace the current ones with them, along with everything wrapped, signed or sealed under the old ones, in one request (docs/security-whitepaper.md, Section 5.4). Every other session is logged out
+ * The keys `newPassword` derives under a new salt, for `changePassword`. Separate, so the rotations the change is followed by can be stored under them first (docs/security-whitepaper.md, Section 5.4)
+ */
+export function nextAccountKeys(newPassword: string): AccountKeys {
+  unlocked()
+  return deriveAccountKeys(
+    new TextEncoder().encode(newPassword),
+    stored.value!.username,
+    PRG(SALT_LENGTH),
+  )
+}
+
+/**
+ * Replace the current keys with `next`, along with everything wrapped, signed or sealed under the old ones, in one request (docs/security-whitepaper.md, Section 5.4). Every other session is logged out
  *
- * The caller must first rotate the domain key of every wallet the user owns using `$rotation.rotate` ! (Section 5.4, step 2)
+ * The caller then rotates the domain key of every wallet the user owns under the new keys, using `$rotation.rotate` (Section 5.4, step 6)
  *
- * The grants the current user issued on wallets they can write to are signed anew, and those to themselves rewrapped for the new encryption key too. The known-users list is sealed under the new known-user key.
+ * The grants the current user issued to themselves are rewrapped for the new encryption key and signed again, issued later than the ones they replace. Grants to peers are sent as stored, since signing them again would vouch for key material the server could have swapped: the rotations that follow issue them again under the new keys. The known-users list is sealed under the new known-user key.
  *
  * A grant someone else issued to the current user was signed over the old signing key and no longer verifies, so its wallet stays unreadable until the granter verifies the new one and shares it again
  *
+ * @param next From `nextAccountKeys`
  * @param grants Every grant stored locally, fully synced
  * @param knownUsers The current user's known-users list, fully synced
  * @returns The rows it rewrote, to store as received
- * @throws If `password` isn't the current one, or the server refused
+ * @throws If `password` isn't the current one, no key is held for a wallet the user owns, or the server refused
  */
 export async function changePassword(
   password: string,
-  newPassword: string,
+  next: AccountKeys,
   grants: WalletGrant[],
   knownUsers: KnownUser[],
 ): Promise<Rekeyed> {
   const { userId } = unlocked()
   const current = checkPassword(password)
-  const next = deriveAccountKeys(new TextEncoder().encode(newPassword), PRG(32))
 
-  const peers = latestPeers(knownUsers)
-  const writable = new Set(
-    grants
-      .filter(
-        (g) => g.userId === userId && !g.deleted && g.accessLevel === 'write',
-      )
-      .map((g) => g.walletId),
-  )
   const rekeyedGrants: WalletGrant[] = []
   for (const grant of grants) {
-    if (
-      grant.grantedBy !== userId ||
-      grant.deleted ||
-      !writable.has(grant.walletId)
-    ) {
+    if (grant.grantedBy !== userId || grant.deleted) {
       continue
     }
-    const opTime = after(grant.opTime)
-    const DOM_KEY_W = getDomainKey(grant.walletId)
-    const peer = peers.get(grant.userId)
-    if (grant.userId === userId && DOM_KEY_W) {
-      rekeyedGrants.push({
-        ...grant,
-        ...issue(grant as Grant, DOM_KEY_W, next),
-        opTime,
-      })
-    } else if (peer) {
-      rekeyedGrants.push({
-        ...grant,
-        signature: next.suite.sign.Sign(
-          grantMessage(grant as Grant, peer.signingPublicKey),
-          next.sign.secretKey,
-        ),
-        opTime,
-      })
+    if (grant.userId !== userId) {
+      // the server checks every grant is sent, and last-write-wins keeps it as stored
+      rekeyedGrants.push(grant)
+      continue
     }
+    const DOM_KEY_W = getDomainKey(grant.walletId)
+    if (!DOM_KEY_W) {
+      throw new Error(`No key held for wallet ${grant.walletId}`)
+    }
+    rekeyedGrants.push({
+      ...grant,
+      ...issue(ownGrant(grant), DOM_KEY_W, next),
+      opTime: after(grant.opTime),
+    })
   }
   const rekeyedPeers = knownUsers.map((peer) => ({
     ...peer,

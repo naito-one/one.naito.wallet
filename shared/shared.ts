@@ -36,3 +36,8 @@ export const buildConflictUpdateColumns = <
     {} as Record<Q, SQL>,
   )
 }
+
+/**
+ * In bytes, PRG(32) (docs/security-whitepaper.md, Section 5.2)
+ */
+export const SALT_LENGTH = 32

@@ -5,7 +5,12 @@ import {
   type SyncUndecoded,
   type WalletGrant,
 } from '../db/schema'
-import { getDomainKey, setRotatingKey, unwrapHeldGrants } from '../lib/session'
+import {
+  getDomainKey,
+  holdsSigningKey,
+  setRotatingKey,
+  unwrapHeldGrants,
+} from '../lib/session'
 import { delay } from '../lib/shared'
 import { decodeAll } from './codec'
 import { Connection, StreamClosedError, type OpenStream } from './connection'
@@ -80,6 +85,13 @@ const SETTLE_INTERVAL = 100
  */
 const SETTLE_TIMEOUT = 30 * 1000
 
+/**
+ * Whether `table`'s rows are sealed under a wallet's domain key: `wallets` itself and every table in a wallet
+ */
+function sealsUnderDomainKey(table: ClientSyncTable): boolean {
+  return table.wallet !== null && table.plaintext !== null
+}
+
 const LEVELS = [...new Set(syncTableList.map((t) => t.level))].sort(
   (a, b) => a - b,
 )
@@ -102,7 +114,7 @@ const PEERS_QUERY = 'SELECT user_id FROM known_users WHERE NOT deleted'
  *
  * Uploads: every local write lands in the outbox by trigger. The engine opens whichever streams the outbox needs, demanded or not, and sends them level by level within each wallet, waiting for every acknowledgement before the next level
  *
- * Rotations: a wallet another session is rotating is refused as `unavailable`. Its streams reconnect with backoff and its rows stay queued until the rotation ends, whether it completes or is abandoned (docs/security-whitepaper.md, Section 8.3)
+ * Rotations: a wallet another session is rotating is refused as `unavailable`. Its streams reconnect with backoff and its rows stay queued until the rotation ends, whether it completes or is abandoned (docs/security-whitepaper.md, Section 8.3). Nothing sealed under a domain key is uploaded while `wallet_grants_held` and `known_users` aren't live, since a rotation completed while this device was away changes the key rows have to be sealed under, and its grant only opens once its issuer's current entry is stored
  */
 export class SyncEngine {
   readonly status = reactive({
@@ -122,6 +134,10 @@ export class SyncEngine {
      * Whether the grants stored before starting are unwrapped, so a wallet without a domain key by then is one we can't read
      */
     keysReady: false,
+    /**
+     * Whether the server said the session ended, such as by logging out or changing the password on another device. Nothing reconnects until the engine starts again
+     */
+    sessionEnded: false,
   })
   private cachedStore?: { db: LocalDb; store: LocalStore }
   private userId: string | null = null
@@ -179,13 +195,15 @@ export class SyncEngine {
    * Sync as `userId`, switching from whoever was syncing before
    */
   async start(userId: string) {
-    if (this.userId === userId) {
+    // the same user logging in again after the server ended their session starts over
+    if (this.userId === userId && !this.status.sessionEnded) {
       return
     }
     await this.stop()
     this.userId = userId
+    this.status.sessionEnded = false
     // grants stored before this session are never delivered again
-    await this.unwrap(userId, () => true)
+    await this.rekey(() => true, false)
     if (this.userId !== userId) {
       return
     }
@@ -193,9 +211,14 @@ export class SyncEngine {
     await this.retryUndecoded()
     // a grant dropped while this device was away is the only sign it has of a wallet deleted elsewhere
     await this.store.deleteWalletsLeftElsewhere(userId)
-    // a rotation this device started seals under its new key, whatever the grants unwrap to
+    // a rotation this device started seals under its new key, whatever the grants unwrap to, once it holds the flag. one prepared under other account keys waits for a session holding them
     for (const rotation of await this.store.rotations()) {
-      setRotatingKey(rotation.walletId, rotation.domainKey)
+      if (
+        rotation.stage !== 'locking' &&
+        holdsSigningKey(rotation.signingPublicKey)
+      ) {
+        setRotatingKey(rotation.walletId, rotation.domainKey)
+      }
     }
     // called with the current rows first, then on every change
     const [queued, peers] = await Promise.all([
@@ -469,6 +492,7 @@ export class SyncEngine {
     if (
       // a pass still running when the engine stopped
       !this.userId ||
+      this.status.sessionEnded ||
       this.connections.has(key) ||
       this.refused.has(key) ||
       (this.retries.get(key)?.at ?? 0) > Date.now() ||
@@ -529,14 +553,28 @@ export class SyncEngine {
   }
 
   /**
-   * Unwrap the grants `userId` holds that `which` selects, against the known users stored
+   * Unwrap the domain key of every wallet a grant `userId` holds that `which` selects, against the known users and the key sources stored, and store the key sources that changed
+   *
+   * @returns Whether any grant was selected
    */
-  private async unwrap(userId: string, which: (grant: WalletGrant) => boolean) {
+  private async unwrap(
+    userId: string,
+    which: (grant: WalletGrant) => boolean,
+  ): Promise<boolean> {
     const { grants, knownUsers } = await this.store.grantsAndKnownUsers()
-    await unwrapHeldGrants(
-      grants.filter((grant) => grant.userId === userId && which(grant)),
+    const held = grants.filter((grant) => grant.userId === userId)
+    // every grant of a wallet, since whether one is accepted depends on the others
+    const wallets = new Set(held.filter(which).map((grant) => grant.walletId))
+    if (wallets.size === 0) {
+      return false
+    }
+    const changed = await unwrapHeldGrants(
+      held.filter((grant) => wallets.has(grant.walletId)),
       knownUsers,
+      await this.store.keySources(),
     )
+    await this.store.saveKeySources(changed)
+    return true
   }
 
   private onClosed(connection: Connection, openedAt: number) {
@@ -549,6 +587,10 @@ export class SyncEngine {
       return
     }
     const code = connection.error?.code
+    if (code === 'unauthenticated') {
+      this.status.sessionEnded = true
+      return
+    }
     if (connection.table.scope === 'wallet') {
       if (code === 'unavailable') {
         this.markLocked([connection.domainId])
@@ -588,7 +630,7 @@ export class SyncEngine {
     }
     try {
       await this.store.dropHeldGrant(userId, walletId)
-      await this.unwrap(userId, (grant) => grant.walletId === walletId)
+      await this.rekey((grant) => grant.walletId === walletId, false)
     } catch (err) {
       console.error(`Failed to drop the grant on gone wallet ${walletId}`, err)
     }
@@ -609,7 +651,9 @@ export class SyncEngine {
       return []
     }
     const connection = this.connections.get(target.key)
-    const blocked = table.scope === 'wallet' && unsettled.has(domainId)
+    const blocked =
+      (table.scope === 'wallet' && unsettled.has(domainId)) ||
+      (sealsUnderDomainKey(table) && !this.keysLive())
     if (connection && connection.status !== 'closed' && !blocked) {
       try {
         await this.upload(connection, [...unsettled])
@@ -652,6 +696,13 @@ export class SyncEngine {
           this.markLocked(this.walletsOf(connection, rows))
           return
         }
+        if (code === 'out_of_range') {
+          // dated further ahead than the server's clock allows, so it is sent again once the server's clock caught up with it
+          console.warn(
+            `The server refused ${table.name} rows dated ahead of its clock, sending them again later`,
+          )
+          return
+        }
         if (code !== 'permission_denied' && code !== 'invalid_argument') {
           return
         }
@@ -686,7 +737,8 @@ export class SyncEngine {
       return
     }
     const ids = new Set(rows.map((row) => row.id))
-    await this.rekey((grant) => ids.has(grant.id))
+    // logged by `rekey`, and tried again on the next start
+    await this.rekey((grant) => ids.has(grant.id)).catch(() => {})
     if (this.userId && rows.some((row) => row.deleted)) {
       await this.store.deleteWalletsLeftElsewhere(this.userId)
     }
@@ -697,40 +749,52 @@ export class SyncEngine {
    */
   private onKnownUsers(userIds: string[]) {
     const peers = new Set(userIds)
-    void this.rekey((grant) => peers.has(grant.grantedBy))
+    // logged by `rekey`
+    void this.rekey((grant) => peers.has(grant.grantedBy)).catch(() => {})
   }
 
   /**
    * Unwrap the grants `which` selects again, and open what their keys reach
    *
-   * Waits for previous invocations to complete: unwrapping forgets a key before setting it again, so two conccurent runs would leave a row unreadable
+   * Waits for previous invocations to complete, since each reads the key sources the previous one may be storing
+   *
+   * @param reach Whether to open what the new keys reach, left out while starting, which does it itself
    */
-  private rekey(which: (grant: WalletGrant) => boolean): Promise<void> {
-    this.rekeying = this.rekeying
-      .then(() => this.rekeyGrants(which))
-      .catch((err) => console.error('Failed to unwrap grants again', err))
-    return this.rekeying
+  private rekey(
+    which: (grant: WalletGrant) => boolean,
+    reach = true,
+  ): Promise<void> {
+    const run = this.rekeying.then(() => this.rekeyGrants(which, reach))
+    // the next run waits for this one whether it failed or not. the caller is told it failed
+    this.rekeying = run.catch((err) =>
+      console.error('Failed to unwrap grants again', err),
+    )
+    return run
   }
 
-  private async rekeyGrants(which: (grant: WalletGrant) => boolean) {
+  private async rekeyGrants(
+    which: (grant: WalletGrant) => boolean,
+    reach: boolean,
+  ) {
     const userId = this.userId
-    if (!userId) {
+    if (!userId || !(await this.unwrap(userId, which)) || !reach) {
       return
     }
-    // the stored versions, which a stale received row doesn't replace
-    const { grants, knownUsers } = await this.store.grantsAndKnownUsers()
-    const affected = grants.filter(
-      (grant) => grant.userId === userId && which(grant),
-    )
-    if (affected.length === 0) {
-      return
-    }
-    await unwrapHeldGrants(affected, knownUsers)
     // a new key may open a stream that was refused, a row kept unopened, or a wallet we don't store yet
     this.refused.clear()
     await this.retryUndecoded()
     void this.fetchWallets()
     this.schedule()
+  }
+
+  /**
+   * Whether every table deciding which domain keys are held completed its initial sync on the stream open now: the grants, and the known users vouching for whoever issued them
+   */
+  private keysLive(): boolean {
+    return KEY_TABLES.every(
+      (name) =>
+        this.connections.get(`${name}:${this.userId}`)?.status === 'live',
+    )
   }
 
   private onLive(connection: Connection) {
@@ -741,6 +805,8 @@ export class SyncEngine {
     }
     if (KEY_TABLES.includes(connection.table.name as SyncTableName)) {
       void this.fetchWallets()
+      // uploads sealed under a domain key waited for the grants to catch up
+      this.schedule()
     }
   }
 
@@ -797,7 +863,13 @@ export class SyncEngine {
         domain,
       )
       if (rows.length > 0) {
-        await this.store.applyRemote(table, rows)
+        await this.store.applyRemote(
+          table,
+          rows,
+          undefined,
+          undefined,
+          table.scope === 'wallet' ? domain : undefined,
+        )
         await this.onApplied(table, rows)
       }
     }

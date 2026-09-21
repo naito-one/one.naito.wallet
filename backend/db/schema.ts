@@ -37,7 +37,7 @@ const syncColumns = {
 /**
  * Every column of the client schema (frontend/app/db/schema.ts) that isn't an identifier, a foreign key or sync metadata, sealed as one payload
  *
- * Wallet data is sealed under the wallet's domain key, as SymEnc(DOM_KEY_W, serialise(sealed columns), ad = id || foreign keys || cipherSuite || op_time || deleted) (docs/security-whitepaper.md, Section 6.3)
+ * Wallet data is sealed under the wallet's domain key, as SymEnc(DOM_KEY_W, serialise(sealed columns), ad = table || id || foreign keys || cipherSuite || op_time || deleted) (docs/security-whitepaper.md, Section 6.3). A table with no such column, such as a link table, seals an empty value, so its foreign keys are still covered
  */
 const sealedColumns = {
   payload: bytea('payload').notNull(),
@@ -53,7 +53,7 @@ export const users = p.pgTable('users', {
   // random, system-assigned, meaningless outside the system — not a security parameter (Section 5.6)
   username: p.text().notNull().unique(),
 
-  // PRG(32); mixed with the password into KDF(password, salt, 128) on the client to derive MK/AK and, from those, the two keypairs below (Section 5.1)
+  // PRG(32); mixed with the password into PBKDF(password, salt, 128) on the client to derive MK/AK and, from those, the two keypairs below (Section 5.1)
   salt: bytea('salt').notNull(),
 
   // sHASH(AK) — the server's own Argon2id hash of the authentication key it receives at login, as a PHC string carrying its salt and parameters. Never AK itself, so a database dump yields nothing replayable (Section 5.2)
@@ -68,7 +68,7 @@ export const users = p.pgTable('users', {
     'encryption_public_key_signature',
   ).notNull(),
 
-  // `KDF_KGenE_KGenS`, such as "scrypt_ml-kem1024-p521-qsf_ml-dsa87-p521-concat": the KDF every key of the account is derived with, then the suites of the two keypairs above (Section 4). Returned with `salt` at login, since it is needed before `AK` can be derived — see frontend/app/lib/crypto/account.ts
+  // `PBKDF_KDF_KGenE_KGenS`, such as "scrypt_hkdf-sha512_ml-kem1024-p521-qsf_ml-dsa87-p521-concat": the PBKDF that turns the password into MK and AK, the KDF that derives every key from MK, then the suites of the two keypairs above (Section 4). Returned with `salt` at login, since it is needed before `AK` can be derived — see frontend/app/lib/crypto/account.ts
   cipherSuite: p.text('cipher_suite').notNull(),
 })
 
@@ -130,12 +130,13 @@ export const walletGrants = p.pgTable(
     // "read" or "write" (Section 8.2), enforced by the sync engine and not cryptographically — restricted to those two values at the application layer, not by a constraint
     accessLevel: p.text('access_level').notNull(),
 
+    // when this grant was issued, later on every reissue so a replayed older grant can be told apart (Section 8.1)
     grantedAt: p.timestamp('granted_at', { withTimezone: true }).notNull(),
 
-    // `KGenE_KDF_SymEnc`, such as "ml-kem1024-p521-qsf_scrypt_xchacha20poly1305": the grantee's KEM `cipher` was produced under, the KDF that turns its secret into K_wrap, and the AEAD `encDomainKey` was sealed under (Section 4) — see frontend/app/lib/crypto/grant.ts
+    // `KGenE_KDF_SymEnc`, such as "ml-kem1024-p521-qsf_hkdf-sha512_xchacha20poly1305": the grantee's KEM `cipher` was produced under, the KDF that turns its secret into K_wrap, and the AEAD `encDomainKey` was sealed under (Section 4) — see frontend/app/lib/crypto/grant.ts
     cipherSuite: p.text('cipher_suite').notNull(),
 
-    // Sign(walletId || userId || PK_S_user || accessLevel || grantedAt, SK_S_grantedBy), under the signer `grantedBy`'s own account `cipherSuite` names
+    // Sign(walletId || userId || PK_S_user || grantedBy || accessLevel || grantedAt || cipherSuite || cipher || encDomainKey, SK_S_grantedBy), each field length-prefixed, under the signer `grantedBy`'s own account `cipherSuite` names (Section 8.1)
     signature: bytea('signature').notNull(),
 
     ...syncColumns,
@@ -238,7 +239,7 @@ export const planned = p.pgTable('planned', {
   ...syncColumns,
 })
 
-// labels attached to a planned payment, many-to-many. nothing to seal
+// labels attached to a planned payment, many-to-many
 export const plannedLabels = p.pgTable(
   'planned_labels',
   {
@@ -251,6 +252,7 @@ export const plannedLabels = p.pgTable(
       .uuid('label_id')
       .notNull()
       .references(() => labels.id, { onDelete: 'cascade' }),
+    ...sealedColumns,
     ...syncColumns,
   },
   (table) => [p.unique().on(table.plannedId, table.labelId)],
@@ -288,7 +290,7 @@ export const records = p.pgTable('records', {
   ...syncColumns,
 })
 
-// labels attached to a record, many-to-many. nothing to seal
+// labels attached to a record, many-to-many
 export const recordLabels = p.pgTable(
   'record_labels',
   {
@@ -301,6 +303,7 @@ export const recordLabels = p.pgTable(
       .uuid('label_id')
       .notNull()
       .references(() => labels.id, { onDelete: 'cascade' }),
+    ...sealedColumns,
     ...syncColumns,
   },
   (table) => [p.unique().on(table.recordId, table.labelId)],

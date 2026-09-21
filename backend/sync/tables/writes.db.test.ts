@@ -1,22 +1,35 @@
-import { eq, TransactionRollbackError } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, subscriber } from '../../db/database'
-import { accounts, walletGrants, walletRotations } from '../../db/schema'
+import {
+  accounts,
+  records,
+  walletGrants,
+  walletRotations,
+} from '../../db/schema'
 import { delay } from '../../lib/shared'
 import { lockWallet } from '../../wallets/wallets.service'
 import { acceptWrites } from '../engine'
 import { getSyncTable } from '../registry'
 import { createDrizzleSyncStore } from '../store'
 import {
-  Caller,
+  InvalidRowError,
   ProtectionError,
   Row,
   SyncPermissionError,
-  SyncTableConfig,
   WalletLockedError,
 } from '../types'
 import { accountsSync } from './accounts'
-import { createFixtures, type Fixtures } from './fixtures'
+import {
+  BEFORE,
+  caller,
+  createFixtures,
+  LATER,
+  OTHER_SESSION,
+  SESSION,
+  write,
+  type Fixtures,
+} from './fixtures'
 import { recordsSync } from './records'
 import { heldWalletGrantsSync, issuedWalletGrantsSync } from './walletGrants'
 import { walletsSync } from './wallets'
@@ -28,10 +41,6 @@ import { walletsSync } from './wallets'
  *
  * Fixtures are committed and deleted after each test, since the tests of row locks need a second connection to see them. Each write is rolled back
  */
-
-const SESSION = '55555555-5555-4555-8555-555555555555'
-const OTHER_SESSION = '66666666-6666-4666-8666-666666666666'
-const LATER = new Date('2026-06-01T00:00:00.000Z')
 
 let fixtures: Fixtures
 
@@ -48,40 +57,14 @@ afterAll(async () => {
   await subscriber.close()
 })
 
-const caller = (userId: string, sessionId = SESSION): Caller => ({
-  userId,
-  sessionId,
-})
-
 /**
- * What a stream does with one incoming batch, rolled back once stored
- *
- * @returns The rows stored
+ * The sealed and sync columns of a new row as a client uploads it
  */
-async function write(
-  config: SyncTableConfig,
-  who: Caller,
-  domainId: string,
-  rows: Row[],
-): Promise<Row[]> {
-  let written: Row[] = []
-  try {
-    await db.transaction(async (tx) => {
-      written = await acceptWrites(
-        config,
-        who,
-        domainId,
-        rows,
-        createDrizzleSyncStore(config, tx),
-      )
-      tx.rollback()
-    })
-  } catch (err) {
-    if (!(err instanceof TransactionRollbackError)) {
-      throw err
-    }
-  }
-  return written
+const sealedRow = {
+  payload: 'AA==',
+  cipherSuite: 'suite',
+  opTime: LATER,
+  deleted: false,
 }
 
 /**
@@ -119,8 +102,8 @@ async function shared(accessLevel: 'read' | 'write') {
   return { ownerId, holderId, walletId, held }
 }
 
-describe('a batch as a whole', () => {
-  it('is refused before any row is read when the caller may only read the wallet', async () => {
+describe('a batch', () => {
+  it('is refused when the caller may only read the wallet', async () => {
     const { holderId, walletId } = await shared('read')
     const account = await fixtures.account(walletId)
 
@@ -131,7 +114,7 @@ describe('a batch as a whole', () => {
     ).rejects.toThrow(SyncPermissionError)
   })
 
-  it('holds a rotation flag back until a write that already passed its checks is stored', async () => {
+  it('makes a rotation lock wait until a write in progress is stored', async () => {
     const { ownerId, walletId } = await shared('write')
     const account = await fixtures.account(walletId)
     const config = getSyncTable(accountsSync.name)
@@ -161,12 +144,12 @@ describe('a batch as a whole', () => {
     expect(stored!.payload).toBe('AQ==')
   })
 
-  it('refuses a write that waited on a rotation flag being set', async () => {
+  it('is refused when it waited on a rotation lock being taken', async () => {
     const { holderId, walletId } = await shared('write')
     const account = await fixtures.account(walletId)
     let writing: Promise<Row[]> | undefined
 
-    // what `lockWallet` does, held open while the write arrives
+    // the queries `lockWallet` makes, in a transaction we hold open while the write arrives
     await db.transaction(async (tx) => {
       await tx
         .select({ id: walletGrants.id })
@@ -194,7 +177,7 @@ describe("an owner's own grant", () => {
   const held = getSyncTable(heldWalletGrantsSync.name)
   const issued = getSyncTable(issuedWalletGrantsSync.name)
 
-  it('always lets them write, whichever registration writes it', async () => {
+  it('always has write access, whatever access level the client sends', async () => {
     const userId = await fixtures.user()
     const claimed = await fixtures.wallet()
     const walletId = await fixtures.wallet()
@@ -223,7 +206,7 @@ describe("an owner's own grant", () => {
     expect(viaIssued).toMatchObject({ accessLevel: 'write' })
   })
 
-  it('is rewritten only by the session rotating the wallet while it has the flag', async () => {
+  it('can only be rewritten by the rotating session during a rotation', async () => {
     const userId = await fixtures.user()
     const walletId = await fixtures.wallet()
     const own = await fixtures.grant({ userId, walletId, grantedBy: userId })
@@ -244,10 +227,10 @@ describe("an owner's own grant", () => {
   })
 })
 
-describe('the grants you hold', () => {
+describe('a held grant', () => {
   const held = getSyncTable(heldWalletGrantsSync.name)
 
-  it('claim a wallet nobody holds, for the caller alone, whoever the client named', async () => {
+  it('can claim a wallet nobody holds, always for the caller', async () => {
     const userId = await fixtures.user()
     const otherId = await fixtures.user()
     const walletId = await fixtures.wallet()
@@ -256,7 +239,7 @@ describe('the grants you hold', () => {
       {
         id: crypto.randomUUID(),
         walletId,
-        // a client claiming the wallet for someone else, or in someone else's name
+        // a client claiming the wallet for another user, or in another user's name
         userId: otherId,
         grantedBy: otherId,
         accessLevel: 'write',
@@ -273,7 +256,7 @@ describe('the grants you hold', () => {
     expect(stored).toMatchObject({ userId, grantedBy: userId, walletId })
   })
 
-  it('cannot claim a wallet someone already holds', async () => {
+  it('cannot claim a wallet another user holds', async () => {
     const { walletId } = await shared('write')
     const intruderId = await fixtures.user()
 
@@ -297,7 +280,7 @@ describe('the grants you hold', () => {
     ).rejects.toThrow(ProtectionError)
   })
 
-  it('cannot claim a wallet everyone has left, whose only grants are dropped', async () => {
+  it('cannot claim a wallet whose grants are all deleted', async () => {
     const ownerId = await fixtures.user()
     const intruderId = await fixtures.user()
     const walletId = await fixtures.wallet()
@@ -328,7 +311,7 @@ describe('the grants you hold', () => {
     ).rejects.toThrow(ProtectionError)
   })
 
-  it('are dropped by a read-only holder leaving the wallet, and nothing else about them changes', async () => {
+  it('can be deleted by a read-only holder, without any other change', async () => {
     const { holderId, walletId, held: grant } = await shared('read')
 
     const [stored] = await write(held, caller(holderId), holderId, [
@@ -336,7 +319,7 @@ describe('the grants you hold', () => {
         id: grant.id,
         deleted: true,
         opTime: LATER,
-        // a client trying to raise its own access level on the way out
+        // a client trying to raise its access level while leaving
         accessLevel: 'write',
         walletId,
       },
@@ -351,14 +334,14 @@ describe('the grants you hold', () => {
     })
   })
 
-  it('keep the key material whoever issued them wrapped, since only they manage a grant', async () => {
+  it('cannot be rewritten by its holder when another user issued it', async () => {
     const { holderId, walletId, held: grant } = await shared('read')
 
     const [stored] = await write(held, caller(holderId), holderId, [
       {
         id: grant.id,
         walletId,
-        // a holder trying to point their own grant at a key they chose
+        // a holder trying to point their grant at a key they chose
         encDomainKey: 'AQ==',
         cipher: 'AQ==',
         accessLevel: 'write',
@@ -367,15 +350,29 @@ describe('the grants you hold', () => {
       },
     ])
 
-    expect(stored).toMatchObject({
-      encDomainKey: grant.encDomainKey,
-      cipher: grant.cipher,
-      accessLevel: 'read',
-      opTime: LATER,
-    })
+    expect(stored).toEqual(grant)
   })
 
-  it('cannot be moved to another wallet or another user', async () => {
+  it('cannot be restored by its holder once deleted', async () => {
+    const ownerId = await fixtures.user()
+    const holderId = await fixtures.user()
+    const walletId = await fixtures.wallet()
+    await fixtures.grant({ userId: ownerId, walletId, grantedBy: ownerId })
+    const revoked = await fixtures.grant({
+      userId: holderId,
+      walletId,
+      grantedBy: ownerId,
+      deleted: true,
+    })
+
+    const [stored] = await write(held, caller(holderId), holderId, [
+      { id: revoked.id, walletId, opTime: LATER, deleted: false },
+    ])
+
+    expect(stored).toEqual(revoked)
+  })
+
+  it('cannot be moved to another wallet or user', async () => {
     const ownerId = await fixtures.user()
     const walletId = await fixtures.wallet()
     const elsewhere = await fixtures.wallet()
@@ -402,16 +399,16 @@ describe('the grants you hold', () => {
       walletId,
       userId: ownerId,
       grantedBy: ownerId,
-      // the rewrapped key is the one change a rotation makes here
+      // a rotation rewraps the key, so that field does change
       encDomainKey: 'AQ==',
     })
   })
 })
 
-describe('the grants you issued', () => {
+describe('an issued grant', () => {
   const issued = getSyncTable(issuedWalletGrantsSync.name)
 
-  it('cannot be handed out on a wallet the caller may only read', async () => {
+  it('cannot be issued on a wallet the caller may only read', async () => {
     const { holderId, walletId } = await shared('read')
     const strangerId = await fixtures.user()
 
@@ -435,7 +432,7 @@ describe('the grants you issued', () => {
     ).rejects.toThrow(ProtectionError)
   })
 
-  it('name the caller as the grantor, whoever the client named', async () => {
+  it('names the caller as its issuer, whatever issuer the client sent', async () => {
     const { ownerId, walletId } = await shared('write')
     const strangerId = await fixtures.user()
     const someoneElse = await fixtures.user()
@@ -460,12 +457,75 @@ describe('the grants you issued', () => {
     expect(stored).toMatchObject({ grantedBy: ownerId, userId: strangerId })
   })
 
-  it('are dropped by an owner who already left the wallet and holds no write access left', async () => {
-    const { ownerId, walletId, held: grant } = await shared('write')
-    // leaving drops the owner's own grant first, so by now they can no longer write to the wallet
+  it("cannot be issued by a holder who may write but doesn't own the wallet", async () => {
+    const { holderId, walletId } = await shared('write')
+    const strangerId = await fixtures.user()
+
+    await expect(
+      write(issued, caller(holderId), holderId, [
+        newGrant({ walletId, userId: strangerId, grantedBy: holderId }),
+      ]),
+    ).rejects.toThrow(ProtectionError)
+  })
+
+  it('cannot be issued while another session rotates the wallet', async () => {
+    const { ownerId, walletId } = await shared('write')
+    const strangerId = await fixtures.user()
+    await fixtures.lock(walletId, OTHER_SESSION)
+
+    await expect(
+      write(issued, caller(ownerId), ownerId, [
+        newGrant({ walletId, userId: strangerId, grantedBy: ownerId }),
+      ]),
+    ).rejects.toThrow(WalletLockedError)
+  })
+
+  it('keeps its wallet and grantee when rewritten', async () => {
+    const { ownerId, walletId, held: grant } = await shared('read')
+    const { walletId: elsewhere } = await shared('write')
+    const strangerId = await fixtures.user()
+
+    const [stored] = await write(issued, caller(ownerId), ownerId, [
+      {
+        id: grant.id,
+        walletId: elsewhere,
+        userId: strangerId,
+        accessLevel: 'write',
+        opTime: LATER,
+        deleted: false,
+      },
+    ])
+
+    expect(stored).toMatchObject({
+      walletId,
+      userId: grant.userId,
+      accessLevel: 'write',
+    })
+  })
+
+  it('is refused as invalid when its grantee already holds a grant on the wallet', async () => {
+    const { ownerId, holderId, walletId } = await shared('read')
+
+    await expect(
+      write(issued, caller(ownerId), ownerId, [
+        newGrant({ walletId, userId: holderId, grantedBy: ownerId }),
+      ]),
+    ).rejects.toThrow(InvalidRowError)
+  })
+
+  it('can be deleted by an owner who already left the wallet', async () => {
+    const ownerId = await fixtures.user()
+    const walletId = await fixtures.wallet()
+    // leaving deletes the owner's own grant first, so the owner can no longer write to the wallet
     await fixtures.grant({
+      userId: ownerId,
+      walletId,
+      grantedBy: ownerId,
+      deleted: true,
+    })
+    const grant = await fixtures.grant({
       userId: await fixtures.user(),
-      walletId: await fixtures.wallet(),
+      walletId,
       grantedBy: ownerId,
     })
 
@@ -477,10 +537,10 @@ describe('the grants you issued', () => {
   })
 })
 
-describe('the wallet row', () => {
+describe('a wallet row', () => {
   const wallet = getSyncTable(walletsSync.name)
 
-  it('is deleted by its owner even while another session is rotating it', async () => {
+  it('can be deleted by its owner while another session rotates the wallet', async () => {
     const ownerId = await fixtures.user()
     const walletId = await fixtures.wallet()
     await fixtures.grant({ userId: ownerId, walletId, grantedBy: ownerId })
@@ -493,7 +553,36 @@ describe('the wallet row', () => {
     expect(stored).toMatchObject({ id: walletId, deleted: true })
   })
 
-  it('cannot be renamed by a holder who may only read it', async () => {
+  it('can be created by any user', async () => {
+    const userId = await fixtures.user()
+    // the grant claiming the wallet is uploaded after the wallet row
+    const walletId = crypto.randomUUID()
+
+    const [stored] = await write(wallet, caller(userId), userId, [
+      {
+        id: walletId,
+        payload: 'AQ==',
+        cipherSuite: 'suite',
+        opTime: LATER,
+        deleted: false,
+      },
+    ])
+
+    expect(stored).toMatchObject({ id: walletId, payload: 'AQ==' })
+  })
+
+  it('cannot be overwritten while nobody holds the wallet', async () => {
+    const intruderId = await fixtures.user()
+    const walletId = await fixtures.wallet()
+
+    await expect(
+      write(wallet, caller(intruderId), intruderId, [
+        { id: walletId, payload: 'AQ==', opTime: LATER, deleted: false },
+      ]),
+    ).rejects.toThrow(ProtectionError)
+  })
+
+  it('cannot be edited by a read-only holder', async () => {
     const { holderId, walletId } = await shared('read')
 
     await expect(
@@ -504,42 +593,104 @@ describe('the wallet row', () => {
   })
 })
 
-describe('a record', () => {
-  const record = getSyncTable(recordsSync.name)
+describe('the rows of a batch', () => {
+  const account = getSyncTable(accountsSync.name)
 
-  it('cannot be created in an account of another wallet', async () => {
+  it.each([
+    ['older', -1],
+    ['as old', 0],
+  ])('keep the stored version when the incoming one is %s', async (_, ms) => {
     const { ownerId, walletId } = await shared('write')
-    const elsewhere = await fixtures.wallet()
-    const foreign = await fixtures.account(elsewhere)
+    const stored = await fixtures.account(walletId)
 
-    await expect(
-      write(record, caller(ownerId), walletId, [
-        {
-          id: crypto.randomUUID(),
-          accountId: foreign.id,
-          categoryId: (await fixtures.category(walletId)).id,
-          debtId: null,
-          plannedId: null,
-          payload: 'AA==',
-          cipherSuite: 'suite',
-          opTime: LATER,
-          deleted: false,
-        },
-      ]),
-    ).rejects.toThrow(ProtectionError)
-  })
-
-  it('keeps the category it was stored with when an edit points at another wallet\u2019s one', async () => {
-    const { ownerId, walletId } = await shared('write')
-    const account = await fixtures.account(walletId)
-    const category = await fixtures.category(walletId)
-    const foreign = await fixtures.category(await fixtures.wallet())
-    const stored = await fixtures.record(account.id, category.id)
-
-    const [merged] = await write(record, caller(ownerId), walletId, [
-      { id: stored.id, categoryId: foreign.id, opTime: LATER },
+    const [kept] = await write(account, caller(ownerId), walletId, [
+      {
+        id: stored.id,
+        payload: 'AQ==',
+        opTime: new Date(BEFORE.valueOf() + ms),
+      },
     ])
 
-    expect(merged).toMatchObject({ categoryId: category.id })
+    expect(kept).toMatchObject({ payload: stored.payload, opTime: BEFORE })
+  })
+
+  it('skip a row stored in another wallet', async () => {
+    const { ownerId, walletId } = await shared('write')
+    const { walletId: elsewhere } = await shared('write')
+    const foreign = await fixtures.account(elsewhere)
+    const own = await fixtures.account(walletId)
+
+    const stored = await write(account, caller(ownerId), walletId, [
+      { id: foreign.id, payload: 'AQ==', opTime: LATER },
+      { id: own.id, payload: 'AQ==', opTime: LATER },
+    ])
+
+    expect(stored).toEqual([
+      expect.objectContaining({ id: own.id, payload: 'AQ==' }),
+    ])
+  })
+
+  it('include a row that other users can also see, such as a shared wallet', async () => {
+    const { ownerId, walletId } = await shared('read')
+
+    const [stored] = await write(
+      getSyncTable(walletsSync.name),
+      caller(ownerId),
+      ownerId,
+      [{ id: walletId, payload: 'AQ==', opTime: LATER, deleted: false }],
+    )
+
+    expect(stored).toMatchObject({ id: walletId, payload: 'AQ==' })
+  })
+
+  it('are refused as invalid when an id is not a UUID', async () => {
+    const { ownerId, walletId } = await shared('write')
+
+    await expect(
+      write(account, caller(ownerId), walletId, [
+        { id: 'not-a-uuid', walletId, ...sealedRow },
+      ]),
+    ).rejects.toThrow(InvalidRowError)
+  })
+
+  it('are all refused when one of them is refused', async () => {
+    const { ownerId, walletId } = await shared('write')
+    const own = await fixtures.account(walletId)
+    const record = getSyncTable(recordsSync.name)
+    const foreign = await fixtures.account(await fixtures.wallet())
+
+    await db.transaction(async (tx) => {
+      await expect(
+        acceptWrites(
+          record,
+          caller(ownerId),
+          walletId,
+          [
+            {
+              id: crypto.randomUUID(),
+              accountId: own.id,
+              categoryId: (await fixtures.category(walletId)).id,
+              debtId: null,
+              plannedId: null,
+              ...sealedRow,
+            },
+            {
+              id: crypto.randomUUID(),
+              accountId: foreign.id,
+              categoryId: (await fixtures.category(walletId)).id,
+              debtId: null,
+              plannedId: null,
+              ...sealedRow,
+            },
+          ],
+          createDrizzleSyncStore(record, tx),
+        ),
+      ).rejects.toThrow(ProtectionError)
+      const stored = await tx
+        .select({ id: records.id })
+        .from(records)
+        .where(eq(records.accountId, own.id))
+      expect(stored).toEqual([])
+    })
   })
 })

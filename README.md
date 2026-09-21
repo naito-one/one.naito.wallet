@@ -67,6 +67,7 @@ localStorage.setItem("nt1:wallet:session", JSON.stringify({ token, userId }));
 ### Test writing best practices
 
 - Crypto, permissions and sync correctness are the paths where a regression costs the most, so they get tests first.
+- Name a test after the rule it proves, in a plain-English sentence. A reader should understand the test from its code; add a comment only where they likely won't.
 - A test must call the real function it covers. A hand-written copy of a function that touches the database, such as a table's `protect`, only proves the copy behaves as written.
 - A function that needs Postgres to answer for it, such as a sync registration's `visible` condition, goes in a suite named `*.db.test.ts` beside the code it covers, which `encore test` runs and `npm test` leaves out. `backend/sync/tables/wallets.db.test.ts` is the reference.
 - A database test writes its rows through `backend/sync/tables/fixtures.ts` and leaves nothing behind, either by rolling the transaction back or by calling `cleanup`. A test of row locks has to commit its fixtures, since the second connection it opens can't see an open transaction's writes. `backend/sync/tables/writes.db.test.ts` is the reference for both shapes: fixtures committed and cleaned up, each write rolled back.

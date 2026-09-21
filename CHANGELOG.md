@@ -25,6 +25,18 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - A write racing a revocation or the start of a key rotation can no longer land after it: the server checks access and stores a batch in one transaction, holding the caller's grant until the batch is stored, and setting the rotation flag waits for writes already in flight.
 - A wallet's owner can no longer downgrade their own access, which would have left nobody able to share, revoke or rotate the wallet.
 - Revoking someone's access now asks the owner to confirm the full list of people who keep access, with the version and verification date of each one's verified keys, so a known user the server replayed under an old key is visible before the wallet is rewrapped for them.
+- A revoked user can no longer restore their own access: someone holding a grant can drop it, and nothing else. A key rotation rewraps the new key for exactly the people the owner confirmed.
+- A grant's signature covers the key it wraps, so the server can no longer hand someone a key of its own choosing. Existing grants stop verifying and need to be issued again.
+- A device never goes back to an older key the server replays, and never takes a peer's key for a wallet it created. It keeps the grant each wallet's key came from until logout.
+- Values the server adds beside an encrypted row are ignored, a row served as another table's no longer opens, the links between records, planned payments and labels are sealed too, and a row delivered for one wallet that belongs to another is refused.
+- Changing your password replaces your keys before giving your wallets new keys, and asks you to confirm who keeps access to each one. The server refuses a change that leaves out a grant or a known user, and a password change ends every other session in the same step.
+- Logging out, changing your password or a session expiring now also ends sync connections already open.
+- Only a wallet's owner can issue or change grants on it, which the server now enforces.
+- The server refuses rows dated more than five minutes ahead of its clock, and malformed rows, as invalid rather than as an internal error. A device whose clock runs ahead keeps such rows and sends them again later.
+- Logging in refuses a salt of the wrong length and an account that isn't post-quantum hybrid, and every key now depends on the username too. Existing accounts need to be created again.
+- A device that was offline during a key rotation uploads its changes only once it holds the new key.
+- Logging out clears the device before forgetting the session, so a failed clear can be retried, and other open tabs forget their keys too.
+- A known user whose latest verification was deleted is no longer trusted through an older one.
 
 ### Added
 
@@ -75,6 +87,8 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 ### Changed
 
+- Sharing a wallet, opening a shared one and creating a greeting link are faster: new grants and greetings derive their keys with HKDF-SHA-512 instead of scrypt. Existing ones still open.
+- Logging in and registering are faster: scrypt runs once, on the password, and the keys derived from the master key use HKDF-SHA-512. An account's `cipherSuite` names both, so accounts registered before this change can no longer log in.
 - The sync engine's WebSocket connection (`/api/sync`) no longer gets silently dropped by the load balancer after sitting idle — see `docs/deployment.md` §3.
 - Static assets are now served with gzip compression and a Cache-Control policy (long-lived immutable caching for Nuxt's hashed build output, no caching for anything that can change between deploys).
 - Opening a greeting link from someone you already verified with the same keys says so and links back to your known users, instead of asking you to verify them again.

@@ -1,6 +1,6 @@
 # Naito Wallet: End-to-End Encrypted Personal Finance
 
-**Version 0.8 (draft).** Changelog in Appendix A.
+**Version 0.9 (draft).** Changelog in Appendix A.
 
 ## Abstract
 
@@ -52,7 +52,7 @@ The design aims at the following Security Properties (SPs). The list is numbered
 
 **SP 7 — Post-quantum confidentiality.** Data captured today remains confidential against an adversary who later gains a cryptographically relevant quantum computer — the "harvest now, decrypt later" threat. Key agreement and signatures are hybrid, so a break in either the post-quantum or the classical component alone is not sufficient.
 
-**SP 8 — Post-compromise security.** After a password compromise has been remediated by rotating the affected keys, data written subsequently is confidential again, including against an adversary holding a database copy taken after the rotation.
+**SP 8 — Post-compromise security.** After a password compromise has been remediated by rotating the affected keys, data written subsequently is confidential again, including against an adversary holding a database copy taken at any point once the remediation started, intermediate states included.
 
 ### 2.3 Properties explicitly not provided
 
@@ -74,6 +74,8 @@ All traffic uses TLS. TLS authenticates the server to the client and protects ag
 
 Synchronisation uses a single bidirectional WebSocket per table, opened after authentication. On connect the client names the table and the domain (a wallet) it wants; the server verifies the user's access to that domain before any row is read or written, and streams changes in both directions for as long as the connection is held. The protocol is described in `architecture.md`; from the perspective of this paper it is a transport that moves opaque rows.
 
+A stream belongs to the session that opened it. Before it accepts each incoming batch and before it delivers each change, the server checks that this session still exists and has not expired. Logging out, a password change ending the user's other sessions (Section 5.4), and expiry therefore cut off a stream already open, not only new ones.
+
 ## 4. Notation
 
 Crypto-agility — the ability to substitute a different algorithm for each primitive — is a design goal. It serves portability across execution environments, allows trading performance against security for a given deployment, and allows a primitive to be replaced if it is broken without redesigning the system. Every stored ciphertext and key record therefore carries a `cipherSuite` identifier naming the primitives used to produce it, so a database may contain records made under several suites simultaneously and a rotation to a new suite can be gradual. This applies on a sealed row (Section 6.3), on a `wallet_grants` grant (Section 8.1), and on a `users` account (Section 5.2).
@@ -83,13 +85,14 @@ A `cipherSuite` names every suite needed to open, unwrap or re-derive what it la
 | Carried by                            | Format             | Example                                           | Covers                                                                                                                                                                                        |
 | ------------------------------------- | ------------------ | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | a sealed row (Section 6.3)            | `SymEnc`           | `xchacha20poly1305`                               | The payload. Its key is a random domain key, or the known-user key the owner's account suite covers, so it needs no suite of its own                                                          |
-| a `users` account (Section 5.2)       | `KDF_KGenE_KGenS`  | `scrypt_ml-kem1024-p521-qsf_ml-dsa87-p521-concat` | Every key derived from the password (Section 5.1), the known-user key included, every signature the account makes, and every encapsulation to it                                              |
-| a `wallet_grants` grant (Section 8.1) | `KGenE_KDF_SymEnc` | `ml-kem1024-p521-qsf_scrypt_xchacha20poly1305`    | The wrapped domain key (Section 6.1). `KGenE` is the grantee's, the suite their `PK_E` was generated under. The grant's signature is verified under the granter's account suite, not this one |
+| a `users` account (Section 5.2)       | `PBKDF_KDF_KGenE_KGenS` | `scrypt_hkdf-sha512_ml-kem1024-p521-qsf_ml-dsa87-p521-concat` | Every key derived from the password (Section 5.1), the known-user key included, every signature the account makes, and every encapsulation to it                                              |
+| a `wallet_grants` grant (Section 8.1) | `KGenE_KDF_SymEnc` | `ml-kem1024-p521-qsf_hkdf-sha512_xchacha20poly1305` | The wrapped domain key (Section 6.1). `KGenE` is the grantee's, the suite their `PK_E` was generated under. The grant's signature is verified under the granter's account suite, not this one |
 
 The following are the v1 defaults.
 
 - `PRG(L)` — the platform's cryptographically secure pseudo-random generator, returning `L` bytes.
-- `KDF(x, salt, L)` — key derivation, returning `L` bytes. **scrypt** ([RFC 7914](https://datatracker.ietf.org/doc/html/rfc7914)) with `N = 2^16`, `r = 8`, `p = 1`.
+- `PBKDF(password, salt, L)` — password-based key derivation, returning `L` bytes. Memory-hard, so that each guess at a password is expensive. **scrypt** ([RFC 7914](https://datatracker.ietf.org/doc/html/rfc7914)) with `N = 2^16`, `r = 8`, `p = 1`.
+- `KDF(x, salt, L)` — key derivation, for an input that needs no stretching, returning `L` bytes. **HKDF-SHA-512** ([RFC 5869](https://datatracker.ietf.org/doc/html/rfc5869)).
 - `sHASH(x)` — server-side password hashing. **Argon2id** ([RFC 9106](https://datatracker.ietf.org/doc/html/rfc9106)), applied by the server to the value it receives at login, with its own salt.
 - `HASH(x)` — server-side fast hashing, for an input that is already high-entropy and needs no stretching. **SHA-256** ([FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final)).
 - `SymEnc(K, m, ad)` / `SymDec(K, c, ad)` — authenticated symmetric encryption with associated data. **XChaCha20-Poly1305** ([RFC 8439](https://datatracker.ietf.org/doc/html/rfc8439), [draft-irtf-cfrg-xchacha](https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-xchacha-03)), with a fresh 192-bit nonce drawn from `PRG` for every operation and prepended to the ciphertext.
@@ -97,7 +100,7 @@ The following are the v1 defaults.
 - `KGenS(seed) → (PK_S, SK_S)` — signing keypair. **Hybrid ML-DSA-87 / P-521**, combining the post-quantum signature with a classical elliptic-curve signature so that forgery requires breaking both.
 - `Encap(PK_E) → (secret, cipher)` — encapsulation of a fresh shared secret to the holder of `PK_E`, producing the secret and the ciphertext that transmits it.
 - `Decap(SK_E, cipher) → secret` — recovery of that shared secret.
-- `Sign(m, SK_S) → sig` and `Verify(sig, m, PK_S) → bool`.
+- `Sign(m, SK_S) → sig` and `Verify(sig, m, PK_S) → bool`. When `m` joins several fields with `||`, each field is prefixed with its length, to prevent an attacker from shuffling bytes between fields and producing signatures for messages the signer never made.
 - `x || y` denotes concatenation; `x[i..j]` denotes bytes `i` through `j` inclusive.
 
 A KEM provides no assurance of who produced a ciphertext, so encapsulation is always paired with a signature where the identity of the sender matters. This is why every user holds two keypairs rather than one.
@@ -109,15 +112,18 @@ A KEM provides no assurance of who produced a ciphertext, so encapsulation is al
 A user's entire cryptographic identity is derived from their password and a random salt unique to them. Nothing that could reconstruct it is stored on the server.
 
 ```
-K   = KDF(password, salt, 128)
+s   = username || salt
+K   = PBKDF(password, s, 128)
 MK  = K[0..63]        // master key
 AK  = K[64..127]      // authentication key
 
-(PK_E, SK_E) = KGenE( KDF(MK || "encryption-pair", salt, 32) )
-(PK_S, SK_S) = KGenS( KDF(MK || "signing-pair",    salt, 32) )
+(PK_E, SK_E) = KGenE( KDF(MK || "encryption-pair", s, 32) )
+(PK_S, SK_S) = KGenS( KDF(MK || "signing-pair",    s, 32) )
 ```
 
-The master key and the authentication key are disjoint halves of one derivation, so learning `AK` — which the server necessarily sees at login — reveals nothing about `MK`. The two keypairs are separated by a domain string mixed into their seeds, so that neither can be derived from the other.
+The master key and the authentication key are disjoint halves of one derivation, so learning `AK` — which the server necessarily sees at login — reveals nothing about `MK`. The two keypairs are separated by a domain string mixed into their seeds, so that neither can be derived from the other. Their seeds use `KDF` rather than `PBKDF`, since `MK` is 64 bytes of `PBKDF` output and needs no further stretching.
+
+The username is part of every salt because the server supplies `salt` at login (Section 5.3). Without it, a server handing every account the same salt would receive `AK` values that one `PBKDF` run per guessed password tests all at once. With it, each guess has to be ground against each account separately, whatever salt the server supplies.
 
 Deriving the long-term keypairs from the password, rather than generating them randomly and storing them wrapped under a password-derived key, means there is no key material on the server to attack offline. It also means a password change is necessarily a key change. The full argument, and the comparison with CryptPad's and Filen's approaches, is in `decisions.md`.
 
@@ -130,7 +136,7 @@ The client generates `salt = PRG(32)`, derives the values above, and sends to th
 - `AK`;
 - `PK_E` and `PK_S`;
 - `Sign(PK_E, SK_S)`, the user's own signature over their encryption public key;
-- `cipherSuite`, naming the `KDF` everything above was derived with and the `KGenE` and `KGenS` suites `PK_E` and `PK_S` were generated under (Section 4).
+- `cipherSuite`, naming the `PBKDF` and `KDF` everything above was derived with and the `KGenE` and `KGenS` suites `PK_E` and `PK_S` were generated under (Section 4).
 
 The server stores the username, the salt, the two public keys, the signature and `cipherSuite` as given, and stores `sHASH(AK)` rather than `AK` itself, so that a database dump does not yield a value that can be replayed to log in.
 
@@ -140,7 +146,7 @@ The self-signature is what makes `PK_E` trustworthy to anyone who has verified `
 
 The client sends the username; the server returns the corresponding salt and the account's `cipherSuite`, since both are needed before anything can be derived. For an unknown username it answers that no such account exists (Section 2.3).
 
-The client refuses a `cipherSuite` whose `KDF` is not fit to stretch a password. The server chooses what that name says, and without this check could name a fast `KDF` and receive an `AK` from which the password is far cheaper to grind.
+The client refuses a `cipherSuite` whose first component is not a `PBKDF` suite. The server chooses what that name says, and without this check could name a `KDF` suite, which does not stretch its input, and receive an `AK` from which the password is far cheaper to grind. For the same reason the client refuses a `cipherSuite` whose `KGenE` or `KGenS` is not hybrid, so the server can't downgrade the keys the client derives to a classical-only suite and forfeit SP 7, and it refuses a salt that isn't 32 bytes.
 
 The client derives `MK` and `AK` as above and sends `AK`. The server compares `sHASH(AK)` against the stored value and, on success, issues a session token `token = PRG(32)`. `MK` never leaves the device. The server stores only `HASH(token)`, so like `sHASH(AK)` it cannot be replayed from a database dump. A fast hash suffices here because the token, unlike a password, is uniformly random and cannot be guessed.
 
@@ -148,11 +154,14 @@ The client derives `MK` and `AK` as above and sends `AK`. The server compares `s
 
 A logged-in user can change their password. Because the keypairs are derived from it, this necessarily replaces them. A password change also means the old password may be compromised, and the attacker could then derive the old `SK_E` and unwrap every domain key the user holds. So a password change rotates the domain key of every wallet the user owns as well. Everything wrapped, signed or sealed under the old key material must be redone:
 
-1. Derive the new `salt'`, `MK'`, `AK'`, `(PK_E', SK_E')`, `(PK_S', SK_S')`, under the current account suite (Section 4).
-2. Rotate the domain key of every wallet the user owns (Section 8.2), by the procedure in Section 8.3: re-encrypt its rows under a new domain key, and wrap that key for `PK_E'` and for every other remaining user.
-3. Sign every new grant with `SK_S'` (Section 8.1).
-4. Re-encrypt the known-users list under the new material (Section 7.3).
-5. Send the current `AK`, proving the current password, with `salt'`, `AK'`, `PK_E'`, `PK_S'`, `Sign(PK_E', SK_S')`, the new `cipherSuite`, the new grants and the re-encrypted known-users list. The server replaces the account's values and stores those rows in one transaction, so a failure cannot leave the user's wallets wrapped for keys they no longer have. It then ends every other session of the user, since those devices hold the old keys.
+1. Display, for every wallet the user owns (Section 8.2), the complete list of users who will keep access to it, and require the user to confirm it, as in Section 8.3 step 2.
+2. Derive the new `salt'`, `MK'`, `AK'`, `(PK_E', SK_E')`, `(PK_S', SK_S')`, under the current account suite (Section 4).
+3. Rewrap the user's own grants for `PK_E'`, under the domain keys they hold now, and sign them with `SK_S'` (Section 8.1). Grants to peers are left as they are. Signing them again would vouch for key material the server could have swapped since, and step 6 issues them again under the new keys anyway.
+4. Re-encrypt the known-users list under the new material (Section 7.3), deleted entries included.
+5. Send the current `AK`, proving the current password, with `salt'`, `AK'`, `PK_E'`, `PK_S'`, `Sign(PK_E', SK_S')`, the new `cipherSuite`, the grants of step 3 and the list of step 4. The server refuses the request unless it carries every grant the user issued that is not deleted and every entry of their known-users list, so no wallet or peer is left under keys the user no longer has. In one transaction, it checks the current `AK`, replaces the account's values, stores those rows, and ends every other session of the user, since those devices hold the old keys.
+6. Rotate the domain key of every wallet the user owns, under the new keys, by the procedure in Section 8.3: re-encrypt its rows under a new domain key, and wrap that key for `PK_E'` and for exactly the users confirmed in step 1.
+
+Until step 6 reaches a wallet, peers holding it keep reading it under its current key, and a peer who re-verified the new key finds the old grant no longer verifies. The keys are replaced before any domain key is rotated, so no new domain key is ever wrapped for the old `PK_E`. Someone holding the old password therefore gains nothing from any state the server passes through: step 5 hands them only the domain keys they could already unwrap, and step 6 wraps the new ones for `PK_E'` alone. A rotation interrupted in step 6 resumes like any other (Section 8.3).
 
 Step 3 is what makes rotation visible to a user's peers: a grant signed under `SK_S'` no longer verifies against the signing key their known-users entry recorded (Section 8.1), and their next re-verification (Section 7.4) finds that key changed, so either way they are asked to verify the new fingerprint out of band. This is intentional. A signing key change is indistinguishable, to a peer, from the server substituting a key, and must therefore be treated as requiring re-verification.
 
@@ -206,6 +215,8 @@ Identifiers and synchronisation metadata are stored in plaintext, because the se
 | `deleted`     | Soft deletion, so a deletion propagates as an ordinary update                                           |
 | `cipherSuite` | Names the suite the payload was sealed under, which has to be known before it can be opened (Section 4) |
 
+The server refuses an `op_time` more than a few minutes ahead of its own clock. Last-write-wins trusts `op_time`, so a row dated far in the future would win over every later write until that date: a grantee could make their grant impossible to drop, and a writer could stop a rotation re-encrypting a row. A client whose clock runs ahead keeps the refused row and sends it again later.
+
 Every identifier is a random UUIDv4 and means nothing outside the database. UUIDv4 rather than UUIDv7 specifically because a v7 identifier embeds its creation time, which would leak activity timing that the encryption is otherwise hiding.
 
 Everything else is encrypted: every value the user typed, every amount, every date, every name, colour and description. What the server holds is therefore the _shape_ of a wallet without any of its content — that some number of records exist, that they hang off some number of accounts under some number of categories, and when each last changed.
@@ -216,14 +227,22 @@ Leaving foreign keys readable is a deliberate trade. It concedes the relational 
 
 All encrypted columns of a row are serialised together and encrypted as a single payload rather than field by field. A single payload avoids repeating a 24-byte nonce and 16-byte tag for every column, and does not leak the individual field lengths or which optional fields are absent.
 
-Every plaintext column of the row is bound to the payload as associated data:
+Every plaintext column of the row is bound to the payload as associated data, along with the name of the table the row belongs to:
 
 ```
-ad      = id || foreign keys || cipherSuite || op_time || deleted
+ad      = table || id || foreign keys || cipherSuite || op_time || deleted
 payload = SymEnc(DOM_KEY_W, serialise(encrypted columns), ad)
 ```
 
-Because the AEAD tag covers `ad`, a server that alters any plaintext column of an existing row — re-parenting a record onto a different account, moving a payload to another wallet, backdating or postdating `op_time` to manipulate conflict resolution, or flipping the deletion flag — produces a row that fails to decrypt. It cannot make such a change silently.
+Because the AEAD tag covers `ad`, a server that alters any plaintext column of an existing row — re-parenting a record onto a different account, moving a payload to another wallet, backdating or postdating `op_time` to manipulate conflict resolution, or flipping the deletion flag — produces a row that fails to decrypt. It cannot make such a change silently. The table name stops a row of one table opening as a row of another whose plaintext columns have the same shape, such as an account served as a label.
+
+Every table of a wallet is sealed this way, including a table with no encrypted column, such as the links between records and labels. Its payload seals an empty value, which exists only to carry the tag over `ad`, so the server can't add, remove or rewire a link without the key.
+
+On opening a row, the client takes only the plaintext columns from what the server sent, and every other column from the payload. Anything else the server adds beside the payload is discarded, so it can't override a sealed value.
+
+The client seals a row under the key of the wallet the row belongs to. So the server can't move a row between wallets by itself, since it can't seal the moved row under the other wallet's key. Someone holding that other wallet's key, working with the server, can. They seal a copy of the victim's row under their wallet's key, with the same id and their wallet as its wallet, and the server delivers it for their wallet. Without a check, the victim's client would treat the row as part of that wallet, and seal every later write to it, or to the rows under it, with a key the attacker holds.
+
+The client therefore refuses a row delivered for one wallet when it belongs to another: when its own wallet column, or the parent it references, names another wallet, or when its stored version already sits in another wallet.
 
 This is what limits the cost of leaving the relational graph readable. The server can _observe_ the edges between rows, but it cannot _rewrite_ them undetectably. It is also what gives SP 6 its force over synchronisation metadata as well as over key material: the alteration is detected, though it cannot be prevented.
 
@@ -259,7 +278,7 @@ Once verified, a peer is recorded so that the verification need not be repeated.
 
 The first entry for a peer is version 1. When the user verifies a new key for a peer they already know, the new entry takes the next version and the old one is deleted. An entry holds no link to the one it replaced.
 
-The list synchronises through the server like any other data, so a user's verified relationships survive onto a new device — necessary in a local-first application where a device may be replaced. It is encrypted under a key derived from the owner's master key, so only they can read it, with the entry's row identity and the owner's user id bound in as associated data.
+The list synchronises through the server like any other data, so a user's verified relationships survive onto a new device — necessary in a local-first application where a device may be replaced. It is encrypted under `KDF(MK || "known-user-key", s, 32)`, a key derived from the owner's master key, so only they can read it, with the entry's row identity and the owner's user id bound in as associated data.
 
 Since the entry is sealed with an AEAD under a key nobody else holds, the tag already provides exactly the tamper-evidence a self-signature would: any modification by the server prevents decryption. A separate signature over the same content would be redundant, and is not used.
 
@@ -275,7 +294,7 @@ A mismatch means either that the peer rotated their password, or that the server
 
 This matters precisely when a peer's password is compromised and they rotate in response. Their old keys are exactly the ones the attacker holds, so the attacker's interest is in keeping those keys in circulation: when Bob comes to verify Alice's new fingerprint, the server offers him the old entry he already verified. Nothing cryptographic separates the two. Both are keys Alice genuinely published and signed, and the nickname is almost certainly unchanged, so the familiar name is no signal at all.
 
-The defence is presentational rather than cryptographic. Each known-users entry records its version and the date its key was verified, and the client surfaces both wherever the entry is used rather than burying them. The date alone is a weak signal: if the attacker waits a few months after the re-verification, the old entry and the new one both read as verified some months ago, and nobody remembers the exact day. The version is a small number the user can remember. The AEAD covers it, so a replayed entry still carries the version it was written with: an entry reading version 1 for a peer the user has already re-verified is visibly an old one. Where two entries for the same peer are present, the client uses the one with the higher version. This still relies on the user remembering the version, and is not foolproof.
+The defence is presentational rather than cryptographic. Each known-users entry records its version and the date its key was verified, and the client surfaces both wherever the entry is used rather than burying them. The date alone is a weak signal: if the attacker waits a few months after the re-verification, the old entry and the new one both read as verified some months ago, and nobody remembers the exact day. The version is a small number the user can remember. The AEAD covers it, so a replayed entry still carries the version it was written with: an entry reading version 1 for a peer the user has already re-verified is visibly an old one. Where two entries for the same peer are present, the client uses the one with the higher version, deleted entries included: if the highest version is deleted, the peer counts as not verified, rather than falling back to an older live entry the server still serves. A new entry takes its version only once the list is fully synchronised, so an entry the server withheld can't later outrank it. This still relies on the user remembering the version, and is not foolproof.
 
 ## 8. Sharing and access control
 
@@ -285,23 +304,34 @@ Bob, who owns wallet `W`, grants Alice access to it. Each of them must have veri
 
 1. Bob's client re-verifies Alice's keys (Section 7.4).
 2. It computes `(secret, cipher) = Encap(PK_E_alice)` and wraps the domain key as in Section 6.1, yielding `ENC_DOM_KEY`.
-3. It uploads an access grant: `(wallet_id, user_id, cipher, ENC_DOM_KEY, access_level, granted_at, cipherSuite, sig)`, where `cipherSuite` names the `KGenE`, `KDF` and `SymEnc` suites the domain key was wrapped under (Section 4), `KGenE` being the one Alice's account names, and
+3. It uploads an access grant: `(wallet_id, user_id, granted_by, access_level, granted_at, cipherSuite, cipher, ENC_DOM_KEY, sig)`, where `granted_by` is Bob, `granted_at` is when this grant was issued, `cipherSuite` names the `KGenE`, `KDF` and `SymEnc` suites the domain key was wrapped under (Section 4), `KGenE` being the one Alice's account names, and
 
    ```
-   sig = Sign(wallet_id || user_id || PK_S_alice || access_level || granted_at, SK_S_bob)
+   sig = Sign(wallet_id || user_id || PK_S_alice || granted_by || access_level || granted_at || cipherSuite || cipher || ENC_DOM_KEY, SK_S_bob)
    ```
 
 4. Alice's client is notified of the new grant on its next connection, or immediately if it is already connected. It verifies `sig` against the signing key and under the `KGenS` her known-users entry for Bob recorded, recovers the shared secret with `Decap(SK_E_alice, cipher)`, unwraps `DOM_KEY_W`, and can read the wallet. A grant from someone Alice has not verified stays unreadable until she does.
 
-The signature binds the grant to Alice's _signing key_, not merely to her user id. A server that swapped which user an id refers to, or that altered the access level, would invalidate the signature.
+`sig` covers every field of the grant except its row `id`, `op_time` and `deleted`. The signature binds the grant to Alice's _signing key_, not merely to her user id. A server that swapped which user an id refers to, altered the access level, or wrapped a domain key of its own choosing for Alice, which `Encap` lets anyone do with her public `PK_E`, would invalidate the signature. The three fields left out are synchronisation metadata: `deleted` has to stay writable by Alice, who drops a grant to leave the wallet, and none of the three changes which key the grant opens to.
+
+Leaving `op_time` and `deleted` unsigned means the server can serve an old grant again as if it were current. Alice's client therefore holds on to two facts about the grant each domain key came from, for as long as it holds the wallet: who issued it, and its signed `granted_at`. It accepts a grant for a wallet only when both of these hold:
+
+- It was issued by the same user as the grant the current key came from, with one exception: a grant Alice issued to herself always takes precedence, since a wallet she created is hers.
+- Its `granted_at` is no older than that grant's.
+
+Every time the owner issues a grant for a user on a wallet, rewrapping included, `granted_at` is set later than that grant's previous value. A replayed grant is therefore always older than the one it would replace, and never rolls a holder back to a retired key (Section 8.3). A grant a verified peer issued for a wallet id that belongs to someone else never replaces the key Alice holds for it.
+
+On a device that holds nothing for a wallet yet, the first grant that verifies sets these facts. A server that delivers a verified peer's grant for someone else's wallet id first gets its key installed, but every row of the real wallet then fails to open under it, and the wallet appears empty. The covert adversary of Section 2.1 avoids a manipulation this visible.
 
 Once Bob and Alice have verified each other, sharing any further wallet repeats only steps 1–4 and never the out-of-band exchange.
 
 ### 8.2 Read and write access
 
-`access_level` is stored in plaintext and is the one access decision the server makes: the synchronisation engine rejects writes to a wallet from a user whose grant is read-only. Issuing a grant on a wallet counts as writing to it, so a read-only user cannot hand anyone access, of either level.
+`access_level` is stored in plaintext and is the one access decision the server makes about a wallet's data: the synchronisation engine rejects writes to a wallet from a user whose grant is read-only.
 
-Only a wallet's owner, the user who created it, issues grants on it. A user with write access writes to its data but does not share it further. The server enforces only the write check above, so a holder who bypasses the client can still issue a grant. Such a grant does not survive the next rotation: the owner rewraps the new domain key only in the grants they issued (Section 8.3), so it stays under the old key and opens nothing.
+A grantee can drop a grant they hold, which is how they leave a wallet. They can change nothing else about it, and they can't restore one that was dropped.
+
+Only a wallet's owner, the user who created it, issues grants on it. A user with write access writes to its data but does not share it further. The server enforces this: it accepts a new grant, or a change to one, only from the wallet's owner. So every grant on a wallet is one its owner can drop, and one the owner's next rotation either rewraps or leaves under the retired key.
 
 When the owner leaves a wallet, the wallet and every grant on it are soft deleted, like any other deletion (Section 6.2). For every other holder this is the same as having their access revoked: their device still holds a decrypted copy, which they can delete or fork.
 
@@ -317,20 +347,22 @@ Removing an access grant does not revoke anything. The revoked user may have kep
 
 To revoke:
 
-1. The owner sets a rotation flag on the wallet, naming the session that performs the rotation. While it is set, the server refuses the wallet to every other session, including those of the owner. It accepts no write from them, which prevents a client that has not yet learned of the rotation from writing under the superseded key. It delivers them no row either, since a row re-encrypted under the new key would reach a client that cannot open it yet. The rotating session keeps syncing the wallet as usual. Refused rows are not lost: the client keeps them and re-sends them once the rotation has completed and it holds the new key.
-2. The client displays the complete list of users who will hold access after the rotation and requires the owner to confirm it.
+1. The owner sets a rotation flag on the wallet, naming the session that performs the rotation. While it is set, the server refuses the wallet to every other session, including those of the owner. It accepts no write from them, which prevents a client that has not yet learned of the rotation from writing under the superseded key. It opens no stream of the wallet's contents for them either, so they don't download rows re-encrypted under a key they can't open yet. The wallet's own row still reaches them on the stream that carries every wallet they hold, and their client keeps it unopened until the new key arrives, like any row it can't open yet. The rotating session keeps syncing the wallet as usual. Refused rows are not lost: the client keeps them and re-sends them once the rotation has completed and it holds the new key.
+2. The client displays the complete list of users who will hold access after the rotation and requires the owner to confirm it. The client keeps this list with the rotation, so a rotation that resumes later uses the same one.
 3. It generates `DOM_KEY_W' = PRG(32)`.
 4. It decrypts every row of the wallet under the old key, deleted rows included, and re-encrypts it under the new one, uploading the results.
-5. It rewraps `DOM_KEY_W'` for every remaining user the owner granted access, re-verifying each one's keys first (Section 7.4), and writes the new grants. A grant anyone else issued is not rewrapped (Section 8.2).
+5. It rewraps `DOM_KEY_W'` for exactly the users confirmed in step 2, whatever grants the server serves meanwhile, re-verifying each one's keys first (Section 7.4), and writes the new grants.
 6. It clears the rotation flag.
 
 The rotation survives the owner's device losing its connection or restarting. The flag stays set, and the rotation resumes once the device is back online. It also survives the session that set the flag ending first, by expiring or by losing its token. The device still holds the rotation, so the owner can log in again from that device and take over the flag: the server moves it to the new session, and the rotation resumes. Only the owner can take over the flag, and the client offers it only on a device holding an unfinished rotation whose flag another session holds. If the device loses its local copy of the rotation, nothing can complete it, and the wallet stays locked for good, just as a lost password loses the account. Anyone who holds the wallet, the owner on another device included, can still recover its contents by forking it (Section 8.2). The lock does not stop the owner dropping their own grant, which deletes the wallet (Section 8.2). A session still rotating it receives the dropped grant and stops.
 
 Re-encrypting the entire wallet, rather than leaving existing rows under the old key, is what gives SP 5 its second half. The revoked user's copy of the old plaintext is beyond recall, but a database dump obtained after the rotation decrypts to nothing under the old key. Without step 4, such a dump would still yield the wallet's entire history to anyone holding a superseded key.
 
-Re-encryption is also what makes replay of a revoked grant a non-issue, without any version or generation counter to check it against. An adversary who reinstates a deleted grant row hands the revoked user a correctly signed, correctly wrapped copy of a key that no longer decrypts anything stored. The row is not rejected so much as inert. The confirmation in step 2 closes the remaining avenue, in which an attacker induces a further rotation in the hope of being silently carried into it.
+Re-encryption is also what makes replay of a revoked grant to the revoked user a non-issue. An adversary who reinstates a deleted grant row hands the revoked user a correctly signed, correctly wrapped copy of a key that no longer decrypts anything stored. The row is not rejected so much as inert. The confirmation in step 2 closes the next avenue, in which an attacker induces a further rotation in the hope of being silently carried into it: the rotation rewraps the confirmed list, not whatever grants the server serves.
 
-On connecting, and whenever grants change while connected, every client re-reads its own grant and unwraps the domain key afresh, so no client continues to encrypt under a key that has been retired.
+Replaying a remaining holder's own pre-rotation grant to them is the opposite case. It would roll them back to the retired key, which the revoked user holds, and everything they wrote from then on would be readable by the revoked user. The signed `granted_at` stops this: step 5 issues each grant with a later `granted_at` than the one it replaces, and a client never accepts a grant older than the one its current key came from (Section 8.1).
+
+On connecting, and whenever grants change while connected, every client re-reads its own grant and unwraps the domain key afresh, so no client continues to encrypt under a key that has been retired. A client that was offline during a rotation still holds rows queued under the retired key. It uploads nothing sealed under a wallet's domain key until it has caught up on the grants it holds, so those rows are sealed under the new key when they leave the device.
 
 ## 9. Subscription
 
@@ -371,6 +403,8 @@ The design presented here holds a user's financial history in a form the operato
 Its cost is a set of limitations we prefer to state plainly rather than paper over: a forgotten password is unrecoverable, forward secrecy is out of reach, write permissions are a convenience rather than a guarantee, and a web application cannot defend against its own compromised delivery. Several of these are consequences of the threat model rather than defects within it — a system that could recover a forgotten password would be a system that could read the data.
 
 ## Appendix A — Changelog
+
+**0.9** — Every salt includes the username, and the client refuses a salt that isn't 32 bytes or an account suite that isn't hybrid (Sections 5.1 and 5.3). A password change replaces the keys before it rotates any wallet, confirms who keeps access, and is refused unless it carries every issued grant and known-users entry (Section 5.4). A stream stops once its session ends (Section 3). The server refuses an `op_time` far in the future (Section 6.2). The associated data names the table, every wallet table is sealed, the client takes sealed values only from the payload, and refuses a row delivered for another wallet (Section 6.3). A deleted known-users entry counts when comparing versions (Section 7.4). A grant's signature covers every field but `id`, `op_time` and `deleted`, and a client accepts a grant only from the issuer of its current key and no older than it (Section 8.1). The server lets only the owner issue grants, and a grantee only drop one (Section 8.2). A rotation rewraps exactly the confirmed list, the wallet's own row still reaches other sessions during it, and a client uploads nothing under a domain key before catching up on its grants (Section 8.3). `PBKDF` names the password-based key derivation and `KDF` the one for inputs that need no stretching, which a grant's `K_wrap`, a greeting's fingerprint and every key derived from `MK` now use. An account's `cipherSuite` names both (Sections 4, 5.1, 5.2, 6.1, 7.2 and 7.3).
 
 **0.8** — The salt lookup answers an unknown username with no decoy, and `MAC` leaves the notation (Sections 4 and 5.3). Section 2.3 states that which accounts exist is not hidden, timing included. The rotation flag also stops the server delivering the wallet's rows to other sessions, a rotation re-encrypts deleted rows too, and the owner can take the flag over from a session that ended before the rotation completed (Section 8.3).
 

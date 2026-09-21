@@ -10,7 +10,7 @@ Entries move between sections as things get settled. Nothing here is a spec — 
 
 ### Long-term keys are derived from the password, not stored wrapped
 
-**Decision.** The encryption and signing keypairs are derived deterministically from `KDF(password, salt)`. No wrapped key blob exists server-side.
+**Decision.** The encryption and signing keypairs are derived deterministically from `PBKDF(password, salt)`. No wrapped key blob exists server-side.
 
 **Rejected: random keypairs stored encrypted under a password-derived key** (CryptPad's approach, and Filen's). Under password compromise both designs leak exactly the same thing — the long-term keys — so the indirection buys nothing against the primary threat, while adding a stored ciphertext that an attacker with a database dump can grind offline.
 
@@ -86,7 +86,7 @@ It was rejected because the revoked user is not the only party who benefits from
 
 **Cost accepted.** Revocation is O(wallet size) work on the owner's device, held under a lock that blocks other clients' writes. See the open question on large wallets below.
 
-**Side benefit.** Full re-encryption neutralises the grant-replay problem that the original notes could not resolve. Reinstating a revoked access row hands the revoked user a wrapped copy of a key that no longer decrypts anything stored. This is what makes a generation counter unnecessary — see below.
+**Side benefit.** Full re-encryption neutralises replaying a revoked grant to the revoked user. Reinstating their access row hands them a wrapped copy of a key that no longer decrypts anything stored. Replaying an old grant to a remaining holder is the other case, which re-encryption doesn't cover: see A grant's signed issue date orders it, below.
 
 ### Read/write access levels are enforced by the server, not cryptographically
 
@@ -136,15 +136,21 @@ They were dropped because they solve a problem the greeting link does not have. 
 
 Worth reconsidering if a flow appears where two people must verify each other without being able to send anything — reading values over a phone call, say, where a link cannot be pasted.
 
-### No key generation counter on wallets
+### A grant's signed issue date orders it
 
-**Decision.** A wallet carries no version or generation number alongside its domain key.
+**Decision.** A grant's `granted_at` is when that grant was issued, and it is signed. Every time the owner issues a grant for a user on a wallet, rewrapping included, it is set later than that grant's previous value. A client never replaces a wallet's key with one from a grant older than the grant the current key came from, when both are from the same issuer and verify under the same key (see Each wallet's key follows the grant it came from). This works as a generation counter per grant, without a new field.
 
-A counter was in an earlier draft, bound into each signed access grant so that a grant reinstated by an attacker after a revocation could be recognised as stale. It was dropped because it checks for something that has already been made impossible.
+A grant's `op_time` and `deleted` aren't signed, since the grantee has to be able to drop a grant. So the server can serve any old grant again as if it were current. Re-encryption makes that harmless for the revoked user, whose replayed grant opens a key nothing is sealed under any more. It doesn't for a remaining holder: replaying their own pre-rotation grant rolls them back to the retired key, which the revoked user still holds, and everything the holder writes from then on is readable by the revoked user.
 
-Since revocation re-encrypts the whole wallet under the new key, a replayed grant hands the revoked user a correctly signed, correctly wrapped copy of a key that no longer opens anything stored. There is nothing left to detect — the row is inert on its own terms. A counter would only let a client reach that conclusion marginally earlier, at the cost of another field to maintain, sign, and keep consistent across every grant on every rotation.
+**Rejected: no generation counter at all.** An earlier version of the design had none, on the reasoning that re-encryption makes a replayed grant inert. That holds only for the revoked user, as above, which the security audit of 2026-09-21 showed with a working replay.
 
-This is a consequence of the full-re-encryption decision above. Had revocation been forward-only, old ciphertext would still decrypt under the old key, a replayed grant would restore real access, and something like the counter would have been necessary.
+**Rejected: a counter on the wallet**, bound into each signed grant. It needs another field kept consistent across every grant on every rotation, where the issue date is already there and only has to be made to increase.
+
+The floor applies whatever key signed the grant. An issuer who changed their password issues every grant again later, so an older grant under their new key can only be a replay, such as of a grant their password change re-signed before the rotation that followed it.
+
+**Rejected: applying the floor only under the same signing key.** It let such a replay roll a holder back to the retired key, which the old password unwraps.
+
+**Cost accepted.** Someone holding a granter's old password, with the server's help, can sign a grant dated far ahead before the granter changes it. Every genuine grant after it is then refused as older, and the wallet stays unreadable until the holder logs out, which is visible where a rollback wasn't. A device that missed the newest grant, such as one logged out during a password change, can still be kept on an older one by the server withholding the newest, like any other row it withholds.
 
 ### Plaintext metadata is bound into the AEAD as associated data
 
@@ -198,7 +204,7 @@ No per-user domain concept had to be added, and no second mechanism outside the 
 
 ### A grant is managed by whoever issued it
 
-**Decision.** `wallet_grants` is registered twice. `wallet_grants_held` has the grantee as its domain: it delivers the grants a user holds, their own wallets and the ones shared with them alike, and accepts only a grant to themselves on a wallet that has never had one, which is how creating a wallet claims it, and the dropping of a grant they hold. `wallet_grants_issued` has the grantor as its domain: it delivers the grants a user issued, and accepts any write to them, new ones included, as long as the user holds the wallet the grant names with write access, always recording them as its grantor. Sharing, unsharing and rotating a wallet's key are all writes there.
+**Decision.** `wallet_grants` is registered twice. `wallet_grants_held` has the grantee as its domain: it delivers the grants a user holds, their own wallets and the ones shared with them alike, and accepts only a grant to themselves on a wallet that has never had one, which is how creating a wallet claims it, and the dropping of a grant they hold. `wallet_grants_issued` has the grantor as its domain: it delivers the grants a user issued, and accepts any write to them, new ones included, as long as the user owns the wallet the grant names, always recording them as its grantor. A rewrite keeps the grant's wallet and grantee. Sharing, unsharing and rotating a wallet's key are all writes there. On `wallet_grants_held`, a grantee can drop a grant someone else issued them and nothing more. They can't restore one that was dropped, which would undo their revocation, and they can't change its `op_time` without dropping it, which would let them outrank the owner's drop.
 
 `granted_by` therefore plays the part of an owner, per grant rather than per wallet: whoever issued a grant is the one who can change it. `wallets` carries no owner column: its owner is the user whose own grant on it they issued themselves (see Only the wallet's owner shares it). A wallet has to be claimed before it can be shared, since issuing a grant needs a grant of your own.
 
@@ -288,17 +294,19 @@ It is not foolproof, since it relies on the user remembering the version.
 
 **Rejected: linking the new entry to the one it replaces.** The server may one day hard delete soft deleted rows to free space, and the link would then point at nothing. It adds no security either, since the user still has to remember something to notice a replayed entry.
 
-This doesn't contradict No key generation counter on wallets. That counter would have detected a replayed grant, which re-encryption already makes inert. A replayed known-users entry holds a key the peer genuinely published and signed, and nothing makes it inert, so the user noticing is the only defence.
+A replayed grant is ordered by its signed issue date (see A grant's signed issue date orders it). A replayed known-users entry holds a key the peer genuinely published and signed, and nothing in it is dated by anyone but the user, so the user noticing is the only defence.
 
-### Issuing a grant needs write access
+**Deleted entries count.** The client uses the entry with the highest version, deleted ones included, so a peer whose highest version is deleted counts as not verified rather than known through an older live entry the server still serves. A new entry takes its version only once `known_users` is settled, so an entry the server withheld can't later outrank it.
 
-**Decision.** `wallet_grants_issued` accepts a write only from a user whose own grant on that wallet is `write`. A read-only holder can neither share the wallet nor rewrite a grant they issued on it.
+### Issuing a grant needs ownership
 
-Otherwise the access level would be decorative: a reader could issue a `write` grant to a second account they control. Handing on read access alone would be harmless, since a reader holds the key and could leak it anyway, but one rule for every level is simpler than deciding which levels a reader may give.
+**Decision.** `wallet_grants_issued` accepts a new grant, or a change to one, only from the wallet's owner, and not while another session holds the wallet's rotation flag. Dropping a grant you issued is the exception.
 
-Every registration supplies `canWrite`, checked on each incoming batch since an access level can change while a stream is open. A wallet-scoped table needs a `write` grant on the connection's wallet; `wallets` and `wallet_grants_issued`, whose domain is the user, check the wallet each row names in `protect`. A refused write ends the stream with `permission_denied`, and the client drops the row from its outbox.
+**Rejected: needing write access only.** It stopped a reader handing out access, but let any writer issue a grant. The owner couldn't drop it, since only its issuer can change a grant, so a writer the owner revoked kept a second account's grant, and with it routing and server-side write access, for good. The only way out was a fork.
 
-**Dropping a grant you issued needs no write access.** When the owner leaves a wallet, their client drops their own grant and the ones they issued in one go. Their own goes up first, on `wallet_grants_held`, so by the time the others arrive on `wallet_grants_issued` the owner has no write access left. Dropping a grant gives nobody access, so the exception costs nothing.
+Every registration supplies `canWrite`, checked on each incoming batch since an access level can change while a stream is open. A wallet-scoped table needs a `write` grant on the connection's wallet; `wallets` checks write access to the wallet each row names in `protect`, and `wallet_grants_issued` checks ownership there. A refused write ends the stream with `permission_denied`, and the client drops the row from its outbox.
+
+**Dropping a grant you issued needs neither.** When the owner leaves a wallet, their client drops their own grant and the ones they issued in one go. Their own goes up first, on `wallet_grants_held`, so by the time the others arrive on `wallet_grants_issued` the owner no longer holds the wallet. Dropping a grant gives nobody access, so the exception costs nothing.
 
 ### Only the wallet's owner shares it
 
@@ -306,13 +314,13 @@ Every registration supplies `canWrite`, checked on each incoming batch since an 
 
 A rotation rewraps the new domain key in every remaining grant, and a user can only rewrite the grants they issued. With one issuer, one user can always rotate the wallet.
 
-The server doesn't enforce it. A holder with write access who bypasses the client can still issue a grant, since `wallet_grants_issued` checks only write access. At the next rotation the owner doesn't rewrap that grant, so it stays under the old key and opens nothing.
+The server enforces it too, see Issuing a grant needs ownership.
 
 **Rejected: every holder with write access is an owner at the same level.** A writer already holds the domain key and could hand it on outside the app, so letting them share looks free. But nobody could rotate a wallet that several holders shared, so revocation and password changes would stop working for it.
 
 ### A password change is one request
 
-**Decision.** `PUT /api/users/current/keys` replaces the account's salt, `AK` hash and published keys, and stores every grant the user issued, rewritten, and their known-users list, re-sealed, in one transaction. The rows go through the `wallet_grants_issued` and `known_users` registrations, write checks and `protect` included, and the request fails as a whole if last-write-wins would keep any stored row over its rewrite. It then ends every other session of the user.
+**Decision.** `PUT /api/users/current/keys` replaces the account's salt, `AK` hash and published keys, stores every grant the user issued, rewritten, and their known-users list, re-sealed, and ends every other session of the user, in one transaction. The current `AK` is checked inside it, with the account row locked, so of two concurrent changes made with the same password only one passes. The rows go through the `wallet_grants_issued` and `known_users` registrations, write checks and `protect` included, and the request fails as a whole if last-write-wins would keep any stored row over its rewrite. It also fails if it leaves out a grant the user issued that isn't dropped, or any entry of their known-users list, deleted ones included: the client skipping one would leave a wallet wrapped, or a peer sealed, under keys the user no longer has. The client sends grants to peers as they are stored, and refuses to start when it holds no key for a wallet the user owns.
 
 Split in two, a failure between replacing the account and uploading the grants leaves the user's wallets wrapped for keys they can no longer derive, since the old salt is gone, and the other order fails the same way. Nothing on the server could recover either.
 
@@ -320,7 +328,7 @@ The request carries the current `AK` beside the token, so a session token alone 
 
 **Rejected: an endpoint replacing the account only**, with the rows following through sync. Simpler, but the window above is unrecoverable.
 
-**It also rotates the domain key of every wallet the user owns.** A password change means the old password may be compromised. With it, an attacker derives the old `SK_E` and unwraps every domain key the user held. The rows re-encrypted under the new keys are uploaded under each wallet's rotation flag, before the request (see A rotation uploads through the sync streams and survives going offline, below).
+**It also rotates the domain key of every wallet the user owns.** A password change means the old password may be compromised. With it, an attacker derives the old `SK_E` and unwraps every domain key the user held. The rotations run after the request, under the new keys, for the users the owner confirmed keep access (see A password change replaces the keys before it rotates, below).
 
 **Rejected: rewrapping the domain keys only**, and leaving rotation to the user after a suspected breach. It is cheaper, but it revokes nothing, for the same reason as in Long-term keys are derived from the password: an attacker holding the old password still opens everything the old keys wrapped (as long as they have a database backup, which we assume they do in our threat model). A user who suspects a breach would also have to remember a second step.
 
@@ -338,9 +346,9 @@ If the device loses its local database first, nothing can finish the rotation, a
 
 **Rejected: a foreign key from the flag to its session**, cascading the session's deletion. An expired session would clear the flag of a wallet whose rows are half re-encrypted, and let every other session write under the old key again.
 
-A password change rotates every wallet the user owns this way first. It then sends the one request that replaces the account's keys, along with the new grants and known users (see A password change is one request).
+A password change first sends the one request that replaces the account's keys, along with the new grants and known users, then rotates every wallet the user owns this way under the new keys (see A password change replaces the keys before it rotates).
 
-**The flag also stops the server delivering the wallet to other sessions.** Their streams of the wallet end with `unavailable`, and reconnect with the usual backoff until the rotation ends, whether it completes or is abandoned. A row re-encrypted under the new key that reaches a device before its rewrapped grant is kept until the grant arrives (see A row that can't be opened yet is kept, and the cursor moves past it).
+**The flag also stops the server delivering the wallet's contents to other sessions.** Their streams of the wallet end with `unavailable`, and reconnect with the usual backoff until the rotation ends, whether it completes or is abandoned. A row re-encrypted under the new key that reaches a device before its rewrapped grant is kept until the grant arrives (see A row that can't be opened yet is kept, and the cursor moves past it).
 
 **Refused rows are kept.** `unavailable` is the lock's own error code. The engine keeps a batch refused under it in the outbox as it is and sends it again once the stream reconnects, where a batch refused under any other code is resent row by row and the refused row dropped for good. Splitting an `unavailable` batch would find nothing, since every row of the wallet is refused until the rotation ends.
 
@@ -361,6 +369,8 @@ A password change rotates every wallet the user owns this way first. It then sen
 **Decision.** Logging out deletes every synced row, cursor, queued change and unfinished key rotation from the device, whether the session is trusted or not. So does logging in as someone else over a stored session. The logout button asks first, and the confirmation names what the device loses: the changes not uploaded yet, and the wallet a deleted rotation locks for good (see A rotation uploads through the sync streams and survives going offline).
 
 The local database holds the user's data in plaintext, so leaving it behind a logout would hand it to whoever uses the device next. Trust decides what closing the tab does, not what logging out does.
+
+The keys are forgotten first. Ending the session on the server and clearing the database then start at once, and the stored session is removed only once both settled. A failed clear keeps it, so logging out, or logging in as someone else, clears the database later. Other tabs follow the stored session's removal through the `storage` event and forget their keys.
 
 A session the user did not mark as trusted is logged out when its tab closes, asking the same way from `beforeunload`. An unload cannot wait for a logout, so `pagehide` starts it and the next start finishes it: an untrusted session still stored at startup outlived its tab.
 
@@ -570,7 +580,7 @@ Naming each hybrid precisely, rather than reusing the proof of concept's single 
 
 ### A `cipherSuite` names everything needed to reverse it, joined in order
 
-**Decision.** Each `cipherSuite` names every suite needed to open, unwrap or re-derive what it labels, joined with `_` in the order they are applied: `SymEnc` on a sealed row, `KDF_KGenE_KGenS` on a `users` account, `KGenE_KDF_SymEnc` on a `wallet_grants` grant. Section 4 of the whitepaper specifies them. Each component resolves in its own registry, so any combination of registered suites can be read, and `registerSuites` refuses a name containing `_` so a composite is never ambiguous.
+**Decision.** Each `cipherSuite` names every suite needed to open, unwrap or re-derive what it labels, joined with `_` in the order they are applied: `SymEnc` on a sealed row, `PBKDF_KDF_KGenE_KGenS` on a `users` account, `KGenE_KDF_SymEnc` on a `wallet_grants` grant. Section 4 of the whitepaper specifies them. Each component resolves in its own registry, so any combination of registered suites can be read, and `registerSuites` refuses a name containing `_` so a composite is never ambiguous.
 
 An account's used to name only its KEM and signer, and a grant's only a KEM, so the KDF of both and the AEAD of a grant were whatever the code's current default happened to be — the dependency crypto-agility exists to remove. Login also derived under the current suite rather than the account's own, because nothing returned it.
 
@@ -578,7 +588,7 @@ An account's used to name only its KEM and signer, and a grant's only a KEM, so 
 
 **The grant does not carry its signer.** Which suite the signing key belongs to is a fact about the granter's account, published beside `PK_S`. A copy on the grant could only disagree with it.
 
-**The account's KDF resolves in a narrower registry.** The server supplies the account's `cipherSuite` before login, so it chooses what the client stretches the password with. `passwordKdfSuites` holds only suites fit for a password, so the most a server can do is name another of those.
+**The account's PBKDF resolves in its own registry.** The server supplies the account's `cipherSuite` before login, so it chooses what the client stretches the password with. `pbkdfSuites` holds only suites fit for a password, so the most a server can do is name another of those.
 
 **Rejected: one column per primitive.** Would undo the single `cipherSuite` column decided above for a structure only the client ever parses, and a sealed row's `cipherSuite`, bound into its associated data, would become several.
 
@@ -593,6 +603,130 @@ An account's used to name only its KEM and signer, and a grant's only a KEM, so 
 **Rejected: `btoa` and `atob`.** They are deprecated.
 
 **Rejected: the native `Uint8Array.prototype.toBase64` and `Uint8Array.fromBase64`.** They only became baseline in browsers in 2025, which is too recent. The pinned Node 22 lacks them, so they needed a type declaration and a Vitest polyfill. A small, well-established dependency costs less. Worth revisiting once browser support is broader and the pinned Node ships them.
+
+### Each wallet's key follows the grant it came from
+
+**Decision.** The local-only `key_sources` table keeps, per wallet, a copy of the grant its domain key came from. The recorded grant is a candidate beside the stored rows. The client accepts another grant for the wallet only if it comes from the same issuer and is newer (see A grant's signed issue date orders it). A grant to ourselves replaces one from a peer, never the other way around, and without a record a peer's grant is refused for a wallet we hold a grant to ourselves on. So a verified peer, or the server with their grant, can't install their key for a wallet the user created. A grant refused this way leaves the key as it is. The recorded grant arriving dropped, or no longer opening, such as once its issuer is removed from the known users, forgets the key but keeps the record, and only logging out clears the table. A grant the device writes to itself, claiming or rotating a wallet, records its source in the same transaction.
+
+**Rejected: keeping only the issuer and `granted_at`.** Last-write-wins lets a replayed grant with a newer `op_time` overwrite the accepted one in `wallet_grants`. At the next start, the replay would be refused and nothing left to unwrap the key from, so the wallet would lock for good after one reload. The copy keeps it readable.
+
+**Rejected: holding the record in memory.** Every start unwraps the grants again from the local database, where the replay already replaced the good row, and would accept it.
+
+**Rejected: clearing the record when the grant is dropped, or the wallet forgotten.** The server could deliver the grant dropped, which clears the record, then replay the old grant, which would meet no record and be accepted.
+
+**Rejected: recording our own grants through a live query**, the way `known_users` is followed. The server could withhold the echo of a rotated grant and replay the grant it replaced, with the same `granted_at` as the record, before the live query ran.
+
+**Cost accepted.** On a device that holds nothing for a wallet yet, the first grant that verifies sets the record. A server delivering a verified peer's grant for someone else's wallet id first gets its key installed, but every row of the real wallet then fails to open, and the wallet appears empty, which a covert adversary avoids.
+
+### A grant's signature covers its wrapped key
+
+**Decision.** `sig` covers every field of the grant but its row `id`, `op_time` and `deleted`, each prefixed with its length: the wallet, the grantee and their `PK_S`, the granter, the access level, the issue date, `cipherSuite`, `cipher` and `ENC_DOM_KEY`.
+
+**Rejected: signing only who may reach which wallet.** `Encap` needs only the grantee's public `PK_E`, so the server could wrap a key of its own choosing for them and keep the genuine signature. The grantee would install it, and everything they wrote from then on would be readable by the server.
+
+**Rejected: signing `deleted` too.** The grantee drops a grant to leave the wallet, and couldn't sign that.
+
+### A rotation rewraps the users the owner confirmed
+
+**Decision.** Revoking, sharing again with a peer who changed their password, and changing the password each show who keeps access and ask the owner to confirm. The rotation stores that list with itself, as the id, user and access level of each grant the owner was shown, and rewraps the new key for exactly those users, whatever the stored rows say by then. Every other grant the owner issued on the wallet is dropped when the rotation starts and again when it rewraps.
+
+**Rejected: rewrapping every grant stored locally.** A revoked user could restore their dropped grant, the owner's device would store it through last-write-wins, and the next rotation would carry them into the new key.
+
+**Rejected: keeping grant ids only.** A grant row isn't sealed and its id isn't signed, so the server could serve a confirmed grant with the revoked user as its grantee, and the rotation would wrap the new key for them.
+
+### A password change replaces the keys before it rotates
+
+**Decision.** The client stores each owned wallet's rotation under the new account keys, sends the request that replaces the keys, then rotates every wallet under the new keys. A rotation stored for keys the session doesn't hold waits. A device that stops after the request resumes the rotations once unlocked with the new password, and a refused request discards them.
+
+**Rejected: rotating first.** Every rotation wrapped the new domain key for the old `PK_E`, and the request rewrapped it for the new one only afterwards. Someone holding the old password, the reason for the change, could take the intermediate grant from the server's copy and unwrap the new key.
+
+**Rejected: rotating first but wrapping the owner's grant for the new `PK_E`.** The device would have to verify and unwrap grants under keys the server doesn't publish yet, and hold them across a reload between the rotations and the request.
+
+**Grants to peers are sent as stored, not signed again.** Their `cipher` and `ENC_DOM_KEY` come from the server, so signing them with the new key would vouch for a key the server could have wrapped for them, and a re-signed grant for the old domain key could later be replayed to a peer who verified the new key. The rotations issue them again under the new keys right after.
+
+**A rotation stored before takes the new list.** A rotation that hasn't set its flag yet takes the list and the account key of a later `prepare` or `rotate` in place of its own, so a revocation made while it waits, or a password change tried again after a tab closed, isn't lost. One past setting the flag refuses another list, since its grants may already be rewrapped. Rotating one stored for keys the session doesn't hold throws instead of returning as if it had run.
+
+### A stream re-checks its session
+
+**Decision.** A stream checks that the session it was opened with still exists and hasn't expired before each live push, and inside the transaction that stores each incoming batch, reading the session `FOR SHARE`, so a session ended meanwhile can't have a batch stored after it. It ends with `unauthenticated` otherwise. The client then stops reconnecting, until the same user logs in again.
+
+**Rejected: a `NOTIFY` when a session is deleted.** It needs a second listener, and misses expiry.
+
+**Cost accepted.** One primary-key lookup per batch and per push, the same order as the `canAccess` check each push already makes.
+
+### The server bounds `op_time`
+
+**Decision.** The server refuses a row whose `op_time` is more than five minutes ahead of its clock, with `out_of_range`, and the client keeps the row queued and sends it again later.
+
+A year-9999 `op_time` wins last-write-wins against every later write: a grantee could make their grant impossible to drop, and a writer could stop a rotation re-encrypting a row.
+
+**Rejected: clamping the value.** `op_time` is in the associated data, so the row would no longer open.
+
+**Rejected: `invalid_argument`.** The client drops a row refused as invalid, so a device whose clock runs ahead would lose its writes.
+
+**Cost accepted.** A device whose clock runs ahead stalls its uploads until real time catches up with its stamps.
+
+### Every wallet table is sealed, and the associated data names the table
+
+**Decision.** `planned_labels` and `record_labels` seal an empty payload, so their foreign keys are in the associated data like every other table's. The associated data also carries the table's name. Opening a row takes only the plaintext columns from the wire, and every other value from the payload.
+
+Without a payload, the server could add, remove or rewire labels with no key. Without the table name, `accounts`, `labels` and `debts` build the same associated data, so an account served on the `labels` stream opened as a label. Without the last rule, any sealed column the server added beside the payload decrypted cleanly and won, which let it point a known-users entry at its own keys.
+
+### A row delivered for another wallet is refused
+
+**Decision.** The client refuses a row a wallet's stream delivers when its stored version, its own wallet column, or the stored parent it reaches its wallet through names another wallet. A row whose parent isn't stored yet is kept.
+
+Someone holding wallet A's key could reseal a row of the victim's private wallet B under it, with the server delivering it on A's stream. The row would move into A on the victim's device, and the victim would seal their later writes to it under A's key.
+
+**Rejected: resolving the parent through a column of its own in the registry.** It repeats the first join of `joinDomain`. Inserting in a savepoint and resolving through `joinDomain` covers every table with one check.
+
+**Cost accepted.** On a device that holds neither row yet, the first to arrive wins. The row then shows up in the wrong wallet, which is visible.
+
+### Every salt includes the username, and a login only accepts hybrid suites
+
+**Decision.** Every key derives from the password and `username || salt`. A login refuses a salt that isn't 32 bytes, and an account suite whose `KGenE` or `KGenS` isn't hybrid.
+
+The server supplies the salt at login. Handing every account the same one, it would receive `AK` values that one `PBKDF` run per guess tests all at once. With the username in the salt, each guess costs a run per account. A classical-only suite would have the client derive keys a quantum adversary can break.
+
+### The wallet row still reaches other sessions during a rotation
+
+**Decision.** The rotation flag refuses the wallet's own streams to other sessions, but its row on the `wallets` stream, which spans every wallet the user holds, still reaches them. The client keeps it unopened until the new key arrives, like any row it can't open yet.
+
+**Rejected: filtering it per session.** A session whose `wallets` stream stays connected through the rotation would never be sent the re-encrypted row again, since its cursor moves on with the other wallets' rows.
+
+### Uploads under a domain key wait for the grants
+
+**Decision.** The engine uploads nothing sealed under a domain key while `wallet_grants_held` and `known_users` aren't live on the current connection. The new grant of a rotation only opens once its issuer's current known-users entry is stored, which may arrive after the grant.
+
+A device that was offline during a rotation otherwise uploaded its queue under the retired key: the revoked user could read those rows, and the other holders couldn't.
+
+### A wallet nobody holds can be created, not overwritten
+
+**Decision.** A `wallets` row nobody holds a grant on is accepted from anyone only if it isn't stored yet. Once stored, only its claim makes it writable.
+
+**Cost accepted.** Renaming a brand-new wallet between its upload and its claim is refused, and the rename is dropped. The server can still let someone else claim it first, which denies the creator the wallet but reads nothing, since its row is sealed under the creator's key.
+
+### Grants and greetings use HKDF, not scrypt
+
+**Decision.** `CURRENT_KDF_SUITE` is HKDF-SHA-512. A new grant derives `K_wrap` with it, and a new greeting derives its fingerprint `h` with it. Account keys stay on scrypt, through `CURRENT_ACCOUNT_SUITE`.
+
+A grant's input is a KEM's shared secret, which is already high-entropy. A fingerprint's inputs are public, and a forger has to find a second preimage of a 30-byte output, so a memory-hard KDF adds nothing an attacker would notice. scrypt cost about 300 ms per call, and every grant wrap, grant unwrap and greeting paid it.
+
+Grants and greetings made under scrypt keep naming `scrypt` in their `cipherSuite` or link, and still open, since `kdfSuites` keeps it.
+
+### The password KDF and the key KDF have separate names
+
+**Decision.** The whitepaper names two primitives. `PBKDF` stretches a password and is scrypt. `KDF` derives from an input that needs no stretching and is HKDF-SHA-512. Every derivation in the whitepaper names the one it uses, so a reader can check each against the code. The code follows: `PbkdfSuite` has a `PBKDF` method, `KdfSuite` a `KDF` method, and an account's `cipherSuite` is `PBKDF_KDF_KGenE_KGenS`. `SCRYPT` implements both, since `kdfSuites` keeps it for grants and greetings made under it.
+
+**Rejected: one `KDF` whose default depends on the input.** A reader couldn't tell from a formula which algorithm runs, and a server naming HKDF for an account was only refused by a registry, not by the type.
+
+### Keys derived from the master key use `KDF`, not `PBKDF`
+
+**Decision.** `PBKDF` runs once per login, on the password, and gives `MK` and `AK`. The two keypair seeds and the known-user key are derived from `MK` with `KDF`. An account's `cipherSuite` names both, as `PBKDF_KDF_KGenE_KGenS`.
+
+`MK` is 64 bytes of scrypt output, so stretching it again adds nothing an attacker would notice: a guess at the password already pays the scrypt run that produces `MK`. Running scrypt on `MK` cost three of the four scrypt runs at each login and registration.
+
+**Rejected: naming only the `PBKDF` and deriving from `MK` with a fixed HKDF.** The `KDF` could then not change without breaking every account, which is the dependency crypto-agility exists to remove.
 
 ## Open questions
 

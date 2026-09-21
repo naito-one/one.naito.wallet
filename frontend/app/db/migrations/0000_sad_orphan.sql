@@ -36,7 +36,23 @@ CREATE TABLE "key_rotations" (
 	"wallet_id" uuid PRIMARY KEY NOT NULL,
 	"domain_key" "bytea" NOT NULL,
 	"stage" text NOT NULL,
+	"keep" jsonb NOT NULL,
+	"signing_public_key" "bytea" NOT NULL,
 	"started_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "key_sources" (
+	"user_id" uuid NOT NULL,
+	"wallet_id" uuid PRIMARY KEY NOT NULL,
+	"granted_by" uuid NOT NULL,
+	"cipher" "bytea" NOT NULL,
+	"enc_domain_key" "bytea" NOT NULL,
+	"access_level" text NOT NULL,
+	"granted_at" timestamp with time zone NOT NULL,
+	"cipher_suite" text NOT NULL,
+	"signature" "bytea" NOT NULL,
+	"grant_id" uuid NOT NULL,
+	"dropped" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "known_users" (

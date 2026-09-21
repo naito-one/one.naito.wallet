@@ -4,20 +4,24 @@ import { accounts } from '../db/schema'
 import { delay } from '../lib/shared'
 import {
   LAST_ONLINE_MARGIN,
+  MAX_CLOCK_SKEW,
   runSyncStream,
   SyncDeps,
   SyncHandshake,
   SyncInMessage,
   SyncOutMessage,
   SyncStream,
+  toSyncError,
 } from './engine'
-import { defineSyncTable } from './registry'
+import { defineSyncTable, getSyncTable } from './registry'
 import {
   Caller,
   Changes,
+  FutureRowError,
   InitialSyncFilter,
   InvalidRowError,
   Row,
+  SessionEndedError,
   SyncEvents,
   SyncStore,
   SyncTableConfig,
@@ -255,17 +259,32 @@ function makeRow(overrides: Partial<Row> = {}): Row {
   }
 }
 
+describe('getSyncTable', () => {
+  it('refuses an unknown table name as an invalid argument', () => {
+    let error: unknown
+    try {
+      getSyncTable('not-a-table')
+    } catch (err) {
+      error = err
+    }
+
+    expect(toSyncError(error).code).toBe('invalid_argument')
+  })
+})
+
 describe('sync engine', () => {
   let store: FakeSyncStore
   let events: FakeSyncEvents
   let deps: SyncDeps
   let stream: TestStream
   let handshake: SyncHandshake
+  let sessionActive: boolean
 
   beforeEach(() => {
     store = new FakeSyncStore(testAccountTable)
     events = new FakeSyncEvents()
-    deps = { store, events }
+    sessionActive = true
+    deps = { store, events, sessionActive: async () => sessionActive }
     stream = new TestStream()
     handshake = { table: 'account-test', domainId: DOMAIN }
   })
@@ -281,7 +300,7 @@ describe('sync engine', () => {
     return stream.sent.filter((m) => !m.initial && m.ack === undefined)
   }
 
-  it('answers the handshake even when there is nothing to send', async () => {
+  it('replies to the handshake when there are no rows to send', async () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
     await waitFor(() => stream.sent.length > 0)
@@ -291,7 +310,7 @@ describe('sync engine', () => {
     await run
   })
 
-  it('sends every row stored since lastOnline on reconnect, however old its opTime', async () => {
+  it('sends every row stored since the client was last online, whatever its edit time', async () => {
     // edited offline in January, uploaded in March
     const late = makeRow({
       opTime: new Date('2026-01-01T00:00:00.000Z'),
@@ -314,9 +333,9 @@ describe('sync engine', () => {
     await run
   })
 
-  it('reaches back before lastOnline, so a row committed around a disconnection is not missed by both syncs', async () => {
+  it('also sends a row stored shortly before the client was last online', async () => {
     const lastOnline = new Date('2026-02-15T00:00:00.000Z')
-    // stamped just before the client went away, but only visible once its transaction committed just after
+    // stamped just before the client disconnected, but committed just after, so neither sync would see it without the margin
     const straddling = makeRow({
       syncedAt: new Date(lastOnline.valueOf() - LAST_ONLINE_MARGIN / 2),
     })
@@ -352,24 +371,27 @@ describe('sync engine', () => {
     await run
   })
 
-  it('acknowledges a batch even when every row in it was dropped', async () => {
-    store.seed(makeRow({ id: 'shared-id', walletId: OTHER_DOMAIN }))
+  it('acknowledges a batch even when it drops every row', async () => {
+    const foreign = makeRow({ walletId: OTHER_DOMAIN })
+    store.seed(foreign)
 
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
     stream.push({
       batch: 'batch-3',
-      rows: [{ id: 'shared-id', opTime: new Date().toISOString() }],
+      rows: [{ id: foreign.id, opTime: new Date().toISOString() }],
     })
     await waitFor(() => stream.sent.some((m) => m.ack === 'batch-3'))
 
-    expect(store.get('shared-id')).toMatchObject({ walletId: OTHER_DOMAIN })
+    expect(store.get(foreign.id as string)).toMatchObject({
+      walletId: OTHER_DOMAIN,
+    })
 
     stream.end()
     await run
   })
 
-  it('sends no acknowledgement for a write without a batch', async () => {
+  it('does not acknowledge rows sent without a batch id', async () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
     const row = makeRow()
@@ -385,7 +407,7 @@ describe('sync engine', () => {
     await run
   })
 
-  it('rejects the connection outright if the user lacks access to the domain, telling the client why', async () => {
+  it('refuses the connection as permission denied when the user cannot access the domain', async () => {
     await expect(
       runSyncStream(
         configWith({ canAccess: async () => false }),
@@ -401,7 +423,7 @@ describe('sync engine', () => {
     expect(stream.closed).toBe(true)
   })
 
-  it('tells the client when another session is rotating the wallet, or it no longer exists', async () => {
+  it('refuses the connection as unavailable during a rotation', async () => {
     await expect(
       runSyncStream(
         configWith({
@@ -416,8 +438,9 @@ describe('sync engine', () => {
       ),
     ).rejects.toThrow(WalletLockedError)
     expect(stream.sent.at(-1)?.error?.code).toBe('unavailable')
+  })
 
-    const gone = new TestStream()
+  it('refuses the connection as not found once the wallet is gone', async () => {
     await expect(
       runSyncStream(
         configWith({
@@ -427,14 +450,14 @@ describe('sync engine', () => {
         }),
         CALLER,
         handshake,
-        gone,
+        stream,
         deps,
       ),
     ).rejects.toThrow(WalletNotFoundError)
-    expect(gone.sent.at(-1)?.error?.code).toBe('not_found')
+    expect(stream.sent.at(-1)?.error?.code).toBe('not_found')
   })
 
-  it('ends the stream instead of pushing a live change once a rotation starts, telling the client why', async () => {
+  it('ends the stream as unavailable when a rotation starts before a live push', async () => {
     let locked = false
     const run = runSyncStream(
       configWith({
@@ -466,7 +489,7 @@ describe('sync engine', () => {
     expect(stream.sent.at(-1)?.error?.code).toBe('unavailable')
   })
 
-  it('still serves a user who may only read, but ends the stream when they write, telling the client why', async () => {
+  it('ends the stream of a read-only user who sends a batch', async () => {
     const readable = makeRow()
     store.seed(readable)
     const run = runSyncStream(
@@ -492,7 +515,7 @@ describe('sync engine', () => {
     expect(stream.closed).toBe(true)
   })
 
-  it('refuses a batch from a user who may only read even when no row in it has an id', async () => {
+  it('refuses a batch from a read-only user even when no row has an id', async () => {
     const run = runSyncStream(
       configWith({ canWrite: async () => false }),
       CALLER,
@@ -509,7 +532,7 @@ describe('sync engine', () => {
     expect(stream.sent.at(-1)?.error?.code).toBe('permission_denied')
   })
 
-  it('refuses a row without an id as invalid, instead of dropping it', async () => {
+  it('refuses a batch with a row missing its id as invalid', async () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
     await waitFor(() => events.hasListeners())
 
@@ -528,7 +551,66 @@ describe('sync engine', () => {
     expect(stream.sent.at(-1)?.error?.code).toBe('invalid_argument')
   })
 
-  it('writes a newly created row to the store', async () => {
+  it.each([
+    ['no opTime', { opTime: undefined }],
+    ['a deleted flag that is not a boolean', { deleted: 'f' }],
+  ])('refuses a row with %s as invalid', async (_, fields) => {
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+    await waitFor(() => events.hasListeners())
+
+    const row: Row = {
+      ...makeRow(),
+      opTime: new Date().toISOString(),
+      ...fields,
+    }
+    stream.push({ batch: 'batch-8', rows: [row] })
+
+    await expect(run).rejects.toThrow(InvalidRowError)
+    expect(store.get(row.id as string)).toBeUndefined()
+    expect(stream.sent.at(-1)?.error?.code).toBe('invalid_argument')
+  })
+
+  it('refuses a row dated too far in the future as out of range', async () => {
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+    await waitFor(() => events.hasListeners())
+
+    const row = makeRow()
+    stream.push({
+      batch: 'batch-9',
+      rows: [
+        {
+          ...row,
+          opTime: new Date(
+            Date.now() + MAX_CLOCK_SKEW + 60 * 1000,
+          ).toISOString(),
+        },
+      ],
+    })
+
+    await expect(run).rejects.toThrow(FutureRowError)
+    expect(store.get(row.id as string)).toBeUndefined()
+    expect(stream.sent.at(-1)?.error?.code).toBe('out_of_range')
+  })
+
+  it('accepts a row dated ahead by the allowed clock skew', async () => {
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+
+    const row = makeRow()
+    stream.push({
+      rows: [
+        {
+          ...row,
+          opTime: new Date(Date.now() + MAX_CLOCK_SKEW).toISOString(),
+        },
+      ],
+    })
+    await waitFor(() => store.get(row.id as string) !== undefined)
+
+    stream.end()
+    await run
+  })
+
+  it('stores a new row', async () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
     const row = makeRow()
@@ -546,50 +628,12 @@ describe('sync engine', () => {
     await run
   })
 
-  it('applies an update with a newer opTime, and ignores one with an older opTime', async () => {
-    const existing = makeRow({
-      payload: 'Old name',
-      opTime: new Date('2026-01-01T00:00:00.000Z'),
-    })
-    store.seed(existing)
-
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
-
-    stream.push({
-      rows: [
-        {
-          id: existing.id,
-          payload: 'New name',
-          opTime: '2026-01-02T00:00:00.000Z',
-        },
-      ],
-    })
-    await waitFor(
-      () => store.get(existing.id as string)?.payload === 'New name',
-    )
-
-    stream.push({
-      rows: [
-        {
-          id: existing.id,
-          payload: 'Stale name',
-          opTime: '2025-12-31T00:00:00.000Z',
-        },
-      ],
-    })
-    await delay(50)
-    expect(store.get(existing.id as string)?.payload).toBe('New name')
-
-    stream.end()
-    await run
-  })
-
-  it('pushes a live change to the client while connected', async () => {
+  it('pushes a change written elsewhere to the connected client', async () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
     await waitFor(() => events.hasListeners())
 
     const row = makeRow({ payload: 'Added by another client' })
-    store.seed(row) // simulates another connection having written this row
+    store.seed(row)
     events.emit({
       ids: [row.id as string],
       action: 'INSERT',
@@ -606,7 +650,7 @@ describe('sync engine', () => {
     await run
   })
 
-  it('ends the stream instead of pushing a live change once access to the domain is dropped, telling the client why', async () => {
+  it('ends the stream as permission denied when access is lost before a live push', async () => {
     let access = true
     const run = runSyncStream(
       configWith({ canAccess: async () => access }),
@@ -631,7 +675,41 @@ describe('sync engine', () => {
     expect(stream.sent.at(-1)?.error?.code).toBe('permission_denied')
   })
 
-  it("pushes the client's own write back to it, which the client ignores itself", async () => {
+  it('ends the stream as unauthenticated when the session ended before a batch', async () => {
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+    await waitFor(() => events.hasListeners())
+
+    sessionActive = false
+    const row = makeRow()
+    stream.push({
+      batch: 'batch-10',
+      rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
+    })
+
+    await expect(run).rejects.toThrow(SessionEndedError)
+    expect(store.get(row.id as string)).toBeUndefined()
+    expect(stream.sent.at(-1)?.error?.code).toBe('unauthenticated')
+  })
+
+  it('ends the stream as unauthenticated when the session ended before a live push', async () => {
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+    await waitFor(() => events.hasListeners())
+
+    sessionActive = false
+    const row = makeRow()
+    store.seed(row)
+    events.emit({
+      ids: [row.id as string],
+      action: 'INSERT',
+      timestamp: new Date().toISOString(),
+    })
+
+    await expect(run).rejects.toThrow(SessionEndedError)
+    expect(pushed().flatMap((m) => m.rows)).toEqual([])
+    expect(stream.sent.at(-1)?.error?.code).toBe('unauthenticated')
+  })
+
+  it("pushes the client's own write back to the client", async () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
     await waitFor(() => events.hasListeners())
 
@@ -653,71 +731,16 @@ describe('sync engine', () => {
     await run
   })
 
-  it('rejects a write for a row that already exists in a different domain', async () => {
-    const foreignRow = makeRow({
-      id: 'shared-id',
-      walletId: OTHER_DOMAIN,
-      payload: 'Not yours',
-    })
-    store.seed(foreignRow)
-
+  it("applies the table's protect function to an incoming row", async () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
-    stream.push({
-      rows: [
-        {
-          id: 'shared-id',
-          payload: 'Hijacked',
-          opTime: new Date().toISOString(),
-        },
-      ],
-    })
-    await delay(50)
-
-    // payload would be "Hijacked" if row wasn't properly rejected
-    expect(store.get('shared-id')).toMatchObject({
-      payload: 'Not yours',
-      walletId: OTHER_DOMAIN,
-    })
-
-    stream.end()
-    await run
-  })
-
-  it('accepts a write to a row that is in this domain as well as another, like a wallet held by several users', async () => {
-    const shared = makeRow({ payload: 'Old name' })
-    store.seed(shared)
-    store.selectIdsOutsideDomain = async () => [shared.id as string]
-
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
-    stream.push({
-      rows: [
-        {
-          id: shared.id,
-          payload: 'New name',
-          opTime: '2026-01-02T00:00:00.000Z',
-        },
-      ],
-    })
-    await waitFor(() => store.get(shared.id as string)?.payload === 'New name')
-
-    stream.end()
-    await run
-  })
-
-  it('calls the protect function before inserting a row', async () => {
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
-
-    // the sneaky client is trying to create a row with an arbitrary domain that doesn't match the sync's domain
-    // the protect function is defined in the test (above), and replaces the domain with the sync's domain. so all we are testing is that the protect function is in fact called
-    // other integration tests with db access will confirm that each table's actual protection function works as expected
+    // the protect function of `testAccountTable` moves every row into the stream's wallet. each real table's protect is tested against Postgres in sync/tables/protect.db.test.ts
     const row = makeRow({ walletId: OTHER_DOMAIN, payload: 'Sneaky' })
     stream.push({
       rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
     })
     await waitFor(() => store.get(row.id as string) !== undefined)
 
-    // domain was silently fixed, protect was called
     expect(store.get(row.id as string)).toMatchObject({
       walletId: DOMAIN,
       payload: 'Sneaky',
@@ -727,7 +750,7 @@ describe('sync engine', () => {
     await run
   })
 
-  it('parses incoming date strings into dates before storing', async () => {
+  it('stores an incoming date string as a date', async () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
     const row = makeRow()
@@ -742,7 +765,7 @@ describe('sync engine', () => {
     await run
   })
 
-  it('ends the stream with an error when an incoming date does not parse', async () => {
+  it('ends the stream as invalid when an incoming date does not parse', async () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
     stream.push({ rows: [{ ...makeRow(), opTime: 'yesterday' }] })
@@ -752,7 +775,7 @@ describe('sync engine', () => {
     expect(stream.closed).toBe(true)
   })
 
-  it('ends the stream with the error when a write fails', async () => {
+  it('ends the stream with a generic internal error when storing fails', async () => {
     store.upsert = async () => {
       throw new Error('database unavailable')
     }
@@ -774,7 +797,7 @@ describe('sync engine', () => {
     expect(stream.closed).toBe(true)
   })
 
-  it('closes the stream when a live push fails, so the client reconnects and catches up', async () => {
+  it('closes the stream and stops listening when a live push fails', async () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
     await waitFor(() => events.hasListeners())
 

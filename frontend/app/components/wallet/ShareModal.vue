@@ -61,7 +61,6 @@ async function onSubmit() {
   // make sure we draw the submit button as loading before we start doing the work
   await runAfterRedraw()
   try {
-    const grant = await shareWallet(own, peer, state.accessLevel)
     const [existing] = await db
       .select()
       .from(schema.walletGrants)
@@ -72,17 +71,29 @@ async function onSubmit() {
         ),
       )
       .limit(1)
+    const grant = await shareWallet(own, peer, state.accessLevel, existing)
+    let id: string
     if (existing) {
       await db
         .update(schema.walletGrants)
         .set({ ...grant, deleted: false })
         .where(eq(schema.walletGrants.id, existing.id))
+      id = existing.id
     } else {
-      await db.insert(schema.walletGrants).values(grant)
+      const [inserted] = await db
+        .insert(schema.walletGrants)
+        .values(grant)
+        .returning({ id: schema.walletGrants.id })
+      id = inserted!.id
     }
     item.value = null
     if (existing && !issuedFor(existing, peer)) {
-      await $rotation.rotate(shared.wallet.id)
+      // everyone the owner was shown keeps access, plus the peer that was just added
+      const kept = [
+        ...shared.issued.filter((g) => g.userId !== peer.userId),
+        { id, userId: peer.userId, accessLevel: state.accessLevel },
+      ].map(({ id, userId, accessLevel }) => ({ id, userId, accessLevel }))
+      await $rotation.rotate(shared.wallet.id, kept)
     }
   } catch (e) {
     failed(t('components.walletShareModal.failed'), e)

@@ -3,7 +3,7 @@ import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import type { ClientSyncTable, Row } from '~/sync/registry'
 import { createLocalStore, type LocalTx } from '~/sync/store'
-import { claimWallet, forgetDomainKey, session } from './session'
+import { claimWallet, forgetDomainKey, ownKeySource, session } from './session'
 
 /**
  * Why a wallet can't be used as usual
@@ -61,6 +61,20 @@ export interface WalletItem {
 }
 
 /**
+ * Store a grant to ourselves on each of `walletIds` under a fresh domain key, which claims it on the server, and record it as the key's source (docs/security-whitepaper.md, Section 8.1)
+ */
+async function claim(tx: LocalTx, walletIds: string[]) {
+  if (walletIds.length === 0) {
+    return
+  }
+  const grants = await tx
+    .insert(schema.walletGrants)
+    .values(walletIds.map((walletId) => claimWallet(walletId)))
+    .returning()
+  await createLocalStore(db).saveKeySources(grants.map(ownKeySource), tx)
+}
+
+/**
  * Store a wallet, and a grant to ourselves on it when a session is open, which claims it on the server (docs/security-whitepaper.md, Section 8.1)
  *
  * Without an account we hold no keys to wrap a domain key with, so the wallet is stored without a grant and stays on this device until `claimLocalWallets` claims it. A session with no connection claims it here like any other, and its grant waits in the outbox
@@ -68,7 +82,7 @@ export interface WalletItem {
 async function insertWallet(tx: LocalTx, id: string, name: string) {
   await tx.insert(schema.wallets).values({ id, name, created: new Date() })
   if (session.value) {
-    await tx.insert(schema.walletGrants).values(claimWallet(id))
+    await claim(tx, [id])
   }
 }
 
@@ -99,12 +113,12 @@ export async function claimLocalWallets() {
       eq(schema.walletGrants.walletId, schema.wallets.id),
     )
     .where(isNull(schema.walletGrants.id))
-  if (unclaimed.length === 0) {
-    return
-  }
-  await db
-    .insert(schema.walletGrants)
-    .values(unclaimed.map((wallet) => claimWallet(wallet.id)))
+  await db.transaction((tx) =>
+    claim(
+      tx,
+      unclaimed.map((wallet) => wallet.id),
+    ),
+  )
 }
 
 /**

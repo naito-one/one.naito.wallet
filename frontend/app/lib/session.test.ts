@@ -7,14 +7,19 @@ import {
   vi,
   type Mock,
 } from 'vitest'
-import type { KnownUser, WalletGrant } from '../db/schema'
+import type { KeySource, KnownUser, WalletGrant } from '../db/schema'
 import { decode } from '../sync/codec'
 import { syncTables } from '../sync/registry'
 import { fromBase64 } from '../utils'
 import type { users } from './client'
 import { resolveAccountSuite } from './crypto/account'
 import { decodeGreeting, encodeGreeting } from './crypto/greeting'
-import { grantMessage, type SignedGrant } from './crypto/grant'
+import {
+  grantMessage,
+  grantSuite,
+  wrapDomainKey,
+  type SignedGrant,
+} from './crypto/grant'
 import {
   acceptGreeting,
   attachLocalData,
@@ -22,13 +27,17 @@ import {
   claimWallet,
   discardUntrusted,
   endSession,
+  forgetDomainKey,
   getDomainKey,
   getKnownUserKey,
   greetingLink,
   issuedFor,
   KeysChangedError,
+  latestPeers,
   login,
   logout,
+  nextAccountKeys,
+  onStorage,
   rewrapGrants,
   session,
   setRotatingKey,
@@ -44,9 +53,6 @@ import { PRG } from './crypto/primitives'
  * Runs the real session against a fake accounts server and an in-memory `localStorage`
  */
 
-// every signup, login and greeting stretches its input with scrypt, and some tests do several
-vi.setConfig({ testTimeout: 30 * 1000 })
-
 // Node has no localStorage, and session.ts reads it on import
 const storage = vi.hoisted(() => {
   const items = new Map<string, string>()
@@ -59,6 +65,17 @@ const storage = vi.hoisted(() => {
 })
 
 vi.mock('./getRequestClient', () => ({ default: () => server.client }))
+
+// scrypt at its real cost takes about 300 ms per call, and these tests derive account keys many times. crypto.test.ts covers the real parameters
+vi.mock('@noble/hashes/scrypt.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@noble/hashes/scrypt.js')>()
+  return {
+    ...actual,
+    scrypt: (...[password, salt, options]: Parameters<typeof actual.scrypt>) =>
+      actual.scrypt(password, salt, { ...options, N: 2 ** 10 }),
+  }
+})
 
 type Account = users.NewUser & { userId: string }
 
@@ -195,6 +212,17 @@ function known(peer: VerifiedPeer): KnownUser {
 }
 
 /**
+ * `sources` with the records `unwrapHeldGrants` changed written over them, as the engine stores them
+ */
+function recorded(sources: KeySource[], changed: KeySource[]): KeySource[] {
+  const byWallet = new Map(sources.map((source) => [source.walletId, source]))
+  for (const source of changed) {
+    byWallet.set(source.walletId, source)
+  }
+  return [...byWallet.values()]
+}
+
+/**
  * Sign up as the peer, and log out again once `during` ran as them
  *
  * @returns The peer's user id and a greeting link from them
@@ -220,7 +248,7 @@ afterEach(async () => {
 })
 
 describe('logout', () => {
-  it('leaves no session, key, token or local data behind', async () => {
+  it('clears the session, the keys, the server token and local data', async () => {
     await signup(USERNAME, PASSWORD)
     claimWallet(WALLET)
     expect(session.value?.username).toBe(USERNAME)
@@ -236,7 +264,7 @@ describe('logout', () => {
     expect(local.clear).toHaveBeenCalledOnce()
   })
 
-  it('leaves nothing behind on the device when the server cannot be reached', async () => {
+  it('clears the device even when the server is unreachable', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     await signup(USERNAME, PASSWORD)
     server.goOffline()
@@ -249,20 +277,47 @@ describe('logout', () => {
     expect(local.clear).toHaveBeenCalledOnce()
     expect(error).toHaveBeenCalled()
   })
+
+  // the stored session lets the user try logging out again
+  it('keeps the stored session but forgets the keys when clearing local data fails', async () => {
+    await signup(USERNAME, PASSWORD)
+    local.clear.mockRejectedValueOnce(new Error('worker gone'))
+
+    await expect(logout()).rejects.toThrow(/worker gone/)
+
+    expect(storage.size).toBe(1)
+    expect(session.value).toBeNull()
+    expect(getKnownUserKey()).toBeUndefined()
+  })
+
+  it('forgets the keys when another tab logs out', async () => {
+    await signup(USERNAME, PASSWORD)
+    claimWallet(WALLET)
+    storage.clear()
+
+    onStorage({ key: 'nt1:wallet:session', newValue: null })
+
+    expect(session.value).toBeNull()
+    expect(getKnownUserKey()).toBeUndefined()
+    expect(getDomainKey(WALLET)).toBeUndefined()
+  })
 })
 
 describe('login', () => {
-  it('derives the same keys signup registered', async () => {
+  // the fake server accepts only the registered authentication key. the encryption and signing keys are covered by unwrapHeldGrants
+  it('derives the same keys that signup registered', async () => {
     await signup(USERNAME, PASSWORD)
     const { userId } = session.value!
+    const knownUserKey = getKnownUserKey()
     await logout()
 
     await login(USERNAME, PASSWORD)
 
     expect(session.value?.userId).toBe(userId)
+    expect(getKnownUserKey()).toEqual(knownUserKey)
   })
 
-  it('keeps nothing from a wrong password', async () => {
+  it('stores nothing after a wrong password', async () => {
     await signup(USERNAME, PASSWORD)
     await logout()
 
@@ -273,10 +328,34 @@ describe('login', () => {
     expect(getKnownUserKey()).toBeUndefined()
   })
 
-  it("clears the local database when someone else's session was stored", async () => {
+  it('refuses a salt of the wrong length from the server', async () => {
+    await signup(USERNAME, PASSWORD)
+    await logout()
+    const account = server.accounts.get(USERNAME)!
+    server.accounts.set(USERNAME, { ...account, salt: 'AAAA' })
+
+    await expect(login(USERNAME, PASSWORD)).rejects.toThrow(/salt/)
+    expect(session.value).toBeNull()
+  })
+
+  it('refuses an account suite given by the server that is not hybrid', async () => {
+    await signup(USERNAME, PASSWORD)
+    await logout()
+    const account = server.accounts.get(USERNAME)!
+    server.accounts.set(USERNAME, {
+      ...account,
+      cipherSuite: 'scrypt_hkdf-sha512_p521_p521',
+    })
+
+    await expect(login(USERNAME, PASSWORD)).rejects.toThrow(/hybrid/)
+    expect(session.value).toBeNull()
+  })
+
+  it("clears local data when the user logging in differs from the stored session's user", async () => {
     await asPeer()
     await signup(USERNAME, PASSWORD)
     local.clear.mockClear()
+    // a reload keeps only the stored session
     vi.resetModules()
     const reloaded = await import('./session')
     reloaded.attachLocalData({ pending: () => 0, clear: local.clear })
@@ -288,7 +367,7 @@ describe('login', () => {
 })
 
 describe('unlock', () => {
-  it('opens a session that survived a reload with the right password only, without the server', async () => {
+  it('unlocks a stored session offline, with the right password only', async () => {
     await signup(USERNAME, PASSWORD)
     vi.resetModules()
     const reloaded = await import('./session')
@@ -309,9 +388,9 @@ describe('unlock', () => {
   })
 })
 
-describe('untrusted sessions', () => {
-  it('are logged out on the next start, local data included', async () => {
-    await signup(USERNAME, PASSWORD, false)
+describe('discardUntrusted', () => {
+  it('logs out an untrusted session and clears its local data', async () => {
+    await signup(USERNAME, PASSWORD, false) // not trusted
     vi.resetModules()
     const reloaded = await import('./session')
     reloaded.attachLocalData({ pending: () => 0, clear: local.clear })
@@ -323,7 +402,7 @@ describe('untrusted sessions', () => {
     expect(local.clear).toHaveBeenCalledOnce()
   })
 
-  it('are kept on the next start when trusted', async () => {
+  it('keeps a trusted session', async () => {
     await signup(USERNAME, PASSWORD)
 
     await discardUntrusted()
@@ -333,7 +412,7 @@ describe('untrusted sessions', () => {
 })
 
 describe('signup', () => {
-  it('publishes an encryption key its signing key vouches for', async () => {
+  it("publishes an encryption key signed by the account's signing key", async () => {
     await signup(USERNAME, PASSWORD)
 
     const account = server.accounts.get(USERNAME)!
@@ -349,7 +428,7 @@ describe('signup', () => {
 })
 
 describe('claimWallet', () => {
-  it('signs a grant to ourselves with our published signing key', async () => {
+  it('signs a write grant to the user with the published signing key', async () => {
     await signup(USERNAME, PASSWORD)
     const { userId } = session.value!
 
@@ -374,8 +453,8 @@ describe('claimWallet', () => {
   })
 })
 
-describe('greeting links', () => {
-  it('record the keys the server publishes for whoever they introduce', async () => {
+describe('acceptGreeting', () => {
+  it('records the keys the server publishes for the user the link introduces', async () => {
     const peer = await asPeer()
     await signup(USERNAME, PASSWORD)
 
@@ -391,28 +470,51 @@ describe('greeting links', () => {
     expect(entry.signingPublicKey).toEqual(fromBase64(account.signingPublicKey))
   })
 
-  it('refuse keys the server substituted, and a link altered on the way', async () => {
+  it("refuses when the link doesn't match the published keys", async () => {
     const peer = await asPeer()
     const impostor = await signup('sly-fox-1', PASSWORD).then(() => {
-      const { signingPublicKey, encryptionPublicKeySignature } =
-        server.accounts.get('sly-fox-1')!
-      return { signingPublicKey, encryptionPublicKeySignature }
+      const {
+        encryptionPublicKey,
+        signingPublicKey,
+        encryptionPublicKeySignature,
+      } = server.accounts.get('sly-fox-1')!
+      return {
+        encryptionPublicKey,
+        signingPublicKey,
+        encryptionPublicKeySignature,
+      }
     })
     await logout()
     await signup(USERNAME, PASSWORD)
 
+    // the link was altered
     const altered = encodeGreeting({
       ...decodeGreeting(peer.link),
       nickname: 'Fox',
     })
     await expect(acceptGreeting(altered)).rejects.toThrow(/don't match/)
 
+    // the server publishes another account's keys for the peer
     const account = server.accounts.get(PEER_USERNAME)!
     server.accounts.set(PEER_USERNAME, { ...account, ...impostor })
-    await expect(acceptGreeting(peer.link)).rejects.toThrow()
+    await expect(acceptGreeting(peer.link)).rejects.toThrow(/don't match/)
   })
 
-  it('refuse one introducing ourselves', async () => {
+  it('refuses a published encryption key that the published signing key did not sign', async () => {
+    const peer = await asPeer()
+    await signup('sly-fox-1', PASSWORD)
+    const { encryptionPublicKey } = server.accounts.get('sly-fox-1')!
+    await logout()
+    await signup(USERNAME, PASSWORD)
+    const account = server.accounts.get(PEER_USERNAME)!
+    server.accounts.set(PEER_USERNAME, { ...account, encryptionPublicKey })
+
+    await expect(acceptGreeting(peer.link)).rejects.toThrow(
+      /isn't signed by their signing key/,
+    )
+  })
+
+  it('refuses a link that introduces the current user', async () => {
     await signup(USERNAME, PASSWORD)
 
     await expect(acceptGreeting(greetingLink('Me'))).rejects.toThrow(
@@ -420,7 +522,7 @@ describe('greeting links', () => {
     )
   })
 
-  it('sets the version to 1 for a new greeting, otherwise +1 of the last version for the same user, including deleted versions', async () => {
+  it("gives an entry the version after the peer's highest one, deleted entries included", async () => {
     const peer = await asPeer()
     await signup(USERNAME, PASSWORD)
 
@@ -430,14 +532,32 @@ describe('greeting links', () => {
     const replaced = await acceptGreeting(peer.link, undefined, [
       first,
       { ...first, id: crypto.randomUUID(), version: 3, deleted: true },
+      // another user's entry, whose version doesn't count
       { ...first, userId: crypto.randomUUID(), version: 7 },
     ])
     expect(replaced.version).toBe(4)
   })
 })
 
+describe('latestPeers', () => {
+  it('treats a peer as unknown when their highest version is deleted', async () => {
+    const peer = await asPeer()
+    await signup(USERNAME, PASSWORD)
+    const first = known(await acceptGreeting(peer.link))
+    const replaced = {
+      ...first,
+      id: crypto.randomUUID(),
+      version: 2,
+      deleted: true,
+    }
+
+    expect(latestPeers([first, replaced]).has(peer.userId)).toBe(false)
+    expect(latestPeers([first]).get(peer.userId)).toEqual(first)
+  })
+})
+
 describe('sharing', () => {
-  it('hands a verified peer a grant they open once they verified us too', async () => {
+  it('opens a shared grant only once the recipient has verified the owner', async () => {
     await signup(USERNAME, PASSWORD)
     const ours = greetingLink('Otter')
     await logout()
@@ -452,6 +572,7 @@ describe('sharing', () => {
 
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     await login(USERNAME, PASSWORD)
+    // no known-users entry for the peer yet
     await unwrapHeldGrants([held(grant!)], [])
     expect(getDomainKey(WALLET)).toBeUndefined()
 
@@ -464,7 +585,7 @@ describe('sharing', () => {
     expect(getDomainKey(WALLET)).toEqual(key)
   })
 
-  it('refuses a peer whose published keys changed since they were verified', async () => {
+  it("refuses a peer whose entry no longer matches the peer's published keys", async () => {
     const peer = await asPeer()
     await signup(USERNAME, PASSWORD)
     const own = held(claimWallet(WALLET))
@@ -482,7 +603,7 @@ describe('sharing', () => {
     ).rejects.toThrow(KeysChangedError)
   })
 
-  it('refuses a wallet someone else owns, since only its owner issues grants on it', async () => {
+  it('refuses to share a wallet another user owns', async () => {
     const peer = await asPeer()
     await signup(USERNAME, PASSWORD)
     const own = held(claimWallet(WALLET), { grantedBy: peer.userId })
@@ -492,7 +613,21 @@ describe('sharing', () => {
     ).rejects.toThrow(/Only the owner/)
   })
 
-  it('tells a grant issued for the key a peer was verified with from one issued for an earlier key', async () => {
+  it('dates a reissued grant after the one it replaces, even when the device clock is behind', async () => {
+    const peer = await asPeer()
+    await signup(USERNAME, PASSWORD)
+    const own = held(claimWallet(WALLET))
+    const entry = known(await acceptGreeting(peer.link))
+    const existing = held(await shareWallet(own, entry, 'read'), {
+      grantedAt: new Date(Date.now() + 60 * 60 * 1000),
+    })
+
+    const again = await shareWallet(own, entry, 'write', existing)
+
+    expect(again.grantedAt > existing.grantedAt).toBe(true)
+  })
+
+  it("tells whether a grant was issued for the peer's current signing key", async () => {
     const peer = await asPeer()
     await signup(USERNAME, PASSWORD)
     const own = held(claimWallet(WALLET))
@@ -507,7 +642,7 @@ describe('sharing', () => {
 })
 
 describe('rewrapGrants', () => {
-  it('wraps the new key for ourselves and every peer we shared with, and drops a peer whose keys changed', async () => {
+  it('rewraps the new key for the owner and each confirmed peer, and drops a peer whose keys changed', async () => {
     await signup(USERNAME, PASSWORD)
     const ours = greetingLink('Otter')
     await logout()
@@ -516,6 +651,7 @@ describe('rewrapGrants', () => {
     const foxLink = greetingLink('Fox')
     await logout()
 
+    // Heron owns the wallet and shares it with Otter and Fox
     await login(PEER_USERNAME, PASSWORD)
     const own = held(claimWallet(WALLET))
     const toOtter = known(await acceptGreeting(ours))
@@ -525,7 +661,7 @@ describe('rewrapGrants', () => {
       held(await shareWallet(own, toOtter, 'write')),
       held(await shareWallet(own, toFox, 'read')),
     ]
-    // Fox changed their password since
+    // Fox's published keys changed since Heron verified them
     const fox = server.accounts.get('sly-fox-1')!
     const {
       encryptionPublicKey,
@@ -542,7 +678,15 @@ describe('rewrapGrants', () => {
     setRotatingKey(WALLET, DOM_KEY_W)
 
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const rewrapped = await rewrapGrants(WALLET, shared, [toOtter, toFox])
+    const rewrapped = await rewrapGrants(
+      WALLET,
+      shared,
+      [toOtter, toFox],
+      [
+        { id: shared[1]!.id, userId: toOtter.userId, accessLevel: 'write' },
+        { id: shared[2]!.id, userId: toFox.userId, accessLevel: 'read' },
+      ],
+    )
     expect(error).toHaveBeenCalledOnce()
 
     expect(rewrapped.map((g) => [g.id, g.deleted])).toEqual([
@@ -564,8 +708,86 @@ describe('rewrapGrants', () => {
   })
 })
 
+describe('rewrapGrants with a confirmed list', () => {
+  /**
+   * Heron's wallet shared with Otter and Fox, with Heron logged in and a new key set for the rotation
+   */
+  async function sharedTwice() {
+    await signup(USERNAME, PASSWORD)
+    const ours = greetingLink('Otter')
+    await logout()
+    await signup('sly-fox-1', PASSWORD)
+    const foxLink = greetingLink('Fox')
+    await logout()
+    await signup(PEER_USERNAME, PASSWORD)
+    const own = held(claimWallet(WALLET))
+    const toOtter = known(await acceptGreeting(ours))
+    const toFox = known(await acceptGreeting(foxLink))
+    const otter = held(await shareWallet(own, toOtter, 'write'))
+    const fox = held(await shareWallet(own, toFox, 'read'))
+    setRotatingKey(WALLET, PRG(32))
+    return { own, otter, fox, peers: [toOtter, toFox] }
+  }
+
+  it('rewraps for the confirmed user even when the server swapped the grantee', async () => {
+    const { own, otter, fox, peers } = await sharedTwice()
+    // the server serves Otter's grant with Fox as its grantee, and Fox was not confirmed
+    const swapped = { ...otter, userId: fox.userId }
+
+    const rewrapped = await rewrapGrants(WALLET, [own, swapped, fox], peers, [
+      { id: otter.id, userId: otter.userId, accessLevel: 'write' },
+    ])
+
+    const live = rewrapped.filter((g) => !g.deleted && g.userId !== own.userId)
+    expect(live.map((g) => [g.id, g.userId])).toEqual([
+      [otter.id, otter.userId],
+    ])
+    expect(rewrapped.find((g) => g.id === fox.id)?.deleted).toBe(true)
+  })
+
+  it('skips a confirmed grant its holder already deleted', async () => {
+    const { own, otter, fox, peers } = await sharedTwice()
+    const left = { ...otter, deleted: true }
+
+    const rewrapped = await rewrapGrants(WALLET, [own, left, fox], peers, [
+      { id: otter.id, userId: otter.userId, accessLevel: 'write' },
+    ])
+
+    expect(rewrapped.map((g) => [g.id, g.deleted])).toEqual([
+      [own.id, false],
+      [fox.id, true],
+    ])
+  })
+
+  it("rewraps the owner's grant with write access, whatever access level the server sent", async () => {
+    const { own, peers } = await sharedTwice()
+
+    const [rewrapped] = await rewrapGrants(
+      WALLET,
+      [{ ...own, accessLevel: 'read' }],
+      peers,
+      [],
+    )
+
+    expect(rewrapped).toMatchObject({ id: own.id, accessLevel: 'write' })
+  })
+
+  it('dates each rewrapped grant after the one it replaces', async () => {
+    const { own, otter, peers } = await sharedTwice()
+
+    const rewrapped = await rewrapGrants(WALLET, [own, otter], peers, [
+      { id: otter.id, userId: otter.userId, accessLevel: 'write' },
+    ])
+
+    for (const grant of rewrapped) {
+      const before = [own, otter].find((g) => g.id === grant.id)!
+      expect(grant.grantedAt > before.grantedAt).toBe(true)
+    }
+  })
+})
+
 describe('unwrapHeldGrants', () => {
-  it('recovers the key of a wallet claimed on another device', async () => {
+  it('recovers the key of a wallet claimed in an earlier session', async () => {
     await signup(USERNAME, PASSWORD)
     const claim = claimWallet(WALLET)
     const key = getDomainKey(WALLET)
@@ -578,7 +800,7 @@ describe('unwrapHeldGrants', () => {
     expect(getDomainKey(WALLET)).toEqual(key)
   })
 
-  it('refuses a grant whose signed fields were altered, or that someone unknown issued', async () => {
+  it('refuses an altered grant and a grant from an unknown issuer', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     await signup(USERNAME, PASSWORD)
 
@@ -596,7 +818,7 @@ describe('unwrapHeldGrants', () => {
     expect(error).toHaveBeenCalledTimes(2)
   })
 
-  it('forgets the key of a dropped grant', async () => {
+  it('forgets the key when its grant is deleted', async () => {
     await signup(USERNAME, PASSWORD)
 
     await unwrapHeldGrants([held(claimWallet(WALLET), { deleted: true })], [])
@@ -604,7 +826,7 @@ describe('unwrapHeldGrants', () => {
     expect(getDomainKey(WALLET)).toBeUndefined()
   })
 
-  it("verifies a peer's grant against their entry with the highest version, whatever its date", async () => {
+  it("checks a peer's grant against the peer's highest-version entry, whatever its date", async () => {
     await signup(USERNAME, PASSWORD)
     const ours = greetingLink('Otter')
     await logout()
@@ -616,7 +838,7 @@ describe('unwrapHeldGrants', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     await login(USERNAME, PASSWORD)
     const current = known(await acceptGreeting(peer.link))
-    // an entry for another key, dated later but with a lower version, such as a replay
+    // an entry for another key, dated later but with a lower version, such as a replayed one
     const replayed: KnownUser = {
       ...current,
       id: crypto.randomUUID(),
@@ -637,8 +859,185 @@ describe('unwrapHeldGrants', () => {
   })
 })
 
+describe('unwrapHeldGrants with recorded key sources', () => {
+  /**
+   * Heron's wallet shared with Otter three times: under `K1`, then under `K2` in the same grant after a rotation, then under `K3` in a new grant. Otter is logged in and has verified Heron
+   */
+  async function sharedAndRotated() {
+    await signup(USERNAME, PASSWORD)
+    const ours = greetingLink('Otter')
+    await logout()
+    let first: WalletGrant | undefined
+    let second: WalletGrant | undefined
+    let third: WalletGrant | undefined
+    let K1: Uint8Array | undefined
+    const K2 = PRG(32)
+    const K3 = PRG(32)
+    const peer = await asPeer(async () => {
+      const own = held(claimWallet(WALLET))
+      K1 = getDomainKey(WALLET)
+      const entry = known(await acceptGreeting(ours))
+      first = held(await shareWallet(own, entry, 'read'))
+      setRotatingKey(WALLET, K2)
+      second = held(await shareWallet(own, entry, 'read', first), {
+        id: first.id,
+      })
+      setRotatingKey(WALLET, K3)
+      // a new row id, such as when Heron shares the wallet again after Otter left it
+      third = held(await shareWallet(own, entry, 'read', second))
+      setRotatingKey(WALLET)
+    })
+    await login(USERNAME, PASSWORD)
+    const peers = [known(await acceptGreeting(peer.link))]
+    return {
+      first: first!,
+      second: second!,
+      third: third!,
+      K1: K1!,
+      K2,
+      K3,
+      peers,
+    }
+  }
+
+  // the server serves an old grant again with a newer opTime, so last-write-wins replaces the stored row
+  const replayed = (grant: WalletGrant) => ({
+    ...grant,
+    opTime: new Date(Date.now() + 1000),
+  })
+
+  it('keeps the newer key when the server replays an older grant', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { first, second, K2, peers } = await sharedAndRotated()
+    const sources = await unwrapHeldGrants([second], peers)
+
+    await unwrapHeldGrants([replayed(first)], peers, sources)
+
+    expect(getDomainKey(WALLET)).toEqual(K2)
+  })
+
+  it('keeps the newer key after a restart when the server replays an older grant', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { first, second, K2, peers } = await sharedAndRotated()
+    const sources = await unwrapHeldGrants([second], peers)
+    await logout()
+    await login(USERNAME, PASSWORD)
+
+    await unwrapHeldGrants([replayed(first)], peers, sources)
+
+    expect(getDomainKey(WALLET)).toEqual(K2)
+  })
+
+  it('forgets the key and refuses a replayed older grant once the recorded grant is deleted', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { first, second, peers } = await sharedAndRotated()
+    const sources = await unwrapHeldGrants([second], peers)
+
+    const dropped = await unwrapHeldGrants(
+      [{ ...second, deleted: true, opTime: new Date(Date.now() + 1000) }],
+      peers,
+      sources,
+    )
+    expect(getDomainKey(WALLET)).toBeUndefined()
+
+    await unwrapHeldGrants([replayed(first)], peers, recorded(sources, dropped))
+    expect(getDomainKey(WALLET)).toBeUndefined()
+  })
+
+  it('forgets the key when the issuer of the recorded grant is no longer a known user', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { second, peers } = await sharedAndRotated()
+    const sources = await unwrapHeldGrants([second], peers)
+
+    await unwrapHeldGrants([second], [], sources)
+
+    expect(getDomainKey(WALLET)).toBeUndefined()
+  })
+
+  it('records a newer grant as the only source once the recorded one is deleted', async () => {
+    const { second, third, K3, peers } = await sharedAndRotated()
+    const sources = await unwrapHeldGrants([second], peers)
+
+    const changed = await unwrapHeldGrants(
+      [{ ...second, deleted: true }, third],
+      peers,
+      sources,
+    )
+
+    expect(changed.map((source) => [source.walletId, source.grantId])).toEqual([
+      [WALLET, third.id],
+    ])
+    expect(getDomainKey(WALLET)).toEqual(K3)
+  })
+
+  /**
+   * A grant from Heron on the same wallet id Otter created, with Otter logged in and Heron verified
+   */
+  async function intruded() {
+    await signup(USERNAME, PASSWORD)
+    const ours = greetingLink('Otter')
+    await logout()
+    let intruding: WalletGrant | undefined
+    const peer = await asPeer(async () => {
+      const own = held(claimWallet(WALLET))
+      intruding = held(
+        await shareWallet(own, known(await acceptGreeting(ours)), 'write'),
+      )
+    })
+    await login(USERNAME, PASSWORD)
+    const own = held(claimWallet(WALLET))
+    const key = getDomainKey(WALLET)
+    const peers = [known(await acceptGreeting(peer.link))]
+    return { own, intruding: intruding!, key, peers }
+  }
+
+  it("refuses a verified peer's grant for a wallet the user created", async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { own, intruding, key, peers } = await intruded()
+    const sources = await unwrapHeldGrants([own], peers)
+
+    await unwrapHeldGrants([intruding], peers, sources)
+
+    expect(getDomainKey(WALLET)).toEqual(key)
+  })
+
+  it("lets the user's own grant rule out a peer's grant even when the user's grant fails verification", async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { own, intruding, peers } = await intruded()
+    // a restart, so no key source is recorded yet
+    await logout()
+    await login(USERNAME, PASSWORD)
+
+    await unwrapHeldGrants([{ ...own, accessLevel: 'read' }, intruding], peers)
+
+    expect(getDomainKey(WALLET)).toBeUndefined()
+  })
+
+  it('refuses a grant whose wrapped key the server replaced', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await signup(USERNAME, PASSWORD)
+    const own = held(claimWallet(WALLET))
+    const account = server.accounts.get(USERNAME)!
+    const forged = {
+      ...own,
+      ...wrapDomainKey(
+        PRG(32),
+        WALLET,
+        fromBase64(account.encryptionPublicKey),
+        grantSuite(resolveAccountSuite(account.cipherSuite).crypt),
+      ),
+    }
+    await logout()
+    await login(USERNAME, PASSWORD)
+
+    await unwrapHeldGrants([forged], [])
+
+    expect(getDomainKey(WALLET)).toBeUndefined()
+  })
+})
+
 describe('changePassword', () => {
-  it('replaces the keys we log in with, rewraps our own wallets and reseals our known users under them', async () => {
+  it('moves the login, the owned wallets and the known users to keys from the new password', async () => {
     const peer = await asPeer()
     await signup(USERNAME, PASSWORD)
     const claim = held(claimWallet(WALLET))
@@ -647,7 +1046,7 @@ describe('changePassword', () => {
 
     const rekeyed = await changePassword(
       PASSWORD,
-      NEW_PASSWORD,
+      nextAccountKeys(NEW_PASSWORD),
       [claim],
       [entry],
     )
@@ -663,16 +1062,62 @@ describe('changePassword', () => {
     await expect(login(USERNAME, PASSWORD)).rejects.toThrow()
     await login(USERNAME, NEW_PASSWORD)
     await unwrapHeldGrants(rekeyed.grants, rekeyed.knownUsers)
-    // rotating the domain keys is carried out separatly by the caller. not tested here
+    // the domain key stays the same, since rotating it is the caller's job
     expect(getDomainKey(WALLET)).toEqual(key)
   })
 
-  it('refuses a wrong current password without reaching the server', async () => {
+  it('refuses a wrong current password before contacting the server', async () => {
     await signup(USERNAME, PASSWORD)
 
-    await expect(changePassword('wrong', NEW_PASSWORD, [], [])).rejects.toThrow(
-      /Wrong password/,
-    )
+    await expect(
+      changePassword('wrong', nextAccountKeys(NEW_PASSWORD), [], []),
+    ).rejects.toThrow(/Wrong password/)
     expect(server.replaced).toHaveLength(0)
+  })
+
+  // rewrapping the grant needs the key, so going ahead would lose the wallet
+  it('refuses when the key of an owned wallet is missing', async () => {
+    await signup(USERNAME, PASSWORD)
+    const claim = held(claimWallet(WALLET))
+    forgetDomainKey(WALLET)
+
+    await expect(
+      changePassword(PASSWORD, nextAccountKeys(NEW_PASSWORD), [claim], []),
+    ).rejects.toThrow(/No key held/)
+    expect(server.replaced).toHaveLength(0)
+  })
+
+  // signing them again would sign whatever key material the server served
+  it('sends grants to peers unchanged', async () => {
+    const peer = await asPeer()
+    await signup(USERNAME, PASSWORD)
+    const claim = held(claimWallet(WALLET))
+    const entry = known(await acceptGreeting(peer.link))
+    const grant = held(await shareWallet(claim, entry, 'read'))
+
+    const rekeyed = await changePassword(
+      PASSWORD,
+      nextAccountKeys(NEW_PASSWORD),
+      [claim, grant],
+      [entry],
+    )
+
+    expect(rekeyed.grants.find((g) => g.id === grant.id)).toEqual(grant)
+    expect(server.replaced[0]!.grants).toHaveLength(2)
+  })
+
+  it("reissues the user's own grant with write access and a later date", async () => {
+    await signup(USERNAME, PASSWORD)
+    const claim = held(claimWallet(WALLET), { accessLevel: 'read' })
+
+    const rekeyed = await changePassword(
+      PASSWORD,
+      nextAccountKeys(NEW_PASSWORD),
+      [claim],
+      [],
+    )
+
+    expect(rekeyed.grants[0]).toMatchObject({ accessLevel: 'write' })
+    expect(rekeyed.grants[0]!.grantedAt > claim.grantedAt).toBe(true)
   })
 })

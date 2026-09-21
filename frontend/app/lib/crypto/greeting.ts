@@ -7,7 +7,7 @@ import { resolveSuite } from './registry'
 /**
  * `salt_g`, in bytes
  */
-const SALT_LENGTH = 32
+const SALT_G_LENGTH = 32
 /**
  * `h`, in bytes
  */
@@ -74,7 +74,7 @@ export function createGreeting(
   PK_S: Uint8Array,
   nickname: string,
 ): Greeting {
-  const salt = PRG(SALT_LENGTH)
+  const salt = PRG(SALT_G_LENGTH)
   const kdf = CURRENT_KDF_SUITE
   return {
     userId,
@@ -118,7 +118,7 @@ export function decodeGreeting(fragment: string): Greeting {
     kdf: resolveSuite(kdfSuites, kdf, 'KDF'),
   }
   if (
-    greeting.salt.length !== SALT_LENGTH ||
+    greeting.salt.length !== SALT_G_LENGTH ||
     greeting.fingerprint.length !== FINGERPRINT_LENGTH
   ) {
     throw new Error('Malformed greeting link')

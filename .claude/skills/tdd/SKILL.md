@@ -28,6 +28,20 @@ The subagent then starts out certain there is something to find, and searches un
 
 The framing produces more false positives, so the evidence rule does not change: a finding counts only with a concrete case that goes wrong. Ask for that case every time. Ask the subagent to list what it tried when it found none, so a "nothing found" still tells you what was covered.
 
+## Working with subagents
+
+A subagent starts cold, and rediscovering what you already read is where most of its tokens go.
+
+- **Give it a context brief, not a list of files.** Before spawning the first one, write a brief to the scratchpad: the files involved, the functions that matter with their signatures and line ranges, and excerpts of any input document such as an audit or a ticket, the invariants the change relies on, the existing tests and what each test double can and cannot simulate. Every subagent gets the brief and the spec, and opens source files only to check a claim. Tell each subagent to read only line ranges, never whole files. Keep the brief up to date, since Phase 7 reuses it.
+- **Make its work survive an interruption.** Ask each subagent to append its findings to its own file in the scratchpad as it goes. A rate limit or a crash then loses minutes, not the whole run.
+- **Resume rather than respawn.** Continue an interrupted or finished subagent with `SendMessage`, so it keeps what it already read.
+
+## Working efficiently yourself
+
+- **Read by range.** Map a large file first by searching it for its declarations, such as function names or `describe(` and `it(`, then read only the line ranges you need. Reading a whole large file usually means reading it twice.
+- **Format once per phase.** Run the formatter after the last edit of a phase, not in the middle of editing: text-based edits written against the unformatted file stop matching. For an edit after formatting, read the region again first, or replace between stable markers such as function headers.
+- **Run the smallest suite that answers the question.** While iterating, run only the affected test file, filtered to the tests concerned. Run the full suite, the type checker and the formatter once at the end of a phase.
+
 ## Phase 1 — Interrogate the design
 
 Do not write anything until you can state what the change does in every case. Ask the user, and keep asking until you and they describe the same behaviour. This is the phase that pays for itself: a design question answered now costs one message, and answered after the implementation costs a rewrite.
@@ -46,19 +60,27 @@ Ask several questions at once rather than one per message. Propose the answer yo
 
 Stop asking when a new question no longer changes what you would build.
 
-Then write the spec down, in the scratchpad or in the conversation: one line per rule, each one a statement that is either true or false about the finished system. Show it to the user before moving on. That list is what the tests will assert.
+Write the spec to a scratchpad file early, with your proposed answers marked, and ask your questions about that file, so it is written once rather than first in the conversation and again afterwards. One line per rule, each one a statement that is either true or false about the finished system. Show it to the user before moving on. That list is what the tests will assert.
+
+For a change made of several fixes, add a rule for each place two of them meet: each operation run against the state another fix leaves stored, and each value the new code takes from another party. When the change removes code, name the rule that now covers the case it handled.
+
+Settle every schema change in this phase and the next. A schema change found later ripples through migrations, fixtures and test doubles, so treat one a review brings as a design change and send it through Phase 2's check before any code.
 
 ## Phase 2 — Explore competing designs
 
 Your first design is the one you thought of first, not the best one. For anything beyond a small, local change, get alternatives before you commit.
 
-Spawn two or three `general-purpose` subagents in parallel. Give each the spec and the relevant files, and ask for a design: the shape of the change, the files it touches, the trade-offs it accepts, and what it makes hard later. Do not tell any of them what you would do — a leading prompt gets you agreement, not an alternative.
+Ask only about the parts whose shape is genuinely open. For a change made of many independent fixes, most rules have an obvious implementation; list those as settled in the spec and send the subagents the rest.
 
-If they all converge on the same design, they won't be able to find flaws in their own design. In this case, spawn one more `general-purpose` subagent. Send the design to that new subagent framed as broken, as described in "Prompting subagents against your own belief", and move on once it cannot name a failing case.
+Spawn two or three `general-purpose` subagents in parallel. Give each the spec and the context brief (see "Working with subagents"), and ask for a design: the shape of the change, the files it touches, the trade-offs it accepts, and what it makes hard later. Do not tell any of them what you would do — a leading prompt gets you agreement, not an alternative.
 
-Where they differ from each other or from your own design, do not pick yet. Your context is what produced your design, so choosing on your own reading just re-runs the same bias. Make the designs argue instead: send each subagent the competing proposals, yours included and unlabelled, and ask it why it's own design is better, where the others are wrong, and what it would have to see to change its mind. Read the rebuttals, then pick.
+If they all converge, resume one of them with `SendMessage` and send it the converged design framed as broken. It already holds the context, so this costs a message, not a spawn. Move on once it cannot name a failing case.
+
+Where they differ from each other or from your own design, do not pick yet. Your context is what produced your design, so choosing on your own reading just re-runs the same bias. Make the designs argue instead: send each subagent the competing proposals, yours included and unlabelled, and ask it why it's own design is better, where the others are wrong, and what it would have to see to change its mind. Read the rebuttals, then pick. Then rewrite the affected spec rules to the chosen design rather than appending the design below them, since Phase 4 and Phase 7 read the rules.
 
 What you are after is the arguments, not a vote. A rebuttal that names a concrete case the other design breaks on is evidence; a rebuttal that restates a preference is not. Taking the best part of each design is usually the right answer; say which parts came from where, and say which objection you accepted and which you overruled.
+
+A point only one subagent raised has not been argued yet, however convincing it reads. Before adopting it, send it to the others as a short message framed as broken. Arguing one point costs a fraction of a design round, and a point adopted unargued is where the review finds a flaw after the code, the tests and the docs are built on it.
 
 Do the same for the implementation when the change is large or the approach is genuinely uncertain: let subagents build competing versions, read them, and take the one that is simplest to test.
 
@@ -106,7 +128,11 @@ Prefer one test per rule over one test with many assertions: a failure then name
 
 ## Phase 4 — Write the tests first
 
-Write them before the implementation exists. Use stubs and `TODO:` notes where the code they call is not written yet. Name each test after the rule it proves, in the spec's own words.
+Write them before the implementation exists. Use stubs and `TODO:` notes where the code they call is not written yet. Name each test after the rule it proves, using a plain-English sentence, without stacked clauses, ambiguous pronouns, or implementation jargon. When an existing test already contains comments, prefer stipping them and writing new ones from the latest understanding of what the test is doing, instead of adding to the existing comments. Only add additional comments when necessary for comprehension.
+
+Extend the test doubles the tests need first, in one pass, from the brief's list of what they cannot simulate, rather than discovering each gap while writing a test.
+
+Then run the new tests once against the unchanged code, filtered to them, and check that each one fails for the reason its name gives. A test that passes now, or fails for another reason such as a typo, proves nothing about the rule. Doing this before implementing is far cheaper than proving the tests afterwards by putting the old behaviour back.
 
 A bug found by hand gets a failing test that reproduces it before it is fixed, as long as that test is worth keeping by Phase 3's criteria. When it passes after the fix, it proves both that the bug is gone and that the diagnosis was right.
 
@@ -126,7 +152,7 @@ Then run the project's full test suite, its type checker and its formatter. A ch
 
 The subagents from Phase 2 argued over the design, so they know what the code is supposed to do without having written it. That makes them the right reviewers. Resume each one with `SendMessage` rather than spawning a fresh agent, so it keeps its understanding of the design and the arguments it lost.
 
-Send each one the final spec, the design you chose and the diff. Frame the diff as broken/imperfect: tell them it does not implement the design correctly and that their job is to find where. Ask each one to point out:
+Send each one the final spec, the design you chose and a slice of the diff, written to its own scratchpad file. Give each reviewer a disjoint slice and its own angle, such as security against an attacker, divergence from the design, and the tests, and ask for one short cross-check of the other slices. Three reviewers reading the whole diff with the same questions mostly find the same things three times. Frame the diff as broken/imperfect: tell them it does not implement the design correctly and that their job is to find where. Ask each one to point out:
 
 - **Divergence from the design.** Code that does something other than what the agent understood the chosen design to be, including cases the spec settled that the code handles differently.
 - **Unclear comments and names.** A comment that is wrong, restates the code, or leaves out the one thing a reader needs. A name that says something other than what the thing does.
@@ -141,6 +167,8 @@ If Phase 2 was skipped, spawn one `general-purpose` reviewer with the spec and t
 Judge each finding as you judged the rebuttals in Phase 2: a finding that names a failing case is evidence, a preference is not. Fix what holds up, going back through Phase 4 when a finding reveals a missing test, and rerun Phase 6. When a finding shows the design itself was wrong rather than the code, that is a spec change: fix the rule first and report it.
 
 ## Phase 8 — Report
+
+Update the design documentation after Phase 7's fixes, once review can no longer change the design. A document the user asks for up front gets only the rules Phase 1 settled, and is revisited here.
 
 Report what changed, what the tests prove, and what broke. Say which existing tests you merged, rewrote or deleted, and why. Say which review findings you fixed and which you overruled, with the reason for each overruled one. Skip the narration.
 

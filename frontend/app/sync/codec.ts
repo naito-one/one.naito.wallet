@@ -35,10 +35,10 @@ function fromJson(table: ClientSyncTable, key: string, value: unknown) {
 }
 
 /**
- * `ad` of docs/security-whitepaper.md Section 6.3: every plaintext column of the row, in the order the whitepaper lists them, so the server cannot alter one without `payload` failing to open
+ * `ad` of docs/security-whitepaper.md Section 6.3: the table and every plaintext column of the row, in the order the whitepaper lists them, so the server cannot alter one, or serve the row as another table's, without `payload` failing to open
  */
 function associatedData(table: ClientSyncTable, wire: Row): Uint8Array {
-  const fields: Row = { id: wire.id }
+  const fields: Row = { table: table.sqlName, id: wire.id }
   for (const key of table.plaintext!) {
     fields[key] = wire[key] ?? null
   }
@@ -130,7 +130,12 @@ export async function decode(
     const sealed = JSON.parse(
       Buffer.from(aead.SymDec(key, ciphertext, ad)).toString(),
     )
-    flat = { ...sealed, ...wire }
+    // only what `ad` covers comes from the wire, so a value the server adds beside the payload can't override a sealed one
+    flat = { ...sealed }
+    for (const key of ['id', 'opTime', 'deleted', ...table.plaintext]) {
+      // `ad` bound a missing one as null, so the payload can't supply it
+      flat[key] = wire[key] ?? null
+    }
   }
 
   const row: Row = {}

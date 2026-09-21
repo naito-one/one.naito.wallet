@@ -8,6 +8,8 @@ import { acceptGreeting, latestPeers, session } from '~/lib/session'
 const route = useRoute()
 const localePath = useLocalePath()
 const toast = useToast()
+const { $sync } = useNuxtApp()
+const { localeProperties } = useI18n()
 
 const greeting = computed(() => {
   try {
@@ -43,10 +45,12 @@ const alreadyKnown = computed(
  */
 async function verify() {
   try {
+    // the new entry takes the version after every stored one, so an entry the server hasn't delivered yet must not be missing
+    await $sync.settle(['known_users'])
     const peer = await acceptGreeting(
       route.hash,
       nickname.value,
-      knownUsers.rows.value ?? [],
+      await db.select().from(schema.knownUsers),
     )
     await db.transaction(async (tx) => {
       await tx
@@ -60,7 +64,7 @@ async function verify() {
         )
       await tx.insert(schema.knownUsers).values(peer)
     })
-    await navigateTo(localePath('/known-users'))
+    await navigateTo(localePath('/share'))
   } catch (e) {
     console.error(e)
     toast.add({
@@ -98,10 +102,14 @@ async function verify() {
         You verified this user before as
         <strong>{{ current.nickname }}</strong
         >, version {{ current.version }}, on
-        {{ new Date(current.verifiedAt).toLocaleDateString() }}. This link
-        carries different keys: they changed their password, or the server is
-        substituting keys. Only replace the entry if they sent you this link
-        themselves. The new entry will be version {{ current.version + 1 }}.
+        {{
+          new Date(current.verifiedAt).toLocaleDateString(
+            localeProperties.language,
+          )
+        }}. This link carries different keys: they changed their password, or
+        the server is substituting keys. Only replace the entry if they sent you
+        this link themselves. The new entry will be version
+        {{ current.version + 1 }}.
       </p>
       <UFormField label="Your name for them">
         <UInput v-model="nickname" />

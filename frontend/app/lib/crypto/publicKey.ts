@@ -99,6 +99,11 @@ export const kemSuites = registerSuites([
 ])
 
 /**
+ * The subset of `kemSuites` combining a post-quantum and a classical component, and the only ones a login accepts for the current user's own account (docs/security-whitepaper.md, Section 5.3)
+ */
+export const hybridKemSuites = registerSuites([ML_KEM_1024_P521_QSF])
+
+/**
  * Bare ML-DSA-87, no classical component, precisely named for the same reason as `ML_KEM_1024`
  */
 export const ML_DSA_87 = signerSuite('ml-dsa87', ml_dsa87)
@@ -122,3 +127,8 @@ export const signerSuites = registerSuites([
   P521_ECDSA,
   ML_DSA_87_P521_CONCAT,
 ])
+
+/**
+ * The subset of `signerSuites` combining a post-quantum and a classical component, and the only ones a login accepts for the current user's own account (docs/security-whitepaper.md, Section 5.3)
+ */
+export const hybridSignerSuites = registerSuites([ML_DSA_87_P521_CONCAT])

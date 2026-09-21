@@ -182,7 +182,7 @@ export namespace sync {
      * Why the server ended a stream. `code` takes the values of Encore's `ErrCode`, so the client can handle it like any other API error
      */
     export interface SyncError {
-        code: "permission_denied" | "invalid_argument" | "unavailable" | "not_found" | "internal"
+        code: "permission_denied" | "invalid_argument" | "unavailable" | "not_found" | "out_of_range" | "unauthenticated" | "internal"
         message: string
     }
 
@@ -289,7 +289,7 @@ export namespace users {
         signingPublicKey: string
         encryptionPublicKeySignature: string
         /**
-         * `KDF_KGenE_KGenS`, naming the suites the keys above belong to
+         * `PBKDF_KDF_KGenE_KGenS`, naming the suites the keys above belong to
          */
         cipherSuite: string
     }
@@ -323,7 +323,7 @@ export namespace users {
         salt: string
 
         /**
-         * The account's `KDF_KGenE_KGenS` (docs/security-whitepaper.md, Section 4)
+         * The account's `PBKDF_KDF_KGenE_KGenS` (docs/security-whitepaper.md, Section 4)
          */
         cipherSuite: string
     }
