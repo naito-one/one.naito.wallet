@@ -130,6 +130,15 @@ CREATE TABLE "sync_outbox" (
 	CONSTRAINT "sync_outbox_table_name_row_id_pk" PRIMARY KEY("table_name","row_id")
 );
 --> statement-breakpoint
+CREATE TABLE "sync_undecoded" (
+	"table" text NOT NULL,
+	"row_id" uuid NOT NULL,
+	"domain" uuid NOT NULL,
+	"op_time" timestamp with time zone NOT NULL,
+	"wire" jsonb NOT NULL,
+	CONSTRAINT "sync_undecoded_table_row_id_pk" PRIMARY KEY("table","row_id")
+);
+--> statement-breakpoint
 CREATE TABLE "wallet_grants" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"user_id" uuid NOT NULL,

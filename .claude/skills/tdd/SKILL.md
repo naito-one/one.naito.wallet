@@ -1,6 +1,6 @@
 ---
 name: tdd
-description: Drive a change through spec, tests and implementation — clarify the design with the user until no edge case is left, write the tests from that spec before the code, explore competing designs with subagents, then implement and verify. Use when fixing a bug, implementing a new feature of any complexity, changing behaviour the rest of the system depends on, or whenever the user asks for test-driven development.
+description: Drive a change through spec, tests and implementation — clarify the design with the user until no edge case is left, write the tests from that spec before the code, explore competing designs with subagents, implement and verify, then have those subagents review the code. Use when fixing a bug, implementing a new feature of any complexity, changing behaviour the rest of the system depends on, or whenever the user asks for test-driven development.
 ---
 
 # Test-driven development
@@ -14,6 +14,19 @@ This skill is generic. Read the project's own documentation for its test command
 Use the whole workflow for a bug fix, a new feature, a change to a security, permission or data-integrity path, and anything the user calls complex.
 
 Skip to the last phase for a change that cannot break behaviour: formatting, renames a compiler verifies, documentation, comments.
+
+## Prompting subagents against your own belief
+
+A subagent asked "is this correct?" tends to agree, and agrees more when it can tell you think so. So every prompt that asks a subagent to judge something states the opposite of what you believe, as a fact to explain:
+
+- You think the design works → "This design does not work. Find why."
+- You think the code is correct → "This code has a bug that breaks the spec. Find it."
+- You think a test proves its rule → "This test would still pass with the rule broken. Show how."
+- You think something is broken → "This is correct. Explain why the apparent problem cannot happen."
+
+The subagent then starts out certain there is something to find, and searches until it finds it or runs out of places to look. Do not add a hint that the claim might be false, and do not reveal your own view.
+
+The framing produces more false positives, so the evidence rule does not change: a finding counts only with a concrete case that goes wrong. Ask for that case every time. Ask the subagent to list what it tried when it found none, so a "nothing found" still tells you what was covered.
 
 ## Phase 1 — Interrogate the design
 
@@ -41,15 +54,17 @@ Your first design is the one you thought of first, not the best one. For anythin
 
 Spawn two or three `general-purpose` subagents in parallel. Give each the spec and the relevant files, and ask for a design: the shape of the change, the files it touches, the trade-offs it accepts, and what it makes hard later. Do not tell any of them what you would do — a leading prompt gets you agreement, not an alternative.
 
-If they all converge on the same design, it is settled and you can move on quickly.
+If they all converge on the same design, they won't be able to find flaws in their own design. In this case, spawn one more `general-purpose` subagent. Send the design to that new subagent framed as broken, as described in "Prompting subagents against your own belief", and move on once it cannot name a failing case.
 
-Where they differ from each other or from your own design, do not pick yet. Your context is what produced your design, so choosing on your own reading just re-runs the same bias. Make the designs argue instead: send each subagent the competing proposals, yours included and unlabelled, and ask it to say where its own design is wrong, where the others are wrong, and what it would have to see to change its mind. Read the rebuttals, then pick.
+Where they differ from each other or from your own design, do not pick yet. Your context is what produced your design, so choosing on your own reading just re-runs the same bias. Make the designs argue instead: send each subagent the competing proposals, yours included and unlabelled, and ask it why it's own design is better, where the others are wrong, and what it would have to see to change its mind. Read the rebuttals, then pick.
 
 What you are after is the arguments, not a vote. A rebuttal that names a concrete case the other design breaks on is evidence; a rebuttal that restates a preference is not. Taking the best part of each design is usually the right answer; say which parts came from where, and say which objection you accepted and which you overruled.
 
 Do the same for the implementation when the change is large or the approach is genuinely uncertain: let subagents build competing versions, read them, and take the one that is simplest to test.
 
 Read every subagent result yourself before acting on it. A subagent's confidence is not evidence.
+
+Keep the id of every design subagent. Phase 7 sends them the finished code to review.
 
 ## Phase 3 — Choose the tests
 
@@ -107,9 +122,27 @@ Turn the tests into runnable code and run them. For each failure, find which ass
 
 Then run the project's full test suite, its type checker and its formatter. A change that passes its own tests and breaks someone else's is not finished.
 
-## Phase 7 — Report
+## Phase 7 — Review with the design subagents
 
-Report what changed, what the tests prove, and what broke. Say which existing tests you merged, rewrote or deleted, and why. Skip the narration.
+The subagents from Phase 2 argued over the design, so they know what the code is supposed to do without having written it. That makes them the right reviewers. Resume each one with `SendMessage` rather than spawning a fresh agent, so it keeps its understanding of the design and the arguments it lost.
+
+Send each one the final spec, the design you chose and the diff. Frame the diff as broken/imperfect: tell them it does not implement the design correctly and that their job is to find where. Ask each one to point out:
+
+- **Divergence from the design.** Code that does something other than what the agent understood the chosen design to be, including cases the spec settled that the code handles differently.
+- **Unclear comments and names.** A comment that is wrong, restates the code, or leaves out the one thing a reader needs. A name that says something other than what the thing does.
+- **Fragile implementations.** Code that depends on an ordering, a timing, a caller's discipline or an undocumented invariant, and would break silently if someone changed an unrelated part.
+- **Untested rules.** A spec rule no test covers, or a test that would still pass with the code under it broken.
+- **Anything else it thinks could be done better.** To make the code more maintainable, easier to read, faster, have less dependencies, etc.
+
+Ask for concrete findings, each with the file, the line and the case that goes wrong / could be improved. Tell them not to repeat design objections that were already settled in Phase 2 unless the code shows the objection was right.
+
+If Phase 2 was skipped, spawn one `general-purpose` reviewer with the spec and the diff instead, and ask the same questions.
+
+Judge each finding as you judged the rebuttals in Phase 2: a finding that names a failing case is evidence, a preference is not. Fix what holds up, going back through Phase 4 when a finding reveals a missing test, and rerun Phase 6. When a finding shows the design itself was wrong rather than the code, that is a spec change: fix the rule first and report it.
+
+## Phase 8 — Report
+
+Report what changed, what the tests prove, and what broke. Say which existing tests you merged, rewrote or deleted, and why. Say which review findings you fixed and which you overruled, with the reason for each overruled one. Skip the narration.
 
 End with the **edge cases found along the way**: every case the implementation surfaced that Phase 1 did not settle, with the choice you made for it. Do not stop work to ask about one of these — pick the behaviour that fits the spec best, note it, and carry on. This matters most when you are working unsupervised for a long stretch.
 
@@ -123,3 +156,15 @@ The exception is a case where every available choice could lose data, break a se
 - Asserting on incidental detail — a message's wording, a key's order, a timestamp — which makes the test fail on changes that are not regressions.
 - Treating a green suite as proof the spec holds. It proves the rules you wrote tests for hold.
 - Letting Phase 1 become an interview the user did not want. Ask everything that changes the work, in as few messages as possible, and then build.
+
+## Self-improvement
+
+Skills are developed with experience. Experience is the repetition of a similar task. Each time you use this skill, take note of:
+
+- how your approach, in practice, divereged from the skill's rules and why
+- edge cases related to the specific task you worked on this time and you had to decide on the spot how to approach
+- inefficient steps you had to take
+
+Reflect on your use of the skill, and if pertinent, make a concrete proposition to the user of how to improve the skill for future uses.
+The idea is not to bloat the skill, but to refine it so next time you use it, you converge to a high quality result faster and more efficiently.
+The user will decide if they act on your proposition, and possibly propose their own adjustments based on your feedback.

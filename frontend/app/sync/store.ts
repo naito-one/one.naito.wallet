@@ -12,7 +12,12 @@ import {
 import type { PgliteDatabase } from 'drizzle-orm/pglite'
 import * as schema from '../db/schema'
 import { buildConflictUpdateColumns } from '../lib/shared'
-import { syncTableList, type ClientSyncTable, type Row } from './registry'
+import {
+  syncTableList,
+  syncTables,
+  type ClientSyncTable,
+  type Row,
+} from './registry'
 
 export type LocalDb = PgliteDatabase<typeof schema>
 
@@ -30,7 +35,7 @@ const APPLY_CHUNK_SIZE = 500
  * Everything the sync engine reads and writes in the local database
  */
 export function createLocalStore(db: LocalDb) {
-  const { syncCursors, syncOutbox } = schema
+  const { syncCursors, syncOutbox, syncUndecoded } = schema
 
   // joins a table onto its own outbox entries
   const queued = (table: ClientSyncTable) =>
@@ -38,23 +43,65 @@ export function createLocalStore(db: LocalDb) {
 
   return {
     /**
-     * Store rows received from the server without queueing them for upload, and move the stream's cursor forward
+     * Store rows received from the server without queueing them for upload, keep those that couldn't be opened, and move the stream's cursor forward
+     *
+     * A kept row is replaced only by a newer version, whether it can be opened or not
      */
     async applyRemote(
       table: ClientSyncTable,
       rows: Row[],
       cursor?: { stream: string; syncedAt: Date },
+      undecoded: schema.SyncUndecoded[] = [],
     ) {
       await db.transaction(async (tx) => {
         // read by the triggers `stamp_op_time`, `replace_if_newer` and `queue_upload` and reset when the transaction ends
         await tx.execute(sql`SELECT set_config('nt1.remote', 'on', true)`)
         for (let i = 0; i < rows.length; i += APPLY_CHUNK_SIZE) {
+          const chunk = rows.slice(i, i + APPLY_CHUNK_SIZE)
           await tx
             .insert(table.table)
-            .values(rows.slice(i, i + APPLY_CHUNK_SIZE))
+            .values(chunk)
             .onConflictDoUpdate({
               target: table.id,
               set: buildConflictUpdateColumns(table.table),
+            })
+          const opened = new Map(
+            chunk.map((row) => [row.id as string, row.opTime as Date]),
+          )
+          const kept = await tx
+            .select({
+              rowId: syncUndecoded.rowId,
+              opTime: syncUndecoded.opTime,
+            })
+            .from(syncUndecoded)
+            .where(
+              and(
+                eq(syncUndecoded.table, table.name),
+                inArray(syncUndecoded.rowId, [...opened.keys()]),
+              ),
+            )
+          const superseded = kept
+            .filter((entry) => entry.opTime <= opened.get(entry.rowId)!)
+            .map((entry) => entry.rowId)
+          if (superseded.length > 0) {
+            await tx
+              .delete(syncUndecoded)
+              .where(
+                and(
+                  eq(syncUndecoded.table, table.name),
+                  inArray(syncUndecoded.rowId, superseded),
+                ),
+              )
+          }
+        }
+        if (undecoded.length > 0) {
+          await tx
+            .insert(syncUndecoded)
+            .values(undecoded)
+            .onConflictDoUpdate({
+              target: [syncUndecoded.table, syncUndecoded.rowId],
+              set: buildConflictUpdateColumns(syncUndecoded),
+              setWhere: sql`excluded.op_time > ${syncUndecoded.opTime}`,
             })
         }
         if (cursor) {
@@ -125,7 +172,7 @@ export function createLocalStore(db: LocalDb) {
       table: ClientSyncTable,
       domainId: string,
       limit: number,
-      excludeWallets: string[],
+      excludeWallets: string[] = [],
     ): Promise<Row[]> {
       const conditions = [eq(table.domain, domainId)]
       if (table.wallet && excludeWallets.length > 0) {
@@ -197,7 +244,14 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
-     * Delete every synced row, cursor and queued change
+     * Every row kept because it couldn't be opened
+     */
+    async undecoded(): Promise<schema.SyncUndecoded[]> {
+      return db.select().from(syncUndecoded)
+    },
+
+    /**
+     * Delete every synced row, cursor, queued change and row kept unopened
      */
     async clear() {
       await db.transaction(async (tx) => {
@@ -206,6 +260,7 @@ export function createLocalStore(db: LocalDb) {
         }
         await tx.delete(syncCursors)
         await tx.delete(syncOutbox)
+        await tx.delete(syncUndecoded)
         await tx.delete(schema.keyRotations)
       })
     },
@@ -376,7 +431,7 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
-     * Delete everything in a wallet from this device, including the cursors of its streams so we can sync again from scratch if needed. The caller must delete the wallet and grants themselves
+     * Delete everything in a wallet from this device, including the cursors of its streams so we can sync again from scratch if needed, and its rows kept unopened. The caller must delete the wallet and grants themselves
      *
      * Since we don't have any integrity constraints, rows that cannot be traced back to their wallet (ex: record with missing account) won't be deleted
      *
@@ -402,6 +457,17 @@ export function createLocalStore(db: LocalDb) {
             tables.map((t) => `${t.name}:${walletId}`),
           ),
         )
+        await tx
+          .delete(syncUndecoded)
+          .where(
+            or(
+              eq(syncUndecoded.domain, walletId),
+              and(
+                eq(syncUndecoded.table, syncTables.wallets.name),
+                eq(syncUndecoded.rowId, walletId),
+              ),
+            ),
+          )
       })
     },
   }

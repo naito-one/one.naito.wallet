@@ -1,6 +1,6 @@
 {
-  "id": "777b5f18-7763-400d-b1ad-6fa9386b5eec",
-  "prevId": "a21f203d-6b31-4f33-b1ea-ceff263b5c20",
+  "id": "dcb0560d-114b-463c-98ba-8bab6da5089a",
+  "prevId": "384ed7ac-d3e9-462f-ac0b-60cc91635286",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -782,6 +782,57 @@
           "name": "sync_outbox_table_name_row_id_pk",
           "columns": [
             "table_name",
+            "row_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.sync_undecoded": {
+      "name": "sync_undecoded",
+      "schema": "",
+      "columns": {
+        "table": {
+          "name": "table",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "row_id": {
+          "name": "row_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "domain": {
+          "name": "domain",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "op_time": {
+          "name": "op_time",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "wire": {
+          "name": "wire",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "sync_undecoded_table_row_id_pk": {
+          "name": "sync_undecoded_table_row_id_pk",
+          "columns": [
+            "table",
             "row_id"
           ]
         }

@@ -79,34 +79,6 @@ export interface SyncDeps {
 }
 
 /**
- * Drop rows this stream just wrote itself, so a client never receives an echo of its own write
- *
- * A row survives if it is absent from the echo map, or if its opTime no longer matches what was recorded, meaning something else has changed it since
- *
- * FIXME: two writes at the exact same opTime from different connections can suppress the wrong one
- */
-function filterEcho(
-  rows: Row[],
-  echo: Map<string, Date>,
-  idKey: string,
-  opTimeKey: string,
-) {
-  const result = [...rows]
-  for (let i = result.length - 1; i >= 0; --i) {
-    const id = result[i]![idKey] as string
-    const inEcho = echo.get(id)
-    if (inEcho) {
-      echo.delete(id)
-      const rowOpTime = new Date(result[i]![opTimeKey] as string | Date)
-      if (inEcho.valueOf() === rowOpTime.valueOf()) {
-        result.splice(i, 1)
-      }
-    }
-  }
-  return result
-}
-
-/**
  * JSON carries dates as strings, and Drizzle only accepts Dates
  *
  * @throws InvalidRowError when a value doesn't parse
@@ -147,16 +119,9 @@ export function toSyncError(err: unknown): SyncError {
 }
 
 /**
- * Turn incoming rows into what may be stored, the way a stream accepts a batch: dates parsed, rows of another domain dropped, write access checked, each row merged onto its stored version and protected
- *
- * Shared with endpoints that write synced rows outside a stream, so they accept exactly what a stream would
- *
- * @throws SyncPermissionError when `caller` may only read `domainId`
- * @throws ProtectionError when a row can't be fixed
- * @throws InvalidRowError when a row can't be read
- * @throws WalletLockedError when another session is rotating a wallet a row writes to
+ * Turn incoming rows into what may be stored: write access checked, dates parsed, rows of another domain dropped, each row merged onto its stored version and protected
  */
-export async function prepareWrites(
+async function prepareWrites(
   config: SyncTableConfig,
   caller: Caller,
   domainId: string,
@@ -164,19 +129,22 @@ export async function prepareWrites(
   store: SyncStore,
 ): Promise<Row[]> {
   const { keys } = config
-  const rows = incoming.map((r) => parseDates(r, config.dateKeys))
-  const ids = rows
-    .map((r) => r[keys.id] as string | undefined)
-    .filter((id): id is string => Boolean(id))
-
-  if (ids.length === 0) {
-    return []
-  }
-
-  if (!(await config.canWrite(caller, domainId))) {
+  if (!(await config.canWrite(caller, domainId, store.executor))) {
     throw new SyncPermissionError(
       `You can only read this "${config.name}" domain`,
     )
+  }
+
+  const rows = incoming.map((r) => parseDates(r, config.dateKeys))
+  const ids = rows.map((r) => {
+    const id = r[keys.id]
+    if (typeof id !== 'string' || id === '') {
+      throw new InvalidRowError(`A row has no "${keys.id}"`)
+    }
+    return id
+  })
+  if (ids.length === 0) {
+    return []
   }
 
   const [validExisting, invalidIds] = await Promise.all([
@@ -201,9 +169,40 @@ export async function prepareWrites(
       .map((r) => {
         const existing = byId.get(r[keys.id] as string)
         const merged: Row = existing ? { ...existing, ...r } : { ...r }
-        return config.protect(domainId, merged, existing, caller)
+        return config.protect(
+          domainId,
+          merged,
+          existing,
+          caller,
+          store.executor,
+        )
       }),
   )
+}
+
+/**
+ * Store an incoming batch the way a stream accepts it, in one transaction: write access checked, dates parsed, rows of another domain dropped, each row merged onto its stored version and protected
+ *
+ * Shared with endpoints that write synced rows outside a stream, so they accept exactly what a stream would
+ *
+ * @returns The rows stored, or ignored by last-write-wins
+ * @throws SyncPermissionError when `caller` may only read `domainId`
+ * @throws ProtectionError when a row can't be fixed
+ * @throws InvalidRowError when a row can't be read
+ * @throws WalletLockedError when another session is rotating a wallet a row writes to
+ */
+export function acceptWrites(
+  config: SyncTableConfig,
+  caller: Caller,
+  domainId: string,
+  incoming: Row[],
+  store: SyncStore,
+): Promise<Row[]> {
+  return store.transaction(async (tx) => {
+    const rows = await prepareWrites(config, caller, domainId, incoming, tx)
+    await tx.upsert(rows)
+    return rows
+  })
 }
 
 /**
@@ -211,7 +210,7 @@ export async function prepareWrites(
  *
  * On connect, sends every row changed since `lastOnline`, or every non-deleted row on a first-ever connect
  *
- * Then pushes live changes as they happen, and accepts incoming writes, rejecting any row that belongs to another domain and acknowledging each identified batch once it is stored
+ * Then pushes live changes as they happen, the client's own writes included, and accepts incoming writes, rejecting any row that belongs to another domain and acknowledging each identified batch once it is stored
  *
  * Any error ends the stream, a failed live push included: the client is sent the reason and the stream is closed. Encore does neither when a stream handler throws, which would leave the client waiting on a reply that never comes
  */
@@ -222,10 +221,7 @@ export async function runSyncStream(
   stream: SyncStream,
   deps: SyncDeps,
 ) {
-  const { keys } = config
   const { store, events } = deps
-  // TODO: confirm if echo could fill the RAM if the expected echos never happen
-  const echo = new Map<string, Date>()
 
   const acknowledge = async (batch?: string) => {
     if (batch !== undefined) {
@@ -254,24 +250,25 @@ export async function runSyncStream(
         handshake.domainId,
         payload.ids,
       )
-      const filtered = filterEcho(rows, echo, keys.id, keys.opTime)
-      if (filtered.length === 0) {
+      if (rows.length === 0) {
         return
       }
-      // access checked at the handshake can be dropped while the stream is open, and a rotation can start. a row it re-encrypted must not reach a session that doesn't hold the new key yet, since that session would skip it for good
-      if (!(await config.canAccess(caller, handshake.domainId))) {
+      // access checked at the handshake can be dropped while the stream is open, and a rotation can start
+      if (
+        !(await config.canAccess(caller, handshake.domainId, store.executor))
+      ) {
         throw new SyncPermissionError(
           `You no longer have access to this "${config.name}" domain`,
         )
       }
-      await stream.send({ rows: filtered })
+      await stream.send({ rows })
     } catch (err) {
       await fail(err)
     }
   }
 
   try {
-    if (!(await config.canAccess(caller, handshake.domainId))) {
+    if (!(await config.canAccess(caller, handshake.domainId, store.executor))) {
       throw new SyncPermissionError(
         `You do not have permission to access this "${config.name}" domain`,
       )
@@ -296,18 +293,13 @@ export async function runSyncStream(
     events.onChange(listener)
 
     for await (const incoming of stream) {
-      const rows = await prepareWrites(
+      await acceptWrites(
         config,
         caller,
         handshake.domainId,
         incoming.rows,
         store,
       )
-      // recorded before storing, so the notification the write causes finds it
-      for (const row of rows) {
-        echo.set(row[keys.id] as string, row[keys.opTime] as Date)
-      }
-      await store.upsert(rows)
       await acknowledge(incoming.batch)
     }
   } catch (err) {

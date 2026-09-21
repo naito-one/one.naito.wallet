@@ -17,6 +17,19 @@ This is not the `/code-review` or `/security-review` diff review. Those look at 
 - **Temporary edits are allowed, and must be reverted.** You may edit real code, add logging, write throwaway scripts and run the app to learn how it behaves. Keep scratch files in the scratchpad directory. Before writing the report, run `git status` and `git diff` and restore the tree to exactly the state you found it in.
 - **Depth over breadth.** Twenty confirmed findings with evidence beat a hundred guesses. A finding you could not confirm is still reportable, but must be labelled as unconfirmed with the experiment that would settle it.
 
+## Prompting subagents against your own belief
+
+A subagent asked "is this secure?" tends to agree, and agrees more when it can tell you think so. So every prompt that asks a subagent to judge something states the opposite of what you believe, as a fact to explain:
+
+- You think the code is safe → "This code can be exploited. Find how."
+- You think a claim holds → "This claim is false in the code. Find where."
+- You think a test proves its name → "This test stays green with the check deleted. Show why."
+- You think you found a vulnerability → "This code is safe. Explain why the apparent attack fails."
+
+The subagent then starts out certain there is something to find, and searches until it finds it or runs out of places to look. Do not add a hint that the claim might be false, and do not reveal your own view.
+
+The framing produces more false positives, so the evidence rules do not change: a finding counts only with a concrete input, attacker position and outcome, and is confirmed only by Phase 5. Ask for that case every time. Ask the subagent to list what it tried when it found none, so a "nothing found" still tells you what was covered.
+
 ## Workflow
 
 Work through the phases in order. Keep a running notes file in the scratchpad (`audit-notes.md`) with the claims inventory, the candidate findings and the state of each one. Do not hold this in your head.
@@ -41,7 +54,7 @@ Add rows for the implicit claims the code itself makes: a function called `verif
 
 ### Phase 3 — Verification sweeps
 
-For each area of the map, verify the claims that land in it. Use subagents so the areas run in parallel — one `general-purpose` agent per area, each given the area's claim rows and the ground rules above. Ask each for a findings list in the report format below, with file and line references, and tell it to report "confirmed conformant" rows too so you know what was actually checked.
+For each area of the map, verify the claims that land in it. Use subagents so the areas run in parallel — one `general-purpose` agent per area, each given the area's claim rows and the ground rules above. Tell each agent that every claim in its rows is violated somewhere in the code, and that its job is to find where. Ask each for a findings list in the report format below, with file and line references, and for every claim it could not break, the paths it checked, so you know what was actually covered.
 
 While sweeping, look for these classes specifically:
 
@@ -58,7 +71,7 @@ While sweeping, look for these classes specifically:
 
 For any finding where the code is subtle, the control flow is indirect, or your conclusion rests on how one function is called, do not report it on your own reading.
 
-Spawn **two** `general-purpose` subagents with the same prompt: point them at the files and ask "explain precisely what this code does and what an attacker in position X can achieve", **without telling them your conclusion or that you suspect a problem**. A leading prompt gets you agreement, not verification.
+Spawn **two** `general-purpose` subagents with the same prompt: point them at the files and ask "explain precisely what this code does and what an attacker in position X can achieve". Frame it against your conclusion, as described in "Prompting subagents against your own belief". If you think the code is exploitable, tell them it is safe and ask why the attack fails. If you think it is safe, tell them it is exploitable and ask how. Never tell them your actual conclusion.
 
 Then compare:
 
@@ -68,7 +81,7 @@ Then compare:
 
 Code that two careful readers read differently is itself a finding, at least informational: the next developer will read it one of those ways.
 
-Use the same technique in reverse on the parts of the design you believe are sound but that carry the most weight, such as the key hierarchy and the revocation path. Ask a subagent to break it, with no hint that it is supposed to be correct.
+Use the same technique on the parts of the design you believe are sound but that carry the most weight, such as the key hierarchy and the revocation path. Tell a subagent that the part is broken and ask it to find the attack.
 
 ### Phase 5 — Experiments
 
@@ -126,3 +139,15 @@ End the report with:
 - Do not report a theoretical weakness the documentation already places outside the threat model. Check the threat model first; if the doc excludes it, only report the exclusion if the code's other claims depend on it.
 - Do not trust a subagent's finding as-is. Open the file and confirm the line says what the agent reported before it enters your report.
 - Do not stop at the first path to a resource. The second path is where the missing check lives.
+
+## Self-improvement
+
+Skills are developed with experience. Experience is the repetition of a similar task. Each time you use this skill, take note of:
+
+- how your approach, in practice, divereged from the skill's rules and why
+- edge cases related to the specific task you worked on this time and you had to decide on the spot how to approach
+- inefficient steps you had to take
+
+Reflect on your use of the skill, and if pertinent, make a concrete proposition to the user of how to improve the skill for future uses.
+The idea is not to bloat the skill, but to refine it so next time you use it, you converge to a high quality result faster and more efficiently.
+The user will decide if they act on your proposition, and possibly propose their own adjustments based on your feedback.

@@ -26,10 +26,10 @@ export const plannedLabelsSync = defineSyncTable({
       .innerJoin(planned, eq(planned.id, plannedLabels.plannedId))
       .innerJoin(accounts, eq(accounts.id, planned.accountId))
   },
-  async protect(domainId, row, oldRow) {
+  async protect(domainId, row, oldRow, caller, executor) {
     const [canPlanned, canLabel] = await Promise.all([
-      canAccessPlanned(domainId, row.plannedId),
-      canAccessLabel(domainId, row.labelId),
+      canAccessPlanned(domainId, row.plannedId, executor),
+      canAccessLabel(domainId, row.labelId, executor),
     ])
 
     return {

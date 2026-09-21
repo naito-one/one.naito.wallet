@@ -1,6 +1,6 @@
 import { and, eq, not } from 'drizzle-orm'
 import { PgColumn, PgTable } from 'drizzle-orm/pg-core'
-import { db } from '../../db/database'
+import type { Executor } from '../../db/database'
 import {
   accounts,
   categories,
@@ -19,9 +19,6 @@ import {
   WalletNotFoundError,
 } from '../types'
 
-// TODO: would want to cache these because they might get called a lot if you are bulk inserting, but they guarantee integrity, so they should be rechecked everytime
-// probably just need an alternative endpoint for bulk insert (when rotating keys) that only checks once then does everything in a transaction
-
 /**
  * Whether the row `id` names `walletId` in its own `wallet_id` column. False if the row doesn't exist
  */
@@ -31,8 +28,9 @@ async function inWallet(
   idColumn: PgColumn,
   walletIdColumn: PgColumn,
   id: string,
+  executor: Executor,
 ): Promise<boolean> {
-  const rows = await db
+  const rows = await executor
     .select({ walletId: walletIdColumn })
     .from(table)
     .where(eq(idColumn, id))
@@ -49,8 +47,9 @@ async function inWalletThroughAccount(
   idColumn: PgColumn,
   accountIdColumn: PgColumn,
   id: string,
+  executor: Executor,
 ): Promise<boolean> {
-  const rows = await db
+  const rows = await executor
     .select({ walletId: accounts.walletId })
     .from(table)
     .innerJoin(accounts, eq(accounts.id, accountIdColumn))
@@ -61,25 +60,23 @@ async function inWalletThroughAccount(
 
 /**
  * The grant `userId` holds on `walletId` that hasn't been dropped, with the session holding the wallet's rotation lock if there is one
+ *
+ * The grant is locked until `executor`'s transaction ends, so it can't be dropped, and the rotation lock can't be set, before a write checked against it is stored. `lockWallet` locks every grant of the wallet for that reason
  */
 async function heldGrant(
   userId: string,
   walletId: string,
+  executor: Executor,
 ): Promise<
   | { accessLevel: string; grantedBy: string; lockedBy: string | null }
   | undefined
 > {
-  const [grant] = await db
+  const [grant] = await executor
     .select({
       accessLevel: walletGrants.accessLevel,
       grantedBy: walletGrants.grantedBy,
-      lockedBy: walletRotations.sessionId,
     })
     .from(walletGrants)
-    .leftJoin(
-      walletRotations,
-      eq(walletRotations.walletId, walletGrants.walletId),
-    )
     .where(
       and(
         eq(walletGrants.userId, userId),
@@ -88,7 +85,16 @@ async function heldGrant(
       ),
     )
     .limit(1)
-  return grant
+    .for('share')
+  if (!grant) {
+    return undefined
+  }
+  // a separate statement, since one that waited on the grant's lock still reads from the snapshot it started with and would miss a rotation lock set meanwhile
+  const [rotation] = await executor
+    .select({ sessionId: walletRotations.sessionId })
+    .from(walletRotations)
+    .where(eq(walletRotations.walletId, walletId))
+  return { ...grant, lockedBy: rotation?.sessionId ?? null }
 }
 
 /**
@@ -111,10 +117,11 @@ function checkUnlocked(caller: Caller, lockedBy: string | null) {
 export async function canAccessWallet(
   caller: Caller,
   walletId: string,
+  executor: Executor,
 ): Promise<boolean> {
-  const grant = await heldGrant(caller.userId, walletId)
+  const grant = await heldGrant(caller.userId, walletId, executor)
   if (!grant) {
-    const [exists] = await db
+    const [exists] = await executor
       .select({ id: wallets.id })
       .from(wallets)
       .where(eq(wallets.id, walletId))
@@ -138,8 +145,9 @@ export async function canAccessWallet(
 export async function canWriteWallet(
   caller: Caller,
   walletId: string,
+  executor: Executor,
 ): Promise<boolean> {
-  const grant = await heldGrant(caller.userId, walletId)
+  const grant = await heldGrant(caller.userId, walletId, executor)
   if (!grant) {
     return false
   }
@@ -148,13 +156,26 @@ export async function canWriteWallet(
 }
 
 /**
+ * @throws WalletLockedError while a session other than the caller's rotates `walletId`
+ */
+export async function assertUnlocked(
+  caller: Caller,
+  walletId: string,
+  executor: Executor,
+) {
+  const grant = await heldGrant(caller.userId, walletId, executor)
+  checkUnlocked(caller, grant?.lockedBy ?? null)
+}
+
+/**
  * Whether `userId` owns `walletId`: their own grant on it is one they issued themselves
  */
 export async function ownsWallet(
   userId: string,
   walletId: string,
+  executor: Executor,
 ): Promise<boolean> {
-  const grant = await heldGrant(userId, walletId)
+  const grant = await heldGrant(userId, walletId, executor)
   return grant?.grantedBy === userId
 }
 
@@ -173,10 +194,13 @@ export async function isOwnDomain(
  *
  * A dropped grant still counts, so a wallet everyone has left can't be claimed by someone new
  */
-export async function canClaimWallet(walletId: string): Promise<boolean> {
+export async function canClaimWallet(
+  walletId: string,
+  executor: Executor,
+): Promise<boolean> {
   return (
     (
-      await db
+      await executor
         .select({ walletId: walletGrants.walletId })
         .from(walletGrants)
         .where(eq(walletGrants.walletId, walletId))
@@ -191,8 +215,16 @@ export async function canClaimWallet(walletId: string): Promise<boolean> {
 export function canAccessAccount(
   walletId: string,
   accountId: string,
+  executor: Executor,
 ): Promise<boolean> {
-  return inWallet(walletId, accounts, accounts.id, accounts.walletId, accountId)
+  return inWallet(
+    walletId,
+    accounts,
+    accounts.id,
+    accounts.walletId,
+    accountId,
+    executor,
+  )
 }
 
 /**
@@ -201,6 +233,7 @@ export function canAccessAccount(
 export function canAccessCategory(
   walletId: string,
   categoryId: string,
+  executor: Executor,
 ): Promise<boolean> {
   return inWallet(
     walletId,
@@ -208,6 +241,7 @@ export function canAccessCategory(
     categories.id,
     categories.walletId,
     categoryId,
+    executor,
   )
 }
 
@@ -217,8 +251,16 @@ export function canAccessCategory(
 export function canAccessLabel(
   walletId: string,
   labelId: string,
+  executor: Executor,
 ): Promise<boolean> {
-  return inWallet(walletId, labels, labels.id, labels.walletId, labelId)
+  return inWallet(
+    walletId,
+    labels,
+    labels.id,
+    labels.walletId,
+    labelId,
+    executor,
+  )
 }
 
 /**
@@ -227,8 +269,9 @@ export function canAccessLabel(
 export function canAccessDebt(
   walletId: string,
   debtId: string,
+  executor: Executor,
 ): Promise<boolean> {
-  return inWallet(walletId, debts, debts.id, debts.walletId, debtId)
+  return inWallet(walletId, debts, debts.id, debts.walletId, debtId, executor)
 }
 
 /**
@@ -237,6 +280,7 @@ export function canAccessDebt(
 export function canAccessPlanned(
   walletId: string,
   plannedId: string,
+  executor: Executor,
 ): Promise<boolean> {
   return inWalletThroughAccount(
     walletId,
@@ -244,6 +288,7 @@ export function canAccessPlanned(
     planned.id,
     planned.accountId,
     plannedId,
+    executor,
   )
 }
 
@@ -253,6 +298,7 @@ export function canAccessPlanned(
 export function canAccessRecord(
   walletId: string,
   recordId: string,
+  executor: Executor,
 ): Promise<boolean> {
   return inWalletThroughAccount(
     walletId,
@@ -260,6 +306,7 @@ export function canAccessRecord(
     records.id,
     records.accountId,
     recordId,
+    executor,
   )
 }
 

@@ -25,8 +25,8 @@ export const plannedEntriesSync = defineSyncTable({
       .innerJoin(planned, eq(planned.id, plannedEntries.plannedId))
       .innerJoin(accounts, eq(accounts.id, planned.accountId))
   },
-  async protect(domainId, row, oldRow) {
-    const canPlanned = await canAccessPlanned(domainId, row.plannedId)
+  async protect(domainId, row, oldRow, caller, executor) {
+    const canPlanned = await canAccessPlanned(domainId, row.plannedId, executor)
 
     return {
       ...row,

@@ -35,8 +35,6 @@ export interface GrantFixture {
 
 /**
  * Create rows through `executor` and, for a suite that commits rather than rolling back, delete them again
- *
- * A test of `protect` or of `access.ts` has to commit: both read through the module-level `db` rather than the executor they were called under, so they cannot see an open transaction's writes
  */
 export function createFixtures(executor: Executor = db) {
   const userIds: string[] = []

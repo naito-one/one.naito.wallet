@@ -221,6 +221,24 @@ export const syncCursors = p.pgTable('sync_cursors', {
 })
 
 /**
+ * Rows a stream delivered that couldn't be opened yet, such as one sealed under a key whose grant hasn't arrived, kept in the server's form and opened again whenever the keys change. Never synced
+ */
+export const syncUndecoded = p.pgTable(
+  'sync_undecoded',
+  {
+    // the registration name, as in `syncTables`
+    table: p.text().notNull(),
+    rowId: p.uuid('row_id').notNull(),
+    // the domain of the stream that delivered it, which opening a row of a wallet table needs
+    domain: p.uuid().notNull(),
+    // the version kept, so only a newer one replaces it
+    opTime: p.timestamp('op_time', { withTimezone: true }).notNull(),
+    wire: p.jsonb().$type<{ [key: string]: unknown }>().notNull(),
+  },
+  (table) => [p.primaryKey({ columns: [table.table, table.rowId] })],
+)
+
+/**
  * A domain key rotation this device started and hasn't completed, so it resumes after a restart (docs/security-whitepaper.md, Section 8.3). Never synced
  */
 export const keyRotations = p.pgTable('key_rotations', {
@@ -238,6 +256,7 @@ export const keyRotations = p.pgTable('key_rotations', {
 export type WalletGrant = typeof walletGrants.$inferSelect
 export type KnownUser = typeof knownUsers.$inferSelect
 export type KeyRotation = typeof keyRotations.$inferSelect
+export type SyncUndecoded = typeof syncUndecoded.$inferSelect
 export type Wallet = typeof wallets.$inferSelect
 export type Account = typeof accounts.$inferSelect
 export type Category = typeof categories.$inferSelect

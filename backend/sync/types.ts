@@ -1,5 +1,7 @@
 import { InferSelectModel, SQL } from 'drizzle-orm'
 import { PgColumn, PgSelect, PgTable } from 'drizzle-orm/pg-core'
+// erased at runtime, so the engine still never loads the database module
+import type { Executor } from '../db/database'
 
 // untyped because this module is shared across tables of different shapes, real typing lives in each `sync/tables/*.ts` and the Drizzle schema it wraps
 export type Row = Record<string, unknown>
@@ -24,6 +26,14 @@ export interface InitialSyncFilter {
  * Storage the sync engine needs, kept narrow so a table can be backed by real Postgres or by an in-memory fake in tests
  */
 export interface SyncStore {
+  /**
+   * What the store's queries run on, passed to a table's access checks and `protect` so they read inside the same transaction
+   */
+  readonly executor: Executor
+  /**
+   * Run `fn` against a store bound to a new transaction, or a savepoint when this store already runs in one
+   */
+  transaction<T>(fn: (store: SyncStore) => Promise<T>): Promise<T>
   /**
    * Rows in `domainId` for the initial sync on connect
    */
@@ -80,7 +90,7 @@ export class SyncPermissionError extends Error {}
 export class ProtectionError extends Error {}
 
 /**
- * Thrown by `runSyncStream` when an incoming row can't be read, such as a date that doesn't parse
+ * Thrown by `runSyncStream` when an incoming row can't be read, such as one without an id or a date that doesn't parse
  */
 export class InvalidRowError extends Error {}
 
@@ -139,15 +149,25 @@ export interface SyncTableInput<T extends PgTable = PgTable> {
    *
    * @throws WalletLockedError or WalletNotFoundError to end the stream with its own code
    */
-  canAccess: (caller: Caller, domainId: string) => Promise<boolean>
+  canAccess: (
+    caller: Caller,
+    domainId: string,
+    executor: Executor,
+  ) => Promise<boolean>
   /**
    * Whether `caller` may write rows scoped to `domainId`, checked on every incoming batch since an access level can change while a stream is open. Mandatory for the same reason as `protect`, so every table has decided explicitly
    *
    * For a table scoped to a user, the domain says nothing about which wallet a row writes to, so `protect` checks that per row instead
    *
+   * Called inside the transaction that stores the batch, so the grant it reads can't be dropped before the batch is stored
+   *
    * @throws WalletLockedError to end the stream with its own code
    */
-  canWrite: (caller: Caller, domainId: string) => Promise<boolean>
+  canWrite: (
+    caller: Caller,
+    domainId: string,
+    executor: Executor,
+  ) => Promise<boolean>
   /**
    * Adds whatever joins are needed to reach the domain onto a select already scoped to `table`. If no joins are needed, don't provide the function, and the select is used as-is
    */
@@ -169,6 +189,7 @@ export interface SyncTableInput<T extends PgTable = PgTable> {
    * @param row The current row to protect
    * @param oldRow In case the row is being modified, this is the previous valid version of the row
    * @param caller Who is writing, for a table scoped to a user that checks write access per row
+   * @param executor The transaction the row is stored in
    * @returns A new row that contains valid column values only
    * @throws ProtectionError in case it's a new row and it is attached to invalid ids
    */
@@ -177,6 +198,7 @@ export interface SyncTableInput<T extends PgTable = PgTable> {
     row: InferSelectModel<T>,
     oldRow: InferSelectModel<T> | undefined,
     caller: Caller,
+    executor: Executor,
   ) => Promise<InferSelectModel<T>>
 }
 

@@ -30,6 +30,14 @@ export function createDrizzleSyncStore(
     joinDomain(executor.select(getTableColumns(table)).from(table).$dynamic())
 
   return {
+    executor,
+
+    transaction(fn) {
+      return executor.transaction((tx) =>
+        fn(createDrizzleSyncStore(config, tx)),
+      )
+    },
+
     async selectInitial(domainId, filter: InitialSyncFilter) {
       const rows = filter.since
         ? await baseQuery().where(

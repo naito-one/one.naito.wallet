@@ -3,7 +3,7 @@ import { randomInt } from 'node:crypto'
 import { db } from '../db/database'
 import { users } from '../db/schema'
 import { sHASH, verifySHASH } from '../lib/crypto'
-import { prepareWrites } from '../sync/engine'
+import { acceptWrites } from '../sync/engine'
 import { getSyncTable } from '../sync/registry'
 import { createDrizzleSyncStore } from '../sync/store'
 import { knownUsersSync } from '../sync/tables/knownUsers'
@@ -152,8 +152,7 @@ export async function replaceKeys(
     ]
     for (const [config, rows] of writes) {
       const store = createDrizzleSyncStore(config, tx)
-      const written = await prepareWrites(config, caller, userId, rows, store)
-      await store.upsert(written)
+      const written = await acceptWrites(config, caller, userId, rows, store)
 
       const stored = new Map(
         (

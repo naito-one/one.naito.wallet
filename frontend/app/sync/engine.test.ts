@@ -138,6 +138,8 @@ class FakeServer {
   ackDelay = 0
   acknowledge = true
   refuse?: (rows: Row[]) => boolean
+  // what a batch `refuse` selects is refused with
+  refuseCode: sync.SyncError['code'] = 'permission_denied'
   wallets: Row[] = []
 
   open = async (handshake: sync.SyncHandshake) => {
@@ -166,7 +168,7 @@ class FakeServer {
   received(stream: FakeStream, msg: sync.SyncInMessage) {
     this.log.push(`send ${stream.key}`)
     if (this.refuse?.(msg.rows)) {
-      setTimeout(() => stream.fail('permission_denied'))
+      setTimeout(() => stream.fail(this.refuseCode))
       return
     }
     if (!this.acknowledge) {
@@ -418,8 +420,26 @@ describe('local database', () => {
       labelId: crypto.randomUUID(),
     })
 
+    const undecoded = (table: string, rowId: string, domain: string) => ({
+      table,
+      rowId,
+      domain,
+      opTime: JANUARY,
+      wire: {},
+    })
+    await db
+      .insert(schema.syncUndecoded)
+      .values([
+        undecoded('accounts', forgotten.id, WALLET),
+        undecoded('wallets', WALLET, USER),
+        undecoded('accounts', kept.id, SHARED_WALLET),
+      ])
+
     await store.forgetWalletContents(WALLET)
 
+    expect(
+      (await db.select().from(schema.syncUndecoded)).map((e) => e.rowId),
+    ).toEqual([kept.id])
     expect(await db.select().from(schema.accounts)).toEqual([kept])
     expect(await db.select().from(schema.records)).toEqual([])
     expect(await db.select().from(schema.recordLabels)).toEqual([])
@@ -602,6 +622,33 @@ describe('sync engine', () => {
     expect(stored!.name).toBe('Remote')
   })
 
+  it('ignores an echo of its own upload, and keeps a newer local edit queued', async () => {
+    const row = account()
+    await engine.start(USER)
+    engine.setDemand('test', ['accounts'], [WALLET])
+    await db.insert(schema.accounts).values({ ...row, opTime: undefined })
+    await waitFor(async () => (await outbox()).length === 0)
+    const [uploaded] = server.stored
+
+    server.acknowledge = false
+    await db
+      .update(schema.accounts)
+      .set({ name: 'Newer' })
+      .where(eq(schema.accounts.id, row.id))
+    await waitFor(
+      () =>
+        server.log.filter((e) => e === `send accounts:${WALLET}`).length === 2,
+    )
+    server.current(`accounts:${WALLET}`)!.reply({
+      rows: [{ ...uploaded!, syncedAt: new Date().toISOString() }],
+    })
+    await delay(200)
+
+    const [stored] = await db.select().from(schema.accounts)
+    expect(stored!.name).toBe('Newer')
+    expect(await outbox()).toHaveLength(1)
+  })
+
   it('uploads a new wallet level by level: the wallet, then the grant claiming it, then what is in it', async () => {
     server.ackDelay = 20
     await engine.start(USER)
@@ -702,23 +749,64 @@ describe('sync engine', () => {
     expect(getDomainKey(WALLET)).toEqual(key)
   })
 
-  it('opens a wallet stream only once a held grant unwrapped its key, so no row is skipped', async () => {
+  it('opens a wallet stream without its key, moves past the rows it cannot open, and stores them once a grant brings the key', async () => {
+    const syncedAt = new Date('2026-02-01T00:00:00.000Z')
     server.initial.set(`accounts:${WALLET}`, [
-      await wire(syncTables.accounts, account()),
+      await wire(syncTables.accounts, account(), syncedAt),
     ])
     const held = await wire(syncTables.wallet_grants_held, grant())
     loginAgain()
 
     await engine.start(USER)
     engine.setDemand('test', ['accounts'], [WALLET])
-    await waitFor(() => engine.status.live > 0)
-    await delay(200)
-    expect(server.opened(`accounts:${WALLET}`)).toHaveLength(0)
+    await waitFor(
+      async () =>
+        (await createLocalStore(db).getCursor(`accounts:${WALLET}`)) !==
+        undefined,
+    )
+    expect(await db.select().from(schema.accounts)).toEqual([])
+    expect(await createLocalStore(db).getCursor(`accounts:${WALLET}`)).toEqual(
+      syncedAt,
+    )
 
     server.current(`wallet_grants_held:${USER}`)!.reply({ rows: [held] })
     await waitFor(
       async () => (await db.select().from(schema.accounts)).length === 1,
     )
+    expect(await db.select().from(schema.syncUndecoded)).toEqual([])
+  })
+
+  it('keeps only the newest version of a row it cannot open, until a newer readable one arrives', async () => {
+    const row = account()
+    const unheld = PRG(32)
+    const at = (ms: number) => new Date(JANUARY.valueOf() + ms)
+    const version = async (ms: number, key?: Uint8Array) => ({
+      ...(await encode(
+        syncTables.accounts,
+        { ...row, opTime: at(ms) },
+        WALLET,
+        key,
+      )),
+      syncedAt: new Date().toISOString(),
+    })
+    const stash = () => db.select().from(schema.syncUndecoded)
+    await engine.start(USER)
+    engine.setDemand('test', ['accounts'], [WALLET])
+    await waitFor(() => server.current(`accounts:${WALLET}`) !== undefined)
+    const stream = server.current(`accounts:${WALLET}`)!
+
+    stream.reply({ rows: [await version(1, unheld)] })
+    stream.reply({ rows: [await version(3, unheld)] })
+    stream.reply({ rows: [await version(2, unheld)] })
+    // readable, but older than what is stashed
+    stream.reply({ rows: [await version(0)] })
+    await waitFor(
+      async () => (await db.select().from(schema.accounts)).length === 1,
+    )
+    expect((await stash()).map((e) => e.opTime)).toEqual([at(3)])
+
+    stream.reply({ rows: [await version(4)] })
+    await waitFor(async () => (await stash()).length === 0)
   })
 
   it('fetches the wallet of a grant claimed on another device, which its stream cannot push', async () => {
@@ -821,40 +909,42 @@ describe('sync engine', () => {
     expect(server.stored).toHaveLength(1)
   })
 
-  it('keeps a wallet another session is rotating closed, with its rows queued, until a new key arrives', async () => {
+  it('goes back to a wallet whose rotation another session abandoned, with the same key, and uploads what it queued', async () => {
     server.failures.set(`accounts:${WALLET}`, 'unavailable')
+    const key = getDomainKey(WALLET)
     await engine.start(USER)
     engine.setDemand('test', ['accounts'], [WALLET])
     await waitFor(() => engine.status.locked.includes(WALLET))
-
     await db.insert(schema.accounts).values(account())
-    await delay(300)
-    expect(server.opened(`accounts:${WALLET}`)).toHaveLength(1)
+    await delay(100)
     expect(await outbox()).toHaveLength(1)
 
-    // the owner rotated the wallet and rewrapped our grant for the new key
+    // the flag is gone and the key never changed
     server.failures.clear()
-    const DOM_KEY_W = PRG(32)
-    server.current(`wallet_grants_held:${USER}`)!.reply({
-      rows: [
-        await wire(
-          syncTables.wallet_grants_held,
-          grant(
-            wrapDomainKey(
-              DOM_KEY_W,
-              WALLET,
-              KEYS.crypt.publicKey,
-              grantSuite(KEYS.suite.crypt),
-            ),
-          ),
-        ),
-      ],
-    })
 
     await waitFor(async () => (await outbox()).length === 0)
-    expect(server.opened(`accounts:${WALLET}`)).toHaveLength(2)
     expect(engine.status.locked).toEqual([])
-    expect(getDomainKey(WALLET)).toEqual(DOM_KEY_W)
+    expect(getDomainKey(WALLET)).toEqual(key)
+  })
+
+  it('keeps a batch refused while another session rotates its wallet queued whole, and uploads it once the rotation ends', async () => {
+    let rotating = true
+    server.refuse = () => rotating
+    server.refuseCode = 'unavailable'
+    await engine.start(USER)
+    await db.insert(schema.accounts).values([account(), account()])
+
+    await waitFor(() => engine.status.locked.includes(WALLET))
+    await delay(100)
+    expect(await outbox()).toHaveLength(2)
+    rotating = false
+
+    await waitFor(async () => (await outbox()).length === 0)
+    const batches = server
+      .opened(`accounts:${WALLET}`)
+      .flatMap((stream) => stream.sent)
+    expect(batches.every((batch) => batch.rows.length === 2)).toBe(true)
+    expect(engine.status.locked).toEqual([])
   })
 
   it('drops the grant of a wallet the server no longer has, like revoked access', async () => {
@@ -912,7 +1002,7 @@ describe('sync engine', () => {
     expect(await outbox()).toEqual([])
   })
 
-  it('fetches a wallet again once its grant carries a rotated key, since the wallet stream skipped its re-encrypted row', async () => {
+  it('stores a wallet row re-encrypted under a rotated key once its grant brings the key', async () => {
     const home = {
       id: WALLET,
       name: 'Home',
@@ -926,22 +1016,31 @@ describe('sync engine', () => {
     ])
     loginAgain()
     await engine.start(USER)
-    await waitFor(() => engine.status.live >= 2)
+    engine.setDemand('test', ['wallets'])
+    await waitFor(() => server.current(`wallets:${USER}`) !== undefined)
 
     // renamed during the rotation, which re-encrypted it under the new key
     const DOM_KEY_W = PRG(32)
-    server.wallets = [
-      await encode(
-        syncTables.wallets,
+    server.current(`wallets:${USER}`)!.reply({
+      rows: [
         {
-          ...home,
-          name: 'Renamed',
-          opTime: new Date('2026-02-01T00:00:00.000Z'),
+          ...(await encode(
+            syncTables.wallets,
+            {
+              ...home,
+              name: 'Renamed',
+              opTime: new Date('2026-02-01T00:00:00.000Z'),
+            },
+            undefined,
+            DOM_KEY_W,
+          )),
+          syncedAt: new Date().toISOString(),
         },
-        undefined,
-        DOM_KEY_W,
-      ),
-    ]
+      ],
+    })
+    await waitFor(
+      async () => (await db.select().from(schema.syncUndecoded)).length === 1,
+    )
     server.current(`wallet_grants_held:${USER}`)!.reply({
       rows: [
         await wire(
@@ -963,6 +1062,21 @@ describe('sync engine', () => {
     )
   })
 
+  it('says the keys are ready once it unwrapped the grants it stored, and not after stopping', async () => {
+    await createLocalStore(db).applyRemote(syncTables.wallet_grants_held, [
+      grant(),
+    ])
+    loginAgain()
+    expect(engine.status.keysReady).toBe(false)
+
+    await engine.start(USER)
+    expect(engine.status.keysReady).toBe(true)
+    expect(getDomainKey(WALLET)).toBeDefined()
+
+    await engine.stop()
+    expect(engine.status.keysReady).toBe(false)
+  })
+
   it('clears every synced row, cursor and queued change', async () => {
     server.initial.set(`known_users:${USER}`, [
       await wire(syncTables.known_users, knownPeer()),
@@ -972,12 +1086,20 @@ describe('sync engine', () => {
       async () => (await db.select().from(schema.knownUsers)).length === 1,
     )
     await db.insert(schema.accounts).values(account())
+    await db.insert(schema.syncUndecoded).values({
+      table: 'accounts',
+      rowId: crypto.randomUUID(),
+      domain: WALLET,
+      opTime: JANUARY,
+      wire: {},
+    })
 
     await engine.clear()
 
     expect(await db.select().from(schema.knownUsers)).toEqual([])
     expect(await db.select().from(schema.accounts)).toEqual([])
     expect(await db.select().from(schema.syncCursors)).toEqual([])
+    expect(await db.select().from(schema.syncUndecoded)).toEqual([])
     expect(await outbox()).toEqual([])
   })
 })

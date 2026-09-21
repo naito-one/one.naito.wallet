@@ -24,10 +24,10 @@ export const plannedSync = defineSyncTable({
   joinDomain(query) {
     return query.innerJoin(accounts, eq(accounts.id, planned.accountId))
   },
-  async protect(domainId, row, oldRow) {
+  async protect(domainId, row, oldRow, caller, executor) {
     const [canAccount, canCategory] = await Promise.all([
-      canAccessAccount(domainId, row.accountId),
-      canAccessCategory(domainId, row.categoryId),
+      canAccessAccount(domainId, row.accountId, executor),
+      canAccessCategory(domainId, row.categoryId, executor),
     ])
 
     return {

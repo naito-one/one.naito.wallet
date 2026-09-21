@@ -62,8 +62,8 @@ const items = computed<WalletItem[]>(() => {
     let status = WalletStatus.ok
     // all status is related to online features. don't bother if we are not logged in.
     // also takes care of a locked session, so wallets don't appear as "unreadable" in the background
-    // TODO: still flashes as "unreadable" between setting session and unwrapping the keys
-    if (session.value) {
+    // and waits for the stored grants to be unwrapped, since until then no wallet has a domain key
+    if (session.value && $sync.status.keysReady) {
       if ($rotation.status.stuck.includes(wallet.id)) {
         status = WalletStatus.resumable
       } else if ($rotation.status.rotating.includes(wallet.id)) {

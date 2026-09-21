@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import type { Executor } from '../db/database'
 import { accounts } from '../db/schema'
 import { delay } from '../lib/shared'
 import {
@@ -40,11 +41,17 @@ import {
  * Takes the same `SyncTableConfig` a registered table produces, and resolves id/domain/opTime/deleted the same way `createDrizzleSyncStore` does — off `config.keys` — rather than duplicating those key names by hand. A row's domain is still read off a plain property, so this only mirrors a table whose `domain` column lives on its own row; a table needing `joinDomain` to reach its domain isn't exercised by this fake
  */
 class FakeSyncStore implements SyncStore {
+  // the fake table configs below never read it
+  readonly executor = {} as Executor
   private rows = new Map<string, Row>()
   private keys: SyncTableConfig['keys']
 
   constructor(config: SyncTableConfig) {
     this.keys = config.keys
+  }
+
+  transaction<T>(fn: (store: SyncStore) => Promise<T>): Promise<T> {
+    return fn(this)
   }
 
   seed(row: Row) {
@@ -485,6 +492,42 @@ describe('sync engine', () => {
     expect(stream.closed).toBe(true)
   })
 
+  it('refuses a batch from a user who may only read even when no row in it has an id', async () => {
+    const run = runSyncStream(
+      configWith({ canWrite: async () => false }),
+      CALLER,
+      handshake,
+      stream,
+      deps,
+    )
+    await waitFor(() => events.hasListeners())
+
+    stream.push({ batch: 'batch-6', rows: [{ payload: 'No id' }] })
+
+    await expect(run).rejects.toThrow(/only read/)
+    expect(stream.sent.some((m) => m.ack === 'batch-6')).toBe(false)
+    expect(stream.sent.at(-1)?.error?.code).toBe('permission_denied')
+  })
+
+  it('refuses a row without an id as invalid, instead of dropping it', async () => {
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+    await waitFor(() => events.hasListeners())
+
+    const row = makeRow()
+    stream.push({
+      batch: 'batch-7',
+      rows: [
+        { ...row, opTime: (row.opTime as Date).toISOString() },
+        { payload: 'No id', opTime: (row.opTime as Date).toISOString() },
+      ],
+    })
+
+    await expect(run).rejects.toThrow(InvalidRowError)
+    expect(store.get(row.id as string)).toBeUndefined()
+    expect(stream.sent.some((m) => m.ack === 'batch-7')).toBe(false)
+    expect(stream.sent.at(-1)?.error?.code).toBe('invalid_argument')
+  })
+
   it('writes a newly created row to the store', async () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
@@ -588,39 +631,23 @@ describe('sync engine', () => {
     expect(stream.sent.at(-1)?.error?.code).toBe('permission_denied')
   })
 
-  it("suppresses an echo of the client's own write, but forwards later independent changes", async () => {
+  it("pushes the client's own write back to it, which the client ignores itself", async () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
     await waitFor(() => events.hasListeners())
 
-    const id = crypto.randomUUID()
-    const opTime = '2026-01-05T00:00:00.000Z'
+    const row = makeRow()
     stream.push({
-      rows: [{ ...makeRow({ id }), id, opTime }],
+      rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
     })
-    await waitFor(() => store.get(id) !== undefined)
-
-    // simulate the trigger firing for this exact write — should be suppressed
-    events.emit({ ids: [id], action: 'INSERT', timestamp: opTime })
-    await delay(30)
-    expect(pushed()).toHaveLength(0)
-
-    // a later, independent change to the same row must NOT be suppressed
-    store.seed({
-      ...store.get(id)!,
-      payload: 'Changed elsewhere',
-      opTime: new Date('2026-01-06T00:00:00.000Z'),
-    })
+    await waitFor(() => store.get(row.id as string) !== undefined)
     events.emit({
-      ids: [id],
-      action: 'UPDATE',
-      timestamp: '2026-01-06T00:00:00.000Z',
+      ids: [row.id as string],
+      action: 'INSERT',
+      timestamp: new Date().toISOString(),
     })
 
     await waitFor(() => pushed().length > 0)
-    expect(pushed()[0]!.rows[0]).toMatchObject({
-      id,
-      payload: 'Changed elsewhere',
-    })
+    expect(pushed()[0]!.rows.map((r) => r.id)).toEqual([row.id])
 
     stream.end()
     await run

@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { subscriber } from '../../db/database'
+import { db, subscriber } from '../../db/database'
 import { Caller, WalletLockedError, WalletNotFoundError } from '../types'
 import { canAccessWallet } from './access'
 import { createFixtures, type Fixtures } from './fixtures'
@@ -7,7 +7,7 @@ import { createFixtures, type Fixtures } from './fixtures'
 /**
  * Runs `access.ts` against Postgres, since every answer it gives comes from a query
  *
- * These read through the module-level `db` rather than an executor, so nothing here can run inside a transaction that is rolled back. Each test commits and deletes what it wrote
+ * Each test commits and deletes what it wrote
  */
 
 const SESSION = '55555555-5555-4555-8555-555555555555'
@@ -38,7 +38,7 @@ describe('canAccessWallet', () => {
     const userId = await fixtures.user()
     const walletId = await fixtures.goneWallet()
 
-    await expect(canAccessWallet(caller(userId), walletId)).rejects.toThrow(
+    await expect(canAccessWallet(caller(userId), walletId, db)).rejects.toThrow(
       WalletNotFoundError,
     )
   })
@@ -48,7 +48,7 @@ describe('canAccessWallet', () => {
     const walletId = await fixtures.wallet()
     await fixtures.grant({ userId: ownerId, walletId, grantedBy: ownerId })
 
-    expect(await canAccessWallet(caller(userId), walletId)).toBe(false)
+    expect(await canAccessWallet(caller(userId), walletId, db)).toBe(false)
   })
 
   it('refuses a wallet whose grant was dropped, instead of reporting it gone', async () => {
@@ -61,7 +61,7 @@ describe('canAccessWallet', () => {
       deleted: true,
     })
 
-    expect(await canAccessWallet(caller(userId), walletId)).toBe(false)
+    expect(await canAccessWallet(caller(userId), walletId, db)).toBe(false)
   })
 
   it('serves the session rotating the wallet and holds every other one back', async () => {
@@ -70,9 +70,9 @@ describe('canAccessWallet', () => {
     await fixtures.grant({ userId, walletId, grantedBy: userId })
     await fixtures.lock(walletId, SESSION)
 
-    expect(await canAccessWallet(caller(userId), walletId)).toBe(true)
+    expect(await canAccessWallet(caller(userId), walletId, db)).toBe(true)
     await expect(
-      canAccessWallet(caller(userId, OTHER_SESSION), walletId),
+      canAccessWallet(caller(userId, OTHER_SESSION), walletId, db),
     ).rejects.toThrow(WalletLockedError)
   })
 })

@@ -34,16 +34,16 @@ export const walletsSync = defineSyncTable({
     // the owner is the only one told their wallet is deleted. to everyone else it reads as their access being revoked, so the copy on their device stays until they choose to keep it or drop it
     or(not(wallets.deleted), eq(walletGrants.grantedBy, walletGrants.userId)),
   ),
-  async protect(domainId, row, oldRow, caller) {
+  async protect(domainId, row, oldRow, caller, executor) {
     // the owner deleting the wallet is them leaving it, which a rotation lock doesn't stop (docs/security-whitepaper.md, Section 8.3)
-    if (row.deleted && (await ownsWallet(caller.userId, row.id))) {
+    if (row.deleted && (await ownsWallet(caller.userId, row.id, executor))) {
       return row
     }
     // wallet has a many-to-many relationship through wallet_grants, so there are no fields the user could overwrite here to relocate the wallet
     // a wallet nobody holds yet is one being created, whose claim is uploaded right after it
     const [canWrite, canClaim] = await Promise.all([
-      canWriteWallet(caller, row.id),
-      canClaimWallet(row.id),
+      canWriteWallet(caller, row.id, executor),
+      canClaimWallet(row.id, executor),
     ])
     if (!canWrite && !canClaim) {
       throw new ProtectionError('Tried to write to a wallet you can only read')

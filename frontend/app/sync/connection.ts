@@ -1,5 +1,5 @@
 import type { sync } from '../lib/client'
-import { decode, encode } from './codec'
+import { decodeAll, encode } from './codec'
 import type { ClientSyncTable, Row } from './registry'
 import type { LocalStore } from './store'
 
@@ -133,27 +133,20 @@ export class Connection {
   }
 
   private async apply(wire: Row[]) {
-    const rows: Row[] = []
     let syncedAt: Date | undefined
     for (const row of wire) {
       const at = new Date(row.syncedAt as string)
       if (!isNaN(at.valueOf()) && (!syncedAt || at > syncedAt)) {
         syncedAt = at
       }
-      try {
-        rows.push(await decode(this.table, row, this.domainId))
-      } catch (err) {
-        // TODO: Phase 3, a row that doesn't decrypt yet because its key hasn't arrived should be fetched again once it has, rather than skipped for good
-        console.error(
-          `Skipping unreadable ${this.table.name} row ${row.id}`,
-          err,
-        )
-      }
     }
+    // the cursor moves past a row that can't be opened, which is kept and opened once the keys change
+    const { rows, undecoded } = await decodeAll(this.table, wire, this.domainId)
     await this.deps.store.applyRemote(
       this.table,
       rows,
       syncedAt && { stream: this.key, syncedAt },
+      undecoded,
     )
     await this.deps.onApplied(this, rows)
   }

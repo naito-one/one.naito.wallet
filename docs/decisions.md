@@ -208,11 +208,19 @@ Registrations are named explicitly, and the name is what the client gives in its
 
 ### A grant you issued yourself is rewritten on `wallet_grants_held`
 
-**Decision.** `wallet_grants_held` accepts a rewrite of a grant the user issued to themselves, with the same write check as `wallet_grants_issued`. A grant someone else issued can still only be dropped there.
+**Decision.** `wallet_grants_held` accepts a rewrite of a grant the user issued to themselves. A grant someone else issued can still only be dropped there. The rewrite is refused only while another session holds the wallet's rotation flag, since the user's own grant always lets them write (see An owner's own grant always lets them write).
 
 The user's own grant is in both domains, and the client uploads it on `wallet_grants_held`, the lower level, since that is the only stream that accepts a claim. A rotation rewrapping the owner's own grant therefore goes up there too. Keeping only `op_time` and `deleted` from it, as for any other grant, would silently discard the new key material and acknowledge the write.
 
 **Rejected: routing the rewrite to `wallet_grants_issued`.** The client would have to tell a claim from a rewrite, which it can't from the local row alone, since both are local writes of the same grant.
+
+### An owner's own grant always lets them write
+
+**Decision.** Both grant registrations store a grant whose `userId` is its `grantedBy` with `accessLevel` set to `write`, whatever the client sent. An owner can't downgrade their own access.
+
+A downgraded owner could no longer share, revoke or rotate their wallet, and nobody else could either, since only the owner issues grants. The check on rewriting a self-issued grant on `wallet_grants_held` could then only be reached by an owner who had locked themselves out.
+
+**Rejected: keeping the write check on that rewrite.** It refused an owner who downgraded themselves from upgrading back, which protects nothing: they were the one who downgraded, and they own the wallet.
 
 ### A newly granted wallet is fetched, not pushed
 
@@ -232,17 +240,23 @@ It is the only such case. Every other table that reaches its domain through a jo
 
 Neither is a security boundary. A dropped grant forgets its key on the client, and a revocation rotates it. They only stop the server routing ciphertext to someone who no longer holds the wallet.
 
-### A stream opens only once the key its rows are sealed under is held
+### A row that can't be opened yet is kept, and the cursor moves past it
 
-**Decision.** The sync engine unwraps held grants itself: those already stored when it starts, since their stream never delivers them again, and those `wallet_grants_held` delivers, before that stream counts as live and before the wallets they name are fetched. A wallet-scoped stream opens only once its wallet's domain key is held, and the `wallets` stream, which spans every held wallet, once the held grants and the known users vouching for their granters have completed their initial sync.
+**Decision.** The sync engine unwraps held grants itself: those already stored when it starts, since their stream never delivers them again, and those `wallet_grants_held` delivers. Streams open without waiting for any key. A row that can't be opened, such as one sealed under a key whose grant hasn't arrived, is kept in the local-only `sync_undecoded` table in the server's form, with the domain of the stream that delivered it. The stream's cursor still moves past it. Whenever the keys change, the engine opens every kept row again and stores those that open, under last-write-wins.
 
-A row that cannot be opened is skipped, and the stream's cursor still moves past it. A stream opened before its key arrived would therefore lose those rows for good rather than merely receive them late.
+A kept row is replaced only by a newer version, whether that version opens or not. An older version that opens is stored but leaves the newer kept one in place.
 
-Every wallet-scoped stream also waits for that initial sync, even when a key for its wallet is already held. A grant may carry a key rotated while the device was away, and the wallet's rows sealed under it could otherwise arrive before the grant does.
+This covers every case where rows arrive before their key: a rotation completed while the device was away, a row re-encrypted during a rotation that reaches the device before its rewrapped grant, and a wallet row from a peer the user hasn't verified yet. Nothing has to be fetched again, and nothing waits for a key before opening a stream.
 
-**Rejected: a live query on `wallet_grants` in the app**, calling `unwrapHeldGrants` on every change. It needs nothing from the engine, but nothing orders it before the streams and the wallet fetch that need its keys.
+**Cost accepted.** A row that never opens, such as one the server tampered with, stays in `sync_undecoded` for good and is tried again on every key change. It is removed with its wallet, and on logout.
 
-**Rejected: holding the cursor back behind an unreadable row**, and reopening the stream once its key arrives. It would also recover rows skipped for other reasons, but needs the engine to track which rows failed and why, where not opening the stream prevents the case that actually happens.
+**Rejected: opening a stream only once its key is held.** A wallet-scoped stream waited for its domain key and for the held grants' initial sync, and a stream refused while another session rotated its wallet stayed closed until a different key arrived. That needed the engine to track key availability and the key held when each wallet was refused, and to fetch a rotated wallet's row again from `GET /api/wallets`, since the `wallets` stream spans every wallet and couldn't wait for one. An abandoned rotation never changes the key, so a device refused during one kept the wallet closed until it restarted.
+
+**Rejected: holding the cursor back behind an unreadable row**, and reopening the stream once its key arrives. One wallet row from an unverified peer would pin the `wallets` cursor, so every reconnection would download from that row again, and an open stream would still have to close to stop later messages moving its cursor.
+
+**Rejected: re-requesting the failed rows by id**, through a new handshake field. It changes the protocol, and every key change has to reconnect the streams concerned, where keeping the row needs neither.
+
+**Rejected: a live query on `wallet_grants` in the app**, calling `unwrapHeldGrants` on every change. It needs nothing from the engine, but nothing orders it before the wallet fetch that needs its keys.
 
 ### A grant is verified against the known-users entry of whoever issued it
 
@@ -326,11 +340,11 @@ If the device loses its local database first, nothing can finish the rotation, a
 
 A password change rotates every wallet the user owns this way first. It then sends the one request that replaces the account's keys, along with the new grants and known users (see A password change is one request).
 
-**The flag also stops the server delivering the wallet to other sessions.** Their streams of the wallet end with `unavailable`. A client refused this way keeps the wallet's streams closed and its rows queued until it holds a different key than the one it held when refused, which is how its rewrapped grant shows. Otherwise a row re-encrypted under the new key would reach it before that grant, be skipped, and the stream's cursor would move past it for good (see A stream opens only once the key its rows are sealed under is held).
+**The flag also stops the server delivering the wallet to other sessions.** Their streams of the wallet end with `unavailable`, and reconnect with the usual backoff until the rotation ends, whether it completes or is abandoned. A row re-encrypted under the new key that reaches a device before its rewrapped grant is kept until the grant arrives (see A row that can't be opened yet is kept, and the cursor moves past it).
 
-The `wallets` stream spans every wallet the user holds, so it can't be refused for one of them. It skips the wallet row re-encrypted under the new key, and the client fetches that row again from `GET /api/wallets` once a grant brings the new key.
+**Refused rows are kept.** `unavailable` is the lock's own error code. The engine keeps a batch refused under it in the outbox as it is and sends it again once the stream reconnects, where a batch refused under any other code is resent row by row and the refused row dropped for good. Splitting an `unavailable` batch would find nothing, since every row of the wallet is refused until the rotation ends.
 
-**Refused rows are kept.** `unavailable` is the lock's own error code. The engine keeps a row refused under it in the outbox and sends it once the wallet is readable again, where a row refused under any other code is dropped for good.
+**Setting the flag waits for writes in flight.** A write reads the caller's grant `FOR SHARE`, and stores its batch in the same transaction. `POST /api/wallets/:id/rotation` locks every grant of the wallet `FOR UPDATE` before setting the flag, so it waits for a write already past its check to be stored, and a write arriving meanwhile waits for the flag and is refused. Otherwise a write checked just before the flag could land under the old key after the rotating device downloaded the row, and win over its re-encrypted version. The waits last as long as one batch's transaction, and nothing is retried.
 
 **The re-encrypted rows take their stored `op_time` plus one millisecond**, the least last-write-wins accepts. Another device may have edited a row offline after its stored version, and upload the edit once the rotation completed. The edit is later than the rotation's version, so it still wins. Stamped with the current time, the rotation would silently overwrite it.
 
@@ -455,6 +469,20 @@ The two directions differ in who controls the order. A client decides what it se
 **Rejected: holding back a row the local database refuses**, and retrying it once its parent arrives. Needs somewhere outside the database to keep it, for the benefit of a constraint that then protects nothing.
 
 **Cost accepted.** The local database no longer guarantees integrity. Nothing cascades on a physical local deletion, so forgetting a wallet has to delete its tables' rows itself, and queries have to tolerate a row whose parent is not stored, as they already did for a parent category or a transfer link. Uniqueness is the application's to keep, including one category per `key` in a wallet, which the server could not enforce either; see Default categories and duplicate keys.
+
+### A write is checked and stored in one transaction
+
+**Decision.** `acceptWrites` runs a batch's `canWrite`, every row's `protect` and the upsert in one transaction, and every access check reads through it. `heldGrant` reads the caller's grant `FOR SHARE`, so the grant can't be dropped or downgraded, nor the wallet's rotation flag set, between the check and the rows being stored. The rotation flag is read in a statement of its own after the grant: a statement that waited on the grant's lock still reads from the snapshot it started with, and would miss a flag set while it waited.
+
+A drop or downgrade of the grant waits for the batch to commit, and a batch arriving during one waits for it and then sees the dropped grant. Two batches that each hold a grant `FOR SHARE` and then update it can deadlock. Postgres aborts one of them, and the client reconnects and sends it again, as after any error.
+
+**Rejected: one transaction without row locks.** Under read committed, a grant dropped after the check still commits before the rows do, so the transaction alone narrows the window without closing it. A write landing just after its grant was dropped matters little, but one landing under the old key after a rotation started loses data.
+
+### The server pushes a client's own writes back to it
+
+**Decision.** A stream pushes every change in its domain, the client's own writes included. The client ignores an echo by itself: its `replace_if_newer` trigger keeps the stored row when the received `op_time` is not newer, and an acknowledgement only clears an outbox entry whose `op_time` still matches.
+
+**Rejected: an echo map on the server**, recording each row a stream wrote so the change it caused wasn't pushed back. A write dropped by last-write-wins never fires a notification, so its entry stayed for the life of the stream. Two writes at the same `op_time` from different connections suppressed the wrong one. An echo costs one message and changes nothing.
 
 ### Local writes are queued by trigger, not found by timestamp
 

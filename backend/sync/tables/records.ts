@@ -26,13 +26,14 @@ export const recordsSync = defineSyncTable({
   joinDomain(query) {
     return query.innerJoin(accounts, eq(accounts.id, records.accountId))
   },
-  async protect(domainId, row, oldRow) {
+  async protect(domainId, row, oldRow, caller, executor) {
     // transferId is left unchecked, since the other half of a transfer arrives in the same batch and isn't stored yet (docs/decisions.md)
     const [canAccount, canCategory, canDebt, canPlanned] = await Promise.all([
-      canAccessAccount(domainId, row.accountId),
-      canAccessCategory(domainId, row.categoryId),
-      row.debtId === null || canAccessDebt(domainId, row.debtId),
-      row.plannedId === null || canAccessPlanned(domainId, row.plannedId),
+      canAccessAccount(domainId, row.accountId, executor),
+      canAccessCategory(domainId, row.categoryId, executor),
+      row.debtId === null || canAccessDebt(domainId, row.debtId, executor),
+      row.plannedId === null ||
+        canAccessPlanned(domainId, row.plannedId, executor),
     ])
 
     return {

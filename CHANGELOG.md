@@ -22,6 +22,8 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - Revoking someone's access to a wallet gives it a new key: every row, deleted ones included, is re-encrypted and uploaded again while the server refuses the wallet to every other session, and the key is wrapped again for everyone who keeps access. An interrupted rotation resumes where it stopped.
 - Changing your password first gives every wallet you own a new key, since the old password unwraps the old ones.
 - Only a wallet's owner can share it.
+- A write racing a revocation or the start of a key rotation can no longer land after it: the server checks access and stores a batch in one transaction, holding the caller's grant until the batch is stored, and setting the rotation flag waits for writes already in flight.
+- A wallet's owner can no longer downgrade their own access, which would have left nobody able to share, revoke or rotate the wallet.
 - Revoking someone's access now asks the owner to confirm the full list of people who keep access, with the version and verification date of each one's verified keys, so a known user the server replayed under an old key is visible before the wallet is rewrapped for them.
 
 ### Added
@@ -54,6 +56,10 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 ### Fixed
 
+- A device that saw a wallet being rotated by another session no longer keeps it locked until a restart when that rotation is abandoned.
+- A row that arrives before the key it is sealed under, such as one re-encrypted during a rotation or a wallet shared by someone not verified yet, is kept and opened once the key arrives, instead of being skipped for good.
+- The wallet list no longer flashes wallets as unreadable while unlocking the session.
+- The server refuses a batch holding a row without an id, instead of dropping the row silently, and refuses any batch from a user who may only read.
 - A newly created wallet uploads from the device that created it, instead of staying queued for want of its domain key.
 - A wallet syncs to every device its owner logs in on, and again after logging back in following a reload, instead of only from the device that created it until a reload. Its rows are no longer skipped for good when they arrive before its key.
 - Uploading a large batch through the sync engine no longer fails once it exceeds about 200 rows.

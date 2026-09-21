@@ -1,6 +1,10 @@
+import { eq, TransactionRollbackError } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { subscriber } from '../../db/database'
-import { prepareWrites } from '../engine'
+import { db, subscriber } from '../../db/database'
+import { accounts, walletGrants, walletRotations } from '../../db/schema'
+import { delay } from '../../lib/shared'
+import { lockWallet } from '../../wallets/wallets.service'
+import { acceptWrites } from '../engine'
 import { getSyncTable } from '../registry'
 import { createDrizzleSyncStore } from '../store'
 import {
@@ -9,7 +13,9 @@ import {
   Row,
   SyncPermissionError,
   SyncTableConfig,
+  WalletLockedError,
 } from '../types'
+import { accountsSync } from './accounts'
 import { createFixtures, type Fixtures } from './fixtures'
 import { recordsSync } from './records'
 import { heldWalletGrantsSync, issuedWalletGrantsSync } from './walletGrants'
@@ -18,9 +24,9 @@ import { walletsSync } from './wallets'
 /**
  * Runs the server's whole write path against Postgres: the access check a batch goes through, the merge onto the stored row, and each table's own `protect`
  *
- * This is what decides whether one user's write can reach another user's data, and every answer it gives comes from a query, so none of it can be covered without a database. `prepareWrites` is the entry point a stream and an endpoint both write through, and it returns the rows that would be stored rather than storing them
+ * This is what decides whether one user's write can reach another user's data, and every answer it gives comes from a query, so none of it can be covered without a database. `acceptWrites` is the entry point a stream and an endpoint both write through
  *
- * Each test commits and deletes what it wrote, since `protect` reads through the module-level `db` rather than the executor it was called under
+ * Fixtures are committed and deleted after each test, since the tests of row locks need a second connection to see them. Each write is rolled back
  */
 
 const SESSION = '55555555-5555-4555-8555-555555555555'
@@ -48,21 +54,52 @@ const caller = (userId: string, sessionId = SESSION): Caller => ({
 })
 
 /**
- * What a stream does with one incoming batch, up to the point of storing it
+ * What a stream does with one incoming batch, rolled back once stored
+ *
+ * @returns The rows stored
  */
-function write(
+async function write(
   config: SyncTableConfig,
   who: Caller,
   domainId: string,
   rows: Row[],
-) {
-  return prepareWrites(
-    config,
-    who,
-    domainId,
-    rows,
-    createDrizzleSyncStore(config),
-  )
+): Promise<Row[]> {
+  let written: Row[] = []
+  try {
+    await db.transaction(async (tx) => {
+      written = await acceptWrites(
+        config,
+        who,
+        domainId,
+        rows,
+        createDrizzleSyncStore(config, tx),
+      )
+      tx.rollback()
+    })
+  } catch (err) {
+    if (!(err instanceof TransactionRollbackError)) {
+      throw err
+    }
+  }
+  return written
+}
+
+/**
+ * A new grant as a client uploads it, before `protect` fixes it
+ */
+function newGrant(fields: Row): Row {
+  return {
+    id: crypto.randomUUID(),
+    accessLevel: 'write',
+    grantedAt: LATER,
+    cipher: 'AA==',
+    encDomainKey: 'AA==',
+    cipherSuite: 'suite',
+    signature: 'AA==',
+    opTime: LATER,
+    deleted: false,
+    ...fields,
+  }
 }
 
 /**
@@ -92,6 +129,118 @@ describe('a batch as a whole', () => {
         { id: crypto.randomUUID(), accountId: account.id, opTime: LATER },
       ]),
     ).rejects.toThrow(SyncPermissionError)
+  })
+
+  it('holds a rotation flag back until a write that already passed its checks is stored', async () => {
+    const { ownerId, walletId } = await shared('write')
+    const account = await fixtures.account(walletId)
+    const config = getSyncTable(accountsSync.name)
+    let settled = false
+    let locking: Promise<string> | undefined
+
+    await db.transaction(async (tx) => {
+      await acceptWrites(
+        config,
+        caller(ownerId),
+        walletId,
+        // newer than the fixture, so last-write-wins stores it
+        [{ id: account.id, payload: 'AQ==', opTime: new Date() }],
+        createDrizzleSyncStore(config, tx),
+      )
+      locking = lockWallet(caller(ownerId, OTHER_SESSION), walletId)
+      void locking.finally(() => (settled = true))
+      await delay(200)
+      expect(settled).toBe(false)
+    })
+
+    expect(await locking).toBe('held')
+    const [stored] = await db
+      .select({ payload: accounts.payload })
+      .from(accounts)
+      .where(eq(accounts.id, account.id))
+    expect(stored!.payload).toBe('AQ==')
+  })
+
+  it('refuses a write that waited on a rotation flag being set', async () => {
+    const { holderId, walletId } = await shared('write')
+    const account = await fixtures.account(walletId)
+    let writing: Promise<Row[]> | undefined
+
+    // what `lockWallet` does, held open while the write arrives
+    await db.transaction(async (tx) => {
+      await tx
+        .select({ id: walletGrants.id })
+        .from(walletGrants)
+        .where(eq(walletGrants.walletId, walletId))
+        .for('update')
+      await tx
+        .insert(walletRotations)
+        .values({ walletId, sessionId: OTHER_SESSION })
+      writing = write(
+        getSyncTable(accountsSync.name),
+        caller(holderId),
+        walletId,
+        [{ id: account.id, payload: 'AQ==', opTime: LATER }],
+      )
+      writing.catch(() => {})
+      await delay(200)
+    })
+
+    await expect(writing).rejects.toThrow(WalletLockedError)
+  })
+})
+
+describe("an owner's own grant", () => {
+  const held = getSyncTable(heldWalletGrantsSync.name)
+  const issued = getSyncTable(issuedWalletGrantsSync.name)
+
+  it('always lets them write, whichever registration writes it', async () => {
+    const userId = await fixtures.user()
+    const claimed = await fixtures.wallet()
+    const walletId = await fixtures.wallet()
+    const own = await fixtures.grant({ userId, walletId, grantedBy: userId })
+    const downgrade = {
+      id: own.id,
+      walletId,
+      accessLevel: 'read',
+      opTime: LATER,
+      deleted: false,
+    }
+
+    const [claim] = await write(held, caller(userId), userId, [
+      newGrant({
+        walletId: claimed,
+        userId,
+        grantedBy: userId,
+        accessLevel: 'read',
+      }),
+    ])
+    const [viaHeld] = await write(held, caller(userId), userId, [downgrade])
+    const [viaIssued] = await write(issued, caller(userId), userId, [downgrade])
+
+    expect(claim).toMatchObject({ accessLevel: 'write' })
+    expect(viaHeld).toMatchObject({ accessLevel: 'write' })
+    expect(viaIssued).toMatchObject({ accessLevel: 'write' })
+  })
+
+  it('is rewritten only by the session rotating the wallet while it has the flag', async () => {
+    const userId = await fixtures.user()
+    const walletId = await fixtures.wallet()
+    const own = await fixtures.grant({ userId, walletId, grantedBy: userId })
+    await fixtures.lock(walletId, SESSION)
+    const rewrap = {
+      id: own.id,
+      encDomainKey: 'AQ==',
+      opTime: LATER,
+      deleted: false,
+    }
+
+    await expect(
+      write(held, caller(userId, OTHER_SESSION), userId, [rewrap]),
+    ).rejects.toThrow(WalletLockedError)
+    const [stored] = await write(held, caller(userId), userId, [rewrap])
+
+    expect(stored).toMatchObject({ encDomainKey: 'AQ==' })
   })
 })
 

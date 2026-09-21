@@ -211,7 +211,7 @@ export class KeyRotation {
       )
     }
     // this session's streams may have been refused while another session held the flag
-    engine.forgetLock(walletId)
+    engine.retryWallet(walletId)
 
     if (stage === 'locking') {
       // every row has to be held before it can be re-encrypted, deleted ones included, which a first sync leaves out

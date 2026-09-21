@@ -1,4 +1,5 @@
 import { Buffer } from 'buffer'
+import type { SyncUndecoded } from '../db/schema'
 import { CURRENT_AEAD_SUITE, aeadSuites } from '../lib/crypto/primitives'
 import { resolveSuite } from '../lib/crypto/registry'
 import { getDomainKey, getKnownUserKey } from '../lib/session'
@@ -146,4 +147,42 @@ export async function decode(
     throw new Error(`Missing ${missing.join(', ')}`)
   }
   return row
+}
+
+/**
+ * Rows a stream or a fetch delivered, split into those `decode` opens and those it can't open yet
+ *
+ * @param domain The domain the rows were delivered for, kept with a row that can't be opened so it can be opened again later
+ */
+export async function decodeAll(
+  table: ClientSyncTable,
+  wire: Row[],
+  domain: string,
+): Promise<{ rows: Row[]; undecoded: SyncUndecoded[] }> {
+  const rows: Row[] = []
+  const undecoded: SyncUndecoded[] = []
+  for (const row of wire) {
+    try {
+      rows.push(await decode(table, row, domain))
+    } catch (err) {
+      const opTime = new Date(row.opTime as string)
+      // without an id and an opTime a row can't be kept, since nothing could tell which version is newer
+      if (typeof row.id !== 'string' || isNaN(opTime.valueOf())) {
+        console.error(`Skipping malformed ${table.name} row`, err)
+        continue
+      }
+      console.warn(
+        `Keeping ${table.name} row ${row.id} until it can be opened`,
+        err,
+      )
+      undecoded.push({
+        table: table.name,
+        rowId: row.id,
+        domain,
+        opTime,
+        wire: row,
+      })
+    }
+  }
+  return { rows, undecoded }
 }

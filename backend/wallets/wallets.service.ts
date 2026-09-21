@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 import { db } from '../db/database'
-import { walletRotations } from '../db/schema'
+import { walletGrants, walletRotations } from '../db/schema'
 import { getSyncTable } from '../sync/registry'
 import { createDrizzleSyncStore } from '../sync/store'
 import { ownsWallet } from '../sync/tables/access'
@@ -22,30 +22,41 @@ export type LockResult = 'held' | 'held_elsewhere' | 'not_owner'
 /**
  * Set the rotation flag of a wallet `caller` owns, naming their session (docs/security-whitepaper.md, Section 8.3)
  *
+ * Waits for every write to the wallet already past its access check to be stored, so none lands under the old key once the flag is set
+ *
  * @param takeOver Move the flag to the caller's session when another session of theirs holds it, such as one that expired before the rotation completed
  */
-export async function lockWallet(
+export function lockWallet(
   caller: Caller,
   walletId: string,
   takeOver = false,
 ): Promise<LockResult> {
-  if (!(await ownsWallet(caller.userId, walletId))) {
-    return 'not_owner'
-  }
-  const insert = db
-    .insert(walletRotations)
-    .values({ walletId, sessionId: caller.sessionId })
-  await (takeOver
-    ? insert.onConflictDoUpdate({
-        target: walletRotations.walletId,
-        set: { sessionId: caller.sessionId },
-      })
-    : insert.onConflictDoNothing({ target: walletRotations.walletId }))
-  const [lock] = await db
-    .select({ sessionId: walletRotations.sessionId })
-    .from(walletRotations)
-    .where(eq(walletRotations.walletId, walletId))
-  return lock?.sessionId === caller.sessionId ? 'held' : 'held_elsewhere'
+  return db.transaction(async (tx) => {
+    // a write holds its grant locked until it is stored, see `heldGrant`
+    await tx
+      .select({ id: walletGrants.id })
+      .from(walletGrants)
+      .where(eq(walletGrants.walletId, walletId))
+      .orderBy(walletGrants.id)
+      .for('update')
+    if (!(await ownsWallet(caller.userId, walletId, tx))) {
+      return 'not_owner'
+    }
+    const insert = tx
+      .insert(walletRotations)
+      .values({ walletId, sessionId: caller.sessionId })
+    await (takeOver
+      ? insert.onConflictDoUpdate({
+          target: walletRotations.walletId,
+          set: { sessionId: caller.sessionId },
+        })
+      : insert.onConflictDoNothing({ target: walletRotations.walletId }))
+    const [lock] = await tx
+      .select({ sessionId: walletRotations.sessionId })
+      .from(walletRotations)
+      .where(eq(walletRotations.walletId, walletId))
+    return lock?.sessionId === caller.sessionId ? 'held' : 'held_elsewhere'
+  })
 }
 
 /**
