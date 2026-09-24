@@ -79,6 +79,11 @@ export class KeysChangedError extends Error {
 }
 
 /**
+ * A grant's issuer isn't a known user, or their known-users entry doesn't verify the grant's signature
+ */
+class UnverifiedIssuerError extends Error {}
+
+/**
  * Rows `changePassword` rewrote, as the server now holds them
  */
 export interface Rekeyed {
@@ -138,9 +143,15 @@ const domainKeys = shallowReactive(new Map<string, Uint8Array>())
  */
 const rotatingKeys = shallowReactive(new Map<string, Uint8Array>())
 
+/**
+ * Wallets on which the current user holds a grant that can't be opened until they verify its issuer, to the issuer's user id: the issuer isn't a known user, or they reissued the grant under keys their known-users entry doesn't match
+ */
+const unverified = shallowReactive(new Map<string, string>())
+
 function clearDomainKeys() {
   domainKeys.clear()
   rotatingKeys.clear()
+  unverified.clear()
 }
 
 let localData: LocalData | undefined
@@ -412,8 +423,23 @@ export function setDomainKey(walletId: string, key: Uint8Array) {
   domainKeys.set(walletId, key)
 }
 
+/**
+ * The user id of whoever issued a grant on `walletId` the current user has to verify before using it. Reactive
+ */
+export function unverifiedIssuer(walletId: string): string | undefined {
+  return unverified.get(walletId)
+}
+
+/**
+ * The wallets `unverifiedIssuer` names an issuer for
+ */
+export function unverifiedWallets(): string[] {
+  return [...unverified.keys()]
+}
+
 export function forgetDomainKey(walletId: string) {
   domainKeys.delete(walletId)
+  unverified.delete(walletId)
 }
 
 /**
@@ -634,6 +660,8 @@ interface Opened {
  *
  * Per wallet, the recorded grant is a candidate beside the stored rows, so its key survives a replay that overwrote its row. Another grant is accepted only if it is issued by the same user as the recorded one and is newer than it. A grant to ourselves replaces one from a peer, never the other way around. Without a record, a peer's grant is refused for a wallet we hold a grant to ourselves on. A grant refused this way is logged and leaves the key as it is. The recorded grant dropped, or no longer opening, such as once its issuer is no longer a known user, forgets the key but keeps the record, so an older grant is still refused after
  *
+ * A wallet is marked for `unverifiedIssuer` when a grant on it waits for its issuer to be verified: the issuer isn't a known user and no key is held, or their grant is newer than the one the key came from and fails its signature check
+ *
  * @param grants The grants the current user holds, deleted ones included
  * @param knownUsers The current user's known-users list
  * @param sources The recorded grant each key came from, by wallet
@@ -675,6 +703,7 @@ export async function unwrapHeldGrants(
       candidates.push(recordedGrant)
     }
     const opened: Opened[] = []
+    const unverifiedGrants: WalletGrant[] = []
     for (const grant of candidates) {
       try {
         opened.push(open(grant, userId, keys, peers))
@@ -683,6 +712,9 @@ export async function unwrapHeldGrants(
           `Skipping unreadable grant ${grant.id} on wallet ${walletId}`,
           err,
         )
+        if (err instanceof UnverifiedIssuerError) {
+          unverifiedGrants.push(grant)
+        }
       }
     }
     const ownStored = stored.some((grant) => grant.grantedBy === userId)
@@ -702,6 +734,19 @@ export async function unwrapHeldGrants(
         b.grant.grantedAt.valueOf() - a.grant.grantedAt.valueOf(),
     )[0]
 
+    // with a key, only a newer grant from the issuer it came from means they reissued it under new keys. an older one is a replay. without a key, a signature failure is more likely our own password change, which verifying the issuer doesn't fix
+    const reissued = unverifiedGrants.find((grant) =>
+      best
+        ? grant.grantedBy === best.grant.grantedBy &&
+          grant.grantedAt > best.grant.grantedAt
+        : !peers.has(grant.grantedBy),
+    )
+    if (reissued) {
+      unverified.set(walletId, reissued.grantedBy)
+    } else {
+      unverified.delete(walletId)
+    }
+
     if (!best) {
       // a key stays only while the grant it came from still opens, so a refused replay can't take it away
       if (!opened.some(({ grant }) => grant === recordedGrant)) {
@@ -718,7 +763,8 @@ export async function unwrapHeldGrants(
 }
 
 /**
- * @throws If the grant doesn't verify, or doesn't unwrap under our key
+ * @throws UnverifiedIssuerError if a peer's grant doesn't verify under their known-users entry
+ * @throws If our own grant doesn't verify, or the grant doesn't unwrap under our key
  */
 function open(
   grant: WalletGrant,
@@ -730,7 +776,9 @@ function open(
   // casting because only the signature is what vouches for the access level
   const message = grantMessage(grant as SignedGrant, keys.sign.publicKey)
   if (!granter.sign.Verify(grant.signature, message, granter.PK_S)) {
-    throw new Error('Invalid signature')
+    throw grant.grantedBy === userId
+      ? new Error('Invalid signature')
+      : new UnverifiedIssuerError('Invalid signature')
   }
   return { grant, DOM_KEY_W: unwrapDomainKey(grant, keys.crypt.secretKey) }
 }
@@ -764,7 +812,7 @@ function isSource(grant: WalletGrant, source: KeySource): boolean {
 }
 
 /**
- * @throws If the granter isn't the current user or a known user
+ * @throws UnverifiedIssuerError if the granter isn't the current user or a known user
  */
 function signerOf(
   grant: WalletGrant,
@@ -777,7 +825,9 @@ function signerOf(
   }
   const peer = peers.get(grant.grantedBy)
   if (!peer) {
-    throw new Error(`Issued by ${grant.grantedBy}, who isn't a known user`)
+    throw new UnverifiedIssuerError(
+      `Issued by ${grant.grantedBy}, who isn't a known user`,
+    )
   }
   return {
     sign: resolveAccountSuite(peer.accountSuite).sign,

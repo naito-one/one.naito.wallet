@@ -9,6 +9,7 @@ import {
   getDomainKey,
   holdsSigningKey,
   setRotatingKey,
+  unverifiedWallets,
   unwrapHeldGrants,
 } from '../lib/session'
 import { delay } from '../lib/shared'
@@ -134,6 +135,10 @@ export class SyncEngine {
      * Whether the grants stored before starting are unwrapped, so a wallet without a domain key by then is one we can't read
      */
     keysReady: false,
+    /**
+     * Whether `wallet_grants_held` and `known_users` completed their initial sync on the streams open now, so a grant whose issuer isn't a known user by then is one we have to verify
+     */
+    keysLive: false,
     /**
      * Whether the server said the session ended, such as by logging out or changing the password on another device. Nothing reconnects until the engine starts again
      */
@@ -429,7 +434,11 @@ export class SyncEngine {
     let unclaimed = new Set<string>()
     for (const level of LEVELS) {
       if (level === FIRST_WALLET_LEVEL) {
-        unclaimed = new Set(unsettled)
+        // the row of a wallet whose issuer has to be verified waits for that, not for a claim, so its streams still open to download
+        const heldBack = unverifiedWallets()
+        unclaimed = new Set(
+          [...unsettled].filter((id) => !heldBack.includes(id)),
+        )
       }
       const targets = [...wanted.values()].filter(
         (target) => target.table.level === level,
@@ -651,12 +660,15 @@ export class SyncEngine {
       return []
     }
     const connection = this.connections.get(target.key)
+    const sealed = sealsUnderDomainKey(table)
+    // a wallet whose issuer has to be verified either has no key, or has the old key of a grant its owner reissued under new keys
+    const heldBack = [...unsettled, ...(sealed ? unverifiedWallets() : [])]
     const blocked =
-      (table.scope === 'wallet' && unsettled.has(domainId)) ||
-      (sealsUnderDomainKey(table) && !this.keysLive())
+      (table.scope === 'wallet' && heldBack.includes(domainId)) ||
+      (sealed && !this.keysLive())
     if (connection && connection.status !== 'closed' && !blocked) {
       try {
-        await this.upload(connection, [...unsettled])
+        await this.upload(connection, heldBack)
       } catch (err) {
         console.error(`Failed to upload to ${target.key}`, err)
       }
@@ -885,6 +897,7 @@ export class SyncEngine {
     this.status.live = [...this.connections.values()].filter(
       (c) => c.status === 'live',
     ).length
+    this.status.keysLive = this.keysLive()
   }
 
   // retries reconnect on a timer, since nothing else would trigger a pass

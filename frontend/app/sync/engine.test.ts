@@ -39,6 +39,7 @@ import {
   getDomainKey,
   setDomainKey,
   startSession,
+  unverifiedIssuer,
 } from '../lib/session'
 import { delay, SALT_LENGTH } from '../lib/shared'
 import {
@@ -245,6 +246,13 @@ const PEER_KEYS = deriveAccountKeys(
   new Uint8Array(SALT_LENGTH),
   accountSuite(SCRYPT, HKDF_SHA512, P521_ECDH, P521_ECDSA),
 )
+// PEER's keys after changing their password
+const PEER_NEW_KEYS = deriveAccountKeys(
+  new Uint8Array(32).fill(2),
+  'peer',
+  new Uint8Array(SALT_LENGTH),
+  accountSuite(SCRYPT, HKDF_SHA512, P521_ECDH, P521_ECDSA),
+)
 const SHARED_WALLET = '44444444-4444-4444-8444-444444444444'
 const JANUARY = new Date('2026-01-01T00:00:00.000Z')
 
@@ -371,13 +379,17 @@ function rotatedGrant(DOM_KEY_W: Uint8Array) {
 }
 
 // a grant PEER issued USER on `walletId`, as the local database holds it
-function peerGrant(walletId: string, DOM_KEY_W: Uint8Array) {
+function peerGrant(
+  walletId: string,
+  DOM_KEY_W: Uint8Array,
+  { signer = PEER_KEYS, grantedAt = JANUARY } = {},
+) {
   const unsigned: Omit<SignedGrant, 'signature'> = {
     walletId,
     userId: USER,
     grantedBy: PEER,
     accessLevel: 'write',
-    grantedAt: JANUARY,
+    grantedAt,
     ...wrapDomainKey(
       DOM_KEY_W,
       walletId,
@@ -387,9 +399,9 @@ function peerGrant(walletId: string, DOM_KEY_W: Uint8Array) {
   }
   return grant({
     ...unsigned,
-    signature: PEER_KEYS.suite.sign.Sign(
+    signature: signer.suite.sign.Sign(
       grantMessage(unsigned, KEYS.sign.publicKey),
-      PEER_KEYS.sign.secretKey,
+      signer.sign.secretKey,
     ),
   })
 }
@@ -1193,6 +1205,104 @@ describe('sync engine', () => {
       async () =>
         (await db.select().from(schema.wallets))[0]?.name === 'Renamed',
     )
+  })
+
+  describe('a wallet whose owner reissued its grant under keys not verified yet', () => {
+    const K1 = PRG(32)
+    const K2 = PRG(32)
+    const FEBRUARY = new Date('2026-02-01T00:00:00.000Z')
+
+    // USER holds PEER's wallet under K1, then PEER changes their password and reissues the grant under K2
+    async function reissued() {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const first = peerGrant(SHARED_WALLET, K1)
+      const store = createLocalStore(db)
+      await store.applyRemote(syncTables.known_users, [knownPeer()])
+      await store.applyRemote(syncTables.wallet_grants_held, [first])
+      await store.applyRemote(syncTables.wallets, [
+        {
+          id: SHARED_WALLET,
+          name: 'From Bob',
+          created: JANUARY,
+          opTime: JANUARY,
+          deleted: false,
+        },
+      ])
+      loginAgain()
+      await engine.start(USER)
+      engine.setDemand('test', ['wallets'])
+      await waitFor(() => engine.status.live >= 3)
+
+      const second = {
+        ...peerGrant(SHARED_WALLET, K2, {
+          signer: PEER_NEW_KEYS,
+          grantedAt: FEBRUARY,
+        }),
+        id: first.id,
+        opTime: FEBRUARY,
+      }
+      server.current(`wallet_grants_held:${USER}`)!.reply({
+        rows: [await wire(syncTables.wallet_grants_held, second)],
+      })
+      await waitFor(() => unverifiedIssuer(SHARED_WALLET) === PEER)
+      expect(getDomainKey(SHARED_WALLET)).toEqual(K1)
+      return second
+    }
+
+    it('holds back a rename until the owner is verified again, then uploads it under the new key', async () => {
+      await reissued()
+      await db
+        .update(schema.wallets)
+        .set({ name: 'Renamed' })
+        .where(eq(schema.wallets.id, SHARED_WALLET))
+      await delay(200)
+      expect(await outbox()).toHaveLength(1)
+      expect(server.stored.some((row) => row.id === SHARED_WALLET)).toBe(false)
+
+      // what accepting a new greeting link from PEER writes
+      await db.insert(schema.knownUsers).values(
+        knownPeer({
+          signingPublicKey: PEER_NEW_KEYS.sign.publicKey,
+          version: 2,
+        }),
+      )
+
+      await waitFor(() => server.stored.some((row) => row.id === SHARED_WALLET))
+      expect(getDomainKey(SHARED_WALLET)).toEqual(K2)
+      const sent = server.stored.find((row) => row.id === SHARED_WALLET)!
+      expect(await decode(syncTables.wallets, sent)).toMatchObject({
+        name: 'Renamed',
+      })
+    })
+
+    it("keeps the wallet's streams open while a rename waits", async () => {
+      await reissued()
+      await db
+        .update(schema.wallets)
+        .set({ name: 'Renamed' })
+        .where(eq(schema.wallets.id, SHARED_WALLET))
+
+      engine.setDemand('test', ['wallets', 'accounts'], [SHARED_WALLET])
+
+      await waitFor(
+        () => server.current(`accounts:${SHARED_WALLET}`) !== undefined,
+      )
+    })
+
+    it('still uploads leaving the wallet', async () => {
+      const second = await reissued()
+      const [held] = await db
+        .select()
+        .from(schema.walletGrants)
+        .where(eq(schema.walletGrants.id, second.id))
+
+      await deleteWallet(SHARED_WALLET, held)
+      expect(unverifiedIssuer(SHARED_WALLET)).toBeUndefined()
+
+      await waitFor(() =>
+        server.stored.some((row) => row.id === second.id && row.deleted),
+      )
+    })
   })
 
   it('refuses a row served for a wallet it does not belong to', async () => {

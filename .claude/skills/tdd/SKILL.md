@@ -48,27 +48,28 @@ Do not write anything until you can state what the change does in every case. As
 
 Ask about, at minimum:
 
+- **For a bug, how it was reproduced.** Which screen, which user did what, in which order, and what they saw. A reproduction guessed from the code tests the scenario you imagined, not the one that failed.
 - **The goal behind the request.** What the user wants to be true afterwards, not the change they proposed. The proposed change is a hypothesis about how to get there.
 - **Inputs and their bounds.** Empty, one, many, huge. Null, missing, malformed. Duplicates. Wrong types from an untrusted source.
 - **Ordering and concurrency.** Two callers at once, a retry, an out-of-order arrival, a partial failure halfway through.
 - **State transitions.** What happens when the operation runs twice. What happens when it runs against state that is already in the target state.
 - **Failure.** What the user sees, what is rolled back, what is left behind.
 - **Boundaries with the rest of the system.** What existing behaviour must not change, and who else reads or writes the same data.
-- **Scope.** What is explicitly out of scope for this change.
+- **Scope.** What is out of scope for this change. When the request holds several problems, state the rough cost of fixing each and ask which to fix now, before designing any of them.
 
-Ask several questions at once rather than one per message. Propose the answer you would pick and ask the user to confirm or correct it — that is faster for them than an open question, and it surfaces where your reading differs from theirs.
+Ask several questions at once rather than one per message. Send the first round after a short read of the code, not after a full diagnosis: one answer can make most of the diagnosis unnecessary. Propose the answer you would pick and ask the user to confirm or correct it — that is faster for them than an open question, and it surfaces where your reading differs from theirs.
 
 Stop asking when a new question no longer changes what you would build.
 
 Write the spec to a scratchpad file early, with your proposed answers marked, and ask your questions about that file, so it is written once rather than first in the conversation and again afterwards. One line per rule, each one a statement that is either true or false about the finished system. Show it to the user before moving on. That list is what the tests will assert.
 
-For a change made of several fixes, add a rule for each place two of them meet: each operation run against the state another fix leaves stored, and each value the new code takes from another party. When the change removes code, name the rule that now covers the case it handled.
+For a change made of several fixes, add a rule for each place two of them meet: each operation run against the state another fix leaves stored, and each value the new code takes from another party. When the change removes code, name the rule that now covers the case it handled. For each piece of state the change adds or alters, add a rule for each existing mechanism that reads it, and for what the user sees before that state settles.
 
 Settle every schema change in this phase and the next. A schema change found later ripples through migrations, fixtures and test doubles, so treat one a review brings as a design change and send it through Phase 2's check before any code.
 
 ## Phase 2 — Explore competing designs
 
-Your first design is the one you thought of first, not the best one. For anything beyond a small, local change, get alternatives before you commit.
+Your first design is the one you thought of first, not the best one. For anything beyond a small, local change, get alternatives before you commit. A change that spans several modules, or alters state that existing code reads, is not small. When you do skip this phase, still send the spec to one subagent, framed as broken, before Phase 4.
 
 Ask only about the parts whose shape is genuinely open. For a change made of many independent fixes, most rules have an obvious implementation; list those as settled in the spec and send the subagents the rest.
 

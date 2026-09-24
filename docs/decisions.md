@@ -298,6 +298,16 @@ A replayed grant is ordered by its signed issue date (see A grant's signed issue
 
 **Deleted entries count.** The client uses the entry with the highest version, deleted ones included, so a peer whose highest version is deleted counts as not verified rather than known through an older live entry the server still serves. A new entry takes its version only once `known_users` is settled, so an entry the server withheld can't later outrank it.
 
+**Trusted sessions don't rely on the user.** A device keeps every entry it has received until logout, the server can't remove one from it, and an older payload doesn't open under a newer entry's row identity. So a trusted session that has seen the newer entry never uses a replayed older one. The user remembering the version protects only a device without that history: a new device, one that logged out, or an untrusted session. No design closes that gap without state the server can't roll back, since a device holding only the password acts on whatever the server serves, and a replay of genuinely authored data is indistinguishable from the current state.
+
+**Rejected: changing the user's password whenever they re-verify a peer.** A new password derives a new known-user key, so every older entry stops opening, on new devices too. It is sound, and the peer doesn't have to change theirs in turn, since the server replaying the user's retired keys gives nothing to anyone. But each re-verification would cost a password change, every peer verifying the user again, and a rotation of every wallet they own.
+
+**Rejected: a hash chain over the whole list.** It forces the server to roll back the whole list or nothing, but a new device still can't tell. It only reduces what the user remembers to one number for the list.
+
+**Rejected: asking the peer for a fresh signature before sharing.** The attacker holds the peer's old signing key and can sign too.
+
+**Rejected: key transparency or gossip between peers.** Both need an authority this architecture doesn't have.
+
 ### Issuing a grant needs ownership
 
 **Decision.** `wallet_grants_issued` accepts a new grant, or a change to one, only from the wallet's owner, and not while another session holds the wallet's rotation flag. Dropping a grant you issued is the exception.
@@ -699,6 +709,14 @@ The server supplies the salt at login. Handing every account the same one, it wo
 **Decision.** The engine uploads nothing sealed under a domain key while `wallet_grants_held` and `known_users` aren't live on the current connection. The new grant of a rotation only opens once its issuer's current known-users entry is stored, which may arrive after the grant.
 
 A device that was offline during a rotation otherwise uploaded its queue under the retired key: the revoked user could read those rows, and the other holders couldn't.
+
+### Uploads wait for a reissued grant's issuer to be verified
+
+**Decision.** When the owner reissues a grant under keys the grantee hasn't verified, such as after changing their password, the grantee keeps the key of the older grant but uploads nothing sealed under it. The home page tells them to verify the owner again. Once they do, the new grant opens and the queued rows are sealed under the new key.
+
+**Rejected: only disabling editing in the interface.** A write already queued before the new grant arrived would still go up under the retired key, which the owner no longer holds. The other holders still on the old key could read it, and the owner couldn't.
+
+**Cost accepted.** The server can mark a wallet this way by serving a grant dated after the current one with a broken signature. Verifying the owner again then changes nothing, and the wallet stays read-only until the server stops. The server can already withhold a wallet's streams, so this adds no new denial of service. The server can also clear the mark, by serving the older grant again as the newest row, after which uploads resume under the retired key. It could already get the same result by withholding the reissued grant, so the grantee never learns of it.
 
 ### A wallet nobody holds can be created, not overwritten
 

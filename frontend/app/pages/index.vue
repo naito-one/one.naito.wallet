@@ -7,6 +7,7 @@ import {
   latestPeers,
   lockedSession,
   session,
+  unverifiedIssuer,
 } from '~/lib/session'
 import { forkWallet, WalletStatus, type WalletItem } from '~/lib/wallet'
 import { runAfterRedraw } from '~/utils'
@@ -28,6 +29,7 @@ const STATUS_KEY: Record<WalletStatus, string> = {
   [WalletStatus.resumable]: 'pages.index.status.resumable',
   [WalletStatus.revoked]: 'pages.index.status.revoked',
   [WalletStatus.rotatingElsewhere]: 'pages.index.status.rotatingElsewhere',
+  [WalletStatus.unverified]: 'pages.index.status.unverifiedSharer',
   [WalletStatus.unreadable]: 'pages.index.status.unreadable',
 }
 
@@ -47,51 +49,104 @@ const knownUsers = liveIncrementalQuery(
   db.select().from(schema.knownUsers),
   schema.knownUsers.id,
 )
+const latest = computed(() => latestPeers(knownUsers.rows.value ?? []))
 const peers = computed(() =>
-  [...latestPeers(knownUsers.rows.value ?? []).values()].sort((a, b) =>
+  [...latest.value.values()].sort((a, b) =>
     a.nickname.localeCompare(b.nickname),
   ),
 )
 
+function statusOf(walletId: string, held?: schema.WalletGrant) {
+  // all status is related to online features. don't bother if we are not logged in.
+  // also takes care of a locked session, so wallets don't appear as "unreadable" in the background
+  // and waits for the stored grants to be unwrapped, since until then no wallet has a domain key
+  if (!session.value || !$sync.status.keysReady) {
+    return WalletStatus.ok
+  }
+  if ($rotation.status.stuck.includes(walletId)) {
+    return WalletStatus.resumable
+  }
+  if ($rotation.status.rotating.includes(walletId)) {
+    return WalletStatus.rotating
+  }
+  if (held?.deleted) {
+    return WalletStatus.revoked
+  }
+  if ($sync.status.locked.includes(walletId)) {
+    return WalletStatus.rotatingElsewhere
+  }
+  if (unverifiedIssuer(walletId)) {
+    return WalletStatus.unverified
+  }
+  // an unclaimed wallet has no key either, but it is readable here, where its rows are stored in plaintext
+  if (held && !hasDomainKey(walletId)) {
+    return WalletStatus.unreadable
+  }
+  return WalletStatus.ok
+}
+
 const items = computed<WalletItem[]>(() => {
   const all = grants.rows.value ?? []
-  return (wallets.rows.value ?? []).map((wallet) => {
-    const held = all.find(
-      (g) => g.walletId === wallet.id && g.userId === userId.value,
-    )
-    let status = WalletStatus.ok
-    // all status is related to online features. don't bother if we are not logged in.
-    // also takes care of a locked session, so wallets don't appear as "unreadable" in the background
-    // and waits for the stored grants to be unwrapped, since until then no wallet has a domain key
-    if (session.value && $sync.status.keysReady) {
-      if ($rotation.status.stuck.includes(wallet.id)) {
-        status = WalletStatus.resumable
-      } else if ($rotation.status.rotating.includes(wallet.id)) {
-        status = WalletStatus.rotating
-      } else if (held?.deleted) {
-        status = WalletStatus.revoked
-      } else if ($sync.status.locked.includes(wallet.id)) {
-        status = WalletStatus.rotatingElsewhere
-      } else if (held && !hasDomainKey(wallet.id)) {
-        // an unclaimed wallet has no key either, but it is readable here, where its rows are stored in plaintext
-        status = WalletStatus.unreadable
-      }
-    }
-    return {
-      wallet,
-      held,
-      owner: !held || (held.grantedBy === userId.value && !held.deleted),
-      issued: all.filter(
-        (g) =>
-          g.walletId === wallet.id &&
-          g.grantedBy === userId.value &&
-          g.userId !== userId.value &&
-          !g.deleted,
-      ),
-      status,
-    }
+  const stored = wallets.rows.value ?? []
+  const item = (
+    wallet: schema.Wallet,
+    held: schema.WalletGrant | undefined,
+    unopened: boolean,
+  ): WalletItem => ({
+    wallet,
+    unopened,
+    held,
+    owner: !held || (held.grantedBy === userId.value && !held.deleted),
+    issued: all.filter(
+      (g) =>
+        g.walletId === wallet.id &&
+        g.grantedBy === userId.value &&
+        g.userId !== userId.value &&
+        !g.deleted,
+    ),
+    status: statusOf(wallet.id, held),
   })
+  const shown = stored.map((wallet) =>
+    item(
+      wallet,
+      all.find((g) => g.walletId === wallet.id && g.userId === userId.value),
+      false,
+    ),
+  )
+  // the row of a wallet shared by someone we haven't verified can't be opened, so it isn't stored and is shown under a placeholder name
+  // only once the key streams caught up, since a grant arriving before its issuer's known-users entry is marked meanwhile
+  const unopened = all
+    .filter(
+      (g) =>
+        $sync.status.keysLive &&
+        g.userId === userId.value &&
+        !g.deleted &&
+        unverifiedIssuer(g.walletId) &&
+        !stored.some((wallet) => wallet.id === g.walletId),
+    )
+    .map((held) =>
+      item(
+        {
+          id: held.walletId,
+          name: t('pages.index.sharedWallet'),
+          created: held.grantedAt,
+          opTime: held.opTime,
+          deleted: false,
+        },
+        held,
+        true,
+      ),
+    )
+  return [...shown, ...unopened]
 })
+
+function statusText(item: WalletItem) {
+  const issuer = latest.value.get(unverifiedIssuer(item.wallet.id) ?? '')
+  if (item.status === WalletStatus.unverified && issuer) {
+    return t('pages.index.status.unverifiedOwner', { name: issuer.nickname })
+  }
+  return t(STATUS_KEY[item.status])
+}
 
 const creating = ref(false)
 const editing = ref<schema.Wallet | null>(null)
@@ -154,6 +209,7 @@ async function fork(item: WalletItem) {
       >
         <ULink
           :to="`wallets/${item.wallet.id}`"
+          :disabled="item.unopened"
           class="text-default flex w-0 grow flex-col rounded-l-md p-4"
         >
           <span class="truncate">{{ item.wallet.name }}</span>
@@ -161,7 +217,7 @@ async function fork(item: WalletItem) {
             v-if="item.status !== WalletStatus.ok"
             class="text-sm text-zinc-500"
           >
-            {{ $t(STATUS_KEY[item.status]) }}
+            {{ statusText(item) }}
           </span>
         </ULink>
         <UButton
@@ -180,7 +236,12 @@ async function fork(item: WalletItem) {
           class="w-13 justify-center rounded-none"
           :title="$t('pages.index.actions.share')"
           @click="sharing = item"
-          :disabled="!session || !item.owner || item.status !== WalletStatus.ok"
+          :disabled="
+            !session ||
+            !item.owner ||
+            item.unopened ||
+            item.status !== WalletStatus.ok
+          "
         >
           <UIcon name="material-symbols:share-outline" />
         </UButton>
@@ -192,6 +253,7 @@ async function fork(item: WalletItem) {
           @click="editing = item.wallet"
           :disabled="
             (item.held?.accessLevel ?? 'write') !== 'write' ||
+            item.unopened ||
             item.status !== WalletStatus.ok
           "
         >
@@ -203,7 +265,7 @@ async function fork(item: WalletItem) {
           class="w-13 justify-center rounded-none"
           :title="$t('pages.index.actions.fork')"
           :loading="forking === item.wallet.id"
-          :disabled="forking !== null"
+          :disabled="forking !== null || item.unopened"
           @click="fork(item)"
         >
           <UIcon

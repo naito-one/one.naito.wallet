@@ -170,7 +170,17 @@ export default {
          */
         rotatingElsewhere: 'Its owner is rotating its key',
         /**
-         * Shown under the name of a wallet whose key the current user cannot unwrap, because the keys of its owner changed, or because the owner is not a known user yet
+         * Shown under the name of a wallet someone shared with the current user who the current user hasn't verified, or no longer has among their known users. Usually under a placeholder name, since neither the wallet's name nor who shared it can be shown
+         */
+        unverifiedSharer:
+          "Shared by someone you haven't verified. Open a greeting link from them to use it",
+        /**
+         * Shown under the name of a wallet whose owner changed their keys, such as by changing their password. The owner's nickname is interpolated as {name}. Changes to the wallet wait until the current user verifies the owner again
+         */
+        unverifiedOwner:
+          "{name}'s keys changed. Verify them again with a new greeting link to keep using this wallet",
+        /**
+         * Shown under the name of a wallet whose key the current user cannot unwrap, because the keys of its owner changed, or because the current user's own keys changed
          */
         unreadable:
           "Can't be read until you verify its owner's keys with a greeting link from them, or they share it with you again",
@@ -201,6 +211,10 @@ export default {
          */
         leave: 'Leave',
       },
+      /**
+       * Placeholder name of a wallet shared with the current user that they can't open yet, so its real name is unknown
+       */
+      sharedWallet: 'Shared wallet',
       /**
        * Name given to the copy a fork creates, where the name of the wallet it was copied from is interpolated as {name}
        */

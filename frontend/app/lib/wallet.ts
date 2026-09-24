@@ -33,10 +33,15 @@ export enum WalletStatus {
    */
   rotatingElsewhere,
   /**
+   * We hold a grant on it that opens once we verify its owner, and nothing is uploaded to it until then. Either:
+   * - its owner isn't a known user yet
+   * - its owner reissued our grant under new keys, such as after changing their password. The key we still hold is one they no longer use
+   */
+  unverified,
+  /**
    * Its grant is held but doesn't verify, so we have no domain key. Either:
    * - the session is locked, or the keys haven't finished unwrapping yet
-   * - its owner changed their password, and we have to verify their new keys
-   * - its owner isn't a known user yet, and we have to verify them
+   * - its owner changed their password before this device ever held its key, and we have to verify their new keys
    * - we changed our password, and its owner has to verify our new keys and share it again
    * - the server tampered with the grant
    */
@@ -47,7 +52,14 @@ export enum WalletStatus {
  * A wallet as the interface shows it, with what the current user may do with it
  */
 export interface WalletItem {
+  /**
+   * A placeholder named by the caller when `unopened`
+   */
   wallet: schema.Wallet
+  /**
+   * No row of the wallet is stored, since we never held its key. Only leaving it is possible
+   */
+  unopened: boolean
   /**
    * Our own grant on it. None for a wallet created without an account, which the next session claims
    */

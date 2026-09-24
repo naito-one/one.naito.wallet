@@ -44,6 +44,7 @@ import {
   shareWallet,
   signup,
   unlock,
+  unverifiedIssuer,
   unwrapHeldGrants,
   type VerifiedPeer,
 } from './session'
@@ -585,6 +586,31 @@ describe('sharing', () => {
     expect(getDomainKey(WALLET)).toEqual(key)
   })
 
+  it('marks a wallet shared by someone not verified yet with their user id, until they are verified', async () => {
+    await signup(USERNAME, PASSWORD)
+    const ours = greetingLink('Otter')
+    await logout()
+    let grant: SignedGrant | undefined
+    const peer = await asPeer(async () => {
+      grant = await shareWallet(
+        held(claimWallet(WALLET)),
+        known(await acceptGreeting(ours)),
+        'read',
+      )
+    })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await login(USERNAME, PASSWORD)
+
+    await unwrapHeldGrants([held(grant!)], [])
+    expect(unverifiedIssuer(WALLET)).toBe(peer.userId)
+
+    await unwrapHeldGrants(
+      [held(grant!)],
+      [known(await acceptGreeting(peer.link))],
+    )
+    expect(unverifiedIssuer(WALLET)).toBeUndefined()
+  })
+
   it("refuses a peer whose entry no longer matches the peer's published keys", async () => {
     const peer = await asPeer()
     await signup(USERNAME, PASSWORD)
@@ -952,6 +978,80 @@ describe('unwrapHeldGrants with recorded key sources', () => {
     await unwrapHeldGrants([second], [], sources)
 
     expect(getDomainKey(WALLET)).toBeUndefined()
+  })
+
+  // what the server holds once Heron reissued the grant under signing keys Otter hasn't verified, such as after Heron changed their password
+  const reissued = (grant: WalletGrant) => ({
+    ...grant,
+    signature: grant.signature.map((byte, i) => (i === 0 ? byte ^ 1 : byte)),
+  })
+
+  it('keeps the old key and marks the wallet when its owner reissues the grant under keys not verified yet', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { first, second, K1, peers } = await sharedAndRotated()
+    const sources = await unwrapHeldGrants([first], peers)
+
+    await unwrapHeldGrants([reissued(second)], peers, sources)
+
+    expect(getDomainKey(WALLET)).toEqual(K1)
+    expect(unverifiedIssuer(WALLET)).toBe(peers[0]!.userId)
+  })
+
+  it("does not mark a wallet the user owns when a peer's newer grant on it fails its signature check", async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { second, peers } = await sharedAndRotated()
+    const own = held(claimWallet(WALLET))
+
+    await unwrapHeldGrants(
+      [own, { ...reissued(second), grantedAt: new Date(Date.now() + 60000) }],
+      peers,
+    )
+
+    expect(unverifiedIssuer(WALLET)).toBeUndefined()
+  })
+
+  it('forgets every mark on logout', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { first, second, peers } = await sharedAndRotated()
+    const sources = await unwrapHeldGrants([first], peers)
+    await unwrapHeldGrants([reissued(second)], peers, sources)
+
+    await logout()
+
+    expect(unverifiedIssuer(WALLET)).toBeUndefined()
+  })
+
+  it('does not mark a wallet whose only grant fails its signature check', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { second, peers } = await sharedAndRotated()
+
+    await unwrapHeldGrants([reissued(second)], peers)
+
+    expect(getDomainKey(WALLET)).toBeUndefined()
+    expect(unverifiedIssuer(WALLET)).toBeUndefined()
+  })
+
+  it('does not mark a wallet when the server replays an older grant that fails its signature check', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { first, second, K2, peers } = await sharedAndRotated()
+    const sources = await unwrapHeldGrants([second], peers)
+
+    await unwrapHeldGrants([replayed(reissued(first))], peers, sources)
+
+    expect(getDomainKey(WALLET)).toEqual(K2)
+    expect(unverifiedIssuer(WALLET)).toBeUndefined()
+  })
+
+  it('clears the mark and takes the new key once the newer grant opens', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { first, second, third, K3, peers } = await sharedAndRotated()
+    const sources = await unwrapHeldGrants([first], peers)
+    await unwrapHeldGrants([reissued(second)], peers, sources)
+
+    await unwrapHeldGrants([reissued(second), third], peers, sources)
+
+    expect(getDomainKey(WALLET)).toEqual(K3)
+    expect(unverifiedIssuer(WALLET)).toBeUndefined()
   })
 
   it('records a newer grant as the only source once the recorded one is deleted', async () => {

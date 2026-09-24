@@ -10,6 +10,7 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 ### Security
 
+- A device holding a wallet whose owner reissued its grant under new keys, such as after changing their password, uploads nothing to it until the user verifies the owner again, so no change goes up under a key the owner no longer uses.
 - Production traffic is now redirected from HTTP to HTTPS at the load balancer, and responses carry HSTS and baseline hardening headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`).
 - Authenticated endpoints, the sync stream included, take a session token as `Authorization: Bearer <token>` instead of accepting a bare username.
 - Wallet data is now end-to-end encrypted before it reaches the server: every synced row's non-identifying columns are sealed into `payload` under the wallet's domain key, with the row's plaintext columns bound in as associated data, replacing the placeholder `unsealed` payload format. Key encapsulation and signing default to hybrid ML-KEM-1024/P-521 and ML-DSA-87/P-521, alongside bare and classical-only alternatives (`docs/security-whitepaper.md`).
@@ -68,6 +69,8 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 ### Fixed
 
+- A wallet whose owner changed their keys now reads as needing the owner to be verified again, and can't be renamed or shared until then, instead of looking usable.
+- A wallet shared by someone not verified yet is listed on the home page under a placeholder name, with a prompt to verify them, instead of not showing at all.
 - A device that saw a wallet being rotated by another session no longer keeps it locked until a restart when that rotation is abandoned.
 - A row that arrives before the key it is sealed under, such as one re-encrypted during a rotation or a wallet shared by someone not verified yet, is kept and opened once the key arrives, instead of being skipped for good.
 - The wallet list no longer flashes wallets as unreadable while unlocking the session.
