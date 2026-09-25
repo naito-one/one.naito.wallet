@@ -674,18 +674,16 @@ interface Opened {
  *
  * A grant dated further ahead than `MAX_CLOCK_SKEW` is refused whatever it would replace, and is looked at again on the next pass, once the clock has reached it. Refusing it before it is accepted keeps it out of the record, so it never raises the date a later grant has to beat
  *
- * A wallet whose recorded grant was dropped and whose key now comes from other grant material is one the user lost access to and got back. `restored` names it, so the caller can take the server's version of it. A grant the server replays under the recorded grant's own id and signature is not new material and does not count, since a grant's signature covers neither `deleted` nor `opTime`
- *
  * @param grants The grants the current user holds, deleted ones included
  * @param knownUsers The current user's known-users list
  * @param sources The recorded grant each key came from, by wallet
- * @returns The records that changed, one per wallet, to store, and the wallets whose access came back
+ * @returns The records that changed, one per wallet, to store
  */
 export async function unwrapHeldGrants(
   grants: WalletGrant[],
   knownUsers: KnownUser[],
   sources: KeySource[] = [],
-): Promise<{ changed: KeySource[]; restored: string[] }> {
+): Promise<KeySource[]> {
   const { userId, keys } = unlocked()
   const peers = latestPeers(knownUsers)
   const recorded = new Map(sources.map((source) => [source.walletId, source]))
@@ -697,7 +695,6 @@ export async function unwrapHeldGrants(
   }
 
   const changed = new Map<string, KeySource>()
-  const restored: string[] = []
   for (const [walletId, stored] of byWallet) {
     let source = recorded.get(walletId)
     if (
@@ -780,13 +777,8 @@ export async function unwrapHeldGrants(
     if (!source || source.dropped || !isSource(best.grant, source)) {
       changed.set(walletId, keySource(best.grant))
     }
-    // the record as it was stored, so a drop this same pass saw doesn't read as an access loss that already ended
-    const before = recorded.get(walletId)
-    if (before?.dropped && !isSource(best.grant, before)) {
-      restored.push(walletId)
-    }
   }
-  return { changed: [...changed.values()], restored }
+  return [...changed.values()]
 }
 
 /**

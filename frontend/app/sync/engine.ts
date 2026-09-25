@@ -698,38 +698,13 @@ export class SyncEngine {
     if (wallets.size === 0) {
       return false
     }
-    const { changed, restored } = await unwrapHeldGrants(
+    const changed = await unwrapHeldGrants(
       held.filter((grant) => wallets.has(grant.walletId)),
       knownUsers,
       await this.store.keySources(),
     )
-    // a wallet whose restore failed keeps the record that says its access was lost, so the next pass tries again. saving it would clear `dropped` and lose the only sign this device has that it holds a fork
-    const failed = new Set<string>()
-    for (const walletId of restored) {
-      try {
-        await this.restoreWallet(walletId)
-      } catch (err) {
-        console.error(`Failed to take the server's version of ${walletId}`, err)
-        failed.add(walletId)
-      }
-    }
-    await this.store.saveKeySources(
-      changed.filter((source) => !failed.has(source.walletId)),
-    )
+    await this.store.saveKeySources(changed)
     return true
-  }
-
-  /**
-   * Take the server's version of a wallet whose access came back, dropping what this device wrote while it was gone
-   *
-   * A row written while the access was gone carries a newer `op_time` than the server's version, so downloading that version again would not replace it. Everything the wallet holds here is forgotten instead, which the `forget_upload` trigger follows by clearing what those rows had queued, and the streams then download the wallet from the beginning
-   */
-  private async restoreWallet(walletId: string) {
-    // inside the window, so no stream reopens to download rows this is about to delete and no upload sends the rows it is deleting
-    await this.whileClosed(walletId, async () => {
-      await this.store.forgetWalletContents(walletId)
-      await this.store.forgetWallet(walletId)
-    })
   }
 
   private onClosed(connection: Connection, openedAt: number) {
@@ -821,7 +796,7 @@ export class SyncEngine {
     const connection = this.connections.get(target.key)
     const sealed = sealsUnderDomainKey(table)
     // a wallet whose issuer has to be verified either has no key, or has the old key of a grant its owner reissued under new keys
-    // a wallet being restored uploads nothing: its rows are about to be deleted, and sending them would put the fork on the server
+    // a wallet being resynced uploads nothing while its streams are closed, so nothing it is about to download again races with an upload
     const heldBack = [
       ...unsettled,
       ...this.resyncing,

@@ -572,15 +572,6 @@ export function createLocalStore(db: LocalDb) {
           .where(eq(schema.walletRotations.walletId, walletId))
       })
     },
-
-    /**
-     * Hard delete the wallet's own row, which `forgetWalletContents` leaves to its caller
-     *
-     * Its stream is scoped to the user, so its cursor covers every wallet and cannot be rewound for one of them. `fetchWallets` brings the row back instead
-     */
-    async forgetWallet(walletId: string) {
-      await db.delete(schema.wallets).where(eq(schema.wallets.id, walletId))
-    },
   }
 }
 

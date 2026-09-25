@@ -1268,7 +1268,7 @@ describe('sync engine', () => {
       }
     }
 
-    it('replaces a row edited while the access was gone with the server version', async () => {
+    it('uploads a row edited while the access was gone once it comes back', async () => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => {})
       const { theirs, held } = await sharedWithUs()
       await engine.start(USER)
@@ -1290,34 +1290,23 @@ describe('sync engine', () => {
         .set({ name: 'Mine' })
         .where(eq(schema.accounts.id, theirs.id))
 
+      // the owner shared the wallet again, under the key its rotation gave it
       setDomainKey(SHARED_WALLET, K2)
-      server.initial.set(`accounts:${SHARED_WALLET}`, [
-        await wire(syncTables.accounts, theirs, new Date(), SHARED_WALLET),
-      ])
-      server.wallets = [
-        await wire(syncTables.wallets, {
-          id: SHARED_WALLET,
-          name: 'From Bob',
-          created: JANUARY,
-          opTime: JANUARY,
-          deleted: false,
-        }),
-      ]
-      void server.current(`wallet_grants_held:${USER}`)!.reply({
+      await server.current(`wallet_grants_held:${USER}`)!.reply({
         rows: [await wire(syncTables.wallet_grants_held, reshared())],
       })
-      engine.setDemand('test', ['accounts'], [SHARED_WALLET])
+      await engine.idle()
 
-      // the wallet is downloaded again on a stream opened after the restore, so this settles on that one
-      await synced(`accounts:${SHARED_WALLET}`)
       const [stored] = await db
         .select()
         .from(schema.accounts)
         .where(eq(schema.accounts.id, theirs.id))
-      expect(stored?.name).toBe('Theirs')
+      expect(stored?.name).toBe('Mine')
+      // the edit is uploaded like any other made offline, and last-write-wins settles it against the server's version
+      await server.until(() =>
+        server.stored.some((row) => row.id === theirs.id),
+      )
       expect(await outbox()).toEqual([])
-      // the edit must never have gone up: uploaded and then downloaded back looks the same here otherwise
-      expect(server.stored.some((row) => row.id === theirs.id)).toBe(false)
       error.mockRestore()
     })
 
@@ -1345,7 +1334,7 @@ describe('sync engine', () => {
         .from(schema.accounts)
         .where(eq(schema.accounts.id, theirs.id))
       expect(stored?.name).toBe('Renamed')
-      // the edit is uploaded rather than thrown away, which is what a restore would have done to it
+      // the edit is uploaded like any other made offline
       await server.until(() =>
         server.stored.some((row) => row.id === theirs.id),
       )
