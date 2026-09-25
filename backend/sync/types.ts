@@ -62,8 +62,11 @@ export interface SyncEvents {
    * Start receiving notifications for this table's channel, if not already listening
    */
   ensureListening(): Promise<void>
-  onChange(handler: (payload: Changes) => void): void
-  offChange(handler: (payload: Changes) => void): void
+  /**
+   * The handler may be asynchronous. Nothing awaits what it returns: a push that fails ends its own stream
+   */
+  onChange(handler: (payload: Changes) => void | Promise<void>): void
+  offChange(handler: (payload: Changes) => void | Promise<void>): void
 }
 
 /**

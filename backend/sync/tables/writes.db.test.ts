@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, subscriber } from '../../db/database'
 import {
@@ -33,6 +33,35 @@ import {
 import { recordsSync } from './records'
 import { heldWalletGrantsSync, issuedWalletGrantsSync } from './walletGrants'
 import { walletsSync } from './wallets'
+
+/**
+ * Whether a connection other than this one is blocked on a lock another connection holds, over a query naming `wallet_grants`, which is what both a write and a rotation lock take
+ */
+async function blockedOnAGrant(): Promise<boolean> {
+  const { rows } = await db.execute<{ waiting: number }>(sql`
+    SELECT count(*)::int AS waiting
+    FROM pg_stat_activity
+    WHERE pid <> pg_backend_pid()
+      AND cardinality(pg_blocking_pids(pid)) > 0
+      AND query ILIKE '%wallet_grants%'
+  `)
+  return (rows[0]?.waiting ?? 0) > 0
+}
+
+/**
+ * Wait until a query is blocked on a lock over `wallet_grants`
+ *
+ * Postgres pushes no event when a query starts waiting, so this is the one place a test asks the database again rather than waiting for something to happen. What it asks for is a fact that stays true until the lock is released, so seeing it is not a matter of timing. The deadline sits below vitest's, so a test that would hang says what it waited for instead of only which test it was
+ */
+async function untilBlocked(timeoutMs = 3000) {
+  const deadline = Date.now() + timeoutMs
+  while (!(await blockedOnAGrant())) {
+    if (Date.now() > deadline) {
+      throw new Error('timed out waiting for a query to block on a lock')
+    }
+    await delay(5)
+  }
+}
 
 /**
  * Runs the server's whole write path against Postgres: the access check a batch goes through, the merge onto the stored row, and each table's own `protect`
@@ -132,7 +161,8 @@ describe('a batch', () => {
       )
       locking = lockWallet(caller(ownerId, OTHER_SESSION), walletId)
       void locking.finally(() => (settled = true))
-      await delay(200)
+      // the lock request is waiting on the grant this write holds, so it cannot have settled
+      await untilBlocked()
       expect(settled).toBe(false)
     })
 
@@ -166,7 +196,8 @@ describe('a batch', () => {
         [{ id: account.id, payload: 'AQ==', opTime: LATER }],
       )
       writing.catch(() => {})
-      await delay(200)
+      // the write reads the grant this transaction holds locked, so it waits here rather than seeing the rotation only afterwards
+      await untilBlocked()
     })
 
     await expect(writing).rejects.toThrow(WalletLockedError)

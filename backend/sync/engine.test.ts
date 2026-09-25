@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Executor } from '../db/database'
 import { accounts } from '../db/schema'
-import { delay } from '../lib/shared'
 import {
   LAST_ONLINE_MARGIN,
   MAX_CLOCK_SKEW,
@@ -121,15 +120,25 @@ class FakeSyncStore implements SyncStore {
  * An in-memory `SyncEvents`, where `emit` simulates a NOTIFY arriving with no database involved
  */
 class FakeSyncEvents implements SyncEvents {
-  private handlers = new Set<(payload: Changes) => void>()
+  private handlers = new Set<(payload: Changes) => void | Promise<void>>()
+  /**
+   * Settles once a stream listens for changes, which it does right after replying to the handshake, so it says the stream is up
+   */
+  readonly listening: Promise<void>
+  private ready!: () => void
+
+  constructor() {
+    this.listening = new Promise<void>((resolve) => (this.ready = resolve))
+  }
 
   async ensureListening(): Promise<void> {}
 
-  onChange(handler: (payload: Changes) => void): void {
+  onChange(handler: (payload: Changes) => void | Promise<void>): void {
     this.handlers.add(handler)
+    this.ready()
   }
 
-  offChange(handler: (payload: Changes) => void): void {
+  offChange(handler: (payload: Changes) => void | Promise<void>): void {
     this.handlers.delete(handler)
   }
 
@@ -137,10 +146,11 @@ class FakeSyncEvents implements SyncEvents {
     return this.handlers.size > 0
   }
 
-  emit(payload: Changes): void {
-    for (const handler of this.handlers) {
-      handler(payload)
-    }
+  /**
+   * Deliver a notification, and settle once every listener has handled it. A listener that fails ends its own stream rather than throwing here
+   */
+  async emit(payload: Changes): Promise<void> {
+    await Promise.all([...this.handlers].map((handler) => handler(payload)))
   }
 }
 
@@ -149,26 +159,62 @@ class FakeSyncEvents implements SyncEvents {
  */
 class TestStream implements SyncStream {
   readonly sent: SyncOutMessage[] = []
-  private queue: SyncInMessage[] = []
+  closed = false
+  private queue: { msg: SyncInMessage; handled: () => void }[] = []
+  // the message the server is working on, which it tells us it is done with by asking for the next one
+  private handling?: () => void
   private waiting: ((result: IteratorResult<SyncInMessage>) => void) | null =
     null
+  private watchers: {
+    predicate: (msg: SyncOutMessage) => boolean
+    resolve: (msg: SyncOutMessage) => void
+  }[] = []
   private ended = false
 
   async send(msg: SyncOutMessage): Promise<void> {
     this.sent.push(msg)
-  }
-
-  push(msg: SyncInMessage): void {
-    if (this.waiting) {
-      const resolve = this.waiting
-      this.waiting = null
-      resolve({ value: msg, done: false })
-    } else {
-      this.queue.push(msg)
+    const woken = this.watchers.filter((w) => w.predicate(msg))
+    this.watchers = this.watchers.filter((w) => !w.predicate(msg))
+    for (const watcher of woken) {
+      watcher.resolve(msg)
     }
   }
 
-  closed = false
+  /**
+   * Wait for a message the server sends, such as the reply to the handshake or an acknowledgement
+   *
+   * @returns The first message matching `predicate`, one already sent included
+   */
+  until(predicate: (msg: SyncOutMessage) => boolean): Promise<SyncOutMessage> {
+    const found = this.sent.find(predicate)
+    if (found) {
+      return Promise.resolve(found)
+    }
+    return new Promise<SyncOutMessage>((resolve) =>
+      this.watchers.push({ predicate, resolve }),
+    )
+  }
+
+  /**
+   * Send `msg` to the server
+   *
+   * @returns A promise settling once the server has handled it, acknowledgement included. The server asks for the next message only once it is done with this one, so asking is what tells us. A message the stream ends under settles too, so nothing awaits a stream that closed
+   */
+  push(msg: SyncInMessage): Promise<void> {
+    if (this.ended) {
+      return Promise.resolve()
+    }
+    return new Promise<void>((handled) => {
+      if (this.waiting) {
+        const resolve = this.waiting
+        this.waiting = null
+        this.handling = handled
+        resolve({ value: msg, done: false })
+      } else {
+        this.queue.push({ msg, handled })
+      }
+    })
+  }
 
   close(): void {
     this.closed = true
@@ -177,6 +223,11 @@ class TestStream implements SyncStream {
 
   end(): void {
     this.ended = true
+    // whatever the server was handling it is done with, or never will be
+    this.settle()
+    for (const { handled } of this.queue.splice(0)) {
+      handled()
+    }
     if (this.waiting) {
       const resolve = this.waiting
       this.waiting = null
@@ -187,8 +238,11 @@ class TestStream implements SyncStream {
   [Symbol.asyncIterator](): AsyncIterator<SyncInMessage> {
     return {
       next: (): Promise<IteratorResult<SyncInMessage>> => {
-        if (this.queue.length > 0) {
-          return Promise.resolve({ value: this.queue.shift()!, done: false })
+        this.settle()
+        const next = this.queue.shift()
+        if (next) {
+          this.handling = next.handled
+          return Promise.resolve({ value: next.msg, done: false })
         }
         if (this.ended) {
           return Promise.resolve({ value: undefined as never, done: true })
@@ -199,18 +253,11 @@ class TestStream implements SyncStream {
       },
     }
   }
-}
 
-async function waitFor(
-  predicate: () => boolean,
-  timeoutMs = 1000,
-): Promise<void> {
-  const start = Date.now()
-  while (!predicate()) {
-    if (Date.now() - start > timeoutMs) {
-      throw new Error('timed out waiting for condition')
-    }
-    await delay(5)
+  private settle() {
+    const handling = this.handling
+    this.handling = undefined
+    handling?.()
   }
 }
 
@@ -303,8 +350,10 @@ describe('sync engine', () => {
   it('replies to the handshake when there are no rows to send', async () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
-    await waitFor(() => stream.sent.length > 0)
-    expect(stream.sent[0]).toEqual({ rows: [], initial: true })
+    expect(await stream.until((m) => m.initial === true)).toEqual({
+      rows: [],
+      initial: true,
+    })
 
     stream.end()
     await run
@@ -326,8 +375,8 @@ describe('sync engine', () => {
 
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
-    await waitFor(() => stream.sent.length > 0)
-    expect(stream.sent[0]!.rows.map((r) => r.id)).toEqual([late.id])
+    const initial = await stream.until((m) => m.initial === true)
+    expect(initial.rows.map((r) => r.id)).toEqual([late.id])
 
     stream.end()
     await run
@@ -348,8 +397,8 @@ describe('sync engine', () => {
 
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
-    await waitFor(() => stream.sent.length > 0)
-    expect(stream.sent[0]!.rows.map((r) => r.id)).toEqual([straddling.id])
+    const initial = await stream.until((m) => m.initial === true)
+    expect(initial.rows.map((r) => r.id)).toEqual([straddling.id])
 
     stream.end()
     await run
@@ -359,12 +408,12 @@ describe('sync engine', () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
     const row = makeRow()
-    stream.push({
+    await stream.push({
       batch: 'batch-2',
       rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
     })
-    await waitFor(() => stream.sent.some((m) => m.ack === 'batch-2'))
 
+    expect(stream.sent.some((m) => m.ack === 'batch-2')).toBe(true)
     expect(store.get(row.id as string)).toBeDefined()
 
     stream.end()
@@ -377,12 +426,12 @@ describe('sync engine', () => {
 
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
-    stream.push({
+    await stream.push({
       batch: 'batch-3',
       rows: [{ id: foreign.id, opTime: new Date().toISOString() }],
     })
-    await waitFor(() => stream.sent.some((m) => m.ack === 'batch-3'))
 
+    expect(stream.sent.some((m) => m.ack === 'batch-3')).toBe(true)
     expect(store.get(foreign.id as string)).toMatchObject({
       walletId: OTHER_DOMAIN,
     })
@@ -395,12 +444,12 @@ describe('sync engine', () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
     const row = makeRow()
-    stream.push({
+    // the server is done with the message, so an acknowledgement it hasn't sent by now is one it never sends
+    await stream.push({
       rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
     })
-    await waitFor(() => store.get(row.id as string) !== undefined)
-    await delay(30)
 
+    expect(store.get(row.id as string)).toBeDefined()
     expect(stream.sent.some((m) => m.ack !== undefined)).toBe(false)
 
     stream.end()
@@ -473,12 +522,12 @@ describe('sync engine', () => {
       stream,
       deps,
     )
-    await waitFor(() => events.hasListeners())
+    await events.listening
 
     locked = true
     const row = makeRow({ payload: 'Sealed under the new key' })
     store.seed(row)
-    events.emit({
+    await events.emit({
       ids: [row.id as string],
       action: 'UPDATE',
       timestamp: new Date().toISOString(),
@@ -499,11 +548,11 @@ describe('sync engine', () => {
       stream,
       deps,
     )
-    await waitFor(() => stream.sent.length > 0)
-    expect(stream.sent[0]!.rows.map((r) => r.id)).toEqual([readable.id])
+    const initial = await stream.until((m) => m.initial === true)
+    expect(initial.rows.map((r) => r.id)).toEqual([readable.id])
 
     const row = makeRow()
-    stream.push({
+    await stream.push({
       batch: 'batch-5',
       rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
     })
@@ -523,9 +572,7 @@ describe('sync engine', () => {
       stream,
       deps,
     )
-    await waitFor(() => events.hasListeners())
-
-    stream.push({ batch: 'batch-6', rows: [{ payload: 'No id' }] })
+    await stream.push({ batch: 'batch-6', rows: [{ payload: 'No id' }] })
 
     await expect(run).rejects.toThrow(/only read/)
     expect(stream.sent.some((m) => m.ack === 'batch-6')).toBe(false)
@@ -534,10 +581,8 @@ describe('sync engine', () => {
 
   it('refuses a batch with a row missing its id as invalid', async () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
-    await waitFor(() => events.hasListeners())
-
     const row = makeRow()
-    stream.push({
+    await stream.push({
       batch: 'batch-7',
       rows: [
         { ...row, opTime: (row.opTime as Date).toISOString() },
@@ -556,14 +601,12 @@ describe('sync engine', () => {
     ['a deleted flag that is not a boolean', { deleted: 'f' }],
   ])('refuses a row with %s as invalid', async (_, fields) => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
-    await waitFor(() => events.hasListeners())
-
     const row: Row = {
       ...makeRow(),
       opTime: new Date().toISOString(),
       ...fields,
     }
-    stream.push({ batch: 'batch-8', rows: [row] })
+    await stream.push({ batch: 'batch-8', rows: [row] })
 
     await expect(run).rejects.toThrow(InvalidRowError)
     expect(store.get(row.id as string)).toBeUndefined()
@@ -572,10 +615,8 @@ describe('sync engine', () => {
 
   it('refuses a row dated too far in the future as out of range', async () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
-    await waitFor(() => events.hasListeners())
-
     const row = makeRow()
-    stream.push({
+    await stream.push({
       batch: 'batch-9',
       rows: [
         {
@@ -596,7 +637,7 @@ describe('sync engine', () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
     const row = makeRow()
-    stream.push({
+    await stream.push({
       rows: [
         {
           ...row,
@@ -604,7 +645,7 @@ describe('sync engine', () => {
         },
       ],
     })
-    await waitFor(() => store.get(row.id as string) !== undefined)
+    expect(store.get(row.id as string)).toBeDefined()
 
     stream.end()
     await run
@@ -614,10 +655,9 @@ describe('sync engine', () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
     const row = makeRow()
-    stream.push({
+    await stream.push({
       rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
     })
-    await waitFor(() => store.get(row.id as string) !== undefined)
 
     expect(store.get(row.id as string)).toMatchObject({
       payload: 'Groceries',
@@ -630,17 +670,16 @@ describe('sync engine', () => {
 
   it('pushes a change written elsewhere to the connected client', async () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
-    await waitFor(() => events.hasListeners())
+    await events.listening
 
     const row = makeRow({ payload: 'Added by another client' })
     store.seed(row)
-    events.emit({
+    await events.emit({
       ids: [row.id as string],
       action: 'INSERT',
       timestamp: new Date().toISOString(),
     })
 
-    await waitFor(() => pushed().length > 0)
     expect(pushed()[0]!.rows[0]).toMatchObject({
       id: row.id,
       payload: 'Added by another client',
@@ -659,12 +698,12 @@ describe('sync engine', () => {
       stream,
       deps,
     )
-    await waitFor(() => events.hasListeners())
+    await events.listening
 
     access = false
     const row = makeRow()
     store.seed(row)
-    events.emit({
+    await events.emit({
       ids: [row.id as string],
       action: 'INSERT',
       timestamp: new Date().toISOString(),
@@ -677,11 +716,11 @@ describe('sync engine', () => {
 
   it('ends the stream as unauthenticated when the session ended before a batch', async () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
-    await waitFor(() => events.hasListeners())
+    await events.listening
 
     sessionActive = false
     const row = makeRow()
-    stream.push({
+    await stream.push({
       batch: 'batch-10',
       rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
     })
@@ -693,12 +732,12 @@ describe('sync engine', () => {
 
   it('ends the stream as unauthenticated when the session ended before a live push', async () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
-    await waitFor(() => events.hasListeners())
+    await events.listening
 
     sessionActive = false
     const row = makeRow()
     store.seed(row)
-    events.emit({
+    await events.emit({
       ids: [row.id as string],
       action: 'INSERT',
       timestamp: new Date().toISOString(),
@@ -711,20 +750,18 @@ describe('sync engine', () => {
 
   it("pushes the client's own write back to the client", async () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
-    await waitFor(() => events.hasListeners())
+    await events.listening
 
     const row = makeRow()
-    stream.push({
+    await stream.push({
       rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
     })
-    await waitFor(() => store.get(row.id as string) !== undefined)
-    events.emit({
+    await events.emit({
       ids: [row.id as string],
       action: 'INSERT',
       timestamp: new Date().toISOString(),
     })
 
-    await waitFor(() => pushed().length > 0)
     expect(pushed()[0]!.rows.map((r) => r.id)).toEqual([row.id])
 
     stream.end()
@@ -736,10 +773,9 @@ describe('sync engine', () => {
 
     // the protect function of `testAccountTable` moves every row into the stream's wallet. each real table's protect is tested against Postgres in sync/tables/protect.db.test.ts
     const row = makeRow({ walletId: OTHER_DOMAIN, payload: 'Sneaky' })
-    stream.push({
+    await stream.push({
       rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
     })
-    await waitFor(() => store.get(row.id as string) !== undefined)
 
     expect(store.get(row.id as string)).toMatchObject({
       walletId: DOMAIN,
@@ -754,8 +790,9 @@ describe('sync engine', () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
     const row = makeRow()
-    stream.push({ rows: [{ ...row, opTime: '2026-01-03T00:00:00.000Z' }] })
-    await waitFor(() => store.get(row.id as string) !== undefined)
+    await stream.push({
+      rows: [{ ...row, opTime: '2026-01-03T00:00:00.000Z' }],
+    })
 
     expect(store.get(row.id as string)?.opTime).toEqual(
       new Date('2026-01-03T00:00:00.000Z'),
@@ -768,7 +805,7 @@ describe('sync engine', () => {
   it('ends the stream as invalid when an incoming date does not parse', async () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
-    stream.push({ rows: [{ ...makeRow(), opTime: 'yesterday' }] })
+    await stream.push({ rows: [{ ...makeRow(), opTime: 'yesterday' }] })
 
     await expect(run).rejects.toThrow(InvalidRowError)
     expect(stream.sent.at(-1)?.error?.code).toBe('invalid_argument')
@@ -782,7 +819,7 @@ describe('sync engine', () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
     const row = makeRow()
-    stream.push({
+    await stream.push({
       batch: 'batch-4',
       rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
     })
@@ -799,12 +836,12 @@ describe('sync engine', () => {
 
   it('closes the stream and stops listening when a live push fails', async () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
-    await waitFor(() => events.hasListeners())
+    await events.listening
 
     store.selectByIdsInDomain = async () => {
       throw new Error('database unavailable')
     }
-    events.emit({
+    await events.emit({
       ids: [crypto.randomUUID()],
       action: 'INSERT',
       timestamp: new Date().toISOString(),

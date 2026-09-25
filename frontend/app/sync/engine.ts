@@ -1,5 +1,5 @@
 import type { PGliteWithLive } from '@electric-sql/pglite/live'
-import { reactive } from 'vue'
+import { reactive, watch } from 'vue'
 import {
   walletGrants,
   type SyncUndecoded,
@@ -12,7 +12,6 @@ import {
   unverifiedWallets,
   unwrapHeldGrants,
 } from '../lib/session'
-import { delay } from '../lib/shared'
 import { decodeAll } from './codec'
 import { Connection, StreamClosedError, type OpenStream } from './connection'
 import {
@@ -77,10 +76,6 @@ const STABLE_AFTER = 30 * 1000
  * This limit is somewhat arbitrary and it's goal is to prevent sending gigantic messages through the websocket
  */
 const UPLOAD_BATCH_SIZE = 200
-/**
- * How often `settle` checks, in ms
- */
-const SETTLE_INTERVAL = 100
 /**
  * In ms
  */
@@ -330,15 +325,42 @@ export class SyncEngine {
   ) {
     const source = `settle:${crypto.randomUUID()}`
     this.setDemand(source, tables, walletIds)
+    // whether anything the answer depends on moved since the last check. true to begin with, so the first check happens right away
+    let changed = true
+    let wake: (() => void) | undefined
+    // `settled` asks the database questions the status can't answer itself, so every change is a reason to ask again
+    const stop = watch(
+      this.status,
+      () => {
+        changed = true
+        wake?.()
+      },
+      { deep: true },
+    )
     try {
-      const start = Date.now()
-      while (!(await this.settled(tables, walletIds))) {
-        if (Date.now() - start > timeout) {
+      const deadline = Date.now() + timeout
+      let settled = false
+      while (!settled) {
+        if (Date.now() > deadline) {
           throw new Error(`Timed out syncing ${tables.join(', ')}`)
         }
-        await delay(SETTLE_INTERVAL)
+        if (changed) {
+          // cleared before the check, so a change arriving during it is not taken for one the check already saw
+          changed = false
+          settled = await this.settled(tables, walletIds)
+        } else {
+          await new Promise<void>((resolve) => {
+            const timer = setTimeout(resolve, deadline - Date.now())
+            wake = () => {
+              clearTimeout(timer)
+              resolve()
+            }
+          })
+          wake = undefined
+        }
       }
     } finally {
+      stop()
       this.setDemand(source, [])
     }
   }
