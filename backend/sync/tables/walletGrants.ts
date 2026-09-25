@@ -1,12 +1,28 @@
 import { walletGrants } from '../../db/schema'
+import { MAX_CLOCK_SKEW } from '../../lib/shared'
 import { defineSyncTable } from '../registry'
-import { ProtectionError } from '../types'
+import { FutureRowError, ProtectionError, type Row } from '../types'
 import {
   assertUnlocked,
   canClaimWallet,
   isOwnDomain,
   ownsWallet,
 } from './access'
+
+/**
+ * A grant's `grantedAt` orders it against the grant a holder's key came from, so one dated far ahead would make every grant issued after it look older and leave the wallet unreadable. A client refuses such a grant on its own clock too, since a malicious server wouldn't run this check (docs/security-whitepaper.md, Section 8.1)
+ */
+function assertDatedNow(row: Row) {
+  const grantedAt = row.grantedAt
+  if (
+    grantedAt instanceof Date &&
+    grantedAt.valueOf() > Date.now() + MAX_CLOCK_SKEW
+  ) {
+    throw new FutureRowError(
+      `Grant ${row.id} is dated too far ahead of the server's clock`,
+    )
+  }
+}
 
 /**
  * An owner's own grant always lets them write, so an owner can never lock themselves out of managing their wallet
@@ -47,6 +63,7 @@ export const heldWalletGrantsSync = defineSyncTable({
       if (oldRow.grantedBy !== domainId) {
         return oldRow
       }
+      assertDatedNow(row)
       // your own grant always lets you write, so only a rotation lock held by another session stops you rewriting it
       await assertUnlocked(caller, oldRow.walletId, executor)
       return pinOwnerAccess({
@@ -57,6 +74,7 @@ export const heldWalletGrantsSync = defineSyncTable({
       })
     }
 
+    assertDatedNow(row)
     // if creating, can only if claimable
     if (!(await canClaimWallet(row.walletId, executor))) {
       throw new ProtectionError(
@@ -100,6 +118,7 @@ export const issuedWalletGrantsSync = defineSyncTable({
       }
     }
 
+    assertDatedNow(row)
     // a rewrite can't move a grant to another wallet or another grantee
     const walletId = oldRow?.walletId ?? row.walletId
     const userId = oldRow?.userId ?? row.userId

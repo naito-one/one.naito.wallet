@@ -323,6 +323,8 @@ Leaving `op_time` and `deleted` unsigned means the server can serve an old grant
 
 Every time the owner issues a grant for a user on a wallet, rewrapping included, `granted_at` is set later than that grant's previous value. A replayed grant is therefore always older than the one it would replace, and never rolls a holder back to a retired key (Section 8.3). A grant a verified peer issued for a wallet id that belongs to someone else never replaces the key Alice holds for it.
 
+A grant dated more than a few minutes ahead of a clock is refused, on the same margin as `op_time` (Section 6.2). Without that bound, someone holding Bob's old password could sign a grant dated years ahead and leave every grant Bob issues after it looking older, which would keep the wallet unreadable to Alice. The server refuses to store such a grant, and Alice's client refuses to accept one, which is the check that counts: a server helping the attacker skips its own. A refused grant sets none of the two facts, so it raises no floor, and Alice's client looks at it again at its next start and on the next change to her grants. One dated a few minutes ahead is therefore accepted once her clock reaches it.
+
 On a device that holds nothing for a wallet yet, the first grant that verifies sets these facts. A server that delivers a verified peer's grant for someone else's wallet id first gets its key installed, but every row of the real wallet then fails to open under it, and the wallet appears empty. The covert adversary of Section 2.1 avoids a manipulation this visible.
 
 Once Bob and Alice have verified each other, sharing any further wallet repeats only steps 1–4 and never the out-of-band exchange.

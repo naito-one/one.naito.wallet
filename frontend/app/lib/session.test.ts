@@ -49,6 +49,7 @@ import {
   type VerifiedPeer,
 } from './session'
 import { PRG } from './crypto/primitives'
+import { MAX_CLOCK_SKEW } from './shared'
 
 /**
  * Runs the real session against a fake accounts server and an in-memory `localStorage`
@@ -1151,6 +1152,91 @@ describe('unwrapHeldGrants with recorded key sources', () => {
     await unwrapHeldGrants([forged], [])
 
     expect(getDomainKey(WALLET)).toBeUndefined()
+  })
+})
+
+describe('unwrapHeldGrants with a grant dated ahead', () => {
+  /**
+   * Heron's wallet shared with Otter under `K1`, then rewrapped under `K2` in a grant dated `ahead` ms past the clock, then rewrapped again under `K3` by a device whose clock is right. Otter is logged in and has verified Heron
+   */
+  async function sharedDatedAhead(ahead: number) {
+    await signup(USERNAME, PASSWORD)
+    const ours = greetingLink('Otter')
+    await logout()
+    let first: WalletGrant | undefined
+    let dated: WalletGrant | undefined
+    let third: WalletGrant | undefined
+    let K1: Uint8Array | undefined
+    const K2 = PRG(32)
+    const K3 = PRG(32)
+    const peer = await asPeer(async () => {
+      const own = held(claimWallet(WALLET))
+      K1 = getDomainKey(WALLET)
+      const entry = known(await acceptGreeting(ours))
+      first = held(await shareWallet(own, entry, 'read'))
+      // a rewrap is dated one millisecond past the grant it replaces, so sharing again over a grant dated `ahead` signs the second one as a device whose clock runs ahead would
+      setRotatingKey(WALLET, K2)
+      dated = held(
+        await shareWallet(own, entry, 'read', {
+          ...first,
+          grantedAt: new Date(Date.now() + ahead),
+        }),
+        { id: first.id },
+      )
+      setRotatingKey(WALLET, K3)
+      third = held(await shareWallet(own, entry, 'read', first), {
+        id: first.id,
+      })
+      setRotatingKey(WALLET)
+    })
+    await login(USERNAME, PASSWORD)
+    const peers = [known(await acceptGreeting(peer.link))]
+    return {
+      first: first!,
+      dated: dated!,
+      third: third!,
+      K1: K1!,
+      K2,
+      K3,
+      peers,
+    }
+  }
+
+  it('refuses a grant dated further ahead than the clock allows', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { first, dated, K1, peers } = await sharedDatedAhead(
+      MAX_CLOCK_SKEW + 60 * 1000,
+    )
+    const { changed: sources } = await unwrapHeldGrants([first], peers)
+
+    const { changed } = await unwrapHeldGrants([dated], peers, sources)
+
+    expect(getDomainKey(WALLET)).toEqual(K1)
+    expect(changed).toEqual([])
+  })
+
+  it('accepts a grant dated ahead within the allowance', async () => {
+    const { first, dated, K2, peers } = await sharedDatedAhead(
+      MAX_CLOCK_SKEW - 60 * 1000,
+    )
+    const { changed: sources } = await unwrapHeldGrants([first], peers)
+
+    await unwrapHeldGrants([dated], peers, sources)
+
+    expect(getDomainKey(WALLET)).toEqual(K2)
+  })
+
+  it('takes the next genuine grant, since a refused one raises no floor', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { first, dated, third, K3, peers } = await sharedDatedAhead(
+      MAX_CLOCK_SKEW + 60 * 1000,
+    )
+    const { changed: sources } = await unwrapHeldGrants([first], peers)
+    const { changed: refused } = await unwrapHeldGrants([dated], peers, sources)
+
+    await unwrapHeldGrants([third], peers, recorded(sources, refused))
+
+    expect(getDomainKey(WALLET)).toEqual(K3)
   })
 })
 

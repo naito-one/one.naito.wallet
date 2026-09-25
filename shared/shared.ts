@@ -41,3 +41,8 @@ export const buildConflictUpdateColumns = <
  * In bytes, PRG(32) (docs/security-whitepaper.md, Section 5.2)
  */
 export const SALT_LENGTH = 32
+
+/**
+ * How far ahead of a clock a date a client sends may be, in ms. The server applies it to an incoming `op_time` (docs/security-whitepaper.md, Section 6.2), and both sides apply it to a grant's `granted_at` (docs/security-whitepaper.md, Section 8.1)
+ */
+export const MAX_CLOCK_SKEW = 5 * 60 * 1000

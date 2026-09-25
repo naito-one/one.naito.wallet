@@ -1,5 +1,6 @@
 import type { Executor } from '../db/database'
 import { isRefusedValue } from '../lib/postgres'
+import { MAX_CLOCK_SKEW } from '../lib/shared'
 import {
   Caller,
   Changes,
@@ -38,11 +39,6 @@ export interface SyncHandshake {
  * `syncedAt` is stamped when a row is written but only visible once its transaction commits, and the live listener only starts after the initial sync, so a row committed around a disconnection could otherwise be missed by both. Rows sent twice are harmless
  */
 export const LAST_ONLINE_MARGIN = 60 * 1000
-
-/**
- * How far ahead of the server's clock an incoming `opTime` may be, in ms (docs/security-whitepaper.md, Section 6.2)
- */
-export const MAX_CLOCK_SKEW = 5 * 60 * 1000
 
 export interface SyncInMessage {
   /**

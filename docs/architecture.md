@@ -123,7 +123,7 @@ Two things guard the domain boundary on writes: rows naming an identifier that a
 
 A client's own writes are pushed back to it like any other change. The client ignores an echo by itself, since last-write-wins keeps its stored row and the acknowledgement already cleared its outbox entry.
 
-A batch is refused with `invalid_argument` when a row's id isn't a UUID, its `op_time` is missing or doesn't parse, or its `deleted` isn't a boolean, and when a row breaks a unique or foreign-key constraint. A row whose `op_time` is more than five minutes ahead of the server's clock is refused with `out_of_range` (whitepaper Section 6.2). Write access is checked first, so a read-only user gets `permission_denied` whatever the batch holds.
+A batch is refused with `invalid_argument` when a row's id isn't a UUID, its `op_time` is missing or doesn't parse, or its `deleted` isn't a boolean, and when a row breaks a unique or foreign-key constraint. A row whose `op_time` is more than five minutes ahead of the server's clock is refused with `out_of_range` (whitepaper Section 6.2). A grant whose `granted_at` is that far ahead is refused the same way, except when the write only drops it (whitepaper Section 8.1). Write access is checked first, so a read-only user gets `permission_denied` whatever the batch holds.
 
 The auth data is read once, at the handshake, so the stream checks that its session still exists and hasn't expired before each live push, and inside the transaction storing each incoming batch, reading it `FOR SHARE` so ending the session waits for that batch. It ends with `unauthenticated` otherwise (whitepaper Section 3). The check is injected into the engine as `SyncDeps.sessionActive`, so the engine still imports no database.
 

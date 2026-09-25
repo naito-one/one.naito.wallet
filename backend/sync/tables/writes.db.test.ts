@@ -7,12 +7,13 @@ import {
   walletGrants,
   walletRotations,
 } from '../../db/schema'
-import { delay } from '../../lib/shared'
+import { delay, MAX_CLOCK_SKEW } from '../../lib/shared'
 import { lockWallet } from '../../wallets/wallets.service'
 import { acceptWrites } from '../engine'
 import { getSyncTable } from '../registry'
 import { createDrizzleSyncStore } from '../store'
 import {
+  FutureRowError,
   InvalidRowError,
   ProtectionError,
   Row,
@@ -113,6 +114,11 @@ function newGrant(fields: Row): Row {
     ...fields,
   }
 }
+
+/**
+ * Dated further ahead of the server's clock than a grant may be
+ */
+const AHEAD = new Date(Date.now() + MAX_CLOCK_SKEW + 60 * 1000)
 
 /**
  * A wallet its owner shared with `accessLevel`
@@ -365,6 +371,30 @@ describe('a held grant', () => {
     })
   })
 
+  it("cannot claim a wallet when it is dated too far ahead of the server's clock", async () => {
+    const userId = await fixtures.user()
+    const walletId = await fixtures.wallet()
+
+    await expect(
+      write(held, caller(userId), userId, [
+        newGrant({ walletId, userId, grantedBy: userId, grantedAt: AHEAD }),
+      ]),
+    ).rejects.toThrow(FutureRowError)
+  })
+
+  it('can be deleted whatever date the client sends with it', async () => {
+    const { holderId, held: grant } = await shared('read')
+
+    const [stored] = await write(held, caller(holderId), holderId, [
+      { id: grant.id, deleted: true, opTime: LATER, grantedAt: AHEAD },
+    ])
+
+    expect(stored).toMatchObject({
+      deleted: true,
+      grantedAt: grant.grantedAt,
+    })
+  })
+
   it('cannot be rewritten by its holder when another user issued it', async () => {
     const { holderId, walletId, held: grant } = await shared('read')
 
@@ -509,6 +539,22 @@ describe('an issued grant', () => {
         newGrant({ walletId, userId: strangerId, grantedBy: ownerId }),
       ]),
     ).rejects.toThrow(WalletLockedError)
+  })
+
+  it("is refused when it is dated too far ahead of the server's clock", async () => {
+    const { ownerId, walletId } = await shared('write')
+    const strangerId = await fixtures.user()
+
+    await expect(
+      write(issued, caller(ownerId), ownerId, [
+        newGrant({
+          walletId,
+          userId: strangerId,
+          grantedBy: ownerId,
+          grantedAt: AHEAD,
+        }),
+      ]),
+    ).rejects.toThrow(FutureRowError)
   })
 
   it('keeps its wallet and grantee when rewritten', async () => {

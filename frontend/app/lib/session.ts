@@ -27,7 +27,7 @@ import {
   type SignedGrant,
 } from './crypto/grant'
 import { PRG } from './crypto/primitives'
-import { SALT_LENGTH } from './shared'
+import { MAX_CLOCK_SKEW, SALT_LENGTH } from './shared'
 import type { SignerSuite } from './crypto/publicKey'
 import getRequestClient from './getRequestClient'
 import { fromBase64, toBase64 } from '../utils'
@@ -672,6 +672,8 @@ interface Opened {
  *
  * A wallet is marked for `unverifiedIssuer` when a grant on it waits for its issuer to be verified: with no key held, the issuer isn't a known user, or their grant fails its signature check but still unwraps under the current encryption key, which means they reissued it under keys we haven't verified. With a key held, their grant is newer than the one the key came from and fails its signature check
  *
+ * A grant dated further ahead than `MAX_CLOCK_SKEW` is refused whatever it would replace, and is looked at again on the next pass, once the clock has reached it. Refusing it before it is accepted keeps it out of the record, so it never raises the date a later grant has to beat
+ *
  * A wallet whose recorded grant was dropped and whose key now comes from other grant material is one the user lost access to and got back. `restored` names it, so the caller can take the server's version of it. A grant the server replays under the recorded grant's own id and signature is not new material and does not count, since a grant's signature covers neither `deleted` nor `opTime`
  *
  * @param grants The grants the current user holds, deleted ones included
@@ -732,6 +734,12 @@ export async function unwrapHeldGrants(
     }
     const ownStored = stored.some((grant) => grant.grantedBy === userId)
     const accepted = opened.filter(({ grant }) => {
+      if (grant.grantedAt.valueOf() > Date.now() + MAX_CLOCK_SKEW) {
+        console.error(
+          `Refusing grant ${grant.id} on wallet ${walletId}, which is dated too far ahead of our clock`,
+        )
+        return false
+      }
       if (acceptable(grant, source, userId, ownStored)) {
         return true
       }

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Executor } from '../db/database'
 import { accounts } from '../db/schema'
+import { MAX_CLOCK_SKEW } from '../lib/shared'
 import {
   LAST_ONLINE_MARGIN,
-  MAX_CLOCK_SKEW,
   runSyncStream,
   SyncDeps,
   SyncHandshake,
