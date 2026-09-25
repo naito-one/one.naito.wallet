@@ -75,7 +75,7 @@ const items = computed<WalletItem[]>(() => {
     // a wallet created without an account has no grant at all, and we own that one too
     owner: !held || (held.grantedBy === userId.value && !held.deleted),
     canWrite: (held?.accessLevel ?? 'write') === 'write',
-    ready: Boolean(session.value) && $sync.status.keysReady,
+    ready: Boolean(session.value) && $sync.status.complete.domainKeys,
     stuck: $rotation.status.stuck.includes(wallet.id),
     rotatingHere: $rotation.status.rotating.includes(wallet.id),
     revoked: Boolean(held?.deleted),
@@ -98,7 +98,7 @@ const items = computed<WalletItem[]>(() => {
   const unopened = all
     .filter(
       (g) =>
-        $sync.status.keysLive &&
+        $sync.status.complete.grantIssuers &&
         g.userId === userId.value &&
         !g.deleted &&
         !hasDomainKey(g.walletId) &&

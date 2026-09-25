@@ -126,19 +126,24 @@ export class SyncEngine {
     /**
      * Streams that have completed their initial sync
      */
-    live: 0,
+    liveStreams: 0,
     /**
      * Wallets the server refused because another session is rotating them, until one of their streams goes live or an upload to them is accepted
      */
     locked: [] as string[],
     /**
-     * True if every grant already in the database is unwrapped, so a wallet with no domain key by now is one we can't read
+     * Flags used to wait before assuming the signification of a missing row. While a flag is false, absence means "not here yet"; once it's true, absence means "not there"
      */
-    keysReady: false,
-    /**
-     * True when `wallet_grants_held` and `known_users` completed their initial sync on the streams open at the moment, so a grant whose issuer isn't a known user by now is one we have to verify
-     */
-    keysLive: false,
+    complete: {
+      /**
+       * True if every grant already in the database is unwrapped, so a wallet with no domain key by now is one we can't read
+       */
+      domainKeys: false,
+      /**
+       * True when `wallet_grants_held` and `known_users` completed their initial sync on the streams open at the moment, so a grant whose issuer isn't a known user by now is one we have to verify
+       */
+      grantIssuers: false,
+    },
     /**
      * True when the server said the session ended, such as by logging out or changing the password on another device. Nothing reconnects until the engine starts again
      */
@@ -214,7 +219,7 @@ export class SyncEngine {
     if (this.userId !== userId) {
       return
     }
-    this.status.keysReady = true
+    this.status.complete.domainKeys = true
     await this.retryUndecoded()
     // a grant dropped while this device was away is the only sign it has of a wallet deleted elsewhere
     await this.store.deleteWalletsLeftElsewhere(userId)
@@ -255,7 +260,7 @@ export class SyncEngine {
   async stop() {
     this.userId = null
     this.knownPeers.clear()
-    this.status.keysReady = false
+    this.status.complete.domainKeys = false
     this.status.locked = []
     clearTimeout(this.timer)
     this.timer = undefined
@@ -714,7 +719,7 @@ export class SyncEngine {
     ]
     const blocked =
       (table.scope === 'wallet' && heldBack.includes(domainId)) ||
-      (sealed && !this.keysLive())
+      (sealed && !this.grantIssuersComplete())
     if (connection && connection.status !== 'closed' && !blocked) {
       try {
         await this.upload(connection, heldBack)
@@ -854,7 +859,7 @@ export class SyncEngine {
   /**
    * Whether every table deciding which domain keys are held completed its initial sync on the stream open now: the grants, and the known users vouching for whoever issued them
    */
-  private keysLive(): boolean {
+  private grantIssuersComplete(): boolean {
     return KEY_TABLES.every(
       (name) =>
         this.connections.get(`${name}:${this.userId}`)?.status === 'live',
@@ -867,7 +872,7 @@ export class SyncEngine {
     if (connection.table.scope === 'wallet') {
       this.unmarkLocked([connection.domainId])
     }
-    if (KEY_TABLES.includes(connection.table.name as SyncTableName)) {
+    if ((KEY_TABLES as ReadonlyArray<string>).includes(connection.table.name)) {
       void this.fetchWallets()
       // uploads sealed under a domain key waited for the grants to catch up
       this.schedule()
@@ -951,10 +956,10 @@ export class SyncEngine {
   }
 
   private updateLive() {
-    this.status.live = [...this.connections.values()].filter(
+    this.status.liveStreams = [...this.connections.values()].filter(
       (c) => c.status === 'live',
     ).length
-    this.status.keysLive = this.keysLive()
+    this.status.complete.grantIssuers = this.grantIssuersComplete()
   }
 
   // retries reconnect on a timer, since nothing else would trigger a pass

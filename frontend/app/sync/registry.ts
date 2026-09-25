@@ -280,12 +280,15 @@ export const syncTableList: ClientSyncTable[] = Object.values(syncTables)
 /**
  * Always open while a user is logged in, since together they decide which domain keys are held: the grants, and the known users vouching for whoever issued them
  */
-export const KEY_TABLES: SyncTableName[] = ['wallet_grants_held', 'known_users']
+export const KEY_TABLES = [
+  'wallet_grants_held',
+  'known_users',
+] as const satisfies SyncTableName[]
 
 /**
  * What rotating a wallet or changing the password rewrites: every grant and known-users entry
  */
-export const REKEYED_TABLES: SyncTableName[] = [
+export const REKEYED_TABLES = [
   ...KEY_TABLES,
   'wallet_grants_issued',
-]
+] as const satisfies SyncTableName[]

@@ -860,7 +860,7 @@ describe('sync engine', () => {
     await waitFor(
       () =>
         server.current(`wallet_grants_held:${USER}`) !== undefined &&
-        engine.status.live > 0,
+        engine.status.liveStreams > 0,
     )
     server.current(`wallet_grants_held:${USER}`)!.reply({
       rows: [await wire(syncTables.wallet_grants_held, grant())],
@@ -1022,7 +1022,7 @@ describe('sync engine', () => {
     loginAgain()
 
     await engine.start(USER)
-    await waitFor(() => engine.status.live >= 2)
+    await waitFor(() => engine.status.liveStreams >= 2)
     await delay(200)
     expect(getDomainKey(SHARED_WALLET)).toBeUndefined()
     expect(await db.select().from(schema.wallets)).toEqual([])
@@ -1051,7 +1051,7 @@ describe('sync engine', () => {
     loginAgain()
 
     await engine.start(USER)
-    await waitFor(() => engine.status.live >= 2)
+    await waitFor(() => engine.status.liveStreams >= 2)
     await delay(200)
     expect(getDomainKey(SHARED_WALLET)).toBeUndefined()
 
@@ -1075,7 +1075,7 @@ describe('sync engine', () => {
     loginAgain()
 
     await engine.start(USER)
-    await waitFor(() => engine.status.live >= 2)
+    await waitFor(() => engine.status.liveStreams >= 2)
     expect(getDomainKey(SHARED_WALLET)).toEqual(DOM_KEY_W)
 
     await db.update(schema.knownUsers).set({ deleted: true })
@@ -1194,7 +1194,7 @@ describe('sync engine', () => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => {})
       const { theirs, held } = await sharedWithUs()
       await engine.start(USER)
-      await waitFor(() => engine.status.live >= 2)
+      await waitFor(() => engine.status.liveStreams >= 2)
 
       // the owner revoked us, and we kept the wallet and edited it anyway
       server.current(`wallet_grants_held:${USER}`)!.reply({
@@ -1247,7 +1247,7 @@ describe('sync engine', () => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => {})
       const { theirs } = await sharedWithUs()
       await engine.start(USER)
-      await waitFor(() => engine.status.live >= 2)
+      await waitFor(() => engine.status.liveStreams >= 2)
 
       engine.setDemand('test', ['accounts'], [SHARED_WALLET])
       await db
@@ -1369,7 +1369,7 @@ describe('sync engine', () => {
     await store.applyRemote(syncTables.wallet_grants_held, [held])
     loginAgain()
     await engine.start(USER)
-    await waitFor(() => engine.status.live >= 2)
+    await waitFor(() => engine.status.liveStreams >= 2)
 
     // another session deleted the wallet while this device was offline, which deleted every grant on it. the `wallets` stream joins through the user's grant, so it never delivers the deleted wallet row
     server.current(`wallet_grants_held:${USER}`)!.reply({
@@ -1462,7 +1462,7 @@ describe('sync engine', () => {
       loginAgain()
       await engine.start(USER)
       engine.setDemand('test', ['wallets'])
-      await waitFor(() => engine.status.live >= 3)
+      await waitFor(() => engine.status.liveStreams >= 3)
 
       const second = {
         ...peerGrant(SHARED_WALLET, K2, {
@@ -1558,7 +1558,7 @@ describe('sync engine', () => {
 
     await engine.start(USER)
     engine.setDemand('test', ['accounts', 'records'], [WALLET])
-    await waitFor(() => engine.status.live >= 4)
+    await waitFor(() => engine.status.liveStreams >= 4)
     await delay(100)
 
     const accounts = await db.select().from(schema.accounts)
@@ -1631,14 +1631,14 @@ describe('sync engine', () => {
       grant(),
     ])
     loginAgain()
-    expect(engine.status.keysReady).toBe(false)
+    expect(engine.status.complete.domainKeys).toBe(false)
 
     await engine.start(USER)
-    expect(engine.status.keysReady).toBe(true)
+    expect(engine.status.complete.domainKeys).toBe(true)
     expect(getDomainKey(WALLET)).toBeDefined()
 
     await engine.stop()
-    expect(engine.status.keysReady).toBe(false)
+    expect(engine.status.complete.domainKeys).toBe(false)
   })
 
   it('clears every synced row, stashed row, cursor and queued change', async () => {
