@@ -3,6 +3,7 @@ import { live, type PGliteWithLive } from '@electric-sql/pglite/live'
 import { eq } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core/dialect'
 import { drizzle } from 'drizzle-orm/pglite'
+import { ref, watchEffect } from 'vue'
 import {
   afterAll,
   afterEach,
@@ -42,7 +43,7 @@ import {
   startSession,
   unverifiedIssuer,
 } from '../lib/session'
-import { delay, SALT_LENGTH } from '../lib/shared'
+import { SALT_LENGTH } from '../lib/shared'
 import {
   claimLocalWallets,
   createWallet,
@@ -88,13 +89,30 @@ vi.mock('@noble/hashes/scrypt.js', async (importOriginal) => {
 class FakeStream implements WireStream {
   readonly sent: sync.SyncInMessage[] = []
   closed = false
-  private queue: sync.SyncOutMessage[] = []
+  private queue: { msg: sync.SyncOutMessage; applied: () => void }[] = []
+  // the message the engine is working on, which it tells us it is done with by asking for the next one
+  private applying?: () => void
   private waiting?: () => void
+
+  /**
+   * Settles once the engine has stored this stream's initial sync, or has finished with the stream, which it says by closing its end
+   */
+  readonly live: Promise<void>
+  private ready!: () => void
 
   constructor(
     readonly handshake: sync.SyncHandshake,
     private server: FakeServer,
-  ) {}
+  ) {
+    this.live = new Promise<void>((resolve) => (this.ready = resolve))
+  }
+
+  /**
+   * Send the initial sync, after which `live` settles
+   */
+  sendInitial(rows: sync.SyncOutMessage['rows']) {
+    void this.reply({ rows, initial: true }).then(this.ready)
+  }
 
   get key() {
     return `${this.handshake.table}:${this.handshake.domainId}`
@@ -105,35 +123,71 @@ class FakeStream implements WireStream {
     this.server.received(this, msg)
   }
 
-  reply(msg: Partial<sync.SyncOutMessage>) {
+  /**
+   * Send `msg`
+   *
+   * @returns A promise settling once the engine has stored it. The engine asks for the next message only once it is done with this one, so asking is what tells us. A message the stream dies under settles too, so nothing awaits a stream that ended
+   */
+  reply(msg: Partial<sync.SyncOutMessage>): Promise<void> {
     if (this.closed) {
-      return
+      return Promise.resolve()
     }
-    this.queue.push({ rows: [], ...msg })
-    this.wake()
+    return new Promise<void>((resolve) => {
+      this.queue.push({ msg: { rows: [], ...msg }, applied: resolve })
+      this.wake()
+    })
   }
 
   // what the real engine does on any error
   fail(code: sync.SyncError['code']) {
-    this.reply({ error: { code, message: code } })
-    this.close()
+    void this.reply({ error: { code, message: code } })
+    this.end()
   }
 
+  /**
+   * The engine's end of the stream, which it closes once it has taken in everything the stream did, refusals included
+   */
   close() {
+    // resolved here rather than in `end`, since by now the engine has recorded that the stream is over, and a refused stream has no initial sync to wait for
+    this.ready()
+    this.end()
+  }
+
+  /**
+   * Stop the stream, from either end
+   */
+  private end() {
     this.closed = true
+    this.server.changed()
     this.wake()
   }
 
   async *[Symbol.asyncIterator]() {
-    while (true) {
-      if (this.queue.length > 0) {
-        yield this.queue.shift()!
-      } else if (this.closed) {
-        return
-      } else {
-        await new Promise<void>((resolve) => (this.waiting = resolve))
+    try {
+      while (true) {
+        this.settle()
+        const next = this.queue.shift()
+        if (next) {
+          this.applying = next.applied
+          yield next.msg
+        } else if (this.closed) {
+          return
+        } else {
+          await new Promise<void>((resolve) => (this.waiting = resolve))
+        }
+      }
+    } finally {
+      this.settle()
+      for (const { applied } of this.queue.splice(0)) {
+        applied()
       }
     }
+  }
+
+  private settle() {
+    const applying = this.applying
+    this.applying = undefined
+    applying?.()
   }
 
   private wake() {
@@ -147,6 +201,10 @@ class FakeStream implements WireStream {
  * Answers every handshake with its initial sync and acknowledges every batch, unless told otherwise, and logs what happened in order
  */
 class FakeServer {
+  /**
+   * Bumped on every change to what the fake exposes, so `until` has something reactive to watch its plain arrays through
+   */
+  readonly changes = ref(0)
   readonly streams: FakeStream[] = []
   readonly log: string[] = []
   readonly stored: Row[] = []
@@ -170,6 +228,7 @@ class FakeServer {
     const stream = new FakeStream(handshake, this)
     this.streams.push(stream)
     this.log.push(`open ${stream.key}`)
+    this.changed()
     setTimeout(() => {
       if (this.withheld.has(stream.key)) {
         return
@@ -181,12 +240,11 @@ class FakeServer {
         stream.fail(failure)
       } else {
         // like the real server, a first sync leaves deleted rows out
-        stream.reply({
-          rows: (this.initial.get(stream.key) ?? []).filter(
+        stream.sendInitial(
+          (this.initial.get(stream.key) ?? []).filter(
             (row) => handshake.lastOnline || !row.deleted,
           ),
-          initial: true,
-        })
+        )
       }
     })
     return stream
@@ -194,6 +252,7 @@ class FakeServer {
 
   received(stream: FakeStream, msg: sync.SyncInMessage) {
     this.log.push(`send ${stream.key}`)
+    this.changed()
     if (this.refuse?.(msg.rows)) {
       setTimeout(() => stream.fail(this.refuseCode))
       return
@@ -204,7 +263,8 @@ class FakeServer {
     setTimeout(() => {
       this.stored.push(...msg.rows)
       this.log.push(`ack ${stream.key}`)
-      stream.reply({ ack: msg.batch })
+      this.changed()
+      void stream.reply({ ack: msg.batch })
     }, this.ackDelay)
   }
 
@@ -214,8 +274,23 @@ class FakeServer {
   release(key: string) {
     this.withheld.delete(key)
     for (const stream of this.opened(key)) {
-      stream.reply({ rows: this.initial.get(key) ?? [], initial: true })
+      stream.sendInitial(this.initial.get(key) ?? [])
     }
+  }
+
+  changed() {
+    this.changes.value++
+  }
+
+  /**
+   * Wait until `predicate` holds over what the server has seen or sent
+   */
+  until(predicate: () => boolean): Promise<void> {
+    return until(() => {
+      // read first, so the watcher runs again on every change the fake makes
+      void this.changes.value
+      return predicate()
+    })
   }
 
   opened(key: string) {
@@ -259,19 +334,42 @@ const JANUARY = new Date('2026-01-01T00:00:00.000Z')
 const FEBRUARY = new Date('2026-02-01T00:00:00.000Z')
 
 /**
- * Wait until `predicate` holds. The deadline is a backstop against a test that would otherwise hang, not a claim about how fast the engine is, so it is far longer than any pass takes: vitest runs this file in parallel with the crypto suites, which can starve it of the processor for seconds at a time. It sits below `testTimeout`, so a test that hangs names the condition it was waiting for
+ * Wait until `predicate` holds, watching whatever reactive state it reads: the engine's status, a rotation's, the session's keys, and the fake server through `FakeServer.until`. Nothing is polled, so nothing here depends on how fast the machine runs
+ *
+ * The local database is not reactive, so a condition over it can't be waited on. Wait for the event that fills it instead, which is the promise `reply` returns or `engine.idle()`, then assert
  */
-async function waitFor(
-  predicate: () => boolean | Promise<boolean>,
-  timeoutMs = 20000,
-): Promise<void> {
-  const start = Date.now()
-  while (!(await predicate())) {
-    if (Date.now() - start > timeoutMs) {
-      throw new Error('timed out waiting for condition')
+function until(predicate: () => boolean): Promise<void> {
+  return new Promise<void>((resolve) => {
+    let settled = false
+    let stop: (() => void) | undefined
+    stop = watchEffect(() => {
+      if (!predicate()) {
+        return
+      }
+      settled = true
+      stop?.()
+      resolve()
+    })
+    if (settled) {
+      stop()
     }
-    await delay(10)
-  }
+  })
+}
+
+/**
+ * Settles once a stream of `key` has delivered its initial sync and the engine has nothing left to do
+ *
+ * A stream replaced meanwhile, such as one closed to download a wallet again, is waited for again, so this settles on the stream that is open when the engine goes quiet
+ */
+async function synced(key: string) {
+  let stream: FakeStream | undefined
+  do {
+    await server.until(() => server.current(key) !== undefined)
+    stream = server.current(key)!
+    await stream.live
+    await engine.idle()
+  } while (server.current(key) !== stream)
+  return stream
 }
 
 /**
@@ -666,9 +764,8 @@ describe('sync engine', () => {
     await engine.start(USER)
     engine.setDemand('test', ['records'], [WALLET])
 
-    await waitFor(
-      async () => (await db.select().from(schema.records)).length === 1,
-    )
+    await synced(`records:${WALLET}`)
+    expect(await db.select().from(schema.records)).toHaveLength(1)
     expect(await outbox()).toEqual([])
   })
 
@@ -690,17 +787,12 @@ describe('sync engine', () => {
 
     await engine.start(USER)
     engine.setDemand('test', ['accounts', 'records'], [WALLET])
-    await waitFor(async () => {
-      const [records, accounts] = await Promise.all([
-        db.select().from(schema.records),
-        db.select().from(schema.accounts),
-      ])
-      return records.length === 1 && accounts.length === 1
-    })
+    await synced(`records:${WALLET}`)
+    await synced(`accounts:${WALLET}`)
 
     await engine.stop()
     await engine.start(USER)
-    await waitFor(
+    await server.until(
       () =>
         server.opened(`records:${WALLET}`).length === 2 &&
         server.opened(`accounts:${WALLET}`).length === 2,
@@ -728,15 +820,16 @@ describe('sync engine', () => {
       created: new Date(),
     })
 
-    await waitFor(async () => (await outbox()).length === 0)
-    expect(server.stored).toHaveLength(1)
+    await server.until(() => server.stored.length === 1)
+    await engine.idle()
+    expect(await outbox()).toEqual([])
     expect(
       await decode(syncTables.accounts, server.stored[0]!, WALLET),
     ).toMatchObject({
       name: 'Savings',
     })
     // no page asked for the stream, so it closes once nothing is left to upload
-    await waitFor(() => server.current(`accounts:${WALLET}`) === undefined)
+    await server.until(() => server.current(`accounts:${WALLET}`) === undefined)
   })
 
   it('never uploads a received row', async () => {
@@ -746,10 +839,8 @@ describe('sync engine', () => {
 
     await engine.start(USER)
     engine.setDemand('test', ['accounts'], [WALLET])
-    await waitFor(
-      async () => (await db.select().from(schema.accounts)).length === 1,
-    )
-    await delay(200)
+    await synced(`accounts:${WALLET}`)
+    expect(await db.select().from(schema.accounts)).toHaveLength(1)
 
     expect(server.log.filter((e) => e.startsWith('send'))).toEqual([])
   })
@@ -762,17 +853,16 @@ describe('sync engine', () => {
     server.acknowledge = false
     await engine.start(USER)
     engine.setDemand('test', ['accounts'], [WALLET])
-    await waitFor(
-      async () => (await db.select().from(schema.accounts)).length === 1,
-    )
+    await synced(`accounts:${WALLET}`)
 
     await db
       .update(schema.accounts)
       .set({ name: 'Local' })
       .where(eq(schema.accounts.id, row.id))
-    await waitFor(() => server.log.includes(`send accounts:${WALLET}`))
+    await server.until(() => server.log.includes(`send accounts:${WALLET}`))
 
-    server.current(`accounts:${WALLET}`)!.reply({
+    // the row is stored, and the trigger drops what it had queued, before this settles
+    await server.current(`accounts:${WALLET}`)!.reply({
       rows: [
         await wire(syncTables.accounts, {
           ...row,
@@ -781,7 +871,7 @@ describe('sync engine', () => {
         }),
       ],
     })
-    await waitFor(async () => (await outbox()).length === 0)
+    expect(await outbox()).toEqual([])
     const [stored] = await db.select().from(schema.accounts)
     expect(stored!.name).toBe('Remote')
   })
@@ -791,7 +881,8 @@ describe('sync engine', () => {
     await engine.start(USER)
     engine.setDemand('test', ['accounts'], [WALLET])
     await db.insert(schema.accounts).values({ ...row, opTime: undefined })
-    await waitFor(async () => (await outbox()).length === 0)
+    await server.until(() => server.stored.length === 1)
+    await engine.idle()
     const [uploaded] = server.stored
 
     server.acknowledge = false
@@ -799,14 +890,13 @@ describe('sync engine', () => {
       .update(schema.accounts)
       .set({ name: 'Newer' })
       .where(eq(schema.accounts.id, row.id))
-    await waitFor(
+    await server.until(
       () =>
         server.log.filter((e) => e === `send accounts:${WALLET}`).length === 2,
     )
-    server.current(`accounts:${WALLET}`)!.reply({
+    await server.current(`accounts:${WALLET}`)!.reply({
       rows: [{ ...uploaded!, syncedAt: new Date().toISOString() }],
     })
-    await delay(200)
 
     const [stored] = await db.select().from(schema.accounts)
     expect(stored!.name).toBe('Newer')
@@ -829,7 +919,9 @@ describe('sync engine', () => {
         .values({ walletId: WALLET, name: 'Food', color: 'red', icon: 'food' })
     })
 
-    await waitFor(async () => (await outbox()).length === 0)
+    await server.until(() => server.log.includes(`ack categories:${WALLET}`))
+    await engine.idle()
+    expect(await outbox()).toEqual([])
     const at = (event: string) => {
       const index = server.log.indexOf(event)
       expect(index, event).toBeGreaterThanOrEqual(0)
@@ -852,33 +944,31 @@ describe('sync engine', () => {
     await engine.start(USER)
     engine.setDemand('test', ['accounts'], [WALLET])
 
-    await waitFor(() => server.opened(`accounts:${WALLET}`).length === 1)
-    await delay(300)
+    // the engine has taken the refusal in and run out of work, so nothing is left to reopen the stream
+    await server.until(() => server.opened(`accounts:${WALLET}`).length === 1)
+    await server.opened(`accounts:${WALLET}`)[0]!.live
+    await engine.idle()
     expect(server.opened(`accounts:${WALLET}`)).toHaveLength(1)
 
     server.refused.clear()
-    await waitFor(
-      () =>
-        server.current(`wallet_grants_held:${USER}`) !== undefined &&
-        engine.status.liveStreams > 0,
-    )
-    server.current(`wallet_grants_held:${USER}`)!.reply({
+    await synced(`wallet_grants_held:${USER}`)
+    await server.current(`wallet_grants_held:${USER}`)!.reply({
       rows: [await wire(syncTables.wallet_grants_held, grant())],
     })
-    await waitFor(() => server.opened(`accounts:${WALLET}`).length === 2)
+    await server.until(() => server.opened(`accounts:${WALLET}`).length === 2)
   })
 
   it('keeps the streams the old and new demands share, and closes the others', async () => {
     await engine.start(USER)
     engine.setDemand('test', ['accounts', 'records'], [WALLET])
-    await waitFor(
+    await server.until(
       () =>
         server.current(`accounts:${WALLET}`) !== undefined &&
         server.current(`records:${WALLET}`) !== undefined,
     )
 
     engine.setDemand('test', ['accounts', 'labels'], [WALLET])
-    await waitFor(
+    await server.until(
       () =>
         server.current(`records:${WALLET}`) === undefined &&
         server.current(`labels:${WALLET}`) !== undefined,
@@ -896,7 +986,10 @@ describe('sync engine', () => {
     await engine.start(USER)
     await db.insert(schema.accounts).values([good, bad])
 
-    await waitFor(async () => (await outbox()).length === 0)
+    // nothing is queued any more and the server took one of the two rows, so the other was dropped
+    await server.until(
+      () => engine.status.pending === 0 && server.stored.length === 1,
+    )
     expect(server.stored.map((r) => r.id)).toEqual([good.id])
     error.mockRestore()
   })
@@ -924,20 +1017,16 @@ describe('sync engine', () => {
 
     await engine.start(USER)
     engine.setDemand('test', ['accounts'], [WALLET])
-    await waitFor(
-      async () =>
-        (await createLocalStore(db).getCursor(`accounts:${WALLET}`)) !==
-        undefined,
-    )
+    await synced(`accounts:${WALLET}`)
     expect(await db.select().from(schema.accounts)).toEqual([])
     expect(await createLocalStore(db).getCursor(`accounts:${WALLET}`)).toEqual(
       syncedAt,
     )
 
-    server.current(`wallet_grants_held:${USER}`)!.reply({ rows: [held] })
-    await waitFor(
-      async () => (await db.select().from(schema.accounts)).length === 1,
-    )
+    await server.current(`wallet_grants_held:${USER}`)!.reply({ rows: [held] })
+    // the row is stashed, so the key that opens it is what makes the engine store it, in the work the grant set off
+    await engine.idle()
+    expect(await db.select().from(schema.accounts)).toHaveLength(1)
     expect(await db.select().from(schema.syncUndecoded)).toEqual([])
   })
 
@@ -957,21 +1046,19 @@ describe('sync engine', () => {
     const stash = () => db.select().from(schema.syncUndecoded)
     await engine.start(USER)
     engine.setDemand('test', ['accounts'], [WALLET])
-    await waitFor(() => server.current(`accounts:${WALLET}`) !== undefined)
+    await server.until(() => server.current(`accounts:${WALLET}`) !== undefined)
     const stream = server.current(`accounts:${WALLET}`)!
 
-    stream.reply({ rows: [await version(1, unheld)] })
-    stream.reply({ rows: [await version(3, unheld)] })
-    stream.reply({ rows: [await version(2, unheld)] })
+    void stream.reply({ rows: [await version(1, unheld)] })
+    void stream.reply({ rows: [await version(3, unheld)] })
+    void stream.reply({ rows: [await version(2, unheld)] })
     // decryptable, but older than the stashed version
-    stream.reply({ rows: [await version(0)] })
-    await waitFor(
-      async () => (await db.select().from(schema.accounts)).length === 1,
-    )
+    await stream.reply({ rows: [await version(0)] })
+    expect(await db.select().from(schema.accounts)).toHaveLength(1)
     expect((await stash()).map((e) => e.opTime)).toEqual([at(3)])
 
-    stream.reply({ rows: [await version(4)] })
-    await waitFor(async () => (await stash()).length === 0)
+    await stream.reply({ rows: [await version(4)] })
+    expect(await stash()).toEqual([])
   })
 
   it('fetches the wallet of a grant claimed on another device', async () => {
@@ -991,9 +1078,7 @@ describe('sync engine', () => {
 
     await engine.start(USER)
 
-    await waitFor(
-      async () => (await db.select().from(schema.wallets)).length === 1,
-    )
+    await synced(`wallet_grants_held:${USER}`)
     const [stored] = await db.select().from(schema.wallets)
     expect(stored!.name).toBe('Shared')
     expect(await outbox()).toEqual([])
@@ -1022,17 +1107,18 @@ describe('sync engine', () => {
     loginAgain()
 
     await engine.start(USER)
-    await waitFor(() => engine.status.liveStreams >= 2)
-    await delay(200)
+    await synced(`wallet_grants_held:${USER}`)
+    await synced(`known_users:${USER}`)
     expect(getDomainKey(SHARED_WALLET)).toBeUndefined()
     expect(await db.select().from(schema.wallets)).toEqual([])
 
-    server.current(`known_users:${USER}`)!.reply({
+    await server.current(`known_users:${USER}`)!.reply({
       rows: [await wire(syncTables.known_users, knownPeer())],
     })
-    await waitFor(
-      async () => (await db.select().from(schema.wallets)).length === 1,
-    )
+    // the entry lets the grant open, and the key brings in the wallet it reaches
+    await until(() => getDomainKey(SHARED_WALLET) !== undefined)
+    await engine.idle()
+    expect(await db.select().from(schema.wallets)).toHaveLength(1)
     expect(getDomainKey(SHARED_WALLET)).toEqual(DOM_KEY_W)
     error.mockRestore()
   })
@@ -1051,14 +1137,14 @@ describe('sync engine', () => {
     loginAgain()
 
     await engine.start(USER)
-    await waitFor(() => engine.status.liveStreams >= 2)
-    await delay(200)
+    await synced(`wallet_grants_held:${USER}`)
+    await synced(`known_users:${USER}`)
     expect(getDomainKey(SHARED_WALLET)).toBeUndefined()
 
     // what accepting a greeting link writes, before the engine uploads the entry
     await db.insert(schema.knownUsers).values(knownPeer())
 
-    await waitFor(() => getDomainKey(SHARED_WALLET) !== undefined)
+    await until(() => getDomainKey(SHARED_WALLET) !== undefined)
     expect(getDomainKey(SHARED_WALLET)).toEqual(DOM_KEY_W)
     error.mockRestore()
   })
@@ -1075,12 +1161,12 @@ describe('sync engine', () => {
     loginAgain()
 
     await engine.start(USER)
-    await waitFor(() => engine.status.liveStreams >= 2)
+    await synced(`wallet_grants_held:${USER}`)
     expect(getDomainKey(SHARED_WALLET)).toEqual(DOM_KEY_W)
 
     await db.update(schema.knownUsers).set({ deleted: true })
 
-    await waitFor(() => getDomainKey(SHARED_WALLET) === undefined)
+    await until(() => getDomainKey(SHARED_WALLET) === undefined)
     expect(unverifiedIssuer(SHARED_WALLET)).toBe(PEER)
     error.mockRestore()
   })
@@ -1107,10 +1193,7 @@ describe('sync engine', () => {
       await engine.start(USER)
       engine.setDemand('test', ['wallets'])
 
-      await waitFor(
-        async () =>
-          (await db.select().from(schema.walletRotations)).length === 1,
-      )
+      await synced(`wallets:${USER}`)
       expect(
         (await db.select().from(schema.walletRotations))[0]?.walletId,
       ).toBe(WALLET)
@@ -1124,10 +1207,8 @@ describe('sync engine', () => {
       await engine.start(USER)
       engine.setDemand('test', ['wallets'])
 
-      await waitFor(
-        async () =>
-          (await db.select().from(schema.walletRotations)).length === 1,
-      )
+      await synced(`wallets:${USER}`)
+      expect(await db.select().from(schema.walletRotations)).toHaveLength(1)
       expect(await db.select().from(schema.wallets)).toEqual([])
       error.mockRestore()
     })
@@ -1137,18 +1218,15 @@ describe('sync engine', () => {
       server.initial.set(`wallets:${USER}`, [await walletWire(true)])
       await engine.start(USER)
       engine.setDemand('test', ['wallets', 'accounts'], [WALLET])
-      await waitFor(() => engine.status.locked.includes(WALLET))
+      await until(() => engine.status.locked.includes(WALLET))
 
       server.failures.clear()
-      server.current(`wallets:${USER}`)!.reply({
+      await server.current(`wallets:${USER}`)!.reply({
         rows: [await walletWire(false)],
       })
 
-      await waitFor(
-        async () =>
-          (await db.select().from(schema.walletRotations)).length === 0,
-      )
-      await waitFor(() => !engine.status.locked.includes(WALLET))
+      expect(await db.select().from(schema.walletRotations)).toEqual([])
+      await until(() => !engine.status.locked.includes(WALLET))
     })
   })
 
@@ -1194,10 +1272,10 @@ describe('sync engine', () => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => {})
       const { theirs, held } = await sharedWithUs()
       await engine.start(USER)
-      await waitFor(() => engine.status.liveStreams >= 2)
+      await synced(`wallet_grants_held:${USER}`)
 
       // the owner revoked us, and we kept the wallet and edited it anyway
-      server.current(`wallet_grants_held:${USER}`)!.reply({
+      void server.current(`wallet_grants_held:${USER}`)!.reply({
         rows: [
           await wire(syncTables.wallet_grants_held, {
             ...held,
@@ -1206,7 +1284,7 @@ describe('sync engine', () => {
           }),
         ],
       })
-      await waitFor(() => getDomainKey(SHARED_WALLET) === undefined)
+      await until(() => getDomainKey(SHARED_WALLET) === undefined)
       await db
         .update(schema.accounts)
         .set({ name: 'Mine' })
@@ -1225,18 +1303,18 @@ describe('sync engine', () => {
           deleted: false,
         }),
       ]
-      server.current(`wallet_grants_held:${USER}`)!.reply({
+      void server.current(`wallet_grants_held:${USER}`)!.reply({
         rows: [await wire(syncTables.wallet_grants_held, reshared())],
       })
       engine.setDemand('test', ['accounts'], [SHARED_WALLET])
 
-      await waitFor(async () => {
-        const [stored] = await db
-          .select()
-          .from(schema.accounts)
-          .where(eq(schema.accounts.id, theirs.id))
-        return stored?.name === 'Theirs'
-      })
+      // the wallet is downloaded again on a stream opened after the restore, so this settles on that one
+      await synced(`accounts:${SHARED_WALLET}`)
+      const [stored] = await db
+        .select()
+        .from(schema.accounts)
+        .where(eq(schema.accounts.id, theirs.id))
+      expect(stored?.name).toBe('Theirs')
       expect(await outbox()).toEqual([])
       // the edit must never have gone up: uploaded and then downloaded back looks the same here otherwise
       expect(server.stored.some((row) => row.id === theirs.id)).toBe(false)
@@ -1247,7 +1325,7 @@ describe('sync engine', () => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => {})
       const { theirs } = await sharedWithUs()
       await engine.start(USER)
-      await waitFor(() => engine.status.liveStreams >= 2)
+      await synced(`wallet_grants_held:${USER}`)
 
       engine.setDemand('test', ['accounts'], [SHARED_WALLET])
       await db
@@ -1257,10 +1335,10 @@ describe('sync engine', () => {
 
       // the owner rotated the wallet without ever revoking us, so the grant is reissued under a new key
       setDomainKey(SHARED_WALLET, K2)
-      server.current(`wallet_grants_held:${USER}`)!.reply({
+      await server.current(`wallet_grants_held:${USER}`)!.reply({
         rows: [await wire(syncTables.wallet_grants_held, reshared())],
       })
-      await delay(300)
+      await engine.idle()
 
       const [stored] = await db
         .select()
@@ -1268,7 +1346,9 @@ describe('sync engine', () => {
         .where(eq(schema.accounts.id, theirs.id))
       expect(stored?.name).toBe('Renamed')
       // the edit is uploaded rather than thrown away, which is what a restore would have done to it
-      await waitFor(() => server.stored.some((row) => row.id === theirs.id))
+      await server.until(() =>
+        server.stored.some((row) => row.id === theirs.id),
+      )
       error.mockRestore()
     })
   })
@@ -1289,15 +1369,18 @@ describe('sync engine', () => {
     const key = getDomainKey(WALLET)
     await engine.start(USER)
     engine.setDemand('test', ['accounts'], [WALLET])
-    await waitFor(() => engine.status.locked.includes(WALLET))
+    await until(() => engine.status.locked.includes(WALLET))
     await db.insert(schema.accounts).values(account())
-    await delay(100)
+    // the engine has the row and nothing left to do with it but wait out the refusal
+    await until(() => engine.status.pending === 1)
+    await engine.idle()
     expect(await outbox()).toHaveLength(1)
 
     // the other session's rotation lock expired, and the key never changed
     server.failures.clear()
 
-    await waitFor(async () => (await outbox()).length === 0)
+    await until(() => engine.status.pending === 0)
+    expect(await outbox()).toEqual([])
     expect(engine.status.locked).toEqual([])
     expect(getDomainKey(WALLET)).toEqual(key)
   })
@@ -1306,12 +1389,12 @@ describe('sync engine', () => {
     server.failures.set(`accounts:${WALLET}`, 'unavailable')
     await engine.start(USER)
     engine.setDemand('test', ['accounts'], [WALLET])
-    await waitFor(() => engine.status.locked.includes(WALLET))
+    await until(() => engine.status.locked.includes(WALLET))
 
     // the rotation the owner started ends with the access revoked, so the stream is refused for good instead of going live
     server.failures.set(`accounts:${WALLET}`, 'permission_denied')
 
-    await waitFor(() => !engine.status.locked.includes(WALLET))
+    await until(() => !engine.status.locked.includes(WALLET))
   })
 
   it('keeps a batch queued whole while another session rotates the wallet', async () => {
@@ -1321,12 +1404,14 @@ describe('sync engine', () => {
     await engine.start(USER)
     await db.insert(schema.accounts).values([account(), account()])
 
-    await waitFor(() => engine.status.locked.includes(WALLET))
-    await delay(100)
+    await until(() => engine.status.locked.includes(WALLET))
+    await until(() => engine.status.pending === 2)
+    await engine.idle()
     expect(await outbox()).toHaveLength(2)
     rotating = false
 
-    await waitFor(async () => (await outbox()).length === 0)
+    await until(() => engine.status.pending === 0)
+    expect(await outbox()).toEqual([])
     const batches = server
       .opened(`accounts:${WALLET}`)
       .flatMap((stream) => stream.sent)
@@ -1344,13 +1429,11 @@ describe('sync engine', () => {
     await engine.start(USER)
     engine.setDemand('test', ['accounts'], [WALLET])
 
-    await waitFor(
-      async () =>
-        (await db.select().from(schema.walletGrants))[0]?.deleted === true,
-    )
-    expect(getDomainKey(WALLET)).toBeUndefined()
+    // dropping the grant is what the engine does with the refusal, and it has nothing left to do afterwards
+    await until(() => getDomainKey(WALLET) === undefined)
+    await engine.idle()
+    expect((await db.select().from(schema.walletGrants))[0]?.deleted).toBe(true)
     expect(await outbox()).toEqual([])
-    await delay(200)
     expect(server.opened(`accounts:${WALLET}`)).toHaveLength(1)
   })
 
@@ -1369,10 +1452,10 @@ describe('sync engine', () => {
     await store.applyRemote(syncTables.wallet_grants_held, [held])
     loginAgain()
     await engine.start(USER)
-    await waitFor(() => engine.status.liveStreams >= 2)
+    await synced(`wallet_grants_held:${USER}`)
 
     // another session deleted the wallet while this device was offline, which deleted every grant on it. the `wallets` stream joins through the user's grant, so it never delivers the deleted wallet row
-    server.current(`wallet_grants_held:${USER}`)!.reply({
+    await server.current(`wallet_grants_held:${USER}`)!.reply({
       rows: [
         await wire(syncTables.wallet_grants_held, {
           ...held,
@@ -1382,9 +1465,7 @@ describe('sync engine', () => {
       ],
     })
 
-    await waitFor(
-      async () => (await db.select().from(schema.wallets))[0]?.deleted === true,
-    )
+    expect((await db.select().from(schema.wallets))[0]?.deleted).toBe(true)
     expect(getDomainKey(WALLET)).toBeUndefined()
     expect(await outbox()).toEqual([])
   })
@@ -1404,11 +1485,11 @@ describe('sync engine', () => {
     loginAgain()
     await engine.start(USER)
     engine.setDemand('test', ['wallets'])
-    await waitFor(() => server.current(`wallets:${USER}`) !== undefined)
+    await server.until(() => server.current(`wallets:${USER}`) !== undefined)
 
     // renamed during a rotation, so sealed under the new key
     const DOM_KEY_W = PRG(32)
-    server.current(`wallets:${USER}`)!.reply({
+    await server.current(`wallets:${USER}`)!.reply({
       rows: [
         {
           ...(await encode(
@@ -1425,18 +1506,15 @@ describe('sync engine', () => {
         },
       ],
     })
-    await waitFor(
-      async () => (await db.select().from(schema.syncUndecoded)).length === 1,
-    )
-    server.current(`wallet_grants_held:${USER}`)!.reply({
+    expect(await db.select().from(schema.syncUndecoded)).toHaveLength(1)
+    await server.current(`wallet_grants_held:${USER}`)!.reply({
       rows: [
         await wire(syncTables.wallet_grants_held, rotatedGrant(DOM_KEY_W)),
       ],
     })
-    await waitFor(
-      async () =>
-        (await db.select().from(schema.wallets))[0]?.name === 'Renamed',
-    )
+    // the key the grant brings is what opens the stashed row, in the work it sets off
+    await engine.idle()
+    expect((await db.select().from(schema.wallets))[0]?.name).toBe('Renamed')
   })
 
   describe('a wallet whose owner reissued its grant under keys not verified yet', () => {
@@ -1462,7 +1540,7 @@ describe('sync engine', () => {
       loginAgain()
       await engine.start(USER)
       engine.setDemand('test', ['wallets'])
-      await waitFor(() => engine.status.liveStreams >= 3)
+      await synced(`wallet_grants_held:${USER}`)
 
       const second = {
         ...peerGrant(SHARED_WALLET, K2, {
@@ -1472,10 +1550,10 @@ describe('sync engine', () => {
         id: first.id,
         opTime: FEBRUARY,
       }
-      server.current(`wallet_grants_held:${USER}`)!.reply({
+      await server.current(`wallet_grants_held:${USER}`)!.reply({
         rows: [await wire(syncTables.wallet_grants_held, second)],
       })
-      await waitFor(() => unverifiedIssuer(SHARED_WALLET) === PEER)
+      await until(() => unverifiedIssuer(SHARED_WALLET) === PEER)
       expect(getDomainKey(SHARED_WALLET)).toEqual(K1)
       return second
     }
@@ -1486,7 +1564,9 @@ describe('sync engine', () => {
         .update(schema.wallets)
         .set({ name: 'Renamed' })
         .where(eq(schema.wallets.id, SHARED_WALLET))
-      await delay(200)
+      // the engine has the rename and nothing left to do with it while the owner is unverified
+      await until(() => engine.status.pending === 1)
+      await engine.idle()
       expect(await outbox()).toHaveLength(1)
       expect(server.stored.some((row) => row.id === SHARED_WALLET)).toBe(false)
 
@@ -1498,7 +1578,9 @@ describe('sync engine', () => {
         }),
       )
 
-      await waitFor(() => server.stored.some((row) => row.id === SHARED_WALLET))
+      await server.until(() =>
+        server.stored.some((row) => row.id === SHARED_WALLET),
+      )
       expect(getDomainKey(SHARED_WALLET)).toEqual(K2)
       const sent = server.stored.find((row) => row.id === SHARED_WALLET)!
       expect(await decode(syncTables.wallets, sent)).toMatchObject({
@@ -1515,7 +1597,7 @@ describe('sync engine', () => {
 
       engine.setDemand('test', ['wallets', 'accounts'], [SHARED_WALLET])
 
-      await waitFor(
+      await server.until(
         () => server.current(`accounts:${SHARED_WALLET}`) !== undefined,
       )
     })
@@ -1530,7 +1612,7 @@ describe('sync engine', () => {
       await deleteWallet(SHARED_WALLET, held)
       expect(unverifiedIssuer(SHARED_WALLET)).toBeUndefined()
 
-      await waitFor(() =>
+      await server.until(() =>
         server.stored.some((row) => row.id === second.id && row.deleted),
       )
     })
@@ -1558,8 +1640,8 @@ describe('sync engine', () => {
 
     await engine.start(USER)
     engine.setDemand('test', ['accounts', 'records'], [WALLET])
-    await waitFor(() => engine.status.liveStreams >= 4)
-    await delay(100)
+    await synced(`accounts:${WALLET}`)
+    await synced(`records:${WALLET}`)
 
     const accounts = await db.select().from(schema.accounts)
     expect(accounts.map((a) => [a.id, a.walletId]).sort()).toEqual(
@@ -1580,13 +1662,16 @@ describe('sync engine', () => {
       await engine.start(USER)
       await db.insert(schema.accounts).values(account())
 
-      await delay(300)
+      // the engine has the row and nothing left to do with it while the table it waits for is silent
+      await until(() => engine.status.pending === 1)
+      await engine.idle()
       expect(
         server.opened(`accounts:${WALLET}`).flatMap((s) => s.sent),
       ).toEqual([])
 
       server.release(`${table}:${USER}`)
-      await waitFor(async () => (await outbox()).length === 0)
+      await until(() => engine.status.pending === 0)
+      expect(await outbox()).toEqual([])
     },
   )
 
@@ -1597,13 +1682,14 @@ describe('sync engine', () => {
     await engine.start(USER)
     await db.insert(schema.accounts).values(account())
 
-    await waitFor(() => server.log.includes(`send accounts:${WALLET}`))
-    await delay(100)
+    await server.until(() => server.log.includes(`send accounts:${WALLET}`))
+    await engine.idle()
     expect(await outbox()).toHaveLength(1)
     expect(engine.status.locked).toEqual([])
     ahead = false
 
-    await waitFor(async () => (await outbox()).length === 0)
+    await until(() => engine.status.pending === 0)
+    expect(await outbox()).toEqual([])
   })
 
   it('stops reconnecting once the server says the session ended', async () => {
@@ -1612,15 +1698,15 @@ describe('sync engine', () => {
     }
 
     await engine.start(USER)
-    await waitFor(() => engine.status.sessionEnded)
-    await delay(300)
-
+    await until(() => engine.status.sessionEnded)
+    // nothing is scheduled any more, so no stream is opened again
+    await engine.idle()
     expect(server.opened(`wallet_grants_held:${USER}`)).toHaveLength(1)
 
     // the same user logging in again
     server.failures.clear()
     await engine.start(USER)
-    await waitFor(
+    await server.until(
       () => server.opened(`wallet_grants_held:${USER}`).length === 2,
     )
     expect(engine.status.sessionEnded).toBe(false)
@@ -1646,9 +1732,8 @@ describe('sync engine', () => {
       await wire(syncTables.known_users, knownPeer()),
     ])
     await engine.start(USER)
-    await waitFor(
-      async () => (await db.select().from(schema.knownUsers)).length === 1,
-    )
+    await synced(`known_users:${USER}`)
+    expect(await db.select().from(schema.knownUsers)).toHaveLength(1)
     await db.insert(schema.accounts).values(account())
     await db.insert(schema.syncUndecoded).values({
       table: 'accounts',
@@ -1765,12 +1850,11 @@ describe('key rotation', () => {
 
     await engine.start(USER)
     expect(getDomainKey(WALLET)).toEqual(DOM_KEY_W)
-    await rotationWith([]).resume()
+    const rotation = rotationWith([])
+    await rotation.resume()
 
-    await waitFor(
-      async () => (await db.select().from(schema.keyRotations)).length === 0,
-      15 * 1000,
-    )
+    await until(() => rotation.status.rotating.length === 0)
+    expect(await db.select().from(schema.keyRotations)).toEqual([])
     const sent = server.stored.filter((r) => r.id === kept.id).at(-1)!
     expect(await decode(syncTables.accounts, sent, WALLET)).toMatchObject({
       name: 'Kept',
@@ -1803,8 +1887,8 @@ describe('key rotation', () => {
     })
 
     await rotation.resume()
-    await waitFor(() => rotation.status.stuck.includes(WALLET))
-    await delay(100)
+    // the rotation gives up on its own once the lock is held elsewhere, so nothing else is tried
+    await until(() => rotation.status.stuck.includes(WALLET))
     expect(log).toEqual([`lock ${WALLET}`])
     expect(await db.select().from(schema.keyRotations)).toHaveLength(1)
 
@@ -1867,12 +1951,11 @@ describe('key rotation', () => {
     loginAgain()
     await engine.start(USER)
 
-    await rotationWith([]).resume()
+    const rotation = rotationWith([])
+    await rotation.resume()
 
-    await waitFor(
-      async () => (await db.select().from(schema.keyRotations)).length === 0,
-      15 * 1000,
-    )
+    await until(() => rotation.status.rotating.length === 0)
+    expect(await db.select().from(schema.keyRotations)).toEqual([])
     const sent = server.stored.filter((r) => r.id === toPeer.id).at(-1)!
     expect(sent.deleted).toBe(true)
   })
@@ -1890,8 +1973,8 @@ describe('key rotation', () => {
     await engine.start(USER)
     const log: string[] = []
 
+    // a rotation it leaves alone is one `resume` is done with when it returns
     await rotationWith(log).resume()
-    await delay(200)
 
     expect(log).toEqual([])
     expect(await db.select().from(schema.keyRotations)).toHaveLength(1)
@@ -1925,7 +2008,7 @@ describe('key rotation', () => {
     const [source] = await db.select().from(schema.keySources)
     expect(source!.grantedAt > own.grantedAt).toBe(true)
     // the server withholds the echo of the rewrapped grant and serves the replaced grant again
-    server.current(`wallet_grants_held:${USER}`)!.reply({
+    await server.current(`wallet_grants_held:${USER}`)!.reply({
       rows: [
         await wire(syncTables.wallet_grants_held, {
           ...own,
@@ -1933,7 +2016,7 @@ describe('key rotation', () => {
         }),
       ],
     })
-    await delay(300)
+    await engine.idle()
     expect(getDomainKey(WALLET)).toEqual(DOM_KEY_W)
   })
 
@@ -1994,11 +2077,11 @@ describe('key rotation', () => {
     await engine.start(USER)
     const log: string[] = []
 
-    await rotationWith(log).resume()
+    const rotation = rotationWith(log)
+    await rotation.resume()
 
-    await waitFor(
-      async () => (await db.select().from(schema.keyRotations)).length === 0,
-    )
+    await until(() => rotation.status.rotating.length === 0)
+    expect(await db.select().from(schema.keyRotations)).toEqual([])
     expect(log).toEqual([`unlock ${WALLET}`])
   })
 
@@ -2029,7 +2112,7 @@ describe('key rotation', () => {
 
     await rotation.resume()
 
-    await waitFor(() => rotation.status.stuck.includes(WALLET))
+    await until(() => rotation.status.stuck.includes(WALLET))
     expect(await db.select().from(schema.keyRotations)).toHaveLength(1)
     error.mockRestore()
   })

@@ -148,6 +148,12 @@ export class SyncEngine {
      * True when the server said the session ended, such as by logging out or changing the password on another device. Nothing reconnects until the engine starts again
      */
     sessionEnded: false,
+    /**
+     * True while the engine has something to do: a pass running or due, a stream opening or handling a message, or background work in flight
+     *
+     * False means it has done everything it means to do with what it knows, so nothing more happens until new input arrives. A stream waiting on the server and one waiting out its reconnection backoff are not counted, since neither is work this device owes
+     */
+    busy: false,
   })
   private cachedStore?: { db: LocalDb; store: LocalStore }
   private userId: string | null = null
@@ -177,6 +183,15 @@ export class SyncEngine {
   private again = false
   private timer?: ReturnType<typeof setTimeout>
   private timerAt = 0
+  /**
+   * True if the scheduled pass is only there to retry a reconnection, which nothing waits on
+   */
+  private timerIsRetry = false
+  /**
+   * Work started outside a pass and not awaited by its caller, which each end by scheduling a pass
+   */
+  private background = new Set<Promise<unknown>>()
+  private idleWaiters = new Set<() => void>()
 
   constructor(private deps: SyncEngineDeps) {
     if (typeof window !== 'undefined') {
@@ -277,9 +292,11 @@ export class SyncEngine {
     await Promise.all([
       unsubscribe?.(),
       this.running,
+      ...this.background,
       ...connections.map((c) => c.closed),
     ])
     this.updateLive()
+    this.updateBusy()
   }
 
   /**
@@ -391,17 +408,27 @@ export class SyncEngine {
     this.schedule()
   }
 
-  private schedule(delay = DEBOUNCE) {
+  /**
+   * @param retry Whether the pass is only due to retry a reconnection
+   */
+  private schedule(delay = DEBOUNCE, retry = false) {
     const at = Date.now() + delay
+    if (!retry) {
+      // a pass is due for a reason someone can wait on, whichever timer ends up firing it
+      this.timerIsRetry = false
+    }
     if (this.timer && this.timerAt <= at) {
+      this.updateBusy()
       return
     }
     clearTimeout(this.timer)
     this.timerAt = at
+    this.timerIsRetry = retry
     this.timer = setTimeout(() => {
       this.timer = undefined
       void this.reconcile()
     }, delay)
+    this.updateBusy()
   }
 
   private reconcile(): Promise<void> {
@@ -417,12 +444,63 @@ export class SyncEngine {
         } while (this.again)
       } catch (err) {
         console.error('Sync failed', err)
-        this.schedule(MAX_RETRY_DELAY)
+        // the pass is tried again on a backoff, like a reconnection, so nothing waits on it either
+        this.schedule(MAX_RETRY_DELAY, true)
       } finally {
         this.running = undefined
+        this.updateBusy()
       }
     })()
+    this.updateBusy()
     return this.running
+  }
+
+  /**
+   * Recompute `status.busy`, and let whoever awaits `idle` through once it is false
+   */
+  private updateBusy() {
+    const busy =
+      this.running !== undefined ||
+      (this.timer !== undefined && !this.timerIsRetry) ||
+      this.background.size > 0 ||
+      // a stream still opening or applying a message is about to change what a pass would do, and a closed one still in the map has its `onClosed` to run. one waiting for what the server answers is not counted
+      [...this.connections.values()].some(
+        (c) => c.opening || c.applying || c.status === 'closed',
+      )
+    this.status.busy = busy
+    if (busy) {
+      return
+    }
+    const waiters = [...this.idleWaiters]
+    this.idleWaiters.clear()
+    for (const waiter of waiters) {
+      waiter()
+    }
+  }
+
+  /**
+   * Settles once `status.busy` is false, so whatever the engine means to do with what it knows is done
+   */
+  idle(): Promise<void> {
+    if (!this.status.busy) {
+      return Promise.resolve()
+    }
+    return new Promise<void>((resolve) => this.idleWaiters.add(resolve))
+  }
+
+  /**
+   * Count `work` as busy until it settles. For work started outside a pass that nothing awaits
+   */
+  private track<T>(work: Promise<T>): Promise<T> {
+    this.background.add(work)
+    this.updateBusy()
+    void work
+      .catch(() => {})
+      .finally(() => {
+        this.background.delete(work)
+        this.updateBusy()
+      })
+    return work
   }
 
   /**
@@ -534,6 +612,7 @@ export class SyncEngine {
           this.retryWallet(walletId)
         }
       },
+      onChange: () => this.updateBusy(),
     })
     const openedAt = Date.now()
     this.connections.set(key, connection)
@@ -632,6 +711,15 @@ export class SyncEngine {
   }
 
   private onClosed(connection: Connection, openedAt: number) {
+    try {
+      this.handleClosed(connection, openedAt)
+    } finally {
+      // the connection counts as busy until the whole of `handleClosed` ran, since not every path through it schedules a pass
+      this.updateBusy()
+    }
+  }
+
+  private handleClosed(connection: Connection, openedAt: number) {
     const { key } = connection
     if (this.connections.get(key) === connection) {
       this.connections.delete(key)
@@ -652,7 +740,7 @@ export class SyncEngine {
         // the wallet waits for no rotation: access to it is gone, or the wallet is. a stream refused this way never goes live, so nothing else would clear the mark a rotation that started before the revocation left
         this.unmarkLocked([connection.domainId])
         if (code === 'not_found') {
-          void this.walletGone(connection.domainId)
+          void this.track(this.walletGone(connection.domainId))
         }
       }
     }
@@ -819,7 +907,9 @@ export class SyncEngine {
     const changed = new Set([...peers, ...this.knownPeers])
     this.knownPeers = peers
     // logged by `rekey`
-    void this.rekey((grant) => changed.has(grant.grantedBy)).catch(() => {})
+    void this.track(this.rekey((grant) => changed.has(grant.grantedBy))).catch(
+      () => {},
+    )
   }
 
   /**
@@ -852,7 +942,7 @@ export class SyncEngine {
     // a new key may open a stream that was refused, a row kept unopened, or a wallet we don't store yet
     this.refused.clear()
     await this.retryUndecoded()
-    void this.fetchWallets()
+    void this.track(this.fetchWallets())
     this.schedule()
   }
 
@@ -873,7 +963,7 @@ export class SyncEngine {
       this.unmarkLocked([connection.domainId])
     }
     if ((KEY_TABLES as ReadonlyArray<string>).includes(connection.table.name)) {
-      void this.fetchWallets()
+      void this.track(this.fetchWallets())
       // uploads sealed under a domain key waited for the grants to catch up
       this.schedule()
     }
@@ -969,7 +1059,7 @@ export class SyncEngine {
       .map((r) => r.at)
       .filter((at) => at > now)
     if (wakes.length > 0) {
-      this.schedule(Math.min(...wakes) - now + 1)
+      this.schedule(Math.min(...wakes) - now + 1, true)
     }
   }
 }

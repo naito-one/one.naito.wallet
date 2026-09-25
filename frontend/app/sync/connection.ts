@@ -34,6 +34,10 @@ interface ConnectionDeps {
    * Wallets the server no longer reports as being rotated, whose streams can be retried at once instead of waiting out their backoff
    */
   onRotationsCleared: (walletIds: string[]) => void
+  /**
+   * Called whenever the connection starts or stops working, so the engine can tell whether it still has something to do
+   */
+  onChange: () => void
 }
 
 /**
@@ -51,6 +55,14 @@ export class Connection {
    * Closed by `close()` rather than by the server or the network
    */
   stopped = false
+  /**
+   * Whether a message the server sent is being handled right now
+   */
+  applying = false
+  /**
+   * Whether the handshake is still on its way, which is work of ours, unlike waiting for what the server answers with
+   */
+  opening = true
   /**
    * What the server said when it ended the stream
    */
@@ -81,7 +93,12 @@ export class Connection {
     // awaited only by uploads
     this.ready.catch(() => {})
     this.opened = this.open()
-    this.opened.catch(() => {})
+    void this.opened
+      .catch(() => {})
+      .finally(() => {
+        this.opening = false
+        this.deps.onChange()
+      })
     this.closed = this.run()
   }
 
@@ -102,23 +119,31 @@ export class Connection {
         return
       }
       for await (const message of stream) {
-        if (message.error) {
-          // the server closes the stream right after
-          this.error = message.error
-          continue
-        }
-        if (message.rows.length > 0) {
-          await this.apply(message.rows)
-        }
-        if (message.initial) {
-          this.status = 'live'
-          this.wasLive = true
-          this.resolveReady()
-          this.deps.onLive(this)
-        }
-        if (message.ack) {
-          this.acks.get(message.ack)?.resolve()
-          this.acks.delete(message.ack)
+        // the whole message counts as being handled, not only what it stores, so nothing sees the connection as idle between storing its rows and reporting it live
+        this.applying = true
+        this.deps.onChange()
+        try {
+          if (message.error) {
+            // the server closes the stream right after
+            this.error = message.error
+            continue
+          }
+          if (message.rows.length > 0) {
+            await this.apply(message.rows)
+          }
+          if (message.initial) {
+            this.status = 'live'
+            this.wasLive = true
+            this.resolveReady()
+            this.deps.onLive(this)
+          }
+          if (message.ack) {
+            this.acks.get(message.ack)?.resolve()
+            this.acks.delete(message.ack)
+          }
+        } finally {
+          this.applying = false
+          this.deps.onChange()
         }
       }
     } catch (err) {
@@ -126,6 +151,7 @@ export class Connection {
       console.error(`Sync stream ${this.key} failed`, err)
     } finally {
       this.status = 'closed'
+      this.deps.onChange()
       stream?.close()
       const closed = new StreamClosedError(this.error)
       this.rejectReady(closed)
