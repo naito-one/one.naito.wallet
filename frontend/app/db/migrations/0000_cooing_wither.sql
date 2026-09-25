@@ -170,6 +170,10 @@ CREATE TABLE "wallet_grants" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "wallet_rotations" (
+	"wallet_id" uuid PRIMARY KEY NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "wallets" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"name" text NOT NULL,

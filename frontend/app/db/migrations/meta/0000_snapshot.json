@@ -1,5 +1,5 @@
 {
-  "id": "aed8301a-ebf5-4379-bdd9-2cb741153799",
+  "id": "49894f7e-77e6-489e-9ed6-1ee478e6aff5",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1012,6 +1012,25 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.wallet_rotations": {
+      "name": "wallet_rotations",
+      "schema": "",
+      "columns": {
+        "wallet_id": {
+          "name": "wallet_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
         }
       },
       "indexes": {},

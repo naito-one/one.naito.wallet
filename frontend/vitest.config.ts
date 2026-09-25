@@ -9,5 +9,7 @@ export default defineConfig({
   test: {
     include: ['app/**/*.test.ts'],
     environment: 'node',
+    // a backstop against a hung test, not a claim about how fast the code is. the suites run in parallel forks and the post-quantum crypto in them can starve the others of the processor for seconds at a time
+    testTimeout: 30000,
   },
 })

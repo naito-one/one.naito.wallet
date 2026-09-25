@@ -97,7 +97,7 @@ The app never sets `op_time` and never talks to the sync engine directly: it wri
 
 Both workspaces use Prettier with the same base config — **no semicolons, single quotes** — in `frontend/.prettierrc` and `backend/.prettierrc`. The frontend additionally loads `prettier-plugin-tailwindcss` for class sorting. Each has its own `.prettierignore`; the backend's excludes `.claude`, `.encore` and `encore.gen`.
 
-Write valid code and don't spend effort on its style. Run `format` in each workspace you touched once, as the very last step of the task: after the typecheck and the tests, right before reporting back. Never format in between. Prettier rewrites files in ways you can't predict, and a later edit that matches the pre-format text then fails.
+Write valid code and don't spend effort on its style. Run `format` in each workspace you touched once, as the very last step of the task: after the typecheck and the tests, right before reporting back. Never format in between. Prettier rewrites files in ways you can't predict, and a later edit that matches the pre-format text then fails. Do not run tests, then format, then run tests again: trust Prettier to produce valid code as output from valid code as input.
 
 ## Comment style
 

@@ -154,6 +154,7 @@ CREATE TABLE "wallet_rotations" (
 --> statement-breakpoint
 CREATE TABLE "wallets" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"rotating" boolean DEFAULT false NOT NULL,
 	"payload" "bytea" NOT NULL,
 	"cipher_suite" text NOT NULL,
 	"op_time" timestamp with time zone NOT NULL,

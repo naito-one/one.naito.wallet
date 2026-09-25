@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import { pg } from '~/db/database'
 import { session } from '~/lib/session'
+import '@electric-sql/pglite-repl/webcomponent'
 
 const { t, localeProperties } = useI18n()
 const route = useRoute()
+
+const openRepl = ref(false)
 
 useHead({
   // use translated page name in title, using the common pattern "pages.pageName.pageName"
@@ -30,4 +34,8 @@ useHead({
   </main>
   <UnlockModal />
   <LogoutModal />
+  <details>
+    <summary @click="openRepl = !openRepl">Open REPL</summary>
+    <pglite-repl v-if="openRepl" class="flex h-96" :pg="pg" />
+  </details>
 </template>

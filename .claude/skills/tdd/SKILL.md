@@ -30,16 +30,17 @@ The framing produces more false positives, so the evidence rule does not change:
 
 ## Working with subagents
 
-A subagent starts cold, and rediscovering what you already read is where most of its tokens go.
+A subagent starts cold, and rediscovering what you already read is where most of its tokens go. It can also easily spend a lot of tokens deep thinking, so orient it on precise tasks and ask it to be concise: you do the bulk of the work.
 
 - **Give it a context brief, not a list of files.** Before spawning the first one, write a brief to the scratchpad: the files involved, the functions that matter with their signatures and line ranges, and excerpts of any input document such as an audit or a ticket, the invariants the change relies on, the existing tests and what each test double can and cannot simulate. Every subagent gets the brief and the spec, and opens source files only to check a claim. Tell each subagent to read only line ranges, never whole files. Keep the brief up to date, since Phase 7 reuses it.
 - **Make its work survive an interruption.** Ask each subagent to append its findings to its own file in the scratchpad as it goes. A rate limit or a crash then loses minutes, not the whole run.
 - **Resume rather than respawn.** Continue an interrupted or finished subagent with `SendMessage`, so it keeps what it already read.
+- **Ask for things you will then explore yourself, don't let it explore things deeply.** You might ask multiple subagents to, for exemple, look for flaws. It's better to get a false positive that you refute yourself than having each subagent dive deep to confirm the flaws, then having you also do it to confirm their findings which likely converged.
 
 ## Working efficiently yourself
 
 - **Read by range.** Map a large file first by searching it for its declarations, such as function names or `describe(` and `it(`, then read only the line ranges you need. Reading a whole large file usually means reading it twice.
-- **Format once per phase.** Run the formatter after the last edit of a phase, not in the middle of editing: text-based edits written against the unformatted file stop matching. For an edit after formatting, read the region again first, or replace between stable markers such as function headers.
+- **Format once as the very last step.** Write valid code and don't spend effort on its style. Run the project-specific formatter in each workspace you touched once, as the very last step of the task: after the last typecheck and tests run, right before reporting back. Never format in between. The formatter rewrites files in ways you can't predict, and a later edit that matches the pre-format text then fails. Do not run tests, then format, then run tests again: trust the formatter to produce valid code as output from valid code as input.
 - **Run the smallest suite that answers the question.** While iterating, run only the affected test file, filtered to the tests concerned. Run the full suite, the type checker and the formatter once at the end of a phase.
 
 ## Phase 1 — Interrogate the design
@@ -73,17 +74,15 @@ Your first design is the one you thought of first, not the best one. For anythin
 
 Ask only about the parts whose shape is genuinely open. For a change made of many independent fixes, most rules have an obvious implementation; list those as settled in the spec and send the subagents the rest.
 
-Spawn two or three `general-purpose` subagents in parallel. Give each the spec and the context brief (see "Working with subagents"), and ask for a design: the shape of the change, the files it touches, the trade-offs it accepts, and what it makes hard later. Do not tell any of them what you would do — a leading prompt gets you agreement, not an alternative.
+Spawn two `general-purpose` subagents in parallel. Give each the spec and the context brief (see "Working with subagents"), and ask for a design: the shape of the change, the trade-offs it accepts, and what it makes hard later. Do not tell any of them what you would do — a leading prompt gets you agreement, not an alternative.
 
 If they all converge, resume one of them with `SendMessage` and send it the converged design framed as broken. It already holds the context, so this costs a message, not a spawn. Move on once it cannot name a failing case.
 
-Where they differ from each other or from your own design, do not pick yet. Your context is what produced your design, so choosing on your own reading just re-runs the same bias. Make the designs argue instead: send each subagent the competing proposals, yours included and unlabelled, and ask it why it's own design is better, where the others are wrong, and what it would have to see to change its mind. Read the rebuttals, then pick. Then rewrite the affected spec rules to the chosen design rather than appending the design below them, since Phase 4 and Phase 7 read the rules.
+Where they differ from each other or from your own design, do not pick yet. Your context is what produced your design, so choosing on your own reading just re-runs the same bias. Make the designs argue instead: send each subagent one of the competing proposals, yours included and unlabelled, and ask them why their own design is better and where the other is wrong. Read the rebuttals, then pick. Then rewrite the affected spec rules to the chosen design rather than appending the design below them, since Phase 4 and Phase 7 read the rules.
 
-What you are after is the arguments, not a vote. A rebuttal that names a concrete case the other design breaks on is evidence; a rebuttal that restates a preference is not. Taking the best part of each design is usually the right answer; say which parts came from where, and say which objection you accepted and which you overruled.
+What you are after is the arguments, not a vote. A rebuttal that names a concrete case the other design breaks on is evidence; a rebuttal that restates a preference is not. Taking the best part of each design is usually the right answer; say which objection you accepted and which you overruled.
 
-A point only one subagent raised has not been argued yet, however convincing it reads. Before adopting it, send it to the others as a short message framed as broken. Arguing one point costs a fraction of a design round, and a point adopted unargued is where the review finds a flaw after the code, the tests and the docs are built on it.
-
-Do the same for the implementation when the change is large or the approach is genuinely uncertain: let subagents build competing versions, read them, and take the one that is simplest to test.
+A point only one subagent raised has not been argued yet, however convincing it reads. Before adopting it, send it to one other subagent as a short message framed as broken. Arguing one point costs a fraction of a design round, and a point adopted unargued is where the review finds a flaw after the code, the tests and the docs are built on it.
 
 Read every subagent result yourself before acting on it. A subagent's confidence is not evidence.
 
@@ -153,7 +152,7 @@ Then run the project's full test suite, its type checker and its formatter. A ch
 
 The subagents from Phase 2 argued over the design, so they know what the code is supposed to do without having written it. That makes them the right reviewers. Resume each one with `SendMessage` rather than spawning a fresh agent, so it keeps its understanding of the design and the arguments it lost.
 
-Send each one the final spec, the design you chose and a slice of the diff, written to its own scratchpad file. Give each reviewer a disjoint slice and its own angle, such as security against an attacker, divergence from the design, and the tests, and ask for one short cross-check of the other slices. Three reviewers reading the whole diff with the same questions mostly find the same things three times. Frame the diff as broken/imperfect: tell them it does not implement the design correctly and that their job is to find where. Ask each one to point out:
+Send each one the final spec, the design you chose and a slice of the diff, written to its own scratchpad file. Give each reviewer a disjoint slice and its own angle, such as security against an attacker, divergence from the design, and the tests, and ask for one short cross-check of the other slices. Multiple reviewers reading the whole diff with the same questions mostly find the same things. Frame the diff as broken/imperfect: tell them it does not implement the design correctly and that their job is to find where. Ask each one to point out:
 
 - **Divergence from the design.** Code that does something other than what the agent understood the chosen design to be, including cases the spec settled that the code handles differently.
 - **Unclear comments and names.** A comment that is wrong, restates the code, or leaves out the one thing a reader needs. A name that says something other than what the thing does.

@@ -210,7 +210,7 @@ describe("an owner's own grant", () => {
     const userId = await fixtures.user()
     const walletId = await fixtures.wallet()
     const own = await fixtures.grant({ userId, walletId, grantedBy: userId })
-    await fixtures.lock(walletId, SESSION)
+    await fixtures.lockRow(walletId, SESSION)
     const rewrap = {
       id: own.id,
       encDomainKey: 'AQ==',
@@ -471,7 +471,7 @@ describe('an issued grant', () => {
   it('cannot be issued while another session rotates the wallet', async () => {
     const { ownerId, walletId } = await shared('write')
     const strangerId = await fixtures.user()
-    await fixtures.lock(walletId, OTHER_SESSION)
+    await fixtures.lockRow(walletId, OTHER_SESSION)
 
     await expect(
       write(issued, caller(ownerId), ownerId, [
@@ -544,7 +544,7 @@ describe('a wallet row', () => {
     const ownerId = await fixtures.user()
     const walletId = await fixtures.wallet()
     await fixtures.grant({ userId: ownerId, walletId, grantedBy: ownerId })
-    await fixtures.lock(walletId, OTHER_SESSION)
+    await fixtures.lockRow(walletId, OTHER_SESSION)
 
     const [stored] = await write(wallet, caller(ownerId), ownerId, [
       { id: walletId, deleted: true, opTime: LATER },
@@ -590,6 +590,44 @@ describe('a wallet row', () => {
         { id: walletId, payload: 'AQ==', opTime: LATER, deleted: false },
       ]),
     ).rejects.toThrow(ProtectionError)
+  })
+
+  it('cannot claim its wallet is being rotated', async () => {
+    const userId = await fixtures.user()
+    const walletId = crypto.randomUUID()
+
+    const [stored] = await write(wallet, caller(userId), userId, [
+      {
+        id: walletId,
+        rotating: true,
+        payload: 'AQ==',
+        cipherSuite: 'suite',
+        opTime: LATER,
+        deleted: false,
+      },
+    ])
+
+    expect(stored).toMatchObject({ id: walletId, rotating: false })
+  })
+
+  it('cannot clear the rotation flag of the wallet it is rotating', async () => {
+    const ownerId = await fixtures.user()
+    const walletId = await fixtures.wallet()
+    await fixtures.grant({ userId: ownerId, walletId, grantedBy: ownerId })
+    // the real lock, since only it publishes the flag onto the row this test writes to
+    await lockWallet(caller(ownerId, SESSION), walletId)
+
+    const [stored] = await write(wallet, caller(ownerId), ownerId, [
+      {
+        id: walletId,
+        rotating: false,
+        payload: 'AQ==',
+        opTime: LATER,
+        deleted: false,
+      },
+    ])
+
+    expect(stored).toMatchObject({ id: walletId, rotating: true })
   })
 })
 

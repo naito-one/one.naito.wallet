@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type * as schema from '~/db/schema'
-import type { WalletItem } from '~/lib/wallet'
+import type { WalletItem } from '~/lib/walletStatus'
 import { runAfterRedraw } from '~/utils'
 
 const props = defineProps<{ peers: schema.KnownUser[] }>()

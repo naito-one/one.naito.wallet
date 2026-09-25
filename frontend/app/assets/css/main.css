@@ -52,15 +52,47 @@
 }
 
 @utility stripes {
-  background-image: repeating-linear-gradient(
-    110deg,
-    transparent,
-    transparent calc(var(--spacing) * 6),
-    color-mix(in oklab, var(--ui-text-inverted) 30%, transparent)
-      calc(var(--spacing) * 6),
-    color-mix(in oklab, var(--ui-text-inverted) 30%, transparent)
-      calc(var(--spacing) * 12)
-  );
+  --stripe-angle: 110deg;
+  --stripe-width: calc(var(--spacing) * 6);
+  --stripe-period: calc(var(--stripe-width) * 2);
+  --stripe-color: color-mix(in oklab, var(--ui-text-inverted) 30%, transparent);
+  /* horizontal distance of one full period: period / sin(angle) */
+  --stripe-hx: calc(var(--stripe-period) / sin(var(--stripe-angle)));
+
+  position: relative;
+  overflow: hidden;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    /* extend by one horizontal period so the seam stays off-screen */
+    width: calc(100% + var(--stripe-hx));
+    background-image: repeating-linear-gradient(
+      var(--stripe-angle),
+      transparent,
+      transparent var(--stripe-width),
+      var(--stripe-color) var(--stripe-width),
+      var(--stripe-color) var(--stripe-period)
+    );
+  }
+}
+
+@utility stripes-scroll {
+  &::before {
+    animation: stripes-scroll 2.5s linear infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+}
+
+@keyframes stripes-scroll {
+  to {
+    /* shift by exactly one horizontal period */
+    transform: translateX(calc(var(--stripe-hx) * -1));
+  }
 }
 
 :root {

@@ -3,7 +3,8 @@ import { and, eq, not } from 'drizzle-orm'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
 import { decodeGreeting, introduces } from '~/lib/crypto/greeting'
-import { acceptGreeting, latestPeers, session } from '~/lib/session'
+import { acceptGreeting, latestPeers, reverify } from '~/lib/session'
+import { runAfterRedraw } from '~/utils'
 
 const route = useRoute()
 const localePath = useLocalePath()
@@ -18,7 +19,7 @@ const greeting = computed(() => {
     return null
   }
 })
-const nickname = ref(greeting.value?.nickname ?? '')
+const nickname = ref('')
 
 // deleted entries too, since a new entry takes the version after all of them
 const knownUsers = liveIncrementalQuery(
@@ -40,16 +41,49 @@ const alreadyKnown = computed(
     introduces(greeting.value, current.value.signingPublicKey),
 )
 
+const reverified = ref<boolean | undefined>(undefined)
+
+// token guards against stale async writes when peers change mid-flight
+let reverifyToken = 0
+
+watch(
+  current,
+  async (peer) => {
+    const token = ++reverifyToken
+    if (!peer) {
+      return
+    }
+
+    let ok = false
+    try {
+      await reverify(peer)
+      ok = true
+    } catch {
+      ok = false
+    }
+    if (token === reverifyToken) reverified.value = ok
+  },
+
+  { immediate: true },
+)
+
+const busy = ref(false)
+
 /**
  * Record the peer. An entry for an earlier key of theirs is replaced by one with the next version (docs/security-whitepaper.md, Section 7.3)
  */
 async function verify() {
+  if (busy.value || !greeting.value) {
+    return
+  }
+  busy.value = true
+  await runAfterRedraw()
   try {
     // the new entry takes the version after every stored one, so an entry the server hasn't delivered yet must not be missing
     await $sync.settle(['known_users'])
     const peer = await acceptGreeting(
       route.hash,
-      nickname.value,
+      nickname.value || greeting.value.nickname,
       await db.select().from(schema.knownUsers),
     )
     await db.transaction(async (tx) => {
@@ -64,6 +98,11 @@ async function verify() {
         )
       await tx.insert(schema.knownUsers).values(peer)
     })
+    toast.add({
+      title: 'User verified',
+      description: `Nickname: "${peer.nickname}" (v${peer.version}) (${peer.verifiedAt.toLocaleDateString(localeProperties.value.language)})`,
+      color: 'success',
+    })
     await navigateTo(localePath('/share'))
   } catch (e) {
     console.error(e)
@@ -73,50 +112,76 @@ async function verify() {
       color: 'error',
       icon: 'i-material-symbols-error-outline',
     })
+  } finally {
+    busy.value = false
   }
 }
 </script>
 
 <template>
-  <div class="mx-auto flex max-w-xl flex-col gap-4 p-4">
-    <h1 class="text-2xl">Greeting</h1>
-    <p v-if="!session">Log in, then open this link again.</p>
-    <p v-else-if="!greeting">This greeting link is incomplete or damaged.</p>
-    <template v-else-if="alreadyKnown">
-      <p>
-        You already verified this user as
-        <strong>{{ current!.nickname }}</strong
-        >, with the same keys (version {{ current!.version }}).
-      </p>
-      <UButton :to="localePath('/known-users')" class="self-start">
-        Back to known users
-      </UButton>
-    </template>
-    <form v-else class="flex flex-col gap-2" @submit.prevent="verify">
-      <p>
-        Someone introduces themselves as
-        <strong>{{ greeting.nickname }}</strong
-        >. Only verify them if this link reached you over a channel you trust.
-      </p>
-      <p v-if="current">
-        You verified this user before as
-        <strong>{{ current.nickname }}</strong
-        >, version {{ current.version }}, on
-        {{
-          new Date(current.verifiedAt).toLocaleDateString(
-            localeProperties.language,
-          )
-        }}. This link carries different keys: they changed their password, or
-        the server is substituting keys. Only replace the entry if they sent you
-        this link themselves. The new entry will be version
-        {{ current.version + 1 }}.
-      </p>
-      <UFormField label="Your name for them">
-        <UInput v-model="nickname" />
-      </UFormField>
-      <UButton type="submit" :disabled="!nickname" class="self-start">
-        {{ current ? 'Replace' : 'Verify' }}
-      </UButton>
-    </form>
+  <div
+    class="flex w-full grow flex-col items-center p-7 pt-16 sm:mx-auto sm:max-w-lg md:max-w-xl"
+  >
+    <section class="w-full">
+      <h2 class="text-center text-2xl">Greeting</h2>
+      <h3 class="text-muted mt-2 mb-6 text-center text-lg">
+        <template v-if="alreadyKnown">
+          You already verified this user
+        </template>
+        <template v-else-if="greeting">
+          <template v-if="current">
+            A user you previously verified is introducing themselves as:"{{
+              greeting.nickname
+            }}"
+          </template>
+          <template v-else>
+            A user is introducing themselves as: "{{ greeting.nickname }}"
+          </template>
+        </template>
+        <template v-else>
+          This greeting link is imcomplete or damaged
+        </template>
+      </h3>
+
+      <p v-if="current" class="mb-2">Previous entry for the same user</p>
+      <ShareKnownUser
+        v-if="current"
+        :r="{ peer: current, reverified }"
+        :can-forget="false"
+        class="mb-6"
+      />
+
+      <form
+        v-if="greeting && !alreadyKnown"
+        class="mb-2"
+        @submit.prevent="verify"
+      >
+        <UFormField
+          :label="
+            current ? 'Your new nickname for them' : 'Your nickname for them'
+          "
+          name="nickname"
+        >
+          <UInput v-model="nickname" :placeholder="greeting.nickname" />
+        </UFormField>
+        <UButton
+          class="mt-6"
+          :loading="busy"
+          type="submit"
+          block
+          leading-icon="material-symbols:how-to-reg-outline-rounded"
+          >{{ current ? 'Update known user' : 'Add to known users' }}</UButton
+        >
+      </form>
+      <UButton
+        to="/share"
+        block
+        leading-icon="material-symbols:arrow-back-rounded"
+        :color="greeting && !alreadyKnown ? 'neutral' : 'primary'"
+        variant="soft"
+        >Go back</UButton
+      >
+    </section>
+    <AlertSecureChannel v-if="!alreadyKnown" class="mt-auto" />
   </div>
 </template>

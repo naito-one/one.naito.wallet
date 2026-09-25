@@ -179,6 +179,12 @@ export const knownUsers = p.pgTable('known_users', {
 
 export const wallets = p.pgTable('wallets', {
   id: p.uuid().primaryKey().default(defaultUuid),
+  /**
+   * Whether a session is rotating this wallet's domain key, mirroring `wallet_rotations` so the change reaches every session on the `wallets` stream
+   *
+   * The server owns it: `lockWallet` and `unlockWallet` are the only writers, the `replace_wallet_if_newer` trigger restores the stored value on any client write, and `protect` does the same for a row being created. It names no session, since a holder may learn only that a rotation runs
+   */
+  rotating: p.boolean().notNull().default(false),
   ...sealedColumns,
   ...syncColumns,
 })

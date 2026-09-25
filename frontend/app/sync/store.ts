@@ -314,7 +314,54 @@ export function createLocalStore(db: LocalDb) {
         await tx.delete(syncUndecoded)
         await tx.delete(schema.keyRotations)
         await tx.delete(schema.keySources)
+        await tx.delete(schema.walletRotations)
       })
+    },
+
+    /**
+     * Record which of these wallets the server reports a session is rotating, from the rows as it served them
+     *
+     * Read from the wire rather than from a decoded row, so a wallet whose row can't be opened yet still reports it
+     *
+     * @returns The wallets that were recorded as rotating and no longer are, whose streams can be retried at once
+     */
+    async saveRotationFlags(wire: Row[]): Promise<string[]> {
+      if (wire.length === 0) {
+        return []
+      }
+      const rotating = wire
+        .filter((row) => row.rotating === true)
+        .map((row) => row.id as string)
+      // only a row that says so clears the flag. a row carrying no value for it says nothing, and taking that as "not rotating" would offer actions on a wallet the server refuses
+      const settled = wire
+        .filter((row) => row.rotating === false)
+        .map((row) => row.id as string)
+      return db.transaction(async (tx) => {
+        const cleared =
+          settled.length > 0
+            ? await tx
+                .delete(schema.walletRotations)
+                .where(inArray(schema.walletRotations.walletId, settled))
+                .returning({ walletId: schema.walletRotations.walletId })
+            : []
+        if (rotating.length > 0) {
+          await tx
+            .insert(schema.walletRotations)
+            .values(rotating.map((walletId) => ({ walletId })))
+            .onConflictDoNothing()
+        }
+        return cleared.map((row) => row.walletId)
+      })
+    },
+
+    /**
+     * The wallets the server reports a session is rotating
+     */
+    async rotationFlags(): Promise<string[]> {
+      const rows = await db
+        .select({ walletId: schema.walletRotations.walletId })
+        .from(schema.walletRotations)
+      return rows.map((row) => row.walletId)
     },
 
     /**
@@ -520,7 +567,19 @@ export function createLocalStore(db: LocalDb) {
               ),
             ),
           )
+        await tx
+          .delete(schema.walletRotations)
+          .where(eq(schema.walletRotations.walletId, walletId))
       })
+    },
+
+    /**
+     * Hard delete the wallet's own row, which `forgetWalletContents` leaves to its caller
+     *
+     * Its stream is scoped to the user, so its cursor covers every wallet and cannot be rewound for one of them. `fetchWallets` brings the row back instead
+     */
+    async forgetWallet(walletId: string) {
+      await db.delete(schema.wallets).where(eq(schema.wallets.id, walletId))
     },
   }
 }

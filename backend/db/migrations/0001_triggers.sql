@@ -40,6 +40,36 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;--> statement-breakpoint
 
+-- set for the rest of the transaction by `publishRotationFlag` in backend/wallets/wallets.service.ts, which writes a column the server owns rather than a version of a row
+CREATE FUNCTION is_server()
+RETURNS BOOLEAN AS $$
+    SELECT coalesce(current_setting('nt1.server', true), '') = 'on'
+$$ LANGUAGE sql;--> statement-breakpoint
+
+-- `wallets.rotating` is the server's, so it is the one column a write may change without a newer `op_time`, and the one column a client may never change
+-- a server write keeps every other column as stored, so it can carry nothing else, and last-write-wins is untouched for client writes
+-- `op_time` is bound into the seal's associated data, so moving it to publish the flag would stop every stored wallet row from opening
+CREATE FUNCTION replace_wallet_if_newer()
+RETURNS TRIGGER AS $$
+DECLARE
+    flag BOOLEAN;
+BEGIN
+    IF is_server() THEN
+        flag := NEW.rotating;
+        NEW := OLD;
+        NEW.rotating := flag;
+        NEW.synced_at := clock_timestamp();
+        RETURN NEW;
+    END IF;
+    NEW.rotating := OLD.rotating;
+    IF NEW.op_time > OLD.op_time THEN
+        NEW.synced_at := clock_timestamp();
+        RETURN NEW;
+    END IF;
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;--> statement-breakpoint
+
 -- every table registered with the sync engine (backend/sync/tables/)
 DO $$
 DECLARE
@@ -73,11 +103,12 @@ BEGIN
              FOR EACH ROW EXECUTE FUNCTION stamp_synced_at()',
             t
         );
+        -- `wallets` carries a column the server owns, so it compares versions under its own rules
         EXECUTE format(
             'CREATE TRIGGER replace_if_newer
              BEFORE UPDATE ON %I
-             FOR EACH ROW EXECUTE FUNCTION replace_if_newer()',
-            t
+             FOR EACH ROW EXECUTE FUNCTION %I()',
+            t, CASE WHEN t = 'wallets' THEN 'replace_wallet_if_newer' ELSE 'replace_if_newer' END
         );
     END LOOP;
 END $$;

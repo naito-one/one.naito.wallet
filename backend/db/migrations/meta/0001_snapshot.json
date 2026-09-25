@@ -1,6 +1,6 @@
 {
-  "id": "b0b5e217-803e-4bae-83b0-16fbd30aff44",
-  "prevId": "faae022c-cf43-4792-82a0-2e70c7f45420",
+  "id": "a35cc1eb-ddb6-4069-bb6b-4f99c070d74c",
+  "prevId": "6f09b598-899f-4ec5-ab7d-d0ab0f9461c0",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1220,6 +1220,13 @@
           "primaryKey": true,
           "notNull": true,
           "default": "uuidv4()"
+        },
+        "rotating": {
+          "name": "rotating",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "payload": {
           "name": "payload",

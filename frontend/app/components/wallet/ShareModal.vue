@@ -4,7 +4,7 @@ import * as z from 'zod'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import { issuedFor, shareWallet } from '~/lib/session'
-import type { WalletItem } from '~/lib/wallet'
+import type { WalletItem } from '~/lib/walletStatus'
 import { coercedString, runAfterRedraw } from '~/utils'
 
 const props = defineProps<{ peers: schema.KnownUser[] }>()

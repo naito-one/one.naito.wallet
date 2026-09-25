@@ -935,7 +935,7 @@ describe('unwrapHeldGrants with recorded key sources', () => {
   it('keeps the newer key when the server replays an older grant', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const { first, second, K2, peers } = await sharedAndRotated()
-    const sources = await unwrapHeldGrants([second], peers)
+    const { changed: sources } = await unwrapHeldGrants([second], peers)
 
     await unwrapHeldGrants([replayed(first)], peers, sources)
 
@@ -945,7 +945,7 @@ describe('unwrapHeldGrants with recorded key sources', () => {
   it('keeps the newer key after a restart when the server replays an older grant', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const { first, second, K2, peers } = await sharedAndRotated()
-    const sources = await unwrapHeldGrants([second], peers)
+    const { changed: sources } = await unwrapHeldGrants([second], peers)
     await logout()
     await login(USERNAME, PASSWORD)
 
@@ -957,9 +957,9 @@ describe('unwrapHeldGrants with recorded key sources', () => {
   it('forgets the key and refuses a replayed older grant once the recorded grant is deleted', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const { first, second, peers } = await sharedAndRotated()
-    const sources = await unwrapHeldGrants([second], peers)
+    const { changed: sources } = await unwrapHeldGrants([second], peers)
 
-    const dropped = await unwrapHeldGrants(
+    const { changed: dropped } = await unwrapHeldGrants(
       [{ ...second, deleted: true, opTime: new Date(Date.now() + 1000) }],
       peers,
       sources,
@@ -973,7 +973,7 @@ describe('unwrapHeldGrants with recorded key sources', () => {
   it('forgets the key when the issuer of the recorded grant is no longer a known user', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const { second, peers } = await sharedAndRotated()
-    const sources = await unwrapHeldGrants([second], peers)
+    const { changed: sources } = await unwrapHeldGrants([second], peers)
 
     await unwrapHeldGrants([second], [], sources)
 
@@ -986,10 +986,18 @@ describe('unwrapHeldGrants with recorded key sources', () => {
     signature: grant.signature.map((byte, i) => (i === 0 ? byte ^ 1 : byte)),
   })
 
+  // what the server holds once Otter changed their password: the grant was wrapped for the encryption key they no longer hold, and its signature covers the signing key they no longer hold
+  const wrappedToOldKeys = (grant: WalletGrant) => ({
+    ...reissued(grant),
+    encDomainKey: grant.encDomainKey.map((byte, i) =>
+      i === 0 ? byte ^ 1 : byte,
+    ),
+  })
+
   it('keeps the old key and marks the wallet when its owner reissues the grant under keys not verified yet', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const { first, second, K1, peers } = await sharedAndRotated()
-    const sources = await unwrapHeldGrants([first], peers)
+    const { changed: sources } = await unwrapHeldGrants([first], peers)
 
     await unwrapHeldGrants([reissued(second)], peers, sources)
 
@@ -1013,7 +1021,7 @@ describe('unwrapHeldGrants with recorded key sources', () => {
   it('forgets every mark on logout', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const { first, second, peers } = await sharedAndRotated()
-    const sources = await unwrapHeldGrants([first], peers)
+    const { changed: sources } = await unwrapHeldGrants([first], peers)
     await unwrapHeldGrants([reissued(second)], peers, sources)
 
     await logout()
@@ -1021,11 +1029,21 @@ describe('unwrapHeldGrants with recorded key sources', () => {
     expect(unverifiedIssuer(WALLET)).toBeUndefined()
   })
 
-  it('does not mark a wallet whose only grant fails its signature check', async () => {
+  it("marks a wallet no key is held for when its only grant fails its signature check but still unwraps, since the issuer's keys changed", async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const { second, peers } = await sharedAndRotated()
 
     await unwrapHeldGrants([reissued(second)], peers)
+
+    expect(getDomainKey(WALLET)).toBeUndefined()
+    expect(unverifiedIssuer(WALLET)).toBe(peers[0]!.userId)
+  })
+
+  it("does not mark a wallet whose only grant no longer unwraps, since the current user's own keys changed", async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { second, peers } = await sharedAndRotated()
+
+    await unwrapHeldGrants([wrappedToOldKeys(second)], peers)
 
     expect(getDomainKey(WALLET)).toBeUndefined()
     expect(unverifiedIssuer(WALLET)).toBeUndefined()
@@ -1034,7 +1052,7 @@ describe('unwrapHeldGrants with recorded key sources', () => {
   it('does not mark a wallet when the server replays an older grant that fails its signature check', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const { first, second, K2, peers } = await sharedAndRotated()
-    const sources = await unwrapHeldGrants([second], peers)
+    const { changed: sources } = await unwrapHeldGrants([second], peers)
 
     await unwrapHeldGrants([replayed(reissued(first))], peers, sources)
 
@@ -1045,7 +1063,7 @@ describe('unwrapHeldGrants with recorded key sources', () => {
   it('clears the mark and takes the new key once the newer grant opens', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const { first, second, third, K3, peers } = await sharedAndRotated()
-    const sources = await unwrapHeldGrants([first], peers)
+    const { changed: sources } = await unwrapHeldGrants([first], peers)
     await unwrapHeldGrants([reissued(second)], peers, sources)
 
     await unwrapHeldGrants([reissued(second), third], peers, sources)
@@ -1056,9 +1074,9 @@ describe('unwrapHeldGrants with recorded key sources', () => {
 
   it('records a newer grant as the only source once the recorded one is deleted', async () => {
     const { second, third, K3, peers } = await sharedAndRotated()
-    const sources = await unwrapHeldGrants([second], peers)
+    const { changed: sources } = await unwrapHeldGrants([second], peers)
 
-    const changed = await unwrapHeldGrants(
+    const { changed } = await unwrapHeldGrants(
       [{ ...second, deleted: true }, third],
       peers,
       sources,
@@ -1094,7 +1112,7 @@ describe('unwrapHeldGrants with recorded key sources', () => {
   it("refuses a verified peer's grant for a wallet the user created", async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const { own, intruding, key, peers } = await intruded()
-    const sources = await unwrapHeldGrants([own], peers)
+    const { changed: sources } = await unwrapHeldGrants([own], peers)
 
     await unwrapHeldGrants([intruding], peers, sources)
 

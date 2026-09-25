@@ -1,6 +1,6 @@
-import { and, eq } from 'drizzle-orm'
-import { db } from '../db/database'
-import { walletGrants, walletRotations } from '../db/schema'
+import { and, eq, ne, sql } from 'drizzle-orm'
+import { db, type Executor } from '../db/database'
+import { walletGrants, walletRotations, wallets } from '../db/schema'
 import { getSyncTable } from '../sync/registry'
 import { createDrizzleSyncStore } from '../sync/store'
 import { ownsWallet } from '../sync/tables/access'
@@ -18,6 +18,36 @@ export function findWallets(userId: string, ids: string[]): Promise<Row[]> {
  * The rotation lock after setting it: held by the caller's session, including when it already was, held by another session, or refused because only the owner rotates a wallet
  */
 export type LockResult = 'held' | 'held_elsewhere' | 'not_owner'
+
+/**
+ * Set `walletId`'s `rotating` column to whether a rotation flag exists for it, so every session holding a grant on it learns of the rotation on the `wallets` stream
+ *
+ * Derived from `wallet_rotations` rather than tracked, so no order of a lock and an unlock can leave the column saying the opposite of the flag
+ *
+ * `nt1.server` lets the `replace_wallet_if_newer` trigger take the new value without a newer `op_time`. Moving `op_time` instead would stop every stored wallet row from opening, since the seal binds it. The setting lasts for the transaction, which both callers end right after, and a rollback discards it
+ *
+ * @throws If the column didn't take the value, which is what an `Executor` that isn't the transaction holding the setting would silently do
+ */
+async function publishRotationFlag(tx: Executor, walletId: string) {
+  const [lock] = await tx
+    .select({ walletId: walletRotations.walletId })
+    .from(walletRotations)
+    .where(eq(walletRotations.walletId, walletId))
+  const rotating = lock !== undefined
+  await tx.execute(sql`SELECT set_config('nt1.server', 'on', true)`)
+  // nothing is written when the column already says it, so a lock a second session loses, and an unlock by a session holding none, don't push the wallet row to every holder again
+  await tx
+    .update(wallets)
+    .set({ rotating })
+    .where(and(eq(wallets.id, walletId), ne(wallets.rotating, rotating)))
+  const [stored] = await tx
+    .select({ rotating: wallets.rotating })
+    .from(wallets)
+    .where(eq(wallets.id, walletId))
+  if (stored && stored.rotating !== rotating) {
+    throw new Error(`Failed to publish the rotation flag of wallet ${walletId}`)
+  }
+}
 
 /**
  * Set the rotation flag of a wallet `caller` owns, naming their session (docs/security-whitepaper.md, Section 8.3)
@@ -55,6 +85,7 @@ export function lockWallet(
       .select({ sessionId: walletRotations.sessionId })
       .from(walletRotations)
       .where(eq(walletRotations.walletId, walletId))
+    await publishRotationFlag(tx, walletId)
     return lock?.sessionId === caller.sessionId ? 'held' : 'held_elsewhere'
   })
 }
@@ -64,21 +95,25 @@ export function lockWallet(
  *
  * @returns False if another session holds it
  */
-export async function unlockWallet(
+export function unlockWallet(
   caller: Caller,
   walletId: string,
 ): Promise<boolean> {
-  await db
-    .delete(walletRotations)
-    .where(
-      and(
-        eq(walletRotations.walletId, walletId),
-        eq(walletRotations.sessionId, caller.sessionId),
-      ),
-    )
-  const [lock] = await db
-    .select({ sessionId: walletRotations.sessionId })
-    .from(walletRotations)
-    .where(eq(walletRotations.walletId, walletId))
-  return !lock
+  // one transaction, so the flag row and the column it is published as are never seen disagreeing
+  return db.transaction(async (tx) => {
+    await tx
+      .delete(walletRotations)
+      .where(
+        and(
+          eq(walletRotations.walletId, walletId),
+          eq(walletRotations.sessionId, caller.sessionId),
+        ),
+      )
+    const [lock] = await tx
+      .select({ sessionId: walletRotations.sessionId })
+      .from(walletRotations)
+      .where(eq(walletRotations.walletId, walletId))
+    await publishRotationFlag(tx, walletId)
+    return !lock
+  })
 }

@@ -36,6 +36,7 @@ import { composeSuite } from '../lib/crypto/registry'
 import {
   claimWallet,
   endSession,
+  forgetDomainKey,
   getDomainKey,
   setDomainKey,
   startSession,
@@ -255,10 +256,14 @@ const PEER_NEW_KEYS = deriveAccountKeys(
 )
 const SHARED_WALLET = '44444444-4444-4444-8444-444444444444'
 const JANUARY = new Date('2026-01-01T00:00:00.000Z')
+const FEBRUARY = new Date('2026-02-01T00:00:00.000Z')
 
+/**
+ * Wait until `predicate` holds. The deadline is a backstop against a test that would otherwise hang, not a claim about how fast the engine is, so it is far longer than any pass takes: vitest runs this file in parallel with the crypto suites, which can starve it of the processor for seconds at a time. It sits below `testTimeout`, so a test that hangs names the condition it was waiting for
+ */
 async function waitFor(
   predicate: () => boolean | Promise<boolean>,
-  timeoutMs = 3000,
+  timeoutMs = 20000,
 ): Promise<void> {
   const start = Date.now()
   while (!(await predicate())) {
@@ -272,9 +277,14 @@ async function waitFor(
 /**
  * The server's form of a local row, as a stream delivers it
  */
-async function wire(table: ClientSyncTable, row: Row, syncedAt = new Date()) {
+async function wire(
+  table: ClientSyncTable,
+  row: Row,
+  syncedAt = new Date(),
+  domainId = WALLET,
+) {
   return {
-    ...(await encode(table, row, WALLET)),
+    ...(await encode(table, row, domainId)),
     syncedAt: syncedAt.toISOString(),
   }
 }
@@ -1053,6 +1063,216 @@ describe('sync engine', () => {
     error.mockRestore()
   })
 
+  it("forgets a wallet's key as soon as the user deletes the known-users entry vouching for its grant", async () => {
+    // we expect errors, this prevents them from showing in the test run output
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const DOM_KEY_W = PRG(32)
+    const store = createLocalStore(db)
+    await store.applyRemote(syncTables.known_users, [knownPeer()])
+    await store.applyRemote(syncTables.wallet_grants_held, [
+      peerGrant(SHARED_WALLET, DOM_KEY_W),
+    ])
+    loginAgain()
+
+    await engine.start(USER)
+    await waitFor(() => engine.status.live >= 2)
+    expect(getDomainKey(SHARED_WALLET)).toEqual(DOM_KEY_W)
+
+    await db.update(schema.knownUsers).set({ deleted: true })
+
+    await waitFor(() => getDomainKey(SHARED_WALLET) === undefined)
+    expect(unverifiedIssuer(SHARED_WALLET)).toBe(PEER)
+    error.mockRestore()
+  })
+
+  describe('the rotation flag the server publishes', () => {
+    /**
+     * The wallet row as the server serves it, with the column only the server writes
+     */
+    async function walletWire(rotating: boolean) {
+      return {
+        ...(await wire(syncTables.wallets, {
+          id: WALLET,
+          name: 'Home',
+          created: JANUARY,
+          opTime: JANUARY,
+          deleted: false,
+        })),
+        rotating,
+      }
+    }
+
+    it('records a wallet the server reports another session is rotating', async () => {
+      server.initial.set(`wallets:${USER}`, [await walletWire(true)])
+      await engine.start(USER)
+      engine.setDemand('test', ['wallets'])
+
+      await waitFor(
+        async () =>
+          (await db.select().from(schema.walletRotations)).length === 1,
+      )
+      expect(
+        (await db.select().from(schema.walletRotations))[0]?.walletId,
+      ).toBe(WALLET)
+    })
+
+    it('records the flag of a wallet row it cannot open', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+      // sealed while the key is still held, then the key is forgotten, which is how a wallet shared by someone not verified yet arrives
+      server.initial.set(`wallets:${USER}`, [await walletWire(true)])
+      forgetDomainKey(WALLET)
+      await engine.start(USER)
+      engine.setDemand('test', ['wallets'])
+
+      await waitFor(
+        async () =>
+          (await db.select().from(schema.walletRotations)).length === 1,
+      )
+      expect(await db.select().from(schema.wallets)).toEqual([])
+      error.mockRestore()
+    })
+
+    it('forgets the flag and retries the wallet once the rotation ends', async () => {
+      server.failures.set(`accounts:${WALLET}`, 'unavailable')
+      server.initial.set(`wallets:${USER}`, [await walletWire(true)])
+      await engine.start(USER)
+      engine.setDemand('test', ['wallets', 'accounts'], [WALLET])
+      await waitFor(() => engine.status.locked.includes(WALLET))
+
+      server.failures.clear()
+      server.current(`wallets:${USER}`)!.reply({
+        rows: [await walletWire(false)],
+      })
+
+      await waitFor(
+        async () =>
+          (await db.select().from(schema.walletRotations)).length === 0,
+      )
+      await waitFor(() => !engine.status.locked.includes(WALLET))
+    })
+  })
+
+  describe('a wallet whose access comes back', () => {
+    const K1 = PRG(32)
+    const K2 = PRG(32)
+
+    /**
+     * The shared wallet stored here under PEER's grant, with one account in it
+     */
+    async function sharedWithUs() {
+      const store = createLocalStore(db)
+      const held = peerGrant(SHARED_WALLET, K1)
+      await store.applyRemote(syncTables.known_users, [knownPeer()])
+      await store.applyRemote(syncTables.wallet_grants_held, [held])
+      loginAgain()
+      setDomainKey(SHARED_WALLET, K1)
+      await store.applyRemote(syncTables.wallets, [
+        {
+          id: SHARED_WALLET,
+          name: 'From Bob',
+          created: JANUARY,
+          opTime: JANUARY,
+          deleted: false,
+        },
+      ])
+      const theirs = account({ walletId: SHARED_WALLET, name: 'Theirs' })
+      await store.applyRemote(syncTables.accounts, [theirs])
+      return { theirs, held }
+    }
+
+    /**
+     * What the server serves once the owner shared the wallet again under a new key
+     */
+    function reshared() {
+      return {
+        ...peerGrant(SHARED_WALLET, K2, { grantedAt: FEBRUARY }),
+        opTime: new Date(Date.now() + 1000),
+      }
+    }
+
+    it('replaces a row edited while the access was gone with the server version', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const { theirs, held } = await sharedWithUs()
+      await engine.start(USER)
+      await waitFor(() => engine.status.live >= 2)
+
+      // the owner revoked us, and we kept the wallet and edited it anyway
+      server.current(`wallet_grants_held:${USER}`)!.reply({
+        rows: [
+          await wire(syncTables.wallet_grants_held, {
+            ...held,
+            deleted: true,
+            opTime: new Date(Date.now() + 500),
+          }),
+        ],
+      })
+      await waitFor(() => getDomainKey(SHARED_WALLET) === undefined)
+      await db
+        .update(schema.accounts)
+        .set({ name: 'Mine' })
+        .where(eq(schema.accounts.id, theirs.id))
+
+      setDomainKey(SHARED_WALLET, K2)
+      server.initial.set(`accounts:${SHARED_WALLET}`, [
+        await wire(syncTables.accounts, theirs, new Date(), SHARED_WALLET),
+      ])
+      server.wallets = [
+        await wire(syncTables.wallets, {
+          id: SHARED_WALLET,
+          name: 'From Bob',
+          created: JANUARY,
+          opTime: JANUARY,
+          deleted: false,
+        }),
+      ]
+      server.current(`wallet_grants_held:${USER}`)!.reply({
+        rows: [await wire(syncTables.wallet_grants_held, reshared())],
+      })
+      engine.setDemand('test', ['accounts'], [SHARED_WALLET])
+
+      await waitFor(async () => {
+        const [stored] = await db
+          .select()
+          .from(schema.accounts)
+          .where(eq(schema.accounts.id, theirs.id))
+        return stored?.name === 'Theirs'
+      })
+      expect(await outbox()).toEqual([])
+      // the edit must never have gone up: uploaded and then downloaded back looks the same here otherwise
+      expect(server.stored.some((row) => row.id === theirs.id)).toBe(false)
+      error.mockRestore()
+    })
+
+    it('keeps what is stored for a wallet whose access was never lost', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const { theirs } = await sharedWithUs()
+      await engine.start(USER)
+      await waitFor(() => engine.status.live >= 2)
+
+      engine.setDemand('test', ['accounts'], [SHARED_WALLET])
+      await db
+        .update(schema.accounts)
+        .set({ name: 'Renamed' })
+        .where(eq(schema.accounts.id, theirs.id))
+
+      // the owner rotated the wallet without ever revoking us, so the grant is reissued under a new key
+      setDomainKey(SHARED_WALLET, K2)
+      server.current(`wallet_grants_held:${USER}`)!.reply({
+        rows: [await wire(syncTables.wallet_grants_held, reshared())],
+      })
+      await delay(300)
+
+      const [stored] = await db
+        .select()
+        .from(schema.accounts)
+        .where(eq(schema.accounts.id, theirs.id))
+      expect(stored?.name).toBe('Renamed')
+      // the edit is uploaded rather than thrown away, which is what a restore would have done to it
+      await waitFor(() => server.stored.some((row) => row.id === theirs.id))
+      error.mockRestore()
+    })
+  })
+
   it('settles once the requested streams finished their initial sync and uploads', async () => {
     server.ackDelay = 50
     await engine.start(USER)
@@ -1080,6 +1300,18 @@ describe('sync engine', () => {
     await waitFor(async () => (await outbox()).length === 0)
     expect(engine.status.locked).toEqual([])
     expect(getDomainKey(WALLET)).toEqual(key)
+  })
+
+  it('stops reporting a wallet as rotating elsewhere once its stream is refused for lack of access', async () => {
+    server.failures.set(`accounts:${WALLET}`, 'unavailable')
+    await engine.start(USER)
+    engine.setDemand('test', ['accounts'], [WALLET])
+    await waitFor(() => engine.status.locked.includes(WALLET))
+
+    // the rotation the owner started ends with the access revoked, so the stream is refused for good instead of going live
+    server.failures.set(`accounts:${WALLET}`, 'permission_denied')
+
+    await waitFor(() => !engine.status.locked.includes(WALLET))
   })
 
   it('keeps a batch queued whole while another session rotates the wallet', async () => {
@@ -1210,7 +1442,6 @@ describe('sync engine', () => {
   describe('a wallet whose owner reissued its grant under keys not verified yet', () => {
     const K1 = PRG(32)
     const K2 = PRG(32)
-    const FEBRUARY = new Date('2026-02-01T00:00:00.000Z')
 
     // USER holds PEER's wallet under K1, then PEER changes their password and reissues the grant under K2
     async function reissued() {
@@ -1769,6 +2000,38 @@ describe('key rotation', () => {
       async () => (await db.select().from(schema.keyRotations)).length === 0,
     )
     expect(log).toEqual([`unlock ${WALLET}`])
+  })
+
+  it('keeps an abandoned rotation until the server confirms its flag is clear', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { own } = await seed()
+    await db.insert(schema.keyRotations).values({
+      walletId: WALLET,
+      domainKey: PRG(32),
+      stage: 'reencrypting',
+      keep: [],
+      signingPublicKey: KEYS.sign.publicKey,
+    })
+    await createLocalStore(db).applyRemote(syncTables.wallet_grants_held, [
+      { ...own, deleted: true, opTime: new Date() },
+    ])
+    loginAgain()
+    await engine.start(USER)
+    const rotation = new KeyRotation({
+      db: () => db,
+      engine,
+      lock: async () => true,
+      unlock: async () => {
+        throw new Error('another session is rotating this wallet')
+      },
+      retryDelay: 10,
+    })
+
+    await rotation.resume()
+
+    await waitFor(() => rotation.status.stuck.includes(WALLET))
+    expect(await db.select().from(schema.keyRotations)).toHaveLength(1)
+    error.mockRestore()
   })
 })
 

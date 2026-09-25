@@ -13,6 +13,13 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
 
+  // make `<pglite-repl>` work for development
+  vue: {
+    compilerOptions: {
+      isCustomElement: (tag: string) => tag.startsWith('pglite-'),
+    },
+  },
+
   vite: {
     plugins: [tailwindcss()],
     optimizeDeps: {
@@ -134,6 +141,10 @@ export default defineNuxtConfig({
         'material-symbols:ar-stickers-outline',
         'material-symbols:new-window-rounded',
         'material-symbols:qr-code-rounded',
+        'material-symbols:arming-countdown-outline-rounded',
+        'material-symbols:gpp-maybe-outline-rounded',
+        'material-symbols:database-off-outline-rounded',
+        'material-symbols:how-to-reg-outline-rounded',
       ],
     },
   },

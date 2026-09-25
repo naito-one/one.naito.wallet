@@ -30,6 +30,10 @@ interface ConnectionDeps {
   store: LocalStore
   onApplied: (connection: Connection, rows: Row[]) => Promise<void>
   onLive: (connection: Connection) => void
+  /**
+   * Wallets the server no longer reports as being rotated, whose streams can be retried at once instead of waiting out their backoff
+   */
+  onRotationsCleared: (walletIds: string[]) => void
 }
 
 /**
@@ -138,6 +142,13 @@ export class Connection {
       const at = new Date(row.syncedAt as string)
       if (!isNaN(at.valueOf()) && (!syncedAt || at > syncedAt)) {
         syncedAt = at
+      }
+    }
+    if (this.table.name === 'wallets') {
+      // from the wire rather than from a decoded row, since the server owns this column and a row we can't open still reports it
+      const cleared = await this.deps.store.saveRotationFlags(wire)
+      if (cleared.length > 0) {
+        this.deps.onRotationsCleared(cleared)
       }
     }
     // the cursor moves past a row that can't be opened, which is kept and opened once the keys change

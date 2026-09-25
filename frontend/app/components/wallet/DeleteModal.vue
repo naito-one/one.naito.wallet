@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { session } from '~/lib/session'
-import { deleteWallet, type WalletItem } from '~/lib/wallet'
+import { deleteWallet } from '~/lib/wallet'
+import type { WalletItem } from '~/lib/walletStatus'
 import { runAfterRedraw } from '~/utils'
 
 const item = defineModel<WalletItem | null>({ required: true })

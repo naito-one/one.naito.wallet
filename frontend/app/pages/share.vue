@@ -98,7 +98,7 @@ async function forget(peer: schema.KnownUser) {
   <div
     class="flex w-full grow flex-col items-center p-7 pt-16 sm:mx-auto sm:max-w-lg md:max-w-xl"
   >
-    <section>
+    <section class="w-full">
       <h2 class="text-center text-2xl">Your greeting link</h2>
       <h3 class="text-muted mt-2 text-center text-lg">
         Generate a shareable link so others can verify your identity and share
@@ -117,7 +117,7 @@ async function forget(peer: schema.KnownUser) {
       </form>
     </section>
 
-    <section class="mt-12">
+    <section class="mt-12 w-full">
       <h2 class="text-center text-2xl">Known users</h2>
       <h3 class="text-muted mt-2 mb-6 text-center text-lg">
         Users who’s identities you previously verified
@@ -128,55 +128,8 @@ async function forget(peer: schema.KnownUser) {
         code below.
       </p>
       <ul v-else class="mt-8 flex w-full flex-col gap-2">
-        <li
-          v-for="r of rows"
-          :key="r.peer.id"
-          :class="`${r.reverified === false ? 'bg-stale' : 'bg-elevated'} relative overflow-hidden rounded-md`"
-        >
-          <div
-            v-if="r.reverified === false"
-            class="stripes absolute top-0 left-0 h-full w-full"
-          ></div>
-          <div class="relative z-10 flex items-center gap-1">
-            <span class="grow truncate rounded-l-md p-4">{{
-              r.peer.nickname
-            }}</span>
-
-            <UBadge
-              size="lg"
-              color="secondary"
-              variant="solid"
-              :label="`v${r.peer.version}`"
-            />
-            <UBadge
-              size="lg"
-              color="secondary"
-              variant="solid"
-              :label="
-                r.peer.verifiedAt.toLocaleDateString(localeProperties.language)
-              "
-            />
-
-            <UButton
-              color="neutral"
-              variant="ghost"
-              class="w-13 justify-center rounded-none rounded-r-md"
-              title="Forget"
-              @click="forget(r.peer)"
-            >
-              <UIcon name="material-symbols:delete-outline-rounded" />
-            </UButton>
-          </div>
-
-          <div v-if="r.reverified === false" class="relative z-10 p-4 pt-0">
-            <UIcon
-              name="material-symbols:warning-outline-rounded"
-              class="mr-2"
-            />
-            <span
-              >This user’s identity changed since you last verified them</span
-            >
-          </div>
+        <li v-for="r of rows" :key="r.peer.id">
+          <ShareKnownUser :r="r" :can-forget="true" @forget="forget(r.peer)" />
         </li>
       </ul>
 

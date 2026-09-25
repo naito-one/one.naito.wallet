@@ -9,7 +9,14 @@ import {
   session,
   unverifiedIssuer,
 } from '~/lib/session'
-import { forkWallet, WalletStatus, type WalletItem } from '~/lib/wallet'
+import { forkWallet } from '~/lib/wallet'
+import {
+  canModify,
+  walletStatus,
+  WalletStatus,
+  type WalletFacts,
+  type WalletItem,
+} from '~/lib/walletStatus'
 import { runAfterRedraw } from '~/utils'
 
 // issued grants too, so sharing again updates the grant the server already holds
@@ -29,7 +36,7 @@ const STATUS_KEY: Record<WalletStatus, string> = {
   [WalletStatus.resumable]: 'pages.index.status.resumable',
   [WalletStatus.revoked]: 'pages.index.status.revoked',
   [WalletStatus.rotatingElsewhere]: 'pages.index.status.rotatingElsewhere',
-  [WalletStatus.unverified]: 'pages.index.status.unverifiedSharer',
+  [WalletStatus.unverified]: 'pages.index.status.unverified',
   [WalletStatus.unreadable]: 'pages.index.status.unreadable',
 }
 
@@ -49,6 +56,13 @@ const knownUsers = liveIncrementalQuery(
   db.select().from(schema.knownUsers),
   schema.knownUsers.id,
 )
+const rotationFlags = liveIncrementalQuery(
+  db.select().from(schema.walletRotations),
+  schema.walletRotations.walletId,
+)
+const flagged = computed(
+  () => new Set((rotationFlags.rows.value ?? []).map((row) => row.walletId)),
+)
 const latest = computed(() => latestPeers(knownUsers.rows.value ?? []))
 const peers = computed(() =>
   [...latest.value.values()].sort((a, b) =>
@@ -56,33 +70,19 @@ const peers = computed(() =>
   ),
 )
 
-function statusOf(walletId: string, held?: schema.WalletGrant) {
-  // all status is related to online features. don't bother if we are not logged in.
-  // also takes care of a locked session, so wallets don't appear as "unreadable" in the background
-  // and waits for the stored grants to be unwrapped, since until then no wallet has a domain key
-  if (!session.value || !$sync.status.keysReady) {
-    return WalletStatus.ok
+function factsOf(walletId: string, held?: schema.WalletGrant): WalletFacts {
+  return {
+    ready: Boolean(session.value) && $sync.status.keysReady,
+    stuck: $rotation.status.stuck.includes(walletId),
+    rotating: $rotation.status.rotating.includes(walletId),
+    revoked: Boolean(held?.deleted),
+    // the server says so on the wallets stream, or it refused one of the wallet's own streams before the row arrived
+    rotatingElsewhere:
+      flagged.value.has(walletId) || $sync.status.locked.includes(walletId),
+    unverified: Boolean(unverifiedIssuer(walletId)),
+    held: Boolean(held),
+    hasKey: hasDomainKey(walletId),
   }
-  if ($rotation.status.stuck.includes(walletId)) {
-    return WalletStatus.resumable
-  }
-  if ($rotation.status.rotating.includes(walletId)) {
-    return WalletStatus.rotating
-  }
-  if (held?.deleted) {
-    return WalletStatus.revoked
-  }
-  if ($sync.status.locked.includes(walletId)) {
-    return WalletStatus.rotatingElsewhere
-  }
-  if (unverifiedIssuer(walletId)) {
-    return WalletStatus.unverified
-  }
-  // an unclaimed wallet has no key either, but it is readable here, where its rows are stored in plaintext
-  if (held && !hasDomainKey(walletId)) {
-    return WalletStatus.unreadable
-  }
-  return WalletStatus.ok
 }
 
 const items = computed<WalletItem[]>(() => {
@@ -92,20 +92,24 @@ const items = computed<WalletItem[]>(() => {
     wallet: schema.Wallet,
     held: schema.WalletGrant | undefined,
     unopened: boolean,
-  ): WalletItem => ({
-    wallet,
-    unopened,
-    held,
-    owner: !held || (held.grantedBy === userId.value && !held.deleted),
-    issued: all.filter(
-      (g) =>
-        g.walletId === wallet.id &&
-        g.grantedBy === userId.value &&
-        g.userId !== userId.value &&
-        !g.deleted,
-    ),
-    status: statusOf(wallet.id, held),
-  })
+  ): WalletItem => {
+    const facts = factsOf(wallet.id, held)
+    return {
+      wallet,
+      unopened,
+      held,
+      owner: !held || (held.grantedBy === userId.value && !held.deleted),
+      issued: all.filter(
+        (g) =>
+          g.walletId === wallet.id &&
+          g.grantedBy === userId.value &&
+          g.userId !== userId.value &&
+          !g.deleted,
+      ),
+      status: walletStatus(facts),
+      facts,
+    }
+  }
   const shown = stored.map((wallet) =>
     item(
       wallet,
@@ -113,15 +117,15 @@ const items = computed<WalletItem[]>(() => {
       false,
     ),
   )
-  // the row of a wallet shared by someone we haven't verified can't be opened, so it isn't stored and is shown under a placeholder name
-  // only once the key streams caught up, since a grant arriving before its issuer's known-users entry is marked meanwhile
+  // the row of a wallet we hold no key for can't be opened, so it isn't stored and is shown under a placeholder name
+  // only once the key streams caught up, since a grant arriving before its issuer's known-users entry holds no key meanwhile
   const unopened = all
     .filter(
       (g) =>
         $sync.status.keysLive &&
         g.userId === userId.value &&
         !g.deleted &&
-        unverifiedIssuer(g.walletId) &&
+        !hasDomainKey(g.walletId) &&
         !stored.some((wallet) => wallet.id === g.walletId),
     )
     .map((held) =>
@@ -143,9 +147,53 @@ const items = computed<WalletItem[]>(() => {
 function statusText(item: WalletItem) {
   const issuer = latest.value.get(unverifiedIssuer(item.wallet.id) ?? '')
   if (item.status === WalletStatus.unverified && issuer) {
-    return t('pages.index.status.unverifiedOwner', { name: issuer.nickname })
+    return t('pages.index.status.unverifiedKnown')
   }
   return t(STATUS_KEY[item.status])
+}
+
+function statusColor(status: WalletStatus) {
+  switch (status) {
+    case WalletStatus.ok:
+      return 'bg-elevated'
+    case WalletStatus.rotating:
+    case WalletStatus.resumable:
+    case WalletStatus.rotatingElsewhere:
+      return 'bg-good'
+    case WalletStatus.revoked:
+      return 'bg-problem'
+    case WalletStatus.unverified:
+    case WalletStatus.unreadable:
+      return 'bg-stale'
+  }
+}
+
+function statusIcon(status: WalletStatus) {
+  switch (status) {
+    case WalletStatus.ok:
+      return ''
+    case WalletStatus.rotating:
+    case WalletStatus.rotatingElsewhere:
+      return 'material-symbols:arming-countdown-outline-rounded'
+    case WalletStatus.resumable:
+      return 'material-symbols:gpp-maybe-outline-rounded'
+    case WalletStatus.revoked:
+      return 'material-symbols:database-off-outline-rounded'
+    case WalletStatus.unverified:
+    case WalletStatus.unreadable:
+      return 'material-symbols:warning-outline-rounded'
+  }
+}
+
+function issuerName(item: WalletItem) {
+  return latest.value.get(item.held?.grantedBy || '')?.nickname
+}
+
+function isRotating(status: WalletStatus) {
+  return (
+    status === WalletStatus.rotating ||
+    status === WalletStatus.rotatingElsewhere
+  )
 }
 
 const creating = ref(false)
@@ -205,87 +253,101 @@ async function fork(item: WalletItem) {
       <li
         v-for="item of items"
         :key="item.wallet.id"
-        class="bg-elevated flex rounded-md"
+        :class="`${statusColor(item.status)} relative rounded-md`"
       >
-        <ULink
-          :to="`wallets/${item.wallet.id}`"
-          :disabled="item.unopened"
-          class="text-default flex w-0 grow flex-col rounded-l-md p-4"
-        >
-          <span class="truncate">{{ item.wallet.name }}</span>
-          <span
-            v-if="item.status !== WalletStatus.ok"
-            class="text-sm text-zinc-500"
+        <!-- stripes -->
+        <div
+          v-if="item.status !== WalletStatus.ok"
+          :class="`stripes ${isRotating(item.status) ? 'stripes-scroll' : ''} absolute top-0 left-0 h-full w-full`"
+        ></div>
+        <!-- Name and options -->
+        <div class="relative z-10 flex">
+          <ULink
+            :to="`wallets/${item.wallet.id}`"
+            :disabled="item.unopened"
+            class="text-default flex w-0 grow flex-col p-4"
           >
-            {{ statusText(item) }}
-          </span>
-        </ULink>
-        <UButton
-          v-if="item.status === WalletStatus.resumable"
-          color="neutral"
-          variant="ghost"
-          class="w-13 justify-center rounded-none"
-          :title="$t('pages.index.actions.continueRotation')"
-          @click="continuing = item"
-        >
-          <UIcon name="material-symbols:lock-reset-rounded" />
-        </UButton>
-        <UButton
-          color="neutral"
-          variant="ghost"
-          class="w-13 justify-center rounded-none"
-          :title="$t('pages.index.actions.share')"
-          @click="sharing = item"
-          :disabled="
-            !session ||
-            !item.owner ||
-            item.unopened ||
-            item.status !== WalletStatus.ok
-          "
-        >
-          <UIcon name="material-symbols:share-outline" />
-        </UButton>
-        <UButton
-          color="neutral"
-          variant="ghost"
-          class="w-13 justify-center rounded-none"
-          :title="$t('pages.index.actions.rename')"
-          @click="editing = item.wallet"
-          :disabled="
-            (item.held?.accessLevel ?? 'write') !== 'write' ||
-            item.unopened ||
-            item.status !== WalletStatus.ok
-          "
-        >
-          <UIcon name="material-symbols:edit-outline-rounded" />
-        </UButton>
-        <UButton
-          color="neutral"
-          variant="ghost"
-          class="w-13 justify-center rounded-none"
-          :title="$t('pages.index.actions.fork')"
-          :loading="forking === item.wallet.id"
-          :disabled="forking !== null || item.unopened"
-          @click="fork(item)"
-        >
-          <UIcon
-            v-if="forking !== item.wallet.id"
-            name="material-symbols:content-copy-outline-rounded"
+            <span class="truncate">{{ item.wallet.name }}</span>
+          </ULink>
+          <UBadge
+            v-if="issuerName(item)"
+            size="lg"
+            color="secondary"
+            variant="solid"
+            :label="issuerName(item)!"
+            class="self-center"
           />
-        </UButton>
-        <UButton
-          color="neutral"
-          variant="ghost"
-          class="w-13 justify-center rounded-none rounded-r-md"
-          :title="
-            item.owner
-              ? $t('pages.index.actions.delete')
-              : $t('pages.index.actions.leave')
-          "
-          @click="deleting = item"
+          <UButton
+            v-if="item.status === WalletStatus.resumable"
+            color="neutral"
+            variant="ghost"
+            class="w-13 justify-center rounded-none"
+            :title="$t('pages.index.actions.continueRotation')"
+            @click="continuing = item"
+          >
+            <UIcon name="material-symbols:lock-reset-rounded" />
+          </UButton>
+          <UButton
+            v-if="item.owner"
+            color="neutral"
+            variant="ghost"
+            class="w-13 justify-center rounded-none"
+            :title="$t('pages.index.actions.share')"
+            @click="sharing = item"
+            :disabled="!session || !canModify(item.facts)"
+          >
+            <UIcon name="material-symbols:share-outline" />
+          </UButton>
+          <UButton
+            color="neutral"
+            variant="ghost"
+            class="w-13 justify-center rounded-none"
+            :title="$t('pages.index.actions.rename')"
+            @click="editing = item.wallet"
+            :disabled="
+              (item.held?.accessLevel ?? 'write') !== 'write' ||
+              item.unopened ||
+              !canModify(item.facts)
+            "
+          >
+            <UIcon name="material-symbols:edit-outline-rounded" />
+          </UButton>
+          <UButton
+            color="neutral"
+            variant="ghost"
+            class="w-13 justify-center rounded-none"
+            :title="$t('pages.index.actions.fork')"
+            :loading="forking === item.wallet.id"
+            :disabled="forking !== null || item.unopened"
+            @click="fork(item)"
+          >
+            <UIcon
+              v-if="forking !== item.wallet.id"
+              name="material-symbols:content-copy-outline-rounded"
+            />
+          </UButton>
+          <UButton
+            color="neutral"
+            variant="ghost"
+            class="w-13 justify-center rounded-none rounded-r-md"
+            :title="
+              item.owner
+                ? $t('pages.index.actions.delete')
+                : $t('pages.index.actions.leave')
+            "
+            @click="deleting = item"
+          >
+            <UIcon name="material-symbols:delete-outline-rounded" />
+          </UButton>
+        </div>
+        <!-- Notes -->
+        <div
+          v-if="item.status !== WalletStatus.ok"
+          class="relative z-10 p-4 pt-0"
         >
-          <UIcon name="material-symbols:delete-outline-rounded" />
-        </UButton>
+          <UIcon :name="statusIcon(item.status)" class="mr-2" />
+          <span> {{ statusText(item) }}</span>
+        </div>
       </li>
     </ul>
     <UButton

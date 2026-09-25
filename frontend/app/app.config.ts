@@ -73,6 +73,12 @@ export default defineAppConfig({
           square: true,
           class: 'p-2.5',
         },
+        {
+          color: 'neutral',
+          variant: 'ghost',
+          class:
+            'hover:bg-transparent hover:brightness-150 active:bg-transparent active:brightness-75',
+        },
       ],
     },
     input: {
@@ -129,7 +135,6 @@ export default defineAppConfig({
       ],
     },
     badge: {
-      slots: {},
       variants: {
         color: {
           primary: 'wallet-primary',

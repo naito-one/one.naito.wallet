@@ -283,6 +283,15 @@ export const keyRotations = p.pgTable('key_rotations', {
     .defaultNow(),
 })
 
+/**
+ * A wallet the server reports a session is rotating, taken from the `rotating` column beside its sealed payload on the `wallets` stream. Never synced
+ *
+ * Kept apart from the `wallets` row it arrives with, since the row's own triggers would drop an update that doesn't move `op_time` and would unqueue whatever that row has waiting in the outbox. The server owns and can forge it, so it decides what the interface offers and nothing else (docs/security-whitepaper.md, Section 8.3)
+ */
+export const walletRotations = p.pgTable('wallet_rotations', {
+  walletId: p.uuid('wallet_id').primaryKey(),
+})
+
 export type WalletGrant = typeof walletGrants.$inferSelect
 export type KeySource = typeof keySources.$inferSelect
 /**
@@ -293,6 +302,7 @@ export type KnownUser = typeof knownUsers.$inferSelect
 export type KeyRotation = typeof keyRotations.$inferSelect
 export type SyncUndecoded = typeof syncUndecoded.$inferSelect
 export type Wallet = typeof wallets.$inferSelect
+export type WalletRotation = typeof walletRotations.$inferSelect
 export type Account = typeof accounts.$inferSelect
 export type Category = typeof categories.$inferSelect
 export type Label = typeof labels.$inferSelect

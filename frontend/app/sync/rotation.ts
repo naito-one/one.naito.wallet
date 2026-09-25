@@ -134,9 +134,10 @@ export class KeyRotation {
       await this.run(walletId)
     } catch (err) {
       if (err instanceof LockedElsewhereError) {
-        // a rotation this call started holds nothing yet, so it is dropped. one started earlier waits for `takeOver`
+        // a rotation this call started never took the flag, so it is dropped without clearing one. one started earlier waits for `takeOver`
         if (started) {
-          await this.abandon(walletId)
+          await this.discard(walletId)
+          this.track(walletId, 'rotating', false)
         } else {
           this.track(walletId, 'stuck', true)
         }
@@ -421,16 +422,27 @@ export class KeyRotation {
 
   /**
    * Stop rotating `walletId` for good. Rows already queued under the new key are sealed under the old one again when they are uploaded
+   *
+   * The flag is cleared before the rotation is forgotten, since the flag may be ours even though the wallet isn't any more. Forgetting it first would leave the wallet locked for every session of the owner with nothing on this device remembering why
    */
   private async abandon(walletId: string) {
+    try {
+      await this.deps.unlock(walletId)
+    } catch (err) {
+      console.error(
+        `Failed to clear the rotation flag of wallet ${walletId}, keeping the rotation so it can be cleared later`,
+        err,
+      )
+      setRotatingKey(walletId)
+      this.track(walletId, 'stuck', true)
+      return
+    }
     await this.deps
       .db()
       .delete(schema.keyRotations)
       .where(eq(schema.keyRotations.walletId, walletId))
     setRotatingKey(walletId)
     this.track(walletId, 'rotating', false)
-    // the flag may be ours even though the wallet isn't any more
-    await this.deps.unlock(walletId).catch(() => {})
   }
 
   /**

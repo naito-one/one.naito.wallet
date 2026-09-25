@@ -250,9 +250,9 @@ export function createFixtures(executor: Executor = db) {
     },
 
     /**
-     * Give `walletId` the rotation flag of `sessionId`, as `POST /api/wallets/:id/rotation` does
+     * The rotation flag row alone, without the `wallets.rotating` column `lockWallet` publishes beside it. Enough for the access checks, which read this row. A test that reads the column takes the lock through `lockWallet` instead
      */
-    async lock(walletId: string, sessionId: string) {
+    async lockRow(walletId: string, sessionId: string) {
       await executor.insert(walletRotations).values({ walletId, sessionId })
     },
 

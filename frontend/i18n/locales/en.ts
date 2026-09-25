@@ -155,35 +155,34 @@ export default {
         /**
          * Shown under the name of a wallet whose key is being replaced by this device right now
          */
-        rotating: 'Rotating its key',
+        rotating: 'Key rotation in progress...',
         /**
          * Shown under the name of a wallet whose key replacement was interrupted and waits to be continued on this device
          */
-        resumable:
-          'Its key rotation was started by a session that ended, continue it to unlock the wallet',
+        resumable: 'Key rotation was interrupted',
         /**
          * Shown under the name of a wallet the current user cannot open anymore, either because its owner took their access away or because the owner left the wallet
          */
-        revoked: 'Your access was revoked, or its owner left it',
+        revoked: 'You no longer have access to this wallet',
         /**
          * Shown under the name of a wallet whose key is being replaced by its owner on another device
          */
-        rotatingElsewhere: 'Its owner is rotating its key',
+        rotatingElsewhere: 'Key rotation in progress on another device...',
         /**
          * Shown under the name of a wallet someone shared with the current user who the current user hasn't verified, or no longer has among their known users. Usually under a placeholder name, since neither the wallet's name nor who shared it can be shown
          */
-        unverifiedSharer:
+        unverified:
           "Shared by someone you haven't verified. Open a greeting link from them to use it",
         /**
-         * Shown under the name of a wallet whose owner changed their keys, such as by changing their password. The owner's nickname is interpolated as {name}. Changes to the wallet wait until the current user verifies the owner again
+         * Shown under the name of a wallet whose sharer changed their keys, such as by changing their password. The current user may still be able to read it, under the key of the grant it replaces, but changes to it wait until they verify the sharer again
          */
-        unverifiedOwner:
-          "{name}'s keys changed. Verify them again with a new greeting link to keep using this wallet",
+        unverifiedKnown:
+          "The sharer's keys changed. Verify their identity again with a new greeting link to use this wallet",
         /**
-         * Shown under the name of a wallet whose key the current user cannot unwrap, because the keys of its owner changed, or because the current user's own keys changed
+         * Shown under the name of a wallet whose key the current user cannot unwrap, because their own keys changed since it was shared with them
          */
         unreadable:
-          "Can't be read until you verify its owner's keys with a greeting link from them, or they share it with you again",
+          'Send another greeting link to the sharer so they can verify your new identity',
       },
       actions: {
         /**
@@ -223,6 +222,12 @@ export default {
        * Title of the error notification shown when a wallet could not be copied
        */
       forkFailed: 'Forking failed',
+    },
+    greeting: {
+      /**
+       * Title of the page that opens when a user shares a greeting link with you
+       */
+      greeting: 'Greeting',
     },
   },
   components: {

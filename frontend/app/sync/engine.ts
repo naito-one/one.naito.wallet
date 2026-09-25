@@ -111,7 +111,7 @@ const PEERS_QUERY = 'SELECT user_id FROM known_users WHERE NOT deleted'
  *
  * Downloads: opens every demanded stream, plus always `wallet_grants_held` and `known_users`, and stores what arrives in any order. Each stream resumes from its own cursor
  *
- * Keys: held grants are unwrapped on start, whenever they arrive, and whenever the known user who issued one changes. A row that can't be opened yet is kept, and opened again whenever the keys change
+ * Keys: held grants are unwrapped on start, whenever they arrive, and whenever the known user who issued one is added, changed or deleted. A row that can't be opened yet is kept, and opened again whenever the keys change
  *
  * Uploads: every local write lands in the outbox by trigger. The engine opens whichever streams the outbox needs, demanded or not, and sends them level by level within each wallet, waiting for every acknowledgement before the next level
  *
@@ -146,6 +146,8 @@ export class SyncEngine {
   })
   private cachedStore?: { db: LocalDb; store: LocalStore }
   private userId: string | null = null
+  // the peers of the last `onKnownUsers`, to tell which ones changed
+  private knownPeers = new Set<string>()
   // undefined outside a browser
   private online = globalThis.navigator?.onLine ?? true
   private demands = new Map<string, Demand>()
@@ -252,6 +254,7 @@ export class SyncEngine {
    */
   async stop() {
     this.userId = null
+    this.knownPeers.clear()
     this.status.keysReady = false
     this.status.locked = []
     clearTimeout(this.timer)
@@ -338,9 +341,9 @@ export class SyncEngine {
   }
 
   /**
-   * Download every row of `walletId` again, deleted ones included, which a first sync leaves out. Streams of the wallet already open are reopened
+   * Run `work` with every stream of `walletId` closed and none allowed to open, so nothing it changes is read or written meanwhile
    */
-  async resync(walletId: string) {
+  private async whileClosed(walletId: string, work: () => Promise<void>) {
     this.resyncing.add(walletId)
     try {
       const closing = [...this.connections].filter(
@@ -352,12 +355,19 @@ export class SyncEngine {
       }
       // a message still being stored would move the cursor forward again
       await Promise.all(closing.map(([, c]) => c.closed))
-      await this.store.rewindCursors(walletId)
+      await work()
     } finally {
       this.resyncing.delete(walletId)
       this.updateLive()
       this.schedule()
     }
+  }
+
+  /**
+   * Download every row of `walletId` again, deleted ones included, which a first sync leaves out. Streams of the wallet already open are reopened
+   */
+  async resync(walletId: string) {
+    await this.whileClosed(walletId, () => this.store.rewindCursors(walletId))
   }
 
   /**
@@ -514,6 +524,11 @@ export class SyncEngine {
       store: this.store,
       onApplied: (c, rows) => this.onApplied(c.table, rows),
       onLive: (c) => this.onLive(c),
+      onRotationsCleared: (walletIds) => {
+        for (const walletId of walletIds) {
+          this.retryWallet(walletId)
+        }
+      },
     })
     const openedAt = Date.now()
     this.connections.set(key, connection)
@@ -577,13 +592,38 @@ export class SyncEngine {
     if (wallets.size === 0) {
       return false
     }
-    const changed = await unwrapHeldGrants(
+    const { changed, restored } = await unwrapHeldGrants(
       held.filter((grant) => wallets.has(grant.walletId)),
       knownUsers,
       await this.store.keySources(),
     )
-    await this.store.saveKeySources(changed)
+    // a wallet whose restore failed keeps the record that says its access was lost, so the next pass tries again. saving it would clear `dropped` and lose the only sign this device has that it holds a fork
+    const failed = new Set<string>()
+    for (const walletId of restored) {
+      try {
+        await this.restoreWallet(walletId)
+      } catch (err) {
+        console.error(`Failed to take the server's version of ${walletId}`, err)
+        failed.add(walletId)
+      }
+    }
+    await this.store.saveKeySources(
+      changed.filter((source) => !failed.has(source.walletId)),
+    )
     return true
+  }
+
+  /**
+   * Take the server's version of a wallet whose access came back, dropping what this device wrote while it was gone
+   *
+   * A row written while the access was gone carries a newer `op_time` than the server's version, so downloading that version again would not replace it. Everything the wallet holds here is forgotten instead, which the `forget_upload` trigger follows by clearing what those rows had queued, and the streams then download the wallet from the beginning
+   */
+  private async restoreWallet(walletId: string) {
+    // inside the window, so no stream reopens to download rows this is about to delete and no upload sends the rows it is deleting
+    await this.whileClosed(walletId, async () => {
+      await this.store.forgetWalletContents(walletId)
+      await this.store.forgetWallet(walletId)
+    })
   }
 
   private onClosed(connection: Connection, openedAt: number) {
@@ -603,8 +643,12 @@ export class SyncEngine {
     if (connection.table.scope === 'wallet') {
       if (code === 'unavailable') {
         this.markLocked([connection.domainId])
-      } else if (code === 'not_found') {
-        void this.walletGone(connection.domainId)
+      } else if (code === 'permission_denied' || code === 'not_found') {
+        // the wallet waits for no rotation: access to it is gone, or the wallet is. a stream refused this way never goes live, so nothing else would clear the mark a rotation that started before the revocation left
+        this.unmarkLocked([connection.domainId])
+        if (code === 'not_found') {
+          void this.walletGone(connection.domainId)
+        }
       }
     }
     if (
@@ -662,7 +706,12 @@ export class SyncEngine {
     const connection = this.connections.get(target.key)
     const sealed = sealsUnderDomainKey(table)
     // a wallet whose issuer has to be verified either has no key, or has the old key of a grant its owner reissued under new keys
-    const heldBack = [...unsettled, ...(sealed ? unverifiedWallets() : [])]
+    // a wallet being restored uploads nothing: its rows are about to be deleted, and sending them would put the fork on the server
+    const heldBack = [
+      ...unsettled,
+      ...this.resyncing,
+      ...(sealed ? unverifiedWallets() : []),
+    ]
     const blocked =
       (table.scope === 'wallet' && heldBack.includes(domainId)) ||
       (sealed && !this.keysLive())
@@ -761,8 +810,11 @@ export class SyncEngine {
    */
   private onKnownUsers(userIds: string[]) {
     const peers = new Set(userIds)
+    // a peer who just left the list is selected too, so the keys their grants gave are forgotten. selecting only the current peers would leave a wallet readable after the user deleted the entry vouching for the grant it came from
+    const changed = new Set([...peers, ...this.knownPeers])
+    this.knownPeers = peers
     // logged by `rekey`
-    void this.rekey((grant) => peers.has(grant.grantedBy)).catch(() => {})
+    void this.rekey((grant) => changed.has(grant.grantedBy)).catch(() => {})
   }
 
   /**
@@ -838,9 +890,14 @@ export class SyncEngine {
       if (ids.length === 0) {
         return
       }
+      const wire = await this.deps.findWallets(ids)
+      // the same server-owned column the stream carries, which this fetch is the only other source of
+      for (const walletId of await this.store.saveRotationFlags(wire)) {
+        this.retryWallet(walletId)
+      }
       const { rows, undecoded } = await decodeAll(
         syncTables.wallets,
-        await this.deps.findWallets(ids),
+        wire,
         userId,
       )
       await this.store.applyRemote(
