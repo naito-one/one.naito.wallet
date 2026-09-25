@@ -154,7 +154,7 @@ The client derives `MK` and `AK` as above and sends `AK`. The server compares `s
 
 A logged-in user can change their password. Because the keypairs are derived from it, this necessarily replaces them. A password change also means the old password may be compromised, and the attacker could then derive the old `SK_E` and unwrap every domain key the user holds. So a password change rotates the domain key of every wallet the user owns as well. Everything wrapped, signed or sealed under the old key material must be redone:
 
-1. Display, for every wallet the user owns (Section 8.2), the complete list of users who will keep access to it, and require the user to confirm it, as in Section 8.3 step 2.
+1. Display, for every wallet the user owns (Section 8.2), the complete list of users who hold access to it, and require the user to confirm it, as in Section 8.3 step 2.
 2. Derive the new `salt'`, `MK'`, `AK'`, `(PK_E', SK_E')`, `(PK_S', SK_S')`, under the current account suite (Section 4).
 3. Rewrap the user's own grants for `PK_E'`, under the domain keys they hold now, and sign them with `SK_S'` (Section 8.1). Grants to peers are left as they are. Signing them again would vouch for key material the server could have swapped since, and step 6 issues them again under the new keys anyway.
 4. Re-encrypt the known-users list under the new material (Section 7.3), deleted entries included.
@@ -352,7 +352,7 @@ Removing an access grant does not revoke anything. The revoked user may have kep
 To revoke:
 
 1. The owner sets a rotation flag on the wallet, naming the one session that will perform the rotation. While the flag is set, the server refuses the wallet to every other session, including the owner's own. It accepts no write from them, so a client that has not yet learned of the rotation cannot write under the superseded key, and it serves them none of the wallet's contents, so they don't download rows re-encrypted under a key they can't open yet. Refused writes are not lost: the client keeps them and sends them again once the rotation has completed and it holds the new key. The flag is server-enforced and not cryptographic. The server can set one on a wallet nobody is rotating, or hide one that is set, but both amount to withholding the wallet, which it can do anyway.
-2. The client displays the complete list of users who will hold access after the rotation and requires the owner to confirm it. The client keeps this list with the rotation, so a rotation that resumes later uses the same one.
+2. The client displays the complete list of users who hold access and requires the owner to confirm who keeps it after the rotation, dropping anyone they no longer trust or want to give access to. The client keeps the confirmed list with the rotation, so a rotation that resumes later uses the same one.
 3. It generates `DOM_KEY_W' = PRG(32)`.
 4. It decrypts every row of the wallet under the old key, deleted rows included, and re-encrypts it under the new one, uploading the results.
 5. It rewraps `DOM_KEY_W'` for exactly the users confirmed in step 2, whatever grants the server serves meanwhile, re-verifying each one's keys first (Section 7.4), and writes the new grants.

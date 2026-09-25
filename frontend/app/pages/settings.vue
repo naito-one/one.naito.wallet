@@ -29,18 +29,23 @@ const busy = ref(false)
 const progress = ref('')
 
 /**
- * A wallet the user owns, with who keeps access to it through the rotation the password change is followed by
+ * A wallet the user owns, with the grants they issued on it, which the rotation the password change is followed by either reissues or drops
  */
 interface Owned {
   walletId: string
   name: string
-  kept: { grant: schema.WalletGrant; peer?: schema.KnownUser }[]
+  issued: { grant: schema.WalletGrant; peer?: schema.KnownUser }[]
 }
 
 /**
  * The lists the user is asked to confirm, or null before they asked to change the password (docs/security-whitepaper.md, Section 5.4, step 1)
  */
 const confirming = ref<Owned[] | null>(null)
+
+/**
+ * Whether each issued grant keeps access through the rotation, by grant id
+ */
+const keep = reactive<Record<string, boolean>>({})
 
 function fail(e: unknown, title = 'Changing the password failed') {
   console.error(e)
@@ -103,7 +108,7 @@ async function onSubmit() {
     confirming.value = owned.map(({ walletId, name }) => ({
       walletId,
       name: name ?? walletId,
-      kept: grants
+      issued: grants
         .filter(
           (g) =>
             g.walletId === walletId &&
@@ -113,6 +118,14 @@ async function onSubmit() {
         )
         .map((grant) => ({ grant, peer: peers.get(grant.userId) })),
     }))
+    for (const key of Object.keys(keep)) {
+      delete keep[key]
+    }
+    for (const { issued } of confirming.value) {
+      for (const { grant } of issued) {
+        keep[grant.id] = true
+      }
+    }
   } catch (e) {
     fail(e)
   } finally {
@@ -129,22 +142,24 @@ async function onConfirm() {
     return
   }
   busy.value = true
-  const keep = new Map(
-    owned.map(({ walletId, kept }) => [
+  const kept = new Map(
+    owned.map(({ walletId, issued }) => [
       walletId,
-      kept.map(({ grant: { id, userId, accessLevel } }) => ({
-        id,
-        userId,
-        accessLevel,
-      })),
+      issued
+        .filter(({ grant }) => keep[grant.id])
+        .map(({ grant: { id, userId, accessLevel } }) => ({
+          id,
+          userId,
+          accessLevel,
+        })),
     ]),
   )
   try {
     checkCanChange()
     const next = nextAccountKeys(state.next)
     // stored before the keys are replaced, so a device that stops right after still rotates every wallet once unlocked with the new password
-    for (const [walletId, kept] of keep) {
-      await $rotation.prepare(walletId, kept, next.sign.publicKey)
+    for (const [walletId, grants] of kept) {
+      await $rotation.prepare(walletId, grants, next.sign.publicKey)
     }
     progress.value = 'Replacing your keys'
     const { grants, knownUsers } =
@@ -155,7 +170,7 @@ async function onConfirm() {
     } catch (e) {
       // the server refused, so the rotations will never run. without an answer the change may have gone through, and they run once unlocked with the new password
       if (e instanceof APIError) {
-        for (const walletId of keep.keys()) {
+        for (const walletId of kept.keys()) {
           await $rotation.discard(walletId)
         }
       }
@@ -173,9 +188,9 @@ async function onConfirm() {
     return
   }
   try {
-    for (const [i, [walletId, kept]] of [...keep].entries()) {
-      progress.value = `Rotating wallet ${i + 1} of ${keep.size}`
-      await $rotation.rotate(walletId, kept)
+    for (const [i, [walletId, grants]] of [...kept].entries()) {
+      progress.value = `Rotating wallet ${i + 1} of ${kept.size}`
+      await $rotation.rotate(walletId, grants)
     }
   } catch (e) {
     // the password already changed. every rotation is stored, and resuming tries them again in the background
@@ -229,18 +244,25 @@ function verifiedAt(peer?: schema.KnownUser) {
     <!-- the whole list is shown, since this is where the server could replay an old known user, whose keys it knows, as the latest version of a peer who keeps access -->
     <div v-else class="flex flex-col gap-4">
       <p>
-        These people keep access to your wallets under their new keys. Check the
-        version and the verification date of each one. If one of them isn't the
-        version you verified, cancel and verify them again with a greeting link
-        first.
+        Everyone you keep checked gets access to your wallets again under your
+        new keys. Check the version and the verification date of each one. If
+        one of them isn't the version you verified, uncheck them: they lose
+        access, and you can verify them again with a greeting link and share the
+        wallet with them afterwards.
       </p>
       <div v-for="wallet of confirming" :key="wallet.walletId">
         <h2 class="font-semibold">{{ wallet.name }}</h2>
-        <ul v-if="wallet.kept.length" class="flex flex-col gap-1 text-sm">
-          <li v-for="{ grant, peer } of wallet.kept" :key="grant.id">
-            {{ peer?.nickname ?? grant.userId }}, {{ grant.accessLevel }}.
-            Version {{ peer?.version ?? '?' }}, verified on
-            {{ verifiedAt(peer) }}
+        <ul v-if="wallet.issued.length" class="flex flex-col gap-2">
+          <li v-for="{ grant, peer } of wallet.issued" :key="grant.id">
+            <UCheckbox v-model="keep[grant.id]" size="xl">
+              <template #label>
+                {{ peer?.nickname ?? grant.userId }}, {{ grant.accessLevel }}
+              </template>
+              <template #description>
+                Version {{ peer?.version ?? '?' }}, verified on
+                {{ verifiedAt(peer) }}
+              </template>
+            </UCheckbox>
           </li>
         </ul>
         <p v-else class="text-sm">Only you</p>
