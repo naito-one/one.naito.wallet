@@ -277,6 +277,7 @@ async function fork(item: WalletItem) {
             :label="issuerName(item)!"
             class="self-center"
           />
+          <!-- FIXME: this button isn't what was mocked up. But right now, rotations resume automatically, so it's never shown -->
           <UButton
             v-if="item.status === WalletStatus.resumable"
             color="neutral"
