@@ -155,11 +155,11 @@ export default {
         /**
          * Shown under the name of a wallet whose key is being replaced by this device right now
          */
-        rotating: 'Key rotation in progress...',
+        rotatingHere: 'Key rotation in progress...',
         /**
          * Shown under the name of a wallet whose key replacement was interrupted and waits to be continued on this device
          */
-        resumable: 'Key rotation was interrupted',
+        stuck: 'Key rotation was interrupted',
         /**
          * Shown under the name of a wallet the current user cannot open anymore, either because its owner took their access away or because the owner left the wallet
          */
@@ -167,7 +167,7 @@ export default {
         /**
          * Shown under the name of a wallet whose key is being replaced by its owner on another device
          */
-        rotatingElsewhere: 'Key rotation in progress on another device...',
+        rotating: 'Key rotation in progress on another device...',
         /**
          * Shown under the name of a wallet someone shared with the current user who the current user hasn't verified, or no longer has among their known users. Usually under a placeholder name, since neither the wallet's name nor who shared it can be shown
          */

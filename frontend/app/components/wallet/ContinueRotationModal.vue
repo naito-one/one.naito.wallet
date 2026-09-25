@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { WalletItem } from '~/lib/walletStatus'
+import type { WalletItem } from '~/lib/walletItem'
 import { runAfterRedraw } from '~/utils'
 
 const item = defineModel<WalletItem | null>({ required: true })

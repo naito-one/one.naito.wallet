@@ -132,15 +132,15 @@ export class SyncEngine {
      */
     locked: [] as string[],
     /**
-     * Whether the grants stored before starting are unwrapped, so a wallet without a domain key by then is one we can't read
+     * True if every grant already in the database is unwrapped, so a wallet with no domain key by now is one we can't read
      */
     keysReady: false,
     /**
-     * Whether `wallet_grants_held` and `known_users` completed their initial sync on the streams open now, so a grant whose issuer isn't a known user by then is one we have to verify
+     * True when `wallet_grants_held` and `known_users` completed their initial sync on the streams open at the moment, so a grant whose issuer isn't a known user by now is one we have to verify
      */
     keysLive: false,
     /**
-     * Whether the server said the session ended, such as by logging out or changing the password on another device. Nothing reconnects until the engine starts again
+     * True when the server said the session ended, such as by logging out or changing the password on another device. Nothing reconnects until the engine starts again
      */
     sessionEnded: false,
   })

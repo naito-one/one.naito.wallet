@@ -10,13 +10,7 @@ import {
   unverifiedIssuer,
 } from '~/lib/session'
 import { forkWallet } from '~/lib/wallet'
-import {
-  canModify,
-  walletStatus,
-  WalletStatus,
-  type WalletFacts,
-  type WalletItem,
-} from '~/lib/walletStatus'
+import { canModify, type WalletItem } from '~/lib/walletItem'
 import { runAfterRedraw } from '~/utils'
 
 // issued grants too, so sharing again updates the grant the server already holds
@@ -29,16 +23,6 @@ const failed = useErrorToast()
 const { $sync, $rotation } = useNuxtApp()
 
 const userId = computed(() => (session.value ?? lockedSession.value)?.userId)
-
-const STATUS_KEY: Record<WalletStatus, string> = {
-  [WalletStatus.ok]: '',
-  [WalletStatus.rotating]: 'pages.index.status.rotating',
-  [WalletStatus.resumable]: 'pages.index.status.resumable',
-  [WalletStatus.revoked]: 'pages.index.status.revoked',
-  [WalletStatus.rotatingElsewhere]: 'pages.index.status.rotatingElsewhere',
-  [WalletStatus.unverified]: 'pages.index.status.unverified',
-  [WalletStatus.unreadable]: 'pages.index.status.unreadable',
-}
 
 const wallets = liveIncrementalQuery(
   db
@@ -70,21 +54,6 @@ const peers = computed(() =>
   ),
 )
 
-function factsOf(walletId: string, held?: schema.WalletGrant): WalletFacts {
-  return {
-    ready: Boolean(session.value) && $sync.status.keysReady,
-    stuck: $rotation.status.stuck.includes(walletId),
-    rotating: $rotation.status.rotating.includes(walletId),
-    revoked: Boolean(held?.deleted),
-    // the server says so on the wallets stream, or it refused one of the wallet's own streams before the row arrived
-    rotatingElsewhere:
-      flagged.value.has(walletId) || $sync.status.locked.includes(walletId),
-    unverified: Boolean(unverifiedIssuer(walletId)),
-    held: Boolean(held),
-    hasKey: hasDomainKey(walletId),
-  }
-}
-
 const items = computed<WalletItem[]>(() => {
   const all = grants.rows.value ?? []
   const stored = wallets.rows.value ?? []
@@ -92,24 +61,31 @@ const items = computed<WalletItem[]>(() => {
     wallet: schema.Wallet,
     held: schema.WalletGrant | undefined,
     unopened: boolean,
-  ): WalletItem => {
-    const facts = factsOf(wallet.id, held)
-    return {
-      wallet,
-      unopened,
-      held,
-      owner: !held || (held.grantedBy === userId.value && !held.deleted),
-      issued: all.filter(
-        (g) =>
-          g.walletId === wallet.id &&
-          g.grantedBy === userId.value &&
-          g.userId !== userId.value &&
-          !g.deleted,
-      ),
-      status: walletStatus(facts),
-      facts,
-    }
-  }
+  ): WalletItem => ({
+    wallet,
+    unopened,
+    held,
+    issued: all.filter(
+      (g) =>
+        g.walletId === wallet.id &&
+        g.grantedBy === userId.value &&
+        g.userId !== userId.value &&
+        !g.deleted,
+    ),
+    // a wallet created without an account has no grant at all, and we own that one too
+    owner: !held || (held.grantedBy === userId.value && !held.deleted),
+    canWrite: (held?.accessLevel ?? 'write') === 'write',
+    ready: Boolean(session.value) && $sync.status.keysReady,
+    stuck: $rotation.status.stuck.includes(wallet.id),
+    rotatingHere: $rotation.status.rotating.includes(wallet.id),
+    revoked: Boolean(held?.deleted),
+    // the sync engine stored a rotation flag for this wallet (also happens when the current session is rotating), or the stream got locked because another session is rotating
+    // both cases are checked, as the server flag could arrive after we tried modifying the wallet
+    rotating:
+      flagged.value.has(wallet.id) || $sync.status.locked.includes(wallet.id),
+    unverified: Boolean(unverifiedIssuer(wallet.id)),
+    hasKey: hasDomainKey(wallet.id),
+  })
   const shown = stored.map((wallet) =>
     item(
       wallet,
@@ -144,57 +120,95 @@ const items = computed<WalletItem[]>(() => {
   return [...shown, ...unopened]
 })
 
-function statusText(item: WalletItem) {
-  const issuer = latest.value.get(unverifiedIssuer(item.wallet.id) ?? '')
-  if (item.status === WalletStatus.unverified && issuer) {
-    return t('pages.index.status.unverifiedKnown')
-  }
-  return t(STATUS_KEY[item.status])
+/**
+ * What the row of a wallet that can't be used as usual shows
+ */
+interface Note {
+  text: string
+  icon: string
+  color: string
+  /**
+   * Scroll the stripes, which says something is running rather than waiting
+   */
+  scroll?: boolean
 }
 
-function statusColor(status: WalletStatus) {
-  switch (status) {
-    case WalletStatus.ok:
-      return 'bg-elevated'
-    case WalletStatus.rotating:
-    case WalletStatus.resumable:
-    case WalletStatus.rotatingElsewhere:
-      return 'bg-good'
-    case WalletStatus.revoked:
-      return 'bg-problem'
-    case WalletStatus.unverified:
-    case WalletStatus.unreadable:
-      return 'bg-stale'
+/**
+ * The note to show on `item`, or none when it can be used as usual
+ *
+ * A rotation this session runs wins over the flag the server publishes for it, so the session running it sees its own progress rather than `rotating`
+ *
+ * Verifying the issuer of a grant, and holding no key at all, win over a rotation someone else is running: both tell the user something they can act on and that stays true once the rotation ends, while the rotation tells them only to wait
+ */
+function note(item: WalletItem): Note | null {
+  // nothing is known about a wallet until the session is open and the stored grants are unwrapped, so we show no note meanwhile
+  if (!item.ready) {
+    return null
   }
-}
-
-function statusIcon(status: WalletStatus) {
-  switch (status) {
-    case WalletStatus.ok:
-      return ''
-    case WalletStatus.rotating:
-    case WalletStatus.rotatingElsewhere:
-      return 'material-symbols:arming-countdown-outline-rounded'
-    case WalletStatus.resumable:
-      return 'material-symbols:gpp-maybe-outline-rounded'
-    case WalletStatus.revoked:
-      return 'material-symbols:database-off-outline-rounded'
-    case WalletStatus.unverified:
-    case WalletStatus.unreadable:
-      return 'material-symbols:warning-outline-rounded'
+  if (item.stuck) {
+    return {
+      text: t('pages.index.status.stuck'),
+      icon: 'material-symbols:gpp-maybe-outline-rounded',
+      color: 'bg-good',
+    }
   }
+  if (item.rotatingHere) {
+    return {
+      text: t('pages.index.status.rotatingHere'),
+      icon: 'material-symbols:arming-countdown-outline-rounded',
+      color: 'bg-good',
+      scroll: true,
+    }
+  }
+  if (item.revoked) {
+    return {
+      text: t('pages.index.status.revoked'),
+      icon: 'material-symbols:database-off-outline-rounded',
+      color: 'bg-problem',
+    }
+  }
+  if (item.unverified) {
+    // the issuer is a known user whose keys changed, rather than someone we never verified
+    const known = latest.value.has(unverifiedIssuer(item.wallet.id) ?? '')
+    return {
+      text: t(
+        known
+          ? 'pages.index.status.unverifiedKnown'
+          : 'pages.index.status.unverified',
+      ),
+      icon: 'material-symbols:warning-outline-rounded',
+      color: 'bg-stale',
+    }
+  }
+  if (item.held && !item.hasKey) {
+    return {
+      text: t('pages.index.status.unreadable'),
+      icon: 'material-symbols:warning-outline-rounded',
+      color: 'bg-stale',
+    }
+  }
+  // checked after rotatingHere, as both will be true if the current session is rotating, and we want the other message in that case
+  if (item.rotating) {
+    return {
+      text: t('pages.index.status.rotating'),
+      icon: 'material-symbols:arming-countdown-outline-rounded',
+      color: 'bg-good',
+      scroll: true,
+    }
+  }
+  return null
 }
 
 function issuerName(item: WalletItem) {
   return latest.value.get(item.held?.grantedBy || '')?.nickname
 }
 
-function isRotating(status: WalletStatus) {
-  return (
-    status === WalletStatus.rotating ||
-    status === WalletStatus.rotatingElsewhere
-  )
-}
+/**
+ * Each wallet with its note worked out once, rather than on every use in the template
+ */
+const rows = computed(() =>
+  items.value.map((item) => ({ item, note: note(item) })),
+)
 
 const creating = ref(false)
 const editing = ref<schema.Wallet | null>(null)
@@ -251,14 +265,14 @@ async function fork(item: WalletItem) {
 
     <ul class="mt-8 flex w-full flex-col gap-2">
       <li
-        v-for="item of items"
+        v-for="{ item, note } of rows"
         :key="item.wallet.id"
-        :class="`${statusColor(item.status)} relative rounded-md`"
+        :class="`${note?.color ?? 'bg-elevated'} relative rounded-md`"
       >
         <!-- stripes -->
         <div
-          v-if="item.status !== WalletStatus.ok"
-          :class="`stripes ${isRotating(item.status) ? 'stripes-scroll' : ''} absolute top-0 left-0 h-full w-full`"
+          v-if="note"
+          :class="`stripes ${note.scroll ? 'stripes-scroll' : ''} absolute top-0 left-0 h-full w-full`"
         ></div>
         <!-- Name and options -->
         <div class="relative z-10 flex">
@@ -279,7 +293,7 @@ async function fork(item: WalletItem) {
           />
           <!-- FIXME: this button isn't what was mocked up. But right now, rotations resume automatically, so it's never shown -->
           <UButton
-            v-if="item.status === WalletStatus.resumable"
+            v-if="item.stuck"
             color="neutral"
             variant="ghost"
             class="w-13 justify-center rounded-none"
@@ -288,14 +302,15 @@ async function fork(item: WalletItem) {
           >
             <UIcon name="material-symbols:lock-reset-rounded" />
           </UButton>
+          <!-- The share button is simply not shown when using without account -->
           <UButton
-            v-if="item.owner"
+            v-if="item.owner && session"
             color="neutral"
             variant="ghost"
             class="w-13 justify-center rounded-none"
             :title="$t('pages.index.actions.share')"
             @click="sharing = item"
-            :disabled="!session || !canModify(item.facts)"
+            :disabled="!canModify(item)"
           >
             <UIcon name="material-symbols:share-outline" />
           </UButton>
@@ -305,11 +320,7 @@ async function fork(item: WalletItem) {
             class="w-13 justify-center rounded-none"
             :title="$t('pages.index.actions.rename')"
             @click="editing = item.wallet"
-            :disabled="
-              (item.held?.accessLevel ?? 'write') !== 'write' ||
-              item.unopened ||
-              !canModify(item.facts)
-            "
+            :disabled="!item.canWrite || item.unopened || !canModify(item)"
           >
             <UIcon name="material-symbols:edit-outline-rounded" />
           </UButton>
@@ -342,12 +353,9 @@ async function fork(item: WalletItem) {
           </UButton>
         </div>
         <!-- Notes -->
-        <div
-          v-if="item.status !== WalletStatus.ok"
-          class="relative z-10 p-4 pt-0"
-        >
-          <UIcon :name="statusIcon(item.status)" class="mr-2" />
-          <span> {{ statusText(item) }}</span>
+        <div v-if="note" class="relative z-10 p-4 pt-0">
+          <UIcon :name="note.icon" class="mr-2" />
+          <span> {{ note.text }}</span>
         </div>
       </li>
     </ul>
