@@ -44,6 +44,13 @@ const rotationFlags = liveIncrementalQuery(
   db.select().from(schema.walletRotations),
   schema.walletRotations.walletId,
 )
+// the sync list from definePageMeta plus known users: a shared wallet's row is only listed once its issuer's entry is stored, and its badge names them
+const loading = useFirstSync(
+  ['wallets', 'wallet_grants_held', 'known_users'],
+  wallets,
+  grants,
+  knownUsers,
+)
 const flagged = computed(
   () => new Set((rotationFlags.rows.value ?? []).map((row) => row.walletId)),
 )
@@ -265,6 +272,7 @@ async function fork(item: WalletItem) {
 
     <ul class="mt-8 flex w-full flex-col gap-2">
       <li
+        v-if="!loading"
         v-for="{ item, note } of rows"
         :key="item.wallet.id"
         :class="`${note?.color ?? 'bg-elevated'} relative rounded-md`"
@@ -356,6 +364,21 @@ async function fork(item: WalletItem) {
         <div v-if="note" class="relative z-10 p-4 pt-0">
           <UIcon :name="note.icon" class="mr-2" />
           <span> {{ note.text }}</span>
+        </div>
+      </li>
+      <li v-else class="bg-elevated flex animate-pulse items-center rounded-md">
+        <div class="my-2 mr-auto ml-4 flex h-10 items-center justify-center">
+          <div class="bg-muted h-4 w-24 rounded-full"></div>
+        </div>
+
+        <div class="mx-4 my-2 flex h-10 w-5 items-center justify-center">
+          <div class="bg-muted size-4 rounded-xs"></div>
+        </div>
+        <div class="mx-4 my-2 flex h-10 w-5 items-center justify-center">
+          <div class="bg-muted size-4 rounded-xs"></div>
+        </div>
+        <div class="mx-4 my-2 flex h-10 w-5 items-center justify-center">
+          <div class="bg-muted size-4 rounded-xs"></div>
         </div>
       </li>
     </ul>

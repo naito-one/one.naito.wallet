@@ -144,21 +144,44 @@ export class SyncEngine {
      */
     sessionEnded: false,
     /**
-     * True while the engine has something to do: a pass running or due, a stream opening or handling a message, or background work in flight
+     * True while the engine has something to do itself: a pass running or due, a stream opening or handling a message, or background work in flight
      *
-     * False means it has done everything it means to do with what it knows, so nothing more happens until new input arrives. A stream waiting on the server and one waiting out its reconnection backoff are not counted, since neither is work this device owes
+     * False means it has done everything it means to do with what it knows, so nothing more happens until new input arrives. A stream waiting on the server and one waiting out its reconnection backoff are not counted, since neither is work this device owes. `idle` settles on it
+     */
+    working: false,
+    /**
+     * True while this device is not in step with the server, so what the app shows may be out of date: the engine is working, a stream hasn't caught up or is waiting to open again, or the device is offline
+     *
+     * False while no session is syncing, since nothing is then expected from the server at all
      */
     busy: false,
+    /**
+     * The user the engine is syncing as, or null. Reactive, unlike the private field it mirrors
+     */
+    syncing: null as string | null,
+    /**
+     * Whether the browser says it has a network. Streams are all closed while it is false
+     */
+    online: true,
+    /**
+     * True while the app is opening a session: claiming the wallets made without an account, and starting the engine. Set through `setStarting`, since the engine isn't running yet and can't see that work itself
+     */
+    starting: false,
+    /**
+     * Streams that completed an initial sync at least once since the engine started, as `${table}:${domainId}`. A stream that drops and opens again stays in it, since the rows it delivered are still stored
+     */
+    caughtUp: [] as string[],
+    /**
+     * Streams the server refused before they ever went live, as `${table}:${domainId}`. None of them is opened again until the grants change, so what is stored of them is all this device will have
+     */
+    refused: [] as string[],
   })
   private cachedStore?: { db: LocalDb; store: LocalStore }
   private userId: string | null = null
   // the peers of the last `onKnownUsers`, to tell which ones changed
   private knownPeers = new Set<string>()
-  // undefined outside a browser
-  private online = globalThis.navigator?.onLine ?? true
   private demands = new Map<string, Demand>()
   private connections = new Map<string, Connection>()
-  private refused = new Set<string>()
   private retries = new Map<string, { attempts: number; at: number }>()
   /**
    * `${table}:${id}` of rows in a batch the server refused, resent one at a time
@@ -189,14 +212,16 @@ export class SyncEngine {
   private idleWaiters = new Set<() => void>()
 
   constructor(private deps: SyncEngineDeps) {
+    // undefined outside a browser
+    this.status.online = globalThis.navigator?.onLine ?? true
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => {
-        this.online = true
+        this.status.online = true
         this.retries.clear()
         this.schedule()
       })
       window.addEventListener('offline', () => {
-        this.online = false
+        this.status.online = false
         this.schedule()
       })
     }
@@ -214,6 +239,14 @@ export class SyncEngine {
   }
 
   /**
+   * Say whether the app is opening a session, which happens before the engine runs and counts as busy
+   */
+  setStarting(starting: boolean) {
+    this.status.starting = starting
+    this.updateBusy()
+  }
+
+  /**
    * Sync as `userId`, switching from whoever was syncing before
    */
   async start(userId: string) {
@@ -223,6 +256,9 @@ export class SyncEngine {
     }
     await this.stop()
     this.userId = userId
+    this.status.syncing = userId
+    // a session that starts downloads everything again, so no list can claim it is complete yet
+    this.status.caughtUp = []
     this.status.sessionEnded = false
     // grants stored before this session are never delivered again
     await this.rekey(() => true, false)
@@ -269,6 +305,7 @@ export class SyncEngine {
    */
   async stop() {
     this.userId = null
+    this.status.syncing = null
     this.knownPeers.clear()
     this.status.complete.domainKeys = false
     this.status.locked = []
@@ -281,7 +318,7 @@ export class SyncEngine {
       connection.close()
     }
     this.connections.clear()
-    this.refused.clear()
+    this.status.refused = []
     this.retries.clear()
     this.suspects.clear()
     await Promise.all([
@@ -300,6 +337,8 @@ export class SyncEngine {
   async clear() {
     await this.stop()
     await this.store.clear()
+    // clear the caught up tables too to show the loading indicator instead of an empty list
+    this.status.caughtUp = []
   }
 
   /**
@@ -363,6 +402,36 @@ export class SyncEngine {
       stop()
       this.setDemand(source, [])
     }
+  }
+
+  /**
+   * Whether `tables` may still deliver rows this device doesn't have. Used to decide to show a loading indicator
+   *
+   * False as soon as each of them completed one initial sync, and it stays false while a stream drops and opens again, so a loading indicator never replaces live data. A stream the server refused counts as caught up too: it is opened again only once the grants change, so what is stored of it is all this device will have. False as well when nothing is expected: no session is syncing, the device is offline, or the server ended the session
+   *
+   * A wallet whose streams the engine holds back, because rows of a lower level are still queued or because it is being resynced, stays catching up until they open
+   *
+   * @param walletIds The wallets to answer for, for wallet tables
+   */
+  catchingUp(tables: SyncTableName[], walletIds: string[] = []): boolean {
+    // the session is being opened, so every stream is still to come
+    if (this.status.starting) {
+      return true
+    }
+    const userId = this.status.syncing
+    if (!userId || !this.status.online || this.status.sessionEnded) {
+      return false
+    }
+    return tables.some((name) => {
+      const domains = syncTables[name].scope === 'user' ? [userId] : walletIds
+      return domains.some((domainId) => {
+        const key = `${name}:${domainId}`
+        return (
+          !this.status.caughtUp.includes(key) &&
+          !this.status.refused.includes(key)
+        )
+      })
+    })
   }
 
   private async settled(tables: SyncTableName[], walletIds: string[]) {
@@ -478,10 +547,10 @@ export class SyncEngine {
   }
 
   /**
-   * Recompute `status.busy`, and let whoever awaits `idle` through once it is false
+   * Recompute `status.working` and `status.busy`, and let whoever awaits `idle` through once the engine has nothing left to do itself
    */
   private updateBusy() {
-    const busy =
+    const working =
       this.running !== undefined ||
       (this.timer !== undefined && !this.timerIsRetry) ||
       this.background.size > 0 ||
@@ -489,8 +558,17 @@ export class SyncEngine {
       [...this.connections.values()].some(
         (c) => c.opening || c.applying || c.status === 'closed',
       )
-    this.status.busy = busy
-    if (busy) {
+    this.status.working = working
+    // a stream the server has yet to answer, and one waiting out its backoff, both leave the app showing less than the server has, which `working` deliberately ignores
+    this.status.busy =
+      this.status.starting ||
+      (this.status.syncing !== null &&
+        !this.status.sessionEnded &&
+        (working ||
+          !this.status.online ||
+          this.retries.size > 0 ||
+          [...this.connections.values()].some((c) => c.status !== 'live')))
+    if (working) {
       return
     }
     const waiters = [...this.idleWaiters]
@@ -501,10 +579,10 @@ export class SyncEngine {
   }
 
   /**
-   * Settles once `status.busy` is false, so whatever the engine means to do with what it knows is done
+   * Settles once `status.working` is false, so whatever the engine means to do with what it knows is done
    */
   idle(): Promise<void> {
-    if (!this.status.busy) {
+    if (!this.status.working) {
       return Promise.resolve()
     }
     return new Promise<void>((resolve) => this.idleWaiters.add(resolve))
@@ -530,7 +608,8 @@ export class SyncEngine {
    */
   private async pass() {
     const userId = this.userId
-    const wanted = userId && this.online ? await this.wanted(userId) : new Map()
+    const wanted =
+      userId && this.status.online ? await this.wanted(userId) : new Map()
 
     for (const [key, connection] of this.connections) {
       if (!wanted.has(key)) {
@@ -618,7 +697,7 @@ export class SyncEngine {
       !this.userId ||
       this.status.sessionEnded ||
       this.connections.has(key) ||
-      this.refused.has(key) ||
+      this.status.refused.includes(key) ||
       (this.retries.get(key)?.at ?? 0) > Date.now() ||
       (target.table.scope === 'wallet' && this.resyncing.has(target.domainId))
     ) {
@@ -746,7 +825,7 @@ export class SyncEngine {
       (code === 'permission_denied' || code === 'not_found')
     ) {
       // retried once grants change, see onApplied
-      this.refused.add(key)
+      this.status.refused = [...this.status.refused, key]
     } else {
       const attempts =
         Date.now() - openedAt > STABLE_AFTER
@@ -937,7 +1016,7 @@ export class SyncEngine {
       return
     }
     // a new key may open a stream that was refused, a row kept unopened, or a wallet we don't store yet
-    this.refused.clear()
+    this.status.refused = []
     await this.retryUndecoded()
     void this.track(this.fetchWallets())
     this.schedule()
@@ -955,6 +1034,9 @@ export class SyncEngine {
 
   private onLive(connection: Connection) {
     this.retries.delete(connection.key)
+    if (!this.status.caughtUp.includes(connection.key)) {
+      this.status.caughtUp = [...this.status.caughtUp, connection.key]
+    }
     this.updateLive()
     if (connection.table.scope === 'wallet') {
       this.unmarkLocked([connection.domainId])

@@ -60,6 +60,8 @@ watch(
   { immediate: true },
 )
 
+const loading = useFirstSync(['known_users'], knownUsers)
+
 const rows = computed(() =>
   peers.value.map((peer) => ({
     peer,
@@ -122,14 +124,31 @@ async function forget(peer: schema.KnownUser) {
       <h3 class="text-muted mt-2 mb-6 text-center text-lg">
         Users who’s identities you previously verified
       </h3>
-      <!-- TODO: show loading instead until the list is loaded -->
-      <p v-if="peers.length === 0" class="text-muted italic">
+      <p v-if="!loading && peers.length === 0" class="text-muted italic">
         Nobody yet. Open someone's greeting link to add them, or scan their QR
         code below.
       </p>
       <ul v-else class="mt-8 flex w-full flex-col gap-2">
-        <li v-for="r of rows" :key="r.peer.id">
+        <li v-if="!loading" v-for="r of rows" :key="r.peer.id">
           <ShareKnownUser :r="r" :can-forget="true" @forget="forget(r.peer)" />
+        </li>
+        <li
+          v-else
+          class="bg-elevated flex animate-pulse items-center rounded-md"
+        >
+          <div class="my-2 mr-auto ml-4 flex h-10 items-center justify-center">
+            <div class="bg-muted h-4 w-24 rounded-full"></div>
+          </div>
+
+          <div class="my-2 mr-1 flex h-10 items-center justify-center">
+            <div class="bg-muted size-7 rounded-md"></div>
+          </div>
+          <div class="my-2 mr-1 flex h-10 items-center justify-center">
+            <div class="bg-muted h-7 w-22 rounded-md"></div>
+          </div>
+          <div class="mx-4 my-2 flex h-10 w-5 items-center justify-center">
+            <div class="bg-muted size-4 rounded-xs"></div>
+          </div>
         </li>
       </ul>
 

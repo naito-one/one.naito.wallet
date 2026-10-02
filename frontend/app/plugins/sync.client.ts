@@ -71,10 +71,16 @@ export default defineNuxtPlugin(async () => {
   await discardUntrusted()
 
   async function startSyncing(userId: string) {
-    // wallets created without an account hold no key, so they are claimed before the engine has anything to upload
-    await claimLocalWallets()
-    await engine.start(userId)
-    await rotation.resume()
+    // nothing is running yet, so the engine can't report this part itself
+    engine.setStarting(true)
+    try {
+      // wallets created without an account hold no key, so they are claimed before the engine has anything to upload
+      await claimLocalWallets()
+      await engine.start(userId)
+      await rotation.resume()
+    } finally {
+      engine.setStarting(false)
+    }
   }
 
   // the listener is added only while leaving would lose changes, since holding one otherwise keeps the page out of the bfcache

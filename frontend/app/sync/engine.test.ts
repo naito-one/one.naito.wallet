@@ -1742,6 +1742,141 @@ describe('sync engine', () => {
   })
 })
 
+describe('status', () => {
+  it('keeps a table caught up while its stream drops and opens again, so its list never reads as loading again', async () => {
+    await engine.start(USER)
+    const key = `known_users:${USER}`
+    await synced(key)
+    expect(engine.status.caughtUp).toContain(key)
+
+    // the rows the first initial sync delivered are still stored, whatever the new stream is doing
+    server.current(key)!.close()
+    await server.until(() => server.opened(key).length === 2)
+    expect(engine.catchingUp(['known_users'])).toBe(false)
+
+    await synced(key)
+    expect(engine.catchingUp(['known_users'])).toBe(false)
+  })
+
+  it('forgets what was caught up when it starts again, and when the local data is cleared', async () => {
+    await engine.start(USER)
+    await synced(`known_users:${USER}`)
+
+    await engine.stop()
+    // stopping keeps the rows, so the lists they fill are not loading again
+    expect(engine.status.caughtUp).toContain(`known_users:${USER}`)
+
+    await engine.start(USER)
+    expect(engine.status.caughtUp).toEqual([])
+
+    await synced(`known_users:${USER}`)
+    await engine.clear()
+    expect(engine.status.caughtUp).toEqual([])
+  })
+
+  it('says a table is catching up until its initial sync lands', async () => {
+    server.withheld.add(`known_users:${USER}`)
+    await engine.start(USER)
+    expect(engine.catchingUp(['known_users'])).toBe(true)
+
+    server.release(`known_users:${USER}`)
+    await synced(`known_users:${USER}`)
+    expect(engine.catchingUp(['known_users'])).toBe(false)
+  })
+
+  it('says a table the server refuses is not catching up, since its stream never opens again', async () => {
+    server.refused.add(`accounts:${SHARED_WALLET}`)
+    await engine.start(USER)
+    engine.setDemand('test', ['accounts'], [SHARED_WALLET])
+
+    await until(() =>
+      engine.status.refused.includes(`accounts:${SHARED_WALLET}`),
+    )
+    expect(engine.catchingUp(['accounts'], [SHARED_WALLET])).toBe(false)
+  })
+
+  it('says everything is catching up while the app opens the session, before the engine runs', async () => {
+    engine.setStarting(true)
+    expect(engine.catchingUp(['known_users'])).toBe(true)
+
+    engine.setStarting(false)
+    expect(engine.catchingUp(['known_users'])).toBe(false)
+  })
+
+  it('says a wallet table is catching up for the wallets asked for, and not for the others', async () => {
+    server.withheld.add(`accounts:${SHARED_WALLET}`)
+    await engine.start(USER)
+    engine.setDemand('test', ['accounts'], [WALLET, SHARED_WALLET])
+    await synced(`accounts:${WALLET}`)
+
+    expect(engine.catchingUp(['accounts'], [WALLET])).toBe(false)
+    expect(engine.catchingUp(['accounts'], [SHARED_WALLET])).toBe(true)
+  })
+
+  it('says nothing is catching up while no session is syncing, since no row is on its way', async () => {
+    expect(engine.catchingUp(['known_users'])).toBe(false)
+
+    await engine.start(USER)
+    await synced(`known_users:${USER}`)
+    await engine.stop()
+    expect(engine.catchingUp(['known_users'])).toBe(false)
+  })
+
+  it('says nothing is catching up once the server ended the session', async () => {
+    server.failures.set(`known_users:${USER}`, 'unauthenticated')
+    await engine.start(USER)
+
+    await until(() => engine.status.sessionEnded)
+    expect(engine.catchingUp(['known_users'])).toBe(false)
+  })
+
+  it('is busy while a stream has yet to deliver its initial sync, and working meanwhile is false', async () => {
+    server.withheld.add(`known_users:${USER}`)
+    await engine.start(USER)
+
+    // the engine has nothing left to do itself, and the data on screen is still incomplete
+    await engine.idle()
+    expect(engine.status.working).toBe(false)
+    expect(engine.status.busy).toBe(true)
+
+    server.release(`known_users:${USER}`)
+    await synced(`known_users:${USER}`)
+    expect(engine.status.busy).toBe(false)
+  })
+
+  it('is busy while a stream waits out its backoff, with nothing left of its own to do', async () => {
+    await engine.start(USER)
+    const key = `known_users:${USER}`
+    await synced(key)
+
+    // refused so it closes without going live, which is what puts it on a backoff rather than reopening at once
+    server.failures.set(key, 'internal')
+    server.current(key)!.close()
+    await until(() => !engine.status.working && engine.status.busy)
+
+    server.failures.delete(key)
+    await synced(key)
+    expect(engine.status.busy).toBe(false)
+  })
+
+  it('is busy while the app opens a session, before the engine runs', async () => {
+    engine.setStarting(true)
+    expect(engine.status.busy).toBe(true)
+
+    engine.setStarting(false)
+    expect(engine.status.busy).toBe(false)
+  })
+
+  it('is not busy while no session is syncing', async () => {
+    expect(engine.status.busy).toBe(false)
+
+    await engine.start(USER)
+    await synced(`known_users:${USER}`)
+    await engine.stop()
+    expect(engine.status.busy).toBe(false)
+  })
+})
+
 describe('key rotation', () => {
   // a rotation syncs every table of the wallet
   vi.setConfig({ testTimeout: 20 * 1000 })

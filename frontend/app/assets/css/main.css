@@ -103,7 +103,7 @@
 .light {
   --ui-primary: var(--ui-color-primary-600);
   --ui-bg: var(--ui-color-neutral-50);
-  --ui-bg-muted: var(--ui-color-neutral-100);
+  --ui-bg-muted: var(--ui-color-neutral-300);
   --ui-text-inverted: var(--ui-color-neutral-50);
 }
 
@@ -113,7 +113,7 @@
   --ui-border-inverted: var(--ui-color-neutral-50);
   --ui-primary: var(--ui-color-primary-400);
   --ui-bg: var(--ui-color-neutral-900);
-  --ui-bg-muted: var(--ui-color-neutral-800);
+  --ui-bg-muted: var(--ui-color-neutral-600);
   --ui-text-inverted: var(--ui-color-neutral-900);
 
   --color-stale: #413c2d;
