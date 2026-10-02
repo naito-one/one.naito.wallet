@@ -9,8 +9,9 @@ import { runAfterRedraw } from '~/utils'
 const route = useRoute()
 const localePath = useLocalePath()
 const toast = useToast()
+const failed = useErrorToast()
 const { $sync } = useNuxtApp()
-const { localeProperties } = useI18n()
+const { t, localeProperties } = useI18n()
 
 const greeting = computed(() => {
   try {
@@ -99,19 +100,19 @@ async function verify() {
       await tx.insert(schema.knownUsers).values(peer)
     })
     toast.add({
-      title: 'User verified',
-      description: `Nickname: "${peer.nickname}" (v${peer.version}) (${peer.verifiedAt.toLocaleDateString(localeProperties.value.language)})`,
+      title: t('pages.greeting.verified'),
+      description: t('pages.greeting.verifiedDescription', {
+        nickname: peer.nickname,
+        version: peer.version,
+        verifiedAt: peer.verifiedAt.toLocaleDateString(
+          localeProperties.value.language,
+        ),
+      }),
       color: 'success',
     })
     await navigateTo(localePath('/share'))
   } catch (e) {
-    console.error(e)
-    toast.add({
-      title: 'Verification failed',
-      description: String(e),
-      color: 'error',
-      icon: 'i-material-symbols-error-outline',
-    })
+    failed(t('pages.greeting.failed'), e)
   } finally {
     busy.value = false
   }
@@ -123,27 +124,27 @@ async function verify() {
     class="flex w-full grow flex-col items-center p-7 pt-16 sm:mx-auto sm:max-w-lg md:max-w-xl"
   >
     <section class="w-full">
-      <h2 class="text-center text-2xl">Greeting</h2>
+      <h2 class="text-center text-2xl">{{ $t('pages.greeting.greeting') }}</h2>
       <h3 class="text-muted mt-2 mb-6 text-center text-lg">
         <template v-if="alreadyKnown">
-          You already verified this user
+          {{ $t('pages.greeting.alreadyKnown') }}
         </template>
         <template v-else-if="greeting">
-          <template v-if="current">
-            A user you previously verified is introducing themselves as:"{{
-              greeting.nickname
-            }}"
-          </template>
-          <template v-else>
-            A user is introducing themselves as: "{{ greeting.nickname }}"
-          </template>
+          {{
+            $t(
+              current
+                ? 'pages.greeting.introducingKnown'
+                : 'pages.greeting.introducing',
+              { nickname: greeting.nickname },
+            )
+          }}
         </template>
         <template v-else>
-          This greeting link is imcomplete or damaged
+          {{ $t('pages.greeting.damaged') }}
         </template>
       </h3>
 
-      <p v-if="current" class="mb-2">Previous entry for the same user</p>
+      <p v-if="current" class="mb-2">{{ $t('pages.greeting.previous') }}</p>
       <ShareKnownUser
         v-if="current"
         :r="{ peer: current, reverified }"
@@ -158,20 +159,36 @@ async function verify() {
       >
         <UFormField
           :label="
-            current ? 'Your new nickname for them' : 'Your nickname for them'
+            $t(
+              current
+                ? 'pages.greeting.newNickname'
+                : 'pages.greeting.nickname',
+            )
           "
           name="nickname"
         >
           <UInput v-model="nickname" :placeholder="greeting.nickname" />
         </UFormField>
-        <UButton
-          class="mt-6"
-          :loading="busy"
-          type="submit"
-          block
-          leading-icon="material-symbols:how-to-reg-outline-rounded"
-          >{{ current ? 'Update known user' : 'Add to known users' }}</UButton
+        <UTooltip
+          :text="
+            $t(
+              current
+                ? 'pages.greeting.updateTooltip'
+                : 'pages.greeting.addTooltip',
+            )
+          "
         >
+          <UButton
+            class="mt-6"
+            :loading="busy"
+            type="submit"
+            block
+            leading-icon="material-symbols:how-to-reg-outline-rounded"
+            >{{
+              $t(current ? 'pages.greeting.update' : 'pages.greeting.add')
+            }}</UButton
+          >
+        </UTooltip>
       </form>
       <UButton
         to="/share"
@@ -179,7 +196,7 @@ async function verify() {
         leading-icon="material-symbols:arrow-back-rounded"
         :color="greeting && !alreadyKnown ? 'neutral' : 'primary'"
         variant="soft"
-        >Go back</UButton
+        >{{ $t('pages.greeting.back') }}</UButton
       >
     </section>
     <AlertSecureChannel v-if="!alreadyKnown" class="mt-auto" />

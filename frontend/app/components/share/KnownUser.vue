@@ -34,21 +34,22 @@ const { localeProperties } = useI18n()
         :label="r.peer.verifiedAt.toLocaleDateString(localeProperties.language)"
       />
 
-      <UButton
-        v-if="canForget"
-        color="neutral"
-        variant="ghost"
-        class="w-13 justify-center rounded-none rounded-r-md"
-        title="Forget"
-        @click="$emit('forget')"
-      >
-        <UIcon name="material-symbols:delete-outline-rounded" />
-      </UButton>
+      <UTooltip v-if="canForget" :text="$t('general.forget')">
+        <UButton
+          color="neutral"
+          variant="ghost"
+          class="w-13 justify-center rounded-none rounded-r-md"
+          :aria-label="$t('general.forget')"
+          @click="$emit('forget')"
+        >
+          <UIcon name="material-symbols:delete-outline-rounded" />
+        </UButton>
+      </UTooltip>
     </div>
 
     <div v-if="r.reverified === false" class="relative z-10 p-4 pt-0">
       <UIcon name="material-symbols:warning-outline-rounded" class="mr-2" />
-      <span>This user’s identity changed since you last verified them</span>
+      <span>{{ $t('components.shareKnownUser.stale') }}</span>
     </div>
   </div>
 </template>

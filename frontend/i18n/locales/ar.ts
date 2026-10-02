@@ -46,6 +46,40 @@ export default {
      * Label of the button that closes a modal without doing anything
      */
     cancel: 'إلغاء',
+    /**
+     * Label of the button that closes a modal showing information, where there is nothing to cancel
+     */
+    close: 'إغلاق',
+    /**
+     * Label of every button that shares a wallet with a known user: the tooltip of the home page button that opens the share modal and the submit button of that modal
+     */
+    share: 'مشاركة',
+    /**
+     * Label of every button that takes the access of a known user away: the one in the list of people a wallet is shared with and the confirmation button of the revoke modal
+     */
+    revoke: 'سحب الوصول',
+    /**
+     * Label of every button that deletes a wallet the current user owns, for everyone it was shared with: the tooltip of the home page button and the confirmation button of the delete modal
+     */
+    delete: 'حذف',
+    /**
+     * Label of every button that removes the current user's own access to a wallet somebody else owns: the tooltip of the home page button and the confirmation button of the delete modal
+     */
+    leave: 'مغادرة',
+    /**
+     * Label of every button that removes a known user: the tooltip of the share page button and the confirmation button of the forget modal
+     */
+    forget: 'نسيان',
+    accessLevel: {
+      /**
+       * Access level that lets a known user read a wallet without changing it, shown in the list of people a wallet is shared with and as an option of the access level selector
+       */
+      read: 'يمكنه القراءة',
+      /**
+       * Access level that lets a known user change a wallet, shown in the list of people a wallet is shared with and as an option of the access level selector
+       */
+      write: 'يمكنه التعديل',
+    },
   },
   pages: {
     login: {
@@ -111,6 +145,10 @@ export default {
            * Content interpolated in the string above as a link
            */
           manual: 'الدليل',
+          /**
+           * Tooltip of the link to the Naito Wallet user manual in the signup form
+           */
+          manualTooltip: 'قراءة دليل Naito Wallet',
         },
         stayInformed: {
           /**
@@ -125,12 +163,217 @@ export default {
            * Content interpolated in the string above as a link
            */
           channels: 'القنوات العامة',
+          /**
+           * Tooltip of the link to the page listing public channels of Naito Wallet in the signup form
+           */
+          channelsTooltip:
+            'الاطلاع على طرق متابعة التحديثات القانونية وتحديثات المنتج في Naito Wallet',
         },
       },
       /**
        * Label of the button that links to the login page from the signup page
        */
       withAccount: 'استخدام حساب موجود',
+    },
+    index: {
+      /**
+       * Title of the page, shown as tooltip in the nav
+       */
+      index: 'الرئيسية',
+      /**
+       * Label of the button to create a new wallet on the home page
+       */
+      create: 'إنشاء محفظة',
+      /**
+       * Tooltip of the button to create a new wallet on the home page
+       */
+      createTooltip: 'إنشاء محفظة فارغة لا يمكن لأحد قراءتها سواك',
+      status: {
+        /**
+         * Shown under the name of a wallet whose key is being replaced by this device right now
+         */
+        rotatingHere: 'جارٍ تبديل المفتاح...',
+        /**
+         * Shown under the name of a wallet whose key replacement was interrupted and waits to be continued on this device
+         */
+        stuck: 'تبديل المفتاح توقّف قبل أن يكتمل',
+        /**
+         * Shown under the name of a wallet the current user cannot open anymore, either because its owner took their access away or because the owner left the wallet
+         */
+        revoked: 'لم يعد لديك وصول إلى هذه المحفظة',
+        /**
+         * Shown under the name of a wallet whose key is being replaced by its owner on another device
+         */
+        rotating: 'جارٍ تبديل المفتاح على جهاز آخر...',
+        /**
+         * Shown under the name of a wallet someone shared with the current user who the current user hasn't verified, or no longer has among their known users. Usually under a placeholder name, since neither the wallet's name nor who shared it can be shown
+         */
+        unverified:
+          'شاركها شخص لم تتحقق منه. افتح رابط التعريف الذي يرسله لك لتستخدمها',
+        /**
+         * Shown under the name of a wallet whose sharer changed their keys, such as by changing their password. The current user may still be able to read it, under the key of the grant it replaces, but changes to it wait until they verify the sharer again
+         */
+        unverifiedKnown:
+          'تغيّرت مفاتيح الشخص الذي شاركها. تحقّق من هويته مرة أخرى عبر رابط تعريف جديد لتستخدم هذه المحفظة',
+        /**
+         * Shown under the name of a wallet whose key the current user cannot unwrap, because their own keys changed since it was shared with them
+         */
+        unreadable:
+          'أرسِل رابط تعريف جديدًا إلى الشخص الذي شاركها، ليتحقّق من هويتك الجديدة',
+      },
+      actions: {
+        /**
+         * Tooltip of the link that opens a wallet
+         */
+        open: 'فتح هذه المحفظة',
+        /**
+         * Tooltip of the link of a wallet shared with the current user that they cannot open
+         */
+        openUnopened: 'لا يمكن فتح هذه المحفظة',
+        /**
+         * Tooltip of the button that continues a key rotation an ended session left behind
+         */
+        continueRotation: 'متابعة تبديل المفتاح',
+        /**
+         * Tooltip of the button that opens the modal to rename a wallet
+         */
+        rename: 'إعادة التسمية',
+        /**
+         * Tooltip of the button that copies a wallet into a new one, shared with no one
+         */
+        fork: 'نسخ',
+      },
+      /**
+       * Placeholder name of a wallet shared with the current user that they can't open yet, so its real name is unknown
+       */
+      sharedWallet: 'محفظة مشتركة',
+      /**
+       * Name given to the copy a fork creates, where the name of the wallet it was copied from is interpolated as {name}
+       */
+      forkName: '{name} (نسخة)',
+      /**
+       * Title of the error notification shown when a wallet could not be copied
+       */
+      forkFailed: 'فشل النسخ',
+    },
+    share: {
+      /**
+       * Title of the page, shown as tooltip in the nav
+       */
+      share: 'مشاركة',
+      greetingLink: {
+        /**
+         * Heading of the section that creates a greeting link
+         */
+        title: 'رابط التعريف الخاص بك',
+        /**
+         * Shown under the heading of the section that creates a greeting link
+         */
+        description:
+          'أنشِئ رابطًا قابلًا للمشاركة ليتحقّق الآخرون من هويتك ويشاركوا المحافظ معك',
+        /**
+         * Label of the field naming the nickname a greeting link introduces the current user under
+         */
+        nickname: 'اللقب',
+        /**
+         * Label of the button that creates a greeting link
+         */
+        create: 'الحصول على الرابط',
+        /**
+         * Tooltip of the button that open the modal containing the greeting link and a QR code
+         */
+        createTooltip: 'إنشاء رابط ورمز QR يعرّفان بك بهذا اللقب',
+      },
+      knownUsers: {
+        /**
+         * Heading of the section listing the known users
+         */
+        title: 'المستخدمون المعروفون',
+        /**
+         * Shown under the heading of the section listing the known users
+         */
+        description: 'المستخدمون الذين تحقّقت من هوياتهم سابقًا',
+        /**
+         * Shown instead of the list of known users when the current user has verified nobody yet
+         */
+        empty:
+          'لا أحد بعد. افتح رابط تعريف شخص ما لإضافته، أو امسح رمز QR الخاص به أدناه.',
+        /**
+         * Label of the button that reads a greeting link from a QR code
+         */
+        scan: 'إضافة مستخدم من رمز QR',
+        /**
+         * Tooltip of the button that reads a greeting link from a QR code
+         */
+        scanTooltip: 'فتح الكاميرا لمسح رمز QR التعريفي لشخص موجود معك',
+      },
+    },
+    greeting: {
+      /**
+       * Title of the page that opens when a user shares a greeting link with you
+       */
+      greeting: 'التعريف',
+      /**
+       * Shown under the title when the greeting link introduces the keys the current user already verified, so there is nothing left to do
+       */
+      alreadyKnown: 'لقد تحقّقت من هذا المستخدم بالفعل',
+      /**
+       * Shown under the title when the greeting link introduces someone the current user has never verified, where the nickname the link carries is interpolated as {nickname}
+       */
+      introducing: 'يعرّف أحد المستخدمين بنفسه باسم: "{nickname}"',
+      /**
+       * Shown under the title when the greeting link introduces new keys of someone the current user already verified, where the nickname the link carries is interpolated as {nickname}
+       */
+      introducingKnown:
+        'يعرّف مستخدم تحقّقت منه سابقًا بنفسه باسم: "{nickname}"',
+      /**
+       * Shown under the title when the greeting link cannot be read
+       */
+      damaged: 'رابط التعريف هذا غير مكتمل أو تالف',
+      /**
+       * Shown above the known user entry the current user already holds for whoever the greeting link introduces
+       */
+      previous: 'المدخل السابق لنفس المستخدم',
+      /**
+       * Label of the field naming the known user, shown when the current user has no entry for them yet
+       */
+      nickname: 'اللقب الذي تمنحه له',
+      /**
+       * Label of the field naming the known user, shown when the current user already has an entry for them
+       */
+      newNickname: 'اللقب الجديد الذي تمنحه له',
+      /**
+       * Label of the button that stores a new known user
+       */
+      add: 'إضافة إلى المستخدمين المعروفين',
+      /**
+       * Tooltip of the button that stores a new known user
+       */
+      addTooltip: 'التحقّق من هذا المستخدم وإضافته إلى المستخدمين المعروفين',
+      /**
+       * Label of the button that replaces the known user entry the current user already holds
+       */
+      update: 'تحديث المدخل',
+      /**
+       * Tooltip of the button that replaces the known user entry the current user already holds
+       */
+      updateTooltip: 'التحقّق من مفاتيح هذا المستخدم الجديدة واستبدال مدخله',
+      /**
+       * Label of the button that returns to the share page
+       */
+      back: 'رجوع',
+      /**
+       * Title of the notification shown once a known user is stored
+       */
+      verified: 'تم التحقّق من المستخدم',
+      /**
+       * Body of the notification shown once a known user is stored, where the name the current user gave them is interpolated as {nickname}, the version of their verified keys as {version} and the date they were verified on as {verifiedAt}. Version number should be prefixed with "v"
+       */
+      verifiedDescription: 'اللقب: "{nickname}" (v{version}) ({verifiedAt})',
+      /**
+       * Title of the error notification shown when the known user could not be stored
+       */
+      failed: 'فشل التحقّق',
     },
   },
   components: {
@@ -156,6 +399,274 @@ export default {
        */
       pending:
         'لا توجد تغييرات لم تُرفع بعد. | تغيير واحد لم يُرفع بعد وسيُفقد. | تغييران لم يُرفعا بعد وسيُفقدان. | {count} تغييرات لم تُرفع بعد وستُفقد. | {count} تغييرًا لم يُرفع بعد وسيُفقد. | {count} تغيير لم يُرفع بعد وسيُفقد.',
+    },
+    walletCreateModal: {
+      /**
+       * Title of the modal that creates a wallet
+       */
+      title: 'إنشاء محفظة',
+      /**
+       * Label of the wallet name field, in the modals that create and rename a wallet
+       */
+      name: 'الاسم',
+      /**
+       * Label of the button that submits the wallet creation form
+       */
+      create: 'إنشاء',
+      /**
+       * Title of the error notification shown when the wallet could not be created
+       */
+      failed: 'فشل إنشاء المحفظة',
+    },
+    walletEditModal: {
+      /**
+       * Title of the modal that renames a wallet
+       */
+      title: 'إعادة تسمية المحفظة',
+      /**
+       * Label of the button that submits the wallet rename form
+       */
+      save: 'حفظ',
+      /**
+       * Title of the error notification shown when the wallet could not be renamed
+       */
+      failed: 'فشلت إعادة تسمية المحفظة',
+    },
+    walletShareModal: {
+      /**
+       * Title of the modal that shares a wallet with a known user, where the name of the wallet is interpolated as {name}
+       */
+      title: 'مشاركة {name}',
+      /**
+       * Placeholder of the selector naming the known user to share the wallet with
+       */
+      peer: 'مستخدم معروف',
+      /**
+       * Option of the known user selector, where the name the current user gave the known user is interpolated as {nickname} and the version of their verified keys as {version}
+       */
+      peerOption: '{nickname} (الإصدار {version})',
+      /**
+       * Shown instead of the sharing form when the current user has no known user to share the wallet with
+       */
+      noPeers:
+        'أضِف شخصًا إلى المستخدمين المعروفين عبر رابط التعريف الخاص به أولًا.',
+      /**
+       * Tooltip of the button that submits the sharing form
+       */
+      shareTooltip: 'منح هذا المستخدم الوصول المحدّد إلى المحفظة',
+      /**
+       * Tooltip of the button that takes the access of a known user away
+       */
+      revokeTooltip: 'سحب وصول هذا المستخدم إلى المحفظة',
+      /**
+       * Title of the error notification shown when the wallet could not be shared
+       */
+      failed: 'فشلت المشاركة',
+    },
+    walletDeleteModal: {
+      /**
+       * Title of the modal asking the owner of a wallet to confirm deleting it
+       */
+      titleDelete: 'حذف المحفظة',
+      /**
+       * Title of the modal asking a user to confirm giving up their own access to a wallet somebody else owns
+       */
+      titleLeave: 'مغادرة المحفظة',
+      /**
+       * Paragraph of the delete modal shown to the owner of the wallet, where the name of the wallet is interpolated as {name}
+       */
+      deleting: 'حذف "{name}" يزيلها وكل ما فيها من هذا الجهاز.',
+      /**
+       * Paragraph of the delete modal shown to the owner of a wallet they shared with somebody
+       */
+      shared:
+        'كل من شاركتها معه يفقدها أيضًا ويتوقّف عن استلام تغييراتك. ومن لديه نسخة على جهازه بالفعل يمكنه الاحتفاظ بها، ولا سبيل إلى منع ذلك.',
+      /**
+       * Paragraph of the delete modal shown to a user who does not own the wallet, where the name of the wallet is interpolated as {name}
+       */
+      leaving:
+        'أنت تُزيل وصولك الخاص إلى "{name}" فقط. يحتفظ مالكها بها، ويمكنه مشاركتها معك مرة أخرى.',
+      /**
+       * Tooltip of the button that confirms deleting the wallet
+       */
+      deleteTooltip: 'حذف هذه المحفظة عن كل من شاركتها معه',
+      /**
+       * Tooltip of the button that confirms giving up the current user's own access to the wallet
+       */
+      leaveTooltip: 'إزالة وصولك الخاص إلى هذه المحفظة',
+      /**
+       * Title of the error notification shown when the wallet could not be deleted or left
+       */
+      failed: 'فشل الحذف',
+    },
+    walletRevokeModal: {
+      /**
+       * Title of the modal asking the owner of a wallet to confirm taking access away from the known users they unchecked
+       */
+      title: 'سحب الوصول',
+      /**
+       * Paragraph of the revoke modal explaining what unchecking someone does, where the name of the wallet is interpolated as {name}
+       */
+      warning:
+        'كل من تُلغي تحديده يفقد الوصول إلى {name}، وتحصل المحفظة على مفتاح جديد. ويحتفظ بالنسخة الموجودة على جهازه، ولا يستلم أي تغيير بعد ذلك.',
+      /**
+       * Paragraph of the revoke modal asking the owner to check the version of everyone who keeps access, since this is where the server could replay an old known user as the latest version of a peer
+       */
+      verify:
+        'تحقّق من الإصدار ومن تاريخ التحقّق لكل من يحتفظ بالوصول. إذا لم يكن أحدهم بالإصدار الذي تحقّقت منه، فألغِ العملية وتحقّق منه مرة أخرى عبر رابط تعريف قبل سحب الوصول.',
+      /**
+       * Shown under the name of each known user in the revoke modal, where the version of their verified keys is interpolated as {version} and the date they were verified on as {verifiedAt}
+       */
+      verified: 'الإصدار {version}، تم التحقّق في {verifiedAt}',
+      /**
+       * Shown in place of the version or the verification date of a known user the current user no longer has
+       */
+      unknown: '؟',
+      /**
+       * Tooltip of the button that confirms taking access away
+       */
+      revokeTooltip: 'سحب الوصول من كل من ألغيت تحديده',
+      /**
+       * Title of the error notification shown when the access could not be taken away
+       */
+      failed: 'فشل سحب الوصول',
+    },
+    walletContinueRotationModal: {
+      /**
+       * Title of the modal asking the user to confirm continuing a key rotation an ended session left behind
+       */
+      title: 'متابعة تبديل المفتاح؟',
+      /**
+       * Paragraph of the continue rotation modal explaining what continuing here does, where the name of the wallet is interpolated as {name}
+       */
+      warning:
+        'بدأ تبديل مفتاح {name} على هذا الجهاز في جلسة انتهت منذ ذلك الحين، وبياناته تنتظر هنا. لا تتابع إلا إذا كنت قد بدأته على هذا الجهاز. وإذا كان جهاز آخر يبدّل المفتاح الآن، فإن المتابعة هنا تُعطّل ذلك التبديل.',
+      /**
+       * Label of the button that confirms continuing the key rotation
+       */
+      continue: 'متابعة',
+      /**
+       * Tooltip of the button that confirms continuing the key rotation
+       */
+      continueTooltip: 'متابعة تبديل المفتاح على هذا الجهاز',
+      /**
+       * Title of the error notification shown when the key rotation could not be continued
+       */
+      failed: 'فشلت متابعة تبديل المفتاح',
+    },
+    shareKnownUser: {
+      /**
+       * Shown under the name of a known user whose keys changed since the current user verified them
+       */
+      stale: 'تغيّرت هوية هذا المستخدم منذ آخر مرة تحقّقت منها',
+    },
+    shareForgetModal: {
+      /**
+       * Title of the modal asking the user to confirm removing a known user
+       */
+      title: 'نسيان المستخدم؟',
+      /**
+       * Paragraph of the forget modal, where the name the current user gave the known user is interpolated as {nickname}
+       */
+      warning:
+        'نسيان "{nickname}" يزيله من المستخدمين المعروفين. لن تستطيع مشاركة المحافظ معه، وستتوقّف المحافظ التي شاركها معك عن العمل، إلى أن تتحقّق منه مرة أخرى عبر رابط تعريف جديد.',
+      /**
+       * Tooltip of the button that confirms removing the known user
+       */
+      forgetTooltip: 'إزالة هذا المستخدم من المستخدمين المعروفين',
+    },
+    shareGreetingModal: {
+      /**
+       * Title of the modal showing a greeting link that was just created
+       */
+      title: 'رابط التعريف الخاص بك',
+      /**
+       * Paragraph of the greeting link modal explaining how to hand the link over
+       */
+      description:
+        'اطلب من الشخص الذي تثق به أن يمسح رمز QR هذا وجهًا لوجه، أو أرسِل له الرابط أدناه عبر قناة آمنة.',
+      /**
+       * Label of the button that copies the greeting link to the clipboard
+       */
+      copy: 'نسخ الرابط',
+      /**
+       * Tooltip of the button that copies the greeting link to the clipboard
+       */
+      copyTooltip: 'نسخ رابط التعريف إلى الحافظة',
+      /**
+       * Title of the notification shown once the greeting link is on the clipboard
+       */
+      copied: 'تم نسخ رابط التعريف',
+    },
+    navLogin: {
+      /**
+       * Tooltip of the header button that redirects to the login page
+       */
+      tooltip: 'تسجيل الدخول إلى حسابك',
+    },
+    navLogout: {
+      /**
+       * Tooltip of the header button that logs out, which opens a confirmation modal
+       */
+      tooltip: 'تسجيل الخروج من حسابك على هذا الجهاز',
+    },
+    settingsAccessibilityVertical: {
+      /**
+       * Tooltip of the header button that opens the accessibility settings that allow changing the language and the theme
+       */
+      tooltip: 'تغيير اللغة والمظهر',
+    },
+    alertSecureChannel: {
+      /**
+       * Body of the notice shown on the greeting page
+       *
+       * Base text in which the content below is interpolated as a link
+       */
+      base: 'لا تقبل التعريف إلا من أشخاص تعرفهم، وعبر قنوات آمنة. {more}',
+      /**
+       * Name of the link to the page explaining what a secure channel is
+       *
+       * Content interpolated in the string above as a link
+       */
+      more: 'معرفة المزيد',
+      /**
+       * Tooltip of the link to the Naito Wallet documentation about sharing safely, section about secure channels
+       *
+       * Check official documentation name in the corresponding language
+       */
+      moreTooltip: 'كيف تشارك محفظة بأمان: القنوات الآمنة',
+    },
+    alertUsingOffline: {
+      /**
+       * Title of the notice shown on the home page when the app is used without an account
+       */
+      title: 'ملاحظة حول النسخة المجانية دون اتصال',
+      /**
+       * Body of the offline notice
+       *
+       * Base text in which the two contents below are interpolated as links
+       */
+      base: 'أنت تستخدم نسخة Naito Wallet التي تعمل دون اتصال، وهي {source} وستبقى كذلك دائمًا. لا توجد أي ميزة ناقصة أو محدودة، سوى تعذّر مزامنة محافظك ومشاركتها. وإذا أردت تشغيل المزامنة الفورية المشفّرة طرفًا إلى طرف ودعم من يقف خلف Naito Wallet، ففكّر في {account}!',
+      /**
+       * Name of the link to the page explaining Naito Wallet's commitments
+       *
+       * Content interpolated in the string above as a link
+       */
+      source: 'مجانية ومفتوحة المصدر',
+      /**
+       * Tooltip of the link to the Naito Wallet documentation about commitments
+       */
+      sourceTooltip: 'قراءة تعهّدات Naito Wallet',
+      /**
+       * Name of the link to the signup page
+       *
+       * Content interpolated in the base string as a link
+       */
+      account: 'إنشاء حساب',
+      /**
+       * Tooltip of the link to the signup page
+       */
+      accountTooltip: 'أنشِئ حسابًا لمزامنة محافظك ومشاركتها',
     },
     unlockModal: {
       /**

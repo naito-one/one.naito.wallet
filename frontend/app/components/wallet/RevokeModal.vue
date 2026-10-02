@@ -10,7 +10,7 @@ const target = defineModel<{
 } | null>({ required: true })
 const emit = defineEmits<{ revoked: [] }>()
 
-const { localeProperties } = useI18n()
+const { t, localeProperties } = useI18n()
 const failed = useErrorToast()
 const accessLevelLabel = useAccessLevelLabel()
 const { $rotation } = useNuxtApp()
@@ -49,7 +49,7 @@ function verifiedAt(userId: string) {
   const verified = peer(userId)?.verifiedAt
   return verified
     ? verified.toLocaleString(localeProperties.value.language)
-    : '?'
+    : t('components.walletRevokeModal.unknown')
 }
 
 /**
@@ -72,7 +72,7 @@ async function onConfirm() {
     emit('revoked')
     await $rotation.rotate(revoking.item.wallet.id, kept)
   } catch (e) {
-    failed('Revoking failed', e)
+    failed(t('components.walletRevokeModal.failed'), e)
   } finally {
     busy.value = false
   }
@@ -80,19 +80,17 @@ async function onConfirm() {
 </script>
 <template>
   <!-- the whole list is shown rather than the single revoked user, since this is where the server could replay an old known user, whose keys it knows, as the latest version of a peer who keeps access -->
-  <UModal v-model:open="open" title="Revoke access">
+  <UModal v-model:open="open" :title="$t('components.walletRevokeModal.title')">
     <template #body>
       <div v-if="target" class="flex flex-col gap-4">
         <p>
-          Everyone you uncheck loses access to
-          {{ target.item.wallet.name }}, which gets a new key. They keep the
-          copy already on their device and receive no further change.
+          {{
+            $t('components.walletRevokeModal.warning', {
+              name: target.item.wallet.name,
+            })
+          }}
         </p>
-        <p>
-          Check the version and the verification date of everyone who keeps
-          access. If one of them isn't the version you verified, cancel and
-          verify them again with a greeting link before revoking.
-        </p>
+        <p>{{ $t('components.walletRevokeModal.verify') }}</p>
         <ul class="flex flex-col gap-2">
           <li v-for="grant of issued" :key="grant.id">
             <UCheckbox v-model="keep[grant.id]" size="xl">
@@ -101,8 +99,14 @@ async function onConfirm() {
                 {{ accessLevelLabel(grant) }}
               </template>
               <template #description>
-                Version {{ peer(grant.userId)?.version ?? '?' }}, verified on
-                {{ verifiedAt(grant.userId) }}
+                {{
+                  $t('components.walletRevokeModal.verified', {
+                    version:
+                      peer(grant.userId)?.version ??
+                      $t('components.walletRevokeModal.unknown'),
+                    verifiedAt: verifiedAt(grant.userId),
+                  })
+                }}
               </template>
             </UCheckbox>
           </li>
@@ -111,15 +115,17 @@ async function onConfirm() {
           <UButton color="neutral" block variant="soft" @click="target = null">
             {{ $t('general.cancel') }}
           </UButton>
-          <UButton
-            color="error"
-            block
-            :loading="busy"
-            :disabled="!revoked.length"
-            @click="onConfirm"
-          >
-            Revoke
-          </UButton>
+          <UTooltip :text="$t('components.walletRevokeModal.revokeTooltip')">
+            <UButton
+              color="error"
+              block
+              :loading="busy"
+              :disabled="!revoked.length"
+              @click="onConfirm"
+            >
+              {{ $t('general.revoke') }}
+            </UButton>
+          </UTooltip>
         </div>
       </div>
     </template>

@@ -6,6 +6,7 @@ import { runAfterRedraw } from '~/utils'
 
 const item = defineModel<WalletItem | null>({ required: true })
 
+const { t } = useI18n()
 const failed = useErrorToast()
 
 const open = useTargetModal(item)
@@ -24,7 +25,7 @@ async function onConfirm() {
     await deleteWallet(deleted.wallet.id, deleted.held)
     item.value = null
   } catch (e) {
-    failed('Deleting failed', e)
+    failed(t('components.walletDeleteModal.failed'), e)
   } finally {
     busy.value = false
   }
@@ -33,32 +34,48 @@ async function onConfirm() {
 <template>
   <UModal
     v-model:open="open"
-    :title="item?.owner ? 'Delete wallet' : 'Leave wallet'"
+    :title="
+      item?.owner
+        ? $t('components.walletDeleteModal.titleDelete')
+        : $t('components.walletDeleteModal.titleLeave')
+    "
   >
     <template #body>
       <div v-if="item" class="flex flex-col gap-3">
         <template v-if="item.owner">
           <p>
-            Deleting "{{ item.wallet.name }}" removes it and everything in it
-            from this device.
+            {{
+              $t('components.walletDeleteModal.deleting', {
+                name: item.wallet.name,
+              })
+            }}
           </p>
           <p v-if="session && item.issued.length > 0">
-            Everyone you shared it with loses it too, and stops receiving your
-            changes. Whoever already has a copy on their device can decide to
-            keep it, and nothing can be done about that.
+            {{ $t('components.walletDeleteModal.shared') }}
           </p>
         </template>
         <p v-else>
-          You are only removing your own access to "{{ item.wallet.name }}". Its
-          owner keeps it, and can share it with you again.
+          {{
+            $t('components.walletDeleteModal.leaving', {
+              name: item.wallet.name,
+            })
+          }}
         </p>
         <div class="mt-3 flex gap-2">
           <UButton color="neutral" block variant="soft" @click="item = null">
             {{ $t('general.cancel') }}
           </UButton>
-          <UButton color="error" block :loading="busy" @click="onConfirm">
-            {{ item.owner ? 'Delete' : 'Leave' }}
-          </UButton>
+          <UTooltip
+            :text="
+              item.owner
+                ? $t('components.walletDeleteModal.deleteTooltip')
+                : $t('components.walletDeleteModal.leaveTooltip')
+            "
+          >
+            <UButton color="error" block :loading="busy" @click="onConfirm">
+              {{ item.owner ? $t('general.delete') : $t('general.leave') }}
+            </UButton>
+          </UTooltip>
         </div>
       </div>
     </template>

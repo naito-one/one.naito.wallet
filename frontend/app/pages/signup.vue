@@ -168,11 +168,15 @@ onMounted(() => {
           <template #label>
             <i18n-t keypath="pages.signup.form.readManual.base" tag="span">
               <template v-slot:manual>
-                <ULink
-                  class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
-                  ><UIcon name="material-symbols:open-in-new-rounded" />
-                  {{ $t('pages.signup.form.readManual.manual') }}</ULink
+                <UTooltip
+                  :text="$t('pages.signup.form.readManual.manualTooltip')"
                 >
+                  <ULink
+                    class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
+                    ><UIcon name="material-symbols:open-in-new-rounded" />
+                    {{ $t('pages.signup.form.readManual.manual') }}</ULink
+                  >
+                </UTooltip>
               </template>
             </i18n-t>
           </template>
@@ -184,11 +188,15 @@ onMounted(() => {
           <template #label>
             <i18n-t keypath="pages.signup.form.stayInformed.base" tag="span">
               <template v-slot:channels>
-                <ULink
-                  class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
-                  ><UIcon name="material-symbols:open-in-new-rounded" />
-                  {{ $t('pages.signup.form.stayInformed.channels') }}</ULink
+                <UTooltip
+                  :text="$t('pages.signup.form.stayInformed.channelsTooltip')"
                 >
+                  <ULink
+                    class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
+                    ><UIcon name="material-symbols:open-in-new-rounded" />
+                    {{ $t('pages.signup.form.stayInformed.channels') }}</ULink
+                  >
+                </UTooltip>
               </template>
             </i18n-t>
           </template>

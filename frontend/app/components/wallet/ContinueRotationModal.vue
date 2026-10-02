@@ -51,9 +51,13 @@ async function onConfirm() {
           <UButton color="neutral" block variant="soft" @click="item = null">
             {{ $t('general.cancel') }}
           </UButton>
-          <UButton block :loading="busy" @click="onConfirm">
-            {{ $t('components.walletContinueRotationModal.continue') }}
-          </UButton>
+          <UTooltip
+            :text="$t('components.walletContinueRotationModal.continueTooltip')"
+          >
+            <UButton block :loading="busy" @click="onConfirm">
+              {{ $t('components.walletContinueRotationModal.continue') }}
+            </UButton>
+          </UTooltip>
         </div>
       </div>
     </template>

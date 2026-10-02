@@ -284,13 +284,21 @@ async function fork(item: WalletItem) {
         ></div>
         <!-- Name and options -->
         <div class="relative z-10 flex">
-          <ULink
-            :to="`wallets/${item.wallet.id}`"
-            :disabled="item.unopened"
-            class="text-default flex w-0 grow flex-col p-4"
+          <UTooltip
+            :text="
+              item.unopened
+                ? $t('pages.index.actions.openUnopened')
+                : $t('pages.index.actions.open')
+            "
           >
-            <span class="truncate">{{ item.wallet.name }}</span>
-          </ULink>
+            <ULink
+              :to="`wallets/${item.wallet.id}`"
+              :disabled="item.unopened"
+              class="text-default flex w-0 grow flex-col p-4"
+            >
+              <span class="truncate">{{ item.wallet.name }}</span>
+            </ULink>
+          </UTooltip>
           <UBadge
             v-if="issuerName(item)"
             size="lg"
@@ -300,65 +308,76 @@ async function fork(item: WalletItem) {
             class="self-center"
           />
           <!-- FIXME: this button isn't what was mocked up. But right now, rotations resume automatically, so it's never shown -->
-          <UButton
+          <UTooltip
             v-if="item.stuck"
-            color="neutral"
-            variant="ghost"
-            class="w-13 justify-center rounded-none"
-            :title="$t('pages.index.actions.continueRotation')"
-            @click="continuing = item"
+            :text="$t('pages.index.actions.continueRotation')"
           >
-            <UIcon name="material-symbols:lock-reset-rounded" />
-          </UButton>
+            <UButton
+              color="neutral"
+              variant="ghost"
+              class="w-13 justify-center rounded-none"
+              :aria-label="$t('pages.index.actions.continueRotation')"
+              @click="continuing = item"
+            >
+              <UIcon name="material-symbols:lock-reset-rounded" />
+            </UButton>
+          </UTooltip>
           <!-- The share button is simply not shown when using without account -->
-          <UButton
-            v-if="item.owner && session"
-            color="neutral"
-            variant="ghost"
-            class="w-13 justify-center rounded-none"
-            :title="$t('pages.index.actions.share')"
-            @click="sharing = item"
-            :disabled="!canModify(item)"
+          <UTooltip v-if="item.owner && session" :text="$t('general.share')">
+            <UButton
+              color="neutral"
+              variant="ghost"
+              class="w-13 justify-center rounded-none"
+              :aria-label="$t('general.share')"
+              @click="sharing = item"
+              :disabled="!canModify(item)"
+            >
+              <UIcon name="material-symbols:share-outline" />
+            </UButton>
+          </UTooltip>
+          <UTooltip :text="$t('pages.index.actions.rename')">
+            <UButton
+              color="neutral"
+              variant="ghost"
+              class="w-13 justify-center rounded-none"
+              :aria-label="$t('pages.index.actions.rename')"
+              @click="editing = item.wallet"
+              :disabled="!item.canWrite || item.unopened || !canModify(item)"
+            >
+              <UIcon name="material-symbols:edit-outline-rounded" />
+            </UButton>
+          </UTooltip>
+          <UTooltip :text="$t('pages.index.actions.fork')">
+            <UButton
+              color="neutral"
+              variant="ghost"
+              class="w-13 justify-center rounded-none"
+              :aria-label="$t('pages.index.actions.fork')"
+              :loading="forking === item.wallet.id"
+              :disabled="forking !== null || item.unopened"
+              @click="fork(item)"
+            >
+              <UIcon
+                v-if="forking !== item.wallet.id"
+                name="material-symbols:content-copy-outline-rounded"
+              />
+            </UButton>
+          </UTooltip>
+          <UTooltip
+            :text="item.owner ? $t('general.delete') : $t('general.leave')"
           >
-            <UIcon name="material-symbols:share-outline" />
-          </UButton>
-          <UButton
-            color="neutral"
-            variant="ghost"
-            class="w-13 justify-center rounded-none"
-            :title="$t('pages.index.actions.rename')"
-            @click="editing = item.wallet"
-            :disabled="!item.canWrite || item.unopened || !canModify(item)"
-          >
-            <UIcon name="material-symbols:edit-outline-rounded" />
-          </UButton>
-          <UButton
-            color="neutral"
-            variant="ghost"
-            class="w-13 justify-center rounded-none"
-            :title="$t('pages.index.actions.fork')"
-            :loading="forking === item.wallet.id"
-            :disabled="forking !== null || item.unopened"
-            @click="fork(item)"
-          >
-            <UIcon
-              v-if="forking !== item.wallet.id"
-              name="material-symbols:content-copy-outline-rounded"
-            />
-          </UButton>
-          <UButton
-            color="neutral"
-            variant="ghost"
-            class="w-13 justify-center rounded-none rounded-r-md"
-            :title="
-              item.owner
-                ? $t('pages.index.actions.delete')
-                : $t('pages.index.actions.leave')
-            "
-            @click="deleting = item"
-          >
-            <UIcon name="material-symbols:delete-outline-rounded" />
-          </UButton>
+            <UButton
+              color="neutral"
+              variant="ghost"
+              class="w-13 justify-center rounded-none rounded-r-md"
+              :aria-label="
+                item.owner ? $t('general.delete') : $t('general.leave')
+              "
+              @click="deleting = item"
+            >
+              <UIcon name="material-symbols:delete-outline-rounded" />
+            </UButton>
+          </UTooltip>
         </div>
         <!-- Notes -->
         <div v-if="note" class="relative z-10 p-4 pt-0">
@@ -382,13 +401,15 @@ async function fork(item: WalletItem) {
         </div>
       </li>
     </ul>
-    <UButton
-      leading-icon="material-symbols:new-window-rounded"
-      block
-      @click="creating = true"
-      class="my-6"
-      >{{ $t('pages.index.create') }}</UButton
-    >
+    <UTooltip :text="$t('pages.index.createTooltip')">
+      <UButton
+        leading-icon="material-symbols:new-window-rounded"
+        block
+        @click="creating = true"
+        class="my-6"
+        >{{ $t('pages.index.create') }}</UButton
+      >
+    </UTooltip>
 
     <AlertUsingOffline class="mt-auto" />
   </div>

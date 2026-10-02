@@ -120,13 +120,15 @@ async function onSubmit() {
             <span class="grow truncate">
               {{ nickname(grant.userId) }}, {{ accessLevelLabel(grant) }}
             </span>
-            <UButton
-              color="neutral"
-              variant="ghost"
-              @click="emit('revoke', grant)"
-            >
-              {{ $t('components.walletShareModal.revoke') }}
-            </UButton>
+            <UTooltip :text="$t('components.walletShareModal.revokeTooltip')">
+              <UButton
+                color="neutral"
+                variant="ghost"
+                @click="emit('revoke', grant)"
+              >
+                {{ $t('general.revoke') }}
+              </UButton>
+            </UTooltip>
           </li>
         </ul>
         <p v-if="!peers.length">
@@ -164,9 +166,11 @@ async function onSubmit() {
               ]"
             />
           </UFormField>
-          <UButton type="submit" :loading="busy">
-            {{ $t('components.walletShareModal.share') }}
-          </UButton>
+          <UTooltip :text="$t('components.walletShareModal.shareTooltip')">
+            <UButton type="submit" :loading="busy">
+              {{ $t('general.share') }}
+            </UButton>
+          </UTooltip>
         </UForm>
       </div>
     </template>

@@ -46,6 +46,30 @@ export default {
      * Label of the button that closes a modal without doing anything
      */
     cancel: 'Cancel',
+    /**
+     * Label of the button that closes a modal showing information, where there is nothing to cancel
+     */
+    close: 'Close',
+    /**
+     * Label of every button that shares a wallet with a known user: the tooltip of the home page button that opens the share modal and the submit button of that modal
+     */
+    share: 'Share',
+    /**
+     * Label of every button that takes the access of a known user away: the one in the list of people a wallet is shared with and the confirmation button of the revoke modal
+     */
+    revoke: 'Revoke',
+    /**
+     * Label of every button that deletes a wallet the current user owns, for everyone it was shared with: the tooltip of the home page button and the confirmation button of the delete modal
+     */
+    delete: 'Delete',
+    /**
+     * Label of every button that removes the current user's own access to a wallet somebody else owns: the tooltip of the home page button and the confirmation button of the delete modal
+     */
+    leave: 'Leave',
+    /**
+     * Label of every button that removes a known user: the tooltip of the share page button and the confirmation button of the forget modal
+     */
+    forget: 'Forget',
     accessLevel: {
       /**
        * Access level that lets a known user read a wallet without changing it, shown in the list of people a wallet is shared with and as an option of the access level selector
@@ -121,6 +145,10 @@ export default {
            * Content interpolated in the string above as a link
            */
           manual: 'the manual',
+          /**
+           * Tooltip of the link to the Naito Wallet user manual in the signup form
+           */
+          manualTooltip: 'Read the manual of Naito Wallet',
         },
         stayInformed: {
           /**
@@ -135,6 +163,11 @@ export default {
            * Content interpolated in the string above as a link
            */
           channels: 'public channels',
+          /**
+           * Tooltip of the link to the page listing public channels of Naito Wallet in the signup form
+           */
+          channelsTooltip:
+            'See options for following the Naito Wallet legal and product updates',
         },
       },
       /**
@@ -151,6 +184,10 @@ export default {
        * Label of the button to create a new wallet on the home page
        */
       create: 'Create wallet',
+      /**
+       * Tooltip of the button to create a new wallet on the home page
+       */
+      createTooltip: 'Create an empty wallet only you can read',
       status: {
         /**
          * Shown under the name of a wallet whose key is being replaced by this device right now
@@ -186,13 +223,17 @@ export default {
       },
       actions: {
         /**
+         * Tooltip of the link that opens a wallet
+         */
+        open: 'Open this wallet',
+        /**
+         * Tooltip of the link of a wallet shared with the current user that they cannot open
+         */
+        openUnopened: 'This wallet cannot be opened',
+        /**
          * Tooltip of the button that continues a key rotation an ended session left behind
          */
         continueRotation: 'Continue the rotation',
-        /**
-         * Tooltip of the button that opens the modal to share a wallet with a known user
-         */
-        share: 'Share',
         /**
          * Tooltip of the button that opens the modal to rename a wallet
          */
@@ -201,14 +242,6 @@ export default {
          * Tooltip of the button that copies a wallet into a new one, shared with no one
          */
         fork: 'Fork',
-        /**
-         * Tooltip of the button that deletes a wallet the current user owns, for everyone it was shared with
-         */
-        delete: 'Delete',
-        /**
-         * Tooltip of the button that removes the current user's own access to a wallet somebody else owns
-         */
-        leave: 'Leave',
       },
       /**
        * Placeholder name of a wallet shared with the current user that they can't open yet, so its real name is unknown
@@ -223,11 +256,126 @@ export default {
        */
       forkFailed: 'Forking failed',
     },
+    share: {
+      /**
+       * Title of the page, shown as tooltip in the nav
+       */
+      share: 'Share',
+      greetingLink: {
+        /**
+         * Heading of the section that creates a greeting link
+         */
+        title: 'Your greeting link',
+        /**
+         * Shown under the heading of the section that creates a greeting link
+         */
+        description:
+          'Generate a shareable link so others can verify your identity and share wallets with you',
+        /**
+         * Label of the field naming the nickname a greeting link introduces the current user under
+         */
+        nickname: 'Nickname',
+        /**
+         * Label of the button that creates a greeting link
+         */
+        create: 'Get link',
+        /**
+         * Tooltip of the button that open the modal containing the greeting link and a QR code
+         */
+        createTooltip:
+          'Create a link and QR code that introduces you under this nickname',
+      },
+      knownUsers: {
+        /**
+         * Heading of the section listing the known users
+         */
+        title: 'Known users',
+        /**
+         * Shown under the heading of the section listing the known users
+         */
+        description: 'Users whose identities you previously verified',
+        /**
+         * Shown instead of the list of known users when the current user has verified nobody yet
+         */
+        empty:
+          "Nobody yet. Open someone's greeting link to add them, or scan their QR code below.",
+        /**
+         * Label of the button that reads a greeting link from a QR code
+         */
+        scan: 'Add user from QR code',
+        /**
+         * Tooltip of the button that reads a greeting link from a QR code
+         */
+        scanTooltip:
+          'Open the camera to scan the greeting QR code of someone you are with',
+      },
+    },
     greeting: {
       /**
        * Title of the page that opens when a user shares a greeting link with you
        */
       greeting: 'Greeting',
+      /**
+       * Shown under the title when the greeting link introduces the keys the current user already verified, so there is nothing left to do
+       */
+      alreadyKnown: 'You already verified this user',
+      /**
+       * Shown under the title when the greeting link introduces someone the current user has never verified, where the nickname the link carries is interpolated as {nickname}
+       */
+      introducing: 'A user is introducing themselves as: "{nickname}"',
+      /**
+       * Shown under the title when the greeting link introduces new keys of someone the current user already verified, where the nickname the link carries is interpolated as {nickname}
+       */
+      introducingKnown:
+        'A user you previously verified is introducing themselves as: "{nickname}"',
+      /**
+       * Shown under the title when the greeting link cannot be read
+       */
+      damaged: 'This greeting link is incomplete or damaged',
+      /**
+       * Shown above the known user entry the current user already holds for whoever the greeting link introduces
+       */
+      previous: 'Previous entry for the same user',
+      /**
+       * Label of the field naming the known user, shown when the current user has no entry for them yet
+       */
+      nickname: 'Your nickname for them',
+      /**
+       * Label of the field naming the known user, shown when the current user already has an entry for them
+       */
+      newNickname: 'Your new nickname for them',
+      /**
+       * Label of the button that stores a new known user
+       */
+      add: 'Add to known users',
+      /**
+       * Tooltip of the button that stores a new known user
+       */
+      addTooltip: 'Verify this user and add them to your known users',
+      /**
+       * Label of the button that replaces the known user entry the current user already holds
+       */
+      update: 'Update known user',
+      /**
+       * Tooltip of the button that replaces the known user entry the current user already holds
+       */
+      updateTooltip: 'Verify the new keys of this user and replace their entry',
+      /**
+       * Label of the button that returns to the share page
+       */
+      back: 'Go back',
+      /**
+       * Title of the notification shown once a known user is stored
+       */
+      verified: 'User verified',
+      /**
+       * Body of the notification shown once a known user is stored, where the name the current user gave them is interpolated as {nickname}, the version of their verified keys as {version} and the date they were verified on as {verifiedAt}. Version number should be prefixed with "v"
+       */
+      verifiedDescription: 'Nickname: "{nickname}" (v{version}) ({verifiedAt})',
+      /**
+       * Title of the error notification shown when the known user could not be stored
+       */
+      failed: 'Verification failed',
     },
   },
   components: {
@@ -305,17 +453,86 @@ export default {
       noPeers:
         'Add someone to your known users with their greeting link first.',
       /**
-       * Label of the button that submits the sharing form
+       * Tooltip of the button that submits the sharing form
        */
-      share: 'Share',
+      shareTooltip: 'Give this known user the chosen access to the wallet',
       /**
-       * Label of the button that takes the access of a known user away, which opens a confirmation modal
+       * Tooltip of the button that takes the access of a known user away
        */
-      revoke: 'Revoke',
+      revokeTooltip: 'Take this user’s access to the wallet away',
       /**
        * Title of the error notification shown when the wallet could not be shared
        */
       failed: 'Sharing failed',
+    },
+    walletDeleteModal: {
+      /**
+       * Title of the modal asking the owner of a wallet to confirm deleting it
+       */
+      titleDelete: 'Delete wallet',
+      /**
+       * Title of the modal asking a user to confirm giving up their own access to a wallet somebody else owns
+       */
+      titleLeave: 'Leave wallet',
+      /**
+       * Paragraph of the delete modal shown to the owner of the wallet, where the name of the wallet is interpolated as {name}
+       */
+      deleting:
+        'Deleting "{name}" removes it and everything in it from this device.',
+      /**
+       * Paragraph of the delete modal shown to the owner of a wallet they shared with somebody
+       */
+      shared:
+        'Everyone you shared it with loses it too, and stops receiving your changes. Whoever already has a copy on their device can decide to keep it, and nothing can be done about that.',
+      /**
+       * Paragraph of the delete modal shown to a user who does not own the wallet, where the name of the wallet is interpolated as {name}
+       */
+      leaving:
+        'You are only removing your own access to "{name}". Its owner keeps it, and can share it with you again.',
+      /**
+       * Tooltip of the button that confirms deleting the wallet
+       */
+      deleteTooltip: 'Delete this wallet for everyone it is shared with',
+      /**
+       * Tooltip of the button that confirms giving up the current user's own access to the wallet
+       */
+      leaveTooltip: 'Remove your own access to this wallet',
+      /**
+       * Title of the error notification shown when the wallet could not be deleted or left
+       */
+      failed: 'Deleting failed',
+    },
+    walletRevokeModal: {
+      /**
+       * Title of the modal asking the owner of a wallet to confirm taking access away from the known users they unchecked
+       */
+      title: 'Revoke access',
+      /**
+       * Paragraph of the revoke modal explaining what unchecking someone does, where the name of the wallet is interpolated as {name}
+       */
+      warning:
+        'Everyone you uncheck loses access to {name}, which gets a new key. They keep the copy already on their device and receive no further change.',
+      /**
+       * Paragraph of the revoke modal asking the owner to check the version of everyone who keeps access, since this is where the server could replay an old known user as the latest version of a peer
+       */
+      verify:
+        "Check the version and the verification date of everyone who keeps access. If one of them isn't the version you verified, cancel and verify them again with a greeting link before revoking.",
+      /**
+       * Shown under the name of each known user in the revoke modal, where the version of their verified keys is interpolated as {version} and the date they were verified on as {verifiedAt}
+       */
+      verified: 'Version {version}, verified on {verifiedAt}',
+      /**
+       * Shown in place of the version or the verification date of a known user the current user no longer has
+       */
+      unknown: '?',
+      /**
+       * Tooltip of the button that confirms taking access away
+       */
+      revokeTooltip: 'Take the access of everyone you unchecked away',
+      /**
+       * Title of the error notification shown when the access could not be taken away
+       */
+      failed: 'Revoking failed',
     },
     walletContinueRotationModal: {
       /**
@@ -332,9 +549,127 @@ export default {
        */
       continue: 'Continue',
       /**
+       * Tooltip of the button that confirms continuing the key rotation
+       */
+      continueTooltip: 'Continue the key rotation on this device',
+      /**
        * Title of the error notification shown when the key rotation could not be continued
        */
       failed: 'Continuing the rotation failed',
+    },
+    shareKnownUser: {
+      /**
+       * Shown under the name of a known user whose keys changed since the current user verified them
+       */
+      stale: 'This user’s identity changed since you last verified them',
+    },
+    shareForgetModal: {
+      /**
+       * Title of the modal asking the user to confirm removing a known user
+       */
+      title: 'Forget user?',
+      /**
+       * Paragraph of the forget modal, where the name the current user gave the known user is interpolated as {nickname}
+       */
+      warning:
+        'Forgetting "{nickname}" removes them from your known users. You cannot share wallets with them anymore, and the wallets they shared with you stop being usable, until you verify them again with a new greeting link.',
+      /**
+       * Tooltip of the button that confirms removing the known user
+       */
+      forgetTooltip: 'Remove this user from your known users',
+    },
+    shareGreetingModal: {
+      /**
+       * Title of the modal showing a greeting link that was just created
+       */
+      title: 'Your greeting link',
+      /**
+       * Paragraph of the greeting link modal explaining how to hand the link over
+       */
+      description:
+        'Have the person you trust scan this QR code in person, or send them the link below through a secure channel.',
+      /**
+       * Label of the button that copies the greeting link to the clipboard
+       */
+      copy: 'Copy link',
+      /**
+       * Tooltip of the button that copies the greeting link to the clipboard
+       */
+      copyTooltip: 'Copy the greeting link to the clipboard',
+      /**
+       * Title of the notification shown once the greeting link is on the clipboard
+       */
+      copied: 'Greeting link copied',
+    },
+    navLogin: {
+      /**
+       * Tooltip of the header button that redirects to the login page
+       */
+      tooltip: 'Log in to your account',
+    },
+    navLogout: {
+      /**
+       * Tooltip of the header button that logs out, which opens a confirmation modal
+       */
+      tooltip: 'Log out of your account on this device',
+    },
+    settingsAccessibilityVertical: {
+      /**
+       * Tooltip of the header button that opens the accessibility settings that allow changing the language and the theme
+       */
+      tooltip: 'Change the language and the theme',
+    },
+    alertSecureChannel: {
+      /**
+       * Body of the notice shown on the greeting page
+       *
+       * Base text in which the content below is interpolated as a link
+       */
+      base: 'Only accept greetings from people you know, transmitted through secure channels. {more}',
+      /**
+       * Name of the link to the page explaining what a secure channel is
+       *
+       * Content interpolated in the string above as a link
+       */
+      more: 'Learn more',
+      /**
+       * Tooltip of the link to the Naito Wallet documentation about sharing safely, section about secure channels
+       *
+       * Check official documentation name in the corresponding language
+       */
+      moreTooltip: 'How to safely share a wallet: Secure channels',
+    },
+    alertUsingOffline: {
+      /**
+       * Title of the notice shown on the home page when the app is used without an account
+       */
+      title: 'Free offline version notice',
+      /**
+       * Body of the offline notice
+       *
+       * Base text in which the two contents below are interpolated as links
+       */
+      base: 'You are using the offline version of Naito Wallet, which is and will forever stay {source}. There are zero missing or limited features, except for the inability to sync and share your wallets. If you would like to enable real-time end-to-end encrypted syncing as well as support the people behind Naito Wallet, consider {account}!',
+      /**
+       * Name of the link to the page explaining Naito Wallet's commitments
+       *
+       * Content interpolated in the string above as a link
+       */
+      source: 'free and open source',
+      /**
+       * Tooltip of the link to the Naito Wallet documentation about commitments
+       */
+      sourceTooltip: 'Read Naito Wallet Commitments',
+      /**
+       * Name of the link to the signup page
+       *
+       * Content interpolated in the base string as a link
+       */
+      account: 'creating an account',
+      /**
+       * Tooltip of the link to the signup page
+       */
+      accountTooltip: 'Create an account to sync and share your wallets',
     },
     unlockModal: {
       /**
