@@ -44,6 +44,7 @@ import {
   shareWallet,
   signup,
   unlock,
+  unloadLosesChanges,
   unverifiedIssuer,
   unwrapHeldGrants,
   type VerifiedPeer,
@@ -181,7 +182,11 @@ function fakeServer() {
 }
 
 let server: ReturnType<typeof fakeServer>
-let local: { pending: number; clear: Mock<() => Promise<void>> }
+let local: {
+  pending: number
+  revoked: number
+  clear: Mock<() => Promise<void>>
+}
 
 const USERNAME = 'brave-otter-42'
 const PASSWORD = 'correct horse battery staple'
@@ -239,8 +244,12 @@ async function asPeer(during?: () => Promise<void>) {
 
 beforeEach(() => {
   server = fakeServer()
-  local = { pending: 0, clear: vi.fn(async () => {}) }
-  attachLocalData({ pending: () => local.pending, clear: local.clear })
+  local = { pending: 0, revoked: 0, clear: vi.fn(async () => {}) }
+  attachLocalData({
+    pending: () => local.pending,
+    revoked: () => local.revoked,
+    clear: local.clear,
+  })
 })
 
 afterEach(async () => {
@@ -360,7 +369,11 @@ describe('login', () => {
     // a reload keeps only the stored session
     vi.resetModules()
     const reloaded = await import('./session')
-    reloaded.attachLocalData({ pending: () => 0, clear: local.clear })
+    reloaded.attachLocalData({
+      pending: () => 0,
+      revoked: () => 0,
+      clear: local.clear,
+    })
 
     await reloaded.login(PEER_USERNAME, PASSWORD)
 
@@ -395,7 +408,11 @@ describe('discardUntrusted', () => {
     await signup(USERNAME, PASSWORD, false) // not trusted
     vi.resetModules()
     const reloaded = await import('./session')
-    reloaded.attachLocalData({ pending: () => 0, clear: local.clear })
+    reloaded.attachLocalData({
+      pending: () => 0,
+      revoked: () => 0,
+      clear: local.clear,
+    })
 
     await reloaded.discardUntrusted()
 
@@ -410,6 +427,27 @@ describe('discardUntrusted', () => {
     await discardUntrusted()
 
     expect(session.value?.username).toBe(USERNAME)
+  })
+})
+
+describe('unloadLosesChanges', () => {
+  it('counts the copy of a revoked wallet, and nothing on a trusted device', async () => {
+    await signup(USERNAME, PASSWORD, false) // not trusted
+    expect(unloadLosesChanges()).toBe(false)
+
+    local.revoked = 1
+    expect(unloadLosesChanges()).toBe(true)
+
+    await logout()
+    await signup(USERNAME, PASSWORD)
+    expect(unloadLosesChanges()).toBe(false)
+  })
+
+  it('counts changes still waiting to upload', async () => {
+    await signup(USERNAME, PASSWORD, false) // not trusted
+    local.pending = 3
+
+    expect(unloadLosesChanges()).toBe(true)
   })
 })
 

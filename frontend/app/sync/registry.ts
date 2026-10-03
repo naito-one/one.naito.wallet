@@ -278,6 +278,13 @@ export type SyncTableName = keyof typeof syncTables
 export const syncTableList: ClientSyncTable[] = Object.values(syncTables)
 
 /**
+ * Every table inside a wallet, which is what holding the whole of one needs. A wallet kept available offline holds all of their streams open, and forking one settles them first
+ */
+export const WALLET_TABLES = (
+  Object.keys(syncTables) as SyncTableName[]
+).filter((name) => syncTables[name].scope === 'wallet')
+
+/**
  * Always open while a user is logged in, since together they decide which domain keys are held: the grants, and the known users vouching for whoever issued them
  */
 export const KEY_TABLES = [

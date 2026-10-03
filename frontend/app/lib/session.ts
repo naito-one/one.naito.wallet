@@ -57,6 +57,10 @@ export interface LocalData {
    */
   pending(): number
   /**
+   * Wallets whose access was revoked whose rows are still stored here, which only the user keeping or deleting them gets rid of. Synchronous, so an unload handler can ask
+   */
+  revoked(): number
+  /**
    * Stop syncing, and delete every synced row, cursor and queued change
    */
   clear(): Promise<void>
@@ -209,6 +213,13 @@ export function attachLocalData(data: LocalData) {
  */
 export function pendingChanges(): number {
   return localData?.pending() ?? 0
+}
+
+/**
+ * Wallets whose access was revoked whose rows are still stored here, which logging out loses if the device isn't trusted
+ */
+export function revokedWallets(): number {
+  return localData?.revoked() ?? 0
 }
 
 function remember(
@@ -382,12 +393,14 @@ export async function logout() {
 }
 
 /**
- * True if we would loose changes by unloading the page (untrusted device & pending changes).
+ * True if we would loose data by unloading the page: an untrusted device with pending changes, or with the rows of a wallet whose access was revoked still stored
+ *
+ * We can't promise what is stored of such a wallet is all of it, since an untrusted session downloads a wallet only while a page shows it, but discarding data the user may want to keep is worse than warning about data with holes in it
  *
  * Used to toggle the `beforeunload` event
  */
 export function unloadLosesChanges(): boolean {
-  return untrustedSession() && pendingChanges() > 0
+  return untrustedSession() && (pendingChanges() > 0 || revokedWallets() > 0)
 }
 
 /**

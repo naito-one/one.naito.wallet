@@ -37,11 +37,7 @@ const dockItems: DockItem[] = [
 <template>
   <nav>
     <ul class="border-accented flex border-t">
-      <li
-        class="grow basis-0"
-        v-for="item in dockItems"
-        :aria-label="$t(item.label)"
-      >
+      <li class="grow basis-0" v-for="item in dockItems">
         <UTooltip :text="$t(item.label)">
           <ULink
             class="group/nav flex h-14 items-center justify-center"

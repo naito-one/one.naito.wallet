@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { open, busy, pending, rotating, onConfirm } = useLogout()
+const { open, busy, pending, revoked, rotating, onConfirm } = useLogout()
 </script>
 <template>
   <UModal v-model:open="open" :title="$t('components.logoutModal.title')">
@@ -9,6 +9,9 @@ const { open, busy, pending, rotating, onConfirm } = useLogout()
         <p v-if="rotating">{{ $t('components.logoutModal.rotating') }}</p>
         <p v-if="pending > 0">
           {{ $t('components.logoutModal.pending', pending) }}
+        </p>
+        <p v-if="revoked > 0">
+          {{ $t('components.logoutModal.revoked', revoked) }}
         </p>
         <div class="mt-3 flex justify-end gap-2">
           <UButton color="neutral" block variant="soft" @click="open = false">

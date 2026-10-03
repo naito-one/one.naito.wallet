@@ -18,28 +18,37 @@ const { localeProperties } = useI18n()
       class="stripes absolute top-0 left-0 h-full w-full"
     ></div>
     <div class="relative z-10 flex items-center gap-1">
-      <span class="grow truncate rounded-l-md p-4">{{ r.peer.nickname }}</span>
+      <UTooltip :text="$t('components.shareKnownUser.nicknameTooltip')">
+        <span class="grow truncate rounded-l-md p-4">{{
+          r.peer.nickname
+        }}</span>
+      </UTooltip>
 
-      <UBadge
-        size="lg"
-        color="secondary"
-        variant="solid"
-        :label="`v${r.peer.version}`"
-      />
-      <UBadge
-        :class="canForget ? '' : 'mr-4'"
-        size="lg"
-        color="secondary"
-        variant="solid"
-        :label="r.peer.verifiedAt.toLocaleDateString(localeProperties.language)"
-      />
+      <UTooltip :text="$t('components.shareKnownUser.versionTooltip')">
+        <UBadge
+          size="lg"
+          color="secondary"
+          variant="solid"
+          :label="`v${r.peer.version}`"
+        />
+      </UTooltip>
+      <UTooltip :text="$t('components.shareKnownUser.dateTooltip')">
+        <UBadge
+          :class="canForget ? '' : 'mr-4'"
+          size="lg"
+          color="secondary"
+          variant="solid"
+          :label="
+            r.peer.verifiedAt.toLocaleDateString(localeProperties.language)
+          "
+        />
+      </UTooltip>
 
       <UTooltip v-if="canForget" :text="$t('general.forget')">
         <UButton
           color="neutral"
           variant="ghost"
           class="w-13 justify-center rounded-none rounded-r-md"
-          :aria-label="$t('general.forget')"
           @click="$emit('forget')"
         >
           <UIcon name="material-symbols:delete-outline-rounded" />

@@ -53,7 +53,12 @@ import {
 import { decode, encode } from './codec'
 import type { WireStream } from './connection'
 import { SyncEngine } from './engine'
-import { syncTables, type ClientSyncTable, type Row } from './registry'
+import {
+  syncTables,
+  WALLET_TABLES,
+  type ClientSyncTable,
+  type Row,
+} from './registry'
 import { KeyRotation } from './rotation'
 import { createLocalStore, type LocalDb } from './store'
 
@@ -829,7 +834,7 @@ describe('sync engine', () => {
       name: 'Savings',
     })
     // no page asked for the stream, so it closes once nothing is left to upload
-    await server.until(() => server.current(`accounts:${WALLET}`) === undefined)
+    expect(server.current(`accounts:${WALLET}`)).toBeUndefined()
   })
 
   it('never uploads a received row', async () => {
@@ -955,7 +960,9 @@ describe('sync engine', () => {
     await server.current(`wallet_grants_held:${USER}`)!.reply({
       rows: [await wire(syncTables.wallet_grants_held, grant())],
     })
-    await server.until(() => server.opened(`accounts:${WALLET}`).length === 2)
+    await engine.idle()
+
+    expect(server.opened(`accounts:${WALLET}`)).toHaveLength(2)
   })
 
   it('keeps the streams the old and new demands share, and closes the others', async () => {
@@ -1225,8 +1232,115 @@ describe('sync engine', () => {
         rows: [await walletWire(false)],
       })
 
+      await engine.idle()
+
       expect(await db.select().from(schema.walletRotations)).toEqual([])
-      await until(() => !engine.status.locked.includes(WALLET))
+      expect(engine.status.locked).not.toContain(WALLET)
+    })
+  })
+
+  describe('a wallet kept available offline', () => {
+    it('opens every one of its streams with no page asking for them', async () => {
+      await db.insert(schema.walletGrants).values(grant())
+      await db.insert(schema.offlineWallets).values({ walletId: WALLET })
+
+      await engine.start(USER)
+      await engine.idle()
+
+      expect(
+        [...WALLET_TABLES, 'wallets'].filter(
+          (name) =>
+            server.current(`${name}:${name === 'wallets' ? USER : WALLET}`) ===
+            undefined,
+        ),
+      ).toEqual([])
+    })
+
+    it('closes them again once the wallet is no longer kept offline', async () => {
+      await db.insert(schema.walletGrants).values(grant())
+      await db.insert(schema.offlineWallets).values({ walletId: WALLET })
+      await engine.start(USER)
+      await synced(`records:${WALLET}`)
+
+      await db.delete(schema.offlineWallets)
+
+      await server.until(
+        () => server.current(`records:${WALLET}`) === undefined,
+      )
+    })
+
+    it('says a wallet holds rows it could not open, so forking warns about them', async () => {
+      const store = createLocalStore(db)
+      expect(await store.hasUnopenedRows(WALLET)).toBe(false)
+
+      await store.applyRemote(syncTables.accounts, [], undefined, [
+        {
+          table: syncTables.accounts.name,
+          rowId: crypto.randomUUID(),
+          domain: WALLET,
+          opTime: JANUARY,
+          wire: {},
+        },
+      ])
+
+      expect(await store.hasUnopenedRows(WALLET)).toBe(true)
+      expect(await store.hasUnopenedRows(SHARED_WALLET)).toBe(false)
+    })
+
+    it('forgets which wallets are kept offline when the local database is cleared', async () => {
+      await db.insert(schema.offlineWallets).values({ walletId: WALLET })
+      await engine.start(USER)
+
+      await engine.clear()
+
+      expect(await db.select().from(schema.offlineWallets)).toEqual([])
+    })
+  })
+
+  describe('a revoked wallet still stored here', () => {
+    const shared = () => ({
+      id: SHARED_WALLET,
+      name: 'Shared',
+      created: JANUARY,
+      opTime: JANUARY,
+      deleted: false,
+    })
+
+    it('is reported until it is gone, so leaving warns about it', async () => {
+      const store = createLocalStore(db)
+      await store.applyRemote(syncTables.wallets, [shared()])
+      await store.applyRemote(syncTables.wallet_grants_held, [
+        peerGrant(SHARED_WALLET, PRG(32)),
+      ])
+      await engine.start(USER)
+      expect(engine.status.revoked).toEqual([])
+
+      await store.applyRemote(syncTables.wallet_grants_held, [
+        {
+          ...peerGrant(SHARED_WALLET, PRG(32)),
+          opTime: FEBRUARY,
+          deleted: true,
+        },
+      ])
+      await until(() => engine.status.revoked.includes(SHARED_WALLET))
+
+      await db
+        .delete(schema.wallets)
+        .where(eq(schema.wallets.id, SHARED_WALLET))
+      await until(() => engine.status.revoked.length === 0)
+    })
+
+    it('is not reported for a wallet we own that another session deleted', async () => {
+      const store = createLocalStore(db)
+      await store.applyRemote(syncTables.wallets, [{ ...shared(), id: WALLET }])
+      await store.applyRemote(syncTables.wallet_grants_held, [
+        grant({ deleted: true }),
+      ])
+
+      await engine.start(USER)
+      await engine.idle()
+
+      expect(engine.status.revoked).toEqual([])
     })
   })
 
@@ -1585,10 +1699,9 @@ describe('sync engine', () => {
         .where(eq(schema.wallets.id, SHARED_WALLET))
 
       engine.setDemand('test', ['wallets', 'accounts'], [SHARED_WALLET])
+      await engine.idle()
 
-      await server.until(
-        () => server.current(`accounts:${SHARED_WALLET}`) !== undefined,
-      )
+      expect(server.current(`accounts:${SHARED_WALLET}`)).toBeDefined()
     })
 
     it('still uploads leaving the wallet', async () => {

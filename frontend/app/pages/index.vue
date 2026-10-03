@@ -9,7 +9,12 @@ import {
   session,
   unverifiedIssuer,
 } from '~/lib/session'
-import { forkWallet } from '~/lib/wallet'
+import {
+  forkWallet,
+  keepWalletOffline,
+  walletHasUnopenedRows,
+} from '~/lib/wallet'
+import { WALLET_TABLES } from '~/sync/registry'
 import { canModify, type WalletItem } from '~/lib/walletItem'
 import { runAfterRedraw } from '~/utils'
 
@@ -21,6 +26,7 @@ definePageMeta({
 const { t } = useI18n()
 const failed = useErrorToast()
 const { $sync, $rotation } = useNuxtApp()
+const toast = useToast()
 
 const userId = computed(() => (session.value ?? lockedSession.value)?.userId)
 
@@ -44,6 +50,10 @@ const rotationFlags = liveIncrementalQuery(
   db.select().from(schema.walletRotations),
   schema.walletRotations.walletId,
 )
+const offline = liveIncrementalQuery(
+  db.select().from(schema.offlineWallets),
+  schema.offlineWallets.walletId,
+)
 // the sync list from definePageMeta plus known users: a shared wallet's row is only listed once its issuer's entry is stored, and its badge names them
 const loading = useFirstSync(
   ['wallets', 'wallet_grants_held', 'known_users'],
@@ -53,6 +63,9 @@ const loading = useFirstSync(
 )
 const flagged = computed(
   () => new Set((rotationFlags.rows.value ?? []).map((row) => row.walletId)),
+)
+const keptOffline = computed(
+  () => new Set((offline.rows.value ?? []).map((row) => row.walletId)),
 )
 const latest = computed(() => latestPeers(knownUsers.rows.value ?? []))
 const peers = computed(() =>
@@ -206,6 +219,24 @@ function note(item: WalletItem): Note | null {
   return null
 }
 
+// only a trusted device keeps a wallet available offline, since an untrusted one clears its database when its tab closes
+const trusted = computed(() => session.value?.trusted === true)
+
+async function setOffline(item: WalletItem, keep: boolean) {
+  try {
+    await keepWalletOffline(item.wallet.id, keep)
+    toast.add({
+      title: t(
+        keep ? 'pages.index.offlineSuccess' : 'pages.index.notOfflineSuccess',
+        { name: item.wallet.name },
+      ),
+      color: 'success',
+    })
+  } catch (e) {
+    failed(t('pages.index.offlineFailed'), e)
+  }
+}
+
 function issuerName(item: WalletItem) {
   return latest.value.get(item.held?.grantedBy || '')?.nickname
 }
@@ -228,6 +259,8 @@ const deleting = ref<WalletItem | null>(null)
 const continuing = ref<WalletItem | null>(null)
 // the wallet being copied, so its button stays disabled until the copy is stored
 const forking = ref<string | null>(null)
+// the wallet this device can't finish downloading, for which forking is offered anyway
+const incomplete = ref<WalletItem | null>(null)
 
 function startRevoke(grant: schema.WalletGrant) {
   if (sharing.value) {
@@ -235,6 +268,29 @@ function startRevoke(grant: schema.WalletGrant) {
   }
 }
 
+/**
+ * Whether the server can still complete what this device holds of the wallet, which forking needs it to do unless the wallet is already kept available offline
+ *
+ * Once access is revoked nothing can be downloaded any more, and a wallet we hold no key for was never readable, so in both cases what is stored here is all there will ever be. A wallet whose issuer we have to verify downloads rows we can't open, which is no better. The streams of a wallet another session is rotating are refused until it ends, and so are those of one whose rotation this device left behind in a session that ended
+ */
+function canDownload(item: WalletItem): boolean {
+  return Boolean(
+    session.value &&
+    $sync.status.online &&
+    !item.revoked &&
+    !item.unopened &&
+    item.hasKey &&
+    !item.unverified &&
+    !item.stuck &&
+    (!item.rotating || item.rotatingHere),
+  )
+}
+
+/**
+ * Copy a wallet, with every row of it this device can get first
+ *
+ * A fork holds what the device holds, so rows missing here are missing from the fork. The wallet's streams are held open until each has caught up, which returns at once for a wallet kept available offline. When they can't be, the user is warned and decides
+ */
 async function fork(item: WalletItem) {
   if (forking.value) {
     return
@@ -243,10 +299,48 @@ async function fork(item: WalletItem) {
   // make sure we draw the fork button as loading before we start doing the work
   await runAfterRedraw()
   try {
+    if (!keptOffline.value.has(item.wallet.id)) {
+      if (!canDownload(item)) {
+        incomplete.value = item
+        return
+      }
+      try {
+        await $sync.settle(WALLET_TABLES, [item.wallet.id])
+      } catch (e) {
+        console.warn(
+          `Could not download the whole of wallet ${item.wallet.id} before forking it`,
+          e,
+        )
+        incomplete.value = item
+        return
+      }
+      // a row the streams delivered that we couldn't open is kept apart from the wallet's tables, so the fork would miss it whatever the streams downloaded
+      if (await walletHasUnopenedRows(item.wallet.id)) {
+        incomplete.value = item
+        return
+      }
+    }
+    await copy(item)
+  } finally {
+    forking.value = null
+  }
+}
+
+/**
+ * Copy the wallet as this device holds it, however complete that is
+ */
+async function copy(item: WalletItem) {
+  if (forking.value && forking.value !== item.wallet.id) {
+    return
+  }
+  forking.value = item.wallet.id
+  await runAfterRedraw()
+  try {
     await forkWallet(
       item.wallet.id,
       t('pages.index.forkName', { name: item.wallet.name }),
     )
+    incomplete.value = null
   } catch (e) {
     failed(t('pages.index.forkFailed'), e)
   } finally {
@@ -299,14 +393,34 @@ async function fork(item: WalletItem) {
               <span class="truncate">{{ item.wallet.name }}</span>
             </ULink>
           </UTooltip>
-          <UBadge
+          <UTooltip v-if="trusted" :text="$t('pages.index.actions.offline')">
+            <UButton
+              :disabled="item.unopened || item.revoked"
+              color="neutral"
+              variant="ghost"
+              class="w-13 justify-center rounded-none"
+              @click="setOffline(item, !keptOffline.has(item.wallet.id))"
+            >
+              <UIcon
+                :class="`${keptOffline.has(item.wallet.id) ? 'text-primary' : ''} text-xl`"
+                name="tabler:cloud-down"
+              />
+            </UButton>
+          </UTooltip>
+          <UTooltip
             v-if="issuerName(item)"
-            size="lg"
-            color="secondary"
-            variant="solid"
-            :label="issuerName(item)!"
-            class="self-center"
-          />
+            :text="
+              $t('pages.index.issuerTooltip', { nickname: issuerName(item) })
+            "
+          >
+            <UBadge
+              size="lg"
+              color="secondary"
+              variant="solid"
+              :label="issuerName(item)!"
+              class="self-center"
+            />
+          </UTooltip>
           <!-- FIXME: this button isn't what was mocked up. But right now, rotations resume automatically, so it's never shown -->
           <UTooltip
             v-if="item.stuck"
@@ -316,7 +430,6 @@ async function fork(item: WalletItem) {
               color="neutral"
               variant="ghost"
               class="w-13 justify-center rounded-none"
-              :aria-label="$t('pages.index.actions.continueRotation')"
               @click="continuing = item"
             >
               <UIcon name="material-symbols:lock-reset-rounded" />
@@ -328,7 +441,6 @@ async function fork(item: WalletItem) {
               color="neutral"
               variant="ghost"
               class="w-13 justify-center rounded-none"
-              :aria-label="$t('general.share')"
               @click="sharing = item"
               :disabled="!canModify(item)"
             >
@@ -340,7 +452,6 @@ async function fork(item: WalletItem) {
               color="neutral"
               variant="ghost"
               class="w-13 justify-center rounded-none"
-              :aria-label="$t('pages.index.actions.rename')"
               @click="editing = item.wallet"
               :disabled="!item.canWrite || item.unopened || !canModify(item)"
             >
@@ -352,7 +463,6 @@ async function fork(item: WalletItem) {
               color="neutral"
               variant="ghost"
               class="w-13 justify-center rounded-none"
-              :aria-label="$t('pages.index.actions.fork')"
               :loading="forking === item.wallet.id"
               :disabled="forking !== null || item.unopened"
               @click="fork(item)"
@@ -370,9 +480,6 @@ async function fork(item: WalletItem) {
               color="neutral"
               variant="ghost"
               class="w-13 justify-center rounded-none rounded-r-md"
-              :aria-label="
-                item.owner ? $t('general.delete') : $t('general.leave')
-              "
               @click="deleting = item"
             >
               <UIcon name="material-symbols:delete-outline-rounded" />
@@ -422,5 +529,10 @@ async function fork(item: WalletItem) {
     @revoked="sharing = null"
   />
   <WalletDeleteModal v-model="deleting" />
+  <WalletForkModal
+    v-model="incomplete"
+    :busy="forking !== null"
+    @confirm="copy"
+  />
   <WalletContinueRotationModal v-model="continuing" />
 </template>

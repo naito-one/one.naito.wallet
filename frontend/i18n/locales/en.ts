@@ -242,6 +242,11 @@ export default {
          * Tooltip of the button that copies a wallet into a new one, shared with no one
          */
         fork: 'Fork',
+        /**
+         * TODO: placeholder wording, to be written. Label and tooltip of the checkbox on a wallet row that keeps every row of that wallet downloaded on this device, so it stays complete and forkable even once access to it is taken away. Only shown on a device the user trusts
+         */
+        offline:
+          "Always sync so it's fully available offline. Uses more disk space, network and battery",
       },
       /**
        * Placeholder name of a wallet shared with the current user that they can't open yet, so its real name is unknown
@@ -255,6 +260,24 @@ export default {
        * Title of the error notification shown when a wallet could not be copied
        */
       forkFailed: 'Forking failed',
+      /**
+       * Title of the success notification shown when keeping a wallet available offline, where the name of the wallet is interpolated as {name}
+       */
+      offlineSuccess:
+        'Always syncing "{name}" so it\'s fully available offline',
+      /**
+       * Title of the success notification shown when no longer keeping a wallet available offline, where the name of the wallet is interpolated as {name}
+       */
+      notOfflineSuccess:
+        'Only syncing "{name}" as you use it. Some data might be missing when offline',
+      /**
+       * Title of the error notification shown when keeping a wallet available offline, or no longer doing so, could not be stored
+       */
+      offlineFailed: 'Changing offline availability failed',
+      /**
+       * Tooltip of the badge that shows the nickname of the user that shared this wallet with you
+       */
+      issuerTooltip: 'Shared with you by "{nickname}"',
     },
     share: {
       /**
@@ -401,6 +424,13 @@ export default {
        */
       pending:
         "{count} change hasn't been uploaded yet and will be lost. | {count} changes haven't been uploaded yet and will be lost.",
+      /**
+       * Paragraph of the logout modal shown when the device still stores the rows of a wallet whose access was taken away, which only this device still has
+       *
+       * The number of wallets is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      revoked:
+        'You no longer have access to {count} wallet that is still stored on this device, and it will be lost. Fork it first to keep it. | You no longer have access to {count} wallets that are still stored on this device, and they will be lost. Fork them first to keep them.',
     },
     walletCreateModal: {
       /**
@@ -434,11 +464,26 @@ export default {
        */
       failed: 'Renaming the wallet failed',
     },
+    walletForkModal: {
+      /**
+       * Title of the modal warning that the copy a fork would make is incomplete
+       */
+      title: 'Fork an incomplete wallet?',
+      /**
+       * Paragraph of the fork modal explaining that this device doesn't hold the whole wallet, whose name is interpolated as {name}, so the fork might be incomplete
+       */
+      incomplete:
+        'This device doesn\'t hold all of "{name}", and cannot download the rest, so the fork will be incomplete. There is nothing you can do about this.',
+      /**
+       * Label of the button that forks the wallet despite the copy being incomplete
+       */
+      fork: 'Fork anyway',
+    },
     walletShareModal: {
       /**
        * Title of the modal that shares a wallet with a known user, where the name of the wallet is interpolated as {name}
        */
-      title: 'Share {name}',
+      title: 'Share "{name}"',
       /**
        * Placeholder of the selector naming the known user to share the wallet with
        */
@@ -511,7 +556,7 @@ export default {
        * Paragraph of the revoke modal explaining what unchecking someone does, where the name of the wallet is interpolated as {name}
        */
       warning:
-        'Everyone you uncheck loses access to {name}, which gets a new key. They keep the copy already on their device and receive no further change.',
+        'Everyone you uncheck loses access to "{name}", which gets a new key. They keep the copy already on their device and receive no further change.',
       /**
        * Paragraph of the revoke modal asking the owner to check the version of everyone who keeps access, since this is where the server could replay an old known user as the latest version of a peer
        */
@@ -543,7 +588,7 @@ export default {
        * Paragraph of the continue rotation modal explaining what continuing here does, where the name of the wallet is interpolated as {name}
        */
       warning:
-        'The key rotation of {name} was started on this device by a session that has since ended, and its data waits here. Only continue if you started it on this device. If another device is rotating it right now, continuing here stalls that rotation.',
+        'The key rotation of "{name}" was started on this device by a session that has since ended, and its data waits here. Only continue if you started it on this device. If another device is rotating it right now, continuing here stalls that rotation.',
       /**
        * Label of the button that confirms continuing the key rotation
        */
@@ -562,6 +607,21 @@ export default {
        * Shown under the name of a known user whose keys changed since the current user verified them
        */
       stale: 'This user’s identity changed since you last verified them',
+      /**
+       * Tooltip when hovering the nickname of a known user, mentioning it should match their last chosen nickname for this user
+       */
+      nicknameTooltip:
+        "The nickname you last chose for this user. If it doesn't match, something isn't right.",
+      /**
+       * Tooltip when hovering the version of a known user, mentioning it should not decrease
+       */
+      versionTooltip:
+        "This number counts up each time you reverify this user. If it ever decreases, something isn't right.",
+      /**
+       * Tooltip when hovering the date of a known user, mentioning it should match when they last verified this user
+       */
+      dateTooltip:
+        "The date when you verified this version of this user. If it doesn't match, something isn't right.",
     },
     shareForgetModal: {
       /**

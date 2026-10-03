@@ -292,6 +292,15 @@ export const walletRotations = p.pgTable('wallet_rotations', {
   walletId: p.uuid('wallet_id').primaryKey(),
 })
 
+/**
+ * A wallet this device keeps fully downloaded, so every row of it is here whether a page asked for it or not. Never synced
+ *
+ * The choice belongs to the device rather than the account: the user decides it again on each trusted device, an untrusted one never holds it, and logging out clears it along with the rest of the local database
+ */
+export const offlineWallets = p.pgTable('offline_wallets', {
+  walletId: p.uuid('wallet_id').primaryKey(),
+})
+
 export type WalletGrant = typeof walletGrants.$inferSelect
 export type KeySource = typeof keySources.$inferSelect
 /**
@@ -303,6 +312,7 @@ export type KeyRotation = typeof keyRotations.$inferSelect
 export type SyncUndecoded = typeof syncUndecoded.$inferSelect
 export type Wallet = typeof wallets.$inferSelect
 export type WalletRotation = typeof walletRotations.$inferSelect
+export type OfflineWallet = typeof offlineWallets.$inferSelect
 export type Account = typeof accounts.$inferSelect
 export type Category = typeof categories.$inferSelect
 export type Label = typeof labels.$inferSelect

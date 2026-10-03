@@ -45,6 +45,24 @@ export async function createWallet(name: string) {
 }
 
 /**
+ * Keep `walletId` fully downloaded on this device, or stop doing so
+ *
+ * The sync engine follows this table, so marking a wallet opens every one of its streams and unmarking closes them again. The choice is this device's alone and is never synced
+ */
+export async function keepWalletOffline(walletId: string, keep: boolean) {
+  if (keep) {
+    await db
+      .insert(schema.offlineWallets)
+      .values({ walletId })
+      .onConflictDoNothing()
+  } else {
+    await db
+      .delete(schema.offlineWallets)
+      .where(eq(schema.offlineWallets.walletId, walletId))
+  }
+}
+
+/**
  * Claim every wallet stored here that no grant covers, each under a fresh domain key
  *
  * Called when a session opens, since a wallet created without an account has no grant and no domain key, and only a claim makes it sync
@@ -113,6 +131,13 @@ export async function deleteWallet(
   }
   // TODO: to prevent orphaned data, although it seems silly to download in order to delete, we need to settle all the intermediary tables first
   await createLocalStore(db).forgetWalletContents(walletId)
+}
+
+/**
+ * Whether rows of `walletId` arrived that this device couldn't open, so what is stored of it is incomplete whatever its streams downloaded
+ */
+export async function walletHasUnopenedRows(walletId: string) {
+  return createLocalStore(db).hasUnopenedRows(walletId)
 }
 
 /**

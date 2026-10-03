@@ -137,7 +137,6 @@ onMounted(() => {
                 variant="link"
                 size="sm"
                 icon="material-symbols:cached-rounded"
-                :aria-label="$t('pages.signup.form.generate')"
                 @click="refreshUsername"
               />
             </UTooltip>

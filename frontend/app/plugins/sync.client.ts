@@ -66,6 +66,7 @@ export default defineNuxtPlugin(async () => {
 
   attachLocalData({
     pending: () => engine.status.pending,
+    revoked: () => engine.status.revoked.length,
     clear: () => engine.clear(),
   })
   await discardUntrusted()

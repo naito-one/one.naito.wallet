@@ -116,7 +116,8 @@ export default defineAppConfig({
     },
     tooltip: {
       slots: {
-        content: 'text-sm',
+        content: 'text-sm md:max-w-[90vw] max-w-xs h-auto py-1.5',
+        text: 'whitespace-normal wrap-break-word text-center',
       },
     },
     alert: {

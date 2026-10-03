@@ -172,7 +172,9 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Keeping grants and known users out of the local database**, in memory for the session. It avoids persisting rows the client only uses online, but it rebuilds the conflict resolution and lookups the database already provides as hand-maintained maps, for data that changes live.
 
-**Every stream open all the time.** Thirteen registrations per wallet held is a lot of idle WebSockets and `LISTEN` subscriptions for a user who looks at one wallet at a time, and a stream opened later catches up from its own cursor. See "Pages declare the streams they need" in `architecture.md`.
+**Every stream open all the time, for every wallet.** Thirteen registrations per wallet held is a lot of idle WebSockets and `LISTEN` subscriptions for a user who looks at one wallet at a time, and a stream opened later catches up from its own cursor. See "Pages declare the streams they need" in `architecture.md`. A wallet the user marks as kept available offline does hold all of its streams open, because nothing less guarantees the device holds the whole of it, and nothing is marked by default.
+
+**A "go offline" button, which syncs everything once before the device disconnects.** It would leave the device complete at the moment it is pressed and behind again by the time it matters, and the user has to remember to press it. Keeping a wallet available offline is a standing choice instead: its streams stay open, so it is complete whenever the network goes away, and the user says once which wallets are worth that. A user who wants the button's effect for one wallet marks it, waits, and unmarks it.
 
 **Each component holding streams while it is mounted.** The outgoing page unmounts before the incoming one mounts, so streams both need would close and reopen on every navigation, unless held for a grace period that keeps unneeded ones open too.
 
@@ -216,7 +218,7 @@ Things the design does not defend against, or pays for, on purpose. None of thes
 
 **Once soft deleted rows are hard deleted**, a device offline all that time still holds the grant and the wallet locally. The server refuses its streams with `not_found`, and the client drops the grant as if the server had delivered it dropped. This tells a prober whether a wallet id exists, which says nothing.
 
-**A fork holds what the device held when it forked.** Changes that never reached it aren't in it, deleted rows are left out, and so is a row whose required reference the device doesn't hold.
+**A fork holds what the device held when it forked.** Forking downloads the whole wallet first, so this only bites when the download can't happen or can't finish the job: access is already revoked, the key isn't held, the issuer is still to verify, a rotation is holding the wallet, the device is offline, a stream never caught up, or rows arrived that this device can't open. The user is told the fork may have holes and forks anyway if they want to. A wallet kept available offline is complete before they ever press the button. Deleted rows are left out either way, and so is a row whose required reference the device doesn't hold.
 
 **Ownership is never transferred.** A shared wallet whose owner lost their password stays on the server and keeps working for the other holders, but nobody can share it further or rotate it. They can fork it.
 
@@ -237,10 +239,6 @@ The same would help `planned_labels` and `record_labels`, whose pairs the server
 **Measured on the client**, with PGlite in Node on an Intel i7-9750H: queueing every record again, reading them back in batches and sealing them takes about 2 seconds for 10,000 records and 11 seconds for 50,000, making 5.5 and 28 MiB to upload. The rotating client downloads the whole wallet again first, so the transfer is about twice that. There is no more echo cancelation on the server, so all that data then comes back once more. The client's own work is small next to it.
 
 Open: the server's share, which isn't measured. `protect` checks each foreign key of an incoming record with its own query, up to four per record, so the server likely dominates for a large wallet. Checking a batch's references in one query per table would fix it — see the TODO in `backend/sync/tables/access.ts`. Also open: what other users should see during the lock, beyond the home page saying its owner is rotating it.
-
-### The "go offline" button
-
-A stream no page has opened lately is behind, so a device about to go offline may lack changes to pages the user hasn't visited. The planned button sets a demand of its own, beside the router's, for every table of every wallet the user holds a grant for, waits for each stream's initial sync and an empty outbox, then clears it. The engine already supports this: `settle` holds a demand for any tables of any number of wallets until each stream has completed its initial sync and uploaded its queue. What is missing is the button itself, and what the interface shows meanwhile.
 
 ### Whether `plannedEntry.approved` is needed at all
 

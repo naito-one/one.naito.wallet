@@ -315,6 +315,7 @@ export function createLocalStore(db: LocalDb) {
         await tx.delete(schema.keyRotations)
         await tx.delete(schema.keySources)
         await tx.delete(schema.walletRotations)
+        await tx.delete(schema.offlineWallets)
       })
     },
 
@@ -458,6 +459,28 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
+     * Whether rows of `walletId` arrived that couldn't be opened, which are kept apart from its tables until the keys change
+     *
+     * Such a wallet is incomplete however much of it the streams downloaded, which is what forking it has to warn about
+     */
+    async hasUnopenedRows(walletId: string): Promise<boolean> {
+      const rows = await db
+        .select({ rowId: syncUndecoded.rowId })
+        .from(syncUndecoded)
+        .where(
+          or(
+            eq(syncUndecoded.domain, walletId),
+            and(
+              eq(syncUndecoded.table, syncTables.wallets.name),
+              eq(syncUndecoded.rowId, walletId),
+            ),
+          ),
+        )
+        .limit(1)
+      return rows.length > 0
+    },
+
+    /**
      * Drop the grant `userId` holds on `walletId` as if the server had delivered it dropped, for a wallet the server no longer has
      */
     async dropHeldGrant(userId: string, walletId: string) {
@@ -570,6 +593,10 @@ export function createLocalStore(db: LocalDb) {
         await tx
           .delete(schema.walletRotations)
           .where(eq(schema.walletRotations.walletId, walletId))
+        // the wallet is no longer here to keep available offline
+        await tx
+          .delete(schema.offlineWallets)
+          .where(eq(schema.offlineWallets.walletId, walletId))
       })
     },
   }

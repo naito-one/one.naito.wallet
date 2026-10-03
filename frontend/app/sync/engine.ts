@@ -17,6 +17,7 @@ import { Connection, StreamClosedError, type OpenStream } from './connection'
 import {
   KEY_TABLES,
   SyncLevel,
+  WALLET_TABLES,
   syncTableList,
   syncTables,
   type ClientSyncTable,
@@ -96,10 +97,17 @@ const FIRST_WALLET_LEVEL = Math.min(
   ...syncTableList.filter((t) => t.scope === 'wallet').map((t) => t.level),
 ) as SyncLevel
 
-// not made with drizzle as it is used with the live query system
+// not made with drizzle as they are used with the live query system
 const QUEUED_QUERY =
   'SELECT table_name, count(*)::int AS count FROM sync_outbox GROUP BY table_name'
 const PEERS_QUERY = 'SELECT user_id FROM known_users WHERE NOT deleted'
+const OFFLINE_QUERY = 'SELECT wallet_id FROM offline_wallets'
+/**
+ * A wallet someone else shared whose grant is dropped, whose rows are still stored here. the owner's own grant dropped means the wallet was deleted instead, which `deleteWalletsLeftElsewhere` marks on the row
+ */
+const REVOKED_QUERY = `SELECT g.wallet_id FROM wallet_grants g
+  JOIN wallets w ON w.id = g.wallet_id AND NOT w.deleted
+  WHERE g.user_id = $1 AND g.granted_by <> $1 AND g.deleted`
 
 /**
  * Keeps the local database and the server in step, with nothing asked of the app beyond ordinary writes to PGlite and saying which tables it needs
@@ -175,6 +183,10 @@ export class SyncEngine {
      * Streams the server refused before they ever went live, as `${table}:${domainId}`. None of them is opened again until the grants change, so what is stored of them is all this device will have
      */
     refused: [] as string[],
+    /**
+     * Wallets someone else shared whose grant was dropped, whose rows are still stored here. They stay until the user keeps or deletes the wallet, so an untrusted session closing its tab takes them with it
+     */
+    revoked: [] as string[],
   })
   private cachedStore?: { db: LocalDb; store: LocalStore }
   private userId: string | null = null
@@ -279,7 +291,7 @@ export class SyncEngine {
       }
     }
     // called with the current rows first, then on every change
-    const [queued, peers] = await Promise.all([
+    const watched = await Promise.all([
       this.deps.pg().live.query<{
         table_name: string
         count: number
@@ -290,14 +302,25 @@ export class SyncEngine {
         .live.query<{ user_id: string }>(PEERS_QUERY, [], (results) =>
           this.onKnownUsers(results.rows.map((peer) => peer.user_id)),
         ),
+      this.deps
+        .pg()
+        .live.query<{ wallet_id: string }>(OFFLINE_QUERY, [], (results) =>
+          this.onOffline(results.rows.map((wallet) => wallet.wallet_id)),
+        ),
+      this.deps
+        .pg()
+        .live.query<{ wallet_id: string }>(REVOKED_QUERY, [userId], (results) =>
+          this.onRevoked(results.rows.map((wallet) => wallet.wallet_id)),
+        ),
     ])
+    const unsubscribe = async () => {
+      await Promise.all(watched.map((query) => query.unsubscribe()))
+    }
     if (this.userId !== userId) {
-      await Promise.all([queued.unsubscribe(), peers.unsubscribe()])
+      await unsubscribe()
       return
     }
-    this.unsubscribe = async () => {
-      await Promise.all([queued.unsubscribe(), peers.unsubscribe()])
-    }
+    this.unsubscribe = unsubscribe
   }
 
   /**
@@ -309,6 +332,8 @@ export class SyncEngine {
     this.knownPeers.clear()
     this.status.complete.domainKeys = false
     this.status.locked = []
+    this.status.revoked = []
+    this.demands.delete('offline')
     clearTimeout(this.timer)
     this.timer = undefined
     const unsubscribe = this.unsubscribe
@@ -1116,6 +1141,23 @@ export class SyncEngine {
         await this.onApplied(table, rows)
       }
     }
+  }
+
+  /**
+   * Hold every stream of the wallets the user keeps available offline, whichever page is shown, so what is stored of them here is whole whenever access to them goes away
+   *
+   * The wallet's own row travels on the user-scoped `wallets` stream, so that one is demanded for the user rather than per wallet
+   */
+  private onOffline(walletIds: string[]) {
+    this.setDemand(
+      'offline',
+      walletIds.length > 0 ? ['wallets', ...WALLET_TABLES] : [],
+      walletIds,
+    )
+  }
+
+  private onRevoked(walletIds: string[]) {
+    this.status.revoked = walletIds
   }
 
   private onQueued(rows: { table_name: string; count: number }[]) {
