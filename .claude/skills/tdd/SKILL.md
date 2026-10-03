@@ -12,7 +12,7 @@ description: Drive a change through design, critique, tests, implementation and 
 
 ## Phase 2: adversarial read
 
-5. Give the proposed design to a `critic` subagent. Paste the design in full, list the paths and line ranges it should read, and paste nothing else: it has its own `Read`, `Grep` and `Bash`. Tell it three things — which parts of the design are load-bearing, what is out of scope, and which decisions are already settled, so it attacks their implementation rather than re-opening the choice. You are looking for unbiased critique, so frame the design as broken and missing important considerations. The subagent will give you leads of things that might be wrong with your design and ask annoying questions that you HAVE to look into.
+5. Give the proposed design to a `critic` subagent, spawned with `model: sonnet`. Paste the design in full, list the paths and line ranges it should read, and paste nothing else: it has its own `Read`, `Grep` and `Bash`. Tell it three things — which parts of the design are load-bearing, what is out of scope, and which decisions are already settled, so it attacks their implementation rather than re-opening the choice. You are looking for unbiased critique, so frame the design as broken and missing important considerations. The subagent will give you leads of things that might be wrong with your design and ask annoying questions that you HAVE to look into.
 6. When the subagent is done, leave it alone, you will need it again later for review: it keeps its context, and `SendMessage` reaches it again by name. Work its groups in order, most serious first, and run the check it names for each lead. Write one line per lead saying whether it holds and why. Never drop a lead without a reason, but once two leads in a row refute cleanly, the rest of that group is unlikely to pay out. Answer its questions yourself, in your own context. The critiques of the subagent are worthy of consideration, don't let your context bias you into your earlier descisions.
 7. If the critiques resulted in a modified design, tell the user about the new design.
 8. If the changes are nil or minimal, start implementing straight away. Otherwise, go back to step 4 (ask for comments, wait for greenlight).
@@ -33,5 +33,5 @@ description: Drive a change through design, critique, tests, implementation and 
 
 ## Phase 5: report
 
-17. Only now that you are done, format all your changes.
+17. Only now that you are done, format all your changes, by running the formatter of each workspace you touched once. This is the last action of the task. Nothing follows it but the report: no test run, no typecheck, no checking the formatting of any file. The formatter turns valid code into valid code, so there is nothing to confirm.
 18. Report back concicely how the design differs from the one the user validated, and a condensed changelog summary. Mention any remaining gaps. Do not mention the issues found by the reviews, or metadata about other steps. Don't list all added tests or other unnecessary details, the user will see the details when they review your code.
