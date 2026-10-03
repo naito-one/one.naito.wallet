@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
-import {
-  greetingLink,
-  latestPeers,
-  lockedSession,
-  session,
-} from '~/lib/session'
+import { greetingLink, lockedSession, session } from '~/lib/session'
 import { runAfterRedraw } from '~/utils'
 
+// the wallets and both grant streams, since forgetting a peer rotates every wallet shared with them and offers to leave the ones they shared
+definePageMeta({
+  sync: ['wallets', 'wallet_grants_issued', 'wallet_grants_held'],
+})
+
+const { t } = useI18n()
 const localePath = useLocalePath()
 
 // a locked session is unlocked in place, see layouts/default.vue
@@ -19,20 +19,17 @@ if (!session.value && !lockedSession.value) {
 const openGreetingModal = ref(false)
 const busyCreatingLink = ref(false)
 
-const knownUsers = liveIncrementalQuery(
-  db.select().from(schema.knownUsers),
-  schema.knownUsers.id,
-)
-// the version is shown so an entry the server serves again for an old key reads as older (docs/security-whitepaper.md, Section 7.4)
-const peers = computed(() =>
-  [...latestPeers(knownUsers.rows.value ?? []).values()].sort((a, b) =>
-    a.nickname.localeCompare(b.nickname),
-  ),
-)
+const { items, peers, queries } = useWalletItems(t('pages.index.sharedWallet'))
 
 const checks = usePeerChecks(peers)
 
-const loading = useFirstSync(['known_users'], knownUsers)
+const loading = useFirstSync(['known_users'], queries.knownUsers)
+// forgetting reads every wallet and grant, so a list still catching up could leave a wallet shared with the peer behind
+const walletsLoading = useFirstSync(
+  ['wallets', 'wallet_grants_issued', 'wallet_grants_held'],
+  queries.wallets,
+  queries.grants,
+)
 const defaultNickname = computed(
   () => (session.value ?? lockedSession.value)?.username ?? '',
 )
@@ -136,5 +133,10 @@ async function createLink() {
     </section>
   </div>
   <ShareGreetingModal :link="link" v-model="openGreetingModal" />
-  <ShareForgetModal v-model="forgetting" />
+  <ShareForgetModal
+    v-model="forgetting"
+    :items="items"
+    :peers="peers"
+    :loading="walletsLoading"
+  />
 </template>

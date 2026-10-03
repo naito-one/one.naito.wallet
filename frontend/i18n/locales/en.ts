@@ -647,11 +647,83 @@ export default {
        * Paragraph of the forget modal, where the name the current user gave the known user is interpolated as {nickname}
        */
       warning:
-        'Forgetting "{nickname}" removes them from your known users. You cannot share wallets with them anymore, and the wallets they shared with you stop being usable, until you verify them again with a new greeting link.',
+        'Forgetting "{nickname}" removes them from your known users. You cannot share wallets with them anymore, and you have to verify them with a new greeting link before you can again.',
+      /**
+       * Paragraph of the forget modal explaining what happens to the wallets shared with the known user, where the name the current user gave them is interpolated as {nickname}
+       */
+      shared:
+        'Every wallet you shared with "{nickname}" gets a new key first, so their access ends before you forget them. They keep the copy already on their device and receive no further change. This takes longer the more those wallets hold, so keep this open until it is done.',
+      /**
+       * Paragraph of the forget modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
+       */
+      verify:
+        "Check the version and the verification date of everyone who keeps access. If one of them isn't the version you verified, cancel and verify them again with a greeting link before forgetting this user.",
+      /**
+       * Shown under the name of each known user who holds a grant on a wallet being rotated, where the version of their verified keys is interpolated as {version} and the date they were verified on as {verifiedAt}
+       */
+      verified: 'Version {version}, verified on {verifiedAt}',
+      /**
+       * Shown in place of the version or the verification date of a known user the current user no longer has
+       */
+      unknown: '?',
+      /**
+       * Paragraph of the forget modal explaining what happens to the wallets the known user shared with the current user, whose keys are theirs and cannot be replaced, where the name the current user gave them is interpolated as {nickname}
+       */
+      received:
+        'The wallets "{nickname}" shared with you stay on this device and stop being usable, until you verify them again with a new greeting link. Their keys are theirs, so forgetting them cannot take their access away. Check the ones you want removed from this device instead.',
+      /**
+       * Shown under the name of each wallet the known user shared, as the description of the checkbox that removes it from this device
+       */
+      leaveWallet: 'Give up your access and remove it from this device',
+      /**
+       * Shown in place of the confirmation when the wallets and grants have not finished downloading, since a wallet still on its way could be one shared with the known user
+       */
+      blockedSyncing:
+        'Your wallets are still downloading. Wait until that is done, so no wallet shared with this user is missed.',
+      /**
+       * Shown in place of the confirmation when the session does not trust the device, which cannot see a key rotation through
+       */
+      blockedUntrusted:
+        'Giving your wallets new keys needs a session on a trusted device. Log in again and trust this device to forget this user.',
+      /**
+       * Shown in place of the confirmation when the server cannot be reached, which a key rotation needs
+       */
+      blockedOffline:
+        'Giving your wallets new keys needs the server. Forgetting this user works again once you are back online.',
+      /**
+       * Shown in place of the confirmation when one of the wallets shared with the known user cannot be changed right now, such as one another session is rotating
+       */
+      blockedUnavailable:
+        'One of the wallets you shared with this user cannot be changed right now. Check your wallets on the home page, then try again.',
+      /**
+       * Progress shown while a wallet shared with the known user is given a new key, where the name of the wallet is interpolated as {name}, its place in the list as {current} and the length of the list as {total}
+       */
+      rotating: 'Giving "{name}" a new key, {current} of {total}',
+      /**
+       * Progress shown while a wallet the known user shared is removed from this device, where the name of the wallet is interpolated as {name}
+       */
+      leaving: 'Removing "{name}" from this device',
+      /**
+       * Progress shown while the known user is removed from the known users, where the name the current user gave them is interpolated as {nickname}
+       */
+      forgetting: 'Forgetting "{nickname}"',
+      /**
+       * Shown beside the progress, where the number of local changes still to upload is interpolated as {count}
+       */
+      pending: '{count} changes waiting to upload',
+      /**
+       * Shown in the forget modal when a step failed, before the error itself. The modal stays open so the user can try again
+       */
+      failed: 'Forgetting this user failed, and they are still a known user.',
+      /**
+       * Label the confirmation button takes once a step failed, which carries on from where it stopped
+       */
+      retry: 'Try again',
       /**
        * Tooltip of the button that confirms removing the known user
        */
-      forgetTooltip: 'Remove this user from your known users',
+      forgetTooltip:
+        'Give every wallet you shared with this user a new key, then remove them from your known users',
     },
     shareGreetingModal: {
       /**
