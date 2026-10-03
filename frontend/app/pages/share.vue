@@ -107,7 +107,7 @@ async function createLink() {
         >
           <UInput v-model="nickname" :placeholder="defaultNickname" />
         </UFormField>
-        <UTooltip :text="$t('pages.share.greetingLink.createTooltip')">
+        <UTooltip arrow :text="$t('pages.share.greetingLink.createTooltip')">
           <UButton
             :loading="busyCreatingLink"
             type="submit"
@@ -156,7 +156,7 @@ async function createLink() {
         </li>
       </ul>
 
-      <UTooltip :text="$t('pages.share.knownUsers.scanTooltip')">
+      <UTooltip arrow :text="$t('pages.share.knownUsers.scanTooltip')">
         <UButton
           leading-icon="material-symbols:qr-code-rounded"
           block

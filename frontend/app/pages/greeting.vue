@@ -170,6 +170,7 @@ async function verify() {
           <UInput v-model="nickname" :placeholder="greeting.nickname" />
         </UFormField>
         <UTooltip
+          arrow
           :text="
             $t(
               current

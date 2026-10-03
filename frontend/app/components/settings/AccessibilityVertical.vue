@@ -1,6 +1,9 @@
 <template>
   <UPopover :content="{ side: 'right', align: 'start' }">
-    <UTooltip :text="$t('components.settingsAccessibilityVertical.tooltip')">
+    <UTooltip
+      arrow
+      :text="$t('components.settingsAccessibilityVertical.tooltip')"
+    >
       <UButton square color="neutral" variant="soft">
         <UIcon name="material-symbols:accessibility-new-rounded" />
       </UButton>

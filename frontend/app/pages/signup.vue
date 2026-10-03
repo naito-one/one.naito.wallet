@@ -131,7 +131,7 @@ onMounted(() => {
           :placeholder="$t('pages.signup.form.generating')"
         >
           <template #trailing>
-            <UTooltip :text="$t('pages.signup.form.generate')">
+            <UTooltip arrow :text="$t('pages.signup.form.generate')">
               <UButton
                 color="neutral"
                 variant="link"
@@ -168,6 +168,7 @@ onMounted(() => {
             <i18n-t keypath="pages.signup.form.readManual.base" tag="span">
               <template v-slot:manual>
                 <UTooltip
+                  arrow
                   :text="$t('pages.signup.form.readManual.manualTooltip')"
                 >
                   <ULink
@@ -188,6 +189,7 @@ onMounted(() => {
             <i18n-t keypath="pages.signup.form.stayInformed.base" tag="span">
               <template v-slot:channels>
                 <UTooltip
+                  arrow
                   :text="$t('pages.signup.form.stayInformed.channelsTooltip')"
                 >
                   <ULink

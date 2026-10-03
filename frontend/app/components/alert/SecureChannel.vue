@@ -4,7 +4,10 @@
       <UIcon name="material-symbols:error-outline-rounded" class="mr-1" />
       <i18n-t keypath="components.alertSecureChannel.base" tag="span">
         <template v-slot:more>
-          <UTooltip :text="$t('components.alertSecureChannel.moreTooltip')">
+          <UTooltip
+            arrow
+            :text="$t('components.alertSecureChannel.moreTooltip')"
+          >
             <ULink
               class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
               ><UIcon name="material-symbols:open-in-new-rounded" />

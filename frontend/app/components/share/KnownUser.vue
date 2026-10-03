@@ -18,13 +18,13 @@ const { localeProperties } = useI18n()
       class="stripes absolute top-0 left-0 h-full w-full"
     ></div>
     <div class="relative z-10 flex items-center gap-1">
-      <UTooltip :text="$t('components.shareKnownUser.nicknameTooltip')">
+      <UTooltip arrow :text="$t('components.shareKnownUser.nicknameTooltip')">
         <span class="grow truncate rounded-l-md p-4">{{
           r.peer.nickname
         }}</span>
       </UTooltip>
 
-      <UTooltip :text="$t('components.shareKnownUser.versionTooltip')">
+      <UTooltip arrow :text="$t('components.shareKnownUser.versionTooltip')">
         <UBadge
           size="lg"
           color="secondary"
@@ -32,7 +32,7 @@ const { localeProperties } = useI18n()
           :label="`v${r.peer.version}`"
         />
       </UTooltip>
-      <UTooltip :text="$t('components.shareKnownUser.dateTooltip')">
+      <UTooltip arrow :text="$t('components.shareKnownUser.dateTooltip')">
         <UBadge
           :class="canForget ? '' : 'mr-4'"
           size="lg"
@@ -44,7 +44,7 @@ const { localeProperties } = useI18n()
         />
       </UTooltip>
 
-      <UTooltip v-if="canForget" :text="$t('general.forget')">
+      <UTooltip arrow v-if="canForget" :text="$t('general.forget')">
         <UButton
           color="neutral"
           variant="ghost"

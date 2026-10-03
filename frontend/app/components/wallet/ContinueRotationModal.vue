@@ -52,6 +52,7 @@ async function onConfirm() {
             {{ $t('general.cancel') }}
           </UButton>
           <UTooltip
+            arrow
             :text="$t('components.walletContinueRotationModal.continueTooltip')"
           >
             <UButton block :loading="busy" @click="onConfirm">

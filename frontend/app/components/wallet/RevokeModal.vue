@@ -115,7 +115,10 @@ async function onConfirm() {
           <UButton color="neutral" block variant="soft" @click="target = null">
             {{ $t('general.cancel') }}
           </UButton>
-          <UTooltip :text="$t('components.walletRevokeModal.revokeTooltip')">
+          <UTooltip
+            arrow
+            :text="$t('components.walletRevokeModal.revokeTooltip')"
+          >
             <UButton
               color="error"
               block

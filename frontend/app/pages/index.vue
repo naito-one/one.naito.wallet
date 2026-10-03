@@ -379,6 +379,7 @@ async function copy(item: WalletItem) {
         <!-- Name and options -->
         <div class="relative z-10 flex">
           <UTooltip
+            arrow
             :text="
               item.unopened
                 ? $t('pages.index.actions.openUnopened')
@@ -393,7 +394,11 @@ async function copy(item: WalletItem) {
               <span class="truncate">{{ item.wallet.name }}</span>
             </ULink>
           </UTooltip>
-          <UTooltip v-if="trusted" :text="$t('pages.index.actions.offline')">
+          <UTooltip
+            arrow
+            v-if="trusted"
+            :text="$t('pages.index.actions.offline')"
+          >
             <UButton
               :disabled="item.unopened || item.revoked"
               color="neutral"
@@ -408,6 +413,7 @@ async function copy(item: WalletItem) {
             </UButton>
           </UTooltip>
           <UTooltip
+            arrow
             v-if="issuerName(item)"
             :text="
               $t('pages.index.issuerTooltip', { nickname: issuerName(item) })
@@ -423,6 +429,7 @@ async function copy(item: WalletItem) {
           </UTooltip>
           <!-- FIXME: this button isn't what was mocked up. But right now, rotations resume automatically, so it's never shown -->
           <UTooltip
+            arrow
             v-if="item.stuck"
             :text="$t('pages.index.actions.continueRotation')"
           >
@@ -436,7 +443,11 @@ async function copy(item: WalletItem) {
             </UButton>
           </UTooltip>
           <!-- The share button is simply not shown when using without account -->
-          <UTooltip v-if="item.owner && session" :text="$t('general.share')">
+          <UTooltip
+            arrow
+            v-if="item.owner && session"
+            :text="$t('general.share')"
+          >
             <UButton
               color="neutral"
               variant="ghost"
@@ -447,7 +458,7 @@ async function copy(item: WalletItem) {
               <UIcon name="material-symbols:share-outline" />
             </UButton>
           </UTooltip>
-          <UTooltip :text="$t('pages.index.actions.rename')">
+          <UTooltip arrow :text="$t('pages.index.actions.rename')">
             <UButton
               color="neutral"
               variant="ghost"
@@ -458,7 +469,7 @@ async function copy(item: WalletItem) {
               <UIcon name="material-symbols:edit-outline-rounded" />
             </UButton>
           </UTooltip>
-          <UTooltip :text="$t('pages.index.actions.fork')">
+          <UTooltip arrow :text="$t('pages.index.actions.fork')">
             <UButton
               color="neutral"
               variant="ghost"
@@ -474,6 +485,7 @@ async function copy(item: WalletItem) {
             </UButton>
           </UTooltip>
           <UTooltip
+            arrow
             :text="item.owner ? $t('general.delete') : $t('general.leave')"
           >
             <UButton
@@ -508,7 +520,7 @@ async function copy(item: WalletItem) {
         </div>
       </li>
     </ul>
-    <UTooltip :text="$t('pages.index.createTooltip')">
+    <UTooltip arrow :text="$t('pages.index.createTooltip')">
       <UButton
         leading-icon="material-symbols:new-window-rounded"
         block

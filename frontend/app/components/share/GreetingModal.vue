@@ -28,7 +28,10 @@ async function copyLink() {
           <UButton color="neutral" block variant="soft" @click="open = false">
             {{ $t('general.close') }}
           </UButton>
-          <UTooltip :text="$t('components.shareGreetingModal.copyTooltip')">
+          <UTooltip
+            arrow
+            :text="$t('components.shareGreetingModal.copyTooltip')"
+          >
             <UButton
               leading-icon="material-symbols:content-copy-outline-rounded"
               block

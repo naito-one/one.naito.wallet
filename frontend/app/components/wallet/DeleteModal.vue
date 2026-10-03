@@ -66,6 +66,7 @@ async function onConfirm() {
             {{ $t('general.cancel') }}
           </UButton>
           <UTooltip
+            arrow
             :text="
               item.owner
                 ? $t('components.walletDeleteModal.deleteTooltip')

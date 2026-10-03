@@ -17,7 +17,10 @@ const dismissed = ref(false)
     <template #description>
       <i18n-t keypath="components.alertUsingOffline.base" tag="span">
         <template v-slot:source>
-          <UTooltip :text="$t('components.alertUsingOffline.sourceTooltip')">
+          <UTooltip
+            arrow
+            :text="$t('components.alertUsingOffline.sourceTooltip')"
+          >
             <ULink
               class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
               ><UIcon name="material-symbols:open-in-new-rounded" />
@@ -26,7 +29,10 @@ const dismissed = ref(false)
           </UTooltip>
         </template>
         <template v-slot:account>
-          <UTooltip :text="$t('components.alertUsingOffline.accountTooltip')">
+          <UTooltip
+            arrow
+            :text="$t('components.alertUsingOffline.accountTooltip')"
+          >
             <ULink
               class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
               ><UIcon name="material-symbols:open-in-new-rounded" />

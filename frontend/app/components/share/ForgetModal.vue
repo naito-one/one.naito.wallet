@@ -44,7 +44,10 @@ async function onConfirm() {
           <UButton color="neutral" block variant="soft" @click="peer = null">
             {{ $t('general.cancel') }}
           </UButton>
-          <UTooltip :text="$t('components.shareForgetModal.forgetTooltip')">
+          <UTooltip
+            arrow
+            :text="$t('components.shareForgetModal.forgetTooltip')"
+          >
             <UButton color="error" block :loading="busy" @click="onConfirm">
               {{ $t('general.forget') }}
             </UButton>

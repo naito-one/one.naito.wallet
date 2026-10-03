@@ -120,7 +120,10 @@ async function onSubmit() {
             <span class="grow truncate">
               {{ nickname(grant.userId) }}, {{ accessLevelLabel(grant) }}
             </span>
-            <UTooltip :text="$t('components.walletShareModal.revokeTooltip')">
+            <UTooltip
+              arrow
+              :text="$t('components.walletShareModal.revokeTooltip')"
+            >
               <UButton
                 color="neutral"
                 variant="ghost"
@@ -166,7 +169,10 @@ async function onSubmit() {
               ]"
             />
           </UFormField>
-          <UTooltip :text="$t('components.walletShareModal.shareTooltip')">
+          <UTooltip
+            arrow
+            :text="$t('components.walletShareModal.shareTooltip')"
+          >
             <UButton type="submit" :loading="busy">
               {{ $t('general.share') }}
             </UButton>
