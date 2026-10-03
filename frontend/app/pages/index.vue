@@ -400,7 +400,7 @@ async function copy(item: WalletItem) {
             :text="$t('pages.index.actions.offline')"
           >
             <UButton
-              :disabled="item.unopened || item.revoked"
+              :disabled="item.unopened || item.revoked || item.rotating"
               color="neutral"
               variant="ghost"
               class="w-13 justify-center rounded-none"
