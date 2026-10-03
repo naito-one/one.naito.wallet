@@ -32,7 +32,7 @@ function caller(): Caller {
 }
 
 /**
- * Wallets among `ids` the caller holds a grant for, which the wallet stream cannot push when the grant is new
+ * Wallets among `ids` the caller holds a grant for, which the wallet stream cannot push: it carries a row only when the wallets table itself changes, so it delivers nothing for a wallet a new grant brings into reach, and it drops the rows of a wallet while the caller's grant on it is deleted
  */
 export const find = api(
   { expose: true, auth: true, method: 'GET', path: '/api/wallets' },

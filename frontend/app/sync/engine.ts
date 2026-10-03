@@ -789,18 +789,18 @@ export class SyncEngine {
   /**
    * Unwrap the domain key of every wallet a grant `userId` holds that `which` selects, against the known users and the key sources stored, and store the key sources that changed
    *
-   * @returns Whether any grant was selected
+   * @returns The wallets whose grants were looked at, whether their key changed or not
    */
   private async unwrap(
     userId: string,
     which: (grant: WalletGrant) => boolean,
-  ): Promise<boolean> {
+  ): Promise<string[]> {
     const { grants, knownUsers } = await this.store.grantsAndKnownUsers()
     const held = grants.filter((grant) => grant.userId === userId)
     // every grant of a wallet, since whether one is accepted depends on the others
     const wallets = new Set(held.filter(which).map((grant) => grant.walletId))
     if (wallets.size === 0) {
-      return false
+      return []
     }
     const changed = await unwrapHeldGrants(
       held.filter((grant) => wallets.has(grant.walletId)),
@@ -808,7 +808,7 @@ export class SyncEngine {
       await this.store.keySources(),
     )
     await this.store.saveKeySources(changed)
-    return true
+    return [...wallets]
   }
 
   private onClosed(connection: Connection, openedAt: number) {
@@ -1036,14 +1036,17 @@ export class SyncEngine {
     which: (grant: WalletGrant) => boolean,
     reach: boolean,
   ) {
-    const userId = this.userId
-    if (!userId || !(await this.unwrap(userId, which)) || !reach) {
+    if (!this.userId || !reach) {
+      return
+    }
+    const touched = await this.unwrap(this.userId, which)
+    if (touched.length === 0) {
       return
     }
     // a new key may open a stream that was refused, a row kept unopened, or a wallet we don't store yet
     this.status.refused = []
     await this.retryUndecoded()
-    void this.track(this.fetchWallets())
+    void this.track(this.fetchWallets(touched))
     this.schedule()
   }
 
@@ -1074,22 +1077,26 @@ export class SyncEngine {
   }
 
   /**
-   * Fetch the wallets we hold a grant and a key for but don't store, which the `wallets` stream can't deliver: a wallet a new grant brings into reach hasn't changed itself
+   * Fetch the server's current rows for wallets we hold a key for, which the `wallets` stream can't deliver on its own
+   *
+   * A stream only pushes a row when its own table changes, so it delivers nothing for a wallet a new grant brings into reach, and it silently drops the rows of a wallet our grant was deleted on, which its `visible` condition hid from us at the time. A grant coming back therefore leaves a wallet we store holding whatever it held when access was lost, the server-owned `rotating` column included, with nothing later to correct it
+   *
+   * @param ids The wallets to fetch. Left out, every wallet we hold a grant on and don't store, which is all a stream going live can know is behind
    */
-  private async fetchWallets() {
+  private async fetchWallets(ids?: string[]) {
     const userId = this.userId
     if (!userId) {
       return
     }
     try {
-      // a wallet whose key we don't hold yet is fetched once a grant brings it
-      const ids = (await this.store.missingWallets(userId)).filter((id) =>
-        getDomainKey(id),
+      // a wallet whose key we don't hold can't be opened, and the interface offers nothing on it until it can, so its row and its flag can wait for the pass that unwraps it
+      const wanted = (ids ?? (await this.store.missingWallets(userId))).filter(
+        (id) => getDomainKey(id),
       )
-      if (ids.length === 0) {
+      if (wanted.length === 0) {
         return
       }
-      const wire = await this.deps.findWallets(ids)
+      const wire = await this.deps.findWallets(wanted)
       // the same server-owned column the stream carries, which this fetch is the only other source of
       for (const walletId of await this.store.saveRotationFlags(wire)) {
         this.retryWallet(walletId)
@@ -1106,7 +1113,7 @@ export class SyncEngine {
         undecoded,
       )
     } catch (err) {
-      console.error('Failed to fetch newly granted wallets', err)
+      console.error('Failed to fetch wallets the streams cannot deliver', err)
     }
   }
 

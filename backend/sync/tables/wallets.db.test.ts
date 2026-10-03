@@ -84,6 +84,21 @@ describe('the wallets stream', () => {
     })
   })
 
+  it('leaves a wallet out for a holder whose grant is deleted, and carries it to the owner', async () => {
+    await rollback(async (tx) => {
+      const { ownerId, holderId, walletId } = await shared(tx)
+
+      await tx
+        .update(walletGrants)
+        .set({ deleted: true, opTime: new Date() })
+        .where(eq(walletGrants.userId, holderId))
+
+      // the push read is what a live change goes through, so a change made while the grant is deleted reaches the holder on no stream and in no later sync
+      expect(await carries(tx, holderId, walletId)).toEqual(LEFT_OUT)
+      expect(await carries(tx, ownerId, walletId)).toEqual(CARRIED)
+    })
+  })
+
   it('carries a wallet to no one once every grant on it is deleted', async () => {
     await rollback(async (tx) => {
       const { ownerId, holderId, walletId } = await shared(tx)

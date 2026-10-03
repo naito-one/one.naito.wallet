@@ -228,6 +228,10 @@ class FakeServer {
   // what a batch `refuse` selects is refused with
   refuseCode: sync.SyncError['code'] = 'permission_denied'
   wallets: Row[] = []
+  // wallets `findWallets` serves to nobody, standing in for the registration's `visible` condition refusing a caller whose grant is deleted
+  invisibleWallets = new Set<string>()
+  // the ids of each `findWallets` call, in order, so a test can tell what the engine asked for and what it left out
+  readonly walletLookups: string[][] = []
 
   open = async (handshake: sync.SyncHandshake) => {
     const stream = new FakeStream(handshake, this)
@@ -563,8 +567,14 @@ beforeEach(async () => {
     db: () => db,
     pg: () => pg,
     open: server.open,
-    findWallets: async (ids) =>
-      server.wallets.filter((w) => ids.includes(w.id as string)),
+    findWallets: async (ids) => {
+      server.walletLookups.push(ids)
+      return server.wallets.filter(
+        (w) =>
+          ids.includes(w.id as string) &&
+          !server.invisibleWallets.has(w.id as string),
+      )
+    },
     retryDelay: 10,
   })
   // codec.ts needs a key to seal and open rows against, so tests stand in for login and for creating the wallet
@@ -607,6 +617,28 @@ describe('local database', () => {
     const [stored] = await db.select().from(schema.accounts)
     expect(stored!.opTime.valueOf()).toBeGreaterThan(future.valueOf())
     expect(await outbox()).toHaveLength(1)
+  })
+
+  it('keeps a local write queued when a received row loses to it', async () => {
+    const store = createLocalStore(db)
+    const row = {
+      id: WALLET,
+      name: 'Home',
+      created: JANUARY,
+      opTime: JANUARY,
+      deleted: false,
+    }
+    await store.applyRemote(syncTables.wallets, [row])
+    await db
+      .update(schema.wallets)
+      .set({ name: 'Mine' })
+      .where(eq(schema.wallets.id, WALLET))
+    // the same row again, as fetching the server's current version of a wallet delivers. publishing the rotation flag doesn't move `op_time`, so this is what every flag change looks like here
+    await store.applyRemote(syncTables.wallets, [row])
+
+    const [stored] = await db.select().from(schema.wallets)
+    expect(stored!.name).toBe('Mine')
+    expect((await outbox()).map((e) => e.rowId)).toEqual([WALLET])
   })
 
   it('ignores a received row older than the stored one', async () => {
@@ -1236,6 +1268,159 @@ describe('sync engine', () => {
 
       expect(await db.select().from(schema.walletRotations)).toEqual([])
       expect(engine.status.locked).not.toContain(WALLET)
+    })
+
+    /**
+     * A version of SHARED_WALLET as the server serves it, sealed under the domain key held while this runs
+     */
+    async function sharedWire(
+      rotating: boolean,
+      overrides: Partial<schema.Wallet> = {},
+    ) {
+      return {
+        ...(await wire(
+          syncTables.wallets,
+          {
+            id: SHARED_WALLET,
+            name: 'From Bob',
+            created: JANUARY,
+            opTime: JANUARY,
+            deleted: false,
+            ...overrides,
+          },
+          new Date(),
+          SHARED_WALLET,
+        )),
+        rotating,
+      }
+    }
+
+    const later = (ms: number) => new Date(JANUARY.valueOf() + ms)
+
+    /**
+     * Deliver `grant` on the grants stream, as revoking access or granting it again does
+     */
+    async function deliverGrant(grant: schema.WalletGrant) {
+      await server
+        .current(`wallet_grants_held:${USER}`)!
+        .reply({ rows: [await wire(syncTables.wallet_grants_held, grant)] })
+      await engine.idle()
+    }
+
+    /**
+     * Bring USER to holding PEER's grant on SHARED_WALLET, with its row stored and flagged rotating, and then losing access to it
+     *
+     * @returns The grant as the revocation left it, to deliver again
+     */
+    async function revokedWhileFlagged(DOM_KEY_W: Uint8Array) {
+      const held = peerGrant(SHARED_WALLET, DOM_KEY_W)
+      setDomainKey(SHARED_WALLET, DOM_KEY_W)
+      server.initial.set(`wallets:${USER}`, [await sharedWire(true)])
+      loginAgain()
+      const store = createLocalStore(db)
+      await store.applyRemote(syncTables.known_users, [knownPeer()])
+      await store.applyRemote(syncTables.wallet_grants_held, [held])
+
+      await engine.start(USER)
+      engine.setDemand('test', ['wallets'])
+      await synced(`wallets:${USER}`)
+      expect(
+        await db
+          .select()
+          .from(schema.wallets)
+          .where(eq(schema.wallets.id, SHARED_WALLET)),
+      ).toHaveLength(1)
+      expect(await db.select().from(schema.walletRotations)).toHaveLength(1)
+
+      const revoked = { ...held, deleted: true, opTime: later(1) }
+      await deliverGrant(revoked)
+      expect(getDomainKey(SHARED_WALLET)).toBeUndefined()
+      return revoked
+    }
+
+    it('clears the flag of a wallet whose access was revoked and granted again', async () => {
+      const DOM_KEY_W = PRG(32)
+      setDomainKey(SHARED_WALLET, DOM_KEY_W)
+      const ended = await sharedWire(false)
+      const revoked = await revokedWhileFlagged(DOM_KEY_W)
+      server.wallets = [ended]
+
+      await deliverGrant({ ...revoked, deleted: false, opTime: later(2) })
+
+      expect(getDomainKey(SHARED_WALLET)).toEqual(DOM_KEY_W)
+      expect(server.walletLookups.at(-1)).toEqual([SHARED_WALLET])
+      expect(await db.select().from(schema.walletRotations)).toEqual([])
+    })
+
+    it('keeps the flag when the rotation is still running as access comes back', async () => {
+      const DOM_KEY_W = PRG(32)
+      setDomainKey(SHARED_WALLET, DOM_KEY_W)
+      const running = await sharedWire(true)
+      const revoked = await revokedWhileFlagged(DOM_KEY_W)
+      server.wallets = [running]
+
+      await deliverGrant({ ...revoked, deleted: false, opTime: later(2) })
+
+      expect(server.walletLookups.at(-1)).toEqual([SHARED_WALLET])
+      expect(
+        (await db.select().from(schema.walletRotations))[0]?.walletId,
+      ).toBe(SHARED_WALLET)
+    })
+
+    it('keeps the flag while access is still revoked', async () => {
+      const DOM_KEY_W = PRG(32)
+      setDomainKey(SHARED_WALLET, DOM_KEY_W)
+      const ended = await sharedWire(false)
+      const revoked = await revokedWhileFlagged(DOM_KEY_W)
+      server.wallets = [ended]
+      // the server serves the row to nobody whose grant on it is deleted, so the flag can't be cleared by asking
+      server.invisibleWallets.add(SHARED_WALLET)
+      server.walletLookups.length = 0
+
+      await deliverGrant({ ...revoked, opTime: later(2) })
+
+      // the key went with the grant, so the wallet is left out before the request is even made
+      expect(server.walletLookups).toEqual([])
+      expect(
+        (await db.select().from(schema.walletRotations))[0]?.walletId,
+      ).toBe(SHARED_WALLET)
+    })
+
+    it('applies a wallet row that changed while access was revoked', async () => {
+      const DOM_KEY_W = PRG(32)
+      setDomainKey(SHARED_WALLET, DOM_KEY_W)
+      // what rotating the wallet uploaded while we couldn't see it
+      const renamed = await sharedWire(false, {
+        name: 'Renamed',
+        opTime: later(5),
+      })
+      const revoked = await revokedWhileFlagged(DOM_KEY_W)
+      server.wallets = [renamed]
+
+      await deliverGrant({ ...revoked, deleted: false, opTime: later(2) })
+
+      const [stored] = await db.select().from(schema.wallets)
+      expect(stored!.name).toBe('Renamed')
+      expect(stored!.opTime).toEqual(later(5))
+    })
+
+    it('leaves the wallets of grants that did not change out of the request', async () => {
+      const DOM_KEY_W = PRG(32)
+      setDomainKey(SHARED_WALLET, DOM_KEY_W)
+      const ended = await sharedWire(false)
+      // WALLET is held and has no row of its own here, which is exactly what the fetch asks for when nothing names what changed
+      await createLocalStore(db).applyRemote(syncTables.wallet_grants_held, [
+        grant(),
+      ])
+      const revoked = await revokedWhileFlagged(DOM_KEY_W)
+      expect(server.walletLookups.flat()).toContain(WALLET)
+      server.wallets = [ended]
+      server.walletLookups.length = 0
+
+      await deliverGrant({ ...revoked, deleted: false, opTime: later(2) })
+
+      expect(server.walletLookups).toEqual([[SHARED_WALLET]])
+      expect(await db.select().from(schema.walletRotations)).toEqual([])
     })
   })
 
