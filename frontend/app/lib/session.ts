@@ -3,7 +3,7 @@ import { computed, ref, shallowReactive, shallowRef } from 'vue'
 import type { KeptGrant, KeySource, KnownUser, WalletGrant } from '../db/schema'
 import { encode } from '../sync/codec'
 import { syncTables } from '../sync/registry'
-import type { sessions, users } from './client'
+import { APIError, ErrCode, type sessions, type users } from './client'
 import {
   deriveAccountKeys,
   resolveAccountSuite,
@@ -615,6 +615,47 @@ export async function reverify(peer: KnownUser): Promise<PeerKeys> {
     throw new KeysChangedError(peer)
   }
   return keys
+}
+
+/**
+ * What checking a peer's published keys against those they were verified with concluded (docs/security-whitepaper.md, Section 7.4)
+ */
+export enum PeerCheck {
+  VERIFIED,
+  CHANGED,
+  /**
+   * The server gave no answer, so the peer's keys are neither confirmed nor contradicted
+   */
+  UNREACHABLE,
+}
+
+/**
+ * `reverify` as a result rather than a throw, for showing the user where a peer stands
+ *
+ * Only a request the server never answered reads as `UNREACHABLE`. An answer we don't accept, such as keys that differ or a signature that doesn't verify, reads as `CHANGED`, so a server can't hide a key substitution behind an error
+ */
+export async function checkPeer(peer: KnownUser): Promise<PeerCheck> {
+  try {
+    await reverify(peer)
+    return PeerCheck.VERIFIED
+  } catch (err) {
+    return unanswered(err) ? PeerCheck.UNREACHABLE : PeerCheck.CHANGED
+  }
+}
+
+/**
+ * Whether `err` means the request never reached a server that could answer it: the browser couldn't send it, or what answered is in no state to
+ */
+function unanswered(err: unknown): boolean {
+  if (err instanceof APIError) {
+    return (
+      err.status >= 500 ||
+      err.code === ErrCode.Unavailable ||
+      err.code === ErrCode.DeadlineExceeded
+    )
+  }
+  // what fetch rejects with when it can't reach the server at all
+  return err instanceof TypeError
 }
 
 /**

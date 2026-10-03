@@ -5,7 +5,6 @@ import {
   greetingLink,
   latestPeers,
   lockedSession,
-  reverify,
   session,
 } from '~/lib/session'
 import { runAfterRedraw } from '~/utils'
@@ -31,41 +30,9 @@ const peers = computed(() =>
   ),
 )
 
-const reverified = ref(new Map<string, boolean>())
-
-// token guards against stale async writes when peers change mid-flight
-let reverifyToken = 0
-
-watch(
-  peers,
-  async (list) => {
-    const token = ++reverifyToken
-    reverified.value.clear()
-
-    await Promise.all(
-      list.map(async (peer) => {
-        let ok = false
-        try {
-          await reverify(peer)
-          ok = true
-        } catch {
-          ok = false
-        }
-        if (token === reverifyToken) reverified.value.set(peer.id, ok)
-      }),
-    )
-  },
-  { immediate: true },
-)
+const checks = usePeerChecks(peers)
 
 const loading = useFirstSync(['known_users'], knownUsers)
-
-const rows = computed(() =>
-  peers.value.map((peer) => ({
-    peer,
-    reverified: reverified.value.get(peer.id),
-  })),
-)
 const defaultNickname = computed(
   () => (session.value ?? lockedSession.value)?.username ?? '',
 )
@@ -129,11 +96,12 @@ async function createLink() {
         {{ $t('pages.share.knownUsers.empty') }}
       </p>
       <ul v-else class="mt-8 flex w-full flex-col gap-2">
-        <li v-if="!loading" v-for="r of rows" :key="r.peer.id">
+        <li v-if="!loading" v-for="peer of peers" :key="peer.id">
           <ShareKnownUser
-            :r="r"
+            :peer="peer"
+            :check="checks.get(peer.id)"
             :can-forget="true"
-            @forget="forgetting = r.peer"
+            @forget="forgetting = peer"
           />
         </li>
         <li

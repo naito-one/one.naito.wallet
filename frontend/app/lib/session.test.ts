@@ -11,7 +11,7 @@ import type { KeySource, KnownUser, WalletGrant } from '../db/schema'
 import { decode } from '../sync/codec'
 import { syncTables } from '../sync/registry'
 import { fromBase64 } from '../utils'
-import type { users } from './client'
+import { APIError, ErrCode, type users } from './client'
 import { resolveAccountSuite } from './crypto/account'
 import { decodeGreeting, encodeGreeting } from './crypto/greeting'
 import {
@@ -23,6 +23,7 @@ import {
 import {
   acceptGreeting,
   attachLocalData,
+  checkPeer,
   changePassword,
   claimWallet,
   discardUntrusted,
@@ -38,6 +39,7 @@ import {
   logout,
   nextAccountKeys,
   onStorage,
+  PeerCheck,
   rewrapGrants,
   session,
   setRotatingKey,
@@ -90,7 +92,7 @@ function fakeServer() {
   // token to user id
   const tokens = new Map<string, string>()
   const replaced: users.ReplaceKeysParams[] = []
-  let reachable = true
+  let failure: unknown
 
   function issue(userId: string) {
     const token = crypto.randomUUID()
@@ -99,8 +101,8 @@ function fakeServer() {
   }
 
   function reach() {
-    if (!reachable) {
-      throw new TypeError('Failed to fetch')
+    if (failure) {
+      throw failure
     }
   }
 
@@ -176,7 +178,13 @@ function fakeServer() {
     replaced,
     client: client(),
     goOffline: () => {
-      reachable = false
+      failure = new TypeError('Failed to fetch')
+    },
+    /**
+     * Answer every call with `error` from now on
+     */
+    failWith: (error: unknown) => {
+      failure = error
     },
   }
 }
@@ -593,6 +601,60 @@ describe('latestPeers', () => {
 
     expect(latestPeers([first, replaced]).has(peer.userId)).toBe(false)
     expect(latestPeers([first]).get(peer.userId)).toEqual(first)
+  })
+})
+
+describe('checkPeer', () => {
+  async function entry() {
+    const peer = await asPeer()
+    await signup(USERNAME, PASSWORD)
+    return known(await acceptGreeting(peer.link))
+  }
+
+  it('confirms a peer whose published keys are still the ones they were verified with', async () => {
+    expect(await checkPeer(await entry())).toBe(PeerCheck.VERIFIED)
+  })
+
+  it('reports a peer whose published keys changed', async () => {
+    const peer = await entry()
+
+    expect(
+      await checkPeer({ ...peer, signingPublicKey: new Uint8Array(8) }),
+    ).toBe(PeerCheck.CHANGED)
+    expect(await checkPeer({ ...peer, accountSuite: 'other' })).toBe(
+      PeerCheck.CHANGED,
+    )
+  })
+
+  it('reports a peer whose keys it could not ask the server for', async () => {
+    const peer = await entry()
+    server.goOffline()
+
+    expect(await checkPeer(peer)).toBe(PeerCheck.UNREACHABLE)
+  })
+
+  it('reports a peer whose keys the server failed to answer for', async () => {
+    const peer = await entry()
+    server.failWith(
+      new APIError(503, { code: ErrCode.Unavailable, message: 'down' }),
+    )
+
+    expect(await checkPeer(peer)).toBe(PeerCheck.UNREACHABLE)
+
+    server.failWith(
+      new APIError(500, { code: ErrCode.Internal, message: 'broken' }),
+    )
+
+    expect(await checkPeer(peer)).toBe(PeerCheck.UNREACHABLE)
+  })
+
+  it('reports an answer that denies the peer their keys as changed, rather than as unreachable', async () => {
+    const peer = await entry()
+    server.failWith(
+      new APIError(404, { code: ErrCode.NotFound, message: 'user not found' }),
+    )
+
+    expect(await checkPeer(peer)).toBe(PeerCheck.CHANGED)
   })
 })
 

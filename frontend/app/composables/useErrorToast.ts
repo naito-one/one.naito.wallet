@@ -11,7 +11,7 @@ export default function useErrorToast() {
       // TODO: i18n api error messages
       description: String(e),
       color: 'error',
-      icon: 'i-material-symbols-error-outline',
+      icon: 'i-material-symbols-error-outline-rounded',
     })
   }
 }

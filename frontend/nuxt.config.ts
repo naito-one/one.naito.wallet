@@ -146,6 +146,7 @@ export default defineNuxtConfig({
         'material-symbols:database-off-outline-rounded',
         'material-symbols:how-to-reg-outline-rounded',
         'tabler:cloud-down',
+        'material-symbols:cloud-off-outline-rounded',
       ],
     },
   },

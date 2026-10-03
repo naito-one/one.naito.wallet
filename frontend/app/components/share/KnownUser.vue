@@ -1,27 +1,55 @@
 <script setup lang="ts">
 import type { KnownUser } from '~/db/schema'
+import { PeerCheck } from '~/lib/session'
 
-defineProps<{
-  r: { peer: KnownUser; reverified: boolean | undefined }
+const props = defineProps<{
+  peer: KnownUser
+  /**
+   * Where the peer stands against the keys the server publishes for them, or undefined while that is still being checked
+   */
+  check: PeerCheck | undefined
   canForget: boolean
 }>()
 defineEmits<(e: 'forget') => void>()
 
-const { localeProperties } = useI18n()
+const { t, localeProperties } = useI18n()
+
+/**
+ * What the row of a peer whose identity isn't confirmed shows
+ */
+interface Note {
+  text: string
+  icon: string
+  color: string
+}
+
+const note = computed<Note | null>(() => {
+  if (props.check === PeerCheck.CHANGED) {
+    return {
+      text: t('components.shareKnownUser.stale'),
+      icon: 'material-symbols:warning-outline-rounded',
+      color: 'bg-problem',
+    }
+  }
+  if (props.check === PeerCheck.UNREACHABLE) {
+    return {
+      text: t('components.shareKnownUser.unreachable'),
+      icon: 'material-symbols:cloud-off-outline-rounded',
+      color: 'bg-stale',
+    }
+  }
+  return null
+})
 </script>
 <template>
   <div
-    :class="`${r.reverified === false ? 'bg-stale' : 'bg-elevated'} relative overflow-hidden rounded-md`"
+    :class="`${note?.color ?? 'bg-elevated'} relative overflow-hidden rounded-md`"
   >
-    <div
-      v-if="r.reverified === false"
-      class="stripes absolute top-0 left-0 h-full w-full"
-    ></div>
+    <!-- stripes -->
+    <div v-if="note" class="stripes absolute top-0 left-0 h-full w-full"></div>
     <div class="relative z-10 flex items-center gap-1">
       <UTooltip arrow :text="$t('components.shareKnownUser.nicknameTooltip')">
-        <span class="grow truncate rounded-l-md p-4">{{
-          r.peer.nickname
-        }}</span>
+        <span class="grow truncate rounded-l-md p-4">{{ peer.nickname }}</span>
       </UTooltip>
 
       <UTooltip arrow :text="$t('components.shareKnownUser.versionTooltip')">
@@ -29,7 +57,7 @@ const { localeProperties } = useI18n()
           size="lg"
           color="secondary"
           variant="solid"
-          :label="`v${r.peer.version}`"
+          :label="`v${peer.version}`"
         />
       </UTooltip>
       <UTooltip arrow :text="$t('components.shareKnownUser.dateTooltip')">
@@ -38,9 +66,7 @@ const { localeProperties } = useI18n()
           size="lg"
           color="secondary"
           variant="solid"
-          :label="
-            r.peer.verifiedAt.toLocaleDateString(localeProperties.language)
-          "
+          :label="peer.verifiedAt.toLocaleDateString(localeProperties.language)"
         />
       </UTooltip>
 
@@ -56,9 +82,9 @@ const { localeProperties } = useI18n()
       </UTooltip>
     </div>
 
-    <div v-if="r.reverified === false" class="relative z-10 p-4 pt-0">
-      <UIcon name="material-symbols:warning-outline-rounded" class="mr-2" />
-      <span>{{ $t('components.shareKnownUser.stale') }}</span>
+    <div v-if="note" class="relative z-10 p-4 pt-0">
+      <UIcon :name="note.icon" class="mr-2" />
+      <span>{{ note.text }}</span>
     </div>
   </div>
 </template>

@@ -290,6 +290,8 @@ Before any operation that depends on a peer's identity — sharing a wallet with
 
 A mismatch means either that the peer rotated their password, or that the server is substituting keys. These are indistinguishable from the outside, so the client treats them identically: it warns, and requires the user to verify the new fingerprint out of band before continuing. This is what satisfies the requirement that a change in a verified user's key material forces renewed verification.
 
+If the published keys cannot be fetched from the server, because the device is offline or the server failed, the client tells the user the keys cannot be checked and prevents them from acting on them.
+
 **Stale keys are the harder case.** Verifying a key is, by design, a decision to trust it indefinitely. There is no expiry and no revocation list, because either would require an authority this architecture deliberately does not have. A key therefore remains trusted long after the peer has stopped using it.
 
 This matters precisely when a peer's password is compromised and they rotate in response. Their old keys are exactly the ones the attacker holds, so the attacker's interest is in keeping those keys in circulation: when Bob comes to verify Alice's new fingerprint, the server offers him the old entry he already verified. Nothing cryptographic separates the two. Both are keys Alice genuinely published and signed, and the nickname is almost certainly unchanged, so the familiar name is no signal at all.

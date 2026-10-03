@@ -521,13 +521,9 @@ async function copy(item: WalletItem) {
       </li>
     </ul>
     <UTooltip arrow :text="$t('pages.index.createTooltip')">
-      <UButton
-        leading-icon="material-symbols:new-window-rounded"
-        block
-        @click="creating = true"
-        class="my-6"
-        >{{ $t('pages.index.create') }}</UButton
-      >
+      <UButton block @click="creating = true" class="my-6">{{
+        $t('pages.index.create')
+      }}</UButton>
     </UTooltip>
 
     <AlertUsingOffline class="mt-auto" />

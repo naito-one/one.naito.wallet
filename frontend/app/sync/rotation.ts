@@ -304,7 +304,9 @@ export class KeyRotation {
     if (stage === 'locking') {
       // every row has to be held before it can be re-encrypted, deleted ones included, which a first sync leaves out
       await engine.resync(walletId)
-      await engine.settle(WALLET_TABLES, [walletId], SETTLE_TIMEOUT)
+      await engine.settle(WALLET_TABLES, [walletId], {
+        timeout: SETTLE_TIMEOUT,
+      })
       // set before the rows are queued, since the engine may upload them as soon as they are
       setRotatingKey(walletId, rotation.domainKey)
       try {
@@ -323,11 +325,9 @@ export class KeyRotation {
     setRotatingKey(walletId, rotation.domainKey)
 
     if (stage === 'reencrypting') {
-      await engine.settle(
-        [...WALLET_TABLES, ...REKEYED_TABLES],
-        [walletId],
-        SETTLE_TIMEOUT,
-      )
+      await engine.settle([...WALLET_TABLES, ...REKEYED_TABLES], [walletId], {
+        timeout: SETTLE_TIMEOUT,
+      })
       if (!(await this.owned(walletId))) {
         return this.abandon(walletId)
       }
@@ -359,7 +359,7 @@ export class KeyRotation {
       stage = 'rewrapping'
     }
 
-    await engine.settle(REKEYED_TABLES, [], SETTLE_TIMEOUT)
+    await engine.settle(REKEYED_TABLES, [], { timeout: SETTLE_TIMEOUT })
     await this.deps.unlock(walletId)
     await db
       .delete(schema.keyRotations)

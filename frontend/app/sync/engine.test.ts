@@ -1652,6 +1652,51 @@ describe('sync engine', () => {
     expect(server.stored).toHaveLength(1)
   })
 
+  it('downloads the known-users list again, deleted entries included, which a first sync leaves out', async () => {
+    const current = knownPeer({ version: 2 })
+    const forgotten = knownPeer({ deleted: true })
+    server.initial.set(`known_users:${USER}`, [
+      await wire(syncTables.known_users, current, new Date(), USER),
+      await wire(syncTables.known_users, forgotten, new Date(), USER),
+    ])
+    await engine.start(USER)
+    await synced(`known_users:${USER}`)
+    expect(await db.select().from(schema.knownUsers)).toHaveLength(1)
+
+    await engine.resyncKnownUsers()
+    await synced(`known_users:${USER}`)
+
+    const stored = await db.select().from(schema.knownUsers)
+    expect(stored.map((peer) => peer.id).sort()).toEqual(
+      [current.id, forgotten.id].sort(),
+    )
+  })
+
+  it('settles a table holding a row it could not open, unless the caller needs every row opened', async () => {
+    await engine.start(USER)
+    await synced(`known_users:${USER}`)
+    await createLocalStore(db).applyRemote(
+      syncTables.known_users,
+      [],
+      undefined,
+      [
+        {
+          table: syncTables.known_users.name,
+          rowId: crypto.randomUUID(),
+          domain: USER,
+          opTime: JANUARY,
+          wire: {},
+        },
+      ],
+    )
+
+    await engine.settle(['known_users'])
+
+    await expect(
+      engine.settle(['known_users'], [], { timeout: 50, everyRowOpened: true }),
+    ).rejects.toThrow(/cannot open/)
+  })
+
   it('resumes uploads once another session abandons its rotation', async () => {
     server.failures.set(`accounts:${WALLET}`, 'unavailable')
     const key = getDomainKey(WALLET)

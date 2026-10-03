@@ -204,9 +204,13 @@ export class SyncEngine {
    */
   private queued = new Map<string, number>()
   /**
-   * Wallets whose streams wait for `resync` to rewind their cursors
+   * Wallets whose rows wait for `resync` to rewind their streams' cursors, so nothing uploads what is about to be downloaded again
    */
   private resyncing = new Set<string>()
+  /**
+   * Streams that may not open while their cursor is being rewound, as `${table}:${domainId}`
+   */
+  private rewinding = new Set<string>()
   private unsubscribe?: () => Promise<void>
   private rekeying: Promise<void> = Promise.resolve()
   private running?: Promise<void>
@@ -379,20 +383,20 @@ export class SyncEngine {
    * Hold `tables` open until each has completed its initial sync and uploaded everything queued for it, for an operation that needs a complete local copy
    *
    * @param walletIds The wallets to sync wallet tables of
-   * @param timeout In ms
-   * @throws If the engine isn't running, or it takes longer than `timeout`
+   * @param options `timeout` in ms. Set `everyRowOpened` to true for an operation that has to read every row rather than only hold it: it then also waits until every row of `tables` is opened, so it never settles while one of them stays unopenable
+   * @throws If the engine isn't running, or it takes longer than the timeout
    */
   async settle(
     tables: SyncTableName[],
     walletIds: string[] = [],
-    timeout = SETTLE_TIMEOUT,
+    { timeout = SETTLE_TIMEOUT, everyRowOpened = false } = {},
   ) {
     const source = `settle:${crypto.randomUUID()}`
     this.setDemand(source, tables, walletIds)
     // whether anything the answer depends on moved since the last check. true to begin with, so the first check happens right away
     let changed = true
     let wake: (() => void) | undefined
-    // `settled` asks the database questions the status can't answer itself, so every change is a reason to ask again
+    // `unsettled` asks the database questions the status can't answer itself, so every change is a reason to ask again
     const stop = watch(
       this.status,
       () => {
@@ -403,15 +407,18 @@ export class SyncEngine {
     )
     try {
       const deadline = Date.now() + timeout
-      let settled = false
-      while (!settled) {
+      // why it isn't settled yet, which the timeout reports
+      let reason: string | undefined = 'nothing was checked yet'
+      while (reason) {
         if (Date.now() > deadline) {
-          throw new Error(`Timed out syncing ${tables.join(', ')}`)
+          throw new Error(
+            `Timed out syncing ${tables.join(', ')}, since ${reason}`,
+          )
         }
         if (changed) {
           // cleared before the check, so a change arriving during it is not taken for one the check already saw
           changed = false
-          settled = await this.settled(tables, walletIds)
+          reason = await this.unsettled(tables, walletIds, everyRowOpened)
         } else {
           await new Promise<void>((resolve) => {
             const timer = setTimeout(resolve, deadline - Date.now())
@@ -459,7 +466,16 @@ export class SyncEngine {
     })
   }
 
-  private async settled(tables: SyncTableName[], walletIds: string[]) {
+  /**
+   * Why `tables` may still deliver or send rows, or undefined once nothing of them is outstanding
+   *
+   * @param everyRowOpened Set to true when every row has to be opened, not only stored
+   */
+  private async unsettled(
+    tables: SyncTableName[],
+    walletIds: string[],
+    everyRowOpened: boolean,
+  ): Promise<string | undefined> {
     const userId = this.userId
     if (!userId) {
       throw new Error('Not syncing')
@@ -467,35 +483,56 @@ export class SyncEngine {
     for (const name of tables) {
       const table = syncTables[name]
       for (const domainId of table.scope === 'user' ? [userId] : walletIds) {
-        if (this.connections.get(`${name}:${domainId}`)?.status !== 'live') {
-          return false
+        const key = `${name}:${domainId}`
+        if (this.connections.get(key)?.status !== 'live') {
+          return `${key} has not caught up`
         }
         if ((await this.store.queuedRows(table, domainId, 1)).length > 0) {
-          return false
+          return `${key} has rows left to upload`
+        }
+        if (everyRowOpened && (await this.store.hasUnopened(table, domainId))) {
+          return `${key} holds a row this device cannot open`
         }
       }
     }
-    return true
   }
 
   /**
-   * Run `work` with every stream of `walletId` closed and none allowed to open, so nothing it changes is read or written meanwhile
+   * Run `work` with the streams `keys` names closed and none of them allowed to open, so nothing it changes is read or written meanwhile
+   *
+   * @param wallets The wallets those streams belong to, which upload nothing meanwhile
    */
-  private async whileClosed(walletId: string, work: () => Promise<void>) {
-    this.resyncing.add(walletId)
+  private async whileClosed(
+    keys: string[],
+    wallets: string[],
+    work: () => Promise<void>,
+  ) {
+    for (const key of keys) {
+      this.rewinding.add(key)
+    }
+    for (const walletId of wallets) {
+      this.resyncing.add(walletId)
+    }
     try {
-      const closing = [...this.connections].filter(
-        ([, c]) => c.table.scope === 'wallet' && c.domainId === walletId,
-      )
-      for (const [key, connection] of closing) {
+      const closing = keys.flatMap((key) => {
+        const connection = this.connections.get(key)
+        if (!connection) {
+          return []
+        }
         connection.close()
         this.connections.delete(key)
-      }
+        return [connection]
+      })
       // a message still being stored would move the cursor forward again
-      await Promise.all(closing.map(([, c]) => c.closed))
+      await Promise.all(closing.map((c) => c.closed))
       await work()
     } finally {
-      this.resyncing.delete(walletId)
+      for (const key of keys) {
+        this.rewinding.delete(key)
+      }
+      for (const walletId of wallets) {
+        this.resyncing.delete(walletId)
+      }
       this.updateLive()
       this.schedule()
     }
@@ -505,7 +542,26 @@ export class SyncEngine {
    * Download every row of `walletId` again, deleted ones included, which a first sync leaves out. Streams of the wallet already open are reopened
    */
   async resync(walletId: string) {
-    await this.whileClosed(walletId, () => this.store.rewindCursors(walletId))
+    const keys = WALLET_TABLES.map((name) => `${name}:${walletId}`)
+    await this.whileClosed(keys, [walletId], () =>
+      this.store.rewindCursors(keys),
+    )
+  }
+
+  /**
+   * Download the known-users list again, deleted entries included, which a first sync leaves out. A device missing a deleted entry can't change the password, since the server refuses a change that leaves one out, and reads an older live entry for a peer as current (docs/security-whitepaper.md, Section 7.4)
+   *
+   * Uploads sealed under a domain key wait while the stream is closed, since the known users are what vouch for the issuer of a grant
+   *
+   * @throws If the engine isn't running
+   */
+  async resyncKnownUsers() {
+    const userId = this.userId
+    if (!userId) {
+      throw new Error('Not syncing')
+    }
+    const keys = [`${syncTables.known_users.name}:${userId}`]
+    await this.whileClosed(keys, [], () => this.store.rewindCursors(keys))
   }
 
   /**
@@ -724,7 +780,7 @@ export class SyncEngine {
       this.connections.has(key) ||
       this.status.refused.includes(key) ||
       (this.retries.get(key)?.at ?? 0) > Date.now() ||
-      (target.table.scope === 'wallet' && this.resyncing.has(target.domainId))
+      this.rewinding.has(key)
     ) {
       return
     }

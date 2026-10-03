@@ -47,13 +47,14 @@ const confirming = ref<Owned[] | null>(null)
  */
 const keep = reactive<Record<string, boolean>>({})
 
+// todo use ErrorToast
 function fail(e: unknown, title = 'Changing the password failed') {
   console.error(e)
   toast.add({
     title,
     description: String(e),
     color: 'error',
-    icon: 'i-material-symbols-error-outline',
+    icon: 'i-material-symbols-error-outline-rounded',
   })
 }
 
@@ -73,6 +74,9 @@ function checkCanChange() {
  * Check the passwords, then show who keeps access to each wallet the user owns
  */
 async function onSubmit() {
+  if (busy.value) {
+    return
+  }
   if (state.next !== state.repeat) {
     toast.add({ title: "The new passwords don't match", color: 'error' })
     return
@@ -83,7 +87,9 @@ async function onSubmit() {
     checkPassword(state.current)
     checkCanChange()
     const { userId } = session.value!
-    await $sync.settle(REKEYED_TABLES)
+    // the server refuses a change that leaves out a known-users entry, deleted ones included, and a first sync leaves those out
+    await $sync.resyncKnownUsers()
+    await $sync.settle(REKEYED_TABLES, [], { everyRowOpened: true })
     const { grants, knownUsers } =
       await createLocalStore(db).grantsAndKnownUsers()
     const peers = latestPeers(knownUsers)

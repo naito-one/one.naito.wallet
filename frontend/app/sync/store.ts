@@ -373,20 +373,15 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
-     * Rewind the cursor of every stream of `walletId`, so each downloads every row again next time it opens, deleted ones included
+     * Rewind the cursor of each of `streams`, so it downloads every row again next time it opens, deleted ones included
+     *
+     * @param streams Stream keys, as `${table}:${domainId}`
      */
-    async rewindCursors(walletId: string) {
+    async rewindCursors(streams: string[]) {
       const origin = new Date(0)
       await db
         .insert(syncCursors)
-        .values(
-          syncTableList
-            .filter((t) => t.scope === 'wallet')
-            .map((t) => ({
-              stream: `${t.name}:${walletId}`,
-              syncedAt: origin,
-            })),
-        )
+        .values(streams.map((stream) => ({ stream, syncedAt: origin })))
         .onConflictDoUpdate({
           target: syncCursors.stream,
           set: { syncedAt: origin },
@@ -456,6 +451,26 @@ export function createLocalStore(db: LocalDb) {
         contents.set(table, rows as Row[])
       }
       return contents
+    },
+
+    /**
+     * Whether a row of `table` arrived for `domainId` that couldn't be opened, so what is stored of that stream is less than the server served
+     */
+    async hasUnopened(
+      table: ClientSyncTable,
+      domainId: string,
+    ): Promise<boolean> {
+      const rows = await db
+        .select({ rowId: syncUndecoded.rowId })
+        .from(syncUndecoded)
+        .where(
+          and(
+            eq(syncUndecoded.table, table.name),
+            eq(syncUndecoded.domain, domainId),
+          ),
+        )
+        .limit(1)
+      return rows.length > 0
     },
 
     /**

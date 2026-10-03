@@ -3,7 +3,7 @@ import { and, eq, not } from 'drizzle-orm'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
 import { decodeGreeting, introduces } from '~/lib/crypto/greeting'
-import { acceptGreeting, latestPeers, reverify } from '~/lib/session'
+import { acceptGreeting, latestPeers } from '~/lib/session'
 import { runAfterRedraw } from '~/utils'
 
 const route = useRoute()
@@ -42,30 +42,8 @@ const alreadyKnown = computed(
     introduces(greeting.value, current.value.signingPublicKey),
 )
 
-const reverified = ref<boolean | undefined>(undefined)
-
-// token guards against stale async writes when peers change mid-flight
-let reverifyToken = 0
-
-watch(
-  current,
-  async (peer) => {
-    const token = ++reverifyToken
-    if (!peer) {
-      return
-    }
-
-    let ok = false
-    try {
-      await reverify(peer)
-      ok = true
-    } catch {
-      ok = false
-    }
-    if (token === reverifyToken) reverified.value = ok
-  },
-
-  { immediate: true },
+const checks = usePeerChecks(
+  computed(() => (current.value ? [current.value] : [])),
 )
 
 const busy = ref(false)
@@ -80,8 +58,8 @@ async function verify() {
   busy.value = true
   await runAfterRedraw()
   try {
-    // the new entry takes the version after every stored one, so an entry the server hasn't delivered yet must not be missing
-    await $sync.settle(['known_users'])
+    // the new entry takes the version after every stored one, so an entry the server hasn't delivered yet, or one this device can't open, must not be missing
+    await $sync.settle(['known_users'], [], { everyRowOpened: true })
     const peer = await acceptGreeting(
       route.hash,
       nickname.value || greeting.value.nickname,
@@ -147,7 +125,8 @@ async function verify() {
       <p v-if="current" class="mb-2">{{ $t('pages.greeting.previous') }}</p>
       <ShareKnownUser
         v-if="current"
-        :r="{ peer: current, reverified }"
+        :peer="current"
+        :check="checks.get(current.id)"
         :can-forget="false"
         class="mb-6"
       />

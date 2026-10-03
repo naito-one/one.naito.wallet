@@ -187,7 +187,7 @@ export default {
       /**
        * Tooltip of the button to create a new wallet on the home page
        */
-      createTooltip: 'Create an empty wallet only you can read',
+      createTooltip: 'Create a new empty wallet only you can read',
       status: {
         /**
          * Shown under the name of a wallet whose key is being replaced by this device right now
@@ -504,7 +504,7 @@ export default {
       /**
        * Tooltip of the button that takes the access of a known user away
        */
-      revokeTooltip: 'Take this user’s access to the wallet away',
+      revokeTooltip: "Take this user's access to the wallet away",
       /**
        * Title of the error notification shown when the wallet could not be shared
        */
@@ -606,7 +606,11 @@ export default {
       /**
        * Shown under the name of a known user whose keys changed since the current user verified them
        */
-      stale: 'This user’s identity changed since you last verified them',
+      stale: "This user's identity changed since you last verified them",
+      /**
+       * Shown under the name of a known user whose published keys could not be fetched, such as while the device is offline
+       */
+      unreachable: 'Server access is required to check user identities',
       /**
        * Tooltip when hovering the nickname of a known user, mentioning it should match their last chosen nickname for this user
        */
