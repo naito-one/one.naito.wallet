@@ -1032,15 +1032,21 @@ export class SyncEngine {
     return run
   }
 
+  /**
+   * @param reach Whether to open what the new keys reach, left out while starting, which does it itself
+   */
   private async rekeyGrants(
     which: (grant: WalletGrant) => boolean,
     reach: boolean,
   ) {
-    if (!this.userId || !reach) {
+    if (!this.userId) {
       return
     }
+    // unwrap anyways and return which wallets' keys changed
     const touched = await this.unwrap(this.userId, which)
-    if (touched.length === 0) {
+
+    // nothing left to do if nothing was touched or we got asked not to open what was rekeyed
+    if (touched.length === 0 || !reach) {
       return
     }
     // a new key may open a stream that was refused, a row kept unopened, or a wallet we don't store yet
