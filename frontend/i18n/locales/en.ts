@@ -70,11 +70,11 @@ export default {
      */
     revoke: 'Revoke',
     /**
-     * Label of every button that deletes a wallet the current user owns, for everyone it was shared with: the tooltip of the home page button and the confirmation button of the delete modal
+     * Label of every button that deletes a wallet the current user owns, for everyone it was shared with: the tooltip of the home page button, the label of that action in its overflow menu, and the confirmation button of the delete modal
      */
     delete: 'Delete',
     /**
-     * Label of every button that removes the current user's own access to a wallet somebody else owns: the tooltip of the home page button and the confirmation button of the delete modal
+     * Label of every button that removes the current user's own access to a wallet somebody else owns: the tooltip of the home page button, the label of that action in its overflow menu, and the confirmation button of the delete modal
      */
     leave: 'Leave',
     /**
@@ -199,66 +199,6 @@ export default {
        * Tooltip of the button to create a new wallet on the home page
        */
       createTooltip: 'Create a new empty wallet only you can read',
-      status: {
-        /**
-         * Shown under the name of a wallet whose key is being replaced by this device right now
-         */
-        rotatingHere: 'Key rotation in progress...',
-        /**
-         * Shown under the name of a wallet whose key replacement was interrupted and waits to be continued on this device
-         */
-        stuck: 'Key rotation was interrupted',
-        /**
-         * Shown under the name of a wallet the current user cannot open anymore, either because its owner took their access away or because the owner left the wallet
-         */
-        revoked: 'You no longer have access to this wallet',
-        /**
-         * Shown under the name of a wallet whose key is being replaced by its owner on another device
-         */
-        rotating: 'Key rotation in progress on another device...',
-        /**
-         * Shown under the name of a wallet someone shared with the current user who the current user hasn't verified, or no longer has among their known users. Usually under a placeholder name, since neither the wallet's name nor who shared it can be shown
-         */
-        unverified:
-          "Shared by someone you haven't verified. Open a greeting link from them to use it",
-        /**
-         * Shown under the name of a wallet whose sharer changed their keys, such as by changing their password. The current user may still be able to read it, under the key of the grant it replaces, but changes to it wait until they verify the sharer again
-         */
-        unverifiedKnown:
-          "The sharer's keys changed. Verify their identity again with a new greeting link to use this wallet",
-        /**
-         * Shown under the name of a wallet whose key the current user cannot unwrap, because their own keys changed since it was shared with them
-         */
-        unreadable:
-          'Send another greeting link to the sharer so they can verify your new identity',
-      },
-      actions: {
-        /**
-         * Tooltip of the link that opens a wallet
-         */
-        open: 'Open this wallet',
-        /**
-         * Tooltip of the link of a wallet shared with the current user that they cannot open
-         */
-        openUnopened: 'This wallet cannot be opened',
-        /**
-         * Tooltip of the button that continues a key rotation an ended session left behind
-         */
-        continueRotation: 'Continue the rotation',
-        /**
-         * Tooltip of the button that opens the modal to rename a wallet
-         */
-        rename: 'Rename',
-        /**
-         * Tooltip of the button that copies a wallet into a new one, shared with no one
-         */
-        fork: 'Fork',
-        /**
-         * TODO: placeholder wording, to be written. Label and tooltip of the checkbox on a wallet row that keeps every row of that wallet downloaded on this device, so it stays complete and forkable even once access to it is taken away. Only shown on a device the user trusts
-         */
-        offline:
-          "Always sync so it's fully available offline. Uses more disk space, network and battery",
-      },
       /**
        * Placeholder name of a wallet shared with the current user that they can't open yet, so its real name is unknown
        */
@@ -285,10 +225,6 @@ export default {
        * Title of the error notification shown when keeping a wallet available offline, or no longer doing so, could not be stored
        */
       offlineFailed: 'Changing offline availability failed',
-      /**
-       * Tooltip of the badge that shows the nickname of the user that shared this wallet with you
-       */
-      issuerTooltip: 'Shared with you by "{nickname}"',
     },
     share: {
       /**
@@ -442,6 +378,76 @@ export default {
        */
       revoked:
         'You no longer have access to {count} wallet that is still stored on this device, and it will be lost. Fork it first to keep it. | You no longer have access to {count} wallets that are still stored on this device, and they will be lost. Fork them first to keep them.',
+    },
+    walletEntry: {
+      status: {
+        /**
+         * Shown under the name of a wallet whose key is being replaced by this device right now
+         */
+        rotatingHere: 'Key rotation in progress...',
+        /**
+         * Shown under the name of a wallet whose key replacement was interrupted and waits to be continued on this device
+         */
+        stuck: 'Key rotation was interrupted',
+        /**
+         * Shown under the name of a wallet the current user cannot open anymore, either because its owner took their access away or because the owner left the wallet
+         */
+        revoked: 'You no longer have access to this wallet',
+        /**
+         * Shown under the name of a wallet whose key is being replaced by its owner on another device
+         */
+        rotating: 'Key rotation in progress on another device...',
+        /**
+         * Shown under the name of a wallet someone shared with the current user who the current user hasn't verified, or no longer has among their known users. Usually under a placeholder name, since neither the wallet's name nor who shared it can be shown
+         */
+        unverified:
+          "Shared by someone you haven't verified. Open a greeting link from them to use it",
+        /**
+         * Shown under the name of a wallet whose sharer changed their keys, such as by changing their password. The current user may still be able to read it, under the key of the grant it replaces, but changes to it wait until they verify the sharer again
+         */
+        unverifiedKnown:
+          "The sharer's keys changed. Verify their identity again with a new greeting link to use this wallet",
+        /**
+         * Shown under the name of a wallet whose key the current user cannot unwrap, because their own keys changed since it was shared with them
+         */
+        unreadable:
+          'Send another greeting link to the sharer so they can verify your new identity',
+      },
+      actions: {
+        /**
+         * Tooltip of the link that opens a wallet
+         */
+        open: 'Open this wallet',
+        /**
+         * Tooltip of the link of a wallet shared with the current user that they cannot open
+         */
+        openUnopened: 'This wallet cannot be opened',
+        /**
+         * Tooltip of the button that continues a key rotation an ended session left behind
+         */
+        continueRotation: 'Continue the rotation',
+        /**
+         * Tooltip of the button that opens the modal to rename a wallet
+         */
+        rename: 'Rename',
+        /**
+         * Tooltip of the button that copies a wallet into a new one, shared with no one, and the label of that action in the overflow menu
+         */
+        fork: 'Fork',
+        /**
+         * TODO: placeholder wording, to be written. Label and tooltip of the checkbox on a wallet row that keeps every row of that wallet downloaded on this device, so it stays complete and forkable even once access to it is taken away. Only shown on a device the user trusts
+         */
+        offline:
+          "Always sync so it's fully available offline. Uses more disk space, network and battery",
+        /**
+         * Tooltip and aria label of the button that opens the menu holding the actions a narrow screen has no room for
+         */
+        more: 'More actions',
+      },
+      /**
+       * Tooltip of the badge that shows the nickname of the user that shared this wallet with you
+       */
+      issuerTooltip: 'Shared with you by "{nickname}"',
     },
     walletCreateModal: {
       /**

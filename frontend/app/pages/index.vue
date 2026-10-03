@@ -7,7 +7,7 @@ import {
   walletHasUnopenedRows,
 } from '~/lib/wallet'
 import { WALLET_TABLES } from '~/sync/registry'
-import { canModify, type WalletItem } from '~/lib/walletItem'
+import type { WalletItem } from '~/lib/walletItem'
 import { runAfterRedraw } from '~/utils'
 
 // issued grants too, so sharing again updates the grant the server already holds
@@ -17,7 +17,7 @@ definePageMeta({
 
 const { t } = useI18n()
 const failed = useErrorToast()
-const { $sync, $rotation } = useNuxtApp()
+const { $sync } = useNuxtApp()
 const toast = useToast()
 
 const { items, latest, peers, keptOffline, queries } = useWalletItems(
@@ -30,88 +30,6 @@ const loading = useFirstSync(
   queries.grants,
   queries.knownUsers,
 )
-
-/**
- * What the row of a wallet that can't be used as usual shows
- */
-interface Note {
-  text: string
-  icon: string
-  color: string
-  /**
-   * Scroll the stripes, which says something is running rather than waiting
-   */
-  scroll?: boolean
-}
-
-/**
- * The note to show on `item`, or none when it can be used as usual
- *
- * A rotation this session runs wins over the flag the server publishes for it, so the session running it sees its own progress rather than `rotating`
- *
- * Verifying the issuer of a grant, and holding no key at all, win over a rotation someone else is running: both tell the user something they can act on and that stays true once the rotation ends, while the rotation tells them only to wait
- */
-function note(item: WalletItem): Note | null {
-  // nothing is known about a wallet until the session is open and the stored grants are unwrapped, so we show no note meanwhile
-  if (!item.ready) {
-    return null
-  }
-  if (item.stuck) {
-    return {
-      text: t('pages.index.status.stuck'),
-      icon: 'material-symbols:gpp-maybe-outline-rounded',
-      color: 'bg-good',
-    }
-  }
-  if (item.rotatingHere) {
-    return {
-      text: t('pages.index.status.rotatingHere'),
-      icon: 'material-symbols:arming-countdown-outline-rounded',
-      color: 'bg-good',
-      scroll: true,
-    }
-  }
-  if (item.revoked) {
-    return {
-      text: t('pages.index.status.revoked'),
-      icon: 'material-symbols:database-off-outline-rounded',
-      color: 'bg-problem',
-    }
-  }
-  if (item.unverified) {
-    // the issuer is a known user whose keys changed, rather than someone we never verified
-    const known = latest.value.has(unverifiedIssuer(item.wallet.id) ?? '')
-    return {
-      text: t(
-        known
-          ? 'pages.index.status.unverifiedKnown'
-          : 'pages.index.status.unverified',
-      ),
-      icon: 'material-symbols:warning-outline-rounded',
-      color: 'bg-stale',
-    }
-  }
-  if (item.held && !item.hasKey) {
-    return {
-      text: t('pages.index.status.unreadable'),
-      icon: 'material-symbols:warning-outline-rounded',
-      color: 'bg-stale',
-    }
-  }
-  // checked after rotatingHere, as both will be true if the current session is rotating, and we want the other message in that case
-  if (item.rotating) {
-    return {
-      text: t('pages.index.status.rotating'),
-      icon: 'material-symbols:arming-countdown-outline-rounded',
-      color: 'bg-good',
-      scroll: true,
-    }
-  }
-  return null
-}
-
-// only a trusted device keeps a wallet available offline, since an untrusted one clears its database when its tab closes
-const trusted = computed(() => session.value?.trusted === true)
 
 async function setOffline(item: WalletItem, keep: boolean) {
   try {
@@ -133,11 +51,11 @@ function issuerName(item: WalletItem) {
 }
 
 /**
- * Each wallet with its note worked out once, rather than on every use in the template
+ * Whether the issuer we have to verify is a known user whose keys changed, rather than someone we never verified
  */
-const rows = computed(() =>
-  items.value.map((item) => ({ item, note: note(item) })),
-)
+function unverifiedIssuerKnown(item: WalletItem) {
+  return latest.value.has(unverifiedIssuer(item.wallet.id) ?? '')
+}
 
 const creating = ref(false)
 const editing = ref<schema.Wallet | null>(null)
@@ -256,145 +174,23 @@ async function copy(item: WalletItem) {
     </h2>
 
     <ul class="mt-8 flex w-full flex-col gap-2">
-      <li
+      <WalletEntry
         v-if="!loading"
-        v-for="{ item, note } of rows"
+        v-for="item of items"
         :key="item.wallet.id"
-        :class="`${note?.color ?? 'bg-elevated'} relative rounded-md`"
-      >
-        <!-- stripes -->
-        <div
-          v-if="note"
-          :class="`stripes ${note.scroll ? 'stripes-scroll' : ''} absolute top-0 left-0 h-full w-full`"
-        ></div>
-        <!-- Name and options -->
-        <div class="relative z-10 flex">
-          <UTooltip
-            arrow
-            :text="
-              item.unopened
-                ? $t('pages.index.actions.openUnopened')
-                : $t('pages.index.actions.open')
-            "
-          >
-            <ULink
-              :to="`wallets/${item.wallet.id}`"
-              :disabled="item.unopened"
-              class="text-default flex w-0 grow flex-col p-4"
-            >
-              <span class="truncate">{{ item.wallet.name }}</span>
-            </ULink>
-          </UTooltip>
-          <UTooltip
-            arrow
-            v-if="trusted"
-            :text="$t('pages.index.actions.offline')"
-          >
-            <UButton
-              :disabled="item.unopened || item.revoked || item.rotating"
-              color="neutral"
-              variant="ghost"
-              class="w-13 justify-center rounded-none"
-              @click="setOffline(item, !keptOffline.has(item.wallet.id))"
-            >
-              <UIcon
-                :class="`${keptOffline.has(item.wallet.id) ? 'text-primary' : ''} text-xl`"
-                name="tabler:cloud-down"
-              />
-            </UButton>
-          </UTooltip>
-          <UTooltip
-            arrow
-            v-if="issuerName(item)"
-            :text="
-              $t('pages.index.issuerTooltip', { nickname: issuerName(item) })
-            "
-          >
-            <UBadge
-              size="lg"
-              color="secondary"
-              variant="solid"
-              :label="issuerName(item)!"
-              class="self-center"
-            />
-          </UTooltip>
-          <!-- FIXME: this button isn't what was mocked up. But right now, rotations resume automatically, so it's never shown -->
-          <UTooltip
-            arrow
-            v-if="item.stuck"
-            :text="$t('pages.index.actions.continueRotation')"
-          >
-            <UButton
-              color="neutral"
-              variant="ghost"
-              class="w-13 justify-center rounded-none"
-              @click="continuing = item"
-            >
-              <UIcon name="material-symbols:lock-reset-rounded" />
-            </UButton>
-          </UTooltip>
-          <!-- The share button is simply not shown when using without account -->
-          <UTooltip
-            arrow
-            v-if="item.owner && session"
-            :text="$t('general.share')"
-          >
-            <UButton
-              color="neutral"
-              variant="ghost"
-              class="w-13 justify-center rounded-none"
-              @click="sharing = item"
-              :disabled="!canModify(item)"
-            >
-              <UIcon name="material-symbols:share-outline" />
-            </UButton>
-          </UTooltip>
-          <UTooltip arrow :text="$t('pages.index.actions.rename')">
-            <UButton
-              color="neutral"
-              variant="ghost"
-              class="w-13 justify-center rounded-none"
-              @click="editing = item.wallet"
-              :disabled="!item.canWrite || item.unopened || !canModify(item)"
-            >
-              <UIcon name="material-symbols:edit-outline-rounded" />
-            </UButton>
-          </UTooltip>
-          <UTooltip arrow :text="$t('pages.index.actions.fork')">
-            <UButton
-              color="neutral"
-              variant="ghost"
-              class="w-13 justify-center rounded-none"
-              :loading="forking === item.wallet.id"
-              :disabled="forking !== null || item.unopened"
-              @click="fork(item)"
-            >
-              <UIcon
-                v-if="forking !== item.wallet.id"
-                name="material-symbols:content-copy-outline-rounded"
-              />
-            </UButton>
-          </UTooltip>
-          <UTooltip
-            arrow
-            :text="item.owner ? $t('general.delete') : $t('general.leave')"
-          >
-            <UButton
-              color="neutral"
-              variant="ghost"
-              class="w-13 justify-center rounded-none rounded-r-md"
-              @click="deleting = item"
-            >
-              <UIcon name="material-symbols:delete-outline-rounded" />
-            </UButton>
-          </UTooltip>
-        </div>
-        <!-- Notes -->
-        <div v-if="note" class="relative z-10 p-4 pt-0">
-          <UIcon :name="note.icon" class="mr-2" />
-          <span> {{ note.text }}</span>
-        </div>
-      </li>
+        :item="item"
+        :issuer-name="issuerName(item)"
+        :unverified-issuer-known="unverifiedIssuerKnown(item)"
+        :kept-offline="keptOffline.has(item.wallet.id)"
+        :forking="forking === item.wallet.id"
+        :busy="forking !== null"
+        @offline="setOffline(item, $event)"
+        @continue-rotation="continuing = item"
+        @share="sharing = item"
+        @rename="editing = item.wallet"
+        @fork="fork(item)"
+        @delete="deleting = item"
+      />
       <li v-else class="bg-elevated flex animate-pulse items-center rounded-md">
         <div class="my-2 mr-auto ml-4 flex h-10 items-center justify-center">
           <div class="bg-muted h-4 w-24 rounded-full"></div>

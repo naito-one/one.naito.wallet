@@ -59,11 +59,11 @@ export default {
      */
     revoke: 'पहुँच हटाएँ',
     /**
-     * Label of every button that deletes a wallet the current user owns, for everyone it was shared with: the tooltip of the home page button and the confirmation button of the delete modal
+     * Label of every button that deletes a wallet the current user owns, for everyone it was shared with: the tooltip of the home page button, the label of that action in its overflow menu, and the confirmation button of the delete modal
      */
     delete: 'मिटाएँ',
     /**
-     * Label of every button that removes the current user's own access to a wallet somebody else owns: the tooltip of the home page button and the confirmation button of the delete modal
+     * Label of every button that removes the current user's own access to a wallet somebody else owns: the tooltip of the home page button, the label of that action in its overflow menu, and the confirmation button of the delete modal
      */
     leave: 'छोड़ें',
     /**
@@ -188,61 +188,6 @@ export default {
        * Tooltip of the button to create a new wallet on the home page
        */
       createTooltip: 'एक खाली वॉलेट बनाएँ, जिसे सिर्फ़ आप पढ़ सकें',
-      status: {
-        /**
-         * Shown under the name of a wallet whose key is being replaced by this device right now
-         */
-        rotatingHere: 'कुंजी बदली जा रही है...',
-        /**
-         * Shown under the name of a wallet whose key replacement was interrupted and waits to be continued on this device
-         */
-        stuck: 'कुंजी बदलने का काम बीच में रुक गया',
-        /**
-         * Shown under the name of a wallet the current user cannot open anymore, either because its owner took their access away or because the owner left the wallet
-         */
-        revoked: 'अब इस वॉलेट तक आपकी पहुँच नहीं है',
-        /**
-         * Shown under the name of a wallet whose key is being replaced by its owner on another device
-         */
-        rotating: 'किसी दूसरे डिवाइस पर कुंजी बदली जा रही है...',
-        /**
-         * Shown under the name of a wallet someone shared with the current user who the current user hasn't verified, or no longer has among their known users. Usually under a placeholder name, since neither the wallet's name nor who shared it can be shown
-         */
-        unverified:
-          'किसी ऐसे व्यक्ति ने साझा किया है जिसकी आपने पुष्टि नहीं की है। इसे इस्तेमाल करने के लिए उनका ग्रीटिंग लिंक खोलें',
-        /**
-         * Shown under the name of a wallet whose sharer changed their keys, such as by changing their password. The current user may still be able to read it, under the key of the grant it replaces, but changes to it wait until they verify the sharer again
-         */
-        unverifiedKnown:
-          'साझा करने वाले व्यक्ति की कुंजियाँ बदल गई हैं। इस वॉलेट को इस्तेमाल करने के लिए नए ग्रीटिंग लिंक से उनकी पहचान की फिर से पुष्टि करें',
-        /**
-         * Shown under the name of a wallet whose key the current user cannot unwrap, because their own keys changed since it was shared with them
-         */
-        unreadable:
-          'साझा करने वाले व्यक्ति को एक और ग्रीटिंग लिंक भेजें, ताकि वे आपकी नई पहचान की पुष्टि कर सकें',
-      },
-      actions: {
-        /**
-         * Tooltip of the link that opens a wallet
-         */
-        open: 'यह वॉलेट खोलें',
-        /**
-         * Tooltip of the link of a wallet shared with the current user that they cannot open
-         */
-        openUnopened: 'यह वॉलेट खोला नहीं जा सकता',
-        /**
-         * Tooltip of the button that continues a key rotation an ended session left behind
-         */
-        continueRotation: 'कुंजी बदलना जारी रखें',
-        /**
-         * Tooltip of the button that opens the modal to rename a wallet
-         */
-        rename: 'नाम बदलें',
-        /**
-         * Tooltip of the button that copies a wallet into a new one, shared with no one
-         */
-        fork: 'कॉपी बनाएँ',
-      },
       /**
        * Placeholder name of a wallet shared with the current user that they can't open yet, so its real name is unknown
        */
@@ -402,6 +347,67 @@ export default {
        */
       pending:
         '{count} बदलाव अभी तक अपलोड नहीं हुआ है और खो जाएगा। | {count} बदलाव अभी तक अपलोड नहीं हुए हैं और खो जाएंगे।',
+    },
+    walletEntry: {
+      status: {
+        /**
+         * Shown under the name of a wallet whose key is being replaced by this device right now
+         */
+        rotatingHere: 'कुंजी बदली जा रही है...',
+        /**
+         * Shown under the name of a wallet whose key replacement was interrupted and waits to be continued on this device
+         */
+        stuck: 'कुंजी बदलने का काम बीच में रुक गया',
+        /**
+         * Shown under the name of a wallet the current user cannot open anymore, either because its owner took their access away or because the owner left the wallet
+         */
+        revoked: 'अब इस वॉलेट तक आपकी पहुँच नहीं है',
+        /**
+         * Shown under the name of a wallet whose key is being replaced by its owner on another device
+         */
+        rotating: 'किसी दूसरे डिवाइस पर कुंजी बदली जा रही है...',
+        /**
+         * Shown under the name of a wallet someone shared with the current user who the current user hasn't verified, or no longer has among their known users. Usually under a placeholder name, since neither the wallet's name nor who shared it can be shown
+         */
+        unverified:
+          'किसी ऐसे व्यक्ति ने साझा किया है जिसकी आपने पुष्टि नहीं की है। इसे इस्तेमाल करने के लिए उनका ग्रीटिंग लिंक खोलें',
+        /**
+         * Shown under the name of a wallet whose sharer changed their keys, such as by changing their password. The current user may still be able to read it, under the key of the grant it replaces, but changes to it wait until they verify the sharer again
+         */
+        unverifiedKnown:
+          'साझा करने वाले व्यक्ति की कुंजियाँ बदल गई हैं। इस वॉलेट को इस्तेमाल करने के लिए नए ग्रीटिंग लिंक से उनकी पहचान की फिर से पुष्टि करें',
+        /**
+         * Shown under the name of a wallet whose key the current user cannot unwrap, because their own keys changed since it was shared with them
+         */
+        unreadable:
+          'साझा करने वाले व्यक्ति को एक और ग्रीटिंग लिंक भेजें, ताकि वे आपकी नई पहचान की पुष्टि कर सकें',
+      },
+      actions: {
+        /**
+         * Tooltip of the link that opens a wallet
+         */
+        open: 'यह वॉलेट खोलें',
+        /**
+         * Tooltip of the link of a wallet shared with the current user that they cannot open
+         */
+        openUnopened: 'यह वॉलेट खोला नहीं जा सकता',
+        /**
+         * Tooltip of the button that continues a key rotation an ended session left behind
+         */
+        continueRotation: 'कुंजी बदलना जारी रखें',
+        /**
+         * Tooltip of the button that opens the modal to rename a wallet
+         */
+        rename: 'नाम बदलें',
+        /**
+         * Tooltip of the button that copies a wallet into a new one, shared with no one, and the label of that action in the overflow menu
+         */
+        fork: 'कॉपी बनाएँ',
+        /**
+         * Tooltip and aria label of the button that opens the menu holding the actions a narrow screen has no room for
+         */
+        more: 'More actions',
+      },
     },
     walletCreateModal: {
       /**

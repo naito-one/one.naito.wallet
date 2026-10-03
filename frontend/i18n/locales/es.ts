@@ -59,11 +59,11 @@ export default {
      */
     revoke: 'Revocar',
     /**
-     * Label of every button that deletes a wallet the current user owns, for everyone it was shared with: the tooltip of the home page button and the confirmation button of the delete modal
+     * Label of every button that deletes a wallet the current user owns, for everyone it was shared with: the tooltip of the home page button, the label of that action in its overflow menu, and the confirmation button of the delete modal
      */
     delete: 'Eliminar',
     /**
-     * Label of every button that removes the current user's own access to a wallet somebody else owns: the tooltip of the home page button and the confirmation button of the delete modal
+     * Label of every button that removes the current user's own access to a wallet somebody else owns: the tooltip of the home page button, the label of that action in its overflow menu, and the confirmation button of the delete modal
      */
     leave: 'Salir',
     /**
@@ -188,61 +188,6 @@ export default {
        * Tooltip of the button to create a new wallet on the home page
        */
       createTooltip: 'Crear una cartera vacía que solo puedas leer tú',
-      status: {
-        /**
-         * Shown under the name of a wallet whose key is being replaced by this device right now
-         */
-        rotatingHere: 'Rotación de clave en curso...',
-        /**
-         * Shown under the name of a wallet whose key replacement was interrupted and waits to be continued on this device
-         */
-        stuck: 'La rotación de clave se interrumpió',
-        /**
-         * Shown under the name of a wallet the current user cannot open anymore, either because its owner took their access away or because the owner left the wallet
-         */
-        revoked: 'Ya no tienes acceso a esta cartera',
-        /**
-         * Shown under the name of a wallet whose key is being replaced by its owner on another device
-         */
-        rotating: 'Rotación de clave en curso en otro dispositivo...',
-        /**
-         * Shown under the name of a wallet someone shared with the current user who the current user hasn't verified, or no longer has among their known users. Usually under a placeholder name, since neither the wallet's name nor who shared it can be shown
-         */
-        unverified:
-          'Compartida por alguien a quien no has verificado. Abre un enlace de presentación suyo para usarla',
-        /**
-         * Shown under the name of a wallet whose sharer changed their keys, such as by changing their password. The current user may still be able to read it, under the key of the grant it replaces, but changes to it wait until they verify the sharer again
-         */
-        unverifiedKnown:
-          'Las claves de quien la compartió han cambiado. Verifica su identidad otra vez con un nuevo enlace de presentación para usar esta cartera',
-        /**
-         * Shown under the name of a wallet whose key the current user cannot unwrap, because their own keys changed since it was shared with them
-         */
-        unreadable:
-          'Envía otro enlace de presentación a quien la compartió, para que verifique tu nueva identidad',
-      },
-      actions: {
-        /**
-         * Tooltip of the link that opens a wallet
-         */
-        open: 'Abrir esta cartera',
-        /**
-         * Tooltip of the link of a wallet shared with the current user that they cannot open
-         */
-        openUnopened: 'Esta cartera no se puede abrir',
-        /**
-         * Tooltip of the button that continues a key rotation an ended session left behind
-         */
-        continueRotation: 'Continuar la rotación',
-        /**
-         * Tooltip of the button that opens the modal to rename a wallet
-         */
-        rename: 'Renombrar',
-        /**
-         * Tooltip of the button that copies a wallet into a new one, shared with no one
-         */
-        fork: 'Duplicar',
-      },
       /**
        * Placeholder name of a wallet shared with the current user that they can't open yet, so its real name is unknown
        */
@@ -403,6 +348,67 @@ export default {
        */
       pending:
         '{count} cambio todavía no se ha subido y se perderá. | {count} cambios todavía no se han subido y se perderán.',
+    },
+    walletEntry: {
+      status: {
+        /**
+         * Shown under the name of a wallet whose key is being replaced by this device right now
+         */
+        rotatingHere: 'Rotación de clave en curso...',
+        /**
+         * Shown under the name of a wallet whose key replacement was interrupted and waits to be continued on this device
+         */
+        stuck: 'La rotación de clave se interrumpió',
+        /**
+         * Shown under the name of a wallet the current user cannot open anymore, either because its owner took their access away or because the owner left the wallet
+         */
+        revoked: 'Ya no tienes acceso a esta cartera',
+        /**
+         * Shown under the name of a wallet whose key is being replaced by its owner on another device
+         */
+        rotating: 'Rotación de clave en curso en otro dispositivo...',
+        /**
+         * Shown under the name of a wallet someone shared with the current user who the current user hasn't verified, or no longer has among their known users. Usually under a placeholder name, since neither the wallet's name nor who shared it can be shown
+         */
+        unverified:
+          'Compartida por alguien a quien no has verificado. Abre un enlace de presentación suyo para usarla',
+        /**
+         * Shown under the name of a wallet whose sharer changed their keys, such as by changing their password. The current user may still be able to read it, under the key of the grant it replaces, but changes to it wait until they verify the sharer again
+         */
+        unverifiedKnown:
+          'Las claves de quien la compartió han cambiado. Verifica su identidad otra vez con un nuevo enlace de presentación para usar esta cartera',
+        /**
+         * Shown under the name of a wallet whose key the current user cannot unwrap, because their own keys changed since it was shared with them
+         */
+        unreadable:
+          'Envía otro enlace de presentación a quien la compartió, para que verifique tu nueva identidad',
+      },
+      actions: {
+        /**
+         * Tooltip of the link that opens a wallet
+         */
+        open: 'Abrir esta cartera',
+        /**
+         * Tooltip of the link of a wallet shared with the current user that they cannot open
+         */
+        openUnopened: 'Esta cartera no se puede abrir',
+        /**
+         * Tooltip of the button that continues a key rotation an ended session left behind
+         */
+        continueRotation: 'Continuar la rotación',
+        /**
+         * Tooltip of the button that opens the modal to rename a wallet
+         */
+        rename: 'Renombrar',
+        /**
+         * Tooltip of the button that copies a wallet into a new one, shared with no one, and the label of that action in the overflow menu
+         */
+        fork: 'Duplicar',
+        /**
+         * Tooltip and aria label of the button that opens the menu holding the actions a narrow screen has no room for
+         */
+        more: 'More actions',
+      },
     },
     walletCreateModal: {
       /**

@@ -59,11 +59,11 @@ export default {
      */
     revoke: 'Отозвать',
     /**
-     * Label of every button that deletes a wallet the current user owns, for everyone it was shared with: the tooltip of the home page button and the confirmation button of the delete modal
+     * Label of every button that deletes a wallet the current user owns, for everyone it was shared with: the tooltip of the home page button, the label of that action in its overflow menu, and the confirmation button of the delete modal
      */
     delete: 'Удалить',
     /**
-     * Label of every button that removes the current user's own access to a wallet somebody else owns: the tooltip of the home page button and the confirmation button of the delete modal
+     * Label of every button that removes the current user's own access to a wallet somebody else owns: the tooltip of the home page button, the label of that action in its overflow menu, and the confirmation button of the delete modal
      */
     leave: 'Покинуть',
     /**
@@ -188,61 +188,6 @@ export default {
        * Tooltip of the button to create a new wallet on the home page
        */
       createTooltip: 'Создать пустой кошелёк, который можете читать только вы',
-      status: {
-        /**
-         * Shown under the name of a wallet whose key is being replaced by this device right now
-         */
-        rotatingHere: 'Идёт смена ключа...',
-        /**
-         * Shown under the name of a wallet whose key replacement was interrupted and waits to be continued on this device
-         */
-        stuck: 'Смена ключа была прервана',
-        /**
-         * Shown under the name of a wallet the current user cannot open anymore, either because its owner took their access away or because the owner left the wallet
-         */
-        revoked: 'У вас больше нет доступа к этому кошельку',
-        /**
-         * Shown under the name of a wallet whose key is being replaced by its owner on another device
-         */
-        rotating: 'Смена ключа идёт на другом устройстве...',
-        /**
-         * Shown under the name of a wallet someone shared with the current user who the current user hasn't verified, or no longer has among their known users. Usually under a placeholder name, since neither the wallet's name nor who shared it can be shown
-         */
-        unverified:
-          'Кошелёк отправлен тем, кого вы не проверили. Откройте ссылку-приветствие от этого человека, чтобы пользоваться им',
-        /**
-         * Shown under the name of a wallet whose sharer changed their keys, such as by changing their password. The current user may still be able to read it, under the key of the grant it replaces, but changes to it wait until they verify the sharer again
-         */
-        unverifiedKnown:
-          'Ключи того, кто поделился, изменились. Проверьте личность этого человека снова по новой ссылке-приветствию, чтобы пользоваться этим кошельком',
-        /**
-         * Shown under the name of a wallet whose key the current user cannot unwrap, because their own keys changed since it was shared with them
-         */
-        unreadable:
-          'Отправьте тому, кто поделился, новую ссылку-приветствие, чтобы он проверил вашу новую личность',
-      },
-      actions: {
-        /**
-         * Tooltip of the link that opens a wallet
-         */
-        open: 'Открыть этот кошелёк',
-        /**
-         * Tooltip of the link of a wallet shared with the current user that they cannot open
-         */
-        openUnopened: 'Этот кошелёк нельзя открыть',
-        /**
-         * Tooltip of the button that continues a key rotation an ended session left behind
-         */
-        continueRotation: 'Продолжить смену ключа',
-        /**
-         * Tooltip of the button that opens the modal to rename a wallet
-         */
-        rename: 'Переименовать',
-        /**
-         * Tooltip of the button that copies a wallet into a new one, shared with no one
-         */
-        fork: 'Дублировать',
-      },
       /**
        * Placeholder name of a wallet shared with the current user that they can't open yet, so its real name is unknown
        */
@@ -404,6 +349,67 @@ export default {
        */
       pending:
         '{count} изменение ещё не выгружено и будет потеряно. | {count} изменения ещё не выгружены и будут потеряны. | {count} изменений ещё не выгружено и будет потеряно.',
+    },
+    walletEntry: {
+      status: {
+        /**
+         * Shown under the name of a wallet whose key is being replaced by this device right now
+         */
+        rotatingHere: 'Идёт смена ключа...',
+        /**
+         * Shown under the name of a wallet whose key replacement was interrupted and waits to be continued on this device
+         */
+        stuck: 'Смена ключа была прервана',
+        /**
+         * Shown under the name of a wallet the current user cannot open anymore, either because its owner took their access away or because the owner left the wallet
+         */
+        revoked: 'У вас больше нет доступа к этому кошельку',
+        /**
+         * Shown under the name of a wallet whose key is being replaced by its owner on another device
+         */
+        rotating: 'Смена ключа идёт на другом устройстве...',
+        /**
+         * Shown under the name of a wallet someone shared with the current user who the current user hasn't verified, or no longer has among their known users. Usually under a placeholder name, since neither the wallet's name nor who shared it can be shown
+         */
+        unverified:
+          'Кошелёк отправлен тем, кого вы не проверили. Откройте ссылку-приветствие от этого человека, чтобы пользоваться им',
+        /**
+         * Shown under the name of a wallet whose sharer changed their keys, such as by changing their password. The current user may still be able to read it, under the key of the grant it replaces, but changes to it wait until they verify the sharer again
+         */
+        unverifiedKnown:
+          'Ключи того, кто поделился, изменились. Проверьте личность этого человека снова по новой ссылке-приветствию, чтобы пользоваться этим кошельком',
+        /**
+         * Shown under the name of a wallet whose key the current user cannot unwrap, because their own keys changed since it was shared with them
+         */
+        unreadable:
+          'Отправьте тому, кто поделился, новую ссылку-приветствие, чтобы он проверил вашу новую личность',
+      },
+      actions: {
+        /**
+         * Tooltip of the link that opens a wallet
+         */
+        open: 'Открыть этот кошелёк',
+        /**
+         * Tooltip of the link of a wallet shared with the current user that they cannot open
+         */
+        openUnopened: 'Этот кошелёк нельзя открыть',
+        /**
+         * Tooltip of the button that continues a key rotation an ended session left behind
+         */
+        continueRotation: 'Продолжить смену ключа',
+        /**
+         * Tooltip of the button that opens the modal to rename a wallet
+         */
+        rename: 'Переименовать',
+        /**
+         * Tooltip of the button that copies a wallet into a new one, shared with no one, and the label of that action in the overflow menu
+         */
+        fork: 'Дублировать',
+        /**
+         * Tooltip and aria label of the button that opens the menu holding the actions a narrow screen has no room for
+         */
+        more: 'More actions',
+      },
     },
     walletCreateModal: {
       /**

@@ -59,11 +59,11 @@ export default {
      */
     revoke: 'Entziehen',
     /**
-     * Label of every button that deletes a wallet the current user owns, for everyone it was shared with: the tooltip of the home page button and the confirmation button of the delete modal
+     * Label of every button that deletes a wallet the current user owns, for everyone it was shared with: the tooltip of the home page button, the label of that action in its overflow menu, and the confirmation button of the delete modal
      */
     delete: 'Löschen',
     /**
-     * Label of every button that removes the current user's own access to a wallet somebody else owns: the tooltip of the home page button and the confirmation button of the delete modal
+     * Label of every button that removes the current user's own access to a wallet somebody else owns: the tooltip of the home page button, the label of that action in its overflow menu, and the confirmation button of the delete modal
      */
     leave: 'Verlassen',
     /**
@@ -188,61 +188,6 @@ export default {
        * Tooltip of the button to create a new wallet on the home page
        */
       createTooltip: 'Ein leeres Wallet erstellen, das nur Sie lesen können',
-      status: {
-        /**
-         * Shown under the name of a wallet whose key is being replaced by this device right now
-         */
-        rotatingHere: 'Schlüsselwechsel läuft...',
-        /**
-         * Shown under the name of a wallet whose key replacement was interrupted and waits to be continued on this device
-         */
-        stuck: 'Der Schlüsselwechsel wurde unterbrochen',
-        /**
-         * Shown under the name of a wallet the current user cannot open anymore, either because its owner took their access away or because the owner left the wallet
-         */
-        revoked: 'Sie haben keinen Zugriff mehr auf dieses Wallet',
-        /**
-         * Shown under the name of a wallet whose key is being replaced by its owner on another device
-         */
-        rotating: 'Schlüsselwechsel läuft auf einem anderen Gerät...',
-        /**
-         * Shown under the name of a wallet someone shared with the current user who the current user hasn't verified, or no longer has among their known users. Usually under a placeholder name, since neither the wallet's name nor who shared it can be shown
-         */
-        unverified:
-          'Geteilt von jemandem, den Sie nicht verifiziert haben. Öffnen Sie einen Begrüssungslink von dieser Person, um es zu nutzen',
-        /**
-         * Shown under the name of a wallet whose sharer changed their keys, such as by changing their password. The current user may still be able to read it, under the key of the grant it replaces, but changes to it wait until they verify the sharer again
-         */
-        unverifiedKnown:
-          'Die Schlüssel der teilenden Person haben sich geändert. Verifizieren Sie ihre Identität erneut mit einem neuen Begrüssungslink, um dieses Wallet zu nutzen',
-        /**
-         * Shown under the name of a wallet whose key the current user cannot unwrap, because their own keys changed since it was shared with them
-         */
-        unreadable:
-          'Senden Sie der teilenden Person einen neuen Begrüssungslink, damit sie Ihre neue Identität verifizieren kann',
-      },
-      actions: {
-        /**
-         * Tooltip of the link that opens a wallet
-         */
-        open: 'Dieses Wallet öffnen',
-        /**
-         * Tooltip of the link of a wallet shared with the current user that they cannot open
-         */
-        openUnopened: 'Dieses Wallet kann nicht geöffnet werden',
-        /**
-         * Tooltip of the button that continues a key rotation an ended session left behind
-         */
-        continueRotation: 'Den Schlüsselwechsel fortsetzen',
-        /**
-         * Tooltip of the button that opens the modal to rename a wallet
-         */
-        rename: 'Umbenennen',
-        /**
-         * Tooltip of the button that copies a wallet into a new one, shared with no one
-         */
-        fork: 'Duplizieren',
-      },
       /**
        * Placeholder name of a wallet shared with the current user that they can't open yet, so its real name is unknown
        */
@@ -404,6 +349,67 @@ export default {
        */
       pending:
         '{count} Änderung wurde noch nicht hochgeladen und geht verloren. | {count} Änderungen wurden noch nicht hochgeladen und gehen verloren.',
+    },
+    walletEntry: {
+      status: {
+        /**
+         * Shown under the name of a wallet whose key is being replaced by this device right now
+         */
+        rotatingHere: 'Schlüsselwechsel läuft...',
+        /**
+         * Shown under the name of a wallet whose key replacement was interrupted and waits to be continued on this device
+         */
+        stuck: 'Der Schlüsselwechsel wurde unterbrochen',
+        /**
+         * Shown under the name of a wallet the current user cannot open anymore, either because its owner took their access away or because the owner left the wallet
+         */
+        revoked: 'Sie haben keinen Zugriff mehr auf dieses Wallet',
+        /**
+         * Shown under the name of a wallet whose key is being replaced by its owner on another device
+         */
+        rotating: 'Schlüsselwechsel läuft auf einem anderen Gerät...',
+        /**
+         * Shown under the name of a wallet someone shared with the current user who the current user hasn't verified, or no longer has among their known users. Usually under a placeholder name, since neither the wallet's name nor who shared it can be shown
+         */
+        unverified:
+          'Geteilt von jemandem, den Sie nicht verifiziert haben. Öffnen Sie einen Begrüssungslink von dieser Person, um es zu nutzen',
+        /**
+         * Shown under the name of a wallet whose sharer changed their keys, such as by changing their password. The current user may still be able to read it, under the key of the grant it replaces, but changes to it wait until they verify the sharer again
+         */
+        unverifiedKnown:
+          'Die Schlüssel der teilenden Person haben sich geändert. Verifizieren Sie ihre Identität erneut mit einem neuen Begrüssungslink, um dieses Wallet zu nutzen',
+        /**
+         * Shown under the name of a wallet whose key the current user cannot unwrap, because their own keys changed since it was shared with them
+         */
+        unreadable:
+          'Senden Sie der teilenden Person einen neuen Begrüssungslink, damit sie Ihre neue Identität verifizieren kann',
+      },
+      actions: {
+        /**
+         * Tooltip of the link that opens a wallet
+         */
+        open: 'Dieses Wallet öffnen',
+        /**
+         * Tooltip of the link of a wallet shared with the current user that they cannot open
+         */
+        openUnopened: 'Dieses Wallet kann nicht geöffnet werden',
+        /**
+         * Tooltip of the button that continues a key rotation an ended session left behind
+         */
+        continueRotation: 'Den Schlüsselwechsel fortsetzen',
+        /**
+         * Tooltip of the button that opens the modal to rename a wallet
+         */
+        rename: 'Umbenennen',
+        /**
+         * Tooltip of the button that copies a wallet into a new one, shared with no one, and the label of that action in the overflow menu
+         */
+        fork: 'Duplizieren',
+        /**
+         * Tooltip and aria label of the button that opens the menu holding the actions a narrow screen has no room for
+         */
+        more: 'More actions',
+      },
     },
     walletCreateModal: {
       /**

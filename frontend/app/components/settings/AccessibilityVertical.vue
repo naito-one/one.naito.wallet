@@ -1,5 +1,5 @@
 <template>
-  <UPopover :content="{ side: 'right', align: 'start' }">
+  <UPopover arrow :content="{ side: 'right', align: 'start' }">
     <UTooltip
       arrow
       :text="$t('components.settingsAccessibilityVertical.tooltip')"
