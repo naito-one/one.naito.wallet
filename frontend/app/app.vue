@@ -1,3 +1,6 @@
+<script setup lang="ts">
+useRemoteLogout()
+</script>
 <template>
   <UApp>
     <NuxtRouteAnnouncer />

@@ -38,6 +38,12 @@ export interface SyncEngineDeps {
    */
   findWallets: (ids: string[]) => Promise<Row[]>
   /**
+   * True if the session may still be used, asked over HTTP after a stream closed without the server saying why
+   *
+   * The browser learns no status code from a WebSocket refused at the upgrade, so a session the server has ended looks exactly like a network failure. Without asking, the streams of a session whose keys another device replaced would reconnect for ever instead of asking to login
+   */
+  probeSession: () => Promise<boolean>
+  /**
    * First reconnection delay in ms, doubled on every failure after it
    */
   retryDelay?: number
@@ -211,6 +217,10 @@ export class SyncEngine {
    * Streams that may not open while their cursor is being rewound, as `${table}:${domainId}`
    */
   private rewinding = new Set<string>()
+  /**
+   * True while a session probe is in flight
+   */
+  private probing = false
   private unsubscribe?: () => Promise<void>
   private rekeying: Promise<void> = Promise.resolve()
   private running?: Promise<void>
@@ -843,6 +853,31 @@ export class SyncEngine {
   }
 
   /**
+   * Ask whether the session may still be used, and stop reconnecting for good if it may not
+   *
+   * One question at a time, and none while nothing is syncing or the browser says it has no network, so a wave of streams failing together asks once and a device that knows it is offline asks nothing
+   */
+  private async probeSession() {
+    if (
+      this.probing ||
+      !this.userId ||
+      this.status.sessionEnded ||
+      !this.status.online
+    ) {
+      return
+    }
+    this.probing = true
+    try {
+      const valid = await this.deps.probeSession()
+      if (!valid && this.userId) {
+        this.status.sessionEnded = true
+      }
+    } finally {
+      this.probing = false
+    }
+  }
+
+  /**
    * Unwrap the domain key of every wallet a grant `userId` holds that `which` selects, against the known users and the key sources stored, and store the key sources that changed
    *
    * @returns The wallets whose grants were looked at, whether their key changed or not
@@ -889,6 +924,10 @@ export class SyncEngine {
     if (code === 'unauthenticated') {
       this.status.sessionEnded = true
       return
+    }
+    if (code === undefined && !connection.wasLive) {
+      // the stream closed without the server saying why, which is all the browser reports of a handshake refused at the WebSocket upgrade. asking over HTTP is the only way to tell a session the server ended from a network that dropped. a message this device failed to store closes a stream the same way, and costs one question that answers that the session is fine
+      void this.track(this.probeSession())
     }
     if (connection.table.scope === 'wallet') {
       if (code === 'unavailable') {

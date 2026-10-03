@@ -42,6 +42,17 @@ export default {
      * Aria Label of the header login button that redirects to the login page
      */
     login: 'Login',
+    loggedOutElsewhere: {
+      /**
+       * Title of the toast shown when the server no longer accepts this session. The user is sent to the login page at the same time
+       */
+      title: 'You have been logged out',
+      /**
+       * Description of the toast shown when the server no longer accepts this session. The user is sent to the login page at the same time
+       */
+      description:
+        'This session was ended by another device, or it expired. Log in again to carry on.',
+    },
     /**
      * Label of the button that closes a modal without doing anything
      */

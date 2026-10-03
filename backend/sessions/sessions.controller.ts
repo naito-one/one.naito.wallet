@@ -32,3 +32,20 @@ export const logout = api(
     await deleteSession(getAuthData()!.sessionId)
   },
 )
+
+interface CurrentSession {
+  userId: string
+}
+
+/**
+ * The session the request was made with, which fails as unauthenticated once that session has ended
+ *
+ * Used to probe if an unopened session on the client still exists, for cases where the password was changed from another session
+ */
+export const getCurrentSession = api(
+  { expose: true, auth: true, method: 'GET', path: '/api/sessions/current' },
+  async (): Promise<CurrentSession> => {
+    // auth: true guarantees auth data
+    return { userId: getAuthData()!.userID }
+  },
+)

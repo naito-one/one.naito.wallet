@@ -110,6 +110,10 @@ export namespace auth {
  * A token is stored only as its hash, and expires once it goes unused for long enough
  */
 export namespace sessions {
+    export interface CurrentSession {
+        userId: string
+    }
+
     export interface IssuedSession {
         token: string
         userId: string
@@ -125,8 +129,20 @@ export namespace sessions {
 
         constructor(baseClient: BaseClient) {
             this.baseClient = baseClient
+            this.getCurrentSession = this.getCurrentSession.bind(this)
             this.login = this.login.bind(this)
             this.logout = this.logout.bind(this)
+        }
+
+        /**
+         * The session the request was made with, which fails as unauthenticated once that session has ended
+         * 
+         * A client asks to find out whether the keys it holds are still the account's: replacing them ends every other session in the same transaction, so a token the server refuses means the keys were replaced. The question needs no keys of its own, so a client that has not derived them yet can ask too
+         */
+        public async getCurrentSession(): Promise<CurrentSession> {
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI("GET", `/api/sessions/current`)
+            return await resp.json() as CurrentSession
         }
 
         /**
@@ -415,7 +431,7 @@ export namespace wallets {
         }
 
         /**
-         * Wallets among `ids` the caller holds a grant for, which the wallet stream cannot push when the grant is new
+         * Wallets among `ids` the caller holds a grant for, which the wallet stream cannot push: it carries a row only when the wallets table itself changes, so it delivers nothing for a wallet a new grant brings into reach, and it drops the rows of a wallet while the caller's grant on it is deleted
          */
         public async find(params: FindParams): Promise<FindResponse> {
             // Convert our params into the objects we need for the request

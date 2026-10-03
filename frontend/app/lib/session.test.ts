@@ -7,6 +7,7 @@ import {
   vi,
   type Mock,
 } from 'vitest'
+import { watch } from 'vue'
 import type { KeySource, KnownUser, WalletGrant } from '../db/schema'
 import { decode } from '../sync/codec'
 import { syncTables } from '../sync/registry'
@@ -23,10 +24,13 @@ import {
 import {
   acceptGreeting,
   attachLocalData,
+  authenticatedFetch,
   checkPeer,
+  checkSession,
   changePassword,
   claimWallet,
   discardUntrusted,
+  endRefusedSession,
   endSession,
   forgetDomainKey,
   getDomainKey,
@@ -35,6 +39,8 @@ import {
   issuedFor,
   KeysChangedError,
   latestPeers,
+  lockedSession,
+  loggedOutElsewhere,
   login,
   logout,
   nextAccountKeys,
@@ -168,6 +174,17 @@ function fakeServer() {
             throw new Error('unauthenticated')
           }
         },
+        async getCurrentSession() {
+          reach()
+          const userId = caller()
+          if (!userId) {
+            throw new APIError(401, {
+              code: ErrCode.Unauthenticated,
+              message: 'invalid or expired session',
+            })
+          }
+          return { userId }
+        },
       },
     }
   }
@@ -262,6 +279,8 @@ beforeEach(() => {
 
 afterEach(async () => {
   await endSession()
+  // the app clears it by telling the user, which no test here does
+  loggedOutElsewhere.value = false
   storage.clear()
   vi.restoreAllMocks()
 })
@@ -408,6 +427,107 @@ describe('unlock', () => {
 
   it('refuses without a stored session', async () => {
     await expect(unlock(PASSWORD)).rejects.toThrow(/No session/)
+  })
+
+  it('locks a session again when another tab of the same browser changed the password', async () => {
+    await signup(USERNAME, PASSWORD)
+    vi.resetModules()
+    // a second tab, which holds its own keys, derived from the password the account has right now
+    const other = await import('./session')
+    await other.unlock(PASSWORD)
+    other.claimWallet(WALLET)
+
+    // the tab that changes the password, which stores the new key material under the token both tabs share
+    await changePassword(PASSWORD, nextAccountKeys(NEW_PASSWORD), [], [])
+    other.onStorage({
+      key: 'nt1:wallet:session',
+      newValue: storage.get('nt1:wallet:session')!,
+    })
+
+    expect(other.session.value).toBeNull()
+    expect(other.lockedSession.value?.username).toBe(USERNAME)
+    expect(other.getDomainKey(WALLET)).toBeUndefined()
+    await other.unlock(NEW_PASSWORD)
+    expect(other.session.value?.username).toBe(USERNAME)
+  })
+})
+
+describe('authenticatedFetch', () => {
+  it('ends the session when the server answers any request as unauthenticated', async () => {
+    await signup(USERNAME, PASSWORD)
+    // nothing is sent anywhere: a relative path reaches no server even if this stub ever stopped standing in for one
+    const requested: string[] = []
+    vi.stubGlobal('fetch', async (input: string) => {
+      requested.push(input)
+      return new Response(null, { status: 401 })
+    })
+    // the session is ended in the background, so that the request the server refused can still return
+    const told = new Promise<void>((resolve) => {
+      const stop = watch(loggedOutElsewhere, () => {
+        stop()
+        resolve()
+      })
+    })
+
+    const response = await authenticatedFetch('/api/wallets')
+
+    expect(requested).toEqual(['/api/wallets'])
+    expect(response.status).toBe(401)
+    await told
+    expect(session.value).toBeNull()
+    expect(storage.size).toBe(0)
+    expect(local.clear).toHaveBeenCalledOnce()
+  })
+})
+
+describe('endRefusedSession', () => {
+  it('ends the session once when two refused requests report it at the same time', async () => {
+    await signup(USERNAME, PASSWORD)
+
+    await Promise.all([endRefusedSession(), endRefusedSession()])
+
+    expect(session.value).toBeNull()
+    expect(loggedOutElsewhere.value).toBe(true)
+    expect(local.clear).toHaveBeenCalledOnce()
+  })
+})
+
+describe('checkSession', () => {
+  it('forgets a locked session the server refuses, without its keys being derived', async () => {
+    await signup(USERNAME, PASSWORD)
+    vi.resetModules()
+    const reloaded = await import('./session')
+    reloaded.attachLocalData({
+      pending: () => 0,
+      revoked: () => 0,
+      clear: local.clear,
+    })
+    expect(reloaded.lockedSession.value?.username).toBe(USERNAME)
+    // the session another device ended by replacing the account keys. the error comes from the reloaded client module, since that is the one the reloaded session checks it against
+    const { APIError: ReloadedAPIError } = await import('./client')
+    server.failWith(
+      new ReloadedAPIError(401, {
+        code: ErrCode.Unauthenticated,
+        message: 'invalid or expired session',
+      }),
+    )
+
+    await expect(reloaded.checkSession()).resolves.toBe(false)
+
+    expect(reloaded.lockedSession.value).toBeNull()
+    expect(reloaded.loggedOutElsewhere.value).toBe(true)
+    expect(storage.size).toBe(0)
+    expect(local.clear).toHaveBeenCalledOnce()
+  })
+
+  it('keeps a session whose server cannot be reached, so an offline device can still work', async () => {
+    await signup(USERNAME, PASSWORD)
+    server.goOffline()
+
+    await expect(checkSession()).resolves.toBe(true)
+
+    expect(session.value?.username).toBe(USERNAME)
+    expect(loggedOutElsewhere.value).toBe(false)
   })
 })
 

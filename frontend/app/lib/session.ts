@@ -190,7 +190,24 @@ function unlocked() {
 }
 
 /**
- * The request client, sending the current session's token
+ * What `authenticatedClient` sends every request through. A request the server answers as unauthenticated says the session has ended, so none of the callers has to check for itself
+ *
+ * Exported to be tested. The client needs a `fetcher`, which is the only place that sees a response before it becomes an `APIError`
+ */
+export async function authenticatedFetch(
+  ...[input, init]: Parameters<typeof fetch>
+): Promise<Response> {
+  const response = await fetch(input, init)
+  if (response.status === 401) {
+    endRefusedSession().catch((err) =>
+      console.error('Failed to end the session the server refused', err),
+    )
+  }
+  return response
+}
+
+/**
+ * The request client, sending the current session's token. A request the server answers as unauthenticated ends the session here, whichever request it was
  */
 export function authenticatedClient() {
   return getRequestClient().with({
@@ -198,6 +215,7 @@ export function authenticatedClient() {
       stored.value
         ? { authorization: `Bearer ${stored.value.token}` }
         : undefined,
+    fetcher: authenticatedFetch,
   })
 }
 
@@ -266,13 +284,79 @@ export async function endSession() {
 }
 
 /**
- * Forget the keys once another tab logged out, which it signals by removing the stored session. Its `localData.clear` already emptied the database this tab shares
+ * True once the server refused the stored session, because another device replaced the account keys or because the session expired. The session is already forgotten by then, and whoever tells the user sets this back to false
+ */
+export const loggedOutElsewhere = ref(false)
+
+let refusing = false
+
+/**
+ * Forget a session the server refuses, and raise `loggedOutElsewhere` so the user is told why they are back at the login page. Nothing is sent to the server, which ended the session itself
+ *
+ * Local changes not uploaded yet are lost with the rest of the database. Nothing could upload them: the keys this device holds are no longer the account's, and the wallet keys its rows are sealed under are rotated right after the password changed
+ */
+export async function endRefusedSession() {
+  // the request that found out and the probe that asked can both be answered 401, and the session stays stored until the database is cleared, so without this the user is told twice
+  if (!stored.value || refusing) {
+    return
+  }
+  refusing = true
+  try {
+    await endSession()
+    loggedOutElsewhere.value = true
+  } finally {
+    refusing = false
+  }
+}
+
+/**
+ * Ask the server whether the stored session may still be used, and forget it through `endRefusedSession` if not
+ *
+ * Replacing the account keys ends every other session in the same transaction, so a token the server refuses means exactly that the keys this device holds are the old ones. The question needs no keys to ask, so a locked session can ask it before the user types a password that can no longer unlock anything
+ *
+ * A request that never reached a server leaves the session alone, so an offline device can still unlock and work
+ */
+export async function checkSession(): Promise<boolean> {
+  if (!stored.value) {
+    return false
+  }
+  try {
+    await authenticatedClient().sessions.getCurrentSession()
+    return true
+  } catch (err) {
+    if (!(err instanceof APIError) || err.code !== ErrCode.Unauthenticated) {
+      return true
+    }
+    await endRefusedSession()
+    return false
+  }
+}
+
+/**
+ * Follow what another tab did to the stored session, which is how tabs of the same browser hear of each other
+ *
+ * Logging out removes the session, and this tab forgets its keys. Changing the password stores new key material under the token the tabs share, and this tab locks itself: the keys it holds are the old ones, so the user types the new password to carry on. Logging in as someone else locks it the same way, whether this tab saw the logout before it or not
  */
 export function onStorage(event: Pick<StorageEvent, 'key' | 'newValue'>) {
-  if (event.key === STORAGE_KEY && event.newValue === null) {
+  if (event.key !== STORAGE_KEY) {
+    return
+  }
+  if (event.newValue === null) {
     accountKeys.value = null
     clearDomainKeys()
+    // `localData.clear` in the tab that logged out already emptied the database this tab shares
     stored.value = null
+    return
+  }
+  const next = read()
+  if (
+    next &&
+    (next.signingPublicKey !== stored.value?.signingPublicKey ||
+      next.userId !== stored.value?.userId)
+  ) {
+    accountKeys.value = null
+    clearDomainKeys()
+    stored.value = next
   }
 }
 

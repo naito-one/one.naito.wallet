@@ -3,7 +3,10 @@ import { APIError, ErrCode } from '~/lib/client'
 import {
   attachLocalData,
   authenticatedClient,
+  checkSession,
   discardUntrusted,
+  endRefusedSession,
+  lockedSession,
   logout,
   onStorage,
   session,
@@ -40,6 +43,7 @@ export default defineNuxtPlugin(async () => {
     async findWallets(ids) {
       return (await client.wallets.find({ ids })).rows
     },
+    probeSession: checkSession,
   })
 
   const rotation = new KeyRotation({
@@ -71,6 +75,25 @@ export default defineNuxtPlugin(async () => {
   })
   await discardUntrusted()
 
+  // a session that survived a reload holds no keys to open a stream with, so this is the only thing that notices one the server has ended. not awaited, so an offline device still reaches its unlock modal
+  if (lockedSession.value) {
+    checkSession().catch((err) =>
+      console.error('Failed to check whether the stored session is valid', err),
+    )
+  }
+
+  // the server refusing a stream, or any request, is how a session learns its keys were replaced on another device
+  watch(
+    () => engine.status.sessionEnded,
+    (ended) => {
+      if (ended) {
+        endRefusedSession().catch((err) =>
+          console.error('Failed to end the session the server refused', err),
+        )
+      }
+    },
+  )
+
   async function startSyncing(userId: string) {
     // nothing is running yet, so the engine can't report this part itself
     engine.setStarting(true)
@@ -98,7 +121,7 @@ export default defineNuxtPlugin(async () => {
     }
   })
 
-  // another tab logging out removes the stored session, which this tab follows by forgetting its keys, and the watch on `session` below stops the engine
+  // another tab logging out or changing the password rewrites the stored session, which this tab follows in `onStorage`, and the watch on `session` below stops the engine
   window.addEventListener('storage', onStorage)
 
   window.addEventListener('pagehide', () => {

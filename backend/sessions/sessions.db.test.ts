@@ -1,10 +1,14 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { subscriber } from '../db/database'
 import { createFixtures, type Fixtures } from '../sync/tables/fixtures'
-import { deleteSession, sessionActive } from './sessions.service'
+import {
+  deleteOtherSessions,
+  deleteSession,
+  sessionActive,
+} from './sessions.service'
 
 /**
- * Runs the session check a sync stream makes before each batch and push against Postgres
+ * Runs the session queries the sync streams and the key replacement rely on against Postgres
  *
  * Each test commits and deletes what it wrote
  */
@@ -45,5 +49,20 @@ describe('sessionActive', () => {
     await deleteSession(sessionId)
 
     expect(await sessionActive(sessionId)).toBe(false)
+  })
+})
+
+describe('deleteOtherSessions', () => {
+  it('leaves the caller’s session alone and ends every other one of that user', async () => {
+    const userId = await fixtures.user()
+    const caller = await fixtures.session(userId)
+    const otherDevice = await fixtures.session(userId)
+    const anotherUser = await fixtures.session(await fixtures.user())
+
+    await deleteOtherSessions(userId, caller)
+
+    expect(await sessionActive(caller)).toBe(true)
+    expect(await sessionActive(otherDevice)).toBe(false)
+    expect(await sessionActive(anotherUser)).toBe(true)
   })
 })

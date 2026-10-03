@@ -221,6 +221,10 @@ class FakeServer {
   failures = new Map<string, sync.SyncError['code']>()
   // stream keys whose initial sync waits for `release`
   withheld = new Set<string>()
+  // stream keys whose handshake never opens, as a browser sees a WebSocket the server refused at the upgrade: the socket closes and nothing says why
+  unreachable = new Set<string>()
+  // what the engine's session probe is answered with
+  sessionValid = true
   // in ms
   ackDelay = 0
   acknowledge = true
@@ -234,6 +238,12 @@ class FakeServer {
   readonly walletLookups: string[][] = []
 
   open = async (handshake: sync.SyncHandshake) => {
+    const key = `${handshake.table}:${handshake.domainId}`
+    if (this.unreachable.has(key)) {
+      this.log.push(`unreachable ${key}`)
+      this.changed()
+      throw new Error('the socket closed before it opened')
+    }
     const stream = new FakeStream(handshake, this)
     this.streams.push(stream)
     this.log.push(`open ${stream.key}`)
@@ -574,6 +584,11 @@ beforeEach(async () => {
           ids.includes(w.id as string) &&
           !server.invisibleWallets.has(w.id as string),
       )
+    },
+    probeSession: async () => {
+      server.log.push('probe')
+      server.changed()
+      return server.sessionValid
     },
     retryDelay: 10,
   })
@@ -2042,6 +2057,37 @@ describe('sync engine', () => {
       () => server.opened(`wallet_grants_held:${USER}`).length === 2,
     )
     expect(engine.status.sessionEnded).toBe(false)
+  })
+
+  it('asks whether the session is still valid when a handshake never opens, and stops reconnecting if it is not', async () => {
+    for (const table of ['wallet_grants_held', 'known_users']) {
+      server.unreachable.add(`${table}:${USER}`)
+    }
+    server.sessionValid = false
+
+    await engine.start(USER)
+    await engine.idle()
+
+    expect(engine.status.sessionEnded).toBe(true)
+    // one question for the streams that failed together, and neither of them opened again
+    expect(server.log.filter((entry) => entry === 'probe')).toHaveLength(1)
+    expect(
+      server.log.filter((entry) => entry.startsWith('unreachable')),
+    ).toHaveLength(2)
+  })
+
+  it('keeps reconnecting when a handshake never opens while the session is still valid', async () => {
+    const key = `known_users:${USER}`
+    server.unreachable.add(key)
+
+    await engine.start(USER)
+    await server.until(
+      () =>
+        server.log.filter((entry) => entry === `unreachable ${key}`).length > 1,
+    )
+
+    expect(engine.status.sessionEnded).toBe(false)
+    expect(server.log).toContain('probe')
   })
 
   it('reports the keys ready once the stored grants are unwrapped, until stopped', async () => {
