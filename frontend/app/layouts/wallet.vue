@@ -4,7 +4,10 @@ import { db, liveIncrementalQuery, pg } from '~/db/database'
 import * as schema from '~/db/schema'
 import type { NavigationMenuItem } from '@nuxt/ui'
 
-if (import.meta.dev) {
+// `<DevOnly>` is stripped from the markup unless the build is the dev server, so the dev deployment gates on the environment it was built for instead
+const showDevTools = import.meta.appEnv !== 'prod'
+
+if (showDevTools) {
   // @ts-ignore
   await import('@electric-sql/pglite-repl/webcomponent')
 }
@@ -181,12 +184,10 @@ const items = computed<NavigationMenuItem[]>(() =>
         <h1 v-else class="text-center">{{ wallet.name }}</h1>
       </div>
       <slot />
-      <DevOnly>
-        <details>
-          <summary @click="openRepl = !openRepl">Open REPL</summary>
-          <pglite-repl v-if="openRepl" class="flex h-96" :pg="pg" />
-        </details>
-      </DevOnly>
+      <details v-if="showDevTools">
+        <summary @click="openRepl = !openRepl">Open REPL</summary>
+        <pglite-repl v-if="openRepl" class="flex h-96" :pg="pg" />
+      </details>
     </main>
   </div>
   <UnlockModal />

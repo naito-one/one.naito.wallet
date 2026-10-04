@@ -1,10 +1,27 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
+import type { AppEnv } from './appEnv'
 
 const appName = 'Naito Wallet'
-// TODO: from env
-const baseUrl = 'https://dev.wallet.naito.one'
+
+type DeployedEnv = Exclude<AppEnv, 'local'>
+
+const baseUrls: Record<DeployedEnv, string> = {
+  dev: 'https://dev.wallet.naito.one',
+  prod: 'https://wallet.naito.one',
+}
+
+/**
+ * What a deployed environment overrides in the config below, selected with `nuxt generate --envName <appEnv>`
+ *
+ * `local` has no entry: it is what the config itself holds, so the dev server and a build made without `--envName` both get it, and the site URL is left for the SEO modules to work out from the server they run on.
+ */
+const envConfig = (appEnv: DeployedEnv) => ({
+  vite: { define: { 'import.meta.appEnv': JSON.stringify(appEnv) } },
+  site: { url: baseUrls[appEnv] },
+  i18n: { baseUrl: baseUrls[appEnv] },
+})
 
 // the single canonical version for the whole app lives in the repo root's package.json
 const appVersion = JSON.parse(
@@ -16,6 +33,11 @@ const appVersion = JSON.parse(
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
+  $env: {
+    dev: envConfig('dev'),
+    prod: envConfig('prod'),
+  },
+
   modules: ['@nuxt/ui', '@nuxtjs/i18n', '@nuxtjs/seo'],
   // PGlite lives in the browser, so nothing can render on the server
   ssr: false,
@@ -37,6 +59,7 @@ export default defineNuxtConfig({
   },
 
   vite: {
+    define: { 'import.meta.appEnv': JSON.stringify('local' satisfies AppEnv) },
     plugins: [tailwindcss()],
     optimizeDeps: {
       include: [
@@ -89,7 +112,7 @@ export default defineNuxtConfig({
     enabled: false,
   },
 
-  site: { url: baseUrl, name: appName },
+  site: { name: appName },
 
   icon: {
     provider: 'none',
@@ -276,7 +299,6 @@ export default defineNuxtConfig({
   },
 
   i18n: {
-    baseUrl,
     strategy: 'no_prefix',
     defaultLocale: 'en',
     locales: [

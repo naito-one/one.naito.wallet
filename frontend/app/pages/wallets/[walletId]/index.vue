@@ -6,6 +6,9 @@ definePageMeta({
 
 const route = useRoute()
 
+// `<DevOnly>` is stripped from the markup unless the build is the dev server, so the dev deployment gates on the environment it was built for instead
+const showDevTools = import.meta.appEnv !== 'prod'
+
 // the global wallet middleware refuses a route whose walletId isn't a UUID, and the wallet layout sends the user back when no such wallet exists
 const walletId = computed(() => route.params.walletId as string)
 
@@ -48,13 +51,12 @@ const shown = ref(new Set<string>())
       :shown="shown"
     />
 
-    <DevOnly>
-      <DevSeedRecords
-        :accounts="accounts"
-        :categories="categories"
-        :labels="labels"
-      />
-    </DevOnly>
+    <LazyDevSeedRecords
+      v-if="showDevTools"
+      :accounts="accounts"
+      :categories="categories"
+      :labels="labels"
+    />
 
     <RecordCreateButton
       :accounts="accounts"

@@ -61,9 +61,9 @@ jobs:
       - name: Run frontend tests
         run: cd frontend && pnpm test --run
 
-      # Generate frontend and copy output in place of the dev symlink to include it in the docker image
+      # Generate frontend and copy output in place of the dev symlink to include it in the docker image. `--envName` is the branch name, which `nuxt.config.ts`'s `$env` overrides match, so `import.meta.appEnv` and the base URL follow the environment being deployed
       - name: Generate frontend
-        run: cd frontend && pnpm generate && rm ../backend/spa/dist  && cp -r .output/public ../backend/spa/dist
+        run: cd frontend && pnpm generate --envName ${{ steps.meta.outputs.tag-names }} && rm ../backend/spa/dist  && cp -r .output/public ../backend/spa/dist
 
       - name: Install backend dependencies
         run: cd backend && npm ci
