@@ -30,6 +30,7 @@ useHead({
       <NavLogin v-else />
     </header>
     <slot />
+    <!-- TODO: remove when dev is done -->
     <details>
       <summary @click="openRepl = !openRepl">Open REPL</summary>
       <pglite-repl v-if="openRepl" class="flex h-96" :pg="pg" />

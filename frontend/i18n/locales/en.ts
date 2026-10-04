@@ -452,6 +452,54 @@ export default {
         },
       },
     },
+    'wallets-id': {
+      /**
+       * Title of the overview page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-id': 'Overview',
+    },
+    'wallets-id-accounts': {
+      /**
+       * Title of the accounts page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-id-accounts': 'Accounts',
+    },
+    'wallets-id-records': {
+      /**
+       * Title of the records page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-id-records': 'Records',
+    },
+    'wallets-id-statistics': {
+      /**
+       * Title of the statistics page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-id-statistics': 'Statistic',
+    },
+    'wallets-id-planned': {
+      /**
+       * Title of the planned payments page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-id-planned': 'Planned payments',
+    },
+    'wallets-id-debts': {
+      /**
+       * Title of the debts page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-id-debts': 'Debts',
+    },
+    'wallets-id-categories': {
+      /**
+       * Title of the categories page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-id-categories': 'Categories',
+    },
+    'wallets-id-labels': {
+      /**
+       * Title of the labels page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-id-labels': 'Labels',
+    },
   },
   components: {
     logoutModal: {

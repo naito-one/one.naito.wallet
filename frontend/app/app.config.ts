@@ -55,6 +55,7 @@ export default defineAppConfig({
     button: {
       slots: {
         base: 'font-normal transition-[background-position,color] disabled:opacity-50 aria-disabled:opacity-50',
+        leadingIcon: 'size-4!',
       },
       variants: {
         color: {
@@ -65,6 +66,9 @@ export default defineAppConfig({
           md: {
             base: 'px-4 py-2 text-base gap-1.5 leading-5',
           },
+        },
+        variant: {
+          soft: 'hover:bg-accented!',
         },
       },
       compoundVariants: [
@@ -141,6 +145,18 @@ export default defineAppConfig({
           primary: 'wallet-primary',
           secondary: 'wallet-secondary',
         },
+      },
+    },
+    sidebar: {
+      slots: {
+        header: 'hidden',
+        container: 'bg-default',
+        body: 'p-0 gap-6',
+      },
+    },
+    navigationMenu: {
+      slots: {
+        link: 'transition-[background-position,color] wallet-secondary hover:wallet-secondary-hover',
       },
     },
   },
