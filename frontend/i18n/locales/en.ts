@@ -540,12 +540,12 @@ export default {
          */
         fork: 'Fork',
         /**
-         * TODO: placeholder wording, to be written. Label and tooltip of the checkbox on a wallet row that keeps every row of that wallet downloaded on this device, so it stays complete and forkable even once access to it is taken away. Only shown on a device the user trusts
+         * Tooltip of the checkbox on a wallet row that keeps every row of that wallet downloaded on this device
          */
         offline:
           "Always sync so it's fully available offline. Uses more disk space, network and battery",
         /**
-         * Tooltip and aria label of the button that opens the menu holding the actions a narrow screen has no room for
+         * Tooltip of the button that opens the menu holding the actions a narrow screen has no room for
          */
         more: 'More actions',
       },

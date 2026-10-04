@@ -18,6 +18,10 @@ export default {
      * Generic message for validating a boolean field that must be true
      */
     mustCheck: 'चुनना ज़रूरी है',
+    /**
+     * Generic message for validating a field that has to repeat another one, where the other field's name is interpolated as {field}
+     */
+    mustMatch: '"{field}" से मिलना चाहिए',
   },
   general: {
     /**
@@ -42,6 +46,17 @@ export default {
      * Aria Label of the header login button that redirects to the login page
      */
     login: 'लॉग इन करें',
+    loggedOutElsewhere: {
+      /**
+       * Title of the toast shown when the server no longer accepts this session. The user is sent to the login page at the same time
+       */
+      title: 'आप लॉग आउट हो गए हैं',
+      /**
+       * Description of the toast shown when the server no longer accepts this session. The user is sent to the login page at the same time
+       */
+      description:
+        'यह सेशन किसी दूसरे डिवाइस ने खत्म कर दिया, या यह समय पर खत्म हो गया। जारी रखने के लिए फिर से लॉग इन करें।',
+    },
     /**
      * Label of the button that closes a modal without doing anything
      */
@@ -80,11 +95,15 @@ export default {
        */
       write: 'बदल सकते हैं',
     },
+    /**
+     * Label of the button that confirms an action such as in a modal
+     */
+    confirm: 'पुष्टि करें',
   },
   pages: {
     login: {
       /**
-       * Shown above the login form and as label of the form submit button
+       * Title of the login page, also shown above the login form and as label of the form submit button
        */
       login: 'लॉग इन करें',
       form: {
@@ -116,7 +135,7 @@ export default {
     },
     signup: {
       /**
-       * Shown above the signup form and as a label of the form submit button
+       * Title of the signup page, also shown above the signup form and as a label of the form submit button
        */
       signup: 'साइन अप करें',
       form: {
@@ -177,7 +196,7 @@ export default {
     },
     index: {
       /**
-       * Title of the page, shown as tooltip in the nav
+       * Title of the home page that shows all wallets, also shown as tooltip in the nav
        */
       index: 'होम',
       /**
@@ -200,10 +219,24 @@ export default {
        * Title of the error notification shown when a wallet could not be copied
        */
       forkFailed: 'कॉपी नहीं बन सकी',
+      /**
+       * Title of the success notification shown when keeping a wallet available offline, where the name of the wallet is interpolated as {name}
+       */
+      offlineSuccess:
+        '"{name}" को हमेशा सिंक रखा जा रहा है, ताकि यह पूरी तरह से ऑफ़लाइन उपलब्ध रहे',
+      /**
+       * Title of the success notification shown when no longer keeping a wallet available offline, where the name of the wallet is interpolated as {name}
+       */
+      notOfflineSuccess:
+        '"{name}" को इस्तेमाल के दौरान ही सिंक किया जा रहा है। ऑफ़लाइन कुछ डेटा न मिल सकता है',
+      /**
+       * Title of the error notification shown when keeping a wallet available offline, or no longer doing so, could not be stored
+       */
+      offlineFailed: 'ऑफ़लाइन उपलब्धता बदलना नहीं हो सका',
     },
     share: {
       /**
-       * Title of the page, shown as tooltip in the nav
+       * Title of the page that manages all share features, also shown as tooltip in the nav
        */
       share: 'साझा करें',
       greetingLink: {
@@ -323,6 +356,104 @@ export default {
        */
       failed: 'पुष्टि नहीं हो सकी',
     },
+    settings: {
+      /**
+       * Title of the page that allows editing user settings, also shown as tooltip in the nav
+       */
+      settings: 'सेटिंग्स',
+      changePassword: {
+        /**
+         * Heading of the section that changes the account password, also shown as the form submit label
+         */
+        title: 'पासवर्ड बदलें',
+        /**
+         * Shown under the heading of the section that changes the account password
+         */
+        description:
+          'आपका पासवर्ड बदलने पर आपके सभी वॉलेट फिर से एन्क्रिप्ट किए जाएंगे। जिन सबके साथ आप वॉलेट साझा करते हैं, उन सबको पहुँच वापस पाने के लिए नया ग्रीटिंग लिंक भेजना होगा',
+        form: {
+          /**
+           * Label of the current password field in the change password form
+           */
+          password: 'मौजूदा पासवर्ड',
+          /**
+           * Label of the new password field in the change password form
+           */
+          newPassword: 'नया पासवर्ड',
+          /**
+           * Label of the new password confirmation field in the change password form
+           */
+          confirmNewPassword: 'नए पासवर्ड की पुष्टि करें',
+          /**
+           * Label of the checkbox to confirm the user understands that losing this device during the key rotation loses their data, in the change password form
+           */
+          understandRotation:
+            'मैं समझता/समझती हूँ कि पासवर्ड बदलने के दौरान यह डिवाइस खोने पर, अपना पासवर्ड याद होने के बावजूद भी मेरा सारा डेटा खो जाएगा, जब तक कोई और भरोसेमंद डिवाइस डेटा ऑफ़लाइन न रखे। बीच में रुका हुआ बदलाव हमेशा जारी रखा जा सकता है।',
+        },
+        /**
+         * Shown when the session does not trust the device, which cannot see the key rotations the password change is followed by through
+         */
+        blockedUntrusted:
+          'पासवर्ड बदलने के लिए भरोसेमंद डिवाइस पर सेशन ज़रूरी है। फिर से लॉग इन करें और इस डिवाइस पर भरोसा करें।',
+        /**
+         * Shown when a wallet is already getting a new key, whose key the password change would wrap for the new keys before its rows are re-encrypted
+         */
+        blockedRotating:
+          'एक वॉलेट को नई कुंजी मिल रही है। पासवर्ड बदलने से पहले उसके पूरा होने का इंतज़ार करें।',
+        /**
+         * Progress prefix shown before the current step, where the current step number is interpolated as {current} and the total number of steps as {total}
+         */
+        progress: '{current}/{total}:',
+        /**
+         * Progress shown while the account keys are replaced
+         */
+        replacing: 'आपके खाते की कुंजियाँ बदली जा रही हैं...',
+        /**
+         * Progress shown while a wallet the user owns is given a new key, where the name of the wallet is interpolated as {name}
+         */
+        rotating: '"{name}" को नई कुंजी दी जा रही है...',
+        /**
+         * Title of the success notification shown once the password is changed
+         */
+        succeeded: 'पासवर्ड बदल गया',
+        /**
+         * Title of the error notification shown when the password could not be changed
+         */
+        failed: 'आपका पासवर्ड नहीं बदला जा सका',
+        /**
+         * Title of the error notification shown when the password was changed but a wallet could not be given a new key, which is tried again in the background
+         */
+        rotationFailed:
+          'आपके वॉलेट को नई कुंजी नहीं मिल सकी, फिर से कोशिश की जा रही है',
+        confirm: {
+          /**
+           * Title of the modal asking the user to confirm who keeps access to the wallets they own
+           */
+          title: 'पहुँच किसके पास रहेगी?',
+          /**
+           * Paragraph of the confirmation modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
+           */
+          verify:
+            'जिन सबको आप चुना रहने देंगे, उन सबको आपकी नई कुंजियों के साथ फिर से आपके वॉलेट तक पहुँच मिल जाएगी। हर एक का वर्शन और पुष्टि की तारीख जाँचें। अगर किसी का वर्शन वह नहीं है जिसकी आपने पुष्टि की थी, तो उसका निशान हटाएँ: वे पहुँच खो देंगे, और आप बाद में उन्हें फिर से ग्रीटिंग लिंक से पुष्टि कर सकते हैं और वॉलेट फिर से साझा कर सकते हैं। {more}',
+          /**
+           * Name of the link to the page explaining what the server can and cannot do
+           *
+           * Content interpolated in the string above as a link
+           */
+          more: 'और जानें',
+          /**
+           * Tooltip of the link to the Naito Wallet documentation about what the server can and cannot do
+           *
+           * Check official documentation name in the corresponding language
+           */
+          moreTooltip: 'थ्रेट मॉडल',
+          /**
+           * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
+           */
+          wallet: 'वॉलेट "{name}"',
+        },
+      },
+    },
   },
   components: {
     logoutModal: {
@@ -347,6 +478,13 @@ export default {
        */
       pending:
         '{count} बदलाव अभी तक अपलोड नहीं हुआ है और खो जाएगा। | {count} बदलाव अभी तक अपलोड नहीं हुए हैं और खो जाएंगे।',
+      /**
+       * Paragraph of the logout modal shown when the device still stores the rows of a wallet whose access was taken away, which only this device still has
+       *
+       * The number of wallets is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      revoked:
+        'अब आपके पास {count} वॉलेट तक पहुँच नहीं है जो अब भी इस डिवाइस पर रखा है, और वह खो जाएगा। उसे रखने के लिए पहले उसकी कॉपी बनाएँ। | अब आपके पास {count} वॉलेट तक पहुँच नहीं है जो अब भी इस डिवाइस पर रखे हैं, और वे खो जाएंगे। उन्हें रखने के लिए पहले उनकी कॉपी बनाएँ।',
     },
     walletEntry: {
       status: {
@@ -404,10 +542,19 @@ export default {
          */
         fork: 'कॉपी बनाएँ',
         /**
-         * Tooltip and aria label of the button that opens the menu holding the actions a narrow screen has no room for
+         * Tooltip of the checkbox on a wallet row that keeps every row of that wallet downloaded on this device
          */
-        more: 'More actions',
+        offline:
+          'हमेशा सिंक करें ताकि यह पूरी तरह से ऑफ़लाइन उपलब्ध रहे। इससे ज़्यादा डिस्क, नेटवर्क और बैटरी लगती है',
+        /**
+         * Tooltip of the button that opens the menu holding the actions a narrow screen has no room for
+         */
+        more: 'अधिक कार्रवाइयाँ',
       },
+      /**
+       * Tooltip of the badge that shows the nickname of the user that shared this wallet with you
+       */
+      issuerTooltip: '"{nickname}" ने आपके साथ साझा किया',
     },
     walletCreateModal: {
       /**
@@ -441,11 +588,26 @@ export default {
        */
       failed: 'वॉलेट का नाम नहीं बदल सका',
     },
+    walletForkModal: {
+      /**
+       * Title of the modal warning that the copy a fork would make is incomplete
+       */
+      title: 'अधूरे वॉलेट की कॉपी बनाएँ?',
+      /**
+       * Paragraph of the fork modal explaining that this device doesn't hold the whole wallet, whose name is interpolated as {name}, so the fork might be incomplete
+       */
+      incomplete:
+        'इस डिवाइस के पास "{name}" का पूरा हिस्सा नहीं है, और बाकी हिस्सा डाउनलोड नहीं हो सकता, इसलिए कॉपी अधूरी रहेगी। इस बारे में आप कुछ नहीं कर सकते।',
+      /**
+       * Label of the button that forks the wallet despite the copy being incomplete
+       */
+      fork: 'फिर भी कॉपी बनाएँ',
+    },
     walletShareModal: {
       /**
        * Title of the modal that shares a wallet with a known user, where the name of the wallet is interpolated as {name}
        */
-      title: '{name} साझा करें',
+      title: '"{name}" साझा करें',
       /**
        * Placeholder of the selector naming the known user to share the wallet with
        */
@@ -519,7 +681,7 @@ export default {
        * Paragraph of the revoke modal explaining what unchecking someone does, where the name of the wallet is interpolated as {name}
        */
       warning:
-        'जिस किसी का भी निशान आप हटाएँगे, वह {name} तक पहुँच खो देगा, और इसे नई कुंजी मिलेगी। उनके डिवाइस पर पहले से मौजूद कॉपी उनके पास रहती है, पर उन्हें कोई नया बदलाव नहीं मिलता।',
+        'जिस किसी का भी निशान आप हटाएँगे, वह "{name}" तक पहुँच खो देगा, और इसे नई कुंजी मिलेगी। उनके डिवाइस पर पहले से मौजूद कॉपी उनके पास रहती है, पर उन्हें कोई नया बदलाव नहीं मिलता।',
       /**
        * Paragraph of the revoke modal asking the owner to check the version of everyone who keeps access, since this is where the server could replay an old known user as the latest version of a peer
        */
@@ -551,7 +713,7 @@ export default {
        * Paragraph of the continue rotation modal explaining what continuing here does, where the name of the wallet is interpolated as {name}
        */
       warning:
-        '{name} की कुंजी बदलना इस डिवाइस पर एक ऐसे सेशन ने शुरू किया था जो अब ख़त्म हो चुका है, और उसका डेटा यहीं इंतज़ार कर रहा है। जारी सिर्फ़ तभी रखें जब आपने इसे इस डिवाइस पर शुरू किया था। अगर कोई दूसरा डिवाइस अभी कुंजी बदल रहा है, तो यहाँ जारी रखने से वह काम अटक जाएगा।',
+        '"{name}" की कुंजी बदलना इस डिवाइस पर एक ऐसे सेशन ने शुरू किया था जो अब ख़त्म हो चुका है, और उसका डेटा यहीं इंतज़ार कर रहा है। जारी सिर्फ़ तभी रखें जब आपने इसे इस डिवाइस पर शुरू किया था। अगर कोई दूसरा डिवाइस अभी कुंजी बदल रहा है, तो यहाँ जारी रखने से वह काम अटक जाएगा।',
       /**
        * Label of the button that confirms continuing the key rotation
        */
@@ -570,6 +732,25 @@ export default {
        * Shown under the name of a known user whose keys changed since the current user verified them
        */
       stale: 'आपकी पिछली पुष्टि के बाद से इस व्यक्ति की पहचान बदल गई है',
+      /**
+       * Shown under the name of a known user whose published keys could not be fetched, such as while the device is offline
+       */
+      unreachable: 'उपयोगकर्ता की पहचान जाँचने के लिए सर्वर एक्सेस ज़रूरी है',
+      /**
+       * Tooltip when hovering the nickname of a known user, mentioning it should match their last chosen nickname for this user
+       */
+      nicknameTooltip:
+        'यह उपनाम आपने पिछली बार इस व्यक्ति के लिए चुना था। अगर यह मेल नहीं खाता, तो कुछ गड़बड़ है।',
+      /**
+       * Tooltip when hovering the version of a known user, mentioning it should not decrease
+       */
+      versionTooltip:
+        'यह नंबर हर बार इस व्यक्ति की फिर से पुष्टि करने पर बढ़ता है। अगर यह कभी घट जाए, तो कुछ गड़बड़ है।',
+      /**
+       * Tooltip when hovering the date of a known user, mentioning it should match when they last verified this user
+       */
+      dateTooltip:
+        'यह वह तारीख है जब आपने इस व्यक्ति के इस वर्शन की पुष्टि की थी। अगर यह मेल नहीं खाती, तो कुछ गड़बड़ है।',
     },
     shareForgetModal: {
       /**
@@ -581,6 +762,82 @@ export default {
        */
       warning:
         '"{nickname}" को भूलने पर वे आपके जाने-पहचाने लोगों से हट जाते हैं। आप उनके साथ वॉलेट साझा नहीं कर सकते, और उन्होंने जो वॉलेट आपके साथ साझा किए हैं वे इस्तेमाल लायक नहीं रहते, जब तक आप नए ग्रीटिंग लिंक से उनकी फिर से पुष्टि न करें।',
+      /**
+       * Paragraph of the forget modal explaining what happens to the wallets shared with the known user, where the name the current user gave them is interpolated as {nickname}
+       */
+      shared:
+        'जो भी वॉलेट आपने "{nickname}" के साथ साझा किया है, उसे पहले नई कुंजी मिलेगी, ताकि आप उन्हें भूलें, इससे पहले उनकी पहुँच खत्म हो जाए। उनके डिवाइस पर पहले से मौजूद कॉपी उनके पास रहती है, और उन्हें कोई नया बदलाव नहीं मिलता। उन वॉलेट में जितना ज़्यादा डेटा होगा, इसमें उतना ही ज़्यादा समय लगेगा, तो इसे पूरा होने तक खुला रखें।',
+      /**
+       * Paragraph of the forget modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
+       */
+      verify:
+        'जिन लोगों की पहुँच बनी रहती है, उन सबका वर्शन और पुष्टि की तारीख जाँचें। अगर किसी का वर्शन वह नहीं है जिसकी आपने पुष्टि की थी, तो रद्द करें और इस व्यक्ति को भूलने से पहले ग्रीटिंग लिंक से उनकी फिर से पुष्टि करें। {more}',
+      /**
+       * Name of the link to the page explaining what the server can and cannot do
+       *
+       * Content interpolated in the string above as a link
+       */
+      more: 'और जानें',
+      /**
+       * Tooltip of the link to the Naito Wallet documentation about what the server can and cannot do
+       *
+       * Check official documentation name in the corresponding language
+       */
+      moreTooltip: 'थ्रेट मॉडल',
+      /**
+       * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
+       */
+      wallet: 'वॉलेट "{name}"',
+      /**
+       * Paragraph of the forget modal explaining what happens to the wallets the known user shared with the current user, whose keys are theirs and cannot be replaced, where the name the current user gave them is interpolated as {nickname}
+       */
+      received:
+        '"{nickname}" ने आपके साथ जो वॉलेट साझा किए हैं, वे इस डिवाइस पर रहते हैं लेकिन इस्तेमाल लायक नहीं रहते, जब तक आप नए ग्रीटिंग लिंक से उनकी फिर से पुष्टि न करें। उनकी कुंजियाँ उनकी हैं, इसलिए भूलने से उनकी पहुँच नहीं जाती। इसके बजाय जो वॉलेट इस डिवाइस से हटाना चाहते हैं, उन्हें चुनें।',
+      /**
+       * Shown under the name of each wallet the known user shared, as the description of the checkbox that removes it from this device
+       */
+      leaveWallet: 'अपनी पहुँच छोड़ें और इसे इस डिवाइस से हटाएँ',
+      /**
+       * Shown in place of the confirmation when the wallets and grants have not finished downloading, since a wallet still on its way could be one shared with the known user
+       */
+      blockedSyncing:
+        'आपके वॉलेट अभी भी डाउनलोड हो रहे हैं। इंतज़ार करें जब तक यह पूरा न हो जाए, ताकि इस व्यक्ति के साथ साझा कोई वॉलेट छूट न जाए।',
+      /**
+       * Shown in place of the confirmation when the session does not trust the device, which cannot see a key rotation through
+       */
+      blockedUntrusted:
+        'आपके वॉलेट को नई कुंजियाँ देने के लिए भरोसेमंद डिवाइस पर सेशन ज़रूरी है। इस व्यक्ति को भूलने के लिए फिर से लॉग इन करें और इस डिवाइस पर भरोसा करें।',
+      /**
+       * Shown in place of the confirmation when the server cannot be reached, which a key rotation needs
+       */
+      blockedOffline:
+        'आपके वॉलेट को नई कुंजियाँ देने के लिए सर्वर ज़रूरी है। ऑनलाइन वापस आने पर इस व्यक्ति को भूलना फिर से काम करेगा।',
+      /**
+       * Shown in place of the confirmation when one of the wallets shared with the known user cannot be changed right now, such as one another session is rotating
+       */
+      blockedUnavailable:
+        'इस व्यक्ति के साथ साझा किए गए किसी वॉलेट को अभी बदला नहीं जा सकता। होम पेज पर अपने वॉलेट जाँचें, फिर फिर से कोशिश करें।',
+      /**
+       * Progress shown while a wallet shared with the known user is given a new key, where the name of the wallet is interpolated as {name}, its place in the list as {current} and the length of the list as {total}
+       */
+      rotating: '"{name}" को नई कुंजी दी जा रही है, {total} में से {current}',
+      /**
+       * Progress shown while a wallet the known user shared is removed from this device, where the name of the wallet is interpolated as {name}
+       */
+      leaving: '"{name}" इस डिवाइस से हटाया जा रहा है',
+      /**
+       * Progress shown while the known user is removed from the known users, where the name the current user gave them is interpolated as {nickname}
+       */
+      forgetting: '"{nickname}" को भूला जा रहा है',
+      /**
+       * Shown beside the progress, where the number of local changes still to upload is interpolated as {count}
+       */
+      pending: '{count} बदलाव अपलोड होने का इंतज़ार कर रहे हैं',
+      /**
+       * Title of the error notification shown when a step failed. The modal stays open so the user can try again, which carries on from where it stopped
+       */
+      failed:
+        'इस व्यक्ति को भूलना नहीं हो सका, वे अब भी एक जाना-पहचाना व्यक्ति हैं।',
       /**
        * Tooltip of the button that confirms removing the known user
        */
@@ -646,6 +903,26 @@ export default {
        * Check official documentation name in the corresponding language
        */
       moreTooltip: 'वॉलेट सुरक्षित तरीके से कैसे साझा करें: सुरक्षित चैनल',
+    },
+    alertUntrustedDevice: {
+      /**
+       * Body of the notice shown on the settings page when the session does not trust the device, which cannot see the key rotations the password change is followed by through
+       *
+       * Base text in which the label of the login page's trust checkbox is interpolated as {trust}, and the content below as a link
+       */
+      base: 'डेटा खोने से बचने के लिए, आप अपना पासवर्ड सिर्फ़ भरोसेमंद डिवाइस से ही बदल सकते हैं। कृपया फिर से लॉग इन करें और "{trust}" चुनें। {more}',
+      /**
+       * Name of the link to the page explaining what a trusted device is
+       *
+       * Content interpolated in the string above as a link
+       */
+      more: 'और जानें',
+      /**
+       * Tooltip of the link to the Naito Wallet documentation about trusted devices
+       *
+       * Check official documentation name in the corresponding language
+       */
+      moreTooltip: 'पासवर्ड बदलना',
     },
     alertUsingOffline: {
       /**

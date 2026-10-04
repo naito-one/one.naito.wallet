@@ -18,6 +18,10 @@ export default {
      * Generic message for validating a boolean field that must be true
      */
     mustCheck: '必须勾选',
+    /**
+     * Generic message for validating a field that has to repeat another one, where the other field's name is interpolated as {field}
+     */
+    mustMatch: '必须与「{field}」一致',
   },
   general: {
     /**
@@ -42,6 +46,16 @@ export default {
      * Aria Label of the header login button that redirects to the login page
      */
     login: '登录',
+    loggedOutElsewhere: {
+      /**
+       * Title of the toast shown when the server no longer accepts this session. The user is sent to the login page at the same time
+       */
+      title: '你已退出登录',
+      /**
+       * Description of the toast shown when the server no longer accepts this session. The user is sent to the login page at the same time
+       */
+      description: '此会话已被另一台设备终止，或已过期。请重新登录以继续。',
+    },
     /**
      * Label of the button that closes a modal without doing anything
      */
@@ -80,11 +94,15 @@ export default {
        */
       write: '可写',
     },
+    /**
+     * Label of the button that confirms an action such as in a modal
+     */
+    confirm: '确认',
   },
   pages: {
     login: {
       /**
-       * Shown above the login form and as label of the form submit button
+       * Title of the login page, also shown above the login form and as label of the form submit button
        */
       login: '登录',
       form: {
@@ -116,7 +134,7 @@ export default {
     },
     signup: {
       /**
-       * Shown above the signup form and as a label of the form submit button
+       * Title of the signup page, also shown above the signup form and as a label of the form submit button
        */
       signup: '注册',
       form: {
@@ -176,7 +194,7 @@ export default {
     },
     index: {
       /**
-       * Title of the page, shown as tooltip in the nav
+       * Title of the home page that shows all wallets, also shown as tooltip in the nav
        */
       index: '首页',
       /**
@@ -199,10 +217,22 @@ export default {
        * Title of the error notification shown when a wallet could not be copied
        */
       forkFailed: '复制失败',
+      /**
+       * Title of the success notification shown when keeping a wallet available offline, where the name of the wallet is interpolated as {name}
+       */
+      offlineSuccess: '将始终同步「{name}」，使其在离线时完全可用',
+      /**
+       * Title of the success notification shown when no longer keeping a wallet available offline, where the name of the wallet is interpolated as {name}
+       */
+      notOfflineSuccess: '只在使用时同步「{name}」。离线时可能缺少部分数据',
+      /**
+       * Title of the error notification shown when keeping a wallet available offline, or no longer doing so, could not be stored
+       */
+      offlineFailed: '更改离线可用性失败',
     },
     share: {
       /**
-       * Title of the page, shown as tooltip in the nav
+       * Title of the page that manages all share features, also shown as tooltip in the nav
        */
       share: '分享',
       greetingLink: {
@@ -316,6 +346,102 @@ export default {
        */
       failed: '验证失败',
     },
+    settings: {
+      /**
+       * Title of the page that allows editing user settings, also shown as tooltip in the nav
+       */
+      settings: '设置',
+      changePassword: {
+        /**
+         * Heading of the section that changes the account password, also shown as the form submit label
+         */
+        title: '更改密码',
+        /**
+         * Shown under the heading of the section that changes the account password
+         */
+        description:
+          '更改密码会重新加密你所有的钱包。你需要向所有与你共享钱包的人发送新的问候链接，让他们恢复访问权限',
+        form: {
+          /**
+           * Label of the current password field in the change password form
+           */
+          password: '当前密码',
+          /**
+           * Label of the new password field in the change password form
+           */
+          newPassword: '新密码',
+          /**
+           * Label of the new password confirmation field in the change password form
+           */
+          confirmNewPassword: '确认新密码',
+          /**
+           * Label of the checkbox to confirm the user understands that losing this device during the key rotation loses their data, in the change password form
+           */
+          understandRotation:
+            '我理解，如果在更换密钥期间丢失此设备，即使记得密码，我也会失去对所有数据的访问权限，除非另一台受信任的设备离线保存了数据。中断的更换随时可以继续。',
+        },
+        /**
+         * Shown when the session does not trust the device, which cannot see the key rotations the password change is followed by through
+         */
+        blockedUntrusted:
+          '更改密码需要在受信任设备上的会话。请重新登录并信任此设备。',
+        /**
+         * Shown when a wallet is already getting a new key, whose key the password change would wrap for the new keys before its rows are re-encrypted
+         */
+        blockedRotating: '有一个钱包正在更换新密钥。请等它完成后再更改密码。',
+        /**
+         * Progress prefix shown before the current step, where the current step number is interpolated as {current} and the total number of steps as {total}
+         */
+        progress: '{current}/{total}：',
+        /**
+         * Progress shown while the account keys are replaced
+         */
+        replacing: '正在替换你的账户密钥...',
+        /**
+         * Progress shown while a wallet the user owns is given a new key, where the name of the wallet is interpolated as {name}
+         */
+        rotating: '正在给「{name}」更换新密钥...',
+        /**
+         * Title of the success notification shown once the password is changed
+         */
+        succeeded: '密码已更改',
+        /**
+         * Title of the error notification shown when the password could not be changed
+         */
+        failed: '更改密码失败',
+        /**
+         * Title of the error notification shown when the password was changed but a wallet could not be given a new key, which is tried again in the background
+         */
+        rotationFailed: '为你的钱包更换新密钥失败，正在重试',
+        confirm: {
+          /**
+           * Title of the modal asking the user to confirm who keeps access to the wallets they own
+           */
+          title: '谁将保留访问权限？',
+          /**
+           * Paragraph of the confirmation modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
+           */
+          verify:
+            '所有保持勾选的人都会在你的新密钥下重新获得对你钱包的访问权限。请检查每个人的版本和验证日期。如果其中有人不是你验证过的版本，取消勾选：他们会失去访问权限，之后你可以用问候链接重新验证他们，并再次与他们分享钱包。{more}',
+          /**
+           * Name of the link to the page explaining what the server can and cannot do
+           *
+           * Content interpolated in the string above as a link
+           */
+          more: '了解更多',
+          /**
+           * Tooltip of the link to the Naito Wallet documentation about what the server can and cannot do
+           *
+           * Check official documentation name in the corresponding language
+           */
+          moreTooltip: '威胁模型',
+          /**
+           * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
+           */
+          wallet: '钱包「{name}」',
+        },
+      },
+    },
   },
   components: {
     logoutModal: {
@@ -339,6 +465,13 @@ export default {
        * The number of changes is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
        */
       pending: '还有 {count} 项更改尚未上传，将会丢失。',
+      /**
+       * Paragraph of the logout modal shown when the device still stores the rows of a wallet whose access was taken away, which only this device still has
+       *
+       * The number of wallets is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      revoked:
+        '你已无权访问的 {count} 个钱包仍保存在此设备上，它们将会丢失。请先复制它们以保留。',
     },
     walletEntry: {
       status: {
@@ -394,10 +527,18 @@ export default {
          */
         fork: '复制',
         /**
-         * Tooltip and aria label of the button that opens the menu holding the actions a narrow screen has no room for
+         * Tooltip of the checkbox on a wallet row that keeps every row of that wallet downloaded on this device
          */
-        more: 'More actions',
+        offline: '始终同步，使其在离线时完全可用。会占用更多存储、流量和电量',
+        /**
+         * Tooltip of the button that opens the menu holding the actions a narrow screen has no room for
+         */
+        more: '更多操作',
       },
+      /**
+       * Tooltip of the badge that shows the nickname of the user that shared this wallet with you
+       */
+      issuerTooltip: '由「{nickname}」与你分享',
     },
     walletCreateModal: {
       /**
@@ -431,11 +572,26 @@ export default {
        */
       failed: '重命名钱包失败',
     },
+    walletForkModal: {
+      /**
+       * Title of the modal warning that the copy a fork would make is incomplete
+       */
+      title: '复制不完整的钱包？',
+      /**
+       * Paragraph of the fork modal explaining that this device doesn't hold the whole wallet, whose name is interpolated as {name}, so the fork might be incomplete
+       */
+      incomplete:
+        '此设备没有「{name}」的全部内容，也无法下载其余部分，因此复制出的副本将不完整。对此你无能为力。',
+      /**
+       * Label of the button that forks the wallet despite the copy being incomplete
+       */
+      fork: '仍然复制',
+    },
     walletShareModal: {
       /**
        * Title of the modal that shares a wallet with a known user, where the name of the wallet is interpolated as {name}
        */
-      title: '分享{name}',
+      title: '分享「{name}」',
       /**
        * Placeholder of the selector naming the known user to share the wallet with
        */
@@ -506,7 +662,7 @@ export default {
        * Paragraph of the revoke modal explaining what unchecking someone does, where the name of the wallet is interpolated as {name}
        */
       warning:
-        '每位被你取消勾选的人都会失去对{name}的访问权限，该钱包会获得新密钥。他们保留设备上已有的副本，并不再收到任何更改。',
+        '每位被你取消勾选的人都会失去对「{name}」的访问权限，该钱包会获得新密钥。他们保留设备上已有的副本，并不再收到任何更改。',
       /**
        * Paragraph of the revoke modal asking the owner to check the version of everyone who keeps access, since this is where the server could replay an old known user as the latest version of a peer
        */
@@ -538,7 +694,7 @@ export default {
        * Paragraph of the continue rotation modal explaining what continuing here does, where the name of the wallet is interpolated as {name}
        */
       warning:
-        '{name}的密钥更换是在此设备上由一个已结束的会话开始的，其数据还留在这里。只有当你是在此设备上开始它时才继续。如果另一台设备正在更换，在此继续会使那次更换停滞。',
+        '「{name}」的密钥更换是在此设备上由一个已结束的会话开始的，其数据还留在这里。只有当你是在此设备上开始它时才继续。如果另一台设备正在更换，在此继续会使那次更换停滞。',
       /**
        * Label of the button that confirms continuing the key rotation
        */
@@ -557,6 +713,23 @@ export default {
        * Shown under the name of a known user whose keys changed since the current user verified them
        */
       stale: '自你上次验证以来，这位用户的身份已经变化',
+      /**
+       * Shown under the name of a known user whose published keys could not be fetched, such as while the device is offline
+       */
+      unreachable: '验证用户身份需要访问服务器',
+      /**
+       * Tooltip when hovering the nickname of a known user, mentioning it should match their last chosen nickname for this user
+       */
+      nicknameTooltip: '你上次给这位用户起的昵称。如果不一致，说明有问题。',
+      /**
+       * Tooltip when hovering the version of a known user, mentioning it should not decrease
+       */
+      versionTooltip:
+        '每次你重新验证这位用户，此数字都会增加。如果它曾减少，说明有问题。',
+      /**
+       * Tooltip when hovering the date of a known user, mentioning it should match when they last verified this user
+       */
+      dateTooltip: '你验证这位用户此版本的日期。如果不一致，说明有问题。',
     },
     shareForgetModal: {
       /**
@@ -568,6 +741,81 @@ export default {
        */
       warning:
         '忘记「{nickname}」会把对方从你的已知用户中移除。你无法再与对方分享钱包，对方分享给你的钱包也将无法使用，直到你用新的问候链接再次验证对方。',
+      /**
+       * Paragraph of the forget modal explaining what happens to the wallets shared with the known user, where the name the current user gave them is interpolated as {nickname}
+       */
+      shared:
+        '你与「{nickname}」分享的每个钱包都会先获得新密钥，让对方的访问权限在你忘记他们之前结束。他们保留设备上已有的副本，并不再收到任何更改。这些钱包的内容越多，所需时间就越长，所以请保持此窗口打开直到完成。',
+      /**
+       * Paragraph of the forget modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
+       */
+      verify:
+        '请检查每位保留访问权限的人的版本和验证日期。如果其中有人不是你验证过的版本，请取消，并在忘记此用户之前用问候链接重新验证对方。{more}',
+      /**
+       * Name of the link to the page explaining what the server can and cannot do
+       *
+       * Content interpolated in the string above as a link
+       */
+      more: '了解更多',
+      /**
+       * Tooltip of the link to the Naito Wallet documentation about what the server can and cannot do
+       *
+       * Check official documentation name in the corresponding language
+       */
+      moreTooltip: '威胁模型',
+      /**
+       * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
+       */
+      wallet: '钱包「{name}」',
+      /**
+       * Paragraph of the forget modal explaining what happens to the wallets the known user shared with the current user, whose keys are theirs and cannot be replaced, where the name the current user gave them is interpolated as {nickname}
+       */
+      received:
+        '「{nickname}」与你分享的钱包会留在此设备上，但会变得无法使用，直到你用新的问候链接再次验证对方。它们的密钥属于对方，所以忘记对方无法收回其访问权限。请改为勾选你想从此设备移除的钱包。',
+      /**
+       * Shown under the name of each wallet the known user shared, as the description of the checkbox that removes it from this device
+       */
+      leaveWallet: '放弃你的访问权限并将其从此设备移除',
+      /**
+       * Shown in place of the confirmation when the wallets and grants have not finished downloading, since a wallet still on its way could be one shared with the known user
+       */
+      blockedSyncing:
+        '你的钱包仍在下载中。请等待完成，以免错过与此用户分享的任何钱包。',
+      /**
+       * Shown in place of the confirmation when the session does not trust the device, which cannot see a key rotation through
+       */
+      blockedUntrusted:
+        '为你的钱包更换新密钥需要在受信任设备上的会话。请重新登录并信任此设备，以忘记此用户。',
+      /**
+       * Shown in place of the confirmation when the server cannot be reached, which a key rotation needs
+       */
+      blockedOffline:
+        '为你的钱包更换新密钥需要服务器。等你重新联网后，忘记此用户就能再次使用。',
+      /**
+       * Shown in place of the confirmation when one of the wallets shared with the known user cannot be changed right now, such as one another session is rotating
+       */
+      blockedUnavailable:
+        '你与此用户分享的其中一个钱包目前无法更改。请在首页检查你的钱包，然后重试。',
+      /**
+       * Progress shown while a wallet shared with the known user is given a new key, where the name of the wallet is interpolated as {name}, its place in the list as {current} and the length of the list as {total}
+       */
+      rotating: '正在给「{name}」更换新密钥，第 {current} 个（共 {total} 个）',
+      /**
+       * Progress shown while a wallet the known user shared is removed from this device, where the name of the wallet is interpolated as {name}
+       */
+      leaving: '正在将「{name}」从此设备移除',
+      /**
+       * Progress shown while the known user is removed from the known users, where the name the current user gave them is interpolated as {nickname}
+       */
+      forgetting: '正在忘记「{nickname}」',
+      /**
+       * Shown beside the progress, where the number of local changes still to upload is interpolated as {count}
+       */
+      pending: '还有 {count} 项更改等待上传',
+      /**
+       * Title of the error notification shown when a step failed. The modal stays open so the user can try again, which carries on from where it stopped
+       */
+      failed: '忘记此用户失败，对方仍是已知用户。',
       /**
        * Tooltip of the button that confirms removing the known user
        */
@@ -633,6 +881,26 @@ export default {
        * Check official documentation name in the corresponding language
        */
       moreTooltip: '如何安全地分享钱包：安全渠道',
+    },
+    alertUntrustedDevice: {
+      /**
+       * Body of the notice shown on the settings page when the session does not trust the device, which cannot see the key rotations the password change is followed by through
+       *
+       * Base text in which the label of the login page's trust checkbox is interpolated as {trust}, and the content below as a link
+       */
+      base: '为防止数据丢失，你只能在受信任的设备上更改密码。请重新登录并勾选「{trust}」。{more}',
+      /**
+       * Name of the link to the page explaining what a trusted device is
+       *
+       * Content interpolated in the string above as a link
+       */
+      more: '了解更多',
+      /**
+       * Tooltip of the link to the Naito Wallet documentation about trusted devices
+       *
+       * Check official documentation name in the corresponding language
+       */
+      moreTooltip: '更改密码',
     },
     alertUsingOffline: {
       /**

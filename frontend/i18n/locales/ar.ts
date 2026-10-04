@@ -18,6 +18,10 @@ export default {
      * Generic message for validating a boolean field that must be true
      */
     mustCheck: 'يجب تحديده',
+    /**
+     * Generic message for validating a field that has to repeat another one, where the other field's name is interpolated as {field}
+     */
+    mustMatch: 'يجب أن يطابق "{field}"',
   },
   general: {
     /**
@@ -42,6 +46,17 @@ export default {
      * Aria Label of the header login button that redirects to the login page
      */
     login: 'تسجيل الدخول',
+    loggedOutElsewhere: {
+      /**
+       * Title of the toast shown when the server no longer accepts this session. The user is sent to the login page at the same time
+       */
+      title: 'تم تسجيل خروجك',
+      /**
+       * Description of the toast shown when the server no longer accepts this session. The user is sent to the login page at the same time
+       */
+      description:
+        'انتهت هذه الجلسة بواسطة جهاز آخر، أو انتهت صلاحيتها. سجّل الدخول مرة أخرى للمتابعة.',
+    },
     /**
      * Label of the button that closes a modal without doing anything
      */
@@ -80,11 +95,15 @@ export default {
        */
       write: 'يمكنه التعديل',
     },
+    /**
+     * Label of the button that confirms an action such as in a modal
+     */
+    confirm: 'تأكيد',
   },
   pages: {
     login: {
       /**
-       * Shown above the login form and as label of the form submit button
+       * Title of the login page, also shown above the login form and as label of the form submit button
        */
       login: 'تسجيل الدخول',
       form: {
@@ -116,7 +135,7 @@ export default {
     },
     signup: {
       /**
-       * Shown above the signup form and as a label of the form submit button
+       * Title of the signup page, also shown above the signup form and as a label of the form submit button
        */
       signup: 'التسجيل',
       form: {
@@ -177,7 +196,7 @@ export default {
     },
     index: {
       /**
-       * Title of the page, shown as tooltip in the nav
+       * Title of the home page that shows all wallets, also shown as tooltip in the nav
        */
       index: 'الرئيسية',
       /**
@@ -200,10 +219,24 @@ export default {
        * Title of the error notification shown when a wallet could not be copied
        */
       forkFailed: 'فشل النسخ',
+      /**
+       * Title of the success notification shown when keeping a wallet available offline, where the name of the wallet is interpolated as {name}
+       */
+      offlineSuccess:
+        'تتم مزامنة "{name}" دائمًا لتبقى متاحة بالكامل دون اتصال',
+      /**
+       * Title of the success notification shown when no longer keeping a wallet available offline, where the name of the wallet is interpolated as {name}
+       */
+      notOfflineSuccess:
+        'تتم مزامنة "{name}" فقط عند استخدامها. قد تفوتك بعض البيانات دون اتصال',
+      /**
+       * Title of the error notification shown when keeping a wallet available offline, or no longer doing so, could not be stored
+       */
+      offlineFailed: 'فشل تغيير التوفر دون اتصال',
     },
     share: {
       /**
-       * Title of the page, shown as tooltip in the nav
+       * Title of the page that manages all share features, also shown as tooltip in the nav
        */
       share: 'مشاركة',
       greetingLink: {
@@ -320,6 +353,103 @@ export default {
        */
       failed: 'فشل التحقّق',
     },
+    settings: {
+      /**
+       * Title of the page that allows editing user settings, also shown as tooltip in the nav
+       */
+      settings: 'الإعدادات',
+      changePassword: {
+        /**
+         * Heading of the section that changes the account password, also shown as the form submit label
+         */
+        title: 'تغيير كلمة المرور',
+        /**
+         * Shown under the heading of the section that changes the account password
+         */
+        description:
+          'تغيير كلمة مرورك سيؤدي إلى إعادة تشفير جميع محافظك. سيتعيّن عليك إرسال روابط تعريف جديدة إلى كل من يشارك محفظة معك لاستعادة الوصول',
+        form: {
+          /**
+           * Label of the current password field in the change password form
+           */
+          password: 'كلمة المرور الحالية',
+          /**
+           * Label of the new password field in the change password form
+           */
+          newPassword: 'كلمة المرور الجديدة',
+          /**
+           * Label of the new password confirmation field in the change password form
+           */
+          confirmNewPassword: 'تأكيد كلمة المرور الجديدة',
+          /**
+           * Label of the checkbox to confirm the user understands that losing this device during the key rotation loses their data, in the change password form
+           */
+          understandRotation:
+            'أفهم أنني إذا فقدت هذا الجهاز خلال تبديل كلمة المرور، فسأفقد الوصول إلى جميع بياناتي حتى لو تذكّرت كلمات مروري، إلا إذا كان هناك جهاز موثوق آخر يحتفظ بالبيانات دون اتصال. يمكن دائمًا استكمال التبديل المتوقّف.',
+        },
+        /**
+         * Shown when the session does not trust the device, which cannot see the key rotations the password change is followed by through
+         */
+        blockedUntrusted:
+          'تغيير كلمة مرورك يحتاج إلى جلسة على جهاز موثوق. سجّل الدخول مرة أخرى وثِق بهذا الجهاز.',
+        /**
+         * Shown when a wallet is already getting a new key, whose key the password change would wrap for the new keys before its rows are re-encrypted
+         */
+        blockedRotating:
+          'إحدى المحافظ تحصل على مفتاح جديد. انتظر حتى ينتهي ذلك قبل تغيير كلمة المرور.',
+        /**
+         * Progress prefix shown before the current step, where the current step number is interpolated as {current} and the total number of steps as {total}
+         */
+        progress: '{current}/{total}:',
+        /**
+         * Progress shown while the account keys are replaced
+         */
+        replacing: 'جارٍ استبدال مفاتيح حسابك...',
+        /**
+         * Progress shown while a wallet the user owns is given a new key, where the name of the wallet is interpolated as {name}
+         */
+        rotating: 'جارٍ إعطاء "{name}" مفتاحًا جديدًا...',
+        /**
+         * Title of the success notification shown once the password is changed
+         */
+        succeeded: 'تم تغيير كلمة المرور',
+        /**
+         * Title of the error notification shown when the password could not be changed
+         */
+        failed: 'فشل تغيير كلمة مرورك',
+        /**
+         * Title of the error notification shown when the password was changed but a wallet could not be given a new key, which is tried again in the background
+         */
+        rotationFailed: 'فشل إعطاء محافظك مفاتيح جديدة، تجري المحاولة مرة أخرى',
+        confirm: {
+          /**
+           * Title of the modal asking the user to confirm who keeps access to the wallets they own
+           */
+          title: 'من يحتفظ بالوصول؟',
+          /**
+           * Paragraph of the confirmation modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
+           */
+          verify:
+            'كل من تتركه محدّدًا يستعيد الوصول إلى محافظك بمفاتيحك الجديدة. تحقّق من الإصدار وتاريخ التحقّق لكل واحد. إذا لم يكن أحدهم بالإصدار الذي تحقّقت منه، ألغِ تحديده: سيفقد الوصول، ويمكنك التحقّق منه مرة أخرى عبر رابط تعريف ومشاركة المحفظة معه مرة أخرى بعد ذلك. {more}',
+          /**
+           * Name of the link to the page explaining what the server can and cannot do
+           *
+           * Content interpolated in the string above as a link
+           */
+          more: 'معرفة المزيد',
+          /**
+           * Tooltip of the link to the Naito Wallet documentation about what the server can and cannot do
+           *
+           * Check official documentation name in the corresponding language
+           */
+          moreTooltip: 'نموذج التهديد',
+          /**
+           * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
+           */
+          wallet: 'محفظة "{name}"',
+        },
+      },
+    },
   },
   components: {
     logoutModal: {
@@ -344,6 +474,13 @@ export default {
        */
       pending:
         'لا توجد تغييرات لم تُرفع بعد. | تغيير واحد لم يُرفع بعد وسيُفقد. | تغييران لم يُرفعا بعد وسيُفقدان. | {count} تغييرات لم تُرفع بعد وستُفقد. | {count} تغييرًا لم يُرفع بعد وسيُفقد. | {count} تغيير لم يُرفع بعد وسيُفقد.',
+      /**
+       * Paragraph of the logout modal shown when the device still stores the rows of a wallet whose access was taken away, which only this device still has
+       *
+       * The number of wallets is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      revoked:
+        'لا توجد محافظ فقدت الوصول إليها ولا تزال مخزّنة على هذا الجهاز. | لم تعد تملك الوصول إلى محفظة واحدة لا تزال مخزّنة على هذا الجهاز، وستُفقد. انسخها أولًا للحفاظ عليها. | لم تعد تملك الوصول إلى محفظتين لا تزالان مخزّنتين على هذا الجهاز، وستُفقدان. انسخهما أولًا للحفاظ عليهما. | لم تعد تملك الوصول إلى {count} محافظ لا تزال مخزّنة على هذا الجهاز، وستُفقد. انسخها أولًا للحفاظ عليها. | لم تعد تملك الوصول إلى {count} محفظة لا تزال مخزّنة على هذا الجهاز، وستُفقد. انسخها أولًا للحفاظ عليها. | لم تعد تملك الوصول إلى {count} محفظة لا تزال مخزّنة على هذا الجهاز، وستُفقد. انسخها أولًا للحفاظ عليها.',
     },
     walletEntry: {
       status: {
@@ -401,10 +538,19 @@ export default {
          */
         fork: 'نسخ',
         /**
-         * Tooltip and aria label of the button that opens the menu holding the actions a narrow screen has no room for
+         * Tooltip of the checkbox on a wallet row that keeps every row of that wallet downloaded on this device
          */
-        more: 'More actions',
+        offline:
+          'المزامنة دائمًا لتبقى متاحة بالكامل دون اتصال. تستهلك مساحة تخزين وشبكة وبطارية أكبر',
+        /**
+         * Tooltip of the button that opens the menu holding the actions a narrow screen has no room for
+         */
+        more: 'إجراءات أخرى',
       },
+      /**
+       * Tooltip of the badge that shows the nickname of the user that shared this wallet with you
+       */
+      issuerTooltip: 'شاركها معك "{nickname}"',
     },
     walletCreateModal: {
       /**
@@ -438,11 +584,26 @@ export default {
        */
       failed: 'فشلت إعادة تسمية المحفظة',
     },
+    walletForkModal: {
+      /**
+       * Title of the modal warning that the copy a fork would make is incomplete
+       */
+      title: 'نسخ محفظة غير مكتملة؟',
+      /**
+       * Paragraph of the fork modal explaining that this device doesn't hold the whole wallet, whose name is interpolated as {name}, so the fork might be incomplete
+       */
+      incomplete:
+        'هذا الجهاز لا يحتوي على "{name}" كاملة، ولا يمكنه تنزيل الباقي، فستكون النسخة غير مكتملة. لا يمكنك فعل أي شيء حيال ذلك.',
+      /**
+       * Label of the button that forks the wallet despite the copy being incomplete
+       */
+      fork: 'النسخ على أي حال',
+    },
     walletShareModal: {
       /**
        * Title of the modal that shares a wallet with a known user, where the name of the wallet is interpolated as {name}
        */
-      title: 'مشاركة {name}',
+      title: 'مشاركة "{name}"',
       /**
        * Placeholder of the selector naming the known user to share the wallet with
        */
@@ -514,7 +675,7 @@ export default {
        * Paragraph of the revoke modal explaining what unchecking someone does, where the name of the wallet is interpolated as {name}
        */
       warning:
-        'كل من تُلغي تحديده يفقد الوصول إلى {name}، وتحصل المحفظة على مفتاح جديد. ويحتفظ بالنسخة الموجودة على جهازه، ولا يستلم أي تغيير بعد ذلك.',
+        'كل من تُلغي تحديده يفقد الوصول إلى "{name}"، وتحصل المحفظة على مفتاح جديد. ويحتفظ بالنسخة الموجودة على جهازه، ولا يستلم أي تغيير بعد ذلك.',
       /**
        * Paragraph of the revoke modal asking the owner to check the version of everyone who keeps access, since this is where the server could replay an old known user as the latest version of a peer
        */
@@ -546,7 +707,7 @@ export default {
        * Paragraph of the continue rotation modal explaining what continuing here does, where the name of the wallet is interpolated as {name}
        */
       warning:
-        'بدأ تبديل مفتاح {name} على هذا الجهاز في جلسة انتهت منذ ذلك الحين، وبياناته تنتظر هنا. لا تتابع إلا إذا كنت قد بدأته على هذا الجهاز. وإذا كان جهاز آخر يبدّل المفتاح الآن، فإن المتابعة هنا تُعطّل ذلك التبديل.',
+        'بدأ تبديل مفتاح "{name}" على هذا الجهاز في جلسة انتهت منذ ذلك الحين، وبياناته تنتظر هنا. لا تتابع إلا إذا كنت قد بدأته على هذا الجهاز. وإذا كان جهاز آخر يبدّل المفتاح الآن، فإن المتابعة هنا تُعطّل ذلك التبديل.',
       /**
        * Label of the button that confirms continuing the key rotation
        */
@@ -565,6 +726,25 @@ export default {
        * Shown under the name of a known user whose keys changed since the current user verified them
        */
       stale: 'تغيّرت هوية هذا المستخدم منذ آخر مرة تحقّقت منها',
+      /**
+       * Shown under the name of a known user whose published keys could not be fetched, such as while the device is offline
+       */
+      unreachable: 'يلزم الوصول إلى الخادم للتحقّق من هويات المستخدمين',
+      /**
+       * Tooltip when hovering the nickname of a known user, mentioning it should match their last chosen nickname for this user
+       */
+      nicknameTooltip:
+        'اللقب الذي اخترته آخر مرة لهذا المستخدم. إن لم يتطابق، فهناك خطب ما.',
+      /**
+       * Tooltip when hovering the version of a known user, mentioning it should not decrease
+       */
+      versionTooltip:
+        'هذا الرقم يزداد كل مرة تعيد التحقّق من هذا المستخدم. إن انخفض يومًا، فهناك خطب ما.',
+      /**
+       * Tooltip when hovering the date of a known user, mentioning it should match when they last verified this user
+       */
+      dateTooltip:
+        'التاريخ الذي تحقّقت فيه من هذا الإصدار من هذا المستخدم. إن لم يتطابق، فهناك خطب ما.',
     },
     shareForgetModal: {
       /**
@@ -576,6 +756,81 @@ export default {
        */
       warning:
         'نسيان "{nickname}" يزيله من المستخدمين المعروفين. لن تستطيع مشاركة المحافظ معه، وستتوقّف المحافظ التي شاركها معك عن العمل، إلى أن تتحقّق منه مرة أخرى عبر رابط تعريف جديد.',
+      /**
+       * Paragraph of the forget modal explaining what happens to the wallets shared with the known user, where the name the current user gave them is interpolated as {nickname}
+       */
+      shared:
+        'كل محفظة شاركتها مع "{nickname}" تحصل أولًا على مفتاح جديد، لينتهي وصوله إليها قبل أن تنساه. ويحتفظ بالنسخة الموجودة على جهازه، ولا يستلم أي تغيير بعد ذلك. يستغرق هذا وقتًا أطول كلما زاد ما تحتويه تلك المحافظ، فاترك هذه النافذة مفتوحة حتى ينتهي.',
+      /**
+       * Paragraph of the forget modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
+       */
+      verify:
+        'تحقّق من الإصدار ومن تاريخ التحقّق لكل من يحتفظ بالوصول. إذا لم يكن أحدهم بالإصدار الذي تحقّقت منه، فألغِ العملية وتحقّق منه مرة أخرى عبر رابط تعريف قبل نسيان هذا المستخدم. {more}',
+      /**
+       * Name of the link to the page explaining what the server can and cannot do
+       *
+       * Content interpolated in the string above as a link
+       */
+      more: 'معرفة المزيد',
+      /**
+       * Tooltip of the link to the Naito Wallet documentation about what the server can and cannot do
+       *
+       * Check official documentation name in the corresponding language
+       */
+      moreTooltip: 'نموذج التهديد',
+      /**
+       * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
+       */
+      wallet: 'محفظة "{name}"',
+      /**
+       * Paragraph of the forget modal explaining what happens to the wallets the known user shared with the current user, whose keys are theirs and cannot be replaced, where the name the current user gave them is interpolated as {nickname}
+       */
+      received:
+        'المحافظ التي شاركها "{nickname}" معك تبقى على هذا الجهاز وتتوقّف عن قابلية الاستخدام، إلى أن تتحقّق منه مرة أخرى عبر رابط تعريف جديد. مفاتيحها خاصة به، فنسيانه لا يمكن أن يسحب وصوله إليها. حدّد عوضًا عن ذلك ما تريد إزالته من هذا الجهاز.',
+      /**
+       * Shown under the name of each wallet the known user shared, as the description of the checkbox that removes it from this device
+       */
+      leaveWallet: 'التنازل عن وصولك وإزالتها من هذا الجهاز',
+      /**
+       * Shown in place of the confirmation when the wallets and grants have not finished downloading, since a wallet still on its way could be one shared with the known user
+       */
+      blockedSyncing:
+        'محافظك لا تزال قيد التنزيل. انتظر حتى ينتهي ذلك، حتى لا تفوتك محفظة شاركها هذا المستخدم.',
+      /**
+       * Shown in place of the confirmation when the session does not trust the device, which cannot see a key rotation through
+       */
+      blockedUntrusted:
+        'إعطاء محافظك مفاتيح جديدة يحتاج إلى جلسة على جهاز موثوق. سجّل الدخول مرة أخرى وثِق بهذا الجهاز لنسيان هذا المستخدم.',
+      /**
+       * Shown in place of the confirmation when the server cannot be reached, which a key rotation needs
+       */
+      blockedOffline:
+        'إعطاء محافظك مفاتيح جديدة يحتاج إلى الخادم. سيعمل نسيان هذا المستخدم مرة أخرى عندما تعود إلى الاتصال.',
+      /**
+       * Shown in place of the confirmation when one of the wallets shared with the known user cannot be changed right now, such as one another session is rotating
+       */
+      blockedUnavailable:
+        'إحدى المحافظ التي شاركتها مع هذا المستخدم لا يمكن تعديلها الآن. تحقّق من محافظك في الصفحة الرئيسية، ثم أعد المحاولة.',
+      /**
+       * Progress shown while a wallet shared with the known user is given a new key, where the name of the wallet is interpolated as {name}, its place in the list as {current} and the length of the list as {total}
+       */
+      rotating: 'جارٍ إعطاء "{name}" مفتاحًا جديدًا، {current} من {total}',
+      /**
+       * Progress shown while a wallet the known user shared is removed from this device, where the name of the wallet is interpolated as {name}
+       */
+      leaving: 'جارٍ إزالة "{name}" من هذا الجهاز',
+      /**
+       * Progress shown while the known user is removed from the known users, where the name the current user gave them is interpolated as {nickname}
+       */
+      forgetting: 'جارٍ نسيان "{nickname}"',
+      /**
+       * Shown beside the progress, where the number of local changes still to upload is interpolated as {count}
+       */
+      pending: '{count} تغييرات في انتظار الرفع',
+      /**
+       * Title of the error notification shown when a step failed. The modal stays open so the user can try again, which carries on from where it stopped
+       */
+      failed: 'فشل نسيان هذا المستخدم، وما زال من المستخدمين المعروفين.',
       /**
        * Tooltip of the button that confirms removing the known user
        */
@@ -641,6 +896,26 @@ export default {
        * Check official documentation name in the corresponding language
        */
       moreTooltip: 'كيف تشارك محفظة بأمان: القنوات الآمنة',
+    },
+    alertUntrustedDevice: {
+      /**
+       * Body of the notice shown on the settings page when the session does not trust the device, which cannot see the key rotations the password change is followed by through
+       *
+       * Base text in which the label of the login page's trust checkbox is interpolated as {trust}, and the content below as a link
+       */
+      base: 'لمنع فقدان البيانات، لا يمكنك تغيير كلمة مرورك إلا من جهاز موثوق. سجّل الدخول مرة أخرى وفعّل "{trust}". {more}',
+      /**
+       * Name of the link to the page explaining what a trusted device is
+       *
+       * Content interpolated in the string above as a link
+       */
+      more: 'معرفة المزيد',
+      /**
+       * Tooltip of the link to the Naito Wallet documentation about trusted devices
+       *
+       * Check official documentation name in the corresponding language
+       */
+      moreTooltip: 'تغيير كلمة المرور',
     },
     alertUsingOffline: {
       /**

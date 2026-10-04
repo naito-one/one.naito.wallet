@@ -19,11 +19,8 @@ Add the strings a locale file is missing, from the reference locale, without tou
 2. Read the reference file and each target file. Read nothing else — each string carries a JSDoc comment with the context you need, and opening pages or components for it is wasted work.
 3. Read the project's `README.md` to get context about what kind of application you are working on. If the README mentions other documentation pertinent to choosing accurate contextualized translations, read those too.
 4. Write the missing keys into each target file, in the same order and nesting as the reference.
-5. Run Prettier on the files you edited, from `frontend/`: `pnpm exec prettier --write i18n/locales/<file>`.
-6. Typecheck with `pnpm typecheck` from `frontend/`, to catch a broken object literal. Do not run tests — a translation change cannot break them.
-7. Do not report the keys you added. Report any wording choice that was a judgement call, with the alternative you rejected.
-
-Run every `pnpm` command under Node 22: prefix `PATH="$HOME/.nvm/versions/node/v22.20.0/bin:$PATH"`.
+5. Typecheck with `pnpm typecheck` from `frontend/`, to catch a broken object literal. Do not run tests, do not run formatting.
+6. Do not report the keys you added. Report any wording choice that was a judgement call, with the alternative you rejected.
 
 ## A new language
 

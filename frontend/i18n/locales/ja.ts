@@ -18,6 +18,10 @@ export default {
      * Generic message for validating a boolean field that must be true
      */
     mustCheck: 'チェックが必要です',
+    /**
+     * Generic message for validating a field that has to repeat another one, where the other field's name is interpolated as {field}
+     */
+    mustMatch: '「{field}」と一致させてください',
   },
   general: {
     /**
@@ -42,6 +46,17 @@ export default {
      * Aria Label of the header login button that redirects to the login page
      */
     login: 'ログイン',
+    loggedOutElsewhere: {
+      /**
+       * Title of the toast shown when the server no longer accepts this session. The user is sent to the login page at the same time
+       */
+      title: 'ログアウトしました',
+      /**
+       * Description of the toast shown when the server no longer accepts this session. The user is sent to the login page at the same time
+       */
+      description:
+        'このセッションは別のデバイスによって終了したか、期限切れになりました。続けるにはもう一度ログインしてください。',
+    },
     /**
      * Label of the button that closes a modal without doing anything
      */
@@ -80,11 +95,15 @@ export default {
        */
       write: '編集できる',
     },
+    /**
+     * Label of the button that confirms an action such as in a modal
+     */
+    confirm: '確認',
   },
   pages: {
     login: {
       /**
-       * Shown above the login form and as label of the form submit button
+       * Title of the login page, also shown above the login form and as label of the form submit button
        */
       login: 'ログイン',
       form: {
@@ -116,7 +135,7 @@ export default {
     },
     signup: {
       /**
-       * Shown above the signup form and as a label of the form submit button
+       * Title of the signup page, also shown above the signup form and as a label of the form submit button
        */
       signup: '新規登録',
       form: {
@@ -176,7 +195,7 @@ export default {
     },
     index: {
       /**
-       * Title of the page, shown as tooltip in the nav
+       * Title of the home page that shows all wallets, also shown as tooltip in the nav
        */
       index: 'ホーム',
       /**
@@ -199,10 +218,24 @@ export default {
        * Title of the error notification shown when a wallet could not be copied
        */
       forkFailed: '複製に失敗しました',
+      /**
+       * Title of the success notification shown when keeping a wallet available offline, where the name of the wallet is interpolated as {name}
+       */
+      offlineSuccess:
+        '「{name}」を常に同期し、オフラインでも完全に使えるようにしています',
+      /**
+       * Title of the success notification shown when no longer keeping a wallet available offline, where the name of the wallet is interpolated as {name}
+       */
+      notOfflineSuccess:
+        '「{name}」は使うときだけ同期します。オフラインでは一部のデータが欠けることがあります',
+      /**
+       * Title of the error notification shown when keeping a wallet available offline, or no longer doing so, could not be stored
+       */
+      offlineFailed: 'オフライン利用設定の変更に失敗しました',
     },
     share: {
       /**
-       * Title of the page, shown as tooltip in the nav
+       * Title of the page that manages all share features, also shown as tooltip in the nav
        */
       share: '共有',
       greetingLink: {
@@ -322,6 +355,104 @@ export default {
        */
       failed: '確認に失敗しました',
     },
+    settings: {
+      /**
+       * Title of the page that allows editing user settings, also shown as tooltip in the nav
+       */
+      settings: '設定',
+      changePassword: {
+        /**
+         * Heading of the section that changes the account password, also shown as the form submit label
+         */
+        title: 'パスワードを変更',
+        /**
+         * Shown under the heading of the section that changes the account password
+         */
+        description:
+          'パスワードを変更すると、すべてのウォレットが再暗号化されます。アクセスを取り戻すには、ウォレットを共有している全員に新しいあいさつリンクを送る必要があります',
+        form: {
+          /**
+           * Label of the current password field in the change password form
+           */
+          password: '現在のパスワード',
+          /**
+           * Label of the new password field in the change password form
+           */
+          newPassword: '新しいパスワード',
+          /**
+           * Label of the new password confirmation field in the change password form
+           */
+          confirmNewPassword: '新しいパスワードの確認',
+          /**
+           * Label of the checkbox to confirm the user understands that losing this device during the key rotation loses their data, in the change password form
+           */
+          understandRotation:
+            'パスワードの更新中にこのデバイスを失うと、パスワードを覚えていてもすべてのデータへのアクセスを失うことを理解しています。ただし、別の信頼済みデバイスがデータをオフラインで保持している場合は除きます。中断された更新はいつでも再開できます。',
+        },
+        /**
+         * Shown when the session does not trust the device, which cannot see the key rotations the password change is followed by through
+         */
+        blockedUntrusted:
+          'パスワードの変更には、信頼済みデバイスでのセッションが必要です。もう一度ログインし、このデバイスを信頼してください。',
+        /**
+         * Shown when a wallet is already getting a new key, whose key the password change would wrap for the new keys before its rows are re-encrypted
+         */
+        blockedRotating:
+          'ウォレットが新しい鍵を受け取っている最中です。パスワードを変更する前に、それが終わるまで待ってください。',
+        /**
+         * Progress prefix shown before the current step, where the current step number is interpolated as {current} and the total number of steps as {total}
+         */
+        progress: '{current}/{total}:',
+        /**
+         * Progress shown while the account keys are replaced
+         */
+        replacing: 'アカウントの鍵を置き換えています...',
+        /**
+         * Progress shown while a wallet the user owns is given a new key, where the name of the wallet is interpolated as {name}
+         */
+        rotating: '「{name}」に新しい鍵を与えています...',
+        /**
+         * Title of the success notification shown once the password is changed
+         */
+        succeeded: 'パスワードを変更しました',
+        /**
+         * Title of the error notification shown when the password could not be changed
+         */
+        failed: 'パスワードの変更に失敗しました',
+        /**
+         * Title of the error notification shown when the password was changed but a wallet could not be given a new key, which is tried again in the background
+         */
+        rotationFailed:
+          'ウォレットに新しい鍵を与えることに失敗しました。再試行しています',
+        confirm: {
+          /**
+           * Title of the modal asking the user to confirm who keeps access to the wallets they own
+           */
+          title: '誰がアクセス権を保持しますか？',
+          /**
+           * Paragraph of the confirmation modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
+           */
+          verify:
+            'チェックを残した人は全員、新しい鍵のもとでウォレットへのアクセス権を再び得ます。それぞれのバージョンと確認日を確かめてください。あなたが確認したバージョンでない人がいる場合は、そのチェックを外してください。その人はアクセス権を失いますが、後でまたあいさつリンクで確認し、ウォレットを再び共有できます。{more}',
+          /**
+           * Name of the link to the page explaining what the server can and cannot do
+           *
+           * Content interpolated in the string above as a link
+           */
+          more: '詳しく見る',
+          /**
+           * Tooltip of the link to the Naito Wallet documentation about what the server can and cannot do
+           *
+           * Check official documentation name in the corresponding language
+           */
+          moreTooltip: '脅威モデル',
+          /**
+           * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
+           */
+          wallet: 'ウォレット「{name}」',
+        },
+      },
+    },
   },
   components: {
     logoutModal: {
@@ -346,6 +477,13 @@ export default {
        */
       pending:
         'まだアップロードされていない変更が {count} 件あり、失われます。',
+      /**
+       * Paragraph of the logout modal shown when the device still stores the rows of a wallet whose access was taken away, which only this device still has
+       *
+       * The number of wallets is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      revoked:
+        'このデバイスにまだ保存されているウォレットが {count} 件あり、もうアクセス権がないため失われます。残すには先に複製してください。',
     },
     walletEntry: {
       status: {
@@ -403,10 +541,19 @@ export default {
          */
         fork: '複製',
         /**
-         * Tooltip and aria label of the button that opens the menu holding the actions a narrow screen has no room for
+         * Tooltip of the checkbox on a wallet row that keeps every row of that wallet downloaded on this device
          */
-        more: 'More actions',
+        offline:
+          '常に同期してオフラインでも完全に使えるようにします。ディスク、ネットワーク、バッテリーをより多く使います',
+        /**
+         * Tooltip of the button that opens the menu holding the actions a narrow screen has no room for
+         */
+        more: 'その他の操作',
       },
+      /**
+       * Tooltip of the badge that shows the nickname of the user that shared this wallet with you
+       */
+      issuerTooltip: '「{nickname}」があなたと共有しました',
     },
     walletCreateModal: {
       /**
@@ -440,11 +587,26 @@ export default {
        */
       failed: 'ウォレットの名前変更に失敗しました',
     },
+    walletForkModal: {
+      /**
+       * Title of the modal warning that the copy a fork would make is incomplete
+       */
+      title: '不完全なウォレットを複製しますか？',
+      /**
+       * Paragraph of the fork modal explaining that this device doesn't hold the whole wallet, whose name is interpolated as {name}, so the fork might be incomplete
+       */
+      incomplete:
+        'このデバイスには「{name}」のすべてがなく、残りをダウンロードできないため、複製は不完全になります。これについてできることはありません。',
+      /**
+       * Label of the button that forks the wallet despite the copy being incomplete
+       */
+      fork: 'それでも複製する',
+    },
     walletShareModal: {
       /**
        * Title of the modal that shares a wallet with a known user, where the name of the wallet is interpolated as {name}
        */
-      title: '{name}を共有',
+      title: '「{name}」を共有',
       /**
        * Placeholder of the selector naming the known user to share the wallet with
        */
@@ -517,7 +679,7 @@ export default {
        * Paragraph of the revoke modal explaining what unchecking someone does, where the name of the wallet is interpolated as {name}
        */
       warning:
-        'チェックを外した人は{name}へのアクセス権を失い、このウォレットは新しい鍵を受け取ります。相手はすでにデバイスにあるコピーを保持し、以降の変更は受け取りません。',
+        'チェックを外した人は「{name}」へのアクセス権を失い、このウォレットは新しい鍵を受け取ります。相手はすでにデバイスにあるコピーを保持し、以降の変更は受け取りません。',
       /**
        * Paragraph of the revoke modal asking the owner to check the version of everyone who keeps access, since this is where the server could replay an old known user as the latest version of a peer
        */
@@ -549,7 +711,7 @@ export default {
        * Paragraph of the continue rotation modal explaining what continuing here does, where the name of the wallet is interpolated as {name}
        */
       warning:
-        '{name}の鍵の更新は、このデバイスで、すでに終了したセッションによって始められ、そのデータがここに残っています。このデバイスで始めた場合にかぎり続けてください。いま別のデバイスが更新している場合、ここで続けるとその更新が止まります。',
+        '「{name}」の鍵の更新は、このデバイスで、すでに終了したセッションによって始められ、そのデータがここに残っています。このデバイスで始めた場合にかぎり続けてください。いま別のデバイスが更新している場合、ここで続けるとその更新が止まります。',
       /**
        * Label of the button that confirms continuing the key rotation
        */
@@ -568,6 +730,25 @@ export default {
        * Shown under the name of a known user whose keys changed since the current user verified them
        */
       stale: '前回の確認からこのユーザーの身元が変わりました',
+      /**
+       * Shown under the name of a known user whose published keys could not be fetched, such as while the device is offline
+       */
+      unreachable: 'ユーザーの身元を確認するにはサーバーへのアクセスが必要です',
+      /**
+       * Tooltip when hovering the nickname of a known user, mentioning it should match their last chosen nickname for this user
+       */
+      nicknameTooltip:
+        '前回このユーザーに付けたニックネームです。一致しない場合は何かおかしいです。',
+      /**
+       * Tooltip when hovering the version of a known user, mentioning it should not decrease
+       */
+      versionTooltip:
+        'この番号はこのユーザーを再確認するたびに増えます。減ることがあれば何かおかしいです。',
+      /**
+       * Tooltip when hovering the date of a known user, mentioning it should match when they last verified this user
+       */
+      dateTooltip:
+        'このユーザーのこのバージョンを確認した日付です。一致しない場合は何かおかしいです。',
     },
     shareForgetModal: {
       /**
@@ -579,6 +760,83 @@ export default {
        */
       warning:
         '「{nickname}」を忘れると、確認済みのユーザーから外れます。相手とウォレットを共有できなくなり、相手が共有したウォレットも使えなくなります。新しいあいさつリンクでもう一度確認するまで、この状態が続きます。',
+      /**
+       * Paragraph of the forget modal explaining what happens to the wallets shared with the known user, where the name the current user gave them is interpolated as {nickname}
+       */
+      shared:
+        '「{nickname}」と共有したウォレットはそれぞれ先に新しい鍵を受け取り、忘れる前に相手のアクセス権を終了させます。相手はすでにデバイスにあるコピーを保持し、以降の変更は受け取りません。ウォレットの内容が多いほど時間がかかるので、終わるまでこの画面を開いたままにしてください。',
+      /**
+       * Paragraph of the forget modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
+       */
+      verify:
+        'アクセス権を保つ人全員のバージョンと確認日を確かめてください。あなたが確認したバージョンでない人がいる場合は、取り消しをやめ、このユーザーを忘れる前にあいさつリンクでもう一度確認してください。{more}',
+      /**
+       * Name of the link to the page explaining what the server can and cannot do
+       *
+       * Content interpolated in the string above as a link
+       */
+      more: '詳しく見る',
+      /**
+       * Tooltip of the link to the Naito Wallet documentation about what the server can and cannot do
+       *
+       * Check official documentation name in the corresponding language
+       */
+      moreTooltip: '脅威モデル',
+      /**
+       * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
+       */
+      wallet: 'ウォレット「{name}」',
+      /**
+       * Paragraph of the forget modal explaining what happens to the wallets the known user shared with the current user, whose keys are theirs and cannot be replaced, where the name the current user gave them is interpolated as {nickname}
+       */
+      received:
+        '「{nickname}」があなたと共有したウォレットはこのデバイスに残りますが、新しいあいさつリンクでもう一度確認するまで使えなくなります。鍵は相手のものなので、忘れても相手のアクセス権は奪えません。代わりに、このデバイスから削除したいものを選んでください。',
+      /**
+       * Shown under the name of each wallet the known user shared, as the description of the checkbox that removes it from this device
+       */
+      leaveWallet: 'アクセス権を放棄し、このデバイスから削除します',
+      /**
+       * Shown in place of the confirmation when the wallets and grants have not finished downloading, since a wallet still on its way could be one shared with the known user
+       */
+      blockedSyncing:
+        'ウォレットはまだダウンロード中です。このユーザーと共有されたウォレットを見逃さないよう、終わるまで待ってください。',
+      /**
+       * Shown in place of the confirmation when the session does not trust the device, which cannot see a key rotation through
+       */
+      blockedUntrusted:
+        'ウォレットに新しい鍵を与えるには、信頼済みデバイスでのセッションが必要です。このユーザーを忘れるには、もう一度ログインしてこのデバイスを信頼してください。',
+      /**
+       * Shown in place of the confirmation when the server cannot be reached, which a key rotation needs
+       */
+      blockedOffline:
+        'ウォレットに新しい鍵を与えるにはサーバーが必要です。オンラインに戻れば、このユーザーを忘れる操作は再び行えます。',
+      /**
+       * Shown in place of the confirmation when one of the wallets shared with the known user cannot be changed right now, such as one another session is rotating
+       */
+      blockedUnavailable:
+        'このユーザーと共有したウォレットのひとつが、いま変更できません。ホームページでウォレットを確認してから、もう一度お試しください。',
+      /**
+       * Progress shown while a wallet shared with the known user is given a new key, where the name of the wallet is interpolated as {name}, its place in the list as {current} and the length of the list as {total}
+       */
+      rotating:
+        '「{name}」に新しい鍵を与えています（{total}件中{current}件目）',
+      /**
+       * Progress shown while a wallet the known user shared is removed from this device, where the name of the wallet is interpolated as {name}
+       */
+      leaving: '「{name}」をこのデバイスから削除しています',
+      /**
+       * Progress shown while the known user is removed from the known users, where the name the current user gave them is interpolated as {nickname}
+       */
+      forgetting: '「{nickname}」を忘れています',
+      /**
+       * Shown beside the progress, where the number of local changes still to upload is interpolated as {count}
+       */
+      pending: 'アップロード待ちの変更が {count} 件あります',
+      /**
+       * Title of the error notification shown when a step failed. The modal stays open so the user can try again, which carries on from where it stopped
+       */
+      failed:
+        'このユーザーを忘れることに失敗しました。まだ確認済みのユーザーのままです。',
       /**
        * Tooltip of the button that confirms removing the known user
        */
@@ -644,6 +902,26 @@ export default {
        * Check official documentation name in the corresponding language
        */
       moreTooltip: 'ウォレットを安全に共有する方法：安全な経路',
+    },
+    alertUntrustedDevice: {
+      /**
+       * Body of the notice shown on the settings page when the session does not trust the device, which cannot see the key rotations the password change is followed by through
+       *
+       * Base text in which the label of the login page's trust checkbox is interpolated as {trust}, and the content below as a link
+       */
+      base: 'データ損失を防ぐため、パスワードの変更は信頼済みデバイスからのみ行えます。もう一度ログインし、「{trust}」にチェックを入れてください。{more}',
+      /**
+       * Name of the link to the page explaining what a trusted device is
+       *
+       * Content interpolated in the string above as a link
+       */
+      more: '詳しく見る',
+      /**
+       * Tooltip of the link to the Naito Wallet documentation about trusted devices
+       *
+       * Check official documentation name in the corresponding language
+       */
+      moreTooltip: 'パスワードの変更',
     },
     alertUsingOffline: {
       /**

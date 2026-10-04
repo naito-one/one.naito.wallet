@@ -18,6 +18,10 @@ export default {
      * Generic message for validating a boolean field that must be true
      */
     mustCheck: 'Muss angekreuzt sein',
+    /**
+     * Generic message for validating a field that has to repeat another one, where the other field's name is interpolated as {field}
+     */
+    mustMatch: 'Muss mit „{field}“ übereinstimmen',
   },
   general: {
     /**
@@ -42,6 +46,17 @@ export default {
      * Aria Label of the header login button that redirects to the login page
      */
     login: 'Anmelden',
+    loggedOutElsewhere: {
+      /**
+       * Title of the toast shown when the server no longer accepts this session. The user is sent to the login page at the same time
+       */
+      title: 'Sie wurden abgemeldet',
+      /**
+       * Description of the toast shown when the server no longer accepts this session. The user is sent to the login page at the same time
+       */
+      description:
+        'Diese Sitzung wurde von einem anderen Gerät beendet oder ist abgelaufen. Melden Sie sich erneut an, um fortzufahren.',
+    },
     /**
      * Label of the button that closes a modal without doing anything
      */
@@ -80,11 +95,15 @@ export default {
        */
       write: 'Darf schreiben',
     },
+    /**
+     * Label of the button that confirms an action such as in a modal
+     */
+    confirm: 'Bestätigen',
   },
   pages: {
     login: {
       /**
-       * Shown above the login form and as label of the form submit button
+       * Title of the login page, also shown above the login form and as label of the form submit button
        */
       login: 'Anmelden',
       form: {
@@ -116,7 +135,7 @@ export default {
     },
     signup: {
       /**
-       * Shown above the signup form and as a label of the form submit button
+       * Title of the signup page, also shown above the signup form and as a label of the form submit button
        */
       signup: 'Registrieren',
       form: {
@@ -177,7 +196,7 @@ export default {
     },
     index: {
       /**
-       * Title of the page, shown as tooltip in the nav
+       * Title of the home page that shows all wallets, also shown as tooltip in the nav
        */
       index: 'Start',
       /**
@@ -200,10 +219,24 @@ export default {
        * Title of the error notification shown when a wallet could not be copied
        */
       forkFailed: 'Duplizieren fehlgeschlagen',
+      /**
+       * Title of the success notification shown when keeping a wallet available offline, where the name of the wallet is interpolated as {name}
+       */
+      offlineSuccess:
+        'Synchronisiert „{name}“ immer, damit es vollständig offline verfügbar ist',
+      /**
+       * Title of the success notification shown when no longer keeping a wallet available offline, where the name of the wallet is interpolated as {name}
+       */
+      notOfflineSuccess:
+        'Synchronisiert „{name}“ nur bei Nutzung. Offline können einige Daten fehlen',
+      /**
+       * Title of the error notification shown when keeping a wallet available offline, or no longer doing so, could not be stored
+       */
+      offlineFailed: 'Ändern der Offline-Verfügbarkeit fehlgeschlagen',
     },
     share: {
       /**
-       * Title of the page, shown as tooltip in the nav
+       * Title of the page that manages all share features, also shown as tooltip in the nav
        */
       share: 'Teilen',
       greetingLink: {
@@ -325,6 +358,104 @@ export default {
        */
       failed: 'Verifizierung fehlgeschlagen',
     },
+    settings: {
+      /**
+       * Title of the page that allows editing user settings, also shown as tooltip in the nav
+       */
+      settings: 'Einstellungen',
+      changePassword: {
+        /**
+         * Heading of the section that changes the account password, also shown as the form submit label
+         */
+        title: 'Passwort ändern',
+        /**
+         * Shown under the heading of the section that changes the account password
+         */
+        description:
+          'Das Ändern Ihres Passworts verschlüsselt alle Ihre Wallets neu. Sie müssen allen, die ein Wallet mit Ihnen teilen, einen neuen Begrüssungslink senden, damit sie den Zugriff wiederherstellen können',
+        form: {
+          /**
+           * Label of the current password field in the change password form
+           */
+          password: 'Aktuelles Passwort',
+          /**
+           * Label of the new password field in the change password form
+           */
+          newPassword: 'Neues Passwort',
+          /**
+           * Label of the new password confirmation field in the change password form
+           */
+          confirmNewPassword: 'Neues Passwort bestätigen',
+          /**
+           * Label of the checkbox to confirm the user understands that losing this device during the key rotation loses their data, in the change password form
+           */
+          understandRotation:
+            'Ich verstehe, dass ich bei Verlust dieses Geräts während des Passwortwechsels den Zugriff auf alle meine Daten verliere, selbst wenn ich mich an meine Passwörter erinnere, es sei denn, ein anderes vertrauenswürdiges Gerät hält die Daten offline. Ein unterbrochener Wechsel kann immer fortgesetzt werden.',
+        },
+        /**
+         * Shown when the session does not trust the device, which cannot see the key rotations the password change is followed by through
+         */
+        blockedUntrusted:
+          'Das Ändern Ihres Passworts braucht eine Sitzung auf einem vertrauenswürdigen Gerät. Melden Sie sich erneut an und vertrauen Sie diesem Gerät.',
+        /**
+         * Shown when a wallet is already getting a new key, whose key the password change would wrap for the new keys before its rows are re-encrypted
+         */
+        blockedRotating:
+          'Ein Wallet erhält gerade einen neuen Schlüssel. Warten Sie, bis das abgeschlossen ist, bevor Sie Ihr Passwort ändern.',
+        /**
+         * Progress prefix shown before the current step, where the current step number is interpolated as {current} and the total number of steps as {total}
+         */
+        progress: '{current}/{total}:',
+        /**
+         * Progress shown while the account keys are replaced
+         */
+        replacing: 'Ihre Kontoschlüssel werden ersetzt...',
+        /**
+         * Progress shown while a wallet the user owns is given a new key, where the name of the wallet is interpolated as {name}
+         */
+        rotating: '„{name}“ erhält einen neuen Schlüssel...',
+        /**
+         * Title of the success notification shown once the password is changed
+         */
+        succeeded: 'Passwort geändert',
+        /**
+         * Title of the error notification shown when the password could not be changed
+         */
+        failed: 'Ändern Ihres Passworts fehlgeschlagen',
+        /**
+         * Title of the error notification shown when the password was changed but a wallet could not be given a new key, which is tried again in the background
+         */
+        rotationFailed:
+          'Ihren Wallets neue Schlüssel zu geben ist fehlgeschlagen, wird erneut versucht',
+        confirm: {
+          /**
+           * Title of the modal asking the user to confirm who keeps access to the wallets they own
+           */
+          title: 'Wer behält den Zugriff?',
+          /**
+           * Paragraph of the confirmation modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
+           */
+          verify:
+            'Alle, die Sie angekreuzt lassen, erhalten wieder Zugriff auf Ihre Wallets unter Ihren neuen Schlüsseln. Prüfen Sie Version und Verifizierungsdatum jeder Person. Ist eine davon nicht die Version, die Sie verifiziert haben, wählen Sie sie ab: Sie verlieren den Zugriff, und Sie können sie später wieder mit einem Begrüssungslink verifizieren und das Wallet erneut mit ihnen teilen. {more}',
+          /**
+           * Name of the link to the page explaining what the server can and cannot do
+           *
+           * Content interpolated in the string above as a link
+           */
+          more: 'Mehr erfahren',
+          /**
+           * Tooltip of the link to the Naito Wallet documentation about what the server can and cannot do
+           *
+           * Check official documentation name in the corresponding language
+           */
+          moreTooltip: 'Bedrohungsmodell',
+          /**
+           * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
+           */
+          wallet: 'Wallet „{name}“',
+        },
+      },
+    },
   },
   components: {
     logoutModal: {
@@ -349,6 +480,13 @@ export default {
        */
       pending:
         '{count} Änderung wurde noch nicht hochgeladen und geht verloren. | {count} Änderungen wurden noch nicht hochgeladen und gehen verloren.',
+      /**
+       * Paragraph of the logout modal shown when the device still stores the rows of a wallet whose access was taken away, which only this device still has
+       *
+       * The number of wallets is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      revoked:
+        'Sie haben keinen Zugriff mehr auf {count} Wallet, das noch auf diesem Gerät gespeichert ist, und es wird verloren gehen. Duplizieren Sie es zuerst, um es zu behalten. | Sie haben keinen Zugriff mehr auf {count} Wallets, die noch auf diesem Gerät gespeichert sind, und sie werden verloren gehen. Duplizieren Sie sie zuerst, um sie zu behalten.',
     },
     walletEntry: {
       status: {
@@ -406,10 +544,19 @@ export default {
          */
         fork: 'Duplizieren',
         /**
-         * Tooltip and aria label of the button that opens the menu holding the actions a narrow screen has no room for
+         * Tooltip of the checkbox on a wallet row that keeps every row of that wallet downloaded on this device
          */
-        more: 'More actions',
+        offline:
+          'Immer synchronisieren, damit es vollständig offline verfügbar ist. Nutzt mehr Speicherplatz, Netzwerk und Akku',
+        /**
+         * Tooltip of the button that opens the menu holding the actions a narrow screen has no room for
+         */
+        more: 'Weitere Aktionen',
       },
+      /**
+       * Tooltip of the badge that shows the nickname of the user that shared this wallet with you
+       */
+      issuerTooltip: 'Von „{nickname}“ mit Ihnen geteilt',
     },
     walletCreateModal: {
       /**
@@ -443,11 +590,26 @@ export default {
        */
       failed: 'Umbenennen des Wallets fehlgeschlagen',
     },
+    walletForkModal: {
+      /**
+       * Title of the modal warning that the copy a fork would make is incomplete
+       */
+      title: 'Unvollständiges Wallet duplizieren?',
+      /**
+       * Paragraph of the fork modal explaining that this device doesn't hold the whole wallet, whose name is interpolated as {name}, so the fork might be incomplete
+       */
+      incomplete:
+        'Dieses Gerät hat nicht die vollständige Kopie von „{name}“ und kann den Rest nicht herunterladen, daher wird die Duplizierung unvollständig sein. Daran können Sie nichts ändern.',
+      /**
+       * Label of the button that forks the wallet despite the copy being incomplete
+       */
+      fork: 'Trotzdem duplizieren',
+    },
     walletShareModal: {
       /**
        * Title of the modal that shares a wallet with a known user, where the name of the wallet is interpolated as {name}
        */
-      title: '{name} teilen',
+      title: '„{name}“ teilen',
       /**
        * Placeholder of the selector naming the known user to share the wallet with
        */
@@ -520,7 +682,7 @@ export default {
        * Paragraph of the revoke modal explaining what unchecking someone does, where the name of the wallet is interpolated as {name}
        */
       warning:
-        'Alle Personen, die Sie abwählen, verlieren den Zugriff auf {name}, das einen neuen Schlüssel erhält. Sie behalten die Kopie, die schon auf ihrem Gerät liegt, und erhalten keine weitere Änderung.',
+        'Alle Personen, die Sie abwählen, verlieren den Zugriff auf „{name}“, das einen neuen Schlüssel erhält. Sie behalten die Kopie, die schon auf ihrem Gerät liegt, und erhalten keine weitere Änderung.',
       /**
        * Paragraph of the revoke modal asking the owner to check the version of everyone who keeps access, since this is where the server could replay an old known user as the latest version of a peer
        */
@@ -552,7 +714,7 @@ export default {
        * Paragraph of the continue rotation modal explaining what continuing here does, where the name of the wallet is interpolated as {name}
        */
       warning:
-        'Der Schlüsselwechsel von {name} wurde auf diesem Gerät von einer inzwischen beendeten Sitzung gestartet, und seine Daten warten hier. Setzen Sie ihn nur fort, wenn Sie ihn auf diesem Gerät gestartet haben. Wechselt gerade ein anderes Gerät den Schlüssel, blockiert ein Fortsetzen hier diesen Wechsel.',
+        'Der Schlüsselwechsel von „{name}“ wurde auf diesem Gerät von einer inzwischen beendeten Sitzung gestartet, und seine Daten warten hier. Setzen Sie ihn nur fort, wenn Sie ihn auf diesem Gerät gestartet haben. Wechselt gerade ein anderes Gerät den Schlüssel, blockiert ein Fortsetzen hier diesen Wechsel.',
       /**
        * Label of the button that confirms continuing the key rotation
        */
@@ -572,6 +734,25 @@ export default {
        */
       stale:
         'Die Identität dieser Person hat sich seit Ihrer letzten Verifizierung geändert',
+      /**
+       * Shown under the name of a known user whose published keys could not be fetched, such as while the device is offline
+       */
+      unreachable: 'Serverzugriff ist nötig, um Benutzeridentitäten zu prüfen',
+      /**
+       * Tooltip when hovering the nickname of a known user, mentioning it should match their last chosen nickname for this user
+       */
+      nicknameTooltip:
+        'Der Spitzname, den Sie zuletzt für diese Person gewählt haben. Stimmt er nicht, stimmt etwas nicht.',
+      /**
+       * Tooltip when hovering the version of a known user, mentioning it should not decrease
+       */
+      versionTooltip:
+        'Diese Zahl steigt jedes Mal, wenn Sie diese Person erneut verifizieren. Sinkt sie jemals, stimmt etwas nicht.',
+      /**
+       * Tooltip when hovering the date of a known user, mentioning it should match when they last verified this user
+       */
+      dateTooltip:
+        'Das Datum, an dem Sie diese Version dieser Person verifiziert haben. Stimmt es nicht, stimmt etwas nicht.',
     },
     shareForgetModal: {
       /**
@@ -583,6 +764,82 @@ export default {
        */
       warning:
         '„{nickname}“ zu vergessen entfernt diese Person aus Ihren bekannten Personen. Sie können keine Wallets mehr mit ihr teilen, und die Wallets, die sie mit Ihnen geteilt hat, lassen sich nicht mehr nutzen, bis Sie sie mit einem neuen Begrüssungslink erneut verifizieren.',
+      /**
+       * Paragraph of the forget modal explaining what happens to the wallets shared with the known user, where the name the current user gave them is interpolated as {nickname}
+       */
+      shared:
+        'Jedes Wallet, das Sie mit „{nickname}“ geteilt haben, erhält zuerst einen neuen Schlüssel, damit ihr Zugriff endet, bevor Sie sie vergessen. Sie behalten die Kopie, die schon auf ihrem Gerät liegt, und erhalten keine weitere Änderung. Das dauert länger, je mehr diese Wallets enthalten, also lassen Sie dies offen, bis es fertig ist.',
+      /**
+       * Paragraph of the forget modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
+       */
+      verify:
+        'Prüfen Sie Version und Verifizierungsdatum aller Personen, die den Zugriff behalten. Ist eine davon nicht die Version, die Sie verifiziert haben, brechen Sie ab und verifizieren Sie diese Person erneut mit einem Begrüssungslink, bevor Sie diese Person vergessen. {more}',
+      /**
+       * Name of the link to the page explaining what the server can and cannot do
+       *
+       * Content interpolated in the string above as a link
+       */
+      more: 'Mehr erfahren',
+      /**
+       * Tooltip of the link to the Naito Wallet documentation about what the server can and cannot do
+       *
+       * Check official documentation name in the corresponding language
+       */
+      moreTooltip: 'Bedrohungsmodell',
+      /**
+       * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
+       */
+      wallet: 'Wallet „{name}“',
+      /**
+       * Paragraph of the forget modal explaining what happens to the wallets the known user shared with the current user, whose keys are theirs and cannot be replaced, where the name the current user gave them is interpolated as {nickname}
+       */
+      received:
+        'Die Wallets, die „{nickname}“ mit Ihnen geteilt hat, bleiben auf diesem Gerät und werden unbenutzbar, bis Sie sie erneut mit einem neuen Begrüssungslink verifizieren. Ihre Schlüssel gehören ihnen, daher kann das Vergessen ihren Zugriff nicht entziehen. Wählen Sie stattdessen die aus, die Sie von diesem Gerät entfernen möchten.',
+      /**
+       * Shown under the name of each wallet the known user shared, as the description of the checkbox that removes it from this device
+       */
+      leaveWallet: 'Ihren Zugriff aufgeben und es von diesem Gerät entfernen',
+      /**
+       * Shown in place of the confirmation when the wallets and grants have not finished downloading, since a wallet still on its way could be one shared with the known user
+       */
+      blockedSyncing:
+        'Ihre Wallets werden noch heruntergeladen. Warten Sie, bis das abgeschlossen ist, damit kein mit dieser Person geteiltes Wallet übersehen wird.',
+      /**
+       * Shown in place of the confirmation when the session does not trust the device, which cannot see a key rotation through
+       */
+      blockedUntrusted:
+        'Ihren Wallets neue Schlüssel zu geben braucht eine Sitzung auf einem vertrauenswürdigen Gerät. Melden Sie sich erneut an und vertrauen Sie diesem Gerät, um diese Person zu vergessen.',
+      /**
+       * Shown in place of the confirmation when the server cannot be reached, which a key rotation needs
+       */
+      blockedOffline:
+        'Ihren Wallets neue Schlüssel zu geben braucht den Server. Das Vergessen dieser Person funktioniert wieder, sobald Sie wieder online sind.',
+      /**
+       * Shown in place of the confirmation when one of the wallets shared with the known user cannot be changed right now, such as one another session is rotating
+       */
+      blockedUnavailable:
+        'Eines der Wallets, die Sie mit dieser Person geteilt haben, kann gerade nicht geändert werden. Prüfen Sie Ihre Wallets auf der Startseite und versuchen Sie es erneut.',
+      /**
+       * Progress shown while a wallet shared with the known user is given a new key, where the name of the wallet is interpolated as {name}, its place in the list as {current} and the length of the list as {total}
+       */
+      rotating: '„{name}“ erhält einen neuen Schlüssel, {current} von {total}',
+      /**
+       * Progress shown while a wallet the known user shared is removed from this device, where the name of the wallet is interpolated as {name}
+       */
+      leaving: '„{name}“ wird von diesem Gerät entfernt',
+      /**
+       * Progress shown while the known user is removed from the known users, where the name the current user gave them is interpolated as {nickname}
+       */
+      forgetting: '„{nickname}“ wird vergessen',
+      /**
+       * Shown beside the progress, where the number of local changes still to upload is interpolated as {count}
+       */
+      pending: '{count} Änderungen warten auf den Upload',
+      /**
+       * Title of the error notification shown when a step failed. The modal stays open so the user can try again, which carries on from where it stopped
+       */
+      failed:
+        'Vergessen dieser Person fehlgeschlagen, sie ist weiterhin eine bekannte Person.',
       /**
        * Tooltip of the button that confirms removing the known user
        */
@@ -648,6 +905,26 @@ export default {
        * Check official documentation name in the corresponding language
        */
       moreTooltip: 'Ein Wallet sicher teilen: Sichere Kanäle',
+    },
+    alertUntrustedDevice: {
+      /**
+       * Body of the notice shown on the settings page when the session does not trust the device, which cannot see the key rotations the password change is followed by through
+       *
+       * Base text in which the label of the login page's trust checkbox is interpolated as {trust}, and the content below as a link
+       */
+      base: 'Um Datenverlust zu verhindern, können Sie Ihr Passwort nur von einem vertrauenswürdigen Gerät aus ändern. Melden Sie sich erneut an und kreuzen Sie „{trust}“ an. {more}',
+      /**
+       * Name of the link to the page explaining what a trusted device is
+       *
+       * Content interpolated in the string above as a link
+       */
+      more: 'Mehr erfahren',
+      /**
+       * Tooltip of the link to the Naito Wallet documentation about trusted devices
+       *
+       * Check official documentation name in the corresponding language
+       */
+      moreTooltip: 'Passwort ändern',
     },
     alertUsingOffline: {
       /**
