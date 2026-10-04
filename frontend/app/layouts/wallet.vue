@@ -75,6 +75,11 @@ useHead({
 })
 
 const open = ref(true)
+// a media query can't read a `var()`, so we resolve the `lg` breakpoint from the root element, where `main.css` exposes it
+const lg = useMediaQuery(
+  () =>
+    `(min-width: ${getComputedStyle(document.documentElement).getPropertyValue('--breakpoint-lg')})`,
+)
 
 const base = computed(() => [
   {
@@ -125,6 +130,7 @@ const items = computed<NavigationMenuItem[]>(() =>
   <div class="flex">
     <USidebar
       v-model:open="open"
+      mode="drawer"
       class="z-100"
       :style="{ '--sidebar-width': '18rem' }"
     >
@@ -137,6 +143,7 @@ const items = computed<NavigationMenuItem[]>(() =>
             color="neutral"
             variant="ghost"
             class="m-2 flex items-center rounded-lg p-3 transition-[background-position,color]"
+            @click="open = lg ? open : false"
           >
             {{ item.label }}
           </UButton>

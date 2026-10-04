@@ -38,7 +38,7 @@ export default defineNuxtConfig({
     prod: envConfig('prod'),
   },
 
-  modules: ['@nuxt/ui', '@nuxtjs/i18n', '@nuxtjs/seo'],
+  modules: ['@nuxt/ui', '@nuxtjs/i18n', '@nuxtjs/seo', '@vueuse/nuxt'],
   // PGlite lives in the browser, so nothing can render on the server
   ssr: false,
   css: ['~/assets/css/main.css'],
