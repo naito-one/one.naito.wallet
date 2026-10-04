@@ -40,13 +40,13 @@ const dockItems: DockItem[] = [
       <li class="grow basis-0" v-for="item in dockItems">
         <UTooltip arrow :text="$t(item.label)">
           <ULink
-            class="group/nav flex h-14 items-center justify-center"
+            class="group/nav flex h-12 items-center justify-center"
             active-class="is-active"
             :to="item.to"
           >
             <UIcon
               :name="item.icon"
-              class="group-[.is-active]/nav:wallet-primary group-[.is-active:hover]/nav:wallet-primary-hover text-[1.75rem]"
+              class="group-[.is-active]/nav:wallet-primary group-[.is-active:hover]/nav:wallet-primary-hover text-xl"
             />
           </ULink>
         </UTooltip>

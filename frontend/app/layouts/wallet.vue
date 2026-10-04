@@ -163,7 +163,7 @@ const items = computed<NavigationMenuItem[]>(() =>
         </p>
       </div>
     </USidebar>
-    <main class="relative flex min-h-screen grow flex-col pb-14">
+    <main class="relative flex min-h-screen grow flex-col pb-12">
       <header
         class="fixed top-0 left-0 z-20 flex w-full items-center justify-between gap-6 p-6"
       >
