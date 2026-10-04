@@ -15,6 +15,8 @@ export default function useWalletNotFound() {
       color: 'error',
       icon: 'i-material-symbols-error-outline-rounded',
     })
-    return navigateTo(localePath('/'))
+    return navigateTo(localePath('/'), {
+      replace: true,
+    })
   }
 }

@@ -15,6 +15,8 @@ export default function useDebtNotFound() {
       color: 'error',
       icon: 'i-material-symbols-error-outline-rounded',
     })
-    return navigateTo(localePath(`/wallets/${walletId}/debts`))
+    return navigateTo(localePath(`/wallets/${walletId}/debts`), {
+      replace: true,
+    })
   }
 }

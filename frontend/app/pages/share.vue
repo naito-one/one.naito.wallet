@@ -13,7 +13,7 @@ const localePath = useLocalePath()
 
 // a locked session is unlocked in place, see layouts/default.vue
 if (!session.value && !lockedSession.value) {
-  await navigateTo(localePath('/login'))
+  await navigateTo(localePath('/login'), { replace: true })
 }
 
 const openGreetingModal = ref(false)

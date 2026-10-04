@@ -15,7 +15,9 @@ const { t } = useI18n()
 const failed = useErrorToast()
 
 if (session.value) {
-  await navigateTo(localePath('/'))
+  await navigateTo(localePath('/'), {
+    replace: true,
+  })
 }
 
 const client = getRequestClient()
