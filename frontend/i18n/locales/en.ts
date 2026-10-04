@@ -768,15 +768,23 @@ export default {
        * Paragraph of the forget modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
        */
       verify:
-        "Check the version and the verification date of everyone who keeps access. If one of them isn't the version you verified, cancel and verify them again with a greeting link before forgetting this user.",
+        "Check the version and the verification date of everyone who keeps access. If one of them isn't the version you verified, cancel and verify them again with a greeting link before forgetting this user. {more}",
       /**
-       * Shown under the name of each known user who holds a grant on a wallet being rotated, where the version of their verified keys is interpolated as {version} and the date they were verified on as {verifiedAt}
+       * Name of the link to the page explaining what the server can and cannot do
+       *
+       * Content interpolated in the string above as a link
        */
-      verified: 'Version {version}, verified on {verifiedAt}',
+      more: 'Learn more',
       /**
-       * Shown in place of the version or the verification date of a known user the current user no longer has
+       * Tooltip of the link to the Naito Wallet documentation about what the server can and cannot do
+       *
+       * Check official documentation name in the corresponding language
        */
-      unknown: '?',
+      moreTooltip: 'Threat model',
+      /**
+       * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
+       */
+      wallet: 'Wallet "{name}"',
       /**
        * Paragraph of the forget modal explaining what happens to the wallets the known user shared with the current user, whose keys are theirs and cannot be replaced, where the name the current user gave them is interpolated as {nickname}
        */
@@ -823,13 +831,9 @@ export default {
        */
       pending: '{count} changes waiting to upload',
       /**
-       * Shown in the forget modal when a step failed, before the error itself. The modal stays open so the user can try again
+       * Title of the error notification shown when a step failed. The modal stays open so the user can try again, which carries on from where it stopped
        */
       failed: 'Forgetting this user failed, and they are still a known user.',
-      /**
-       * Label the confirmation button takes once a step failed, which carries on from where it stopped
-       */
-      retry: 'Try again',
       /**
        * Tooltip of the button that confirms removing the known user
        */

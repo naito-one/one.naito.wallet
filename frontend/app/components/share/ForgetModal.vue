@@ -17,8 +17,9 @@ const props = defineProps<{
 }>()
 const peer = defineModel<schema.KnownUser | null>({ required: true })
 
-const { t, localeProperties } = useI18n()
+const { t } = useI18n()
 const accessLevelLabel = useAccessLevelLabel()
+const failed = useErrorToast()
 const { $sync, $rotation } = useNuxtApp()
 
 const open = useTargetModal(peer)
@@ -28,7 +29,7 @@ const open = useTargetModal(peer)
  */
 interface Shared {
   item: WalletItem
-  issued: schema.WalletGrant[]
+  issued: { grant: schema.WalletGrant; peer: schema.KnownUser }[]
 }
 
 /**
@@ -39,6 +40,19 @@ const shared = ref<Shared[]>([])
  * The wallets the forgotten peer shared with the user, as they stood when the modal opened
  */
 const received = ref<WalletItem[]>([])
+
+/**
+ * Every peer the shared wallets list, once each, since one peer can hold a grant on several wallets
+ */
+const sharedPeers = computed(() => [
+  ...new Map(
+    shared.value.flatMap(({ issued }) =>
+      issued.map(({ peer }) => [peer.id, peer] as const),
+    ),
+  ).values(),
+])
+
+const checks = usePeerChecks(sharedPeers)
 
 /**
  * Whether each grant issued on a shared wallet survives the rotation, by grant id. The forgotten peer's is always false
@@ -56,7 +70,6 @@ const done = reactive({ rotated: [] as string[], left: [] as string[] })
 
 const busy = ref(false)
 const progress = ref('')
-const error = ref('')
 
 watch(peer, (forgotten) => {
   for (const key of Object.keys(keep)) {
@@ -67,7 +80,6 @@ watch(peer, (forgotten) => {
   }
   done.rotated = []
   done.left = []
-  error.value = ''
   if (!forgotten) {
     shared.value = []
     received.value = []
@@ -79,12 +91,19 @@ watch(peer, (forgotten) => {
         item.owner &&
         item.issued.some((grant) => grant.userId === forgotten.userId),
     )
-    .map((item) => ({ item, issued: item.issued }))
+    .map((item) => ({
+      item,
+      // a grant held by someone the user forgot earlier is left out, so the rotation drops it. we have no keys left to verify them with, so it could only be reissued to whoever the server says they are
+      issued: item.issued.flatMap((grant) => {
+        const holder = props.peers.find((p) => p.userId === grant.userId)
+        return holder ? [{ grant, peer: holder }] : []
+      }),
+    }))
   received.value = props.items.filter(
     (item) => item.held?.grantedBy === forgotten.userId && !item.held.deleted,
   )
   for (const { issued } of shared.value) {
-    for (const grant of issued) {
+    for (const { grant } of issued) {
       keep[grant.id] = grant.userId !== forgotten.userId
     }
   }
@@ -117,17 +136,6 @@ const blocked = computed(() => {
   return ''
 })
 
-function peerOf(userId: string) {
-  return props.peers.find((p) => p.userId === userId)
-}
-
-function verifiedAt(userId: string) {
-  const verified = peerOf(userId)?.verifiedAt
-  return verified
-    ? verified.toLocaleString(localeProperties.value.language)
-    : t('components.shareForgetModal.unknown')
-}
-
 /**
  * Give every wallet shared with the forgotten peer a new key, leave the wallets they shared that the user checked, and only then forget them, so their keys open nothing we write from now on (docs/security-whitepaper.md, Section 8.3)
  *
@@ -139,7 +147,6 @@ async function onConfirm() {
     return
   }
   busy.value = true
-  error.value = ''
   // make sure we draw the confirm button as loading before we start doing the work
   await runAfterRedraw()
   try {
@@ -155,8 +162,12 @@ async function onConfirm() {
       })
       // the users and access levels the user was shown, whatever the grants say by the time the rotation rewraps them
       const kept = issued
-        .filter((grant) => keep[grant.id])
-        .map(({ id, userId, accessLevel }) => ({ id, userId, accessLevel }))
+        .filter(({ grant }) => keep[grant.id])
+        .map(({ grant: { id, userId, accessLevel } }) => ({
+          id,
+          userId,
+          accessLevel,
+        }))
       // a rotation this device started in a session that ended holds the flag under that session, and only taking it over moves it on
       if ($rotation.status.stuck.includes(walletId)) {
         await $rotation.takeOver(walletId)
@@ -185,9 +196,7 @@ async function onConfirm() {
       .where(eq(schema.knownUsers.id, forgotten.id))
     peer.value = null
   } catch (e) {
-    console.error(`Forgetting ${forgotten.userId} failed`, e)
-    // TODO: i18n api error messages
-    error.value = String(e)
+    failed(t('components.shareForgetModal.failed'), e)
   } finally {
     busy.value = false
     progress.value = ''
@@ -195,7 +204,12 @@ async function onConfirm() {
 }
 </script>
 <template>
-  <UModal v-model:open="open" :title="$t('components.shareForgetModal.title')">
+  <UModal
+    v-model:open="open"
+    :dismissible="!busy"
+    :close="!busy"
+    :title="$t('components.shareForgetModal.title')"
+  >
     <template #body>
       <div v-if="peer" class="flex flex-col gap-3">
         <p>
@@ -214,36 +228,47 @@ async function onConfirm() {
               })
             }}
           </p>
-          <!-- the whole list is shown rather than the forgotten peer alone, since a rotation rewraps the grants of everyone who keeps access, which is where the server could replay an old known user, whose keys it knows, as the latest version of a peer -->
-          <p>{{ $t('components.shareForgetModal.verify') }}</p>
-          <div
-            v-for="{ item, issued } of shared"
-            :key="item.wallet.id"
-            class="flex flex-col gap-2"
-          >
-            <h3 class="font-semibold">{{ item.wallet.name }}</h3>
+          <!-- everyone who keeps access is listed, since a rotation rewraps their grants, which is where the server could replay an old known user, whose keys it knows, as the latest version of a peer -->
+          <i18n-t keypath="components.shareForgetModal.verify" tag="p">
+            <template v-slot:more>
+              <UTooltip
+                arrow
+                :text="$t('components.shareForgetModal.moreTooltip')"
+              >
+                <ULink
+                  class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
+                  ><UIcon name="material-symbols:open-in-new-rounded" />
+                  {{ $t('components.shareForgetModal.more') }}</ULink
+                >
+              </UTooltip>
+            </template>
+          </i18n-t>
+          <div v-for="{ item, issued } of shared" :key="item.wallet.id">
+            <h3 class="mb-2 font-semibold">
+              {{
+                $t('components.shareForgetModal.wallet', {
+                  name: item.wallet.name,
+                })
+              }}
+            </h3>
             <ul class="flex flex-col gap-2">
-              <li v-for="grant of issued" :key="grant.id">
+              <li
+                v-for="{ grant, peer: holder } of issued"
+                :key="grant.id"
+                class="flex items-center gap-2"
+              >
+                <ShareKnownUser
+                  :peer="holder"
+                  :check="checks.get(holder.id)"
+                  :can-forget="false"
+                  class="grow"
+                />
+                <span>{{ accessLevelLabel(grant) }}</span>
                 <UCheckbox
                   v-model="keep[grant.id]"
                   size="xl"
                   :disabled="busy || grant.userId === peer.userId"
-                >
-                  <template #label>
-                    {{ peerOf(grant.userId)?.nickname ?? grant.userId }},
-                    {{ accessLevelLabel(grant) }}
-                  </template>
-                  <template #description>
-                    {{
-                      $t('components.shareForgetModal.verified', {
-                        version:
-                          peerOf(grant.userId)?.version ??
-                          $t('components.shareForgetModal.unknown'),
-                        verifiedAt: verifiedAt(grant.userId),
-                      })
-                    }}
-                  </template>
-                </UCheckbox>
+                />
               </li>
             </ul>
           </div>
@@ -271,11 +296,8 @@ async function onConfirm() {
         </template>
 
         <p v-if="blocked" class="text-warning">{{ blocked }}</p>
-        <p v-if="error" class="text-error">
-          {{ $t('components.shareForgetModal.failed') }} {{ error }}
-        </p>
 
-        <div class="mt-3 flex gap-2">
+        <div v-if="!progress" class="mt-3 flex gap-2">
           <UButton
             color="neutral"
             block
@@ -296,22 +318,24 @@ async function onConfirm() {
               :disabled="Boolean(blocked)"
               @click="onConfirm"
             >
-              {{
-                error
-                  ? $t('components.shareForgetModal.retry')
-                  : $t('general.forget')
-              }}
+              {{ $t('general.forget') }}
             </UButton>
           </UTooltip>
         </div>
-        <p v-if="progress" class="text-sm">
-          {{ progress }},
-          {{
-            $t('components.shareForgetModal.pending', {
-              count: $sync.status.pending,
-            })
-          }}
-        </p>
+        <template v-else>
+          <div
+            class="stripes stripes-scroll bg-good mt-3 flex h-9 w-full items-center justify-center rounded-md"
+          >
+            <span class="z-10 text-center"> {{ progress }} </span>
+          </div>
+          <p class="text-muted text-sm">
+            {{
+              $t('components.shareForgetModal.pending', {
+                count: $sync.status.pending,
+              })
+            }}
+          </p>
+        </template>
       </div>
     </template>
   </UModal>
