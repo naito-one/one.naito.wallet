@@ -82,7 +82,7 @@ async function onConfirm() {
   <!-- the whole list is shown rather than the single revoked user, since this is where the server could replay an old known user, whose keys it knows, as the latest version of a peer who keeps access -->
   <UModal v-model:open="open" :title="$t('components.walletRevokeModal.title')">
     <template #body>
-      <div v-if="target" class="flex flex-col gap-4">
+      <div v-if="target" class="flex flex-col gap-3">
         <p>
           {{
             $t('components.walletRevokeModal.warning', {

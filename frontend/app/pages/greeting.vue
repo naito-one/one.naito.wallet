@@ -101,7 +101,7 @@ async function verify() {
   <div
     class="flex w-full grow flex-col items-center p-7 pt-16 sm:mx-auto sm:max-w-lg md:max-w-xl"
   >
-    <section class="w-full">
+    <section class="mb-6 w-full">
       <h2 class="text-center text-2xl">{{ $t('pages.greeting.greeting') }}</h2>
       <h3 class="text-muted mt-2 mb-6 text-center text-lg">
         <template v-if="alreadyKnown">

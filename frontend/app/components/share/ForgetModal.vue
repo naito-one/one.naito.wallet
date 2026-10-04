@@ -197,7 +197,7 @@ async function onConfirm() {
 <template>
   <UModal v-model:open="open" :title="$t('components.shareForgetModal.title')">
     <template #body>
-      <div v-if="peer" class="flex flex-col gap-4">
+      <div v-if="peer" class="flex flex-col gap-3">
         <p>
           {{
             $t('components.shareForgetModal.warning', {

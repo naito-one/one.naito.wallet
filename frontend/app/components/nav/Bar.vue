@@ -35,7 +35,7 @@ const dockItems: DockItem[] = [
 ]
 </script>
 <template>
-  <nav>
+  <nav class="bg-default fixed bottom-0 left-0 w-full">
     <ul class="border-accented flex border-t">
       <li class="grow basis-0" v-for="item in dockItems">
         <UTooltip arrow :text="$t(item.label)">

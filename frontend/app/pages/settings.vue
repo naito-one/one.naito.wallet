@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { and, eq, not } from 'drizzle-orm'
+import * as z from 'zod'
+import type { FormSubmitEvent } from '@nuxt/ui'
 import { db } from '~/db/database'
-import * as schema from '~/db/schema'
 import { APIError } from '~/lib/client'
 import {
   changePassword,
@@ -10,13 +11,23 @@ import {
   lockedSession,
   nextAccountKeys,
   session,
+  untrustedSession,
 } from '~/lib/session'
 import { REKEYED_TABLES } from '~/sync/registry'
 import { createLocalStore } from '~/sync/store'
+import { coercedString, runAfterRedraw } from '~/utils'
+import {
+  walletGrants,
+  wallets,
+  type KnownUser,
+  type WalletGrant,
+} from '~/db/schema'
 
 const localePath = useLocalePath()
 const toast = useToast()
-const { localeProperties } = useI18n()
+const { t } = useI18n()
+const failed = useErrorToast()
+const accessLevelLabel = useAccessLevelLabel()
 const { $sync, $rotation } = useNuxtApp()
 
 // a locked session is unlocked in place, see layouts/default.vue
@@ -24,9 +35,63 @@ if (!session.value && !lockedSession.value) {
   await navigateTo(localePath('/login'))
 }
 
-const state = reactive({ current: '', next: '', repeat: '' })
+const schema = computed(() =>
+  z
+    .object({
+      // TODO: proper requirements
+      password: coercedString.pipe(
+        z.string().min(1, { error: t('validation.nonempty') }),
+      ),
+      // TODO: proper requirements
+      newPassword: coercedString.pipe(
+        z.string().min(1, { error: t('validation.nonempty') }),
+      ),
+      confirmNewPassword: coercedString.pipe(
+        z.string().min(1, { error: t('validation.nonempty') }),
+      ),
+      readManual: z.literal<boolean>(true, {
+        error: t('validation.mustCheck'),
+      }),
+      understandRotation: z.literal<boolean>(true, {
+        error: t('validation.mustCheck'),
+      }),
+    })
+    .refine((data) => data.newPassword === data.confirmNewPassword, {
+      path: ['confirmNewPassword'],
+      error: t('validation.mustMatch', {
+        field: t('pages.settings.changePassword.form.newPassword'),
+      }),
+    }),
+)
+
+type Schema = z.output<typeof schema.value>
+
+const state = reactive<Schema>({
+  password: '',
+  newPassword: '',
+  confirmNewPassword: '',
+  readManual: false,
+  understandRotation: false,
+})
+
+function resetState() {
+  Object.assign(state, {
+    password: '',
+    newPassword: '',
+    confirmNewPassword: '',
+    readManual: false,
+    understandRotation: false,
+  })
+}
+
 const busy = ref(false)
 const progress = ref('')
+
+// the rotations the password change is followed by are lost with the tab on an untrusted device, so the form is blocked there
+const untrusted = computed(() => untrustedSession())
+
+// a rotation running on this device, such as one resumed in the background after a restart, has to complete before the password can change, since the change would wrap its key for the new account keys before its rows are re-encrypted
+const rotatingHere = computed(() => $rotation.status.rotating.length > 0)
 
 /**
  * A wallet the user owns, with the grants they issued on it, which the rotation the password change is followed by either reissues or drops
@@ -34,7 +99,7 @@ const progress = ref('')
 interface Owned {
   walletId: string
   name: string
-  issued: { grant: schema.WalletGrant; peer?: schema.KnownUser }[]
+  issued: { grant: WalletGrant; peer: KnownUser }[]
 }
 
 /**
@@ -42,49 +107,65 @@ interface Owned {
  */
 const confirming = ref<Owned[] | null>(null)
 
+const open = useTargetModal(confirming)
+
+// the passwords are typed again for the next attempt, whether the confirmation was closed, cancelled or gone through
+watch(confirming, (value) => {
+  if (!value) {
+    resetState()
+  }
+})
+
+/**
+ * The wallets of the confirmation whose access the user has to check, which are the ones they share. A wallet shared with nobody is rotated too, but there is nothing to confirm on it
+ */
+const shared = computed(
+  () => confirming.value?.filter(({ issued }) => issued.length > 0) ?? [],
+)
+
+/**
+ * Every peer the confirmation lists, once each, since one peer can hold a grant on several wallets
+ */
+const confirmingPeers = computed(() => [
+  ...new Map(
+    shared.value.flatMap(({ issued }) =>
+      issued.map(({ peer }) => [peer.id, peer] as const),
+    ),
+  ).values(),
+])
+
+const checks = usePeerChecks(confirmingPeers)
+
 /**
  * Whether each issued grant keeps access through the rotation, by grant id
  */
 const keep = reactive<Record<string, boolean>>({})
-
-// todo use ErrorToast
-function fail(e: unknown, title = 'Changing the password failed') {
-  console.error(e)
-  toast.add({
-    title,
-    description: String(e),
-    color: 'error',
-    icon: 'i-material-symbols-error-outline-rounded',
-  })
-}
 
 /**
  * @throws If the change can't start: the session isn't trusted, so the rotations it is followed by would be lost with the tab, or a rotation is running, whose key the change would wrap for the new keys before its rows are re-encrypted
  */
 function checkCanChange() {
   if (!session.value?.trusted) {
-    throw new Error('Changing the password needs a session on a trusted device')
+    throw new Error(t('pages.settings.changePassword.blockedUntrusted'))
   }
   if ($rotation.status.rotating.length > 0) {
-    throw new Error('Wait for the wallets being rotated to finish first')
+    throw new Error(t('pages.settings.changePassword.blockedRotating'))
   }
 }
 
 /**
  * Check the passwords, then show who keeps access to each wallet the user owns
  */
-async function onSubmit() {
+async function onSubmit(event: FormSubmitEvent<Schema>) {
   if (busy.value) {
     return
   }
-  if (state.next !== state.repeat) {
-    toast.add({ title: "The new passwords don't match", color: 'error' })
-    return
-  }
   busy.value = true
+  // make sure we draw the submit button as loading before we start doing the work
+  await runAfterRedraw()
   try {
     // rotating is long, so a wrong password is caught before it starts
-    checkPassword(state.current)
+    checkPassword(state.password)
     checkCanChange()
     const { userId } = session.value!
     // the server refuses a change that leaves out a known-users entry, deleted ones included, and a first sync leaves those out
@@ -96,24 +177,22 @@ async function onSubmit() {
     // every wallet the user owns is rotated, one whose row isn't stored here included
     const owned = await db
       .select({
-        walletId: schema.walletGrants.walletId,
-        name: schema.wallets.name,
+        walletId: walletGrants.walletId,
+        name: wallets.name,
       })
-      .from(schema.walletGrants)
-      .leftJoin(
-        schema.wallets,
-        eq(schema.wallets.id, schema.walletGrants.walletId),
-      )
+      .from(walletGrants)
+      .leftJoin(wallets, eq(wallets.id, walletGrants.walletId))
       .where(
         and(
-          eq(schema.walletGrants.userId, userId),
-          eq(schema.walletGrants.grantedBy, userId),
-          not(schema.walletGrants.deleted),
+          eq(walletGrants.userId, userId),
+          eq(walletGrants.grantedBy, userId),
+          not(walletGrants.deleted),
         ),
       )
     confirming.value = owned.map(({ walletId, name }) => ({
       walletId,
       name: name ?? walletId,
+      // a grant held by someone the user forgot is left out, so the rotation drops it. we have no keys left to verify them with, so it could only be reissued to whoever the server says they are
       issued: grants
         .filter(
           (g) =>
@@ -122,7 +201,10 @@ async function onSubmit() {
             g.userId !== userId &&
             !g.deleted,
         )
-        .map((grant) => ({ grant, peer: peers.get(grant.userId) })),
+        .flatMap((grant) => {
+          const peer = peers.get(grant.userId)
+          return peer ? [{ grant, peer }] : []
+        }),
     }))
     for (const key of Object.keys(keep)) {
       delete keep[key]
@@ -133,7 +215,7 @@ async function onSubmit() {
       }
     }
   } catch (e) {
-    fail(e)
+    failed(t('pages.settings.changePassword.failed'), e)
   } finally {
     busy.value = false
   }
@@ -148,35 +230,39 @@ async function onConfirm() {
     return
   }
   busy.value = true
-  const kept = new Map(
-    owned.map(({ walletId, issued }) => [
-      walletId,
-      issued
-        .filter(({ grant }) => keep[grant.id])
-        .map(({ grant: { id, userId, accessLevel } }) => ({
-          id,
-          userId,
-          accessLevel,
-        })),
-    ]),
-  )
+  // make sure we draw the confirm button as loading before we start doing the work
+  await runAfterRedraw()
+  const kept = owned.map(({ walletId, name, issued }) => ({
+    walletId,
+    name,
+    grants: issued
+      .filter(({ grant }) => keep[grant.id])
+      .map(({ grant: { id, userId, accessLevel } }) => ({
+        id,
+        userId,
+        accessLevel,
+      })),
+  }))
   try {
     checkCanChange()
-    const next = nextAccountKeys(state.next)
+    const next = nextAccountKeys(state.newPassword)
     // stored before the keys are replaced, so a device that stops right after still rotates every wallet once unlocked with the new password
-    for (const [walletId, grants] of kept) {
+    for (const { walletId, grants } of kept) {
       await $rotation.prepare(walletId, grants, next.sign.publicKey)
     }
-    progress.value = 'Replacing your keys'
+    progress.value = `${t('pages.settings.changePassword.progress', {
+      current: 1,
+      total: kept.length + 1,
+    })} ${t('pages.settings.changePassword.replacing')}`
     const { grants, knownUsers } =
       await createLocalStore(db).grantsAndKnownUsers()
     let rekeyed
     try {
-      rekeyed = await changePassword(state.current, next, grants, knownUsers)
+      rekeyed = await changePassword(state.password, next, grants, knownUsers)
     } catch (e) {
       // the server refused, so the rotations will never run. without an answer the change may have gone through, and they run once unlocked with the new password
       if (e instanceof APIError) {
-        for (const walletId of kept.keys()) {
+        for (const { walletId } of kept) {
           await $rotation.discard(walletId)
         }
       }
@@ -184,110 +270,195 @@ async function onConfirm() {
     }
     await $sync.applyRemote('wallet_grants_issued', rekeyed.grants)
     await $sync.applyRemote('known_users', rekeyed.knownUsers)
-    Object.assign(state, { current: '', next: '', repeat: '' })
-    confirming.value = null
-    toast.add({ title: 'Password changed', color: 'success' })
   } catch (e) {
-    fail(e)
+    failed(t('pages.settings.changePassword.failed'), e)
     busy.value = false
     progress.value = ''
     return
   }
+  // the modal stays open through the rotations, so the user sees how far they got and doesn't start something else meanwhile
   try {
-    for (const [i, [walletId, grants]] of [...kept].entries()) {
-      progress.value = `Rotating wallet ${i + 1} of ${kept.size}`
+    for (const [i, { walletId, name, grants }] of kept.entries()) {
+      progress.value = `${t('pages.settings.changePassword.progress', {
+        current: i + 2,
+        total: kept.length + 1,
+      })} ${t('pages.settings.changePassword.rotating', { name })}`
       await $rotation.rotate(walletId, grants)
     }
+    toast.add({
+      title: t('pages.settings.changePassword.succeeded'),
+      color: 'success',
+    })
   } catch (e) {
     // the password already changed. every rotation is stored, and resuming tries them again in the background
-    fail(e, 'Giving your wallets new keys failed, trying again')
+    failed(t('pages.settings.changePassword.rotationFailed'), e)
     void $rotation.resume()
   } finally {
+    confirming.value = null
     busy.value = false
     progress.value = ''
   }
 }
-
-function verifiedAt(peer?: schema.KnownUser) {
-  return peer
-    ? peer.verifiedAt.toLocaleString(localeProperties.value.language)
-    : '?'
-}
 </script>
 
 <template>
-  <div class="mx-auto flex max-w-xl flex-col gap-4 p-4">
-    <h1 class="text-2xl">Change password</h1>
-    <p class="text-sm">
-      Your keys change with your password, so every other device is logged out,
-      your known users need your new greeting link, and wallets others shared
-      with you have to be shared again once they verified it. Every wallet you
-      own gets a new key after, which takes longer the more it holds. Keep this
-      page open until it's done.
-    </p>
-    <form
-      v-if="!confirming"
-      class="flex flex-col gap-2"
-      @submit.prevent="onSubmit"
-    >
-      <UFormField label="Current password">
-        <UInput v-model="state.current" type="password" />
-      </UFormField>
-      <UFormField label="New password">
-        <UInput v-model="state.next" type="password" />
-      </UFormField>
-      <UFormField label="Repeat the new password">
-        <UInput v-model="state.repeat" type="password" />
-      </UFormField>
-      <UButton
-        type="submit"
-        :loading="busy"
-        :disabled="!state.current || !state.next"
+  <div
+    class="flex w-full grow flex-col items-center p-7 pt-16 sm:mx-auto sm:max-w-lg md:max-w-xl"
+  >
+    <section class="mb-6 w-full">
+      <h2 class="text-center text-2xl">
+        {{ $t('pages.settings.changePassword.title') }}
+      </h2>
+      <h3 class="text-muted mt-2 text-center text-lg">
+        {{ $t('pages.settings.changePassword.description') }}
+      </h3>
+      <UForm
+        :schema="schema"
+        :state="state"
+        @submit="onSubmit"
+        class="mt-6 w-full"
       >
-        Change password
-      </UButton>
-    </form>
-    <!-- the whole list is shown, since this is where the server could replay an old known user, whose keys it knows, as the latest version of a peer who keeps access -->
-    <div v-else class="flex flex-col gap-4">
-      <p>
-        Everyone you keep checked gets access to your wallets again under your
-        new keys. Check the version and the verification date of each one. If
-        one of them isn't the version you verified, uncheck them: they lose
-        access, and you can verify them again with a greeting link and share the
-        wallet with them afterwards.
-      </p>
-      <div v-for="wallet of confirming" :key="wallet.walletId">
-        <h2 class="font-semibold">{{ wallet.name }}</h2>
-        <ul v-if="wallet.issued.length" class="flex flex-col gap-2">
-          <li v-for="{ grant, peer } of wallet.issued" :key="grant.id">
-            <UCheckbox v-model="keep[grant.id]" size="xl">
-              <template #label>
-                {{ peer?.nickname ?? grant.userId }}, {{ grant.accessLevel }}
-              </template>
-              <template #description>
-                Version {{ peer?.version ?? '?' }}, verified on
-                {{ verifiedAt(peer) }}
-              </template>
-            </UCheckbox>
-          </li>
-        </ul>
-        <p v-else class="text-sm">Only you</p>
-      </div>
-      <div class="flex gap-2">
-        <UButton
-          color="neutral"
-          block
-          variant="soft"
-          :disabled="busy"
-          @click="confirming = null"
+        <UFormField
+          required
+          :label="$t('pages.settings.changePassword.form.password')"
+          name="password"
         >
-          {{ $t('general.cancel') }}
-        </UButton>
-        <UButton block :loading="busy" @click="onConfirm">Confirm</UButton>
-      </div>
-      <p v-if="progress" class="text-sm">
-        {{ progress }}, {{ $sync.status.pending }} changes waiting to upload
-      </p>
-    </div>
+          <UInput v-model="state.password" type="password" />
+        </UFormField>
+
+        <UFormField
+          required
+          :label="$t('pages.settings.changePassword.form.newPassword')"
+          name="newPassword"
+          class="mt-2"
+        >
+          <UInput v-model="state.newPassword" type="password" />
+        </UFormField>
+
+        <UFormField
+          required
+          :label="$t('pages.settings.changePassword.form.confirmNewPassword')"
+          name="confirmNewPassword"
+          class="mt-2"
+        >
+          <UInput v-model="state.confirmNewPassword" type="password" />
+        </UFormField>
+
+        <!-- hide the checkboxes if we can't change password anyways, for a cleaner UI -->
+        <UFormField name="readManual" v-if="!untrusted">
+          <UCheckbox required v-model="state.readManual" size="xl" class="mt-2">
+            <template #label>
+              <i18n-t keypath="pages.signup.form.readManual.base" tag="span">
+                <template v-slot:manual>
+                  <UTooltip
+                    arrow
+                    :text="$t('pages.signup.form.readManual.manualTooltip')"
+                  >
+                    <ULink
+                      class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
+                      ><UIcon name="material-symbols:open-in-new-rounded" />
+                      {{ $t('pages.signup.form.readManual.manual') }}</ULink
+                    >
+                  </UTooltip>
+                </template>
+              </i18n-t>
+            </template>
+          </UCheckbox>
+        </UFormField>
+
+        <UFormField name="understandRotation" v-if="!untrusted">
+          <UCheckbox
+            required
+            v-model="state.understandRotation"
+            size="xl"
+            class="mt-2"
+            :label="$t('pages.settings.changePassword.form.understandRotation')"
+          />
+        </UFormField>
+
+        <UButton
+          :loading="busy || rotatingHere"
+          :disabled="untrusted"
+          block
+          type="submit"
+          class="mt-6"
+          >{{ $t('pages.settings.changePassword.title') }}</UButton
+        >
+      </UForm>
+    </section>
+
+    <AlertUntrustedDevice v-if="untrusted" class="mt-auto" />
   </div>
+  <UModal
+    v-model:open="open"
+    :dismissible="!busy"
+    :close="!busy"
+    :title="$t('pages.settings.changePassword.confirm.title')"
+  >
+    <template #body>
+      <div v-if="confirming" class="flex flex-col gap-3">
+        <!-- everyone who keeps access is listed, since this is where the server could replay an old known user, whose keys it knows, as the latest version of a peer who keeps access -->
+        <i18n-t keypath="pages.settings.changePassword.confirm.verify" tag="p">
+          <template v-slot:more>
+            <UTooltip
+              arrow
+              :text="$t('pages.settings.changePassword.confirm.moreTooltip')"
+            >
+              <ULink
+                class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
+                ><UIcon name="material-symbols:open-in-new-rounded" />
+                {{ $t('pages.settings.changePassword.confirm.more') }}</ULink
+              >
+            </UTooltip>
+          </template>
+        </i18n-t>
+        <div v-for="wallet of shared" :key="wallet.walletId">
+          <h3 class="mb-2 font-semibold">
+            {{
+              $t('pages.settings.changePassword.confirm.wallet', {
+                name: wallet.name,
+              })
+            }}
+          </h3>
+          <ul class="flex flex-col gap-2">
+            <li
+              v-for="{ grant, peer } of wallet.issued"
+              :key="grant.id"
+              class="flex items-center gap-2"
+            >
+              <ShareKnownUser
+                :peer="peer"
+                :check="checks.get(peer.id)"
+                :can-forget="false"
+                class="grow"
+              />
+              <span>{{ accessLevelLabel(grant) }}</span>
+              <UCheckbox v-model="keep[grant.id]" size="xl" :disabled="busy" />
+            </li>
+          </ul>
+        </div>
+
+        <div v-if="!progress" class="mt-3 flex gap-2">
+          <UButton
+            color="neutral"
+            block
+            variant="soft"
+            :disabled="busy"
+            @click="confirming = null"
+          >
+            {{ $t('general.cancel') }}
+          </UButton>
+          <UButton block :loading="busy" @click="onConfirm">
+            {{ $t('general.confirm') }}
+          </UButton>
+        </div>
+        <div
+          v-else
+          class="stripes stripes-scroll bg-good mt-3 flex h-9 w-full items-center justify-center rounded-md"
+        >
+          <span class="z-10 text-center"> {{ progress }} </span>
+        </div>
+      </div>
+    </template>
+  </UModal>
 </template>

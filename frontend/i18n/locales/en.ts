@@ -18,6 +18,10 @@ export default {
      * Generic message for validating a boolean field that must be true
      */
     mustCheck: 'Must be checked',
+    /**
+     * Generic message for validating a field that has to repeat another one, where the other field's name is interpolated as {field}
+     */
+    mustMatch: 'Must match "{field}"',
   },
   general: {
     /**
@@ -91,11 +95,15 @@ export default {
        */
       write: 'Can write',
     },
+    /**
+     * Label of the button that confirms an action such as in a modal
+     */
+    confirm: 'Confirm',
   },
   pages: {
     login: {
       /**
-       * Shown above the login form and as label of the form submit button
+       * Title of the login page, also shown above the login form and as label of the form submit button
        */
       login: 'Login',
       form: {
@@ -127,7 +135,7 @@ export default {
     },
     signup: {
       /**
-       * Shown above the signup form and as a label of the form submit button
+       * Title of the signup page, also shown above the signup form and as a label of the form submit button
        */
       signup: 'Signup',
       form: {
@@ -188,7 +196,7 @@ export default {
     },
     index: {
       /**
-       * Title of the page, shown as tooltip in the nav
+       * Title of the home page that shows all wallets, also shown as tooltip in the nav
        */
       index: 'Home',
       /**
@@ -228,7 +236,7 @@ export default {
     },
     share: {
       /**
-       * Title of the page, shown as tooltip in the nav
+       * Title of the page that manages all share features, also shown as tooltip in the nav
        */
       share: 'Share',
       greetingLink: {
@@ -346,6 +354,103 @@ export default {
        * Title of the error notification shown when the known user could not be stored
        */
       failed: 'Verification failed',
+    },
+    settings: {
+      /**
+       * Title of the page that allows editing user settings, also shown as tooltip in the nav
+       */
+      settings: 'Settings',
+      changePassword: {
+        /**
+         * Heading of the section that changes the account password, also shown as the form submit label
+         */
+        title: 'Change password',
+        /**
+         * Shown under the heading of the section that changes the account password
+         */
+        description:
+          'Changing your password will re-encrypt all your wallets. You will have to send new greeting links to everyone who is sharing a wallet with you to recover access',
+        form: {
+          /**
+           * Label of the current password field in the change password form
+           */
+          password: 'Current password',
+          /**
+           * Label of the new password field in the change password form
+           */
+          newPassword: 'New password',
+          /**
+           * Label of the new password confirmation field in the change password form
+           */
+          confirmNewPassword: 'Confirm new password',
+          /**
+           * Label of the checkbox to confirm the user understands that losing this device during the key rotation loses their data, in the change password form
+           */
+          understandRotation:
+            'I understand that if this device is lost during the password rotation, I lose access to all my data even if I remember my passwords, unless another trusted device holds the data offline. An interrupted rotation can always be resumed.',
+        },
+        /**
+         * Shown when the session does not trust the device, which cannot see the key rotations the password change is followed by through
+         */
+        blockedUntrusted:
+          'Changing your password needs a session on a trusted device. Log in again and trust this device.',
+        /**
+         * Shown when a wallet is already getting a new key, whose key the password change would wrap for the new keys before its rows are re-encrypted
+         */
+        blockedRotating:
+          'A wallet is getting a new key. Wait until that is done before changing your password.',
+        /**
+         * Progress prefix shown before the current step, where the current step number is interpolated as {current} and the total number of steps as {total}
+         */
+        progress: '{current}/{total}:',
+        /**
+         * Progress shown while the account keys are replaced
+         */
+        replacing: 'Replacing your account keys...',
+        /**
+         * Progress shown while a wallet the user owns is given a new key, where the name of the wallet is interpolated as {name}
+         */
+        rotating: 'Giving "{name}" a new key...',
+        /**
+         * Title of the success notification shown once the password is changed
+         */
+        succeeded: 'Password changed',
+        /**
+         * Title of the error notification shown when the password could not be changed
+         */
+        failed: 'Changing your password failed',
+        /**
+         * Title of the error notification shown when the password was changed but a wallet could not be given a new key, which is tried again in the background
+         */
+        rotationFailed: 'Giving your wallets new keys failed, trying again',
+        confirm: {
+          /**
+           * Title of the modal asking the user to confirm who keeps access to the wallets they own
+           */
+          title: 'Who keeps access?',
+          /**
+           * Paragraph of the confirmation modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
+           */
+          verify:
+            "Everyone you keep checked gets access to your wallets again under your new keys. Check the version and the verification date of each one. If one of them isn't the version you verified, uncheck them: they lose access, and you can verify them again with a greeting link and share the wallet with them again afterwards. {more}",
+          /**
+           * Name of the link to the page explaining what the server can and cannot do
+           *
+           * Content interpolated in the string above as a link
+           */
+          more: 'Learn more',
+          /**
+           * Tooltip of the link to the Naito Wallet documentation about what the server can and cannot do
+           *
+           * Check official documentation name in the corresponding language
+           */
+          moreTooltip: 'Threat model',
+          /**
+           * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
+           */
+          wallet: 'Wallet "{name}"',
+        },
+      },
     },
   },
   components: {
@@ -791,6 +896,26 @@ export default {
        * Check official documentation name in the corresponding language
        */
       moreTooltip: 'How to safely share a wallet: Secure channels',
+    },
+    alertUntrustedDevice: {
+      /**
+       * Body of the notice shown on the settings page when the session does not trust the device, which cannot see the key rotations the password change is followed by through
+       *
+       * Base text in which the label of the login page's trust checkbox is interpolated as {trust}, and the content below as a link
+       */
+      base: 'In order to prevent data loss, you may only change your password from a trusted device. Please sign in again and check "{trust}". {more}',
+      /**
+       * Name of the link to the page explaining what a trusted device is
+       *
+       * Content interpolated in the string above as a link
+       */
+      more: 'Learn more',
+      /**
+       * Tooltip of the link to the Naito Wallet documentation about trusted devices
+       *
+       * Check official documentation name in the corresponding language
+       */
+      moreTooltip: 'Changing password',
     },
     alertUsingOffline: {
       /**

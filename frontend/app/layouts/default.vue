@@ -21,7 +21,7 @@ useHead({
 })
 </script>
 <template>
-  <main class="flex min-h-screen flex-col">
+  <main class="flex min-h-screen flex-col pb-14">
     <header
       class="fixed top-0 left-0 z-20 flex w-full items-center justify-between gap-6 p-6"
     >
@@ -30,12 +30,12 @@ useHead({
       <NavLogin v-else />
     </header>
     <slot />
+    <details>
+      <summary @click="openRepl = !openRepl">Open REPL</summary>
+      <pglite-repl v-if="openRepl" class="flex h-96" :pg="pg" />
+    </details>
     <NavBar />
   </main>
   <UnlockModal />
   <LogoutModal />
-  <details>
-    <summary @click="openRepl = !openRepl">Open REPL</summary>
-    <pglite-repl v-if="openRepl" class="flex h-96" :pg="pg" />
-  </details>
 </template>
