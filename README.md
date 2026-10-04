@@ -66,6 +66,7 @@ localStorage.setItem('nt1:wallet:session', JSON.stringify({ token, userId }))
 - **Plural for collections, singular for one of them.** Tables, their Drizzle consts, sync registration names, API paths, services and controllers are plural: `wallet_grants`, `walletGrants`, `wallet_grants_held`, `/api/wallets`, `wallets.service.ts`. A type inferred from a schema and any custom type describe one row and are singular: `WalletGrant`, `Session`.
 - **Namespace as `nt1`.** This covers Postgres custom settings (`nt1.remote`), browser storage keys (`nt1:wallet:session`) and similar identifiers. The product name stays in names, such as the database `one.naito.wallet`.
 - **A translation key is named after where it's shown.** Strings shown on a page live under `pages.<page>`, one shown in a component goes in `components.<folder><Component>`, such as `components.walletEntry` for `frontend/app/components/wallet/Entry.vue`. A string several places share goes in `general`. Moving markup into a component moves its keys with it, in every locale file.
+- **Icon Bundle.** Every icon the app uses is manually listed in `nuxt.config.ts`'s `icon.clientBundle.icons`.
 - **Don't add a server-side guard against something the key design already neutralises.**
 
 ### Test writing best practices

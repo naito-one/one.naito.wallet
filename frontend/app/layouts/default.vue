@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { pg } from '~/db/database'
 import { session } from '~/lib/session'
-import '@electric-sql/pglite-repl/webcomponent'
+
+if (import.meta.dev) {
+  // @ts-ignore
+  await import('@electric-sql/pglite-repl/webcomponent')
+}
 
 const { t, localeProperties } = useI18n()
 const route = useRoute()
@@ -30,11 +34,12 @@ useHead({
       <NavLogin v-else />
     </header>
     <slot />
-    <!-- TODO: remove when dev is done -->
-    <details>
-      <summary @click="openRepl = !openRepl">Open REPL</summary>
-      <pglite-repl v-if="openRepl" class="flex h-96" :pg="pg" />
-    </details>
+    <DevOnly>
+      <details>
+        <summary @click="openRepl = !openRepl">Open REPL</summary>
+        <pglite-repl v-if="openRepl" class="flex h-96" :pg="pg" />
+      </details>
+    </DevOnly>
     <NavBar />
   </main>
   <UnlockModal />

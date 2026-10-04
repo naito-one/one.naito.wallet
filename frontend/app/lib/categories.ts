@@ -1,0 +1,455 @@
+import * as schema from '~/db/schema'
+import type { LocalTx } from '~/sync/store'
+
+/**
+ * The category every half of a transfer belongs to
+ */
+export const TRANSFERS = 'transfers'
+
+/**
+ * The category an opening balance and a correction against a real-world statement belong to (docs/architecture.md)
+ */
+export const ADJUSTMENTS = 'adjustments'
+
+/**
+ * The keys of the categories every wallet gets, which the user cannot delete and which code recognises a category by. A category's name is user-editable, so nothing ever keys off it
+ */
+export const PROTECTED_KEYS = [TRANSFERS, ADJUSTMENTS]
+
+interface CategoryTemplate {
+  name: string
+  color: string
+  icon: string
+  key?: string
+  children?: CategoryTemplate[]
+}
+
+// names are stored in English and the user renames them, since a category is wallet data the server cannot read and every device holding the wallet has to agree on it
+// TODO: wallet-spa also shipped a "business" template (public/assets/businessCategories.json). port it once the create-wallet modal offers a choice of template
+const DEFAULT_CATEGORIES: CategoryTemplate[] = [
+  {
+    name: 'Transfers',
+    color: '#206270',
+    icon: 'material-symbols:sync-alt-rounded',
+    key: TRANSFERS,
+  },
+  {
+    name: 'Adjustments',
+    color: '#6b6b6b',
+    icon: 'material-symbols:tune-rounded',
+    key: ADJUSTMENTS,
+  },
+  {
+    name: 'Food, drinks',
+    color: '#bf1e4e',
+    icon: 'material-symbols:restaurant-rounded',
+    children: [
+      {
+        name: 'Bar, cafe',
+        color: '#bf1e4e',
+        icon: 'material-symbols:wine-bar-outline-rounded',
+      },
+      {
+        name: 'Groceries',
+        color: '#bf1e4e',
+        icon: 'material-symbols:grocery',
+      },
+      {
+        name: 'Restaurant, fast-food',
+        color: '#bf1e4e',
+        icon: 'material-symbols:lunch-dining-outline-rounded',
+      },
+    ],
+  },
+  {
+    name: 'Shopping',
+    color: '#23a3c6',
+    icon: 'material-symbols:shopping-bag-outline',
+    children: [
+      {
+        name: 'Clothes, shoes',
+        color: '#23a3c6',
+        icon: 'material-symbols:apparel-outline',
+      },
+      {
+        name: 'Electronics, accessories',
+        color: '#23a3c6',
+        icon: 'material-symbols:devices-other-outline-rounded',
+      },
+      {
+        name: 'Home, garden',
+        color: '#23a3c6',
+        icon: 'material-symbols:home-and-garden-outline-rounded',
+      },
+      {
+        name: 'Pets, animals',
+        color: '#23a3c6',
+        icon: 'material-symbols:pets',
+      },
+      {
+        name: 'Stationery, tools',
+        color: '#23a3c6',
+        icon: 'material-symbols:square-foot',
+      },
+    ],
+  },
+  {
+    name: 'Housing',
+    color: '#d6ae42',
+    icon: 'material-symbols:cottage-outline-rounded',
+    children: [
+      {
+        name: 'Energy, utilities',
+        color: '#d6ae42',
+        icon: 'material-symbols:bolt-outline-rounded',
+      },
+      {
+        name: 'Maintenance, repairs',
+        color: '#d6ae42',
+        icon: 'material-symbols:construction-rounded',
+      },
+      {
+        name: 'Mortgage',
+        color: '#d6ae42',
+        icon: 'material-symbols:real-estate-agent-outline-rounded',
+      },
+      {
+        name: 'Property insurance',
+        color: '#d6ae42',
+        icon: 'material-symbols:shield-with-house-outline-rounded',
+      },
+      {
+        name: 'Rent',
+        color: '#d6ae42',
+        icon: 'material-symbols:key-outline-rounded',
+      },
+      {
+        name: 'Services',
+        color: '#d6ae42',
+        icon: 'material-symbols:mop-outline',
+      },
+    ],
+  },
+  {
+    name: 'Transportation',
+    color: '#899499',
+    icon: 'material-symbols:directions-bus-outline-rounded',
+    children: [
+      {
+        name: 'Business trips',
+        color: '#899499',
+        icon: 'material-symbols:work-outline',
+      },
+      {
+        name: 'Long distance',
+        color: '#899499',
+        icon: 'material-symbols:travel-rounded',
+      },
+      {
+        name: 'Public transport',
+        color: '#899499',
+        icon: 'material-symbols:train-outline-rounded',
+      },
+      {
+        name: 'Taxi',
+        color: '#899499',
+        icon: 'material-symbols:local-taxi-outline-rounded',
+      },
+    ],
+  },
+  {
+    name: 'Vehicle',
+    color: '#cf22d8',
+    icon: 'material-symbols:directions-car-outline-rounded',
+    children: [
+      {
+        name: 'Fuel, electricity',
+        color: '#cf22d8',
+        icon: 'material-symbols:ev-station-outline-rounded',
+      },
+      {
+        name: 'Leasing',
+        color: '#cf22d8',
+        icon: 'material-symbols:payments-outline-rounded',
+      },
+      {
+        name: 'Parking',
+        color: '#cf22d8',
+        icon: 'material-symbols:local-parking-rounded',
+      },
+      {
+        name: 'Rentals',
+        color: '#cf22d8',
+        icon: 'material-symbols:car-rental-outline-rounded',
+      },
+      {
+        name: 'Vehicle insurance',
+        color: '#cf22d8',
+        icon: 'material-symbols:contract-outline-rounded',
+      },
+      {
+        name: 'Vehicle maintenance',
+        color: '#cf22d8',
+        icon: 'material-symbols:build-outline-rounded',
+      },
+    ],
+  },
+  {
+    name: 'Life, entertainement',
+    color: '#7bc944',
+    icon: 'material-symbols:boy-rounded',
+    children: [
+      {
+        name: 'Active sport, fitness',
+        color: '#7bc944',
+        icon: 'material-symbols:fitness-center-rounded',
+      },
+      {
+        name: 'Books, audio, subscriptions',
+        color: '#7bc944',
+        icon: 'material-symbols:book-2-outline-rounded',
+      },
+      {
+        name: 'Charity, gifts',
+        color: '#7bc944',
+        icon: 'material-symbols:featured-seasonal-and-gifts',
+      },
+      {
+        name: 'Culture, sport events',
+        color: '#7bc944',
+        icon: 'material-symbols:sign-language-outline-rounded',
+      },
+      {
+        name: 'Education, development',
+        color: '#7bc944',
+        icon: 'material-symbols:school-outline-rounded',
+      },
+      {
+        name: 'Health care, doctor',
+        color: '#7bc944',
+        icon: 'material-symbols:health-and-safety-outline-rounded',
+      },
+      {
+        name: 'Hobbies',
+        color: '#7bc944',
+        icon: 'material-symbols:favorite-outline-rounded',
+      },
+      {
+        name: 'Holiday, trips, hotels',
+        color: '#7bc944',
+        icon: 'material-symbols:your-trips-outline-rounded',
+      },
+      {
+        name: 'Life events',
+        color: '#7bc944',
+        icon: 'material-symbols:cake-outline-rounded',
+      },
+      {
+        name: 'Lottery, gambling',
+        color: '#7bc944',
+        icon: 'material-symbols:casino-outline',
+      },
+      {
+        name: 'TV, streaming',
+        color: '#7bc944',
+        icon: 'material-symbols:tv-gen-outline-rounded',
+      },
+      {
+        name: 'Wellness, beauty',
+        color: '#7bc944',
+        icon: 'material-symbols:health-and-beauty-outline-rounded',
+      },
+    ],
+  },
+  {
+    name: 'Communication, PC',
+    color: '#444ea3',
+    icon: 'material-symbols:desktop-windows-outline-rounded',
+    children: [
+      {
+        name: 'Internet',
+        color: '#444ea3',
+        icon: 'material-symbols:wifi-rounded',
+      },
+      {
+        name: 'Phone, cell phone',
+        color: '#444ea3',
+        icon: 'material-symbols:call-outline-rounded',
+      },
+      {
+        name: 'Postal services',
+        color: '#444ea3',
+        icon: 'material-symbols:mail-outline-rounded',
+      },
+      {
+        name: 'Software, apps, games',
+        color: '#444ea3',
+        icon: 'material-symbols:deployed-code-update-outline-rounded',
+      },
+    ],
+  },
+  {
+    name: 'Financial expenses',
+    color: '#27b58d',
+    icon: 'material-symbols:payments-outline-rounded',
+    children: [
+      {
+        name: 'Advisory',
+        color: '#27b58d',
+        icon: 'material-symbols:partner-exchange-outline-rounded',
+      },
+      {
+        name: 'Charges, Fees',
+        color: '#27b58d',
+        icon: 'material-symbols:toll-outline-rounded',
+      },
+      {
+        name: 'Fines',
+        color: '#27b58d',
+        icon: 'material-symbols:gavel-rounded',
+      },
+      {
+        name: 'Insurances',
+        color: '#27b58d',
+        icon: 'material-symbols:contract-outline-rounded',
+      },
+      {
+        name: 'Loan, interests',
+        color: '#27b58d',
+        icon: 'material-symbols:credit-card-outline',
+      },
+      {
+        name: 'Taxes',
+        color: '#27b58d',
+        icon: 'material-symbols:send-money-rounded',
+      },
+    ],
+  },
+  {
+    name: 'Investments',
+    color: '#d63956',
+    icon: 'material-symbols:currency-exchange-rounded',
+    children: [
+      {
+        name: 'Collections',
+        color: '#d63956',
+        icon: 'material-symbols:apps',
+      },
+      {
+        name: 'Financial investments',
+        color: '#d63956',
+        icon: 'material-symbols:finance-mode-rounded',
+      },
+      {
+        name: 'Realty',
+        color: '#d63956',
+        icon: 'material-symbols:apartment-rounded',
+      },
+      {
+        name: 'Savings',
+        color: '#d63956',
+        icon: 'material-symbols:savings-outline-rounded',
+      },
+      {
+        name: 'Vehicles, chattels',
+        color: '#d63956',
+        icon: 'material-symbols:garage-outline-rounded',
+      },
+    ],
+  },
+  {
+    name: 'Income',
+    color: '#f7d033',
+    icon: 'material-symbols:finance-chip-outline',
+    children: [
+      {
+        name: 'Checks, coupons',
+        color: '#f7d033',
+        icon: 'material-symbols:checkbook-outline-rounded',
+      },
+      {
+        name: 'Dues, grants',
+        color: '#f7d033',
+        icon: 'material-symbols:verified-outline-rounded',
+      },
+      {
+        name: 'Gifts',
+        color: '#f7d033',
+        icon: 'material-symbols:featured-seasonal-and-gifts',
+      },
+      {
+        name: 'Interests, dividends',
+        color: '#f7d033',
+        icon: 'material-symbols:request-quote-outline-rounded',
+      },
+      {
+        name: 'Lending, renting',
+        color: '#f7d033',
+        icon: 'material-symbols:credit-card-outline',
+      },
+      {
+        name: 'Lottery, gambling',
+        color: '#f7d033',
+        icon: 'material-symbols:casino-outline',
+      },
+      {
+        name: 'Refunds (tax, purchase)',
+        color: '#f7d033',
+        icon: 'material-symbols:undo-rounded',
+      },
+      {
+        name: 'Rental income',
+        color: '#f7d033',
+        icon: 'material-symbols:wifi-home-outline-rounded',
+      },
+      {
+        name: 'Sale',
+        color: '#f7d033',
+        icon: 'material-symbols:package-2-outline',
+      },
+      {
+        name: 'Wage, invoices',
+        color: '#f7d033',
+        icon: 'material-symbols:money-outline-rounded',
+      },
+    ],
+  },
+  {
+    name: 'Others',
+    color: '#707070',
+    icon: 'material-symbols:other-admission-outline-rounded',
+    children: [
+      {
+        name: 'Missing',
+        color: '#707070',
+        icon: 'material-symbols:unknown-document-outline-rounded',
+      },
+    ],
+  },
+]
+
+/**
+ * Store the categories a new wallet starts with, parents before their children
+ *
+ * Runs inside the transaction that creates the wallet, so a wallet never exists without the categories a record needs
+ */
+export async function insertDefaultCategories(tx: LocalTx, walletId: string) {
+  const rows: (typeof schema.categories.$inferInsert)[] = []
+  const flatten = (nodes: CategoryTemplate[], categoryId: string | null) => {
+    for (const node of nodes) {
+      const id = crypto.randomUUID()
+      rows.push({
+        id,
+        walletId,
+        categoryId,
+        name: node.name,
+        color: node.color,
+        icon: node.icon,
+        key: node.key ?? null,
+      })
+      flatten(node.children ?? [], id)
+    }
+  }
+  flatten(DEFAULT_CATEGORIES, null)
+  await tx.insert(schema.categories).values(rows)
+}

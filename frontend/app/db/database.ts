@@ -11,7 +11,7 @@ import {
 import type { PgColumn, PgSelectConfig } from 'drizzle-orm/pg-core'
 import { PgDialect } from 'drizzle-orm/pg-core/dialect'
 import { drizzle, type PgliteDatabase } from 'drizzle-orm/pglite'
-import { onScopeDispose, shallowRef, watch } from 'vue'
+import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import { DB_NAME } from './name'
 import * as schema from './schema'
 
@@ -96,19 +96,28 @@ export async function requestPersistence(): Promise<boolean> {
 await openDatabase()
 
 /**
+ * A Drizzle select, typed from the builder itself
+ */
+type LiveSelect<T extends unknown[]> = SQLWrapper & {
+  _: { result: T; config: PgSelectConfig }
+}
+
+/**
  * Live query on a Drizzle select, with rows mapped the way Drizzle maps its own results: property names and decoded values
  *
  * Resubscribes when the tab reconnects to the worker, since the connection it was closed with delivers nothing
  *
- * @param query The select to watch, typed from the builder itself
+ * @param query The select to watch, or a getter returning it, which resubscribes whenever what it reads changes
  * @param key The column that identifies a row, which the incremental query diffs by
  */
 export function liveIncrementalQuery<T extends unknown[]>(
-  query: SQLWrapper & { _: { result: T; config: PgSelectConfig } },
+  query: LiveSelect<T> | (() => LiveSelect<T>),
   key: PgColumn,
 ) {
-  const { sql, params } = dialect.sqlToQuery(query.getSQL())
-  const fields = orderSelectedFields(query._.config.fields)
+  const source =
+    typeof query === 'function'
+      ? computed(query)
+      : shallowRef(query as LiveSelect<T>)
   const rows = shallowRef<T>()
   let unsubscribe: (() => Promise<void>) | undefined
 
@@ -119,12 +128,14 @@ export function liveIncrementalQuery<T extends unknown[]>(
   }
 
   watch(
-    current,
-    (connection) => {
+    [current, source],
+    ([connection, select]) => {
       void stop()
       if (!connection) {
         return
       }
+      const { sql, params } = dialect.sqlToQuery(select.getSQL())
+      const fields = orderSelectedFields(select._.config.fields)
       // the connection this subscription belongs to, so one opened later isn't unsubscribed by an answer arriving late
       const subscribed = connection
       void connection.live

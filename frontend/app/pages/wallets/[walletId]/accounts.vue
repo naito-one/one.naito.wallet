@@ -4,16 +4,9 @@ definePageMeta({
 })
 
 const route = useRoute()
-const localePath = useLocalePath()
 
-const walletId =
-  typeof route.params.id === 'string' ? route.params.id : undefined
-
-// nullish wallet id: navigate straight away
-// TODO: navigate if the wallet doesn't exist as well
-if (!walletId) {
-  await navigateTo(localePath('/'))
-}
+// the global wallet middleware refuses a route whose walletId isn't a UUID, and the wallet layout sends the user back when no such wallet exists
+const walletId = computed(() => route.params.walletId as string)
 </script>
 
 <template>

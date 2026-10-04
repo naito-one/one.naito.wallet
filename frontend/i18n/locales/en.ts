@@ -22,6 +22,10 @@ export default {
      * Generic message for validating a field that has to repeat another one, where the other field's name is interpolated as {field}
      */
     mustMatch: 'Must match "{field}"',
+    /**
+     * Generic message for validating a field that has to be a number
+     */
+    number: 'Must be a number',
   },
   general: {
     /**
@@ -57,10 +61,30 @@ export default {
       description:
         'This session was ended by another device, or it expired. Log in again to carry on.',
     },
+    walletNotFound: {
+      /**
+       * Title of the toast shown when the wallet a link names doesn't exist on this device. The user is sent to the wallets overview at the same time
+       */
+      title: "This wallet doesn't exist",
+      /**
+       * Description of the toast shown when the wallet a link names doesn't exist on this device. The user is sent to the wallets overview at the same time
+       */
+      description:
+        'It may have been deleted, or the link may be wrong. Open it from the list of your wallets instead.',
+    },
     /**
      * Label of the button that closes a modal without doing anything
      */
     cancel: 'Cancel',
+    /**
+     * Names of the currencies an account can be held in, shown beside the currency code in the account form
+     */
+    currencies: {
+      CHF: 'Swiss franc',
+      EUR: 'Euro',
+      GBP: 'Pound sterling',
+      USD: 'US dollar',
+    },
     /**
      * Label of the button that closes a modal showing information, where there is nothing to cancel
      */
@@ -452,56 +476,243 @@ export default {
         },
       },
     },
-    'wallets-id': {
+    'wallets-walletId': {
       /**
        * Title of the overview page of a wallet, also shown as label in the sidebar
        */
-      'wallets-id': 'Overview',
+      'wallets-walletId': 'Overview',
     },
-    'wallets-id-accounts': {
+    'wallets-walletId-accounts': {
       /**
        * Title of the accounts page of a wallet, also shown as label in the sidebar
        */
-      'wallets-id-accounts': 'Accounts',
+      'wallets-walletId-accounts': 'Accounts',
     },
-    'wallets-id-records': {
+    'wallets-walletId-records': {
       /**
        * Title of the records page of a wallet, also shown as label in the sidebar
        */
-      'wallets-id-records': 'Records',
+      'wallets-walletId-records': 'Records',
     },
-    'wallets-id-statistics': {
+    'wallets-walletId-statistics': {
       /**
        * Title of the statistics page of a wallet, also shown as label in the sidebar
        */
-      'wallets-id-statistics': 'Statistic',
+      'wallets-walletId-statistics': 'Statistic',
     },
-    'wallets-id-planned': {
+    'wallets-walletId-planned': {
       /**
        * Title of the planned payments page of a wallet, also shown as label in the sidebar
        */
-      'wallets-id-planned': 'Planned payments',
+      'wallets-walletId-planned': 'Planned payments',
     },
-    'wallets-id-debts': {
+    'wallets-walletId-debts': {
       /**
        * Title of the debts page of a wallet, also shown as label in the sidebar
        */
-      'wallets-id-debts': 'Debts',
+      'wallets-walletId-debts': 'Debts',
     },
-    'wallets-id-categories': {
+    'wallets-walletId-categories': {
       /**
        * Title of the categories page of a wallet, also shown as label in the sidebar
        */
-      'wallets-id-categories': 'Categories',
+      'wallets-walletId-categories': 'Categories',
     },
-    'wallets-id-labels': {
+    'wallets-walletId-labels': {
       /**
        * Title of the labels page of a wallet, also shown as label in the sidebar
        */
-      'wallets-id-labels': 'Labels',
+      'wallets-walletId-labels': 'Labels',
     },
   },
   components: {
+    accountFormModal: {
+      /**
+       * Title of the modal creating an account, and label of its submit button
+       */
+      create: 'Create account',
+      /**
+       * Title of the modal editing an account, and label of its submit button
+       */
+      update: 'Edit account',
+      /**
+       * Label of the account name field
+       */
+      name: 'Name',
+      /**
+       * Placeholder of the account name field
+       */
+      namePlaceholder: 'Cash',
+      /**
+       * Label of the account colour field, which picks the colour the account is shown in
+       */
+      color: 'Colour',
+      /**
+       * Label of the account currency field
+       */
+      currency: 'Currency',
+      /**
+       * Label of the field holding what the account held when the user started tracking it
+       */
+      openingBalance: 'Opening balance',
+      /**
+       * Description under the opening balance field, explaining that it is stored as an ordinary record and is edited there afterwards
+       */
+      openingBalanceDescription:
+        'Stored as a record under the "Adjustments" category. Edit it there later, like any other record.',
+      /**
+       * Label of the field holding the date the opening balance is dated at
+       */
+      openingBalanceDate: 'Opening balance date',
+      /**
+       * Title of the error notification shown when the account could not be stored
+       */
+      failed: 'Could not save the account',
+    },
+    categoryPicker: {
+      /**
+       * Label of the category button while no category is picked yet
+       */
+      none: 'Choose a category',
+      /**
+       * Title of the modal listing the categories to pick from
+       */
+      title: 'Choose a category',
+    },
+    overviewAccounts: {
+      /**
+       * Heading of the accounts section of a wallet's overview page
+       */
+      title: 'Accounts',
+      /**
+       * Aria label of the button leading to the accounts page, where accounts are managed
+       */
+      manage: 'Manage accounts',
+      /**
+       * Label of the button opening the modal that creates an account
+       */
+      create: 'Create account',
+    },
+    overviewRecords: {
+      /**
+       * Heading of the records section of a wallet's overview page
+       */
+      title: 'Latest records',
+      /**
+       * Aria label of the selector choosing how far back the records go
+       */
+      span: 'Show records of the last',
+    },
+    overviewTotal: {
+      /**
+       * Heading above the sum of every account's balance, on a wallet's overview page
+       */
+      title: 'All accounts',
+    },
+    recordCreateButton: {
+      /**
+       * Label of the entry creating one record, and aria label of the button opening the menu
+       */
+      record: 'New record',
+      /**
+       * Label of the entry creating a transfer, which is money moved between two accounts of the wallet
+       */
+      transfer: 'New transfer',
+    },
+    recordFormModal: {
+      /**
+       * Title of the modal creating a record, and label of its submit button
+       */
+      create: 'Create record',
+      /**
+       * Title of the modal creating a transfer, and label of its submit button
+       */
+      createTransfer: 'Create transfer',
+      /**
+       * Title of the modal editing a record, and label of its submit button
+       */
+      update: 'Edit record',
+      /**
+       * Label of the account field of a record
+       */
+      account: 'Account',
+      /**
+       * Label of the account a transfer takes money from
+       */
+      fromAccount: 'From account',
+      /**
+       * Label of the account a transfer puts money into
+       */
+      toAccount: 'To account',
+      /**
+       * Message shown when a transfer would move money from an account into itself
+       */
+      sameAccount: 'Must be another account',
+      /**
+       * Label of the category field of a record
+       */
+      category: 'Category',
+      /**
+       * Label of the amount field of a record. A negative amount is money spent and a positive one is money received
+       */
+      value: 'Amount',
+      /**
+       * Label of the field naming who the money went to or came from
+       */
+      payee: 'Payee',
+      /**
+       * Placeholder of the payee field
+       */
+      payeePlaceholder: 'Groceries Ltd.',
+      /**
+       * Label of the free text field describing a record
+       */
+      description: 'Description',
+      /**
+       * Placeholder of the description field
+       */
+      descriptionPlaceholder: 'Monthly groceries',
+      /**
+       * Label of the field holding when a record happened
+       */
+      datetime: 'Date and time',
+      /**
+       * Label of the field attaching labels to a record
+       */
+      labels: 'Labels',
+      /**
+       * Label of the button deleting a record, and title of the modal confirming it
+       */
+      delete: 'Delete record',
+      /**
+       * Paragraph of the modal confirming the deletion of a record
+       */
+      deleteWarning:
+        'This record will be deleted on every device holding this wallet.',
+      /**
+       * Paragraph of the modal confirming the deletion of a record that is one half of a transfer, where both halves go
+       */
+      deleteTransferWarning:
+        'Both halves of this transfer will be deleted, on every device holding this wallet.',
+      /**
+       * Title of the error notification shown when the record could not be stored
+       */
+      failed: 'Could not save the record',
+      /**
+       * Title of the error notification shown when the record could not be deleted
+       */
+      deleteFailed: 'Could not delete the record',
+    },
+    recordItem: {
+      /**
+       * Shown in place of the category of a record that is one half of a transfer
+       */
+      transfer: 'Transfer',
+      /**
+       * Shown in place of the category of a record whose category this device does not hold
+       */
+      unknownCategory: 'Unknown category',
+    },
     logoutModal: {
       /**
        * Title of the modal asking the user to confirm logging out

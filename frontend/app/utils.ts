@@ -1,3 +1,4 @@
+import Color from 'colorjs.io'
 import { Buffer } from 'buffer'
 import { z } from 'zod'
 import { nextTick } from 'vue'
@@ -58,4 +59,31 @@ export async function runAfterRedraw() {
       requestAnimationFrame(resolve)
     })
   })
+}
+
+const black = new Color('black')
+const white = new Color('white')
+
+/**
+ * True if black text reads better than white text over `backgroundColor`, by APCA contrast
+ *
+ * @param backgroundColor Any color notation `colorjs.io` parses, such as a HEX string
+ */
+export function useBlackText(backgroundColor: string) {
+  const background = new Color(backgroundColor)
+  return (
+    Math.abs(background.contrast(black, 'APCA')) >
+    Math.abs(background.contrast(white, 'APCA'))
+  )
+}
+
+/**
+ * Whether the string is a UUID, in any version
+ *
+ * A route parameter is checked with this before it reaches a query, since PGlite rejects a `uuid` comparison against anything else with an error rather than an empty result
+ */
+export function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    value,
+  )
 }

@@ -3,6 +3,7 @@ import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import type { ClientSyncTable, Row } from '~/sync/registry'
 import { createLocalStore, type LocalTx } from '~/sync/store'
+import { insertDefaultCategories } from './categories'
 import { claimWallet, forgetDomainKey, ownKeySource, session } from './session'
 
 /**
@@ -32,7 +33,7 @@ async function insertWallet(tx: LocalTx, id: string, name: string) {
 }
 
 /**
- * Create an empty wallet
+ * Create a wallet holding nothing but its default categories
  *
  * @returns The new wallet's id
  */
@@ -40,6 +41,8 @@ export async function createWallet(name: string) {
   const walletId = crypto.randomUUID()
   await db.transaction(async (tx) => {
     await insertWallet(tx, walletId, name)
+    // a fork copies the categories of the wallet it came from instead, so only a wallet created from nothing gets the defaults
+    await insertDefaultCategories(tx, walletId)
   })
   return walletId
 }

@@ -1,30 +1,71 @@
 <script setup lang="ts">
-import { pg } from '~/db/database'
+import { not } from 'drizzle-orm'
+import { db, liveIncrementalQuery, pg } from '~/db/database'
+import * as schema from '~/db/schema'
 import type { NavigationMenuItem } from '@nuxt/ui'
-import '@electric-sql/pglite-repl/webcomponent'
+
+if (import.meta.dev) {
+  // @ts-ignore
+  await import('@electric-sql/pglite-repl/webcomponent')
+}
 
 const runtimeConfig = useRuntimeConfig()
 const { t, localeProperties } = useI18n()
 const route = useRoute()
+const { $sync } = useNuxtApp()
+const notFound = useWalletNotFound()
 
 const openRepl = ref(false)
 
-const walletId = computed(() =>
-  typeof route.params.id === 'string' ? route.params.id : undefined,
-)
+// the global wallet middleware turns away a route whose walletId isn't a UUID, so every wallet page is shown one
+const walletId = computed(() => route.params.walletId as string)
 const basePath = computed(() => `/wallets/${walletId.value}`)
+
+// no page lists the wallets stream, and without it the layout could never tell a wallet that doesn't exist from one that hasn't arrived yet
+$sync.setDemand('wallet', ['wallets'])
+onScopeDispose(() => $sync.setDemand('wallet', []))
+
+// every wallet rather than the one the route names, so the query takes no parameter that could be gone while the layout is being torn down
+const wallets = liveIncrementalQuery(
+  db.select().from(schema.wallets).where(not(schema.wallets.deleted)),
+  schema.wallets.id,
+)
+const loading = useFirstSync(['wallets'], wallets)
+
+/**
+ * The wallet the route names, undefined while its row hasn't arrived and when it doesn't exist
+ *
+ * A wallet we hold no key for has no row at all, so it reads as one that doesn't exist and the user is sent back to their list of wallets
+ */
+const wallet = computed(() =>
+  (wallets.rows.value ?? []).find((row) => row.id === walletId.value),
+)
+
+// a deleted wallet counts as one that doesn't exist, the same way the overview leaves it out of its list
+watchEffect(() => {
+  if (!loading.value && !wallet.value) {
+    void notFound()
+  }
+})
 
 const routeName = computed(() => route.name?.toString())
 
-// TODO: add actual wallet name to chunks of page name
 useHead({
-  // use translated page name in title, using the common pattern "pages.pageName.pageName"
-  // don't show the page name of it's the overview page
-  titleTemplate: (titleChunk) => {
-    return titleChunk
-      ? `${routeName.value === 'wallets-id' ? '' : $t(`pages.${routeName.value}.${routeName.value}`) + ' | '}My personal Wallet | ${t('nuxtSiteConfig.name')}`
-      : t('nuxtSiteConfig.name')
+  // the parts are template params rather than reads inside the template, since unhead only tracks the refs it finds in the head input: a name arriving with the wallet's row would otherwise never reach the title
+  templateParams: {
+    // the page name follows the common pattern "pages.pageName.pageName", and the overview goes without one
+    page: computed(() =>
+      routeName.value === 'wallets-walletId'
+        ? ''
+        : t(`pages.${routeName.value}.${routeName.value}`),
+    ),
+    wallet: computed(() => wallet.value?.name ?? ''),
+    // not called "site", which Nuxt SEO owns and fills with the whole site config object
+    appName: computed(() => t('nuxtSiteConfig.name')),
   },
+  // unhead drops an empty part along with the separator beside it, so a wallet whose name we don't know yet leaves no gap
+  titleTemplate: (titleChunk) =>
+    titleChunk ? '%page %separator %wallet %separator %appName' : '%appName',
   htmlAttrs: {
     dir: () => localeProperties.value.dir || 'ltr',
   },
@@ -71,7 +112,7 @@ const items = computed<NavigationMenuItem[]>(() =>
   base.value.map((x) => ({
     href: `${basePath.value}/${x.rel}`,
     label: t(
-      `pages.wallets-id${x.rel ? '-' + x.rel : ''}.wallets-id${x.rel ? '-' + x.rel : ''}`,
+      `pages.wallets-walletId${x.rel ? '-' + x.rel : ''}.wallets-walletId${x.rel ? '-' + x.rel : ''}`,
     ),
     icon: x.icon,
   })),
@@ -136,15 +177,16 @@ const items = computed<NavigationMenuItem[]>(() =>
         </UTooltip>
       </header>
       <div class="m-6 flex h-9 items-center justify-center">
-        <!-- TODO: actual wallet name -->
-        <h1 class="text-center">My personal Wallet</h1>
+        <USkeleton v-if="!wallet" class="h-6 w-48" />
+        <h1 v-else class="text-center">{{ wallet.name }}</h1>
       </div>
       <slot />
-      <!-- TODO: remove when dev is done -->
-      <details>
-        <summary @click="openRepl = !openRepl">Open REPL</summary>
-        <pglite-repl v-if="openRepl" class="flex h-96" :pg="pg" />
-      </details>
+      <DevOnly>
+        <details>
+          <summary @click="openRepl = !openRepl">Open REPL</summary>
+          <pglite-repl v-if="openRepl" class="flex h-96" :pg="pg" />
+        </details>
+      </DevOnly>
     </main>
   </div>
   <UnlockModal />
