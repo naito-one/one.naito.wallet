@@ -81,7 +81,7 @@ jobs:
       - name: Push Docker image
         run: docker push ${{ steps.meta.outputs.tags }}
 
-      - name: "Deploy to Jelastic"
+      - name: 'Deploy to Jelastic'
         uses: Bashek/jelastic-redeploy-action@v1
         with:
           login: ${{ secrets.JELASTIC_LOGIN }}
@@ -92,7 +92,7 @@ jobs:
           tag: ${{ steps.meta.outputs.tag-names }}
           node-id: ${{ fromJson(env.JELASTIC_NODE_IDS)[steps.meta.outputs.tag-names] }}
 
-  # Creates a GitHub Release from CHANGELOG.md on push to prod. Skips silently if a release for the current backend/package.json version already exists, so a redeploy without a version bump (a hotfix) doesn't fail — see CHANGELOG.md for the release process.
+  # Creates a GitHub Release from CHANGELOG.md on push to prod. Skips silently if a release for the current package.json version already exists, so a redeploy without a version bump (a hotfix) doesn't fail — see CHANGELOG.md for the release process.
   release:
     needs: build-push-deploy
     if: github.ref == 'refs/heads/prod'
@@ -110,7 +110,7 @@ jobs:
 
       - name: Read version
         id: version
-        run: echo "version=$(node -p "require('./backend/package.json').version")" >> "$GITHUB_OUTPUT"
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
       - name: Check for an existing release
         id: existing

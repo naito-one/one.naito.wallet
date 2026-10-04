@@ -23,6 +23,14 @@ A local-first, end-to-end encrypted, self-hostable personal finance app.
 
 Both workspaces run on Node 22, as `frontend/package.json`'s `devEngines` and the CI workflows declare.
 
+The repo root has its own `package.json`, for tooling that spans both workspaces and uses pnpm:
+
+```bash
+pnpm install
+```
+
+This installs Prettier (with its one plugin, `prettier-plugin-tailwindcss`, for class sorting) and husky, and sets up a git pre-commit hook (`.husky/pre-commit`) that formats every staged file before the commit is made, repo-wide. It needs no further setup once run.
+
 Backend:
 
 ```bash
@@ -46,7 +54,7 @@ The frontend uses pnpm, not npm. The local database is PGlite, kept in the brows
 There is no login screen yet, so nothing syncs until the browser holds a session. Register an account with `POST /api/users` (any username, a 32-byte salt and placeholder key material, all base64), then store the `{ token, userId }` it returns and reload:
 
 ```js
-localStorage.setItem("nt1:wallet:session", JSON.stringify({ token, userId }));
+localStorage.setItem('nt1:wallet:session', JSON.stringify({ token, userId }))
 ```
 
 ### Code best practices

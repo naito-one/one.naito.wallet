@@ -33,5 +33,5 @@ description: Drive a change through design, critique, tests, implementation and 
 
 ## Phase 5: report
 
-17. Only now that you are done, format all your changes, by running the formatter of each workspace you touched once. This is the last action of the task. Nothing follows it but the report: no test run, no typecheck, no checking the formatting of any file. The formatter turns valid code into valid code, so there is nothing to confirm.
+17. Follow the project's formatting policy, as set out in its `CLAUDE.md` or README. Some projects format on commit automatically and expect you to never run a formatter yourself; others expect you to run it once, as the last action of the task. Either way, nothing follows this step but the report: no test run, no typecheck, no checking the formatting of any file. A formatter turns valid code into valid code, so there is nothing to confirm.
 18. Report back concicely how the design differs from the one the user validated, and a condensed changelog summary. Mention any remaining gaps. Do not mention the issues found by the reviews, or metadata about other steps. Don't list all added tests or other unnecessary details, the user will see the details when they review your code.

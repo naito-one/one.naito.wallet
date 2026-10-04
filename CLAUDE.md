@@ -19,16 +19,17 @@ The README is the developer guide and is imported below; this file only adds wha
 
 ## Releasing
 
-`backend/package.json`'s `version` is the single canonical version for the app — it ships as one Docker image, so the frontend doesn't carry its own. To cut a release: rename `CHANGELOG.md`'s `[Unreleased]` heading to `[X.Y.Z] - YYYY-MM-DD`, bump `backend/package.json` to match, start a fresh empty `[Unreleased]` above it, and push to `prod`.
+The root `package.json`'s `version` is the single canonical version for the app — it ships as one Docker image, so neither the backend nor the frontend carries its own. To cut a release: rename `CHANGELOG.md`'s `[Unreleased]` heading to `[X.Y.Z] - YYYY-MM-DD`, bump the root `package.json` to match, start a fresh empty `[Unreleased]` above it, and push to `prod`.
 
 `.github/workflows/build-push-deploy.yml`'s `release` job then reads that version's section verbatim (via `scripts/get-release-notes.mjs`) and publishes it as a GitHub Release, tagged `vX.Y.Z`. It fails loudly if the version was bumped but the changelog wasn't. It skips silently if a release for that version already exists, so redeploying `prod` without a version bump — a hotfix — is safe and creates nothing.
 
 ## Package managers differ per workspace
 
-- `backend/` uses **npm** (`package-lock.json`)
+- The repo root uses **pnpm** (`pnpm-lock.yaml`), for root-level tooling only: Prettier, husky and the pre-commit hook. It has no `pnpm-workspace.yaml` and doesn't install `backend/` or `frontend/`'s dependencies.
+- `backend/` uses **npm** (`package-lock.json`), because of an Encore bug that otherwise would make pnpm the choice there too.
 - `frontend/` uses **pnpm** (`pnpm-lock.yaml`, `pnpm-workspace.yaml`)
 
-Never run `npm` in `frontend/` or `pnpm` in `backend/`.
+Never run `npm` in `frontend/` or the root, or `pnpm` in `backend/`.
 
 ## Database migrations
 
@@ -48,7 +49,6 @@ Run from `backend/`.
 | `npm test`                  | Vitest, without the `*.db.test.ts` suites. The sync engine tests are fully mocked — no database, no Encore runtime needed                                                                                                      |
 | `encore test`               | Vitest with Encore provisioning test infra, which adds the `*.db.test.ts` suites and gives them a database of their own. Use it after touching anything the database answers for, such as a registration's `visible` condition |
 | `npm run encore:client:gen` | Regenerate the typed API client into `../frontend/app/lib/client.ts`. Re-run after changing any endpoint signature                                                                                                             |
-| `npm run format`            | Prettier over the whole workspace                                                                                                                                                                                              |
 
 ### Services
 
@@ -75,7 +75,6 @@ Run from `frontend/`.
 | `pnpm dev`                     | Dev server                                                                                                                                                                           |
 | `pnpm build` / `pnpm generate` | SSR build / static generation. `generate` is what CI runs, and its output is embedded into the backend Docker image                                                                  |
 | `pnpm preview`                 | Serve a built app                                                                                                                                                                    |
-| `pnpm format`                  | Prettier over the whole workspace                                                                                                                                                    |
 | `pnpm typecheck`               | `vue-tsc` over the whole app, `.vue` files included. Use this to verify a change type checks. TypeScript stays on 6, since `vue-tsc` doesn't run on 7                                |
 | `pnpm test`                    | Vitest. The sync engine tests run against an in-memory PGlite and a fake server, the session tests against a fake accounts server and an in-memory `localStorage`, no backend needed |
 
@@ -95,9 +94,9 @@ The app never sets `op_time` and never talks to the sync engine directly: it wri
 
 ## Formatting
 
-Both workspaces use Prettier with the same base config — **no semicolons, single quotes** — in `frontend/.prettierrc` and `backend/.prettierrc`. The frontend additionally loads `prettier-plugin-tailwindcss` for class sorting. Each has its own `.prettierignore`; the backend's excludes `.claude`, `.encore` and `encore.gen`.
+Prettier, its one plugin (`prettier-plugin-tailwindcss`, for class sorting) and husky are installed only at the repo root (`pnpm install` there). Neither `backend/` nor `frontend/` carries its own copy, its own `.prettierrc` or its own `.prettierignore` — the single root `.prettierrc` and `.prettierignore` cover the whole repo, since Prettier resolves config and ignore rules per file regardless of which directory it's invoked from. There is no per-workspace `format` script; running `prettier --write .` from the root is the only way to bulk-format, and you shouldn't need to run it.
 
-Write valid code and don't spend effort on its style. Run `format` in each workspace you touched once, as the very last step of the task: after the typecheck and the tests, right before reporting back. Never format in between. Prettier rewrites files in ways you can't predict, and a later edit that matches the pre-format text then fails. Do not run tests, then format, then run tests again: trust Prettier to produce valid code as output from valid code as input.
+Write valid code and don't spend effort on its style. A pre-commit hook (`.husky/pre-commit`) formats every staged file before each commit, repo-wide, in one pass. Since commits are the user's to make, this means you never run a formatter yourself during a task — not once, not as a last step. Leave it entirely to the hook.
 
 ## Comment style
 
@@ -109,7 +108,7 @@ JSDoc always uses the three-line block form, never `/** collapsed */`:
 /**
  * kg/L
  */
-export const WATER_DENSITY = 1;
+export const WATER_DENSITY = 1
 ```
 
 Separate paragraphs inside a block with a bare `*` line. Use `@param name Description` with **no dash** before the description.
@@ -125,6 +124,6 @@ Write comments using plain-English sentences, without stacked clauses or ambiguo
 ## Gotchas
 
 - **`backend/encore.gen/` and `backend/.encore/` are CLI-regenerated.** Never edit them. `encore.gen/` currently holds stale entries for `chat`, `pingpong` and `todos` services that no longer exist, so a bare `npx tsc --noEmit` reports errors from it that are not real. Vitest excludes it.
-- **`shared/shared.ts` is the real file**; `backend/lib/shared.ts` and `frontend/app/lib/shared.ts` are symlinks to it. Edit the real path — writing through a symlink is refused. It sits outside both workspaces' Prettier configs, so Prettier falls back to its defaults (semicolons, double quotes) on it. From `backend/`, format it with `npx prettier --config .prettierrc --write ../shared/shared.ts`.
+- **`shared/shared.ts` is the real file**; `backend/lib/shared.ts` and `frontend/app/lib/shared.ts` are symlinks to it. Edit the real path — writing through a symlink is refused.
 - **Encore's static analyser does not infer generics.** `authHandler` and similar must be called with explicit type arguments and assigned to a named const, or the build fails with "generic functions are not yet supported".
 - **Commits are the user's to make.** Do not run `git commit`, `git add` or `git push` unless explicitly asked.

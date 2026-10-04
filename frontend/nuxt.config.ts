@@ -1,8 +1,18 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 
 const appName = 'Naito Wallet'
 // TODO: from env
 const baseUrl = 'https://dev.wallet.naito.one'
+
+// the single canonical version for the whole app lives in the repo root's package.json
+const appVersion = JSON.parse(
+  readFileSync(
+    fileURLToPath(new URL('../package.json', import.meta.url)),
+    'utf8',
+  ),
+).version as string
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
@@ -12,6 +22,12 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
+
+  runtimeConfig: {
+    public: {
+      appVersion,
+    },
+  },
 
   // make `<pglite-repl>` work for development
   vue: {

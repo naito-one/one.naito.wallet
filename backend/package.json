@@ -1,19 +1,16 @@
 {
   "name": "one.naito.wallet.backend",
   "private": true,
-  "version": "0.0.1",
   "description": "Backend of the Naito One Wallet app",
   "license": "FSL-1.1-ALv2",
   "type": "module",
   "scripts": {
     "encore:client:gen": "encore gen client --output=../frontend/app/lib/client.ts --env=local",
     "db:migration:generate": "cd db && drizzle-kit generate",
-    "format": "prettier --write .",
     "test": "vitest run"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
-    "prettier": "^3.9.6",
     "typescript": "^5.2.2",
     "vitest": "^5.0.0"
   },

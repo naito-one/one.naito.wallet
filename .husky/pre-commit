@@ -1,0 +1,13 @@
+#!/usr/bin/env sh
+set -e
+
+# git invokes hooks with cwd already at the repo root, but be explicit since this also gets run manually while testing
+cd "$(git rev-parse --show-toplevel)"
+
+# ACMR: added, copied, modified, renamed. skips deleted files, which have nothing left to format
+# the --quiet run is just an exists-any-staged-file check: it's cheap and avoids capturing filenames into a shell variable, which silently truncates at the first NUL byte in bash and corrupts the -z-separated list below
+if ! git diff --cached --quiet --diff-filter=ACMR; then
+	# -z + xargs -0 keeps filenames with spaces or special characters intact
+	git diff --cached --name-only -z --diff-filter=ACMR | xargs -0 pnpm exec prettier --ignore-unknown --write
+	git diff --cached --name-only -z --diff-filter=ACMR | xargs -0 git add
+fi
