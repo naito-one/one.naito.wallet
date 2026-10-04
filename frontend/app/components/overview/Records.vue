@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { and, desc, eq, getTableColumns, gte, lte, not, sql } from 'drizzle-orm'
 import { DateTime, Duration } from 'luxon'
-import type { AccountWithBalance } from '~/composables/useWalletData'
+import type { AccountWithBalance } from '~/lib/accounts'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
 

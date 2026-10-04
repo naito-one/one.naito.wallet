@@ -72,6 +72,17 @@ export default {
       description:
         'It may have been deleted, or the link may be wrong. Open it from the list of your wallets instead.',
     },
+    debtNotFound: {
+      /**
+       * Title of the toast shown when the debt a link names doesn't exist on this device. The user is sent to the wallet's debts at the same time
+       */
+      title: "This debt doesn't exist",
+      /**
+       * Description of the toast shown when the debt a link names doesn't exist on this device. The user is sent to the wallet's debts at the same time
+       */
+      description:
+        "It may have been deleted, or the link may be wrong. Open it from the list of the wallet's debts instead.",
+    },
     /**
      * Label of the button that closes a modal without doing anything
      */
@@ -487,6 +498,10 @@ export default {
        * Title of the accounts page of a wallet, also shown as label in the sidebar
        */
       'wallets-walletId-accounts': 'Accounts',
+      /**
+       * Label of the button that opens the form creating an account, at the end of the list
+       */
+      create: 'Create an account',
     },
     'wallets-walletId-records': {
       /**
@@ -498,19 +513,82 @@ export default {
       /**
        * Title of the statistics page of a wallet, also shown as label in the sidebar
        */
-      'wallets-walletId-statistics': 'Statistic',
+      'wallets-walletId-statistics': 'Statistics',
+      /**
+       * Shown in place of the statistics, which have no interface yet
+       */
+      empty: 'The statistics are not built yet.',
     },
     'wallets-walletId-planned': {
       /**
        * Title of the planned payments page of a wallet, also shown as label in the sidebar
        */
       'wallets-walletId-planned': 'Planned payments',
+      /**
+       * Shown in place of the list when the wallet has no planned payment. They cannot be created yet
+       */
+      empty: 'This wallet has no planned payment.',
     },
     'wallets-walletId-debts': {
       /**
        * Title of the debts page of a wallet, also shown as label in the sidebar
        */
       'wallets-walletId-debts': 'Debts',
+      /**
+       * Heading of the debts where the user lent money, which they are owed. Also shown as the state of one such debt on its own page
+       */
+      lent: 'Lent',
+      /**
+       * Heading of the debts where the user borrowed money, which they owe. Also shown as the state of one such debt on its own page
+       */
+      borrowed: 'Borrowed',
+      /**
+       * Heading of the debts that are settled or were closed. Also shown as the state of one such debt on its own page
+       */
+      closed: 'Closed',
+      /**
+       * Label of the button that opens the form creating a debt, at the end of the lists
+       */
+      create: 'Create a debt',
+    },
+    'wallets-walletId-debts-debtId': {
+      /**
+       * Title of the page of one debt, shown beside the wallet's name
+       */
+      'wallets-walletId-debts-debtId': 'Debt',
+      /**
+       * Label of the button that opens the form adding a record to the debt, such as a repayment
+       */
+      record: 'Add a record',
+      /**
+       * Label of the button that opens the form editing the debt itself
+       */
+      edit: 'Edit',
+      /**
+       * Label of the button that closes a debt where the user lent money, letting go of what is still owed to them
+       */
+      forgive: 'Forgive the debt',
+      /**
+       * Label of the button that closes a debt where the user borrowed money, letting go of what they still owe
+       */
+      ignore: 'Ignore the debt',
+      /**
+       * Label of the button that opens a closed debt again
+       */
+      reopen: 'Reopen the debt',
+      /**
+       * Body of the modal confirming that a debt is closed
+       */
+      closeWarning:
+        'The debt stays with its records, and what it still holds is written off. You can open it again later.',
+      /**
+       * Body of the modal confirming that a closed debt is opened again
+       */
+      reopenWarning: 'The debt counts again for what it still holds.',
+      /**
+       * Title of the error notification shown when closing or reopening the debt fails
+       */
+      closeFailed: 'Could not change the debt',
     },
     'wallets-walletId-categories': {
       /**
@@ -523,6 +601,10 @@ export default {
        * Title of the labels page of a wallet, also shown as label in the sidebar
        */
       'wallets-walletId-labels': 'Labels',
+      /**
+       * Label of the button to create a new label on the labels page
+       */
+      create: 'Create label',
     },
   },
   components: {
@@ -1211,6 +1293,278 @@ export default {
        * Tooltip of the link to the signup page
        */
       accountTooltip: 'Create an account to sync and share your wallets',
+    },
+    recordSpanPicker: {
+      /**
+       * Accessible name of the select choosing how much time the list of records covers
+       */
+      span: 'Time span',
+      /**
+       * Accessible name of the button moving to the period before the one shown
+       */
+      older: 'Earlier period',
+      /**
+       * Accessible name of the button moving to the period after the one shown
+       */
+      newer: 'Later period',
+      units: {
+        /**
+         * Name of the calendar day as a span the list of records can cover
+         */
+        day: 'Day',
+        /**
+         * Name of the calendar week as a span the list of records can cover
+         */
+        week: 'Week',
+        /**
+         * Name of the calendar month as a span the list of records can cover
+         */
+        month: 'Month',
+        /**
+         * Name of the calendar quarter as a span the list of records can cover
+         */
+        quarter: 'Quarter',
+        /**
+         * Name of the calendar year as a span the list of records can cover
+         */
+        year: 'Year',
+      },
+      relative: {
+        day: {
+          /**
+           * Shown when the list of records covers the current day
+           */
+          current: 'Today',
+          /**
+           * Shown when the list of records covers the day before the current one
+           */
+          previous: 'Yesterday',
+          /**
+           * Shown when the list of records covers an earlier day, where how many days back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: '{count} day ago | {count} days ago',
+        },
+        week: {
+          /**
+           * Shown when the list of records covers the current week
+           */
+          current: 'This week',
+          /**
+           * Shown when the list of records covers the week before the current one
+           */
+          previous: 'Last week',
+          /**
+           * Shown when the list of records covers an earlier week, where how many weeks back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: '{count} week ago | {count} weeks ago',
+        },
+        month: {
+          /**
+           * Shown when the list of records covers the current month
+           */
+          current: 'This month',
+          /**
+           * Shown when the list of records covers the month before the current one
+           */
+          previous: 'Last month',
+          /**
+           * Shown when the list of records covers an earlier month, where how many months back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: '{count} month ago | {count} months ago',
+        },
+        quarter: {
+          /**
+           * Shown when the list of records covers the current quarter
+           */
+          current: 'This quarter',
+          /**
+           * Shown when the list of records covers the quarter before the current one
+           */
+          previous: 'Last quarter',
+          /**
+           * Shown when the list of records covers an earlier quarter, where how many quarters back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: '{count} quarter ago | {count} quarters ago',
+        },
+        year: {
+          /**
+           * Shown when the list of records covers the current year
+           */
+          current: 'This year',
+          /**
+           * Shown when the list of records covers the year before the current one
+           */
+          previous: 'Last year',
+          /**
+           * Shown when the list of records covers an earlier year, where how many years back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: '{count} year ago | {count} years ago',
+        },
+      },
+    },
+    accountDeleteModal: {
+      /**
+       * Title of the modal confirming that an account is deleted
+       */
+      title: 'Delete the account',
+      /**
+       * Body of the modal confirming that an account is deleted, where its name is interpolated as {name}
+       */
+      deleting:
+        'The account "{name}" is deleted on every device holding this wallet.',
+      /**
+       * Second paragraph of the modal confirming that an account is deleted, warning that its records go with it
+       */
+      records:
+        'Its records and planned payments are deleted with it, and the balance they made up is gone.',
+      /**
+       * Title of the error notification shown when deleting the account fails
+       */
+      failed: 'Could not delete the account',
+    },
+    labelFormModal: {
+      /**
+       * Title of the modal creating a label, and label of its submit button
+       */
+      create: 'Create a label',
+      /**
+       * Title of the modal editing a label, and label of its submit button
+       */
+      update: 'Edit the label',
+      /**
+       * Label of the name field of the label form
+       */
+      name: 'Name',
+      /**
+       * Placeholder of the name field of the label form
+       */
+      namePlaceholder: 'Work',
+      /**
+       * Label of the color field of the label form
+       */
+      color: 'Color',
+      /**
+       * Title of the error notification shown when storing the label fails
+       */
+      failed: 'Could not store the label',
+    },
+    labelDeleteModal: {
+      /**
+       * Title of the modal confirming that a label is deleted
+       */
+      title: 'Delete the label',
+      /**
+       * Body of the modal confirming that a label is deleted, where its name is interpolated as {name}
+       */
+      deleting:
+        'The label "{name}" is deleted on every device holding this wallet, and taken off the records and planned payments carrying it.',
+      /**
+       * Title of the error notification shown when deleting the label fails
+       */
+      failed: 'Could not delete the label',
+    },
+    debtItem: {
+      /**
+       * What a debt where the user lent money says under the payee's name, where that name is interpolated as {payee}
+       */
+      lent: '{payee} owes me',
+      /**
+       * What a debt where the user borrowed money says under the payee's name, where that name is interpolated as {payee}
+       */
+      borrowed: 'I owe {payee}',
+      /**
+       * What a debt that is settled or was closed says under the payee's name
+       */
+      closed: 'Settled',
+    },
+    debtFormModal: {
+      /**
+       * Title of the modal creating a debt, and label of its submit button
+       */
+      create: 'Create a debt',
+      /**
+       * Title of the modal editing a debt, and label of its submit button
+       */
+      update: 'Edit the debt',
+      /**
+       * Label of the payee field of the debt form, which is who the money is owed to or by
+       */
+      payee: 'Payee',
+      /**
+       * Placeholder of the payee field of the debt form
+       */
+      payeePlaceholder: 'Jane Doe',
+      /**
+       * Label of the description field of the debt form
+       */
+      description: 'Description',
+      /**
+       * Placeholder of the description field of the debt form
+       */
+      descriptionPlaceholder: 'Concert tickets',
+      /**
+       * Label of the account field of the debt form, which is the account the first record of the debt is booked on
+       */
+      account: 'Account',
+      /**
+       * Label of the amount field of the debt form
+       */
+      value: 'Amount',
+      /**
+       * Description of the amount field of the debt form, saying which sign means what
+       */
+      valueDescription:
+        'A negative amount lends money out, a positive one borrows it.',
+      /**
+       * Label of the date field of the debt form
+       */
+      datetime: 'Date',
+      /**
+       * Label of the labels field of the debt form
+       */
+      labels: 'Labels',
+      /**
+       * Title of the error notification shown when storing the debt fails
+       */
+      failed: 'Could not store the debt',
+    },
+    debtRecordFormModal: {
+      /**
+       * Title of the modal adding a record to a debt, and label of its submit button
+       */
+      title: 'Add a record',
+      /**
+       * Label of the account field of the form adding a record to a debt
+       */
+      account: 'Account',
+      /**
+       * Label of the amount field of the form adding a record to a debt
+       */
+      value: 'Amount',
+      /**
+       * Description of the amount field of the form adding a record to a debt, where what would settle the debt is interpolated as {amount}
+       */
+      valueDescription: '{amount} settles this debt.',
+      /**
+       * Label of the description field of the form adding a record to a debt
+       */
+      description: 'Description',
+      /**
+       * Placeholder of the description field of the form adding a record to a debt
+       */
+      descriptionPlaceholder: 'First repayment',
+      /**
+       * Label of the date field of the form adding a record to a debt
+       */
+      datetime: 'Date',
+      /**
+       * Label of the labels field of the form adding a record to a debt
+       */
+      labels: 'Labels',
+      /**
+       * Title of the error notification shown when storing the record fails
+       */
+      failed: 'Could not store the record',
     },
     unlockModal: {
       /**

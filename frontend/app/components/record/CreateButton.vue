@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { AccountWithBalance } from '~/composables/useWalletData'
+import type { AccountWithBalance } from '~/lib/accounts'
 import * as schema from '~/db/schema'
 
 const props = defineProps<{

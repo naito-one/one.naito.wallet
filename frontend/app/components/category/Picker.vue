@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import * as schema from '~/db/schema'
+import { categoryTree } from '~/lib/categories'
 import { useBlackText } from '~/utils'
 
 const props = defineProps<{
@@ -19,19 +20,7 @@ const current = computed(() =>
   selected.value ? byId.value.get(selected.value) : undefined,
 )
 
-// a category whose parent we don't hold is shown as a root, the way a record whose category we don't hold is shown without one (docs/architecture.md)
-// TODO: handle arbitrary category depth. we cannot know the depth of the tree, so this shows two levels, as wallet-spa did
-const tree = computed(() => {
-  const roots = props.categories.filter(
-    (category) => !category.categoryId || !byId.value.has(category.categoryId),
-  )
-  return roots.map((root) => ({
-    ...root,
-    children: props.categories.filter(
-      (category) => category.categoryId === root.id,
-    ),
-  }))
-})
+const tree = computed(() => categoryTree(props.categories))
 
 function choose(categoryId: string) {
   selected.value = categoryId

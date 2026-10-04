@@ -240,6 +240,12 @@ The same would help `planned_labels` and `record_labels`, whose pairs the server
 
 Open: the server's share, which isn't measured. `protect` checks each foreign key of an incoming record with its own query, up to four per record, so the server likely dominates for a large wallet. Checking a batch's references in one query per table would fix it — see the TODO in `backend/sync/tables/access.ts`. Also open: what other users should see during the lock, beyond the home page saying its owner is rotating it.
 
+### A debt whose records span currencies
+
+A debt has no currency of its own: what it holds is the sum of its records, and each of those belongs to an account with its own currency. A debt whose records sit on accounts in different currencies is therefore summed as one number and shown in one of them, which is wrong.
+
+Most likely candidate: convert all to a reference currency of the user's choice for displaying totals. Same will apply to the overview page.
+
 ### Whether `plannedEntry.approved` is needed at all
 
 If a `records` row's existence, matched by its deterministic identifier, is itself proof that a planned occurrence was approved, then `plannedEntry` may only ever need to record dismissals. Left for whoever implements materialisation.

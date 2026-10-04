@@ -1,3 +1,4 @@
+import { and, eq, not } from 'drizzle-orm'
 import * as schema from '~/db/schema'
 import type { LocalTx } from '~/sync/store'
 
@@ -12,9 +13,24 @@ export const TRANSFERS = 'transfers'
 export const ADJUSTMENTS = 'adjustments'
 
 /**
+ * The category money leaving the wallet for a debt belongs to, which is lending money out and repaying what was borrowed
+ */
+export const DEBTS_PAID = 'debts_paid'
+
+/**
+ * The category money arriving in the wallet for a debt belongs to, which is borrowing money and being repaid what was lent
+ */
+export const DEBTS_RECEIVED = 'debts_received'
+
+/**
  * The keys of the categories every wallet gets, which the user cannot delete and which code recognises a category by. A category's name is user-editable, so nothing ever keys off it
  */
-export const PROTECTED_KEYS = [TRANSFERS, ADJUSTMENTS]
+export const PROTECTED_KEYS = [
+  TRANSFERS,
+  ADJUSTMENTS,
+  DEBTS_PAID,
+  DEBTS_RECEIVED,
+]
 
 interface CategoryTemplate {
   name: string
@@ -25,7 +41,7 @@ interface CategoryTemplate {
 }
 
 // names are stored in English and the user renames them, since a category is wallet data the server cannot read and every device holding the wallet has to agree on it
-// TODO: wallet-spa also shipped a "business" template (public/assets/businessCategories.json). port it once the create-wallet modal offers a choice of template
+// TODO: also ship a "business" template (public/assets/businessCategories.json). port it once the create-wallet modal offers a choice of template
 const DEFAULT_CATEGORIES: CategoryTemplate[] = [
   {
     name: 'Transfers',
@@ -317,6 +333,7 @@ const DEFAULT_CATEGORIES: CategoryTemplate[] = [
         name: 'Loan, interests',
         color: '#27b58d',
         icon: 'material-symbols:credit-card-outline',
+        key: DEBTS_PAID,
       },
       {
         name: 'Taxes',
@@ -386,6 +403,7 @@ const DEFAULT_CATEGORIES: CategoryTemplate[] = [
         name: 'Lending, renting',
         color: '#f7d033',
         icon: 'material-symbols:credit-card-outline',
+        key: DEBTS_RECEIVED,
       },
       {
         name: 'Lottery, gambling',
@@ -452,4 +470,53 @@ export async function insertDefaultCategories(tx: LocalTx, walletId: string) {
   }
   flatten(DEFAULT_CATEGORIES, null)
   await tx.insert(schema.categories).values(rows)
+}
+
+/**
+ * One category with the categories whose parent it is
+ */
+export interface CategoryNode extends schema.Category {
+  children: schema.Category[]
+}
+
+/**
+ * The categories as a tree of parents and their children
+ *
+ * A category whose parent is not in `categories` is a root, the way a record whose category we don't hold is shown without one (docs/architecture.md)
+ *
+ * TODO: handle arbitrary category depth. we cannot know the depth of the tree, so this shows two levels
+ */
+export function categoryTree(categories: schema.Category[]): CategoryNode[] {
+  const byId = new Map(categories.map((category) => [category.id, category]))
+  return categories
+    .filter(
+      (category) => !category.categoryId || !byId.has(category.categoryId),
+    )
+    .map((root) => ({
+      ...root,
+      children: categories.filter(
+        (category) => category.categoryId === root.id,
+      ),
+    }))
+}
+
+/**
+ * The id of the wallet's category with `key`, or null when the wallet holds no category with it
+ */
+export async function findKeyedCategory(
+  tx: LocalTx,
+  walletId: string,
+  key: string,
+): Promise<string | null> {
+  const [category] = await tx
+    .select({ id: schema.categories.id })
+    .from(schema.categories)
+    .where(
+      and(
+        eq(schema.categories.walletId, walletId),
+        not(schema.categories.deleted),
+        eq(schema.categories.key, key),
+      ),
+    )
+  return category?.id ?? null
 }

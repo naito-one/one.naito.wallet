@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { DateTime } from 'luxon'
-import type { AccountWithBalance } from '~/composables/useWalletData'
+import type { AccountWithBalance } from '~/lib/accounts'
 import * as schema from '~/db/schema'
 import { toMoney } from '~/lib/money'
 import { createRecord } from '~/lib/records'

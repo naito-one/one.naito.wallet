@@ -58,7 +58,10 @@ async function setLabels(tx: LocalTx, recordId: string, labelIds: string[]) {
   }
 }
 
-async function insertRecord(
+/**
+ * Store one record inside a transaction the caller owns, which is how a debt writes the record that opens it
+ */
+export async function insertRecord(
   tx: LocalTx,
   input: RecordInput,
   links: {

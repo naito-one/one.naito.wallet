@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AccountWithBalance } from '~/composables/useWalletData'
+import type { AccountWithBalance } from '~/lib/accounts'
 import { formatMoney, moneyToNumber } from '~/lib/money'
 
 const props = defineProps<{ accounts: AccountWithBalance[] }>()

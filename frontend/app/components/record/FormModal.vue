@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { DateTime } from 'luxon'
 import * as z from 'zod'
-import type { AccountWithBalance } from '~/composables/useWalletData'
+import type { AccountWithBalance } from '~/lib/accounts'
 import * as schema from '~/db/schema'
 import { TRANSFERS } from '~/lib/categories'
 import { toMoney } from '~/lib/money'
