@@ -17,11 +17,15 @@ const { accounts, query } = useWalletAccounts(walletId)
 
 const loading = useFirstSync(['accounts'], query)
 
-const creating = ref(false)
 const editing = ref<AccountWithBalance | null>(null)
 const deleting = ref<AccountWithBalance | null>(null)
 
-const editingOpen = useTargetModal(editing)
+const open = ref(false)
+
+function openWith(account: AccountWithBalance | null) {
+  editing.value = account
+  open.value = true
+}
 </script>
 
 <template>
@@ -54,7 +58,7 @@ const editingOpen = useTargetModal(editing)
         <UTooltip arrow text="Edit account">
           <button
             class="flex grow items-center p-4 pr-0"
-            @click="editing = account"
+            @click="openWith(account)"
           >
             <span
               class="size-4 shrink-0 rounded-full"
@@ -80,18 +84,12 @@ const editingOpen = useTargetModal(editing)
       </li>
     </ul>
 
-    <UButton block @click="creating = true">
+    <UButton block @click="openWith(null)">
       {{ $t('pages.wallets-walletId-accounts.create') }}
     </UButton>
 
     <AccountFormModal
-      v-model:open="creating"
-      :wallet-id="walletId"
-      :account="null"
-    />
-
-    <AccountFormModal
-      v-model:open="editingOpen"
+      v-model:open="open"
       :wallet-id="walletId"
       :account="editing"
     />
