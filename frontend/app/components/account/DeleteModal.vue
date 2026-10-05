@@ -33,18 +33,13 @@ async function onConfirm() {
 <template>
   <UModal
     v-model:open="open"
-    :title="$t('components.accountDeleteModal.title')"
+    :title="
+      $t('components.accountDeleteModal.title', { name: account?.name ?? '' })
+    "
   >
     <template #body>
       <div v-if="account" class="flex flex-col gap-3">
-        <p>
-          {{
-            $t('components.accountDeleteModal.deleting', {
-              name: account.name,
-            })
-          }}
-        </p>
-        <p>{{ $t('components.accountDeleteModal.records') }}</p>
+        <p>{{ $t('components.accountDeleteModal.deleting') }}</p>
       </div>
       <div class="mt-6 flex gap-2">
         <UButton color="neutral" block variant="soft" @click="account = null">

@@ -1400,19 +1400,13 @@ export default {
     },
     accountDeleteModal: {
       /**
-       * Title of the modal confirming that an account is deleted
+       * Title of the modal to confirm the deletion of an account. The name of the account is interpolated as {name}
        */
-      title: 'Delete the account',
+      title: 'Delete the account "{name}"?',
       /**
-       * Body of the modal confirming that an account is deleted, where its name is interpolated as {name}
+       * Paragraph of the modal warning that deleting an account also deletes it's records
        */
-      deleting:
-        'The account "{name}" is deleted on every device holding this wallet.',
-      /**
-       * Second paragraph of the modal confirming that an account is deleted, warning that its records go with it
-       */
-      records:
-        'Its records and planned payments are deleted with it, and the balance they made up is gone.',
+      deleting: 'Its records and planned payments are deleted with it.',
       /**
        * Title of the error notification shown when deleting the account fails
        */

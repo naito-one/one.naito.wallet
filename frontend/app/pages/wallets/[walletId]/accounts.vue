@@ -28,38 +28,55 @@ const editingOpen = useTargetModal(editing)
   <div
     class="flex w-full grow flex-col items-center gap-4 p-6 pt-0 sm:mx-auto sm:max-w-lg md:max-w-xl"
   >
-    <USkeleton v-if="loading && accounts.length === 0" class="h-24 w-full" />
-
     <ul class="flex w-full flex-col gap-2">
-      <li v-for="account of accounts" :key="account.id" class="flex gap-2">
-        <UButton
-          color="neutral"
-          variant="ghost"
-          class="grow p-3"
-          @click="editing = account"
-        >
-          <span
-            class="size-4 shrink-0 rounded-full"
-            :style="{ backgroundColor: account.color }"
-          />
-          <span class="grow truncate text-left">{{ account.name }}</span>
-          <span class="shrink-0">{{
-            formatMoney(account.balance, account.currency, locale)
-          }}</span>
-          <UIcon
-            name="material-symbols:edit-outline-rounded"
-            class="shrink-0 text-lg"
-          />
-        </UButton>
-        <UButton
-          icon="material-symbols:delete-outline-rounded"
-          color="error"
-          variant="ghost"
-          square
-          class="p-3"
-          :aria-label="$t('general.delete')"
-          @click="deleting = account"
-        />
+      <template v-if="loading && accounts.length === 0">
+        <li>
+          <USkeleton class="h-14 w-full" />
+        </li>
+
+        <li>
+          <USkeleton class="h-14 w-full" />
+        </li>
+      </template>
+
+      <li
+        v-if="!loading && accounts.length === 0"
+        class="text-muted flex h-14 items-center justify-center italic"
+      >
+        <p class="text-center">No account yet. Create your first one!</p>
+      </li>
+
+      <li
+        v-for="account of accounts"
+        :key="account.id"
+        class="bg-elevated flex rounded-md"
+      >
+        <UTooltip arrow text="Edit account">
+          <button
+            class="flex grow items-center p-4 pr-0"
+            @click="editing = account"
+          >
+            <span
+              class="size-4 shrink-0 rounded-full"
+              :style="{ backgroundColor: account.color }"
+            ></span>
+            <span class="mx-2 grow truncate text-left">{{ account.name }}</span>
+            <span class="shrink-0">{{
+              formatMoney(account.balance, account.currency, locale)
+            }}</span>
+            <UIcon class="w-13" name="material-symbols:edit-outline-rounded" />
+          </button>
+        </UTooltip>
+        <UTooltip arrow :text="$t('general.delete')">
+          <UButton
+            class="w-13 justify-center"
+            color="neutral"
+            variant="ghost"
+            @click="deleting = account"
+          >
+            <UIcon name="material-symbols:delete-outline-rounded" />
+          </UButton>
+        </UTooltip>
       </li>
     </ul>
 
