@@ -37,7 +37,6 @@ function openWith(account: AccountWithBalance | null) {
         <li>
           <USkeleton class="h-14 w-full" />
         </li>
-
         <li>
           <USkeleton class="h-14 w-full" />
         </li>
@@ -57,14 +56,16 @@ function openWith(account: AccountWithBalance | null) {
       >
         <UTooltip arrow text="Edit account">
           <button
-            class="flex grow items-center p-4 pr-0"
+            class="flex h-14 grow items-center pr-0 pl-4"
             @click="openWith(account)"
           >
             <span
               class="size-4 shrink-0 rounded-full"
               :style="{ backgroundColor: account.color }"
             ></span>
-            <span class="mx-2 grow truncate text-left">{{ account.name }}</span>
+            <span class="mx-2 w-0 grow truncate text-left">{{
+              account.name
+            }}</span>
             <span class="shrink-0">{{
               formatMoney(account.balance, account.currency, locale)
             }}</span>
