@@ -174,8 +174,32 @@ async function copy(item: WalletItem) {
     </h2>
 
     <ul class="mt-8 flex w-full flex-col gap-2">
+      <li
+        v-if="loading && items.length === 0"
+        class="bg-elevated flex animate-pulse items-center rounded-md"
+      >
+        <div class="my-2 mr-auto ml-4 flex h-10 items-center justify-center">
+          <div class="bg-muted h-4 w-24 rounded-full"></div>
+        </div>
+
+        <div class="mx-4 my-2 flex h-10 w-5 items-center justify-center">
+          <div class="bg-muted size-4 rounded-xs"></div>
+        </div>
+        <div class="mx-4 my-2 flex h-10 w-5 items-center justify-center">
+          <div class="bg-muted size-4 rounded-xs"></div>
+        </div>
+        <div class="mx-4 my-2 flex h-10 w-5 items-center justify-center">
+          <div class="bg-muted size-4 rounded-xs"></div>
+        </div>
+      </li>
+
+      <li
+        v-if="!loading && items.length === 0"
+        class="text-muted flex h-14 items-center justify-center italic"
+      >
+        <p class="text-center">No wallets yet. Create your first one!</p>
+      </li>
       <WalletEntry
-        v-if="!loading"
         v-for="item of items"
         :key="item.wallet.id"
         :item="item"
@@ -191,21 +215,6 @@ async function copy(item: WalletItem) {
         @fork="fork(item)"
         @delete="deleting = item"
       />
-      <li v-else class="bg-elevated flex animate-pulse items-center rounded-md">
-        <div class="my-2 mr-auto ml-4 flex h-10 items-center justify-center">
-          <div class="bg-muted h-4 w-24 rounded-full"></div>
-        </div>
-
-        <div class="mx-4 my-2 flex h-10 w-5 items-center justify-center">
-          <div class="bg-muted size-4 rounded-xs"></div>
-        </div>
-        <div class="mx-4 my-2 flex h-10 w-5 items-center justify-center">
-          <div class="bg-muted size-4 rounded-xs"></div>
-        </div>
-        <div class="mx-4 my-2 flex h-10 w-5 items-center justify-center">
-          <div class="bg-muted size-4 rounded-xs"></div>
-        </div>
-      </li>
     </ul>
     <UTooltip arrow :text="$t('pages.index.createTooltip')">
       <UButton block @click="creating = true" class="my-6">{{

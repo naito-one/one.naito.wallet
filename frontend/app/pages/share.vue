@@ -89,20 +89,10 @@ async function createLink() {
       <h3 class="text-muted mt-2 mb-6 text-center text-lg">
         {{ $t('pages.share.knownUsers.description') }}
       </h3>
-      <p v-if="!loading && peers.length === 0" class="text-muted italic">
-        {{ $t('pages.share.knownUsers.empty') }}
-      </p>
-      <ul v-else class="mt-8 flex w-full flex-col gap-2">
-        <li v-if="!loading" v-for="peer of peers" :key="peer.id">
-          <ShareKnownUser
-            :peer="peer"
-            :check="checks.get(peer.id)"
-            :can-forget="true"
-            @forget="forgetting = peer"
-          />
-        </li>
+
+      <ul class="mt-8 flex w-full flex-col gap-2">
         <li
-          v-else
+          v-if="loading && peers.length === 0"
           class="bg-elevated flex animate-pulse items-center rounded-md"
         >
           <div class="my-2 mr-auto ml-4 flex h-10 items-center justify-center">
@@ -118,6 +108,22 @@ async function createLink() {
           <div class="mx-4 my-2 flex h-10 w-5 items-center justify-center">
             <div class="bg-muted size-4 rounded-xs"></div>
           </div>
+        </li>
+
+        <li
+          v-if="!loading && peers.length === 0"
+          class="text-muted flex h-14 items-center justify-center italic"
+        >
+          <p class="text-center">{{ $t('pages.share.knownUsers.empty') }}</p>
+        </li>
+
+        <li v-for="peer of peers" :key="peer.id">
+          <ShareKnownUser
+            :peer="peer"
+            :check="checks.get(peer.id)"
+            :can-forget="true"
+            @forget="forgetting = peer"
+          />
         </li>
       </ul>
 
