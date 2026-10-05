@@ -17,7 +17,13 @@ const negative = computed(
 </script>
 
 <template>
-  <span class="font-medium" :class="negative ? 'text-error' : 'text-success'">{{
-    formatMoney(amount, currency, locale)
-  }}</span>
+  <span
+    class="font-medium"
+    :class="
+      negative
+        ? 'text-red-700 dark:text-red-400'
+        : 'text-green-700 dark:text-green-400'
+    "
+    >{{ formatMoney(amount, currency, locale) }}</span
+  >
 </template>

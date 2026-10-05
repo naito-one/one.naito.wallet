@@ -20,6 +20,8 @@ const current = computed(() =>
   selected.value ? byId.value.get(selected.value) : undefined,
 )
 
+const defaultColor = '#eee'
+
 const tree = computed(() => categoryTree(props.categories))
 
 function choose(categoryId: string) {
@@ -36,6 +38,12 @@ function choose(categoryId: string) {
     :disabled="disabled"
     :icon="current?.icon"
     @click="open = true"
+    :ui="{
+      base: useBlackText(current?.color ?? defaultColor)
+        ? 'text-black'
+        : 'text-white',
+    }"
+    :style="{ 'background-color': current?.color ?? defaultColor }"
   >
     {{ current?.name ?? $t('components.categoryPicker.none') }}
   </UButton>
