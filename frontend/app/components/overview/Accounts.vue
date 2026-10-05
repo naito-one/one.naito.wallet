@@ -3,7 +3,8 @@ import type { AccountWithBalance } from '~/lib/accounts'
 import { formatMoney } from '~/lib/money'
 import { useBlackText } from '~/utils'
 
-defineProps<{
+const props = defineProps<{
+  loading: boolean
   walletId: string
   accounts: AccountWithBalance[]
 }>()
@@ -22,61 +23,97 @@ function toggle(accountId: string) {
   if (!next.delete(accountId)) {
     next.add(accountId)
   }
+  // manually selecting every account is the same as showing all of them
+  if (next.size === props.accounts.length) {
+    next.clear()
+  }
   shown.value = next
 }
 
 function dimmed(accountId: string) {
   return shown.value.size > 0 && !shown.value.has(accountId)
 }
+
+const elementBaseClass = 'w-1/2 p-1 sm:w-1/3'
 </script>
 
 <template>
-  <div class="flex w-full items-center justify-between">
-    <h2 class="text-lg font-medium">
-      {{ $t('components.overviewAccounts.title') }}
-    </h2>
-    <UButton
-      icon="material-symbols:settings-outline-rounded"
-      color="neutral"
-      variant="ghost"
-      square
-      class="print:hidden"
-      :aria-label="$t('components.overviewAccounts.manage')"
-      :to="`/wallets/${walletId}/accounts`"
-    />
-  </div>
+  <section class="flex w-full flex-col gap-2">
+    <div class="flex w-full items-center justify-between">
+      <h2 class="text-lg">
+        {{ $t('components.overviewAccounts.title') }}
+      </h2>
+      <UTooltip arrow :text="$t('components.overviewAccounts.manage')">
+        <UButton
+          icon="material-symbols:edit-outline-rounded"
+          square
+          color="neutral"
+          variant="soft"
+          href="/"
+          class="print:hidden"
+          :to="`/wallets/${walletId}/accounts`"
+        />
+      </UTooltip>
+    </div>
 
-  <ul class="flex w-full flex-wrap gap-2">
-    <li v-for="account of accounts" :key="account.id" class="grow basis-40">
-      <button
-        type="button"
-        class="flex w-full cursor-pointer flex-col rounded-md p-2 transition-[filter]"
-        :style="{ backgroundColor: account.color }"
-        :class="[
-          useBlackText(account.color) ? 'text-black' : 'text-white',
-          dimmed(account.id) ? 'brightness-150 contrast-50 grayscale' : '',
-        ]"
-        @click="toggle(account.id)"
+    <ul class="flex w-full flex-wrap sm:justify-center">
+      <template v-if="loading && accounts.length === 0">
+        <li :class="elementBaseClass">
+          <USkeleton class="h-15 w-full" />
+        </li>
+        <li :class="elementBaseClass">
+          <USkeleton class="h-15 w-full" />
+        </li>
+      </template>
+      <li
+        v-else
+        v-for="account of accounts"
+        :key="account.id"
+        :class="elementBaseClass"
       >
-        <span class="truncate text-sm">{{ account.name }}</span>
-        <span>{{
-          formatMoney(account.balance, account.currency, locale)
-        }}</span>
-      </button>
-    </li>
-    <li class="grow basis-40 print:hidden">
-      <UButton
-        color="neutral"
-        variant="outline"
-        block
-        class="h-full"
-        icon="material-symbols:add-rounded"
-        @click="creating = true"
-      >
-        {{ $t('components.overviewAccounts.create') }}
-      </UButton>
-    </li>
-  </ul>
+        <UTooltip
+          arrow
+          :disabled="accounts.length < 2"
+          :text="
+            shown.size > 0
+              ? dimmed(account.id)
+                ? 'Also show this account'
+                : shown.size === 1
+                  ? 'Show all accounts'
+                  : 'Stop showing this account'
+              : 'Show only this account'
+          "
+        >
+          <button
+            class="flex w-full flex-col items-start rounded-md px-4 py-2 transition-[filter]"
+            :style="{ backgroundColor: account.color }"
+            :class="[
+              useBlackText(account.color) ? 'text-black' : 'text-white',
+              dimmed(account.id) ? 'brightness-150 contrast-50 grayscale' : '',
+              accounts.length > 1 ? 'cursor-pointer' : '',
+            ]"
+            @click="toggle(account.id)"
+          >
+            <span class="truncate text-sm font-light">{{ account.name }}</span>
+            <span class="font-medium">{{
+              formatMoney(account.balance, account.currency, locale)
+            }}</span>
+          </button>
+        </UTooltip>
+      </li>
+      <li :class="`${elementBaseClass} print:hidden`">
+        <UButton
+          color="neutral"
+          variant="outline"
+          block
+          class="h-full"
+          @click="creating = true"
+        >
+          {{ $t('components.overviewAccounts.create') }}
+        </UButton>
+      </li>
+    </ul>
+  </section>
 
   <AccountFormModal
     v-model:open="creating"

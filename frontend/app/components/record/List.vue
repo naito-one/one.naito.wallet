@@ -26,20 +26,19 @@ const editingOpen = useTargetModal(editing)
     <!-- a record of an account we don't hold has nothing to name it with, so it is left out -->
     <template v-for="record of records" :key="record.id">
       <li v-if="accountsById.get(record.accountId)">
-        <UButton
-          color="neutral"
-          variant="ghost"
-          block
-          class="p-2"
-          @click="editing = record"
-        >
-          <RecordItem
-            :record="record"
-            :account="accountsById.get(record.accountId)!"
-            :category="categoriesById.get(record.categoryId)"
-            :labels="labelsByRecord.get(record.id) ?? []"
-          />
-        </UButton>
+        <UTooltip arrow text="Edit record">
+          <button
+            class="hover:bg-elevated w-full rounded-md p-2"
+            @click="editing = record"
+          >
+            <RecordItem
+              :record="record"
+              :account="accountsById.get(record.accountId)!"
+              :category="categoriesById.get(record.categoryId)"
+              :labels="labelsByRecord.get(record.id) ?? []"
+            />
+          </button>
+        </UTooltip>
       </li>
     </template>
   </ul>

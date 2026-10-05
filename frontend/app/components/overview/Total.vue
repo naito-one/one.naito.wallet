@@ -2,7 +2,10 @@
 import type { AccountWithBalance } from '~/lib/accounts'
 import { formatMoney, moneyToNumber } from '~/lib/money'
 
-const props = defineProps<{ accounts: AccountWithBalance[] }>()
+const props = defineProps<{
+  loading: boolean
+  accounts: AccountWithBalance[]
+}>()
 
 const { locale } = useI18n()
 
@@ -21,9 +24,10 @@ const total = computed(() =>
 
 <template>
   <div class="w-full">
-    <h2 class="text-lg font-light">
+    <h2 class="text-muted text-lg">
       {{ $t('components.overviewTotal.title') }}
     </h2>
-    <span class="text-3xl font-medium">{{ total }}</span>
+    <USkeleton v-if="loading && accounts.length === 0" class="h-9 w-48" />
+    <span v-else class="text-highlighted text-3xl font-bold">{{ total }}</span>
   </div>
 </template>

@@ -26,7 +26,7 @@ const title = computed(() =>
     : (props.category?.name ?? t('components.recordItem.unknownCategory')),
 )
 
-const color = computed(() => props.category?.color ?? '#333333')
+const color = computed(() => props.category?.color ?? '#333')
 const icon = computed(
   () => props.category?.icon ?? 'material-symbols:question-mark-rounded',
 )
@@ -34,8 +34,15 @@ const icon = computed(
 const date = computed(() =>
   DateTime.fromJSDate(props.record.datetime)
     .reconfigure({ locale: locale.value })
-    // TODO: don't show the year if current year
-    .toLocaleString({ month: 'short', day: 'numeric', year: 'numeric' }),
+    .toLocaleString({
+      month: 'short',
+      day: 'numeric',
+      // don't show the year if it's the current year
+      year:
+        new Date().getFullYear() === props.record.datetime.getFullYear()
+          ? undefined
+          : 'numeric',
+    }),
 )
 </script>
 
@@ -46,7 +53,7 @@ const date = computed(() =>
       :style="{ backgroundColor: color }"
     >
       <UIcon
-        :name="transfer ? 'material-symbols:sync-alt-outline-rounded' : icon"
+        :name="icon"
         class="text-xl"
         :class="useBlackText(color) ? 'text-black' : 'text-white'"
       />

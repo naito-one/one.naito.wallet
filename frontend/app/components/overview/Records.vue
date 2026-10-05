@@ -85,7 +85,17 @@ const loading = useFirstSync(['records', 'record_labels'], records)
     />
   </div>
 
-  <USkeleton v-if="loading && shownRecords.length === 0" class="h-24 w-full" />
+  <ul v-if="loading && shownRecords.length === 0" class="w-full">
+    <li class="p-2">
+      <RecordSkeleton />
+    </li>
+    <li class="p-2">
+      <RecordSkeleton />
+    </li>
+    <li class="p-2">
+      <RecordSkeleton />
+    </li>
+  </ul>
 
   <RecordList
     :accounts="accounts"
@@ -94,4 +104,11 @@ const loading = useFirstSync(['records', 'record_labels'], records)
     :labels-by-record="labelsByRecord"
     :records="shownRecords"
   />
+
+  <p
+    v-if="!loading && shownRecords.length === 0"
+    class="text-muted text-center italic"
+  >
+    No records to show
+  </p>
 </template>

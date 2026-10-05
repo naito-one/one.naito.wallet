@@ -30,14 +30,13 @@ const shown = ref(new Set<string>())
 
 <template>
   <div
-    class="flex w-full grow flex-col items-center gap-4 p-6 pt-0 sm:mx-auto sm:max-w-lg md:max-w-xl"
+    class="flex w-full grow flex-col items-center gap-4 p-6 pt-0 sm:mx-auto sm:max-w-lg md:max-w-xl lg:max-w-2xl xl:max-w-4xl"
   >
-    <USkeleton v-if="loading && accounts.length === 0" class="h-32 w-full" />
-
-    <OverviewTotal :accounts="accounts" />
+    <OverviewTotal :loading="loading" :accounts="accounts" />
 
     <OverviewAccounts
       v-model:shown="shown"
+      :loading="loading"
       :wallet-id="walletId"
       :accounts="accounts"
     />

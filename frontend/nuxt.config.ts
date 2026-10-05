@@ -199,7 +199,7 @@ export default defineNuxtConfig({
         'material-symbols:folder-zip-outline-rounded',
         'material-symbols:person-outline-rounded',
         // dev UI icons
-        'material-symbols:database-outline',
+        'material-symbols:data-object-rounded',
         // category icons
         // TODO: ideally don't bundle them, and allow direct API fetch for any iconify icon for custom categories (choose 2-3 icon families)
         'material-symbols:apartment-rounded',

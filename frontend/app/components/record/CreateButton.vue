@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { DropdownMenuItem } from '@nuxt/ui'
 import type { AccountWithBalance } from '~/lib/accounts'
 import * as schema from '~/db/schema'
 
@@ -9,45 +8,77 @@ const props = defineProps<{
   labels: schema.Label[]
 }>()
 
-const { t } = useI18n()
-
-const open = ref(false)
+const openForm = ref(false)
+const openMenu = ref(false)
 const asTransfer = ref(false)
+
+const menu = useTemplateRef('menu')
+
+onClickOutside(menu, () => (openMenu.value = false))
 
 function start(transfer: boolean) {
   asTransfer.value = transfer
-  open.value = true
+  openForm.value = true
+  openMenu.value = false
 }
-
-const items = computed<DropdownMenuItem[]>(() => [
-  {
-    label: t('components.recordCreateButton.record'),
-    icon: 'material-symbols:receipt-long-outline-rounded',
-    onSelect: () => start(false),
-  },
-  {
-    label: t('components.recordCreateButton.transfer'),
-    icon: 'material-symbols:sync-alt-outline-rounded',
-    // a transfer moves money between two accounts, so one account is not enough
-    disabled: props.accounts.length < 2,
-    onSelect: () => start(true),
-  },
-])
 </script>
 
 <template>
-  <UDropdownMenu :items="items">
-    <UButton
-      icon="material-symbols:add-rounded"
-      size="xl"
-      square
-      class="fixed right-8 bottom-16 rounded-full shadow-lg print:hidden"
-      :aria-label="$t('components.recordCreateButton.record')"
-    />
-  </UDropdownMenu>
+  <ul
+    class="fixed right-8 bottom-16 flex flex-col-reverse items-end gap-4"
+    ref="menu"
+  >
+    <li v-if="!openMenu">
+      <UButton
+        square
+        class="rounded-full p-5 shadow-lg print:hidden"
+        :aria-label="$t('components.recordCreateButton.record')"
+        @click="openMenu = true"
+      >
+        <UIcon class="text-lg" name="material-symbols:add-rounded"
+      /></UButton>
+    </li>
+    <li v-if="openMenu">
+      <UTooltip
+        arrow
+        :content="{ side: 'left' }"
+        :ui="{ content: 'text-base rounded-md animate-none!' }"
+        :open="true"
+        text="Create record"
+      >
+        <UButton
+          square
+          class="rounded-full p-5 shadow-lg print:hidden"
+          @click="start(false)"
+        >
+          <UIcon
+            class="text-lg"
+            name="material-symbols:receipt-long-outline-rounded"
+        /></UButton>
+      </UTooltip>
+    </li>
+    <li v-if="openMenu">
+      <UTooltip
+        arrow
+        :content="{ side: 'left' }"
+        :ui="{ content: 'text-base rounded-md animate-none!' }"
+        :open="true"
+        text="Create transfer"
+      >
+        <UButton
+          square
+          class="rounded-full p-5 shadow-lg print:hidden"
+          :disabled="props.accounts.length < 2"
+          @click="start(true)"
+        >
+          <UIcon class="text-lg" name="material-symbols:sync-alt-rounded"
+        /></UButton>
+      </UTooltip>
+    </li>
+  </ul>
 
   <RecordFormModal
-    v-model:open="open"
+    v-model:open="openForm"
     :accounts="accounts"
     :categories="categories"
     :labels="labels"

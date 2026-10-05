@@ -637,7 +637,7 @@ export default {
        * Description under the opening balance field, explaining that it is stored as an ordinary record and is edited there afterwards
        */
       openingBalanceDescription:
-        'Stored as a record under the "Adjustments" category. Edit it there later, like any other record.',
+        'Stored as a record under the "Adjustments" category',
       /**
        * Label of the field holding the date the opening balance is dated at
        */
@@ -661,7 +661,7 @@ export default {
       /**
        * Heading of the accounts section of a wallet's overview page
        */
-      title: 'Accounts',
+      title: 'List of accounts',
       /**
        * Aria label of the button leading to the accounts page, where accounts are managed
        */

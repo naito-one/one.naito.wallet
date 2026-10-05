@@ -74,7 +74,7 @@ async function seed() {
   <UButton
     color="neutral"
     variant="soft"
-    icon="material-symbols:database-outline"
+    icon="material-symbols:data-object-rounded"
     :loading="busy"
     :disabled="accounts.length === 0 || categories.length === 0"
     @click="seed"
