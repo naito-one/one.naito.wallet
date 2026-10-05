@@ -15,10 +15,6 @@ export default {
      */
     nonempty: 'No puede estar vacío',
     /**
-     * Generic message for validating a boolean field that must be true
-     */
-    mustCheck: 'Debe estar marcado',
-    /**
      * Generic message for validating a field that has to repeat another one, where the other field's name is interpolated as {field}
      */
     mustMatch: 'Debe coincidir con «{field}»',

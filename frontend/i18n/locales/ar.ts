@@ -15,10 +15,6 @@ export default {
      */
     nonempty: 'لا يمكن أن يكون فارغًا',
     /**
-     * Generic message for validating a boolean field that must be true
-     */
-    mustCheck: 'يجب تحديده',
-    /**
      * Generic message for validating a field that has to repeat another one, where the other field's name is interpolated as {field}
      */
     mustMatch: 'يجب أن يطابق "{field}"',

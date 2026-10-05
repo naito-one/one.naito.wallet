@@ -15,10 +15,6 @@ export default {
      */
     nonempty: '不能为空',
     /**
-     * Generic message for validating a boolean field that must be true
-     */
-    mustCheck: '必须勾选',
-    /**
      * Generic message for validating a field that has to repeat another one, where the other field's name is interpolated as {field}
      */
     mustMatch: '必须与「{field}」一致',

@@ -15,10 +15,6 @@ export default {
      */
     nonempty: 'Не может быть пустым',
     /**
-     * Generic message for validating a boolean field that must be true
-     */
-    mustCheck: 'Нужно отметить',
-    /**
      * Generic message for validating a field that has to repeat another one, where the other field's name is interpolated as {field}
      */
     mustMatch: 'Должно совпадать с «{field}»',

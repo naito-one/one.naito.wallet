@@ -52,10 +52,10 @@ const schema = computed(() =>
         z.string().min(1, { error: t('validation.nonempty') }),
       ),
       readManual: z.literal<boolean>(true, {
-        error: t('validation.mustCheck'),
+        error: '',
       }),
       understandRotation: z.literal<boolean>(true, {
-        error: t('validation.mustCheck'),
+        error: '',
       }),
     })
     .refine((data) => data.newPassword === data.confirmNewPassword, {

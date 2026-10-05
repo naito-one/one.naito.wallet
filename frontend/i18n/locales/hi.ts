@@ -15,10 +15,6 @@ export default {
      */
     nonempty: 'खाली नहीं हो सकता',
     /**
-     * Generic message for validating a boolean field that must be true
-     */
-    mustCheck: 'चुनना ज़रूरी है',
-    /**
      * Generic message for validating a field that has to repeat another one, where the other field's name is interpolated as {field}
      */
     mustMatch: '"{field}" से मिलना चाहिए',

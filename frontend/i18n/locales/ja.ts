@@ -15,10 +15,6 @@ export default {
      */
     nonempty: '空にはできません',
     /**
-     * Generic message for validating a boolean field that must be true
-     */
-    mustCheck: 'チェックが必要です',
-    /**
      * Generic message for validating a field that has to repeat another one, where the other field's name is interpolated as {field}
      */
     mustMatch: '「{field}」と一致させてください',

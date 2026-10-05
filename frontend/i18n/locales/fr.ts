@@ -15,10 +15,6 @@ export default {
      */
     nonempty: 'Ne peut pas être vide',
     /**
-     * Generic message for validating a boolean field that must be true
-     */
-    mustCheck: 'Doit être coché',
-    /**
      * Generic message for validating a field that has to repeat another one, where the other field's name is interpolated as {field}
      */
     mustMatch: 'Doit correspondre à « {field} »',

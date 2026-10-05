@@ -36,10 +36,8 @@ const schema = computed(() =>
       z.string().min(1, { error: t('validation.nonempty') }),
     ),
     trusted: z.boolean(),
-    readManual: z.literal<boolean>(true, { error: t('validation.mustCheck') }),
-    stayInformed: z.literal<boolean>(true, {
-      error: t('validation.mustCheck'),
-    }),
+    readManual: z.literal<boolean>(true, { error: '' }),
+    stayInformed: z.literal<boolean>(true, { error: '' }),
   }),
 )
 
