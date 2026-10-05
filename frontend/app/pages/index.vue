@@ -197,7 +197,7 @@ async function copy(item: WalletItem) {
         v-if="!loading && items.length === 0"
         class="text-muted flex h-14 items-center justify-center italic"
       >
-        <p class="text-center">No wallets yet. Create your first one!</p>
+        <p class="text-center">No wallet yet. Create your first one!</p>
       </li>
       <WalletEntry
         v-for="item of items"
