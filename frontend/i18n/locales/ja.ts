@@ -18,6 +18,10 @@ export default {
      * Generic message for validating a field that has to repeat another one, where the other field's name is interpolated as {field}
      */
     mustMatch: '「{field}」と一致させてください',
+    /**
+     * Generic message for validating a field that has to be a number
+     */
+    number: '数値を入力してください',
   },
   general: {
     /**
@@ -38,10 +42,6 @@ export default {
      * Logging out clears all local data for untrusted sessions, ends the session and redirects to the login page
      */
     logout: 'ログアウト',
-    /**
-     * Aria Label of the header login button that redirects to the login page
-     */
-    login: 'ログイン',
     loggedOutElsewhere: {
       /**
        * Title of the toast shown when the server no longer accepts this session. The user is sent to the login page at the same time
@@ -53,10 +53,41 @@ export default {
       description:
         'このセッションは別のデバイスによって終了したか、期限切れになりました。続けるにはもう一度ログインしてください。',
     },
+    walletNotFound: {
+      /**
+       * Title of the toast shown when the wallet a link names doesn't exist on this device. The user is sent to the wallets overview at the same time
+       */
+      title: 'このウォレットは存在しません',
+      /**
+       * Description of the toast shown when the wallet a link names doesn't exist on this device. The user is sent to the wallets overview at the same time
+       */
+      description:
+        '削除されたか、リンクが間違っている可能性があります。ウォレットの一覧から開いてください。',
+    },
+    debtNotFound: {
+      /**
+       * Title of the toast shown when the debt a link names doesn't exist on this device. The user is sent to the wallet's debts at the same time
+       */
+      title: 'この貸し借りは存在しません',
+      /**
+       * Description of the toast shown when the debt a link names doesn't exist on this device. The user is sent to the wallet's debts at the same time
+       */
+      description:
+        '削除されたか、リンクが間違っている可能性があります。ウォレットの貸し借りの一覧から開いてください。',
+    },
     /**
      * Label of the button that closes a modal without doing anything
      */
     cancel: 'キャンセル',
+    /**
+     * Names of the currencies an account can be held in, shown beside the currency code in the account form
+     */
+    currencies: {
+      CHF: 'スイスフラン',
+      EUR: 'ユーロ',
+      GBP: '英ポンド',
+      USD: '米ドル',
+    },
     /**
      * Label of the button that closes a modal showing information, where there is nothing to cancel
      */
@@ -70,7 +101,7 @@ export default {
      */
     revoke: '取り消す',
     /**
-     * Label of every button that deletes a wallet the current user owns, for everyone it was shared with: the tooltip of the home page button, the label of that action in its overflow menu, and the confirmation button of the delete modal
+     * Label of every button that deletes something: the tooltip of the delete button of an account or a label, the tooltip of the home page button that deletes a wallet the current user owns for everyone it was shared with, the label of that action in its overflow menu, and the confirmation button of each of those modals
      */
     delete: '削除',
     /**
@@ -95,6 +126,110 @@ export default {
      * Label of the button that confirms an action such as in a modal
      */
     confirm: '確認',
+    /**
+     * Label of every button that goes back one step: the button of the greeting page and the accessible name of the back button in a wallet's header
+     */
+    back: '戻る',
+    /**
+     * Accessible name of the button that opens and closes the sidebar of a wallet
+     */
+    toggleSidebar: 'サイドバーの表示を切り替える',
+    /**
+     * Name of every link to the Naito Wallet documentation, wherever one is shown inside a longer sentence
+     *
+     * Content interpolated in a base string as a link
+     */
+    learnMore: '詳しく見る',
+    /**
+     * Tooltip of every link to the Naito Wallet documentation about what the server can and cannot do: the one in the password change confirmation and the one in the forget user modal
+     *
+     * Check official documentation name in the corresponding language
+     */
+    threatModel: '脅威モデル',
+    /**
+     * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
+     */
+    walletHeading: 'ウォレット「{name}」',
+    /**
+     * Shown in place of the list of records when no record falls in the period being shown, on the records page and on a wallet's overview
+     */
+    noRecords: '表示する取引がありません',
+    /**
+     * Label of every button that creates a wallet: the one on the home page, the title of the modal it opens
+     */
+    createWallet: 'ウォレットを作成',
+    /**
+     * Label of every button that creates an account: the one at the end of the accounts page, the one on a wallet's overview, and the title and submit button of the modal they open
+     */
+    createAccount: '口座を作成',
+    /**
+     * Label of every button that edits an account: the tooltip of an account row, and the title and submit button of the modal it opens
+     */
+    editAccount: '口座を編集',
+    /**
+     * Label of every button that creates a label: the one at the end of the labels page, and the title and submit button of the modal it opens
+     */
+    createLabel: 'ラベルを作成',
+    /**
+     * Label of every button that edits a label: the tooltip of a label row, and the title and submit button of the modal it opens
+     */
+    editLabel: 'ラベルを編集',
+    /**
+     * Label of every button that creates a debt: the one at the end of the debts page, and the title and submit button of the modal it opens
+     */
+    createDebt: '貸し借りを作成',
+    /**
+     * Label of every button that edits a debt: the tooltip of a debt row, the tooltip of the button on the page of one debt, and the title and submit button of the modal they open
+     */
+    editDebt: '貸し借りを編集',
+    /**
+     * Label of every button that creates a record: the tooltip of the entry in the create menu, and the title and submit button of the modal it opens
+     */
+    createRecord: '取引を作成',
+    /**
+     * Label of every button that creates a transfer, which is money moved between two accounts of the wallet: the tooltip of the entry in the create menu, and the title and submit button of the modal it opens
+     */
+    createTransfer: '振替を作成',
+    /**
+     * Label of every button that edits a record: the tooltip of a record row, and the title and submit button of the modal it opens
+     */
+    editRecord: '取引を編集',
+    /**
+     * Label of every button that adds a record to a debt, such as a repayment: the one on the page of one debt, and the title and submit button of the modal it opens
+     */
+    addRecord: '取引を追加',
+    /**
+     * Label of the name field of every form that has one: the wallet, account and label forms
+     */
+    name: '名前',
+    /**
+     * Label of the colour field of every form that has one: the account and label forms
+     */
+    color: '色',
+    /**
+     * Label of the field naming who the money went to or came from, in the record and debt forms
+     */
+    payee: '相手先',
+    /**
+     * Label of the free text field describing a record or a debt
+     */
+    description: '説明',
+    /**
+     * Label of the amount field of the record and debt forms. A negative amount is money spent and a positive one is money received
+     */
+    amount: '金額',
+    /**
+     * Label of the account field of the record and debt forms
+     */
+    account: '口座',
+    /**
+     * Label of the date field of the debt forms
+     */
+    date: '日付',
+    /**
+     * Label of the field attaching labels to a record or a debt
+     */
+    labels: 'ラベル',
   },
   pages: {
     login: {
@@ -195,13 +330,13 @@ export default {
        */
       index: 'ホーム',
       /**
-       * Label of the button to create a new wallet on the home page
-       */
-      create: 'ウォレットを作成',
-      /**
        * Tooltip of the button to create a new wallet on the home page
        */
       createTooltip: '自分だけが読める空のウォレットを作成します',
+      /**
+       * Shown in place of the list when the current user has no wallet yet
+       */
+      empty: 'ウォレットがまだありません。最初のものを作りましょう！',
       /**
        * Placeholder name of a wallet shared with the current user that they can't open yet, so its real name is unknown
        */
@@ -334,10 +469,6 @@ export default {
        */
       updateTooltip: 'このユーザーの新しい鍵を確認して、登録を置き換えます',
       /**
-       * Label of the button that returns to the share page
-       */
-      back: '戻る',
-      /**
        * Title of the notification shown once a known user is stored
        */
       verified: 'ユーザーを確認しました',
@@ -430,27 +561,266 @@ export default {
            */
           verify:
             'チェックを残した人は全員、新しい鍵のもとでウォレットへのアクセス権を再び得ます。それぞれのバージョンと確認日を確かめてください。あなたが確認したバージョンでない人がいる場合は、そのチェックを外してください。その人はアクセス権を失いますが、後でまたあいさつリンクで確認し、ウォレットを再び共有できます。{more}',
-          /**
-           * Name of the link to the page explaining what the server can and cannot do
-           *
-           * Content interpolated in the string above as a link
-           */
-          more: '詳しく見る',
-          /**
-           * Tooltip of the link to the Naito Wallet documentation about what the server can and cannot do
-           *
-           * Check official documentation name in the corresponding language
-           */
-          moreTooltip: '脅威モデル',
-          /**
-           * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
-           */
-          wallet: 'ウォレット「{name}」',
         },
       },
     },
+    'wallets-walletId': {
+      /**
+       * Title of the overview page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId': '概要',
+    },
+    'wallets-walletId-accounts': {
+      /**
+       * Title of the accounts page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-accounts': '口座',
+      /**
+       * Shown in place of the list when the wallet has no account yet
+       */
+      empty: '口座がまだありません。最初のものを作りましょう！',
+    },
+    'wallets-walletId-records': {
+      /**
+       * Title of the records page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-records': '取引',
+    },
+    'wallets-walletId-statistics': {
+      /**
+       * Title of the statistics page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-statistics': '統計',
+      /**
+       * Shown in place of the statistics, which have no interface yet
+       */
+      empty: '統計はまだ作られていません。',
+    },
+    'wallets-walletId-planned': {
+      /**
+       * Title of the planned payments page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-planned': '予定された支払い',
+      /**
+       * Shown in place of the list when the wallet has no planned payment. They cannot be created yet
+       */
+      empty: 'このウォレットには予定された支払いがありません。',
+    },
+    'wallets-walletId-debts': {
+      /**
+       * Title of the debts page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-debts': '貸し借り',
+      /**
+       * Heading of the debts where the user lent money, which they are owed. Also shown as the state of one such debt on its own page
+       */
+      lent: '貸した',
+      /**
+       * Heading of the debts where the user borrowed money, which they owe. Also shown as the state of one such debt on its own page
+       */
+      borrowed: '借りた',
+      /**
+       * Heading of the debts that are settled or were closed. Also shown as the state of one such debt on its own page
+       */
+      closed: '終了',
+    },
+    'wallets-walletId-debts-debtId': {
+      /**
+       * Title of the page of one debt, shown beside the wallet's name
+       */
+      'wallets-walletId-debts-debtId': '貸し借り',
+      /**
+       * Shown beside the title of the page of one debt, naming whether it is lent, borrowed or closed, where that state is interpolated as {state}
+       */
+      state: '（{state}）',
+      /**
+       * Label of the button that closes a debt where the user lent money, letting go of what is still owed to them
+       */
+      forgive: '貸しを免除する',
+      /**
+       * Label of the button that closes a debt where the user borrowed money, letting go of what they still owe
+       */
+      ignore: '借りを無視する',
+      /**
+       * Label of the button that opens a closed debt again
+       */
+      reopen: '貸し借りを再開する',
+      /**
+       * Body of the modal confirming that a debt is closed
+       */
+      closeWarning:
+        '貸し借りの取引はすべて残りますが、清算されていなくても「終了」の欄に移ります。後で再開できます。',
+      /**
+       * Body of the modal confirming that a closed debt is opened again
+       */
+      reopenWarning: 'この貸し借りは「進行中」の欄に戻ります。',
+      /**
+       * Title of the error notification shown when closing or reopening the debt fails
+       */
+      closeFailed: '貸し借りを変更できませんでした',
+    },
+    'wallets-walletId-categories': {
+      /**
+       * Title of the categories page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-categories': 'カテゴリー',
+    },
+    'wallets-walletId-labels': {
+      /**
+       * Title of the labels page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-labels': 'ラベル',
+      /**
+       * Shown in place of the list when the wallet has no label yet
+       */
+      empty: 'ラベルがまだありません。最初のものを作りましょう！',
+    },
   },
   components: {
+    accountFormModal: {
+      /**
+       * Placeholder of the account name field
+       */
+      namePlaceholder: '現金',
+      /**
+       * Label of the account currency field
+       */
+      currency: '通貨',
+      /**
+       * Label of the field holding what the account held when the user started tracking it
+       */
+      openingBalance: '開始残高',
+      /**
+       * Description under the opening balance field, explaining that it is stored as an ordinary record and is edited there afterwards
+       */
+      openingBalanceDescription: '「調整」カテゴリーの取引として保存されます',
+      /**
+       * Label of the field holding the date the opening balance is dated at
+       */
+      openingBalanceDate: '開始残高の日付',
+      /**
+       * Title of the error notification shown when the account could not be stored
+       */
+      failed: '口座を保存できませんでした',
+    },
+    categoryPicker: {
+      /**
+       * Label of the category button while no category is picked yet, and title of the modal listing the categories to pick from
+       */
+      choose: 'カテゴリーを選ぶ',
+    },
+    overviewAccounts: {
+      /**
+       * Heading of the accounts section of a wallet's overview page
+       */
+      title: '口座の一覧',
+      /**
+       * Tooltip of the button leading to the accounts page, where accounts are managed
+       */
+      manage: '口座を管理',
+      filter: {
+        /**
+         * Tooltip of an account tile while every account is shown, which narrows the page to that one account
+         */
+        only: 'この口座だけを表示',
+        /**
+         * Tooltip of an account tile the page is not narrowed to, which adds it to the ones shown
+         */
+        also: 'この口座も表示',
+        /**
+         * Tooltip of an account tile the page is narrowed to, among others, which takes it out of the ones shown
+         */
+        stop: 'この口座の表示をやめる',
+        /**
+         * Tooltip of the only account tile the page is narrowed to, which widens the page back to every account
+         */
+        all: 'すべての口座を表示',
+      },
+    },
+    overviewRecords: {
+      /**
+       * Heading of the records section of a wallet's overview page
+       */
+      title: '最近の取引',
+      /**
+       * Aria label of the selector choosing how far back the records go
+       */
+      span: '表示する取引の期間',
+    },
+    overviewTotal: {
+      /**
+       * Heading above the sum of every account's balance, on a wallet's overview page
+       */
+      title: 'すべての口座',
+    },
+    recordCreateButton: {
+      /**
+       * Accessible name of the button that opens the menu offering to create a record or a transfer
+       */
+      open: '新しい取引',
+    },
+    recordFormModal: {
+      /**
+       * Label of the account a transfer takes money from
+       */
+      fromAccount: '出金元の口座',
+      /**
+       * Label of the account a transfer puts money into
+       */
+      toAccount: '入金先の口座',
+      /**
+       * Message shown when a transfer would move money from an account into itself
+       */
+      sameAccount: '別の口座を選んでください',
+      /**
+       * Label of the category field of a record
+       */
+      category: 'カテゴリー',
+      /**
+       * Placeholder of the payee field
+       */
+      payeePlaceholder: '〇〇スーパー',
+      /**
+       * Placeholder of the description field
+       */
+      descriptionPlaceholder: '今月の食料品',
+      /**
+       * Label of the field holding when a record happened
+       */
+      datetime: '日付と時刻',
+      /**
+       * Label of the button deleting a record, and title of the modal confirming it
+       */
+      delete: '取引を削除',
+      /**
+       * Paragraph of the modal confirming the deletion of a record
+       */
+      deleteWarning:
+        'この取引は、このウォレットを持つすべてのデバイスで削除されます。',
+      /**
+       * Paragraph of the modal confirming the deletion of a record that is one half of a transfer, where both halves go
+       */
+      deleteTransferWarning:
+        'この振替の両側が、このウォレットを持つすべてのデバイスで削除されます。',
+      /**
+       * Title of the error notification shown when the record could not be stored
+       */
+      failed: '取引を保存できませんでした',
+      /**
+       * Title of the error notification shown when the record could not be deleted
+       */
+      deleteFailed: '取引を削除できませんでした',
+    },
+    recordItem: {
+      /**
+       * Shown in place of the category of a record that is one half of a transfer
+       */
+      transfer: '振替',
+      /**
+       * Shown in place of the category of a record whose category this device does not hold
+       */
+      unknownCategory: '不明なカテゴリー',
+    },
     logoutModal: {
       /**
        * Title of the modal asking the user to confirm logging out
@@ -552,14 +922,6 @@ export default {
       issuerTooltip: '「{nickname}」があなたと共有しました',
     },
     walletCreateModal: {
-      /**
-       * Title of the modal that creates a wallet
-       */
-      title: 'ウォレットを作成',
-      /**
-       * Label of the wallet name field, in the modals that create and rename a wallet
-       */
-      name: '名前',
       /**
        * Label of the button that submits the wallet creation form
        */
@@ -755,7 +1117,7 @@ export default {
        * Paragraph of the forget modal, where the name the current user gave the known user is interpolated as {nickname}
        */
       warning:
-        '「{nickname}」を忘れると、確認済みのユーザーから外れます。相手とウォレットを共有できなくなり、相手が共有したウォレットも使えなくなります。新しいあいさつリンクでもう一度確認するまで、この状態が続きます。',
+        '「{nickname}」を忘れると、確認済みのユーザーから外れます。相手とウォレットを共有できなくなり、また共有するには新しいあいさつリンクでもう一度確認する必要があります。',
       /**
        * Paragraph of the forget modal explaining what happens to the wallets shared with the known user, where the name the current user gave them is interpolated as {nickname}
        */
@@ -766,22 +1128,6 @@ export default {
        */
       verify:
         'アクセス権を保つ人全員のバージョンと確認日を確かめてください。あなたが確認したバージョンでない人がいる場合は、取り消しをやめ、このユーザーを忘れる前にあいさつリンクでもう一度確認してください。{more}',
-      /**
-       * Name of the link to the page explaining what the server can and cannot do
-       *
-       * Content interpolated in the string above as a link
-       */
-      more: '詳しく見る',
-      /**
-       * Tooltip of the link to the Naito Wallet documentation about what the server can and cannot do
-       *
-       * Check official documentation name in the corresponding language
-       */
-      moreTooltip: '脅威モデル',
-      /**
-       * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
-       */
-      wallet: 'ウォレット「{name}」',
       /**
        * Paragraph of the forget modal explaining what happens to the wallets the known user shared with the current user, whose keys are theirs and cannot be replaced, where the name the current user gave them is interpolated as {nickname}
        */
@@ -836,7 +1182,8 @@ export default {
       /**
        * Tooltip of the button that confirms removing the known user
        */
-      forgetTooltip: 'このユーザーを確認済みのユーザーから外します',
+      forgetTooltip:
+        'このユーザーと共有したウォレットすべてに新しい鍵を与えてから、確認済みのユーザーから外します',
     },
     shareGreetingModal: {
       /**
@@ -887,12 +1234,6 @@ export default {
        */
       base: 'あいさつは、知っている相手から安全な経路で届いたものだけを受け入れてください。{more}',
       /**
-       * Name of the link to the page explaining what a secure channel is
-       *
-       * Content interpolated in the string above as a link
-       */
-      more: '詳しく見る',
-      /**
        * Tooltip of the link to the Naito Wallet documentation about sharing safely, section about secure channels
        *
        * Check official documentation name in the corresponding language
@@ -906,12 +1247,6 @@ export default {
        * Base text in which the label of the login page's trust checkbox is interpolated as {trust}, and the content below as a link
        */
       base: 'データ損失を防ぐため、パスワードの変更は信頼済みデバイスからのみ行えます。もう一度ログインし、「{trust}」にチェックを入れてください。{more}',
-      /**
-       * Name of the link to the page explaining what a trusted device is
-       *
-       * Content interpolated in the string above as a link
-       */
-      more: '詳しく見る',
       /**
        * Tooltip of the link to the Naito Wallet documentation about trusted devices
        *
@@ -950,6 +1285,227 @@ export default {
        * Tooltip of the link to the signup page
        */
       accountTooltip: 'アカウントを作成して、ウォレットを同期・共有します',
+    },
+    recordSpanPicker: {
+      /**
+       * Accessible name of the select choosing how much time the list of records covers
+       */
+      span: '期間',
+      groups: {
+        /**
+         * Heading of the spans that end now, such as the last 30 days, in the span selector
+         */
+        durations: '直近の期間',
+        /**
+         * Heading of the spans that follow the calendar, such as a month, in the span selector
+         */
+        periods: 'カレンダー単位',
+      },
+      /**
+       * Accessible name of the button moving to the period before the one shown
+       */
+      older: '前の期間',
+      /**
+       * Accessible name of the button moving to the period after the one shown
+       */
+      newer: '次の期間',
+      durations: {
+        /**
+         * Name of a span of days ending now, where how many days it covers is interpolated as {count}. One form per plural form of the language. Keyed by Luxon's duration units, so the keys are plural
+         */
+        days: '直近 {count} 日',
+        /**
+         * Name of a span of weeks ending now, where how many weeks it covers is interpolated as {count}. One form per plural form of the language
+         */
+        weeks: '直近 {count} 週間',
+        /**
+         * Name of a span of months ending now, where how many months it covers is interpolated as {count}. One form per plural form of the language
+         */
+        months: '直近 {count} か月',
+        /**
+         * Name of a span of years ending now, where how many years it covers is interpolated as {count}. One form per plural form of the language
+         */
+        years: '直近 {count} 年',
+      },
+      units: {
+        /**
+         * Name of the calendar day as a span the list of records can cover
+         */
+        day: '日',
+        /**
+         * Name of the calendar week as a span the list of records can cover
+         */
+        week: '週',
+        /**
+         * Name of the calendar month as a span the list of records can cover
+         */
+        month: '月',
+        /**
+         * Name of the calendar quarter as a span the list of records can cover
+         */
+        quarter: '四半期',
+        /**
+         * Name of the calendar year as a span the list of records can cover
+         */
+        year: '年',
+      },
+      relative: {
+        day: {
+          /**
+           * Shown when the list of records covers the current day
+           */
+          current: '今日',
+          /**
+           * Shown when the list of records covers the day before the current one
+           */
+          previous: '昨日',
+          /**
+           * Shown when the list of records covers an earlier day, where how many days back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: '{count} 日前',
+        },
+        week: {
+          /**
+           * Shown when the list of records covers the current week
+           */
+          current: '今週',
+          /**
+           * Shown when the list of records covers the week before the current one
+           */
+          previous: '先週',
+          /**
+           * Shown when the list of records covers an earlier week, where how many weeks back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: '{count} 週間前',
+        },
+        month: {
+          /**
+           * Shown when the list of records covers the current month
+           */
+          current: '今月',
+          /**
+           * Shown when the list of records covers the month before the current one
+           */
+          previous: '先月',
+          /**
+           * Shown when the list of records covers an earlier month, where how many months back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: '{count} か月前',
+        },
+        quarter: {
+          /**
+           * Shown when the list of records covers the current quarter
+           */
+          current: '今四半期',
+          /**
+           * Shown when the list of records covers the quarter before the current one
+           */
+          previous: '前四半期',
+          /**
+           * Shown when the list of records covers an earlier quarter, where how many quarters back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: '{count} 四半期前',
+        },
+        year: {
+          /**
+           * Shown when the list of records covers the current year
+           */
+          current: '今年',
+          /**
+           * Shown when the list of records covers the year before the current one
+           */
+          previous: '昨年',
+          /**
+           * Shown when the list of records covers an earlier year, where how many years back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: '{count} 年前',
+        },
+      },
+    },
+    accountDeleteModal: {
+      /**
+       * Title of the modal to confirm the deletion of an account. The name of the account is interpolated as {name}
+       */
+      title: '口座「{name}」を削除しますか？',
+      /**
+       * Paragraph of the modal warning that deleting an account also deletes it's records
+       */
+      deleting: 'その取引と予定された支払いも一緒に削除されます。',
+      /**
+       * Title of the error notification shown when deleting the account fails
+       */
+      failed: '口座を削除できませんでした',
+    },
+    labelFormModal: {
+      /**
+       * Placeholder of the name field of the label form
+       */
+      namePlaceholder: '仕事',
+      /**
+       * Title of the error notification shown when storing the label fails
+       */
+      failed: 'ラベルを保存できませんでした',
+    },
+    labelDeleteModal: {
+      /**
+       * Title of the modal to confirm the deletion of a label. The name of the label is interpolated as {name}
+       */
+      title: 'ラベル「{name}」を削除しますか？',
+      /**
+       * Paragraph of the modal warning that deleting a label removes it from records
+       */
+      deleting:
+        'このラベルは、付いていた取引と予定された支払いから外されます。',
+      /**
+       * Title of the error notification shown when deleting the label fails
+       */
+      failed: 'ラベルを削除できませんでした',
+    },
+    debtItem: {
+      /**
+       * What a debt where the user lent money says under the payee's name, where that name is interpolated as {payee}
+       */
+      lent: '{payee} からの貸し',
+      /**
+       * What a debt where the user borrowed money says under the payee's name, where that name is interpolated as {payee}
+       */
+      borrowed: '{payee} への借り',
+      /**
+       * What a debt that is settled or was closed says under the payee's name
+       */
+      closed: '清算済み',
+    },
+    debtFormModal: {
+      /**
+       * Placeholder of the payee field of the debt form
+       */
+      payeePlaceholder: '山田太郎',
+      /**
+       * Placeholder of the description field of the debt form
+       */
+      descriptionPlaceholder: 'コンサートのチケット',
+      /**
+       * Description of the amount field of the debt form, saying which sign means what
+       */
+      valueDescription: 'マイナスの金額は貸し、プラスの金額は借りになります。',
+      /**
+       * Title of the error notification shown when storing the debt fails
+       */
+      failed: '貸し借りを保存できませんでした',
+    },
+    debtRecordFormModal: {
+      /**
+       * Description of the amount field of the form adding a record to a debt, where what would settle the debt is interpolated as {amount}
+       */
+      valueDescription: '{amount} でこの貸し借りは清算されます。',
+      /**
+       * Placeholder of the description field of the form adding a record to a debt
+       */
+      descriptionPlaceholder: '1 回目の返済',
+      /**
+       * Title of the error notification shown when storing the record fails
+       */
+      failed: '取引を保存できませんでした',
     },
     unlockModal: {
       /**

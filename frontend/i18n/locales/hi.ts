@@ -18,6 +18,10 @@ export default {
      * Generic message for validating a field that has to repeat another one, where the other field's name is interpolated as {field}
      */
     mustMatch: '"{field}" से मिलना चाहिए',
+    /**
+     * Generic message for validating a field that has to be a number
+     */
+    number: 'कोई संख्या होनी चाहिए',
   },
   general: {
     /**
@@ -38,10 +42,6 @@ export default {
      * Logging out clears all local data for untrusted sessions, ends the session and redirects to the login page
      */
     logout: 'लॉग आउट करें',
-    /**
-     * Aria Label of the header login button that redirects to the login page
-     */
-    login: 'लॉग इन करें',
     loggedOutElsewhere: {
       /**
        * Title of the toast shown when the server no longer accepts this session. The user is sent to the login page at the same time
@@ -53,10 +53,41 @@ export default {
       description:
         'यह सेशन किसी दूसरे डिवाइस ने खत्म कर दिया, या यह समय पर खत्म हो गया। जारी रखने के लिए फिर से लॉग इन करें।',
     },
+    walletNotFound: {
+      /**
+       * Title of the toast shown when the wallet a link names doesn't exist on this device. The user is sent to the wallets overview at the same time
+       */
+      title: 'यह वॉलेट मौजूद नहीं है',
+      /**
+       * Description of the toast shown when the wallet a link names doesn't exist on this device. The user is sent to the wallets overview at the same time
+       */
+      description:
+        'यह मिटाया गया हो सकता है, या लिंक ग़लत हो सकता है। इसे अपने वॉलेट की सूची से खोलें।',
+    },
+    debtNotFound: {
+      /**
+       * Title of the toast shown when the debt a link names doesn't exist on this device. The user is sent to the wallet's debts at the same time
+       */
+      title: 'यह उधार मौजूद नहीं है',
+      /**
+       * Description of the toast shown when the debt a link names doesn't exist on this device. The user is sent to the wallet's debts at the same time
+       */
+      description:
+        'यह मिटाया गया हो सकता है, या लिंक ग़लत हो सकता है। इसे वॉलेट के उधार की सूची से खोलें।',
+    },
     /**
      * Label of the button that closes a modal without doing anything
      */
     cancel: 'रद्द करें',
+    /**
+     * Names of the currencies an account can be held in, shown beside the currency code in the account form
+     */
+    currencies: {
+      CHF: 'स्विस फ़्रैंक',
+      EUR: 'यूरो',
+      GBP: 'पाउंड स्टर्लिंग',
+      USD: 'अमेरिकी डॉलर',
+    },
     /**
      * Label of the button that closes a modal showing information, where there is nothing to cancel
      */
@@ -70,7 +101,7 @@ export default {
      */
     revoke: 'पहुँच हटाएँ',
     /**
-     * Label of every button that deletes a wallet the current user owns, for everyone it was shared with: the tooltip of the home page button, the label of that action in its overflow menu, and the confirmation button of the delete modal
+     * Label of every button that deletes something: the tooltip of the delete button of an account or a label, the tooltip of the home page button that deletes a wallet the current user owns for everyone it was shared with, the label of that action in its overflow menu, and the confirmation button of each of those modals
      */
     delete: 'मिटाएँ',
     /**
@@ -95,6 +126,110 @@ export default {
      * Label of the button that confirms an action such as in a modal
      */
     confirm: 'पुष्टि करें',
+    /**
+     * Label of every button that goes back one step: the button of the greeting page and the accessible name of the back button in a wallet's header
+     */
+    back: 'वापस जाएँ',
+    /**
+     * Accessible name of the button that opens and closes the sidebar of a wallet
+     */
+    toggleSidebar: 'साइडबार दिखाएँ या छिपाएँ',
+    /**
+     * Name of every link to the Naito Wallet documentation, wherever one is shown inside a longer sentence
+     *
+     * Content interpolated in a base string as a link
+     */
+    learnMore: 'और जानें',
+    /**
+     * Tooltip of every link to the Naito Wallet documentation about what the server can and cannot do: the one in the password change confirmation and the one in the forget user modal
+     *
+     * Check official documentation name in the corresponding language
+     */
+    threatModel: 'थ्रेट मॉडल',
+    /**
+     * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
+     */
+    walletHeading: 'वॉलेट "{name}"',
+    /**
+     * Shown in place of the list of records when no record falls in the period being shown, on the records page and on a wallet's overview
+     */
+    noRecords: 'दिखाने लायक कोई लेन-देन नहीं',
+    /**
+     * Label of every button that creates a wallet: the one on the home page, the title of the modal it opens
+     */
+    createWallet: 'वॉलेट बनाएँ',
+    /**
+     * Label of every button that creates an account: the one at the end of the accounts page, the one on a wallet's overview, and the title and submit button of the modal they open
+     */
+    createAccount: 'खाता बनाएँ',
+    /**
+     * Label of every button that edits an account: the tooltip of an account row, and the title and submit button of the modal it opens
+     */
+    editAccount: 'खाता बदलें',
+    /**
+     * Label of every button that creates a label: the one at the end of the labels page, and the title and submit button of the modal it opens
+     */
+    createLabel: 'लेबल बनाएँ',
+    /**
+     * Label of every button that edits a label: the tooltip of a label row, and the title and submit button of the modal it opens
+     */
+    editLabel: 'लेबल बदलें',
+    /**
+     * Label of every button that creates a debt: the one at the end of the debts page, and the title and submit button of the modal it opens
+     */
+    createDebt: 'उधार बनाएँ',
+    /**
+     * Label of every button that edits a debt: the tooltip of a debt row, the tooltip of the button on the page of one debt, and the title and submit button of the modal they open
+     */
+    editDebt: 'उधार बदलें',
+    /**
+     * Label of every button that creates a record: the tooltip of the entry in the create menu, and the title and submit button of the modal it opens
+     */
+    createRecord: 'लेन-देन बनाएँ',
+    /**
+     * Label of every button that creates a transfer, which is money moved between two accounts of the wallet: the tooltip of the entry in the create menu, and the title and submit button of the modal it opens
+     */
+    createTransfer: 'ट्रांसफ़र बनाएँ',
+    /**
+     * Label of every button that edits a record: the tooltip of a record row, and the title and submit button of the modal it opens
+     */
+    editRecord: 'लेन-देन बदलें',
+    /**
+     * Label of every button that adds a record to a debt, such as a repayment: the one on the page of one debt, and the title and submit button of the modal it opens
+     */
+    addRecord: 'लेन-देन जोड़ें',
+    /**
+     * Label of the name field of every form that has one: the wallet, account and label forms
+     */
+    name: 'नाम',
+    /**
+     * Label of the colour field of every form that has one: the account and label forms
+     */
+    color: 'रंग',
+    /**
+     * Label of the field naming who the money went to or came from, in the record and debt forms
+     */
+    payee: 'प्राप्तकर्ता',
+    /**
+     * Label of the free text field describing a record or a debt
+     */
+    description: 'ब्यौरा',
+    /**
+     * Label of the amount field of the record and debt forms. A negative amount is money spent and a positive one is money received
+     */
+    amount: 'राशि',
+    /**
+     * Label of the account field of the record and debt forms
+     */
+    account: 'खाता',
+    /**
+     * Label of the date field of the debt forms
+     */
+    date: 'तारीख',
+    /**
+     * Label of the field attaching labels to a record or a debt
+     */
+    labels: 'लेबल',
   },
   pages: {
     login: {
@@ -188,7 +323,7 @@ export default {
       /**
        * Label of the button that links to the login page from the signup page
        */
-      withAccount: 'मौजूदा खाते का इस्तेमाल करें',
+      withAccount: 'मौजूदा खाता इस्तेमाल करें',
     },
     index: {
       /**
@@ -196,17 +331,17 @@ export default {
        */
       index: 'होम',
       /**
-       * Label of the button to create a new wallet on the home page
-       */
-      create: 'वॉलेट बनाएँ',
-      /**
        * Tooltip of the button to create a new wallet on the home page
        */
-      createTooltip: 'एक खाली वॉलेट बनाएँ, जिसे सिर्फ़ आप पढ़ सकें',
+      createTooltip: 'एक खाली वॉलेट बनाएँ जिसे सिर्फ़ आप पढ़ सकें',
+      /**
+       * Shown in place of the list when the current user has no wallet yet
+       */
+      empty: 'अभी कोई वॉलेट नहीं। अपना पहला वॉलेट बनाएँ!',
       /**
        * Placeholder name of a wallet shared with the current user that they can't open yet, so its real name is unknown
        */
-      sharedWallet: 'साझा वॉलेट',
+      sharedWallet: 'साझा किया गया वॉलेट',
       /**
        * Name given to the copy a fork creates, where the name of the wallet it was copied from is interpolated as {name}
        */
@@ -219,16 +354,16 @@ export default {
        * Title of the success notification shown when keeping a wallet available offline, where the name of the wallet is interpolated as {name}
        */
       offlineSuccess:
-        '"{name}" को हमेशा सिंक रखा जा रहा है, ताकि यह पूरी तरह से ऑफ़लाइन उपलब्ध रहे',
+        '"{name}" हमेशा सिंक हो रहा है ताकि यह पूरी तरह ऑफ़लाइन उपलब्ध रहे',
       /**
        * Title of the success notification shown when no longer keeping a wallet available offline, where the name of the wallet is interpolated as {name}
        */
       notOfflineSuccess:
-        '"{name}" को इस्तेमाल के दौरान ही सिंक किया जा रहा है। ऑफ़लाइन कुछ डेटा न मिल सकता है',
+        '"{name}" सिर्फ़ इस्तेमाल के समय सिंक होगा। ऑफ़लाइन कुछ डेटा गायब हो सकता है',
       /**
        * Title of the error notification shown when keeping a wallet available offline, or no longer doing so, could not be stored
        */
-      offlineFailed: 'ऑफ़लाइन उपलब्धता बदलना नहीं हो सका',
+      offlineFailed: 'ऑफ़लाइन उपलब्धता नहीं बदली जा सकी',
     },
     share: {
       /**
@@ -336,10 +471,6 @@ export default {
       updateTooltip:
         'इस व्यक्ति की नई कुंजियों की पुष्टि करें और उनकी एंट्री बदलें',
       /**
-       * Label of the button that returns to the share page
-       */
-      back: 'वापस जाएँ',
-      /**
        * Title of the notification shown once a known user is stored
        */
       verified: 'पहचान की पुष्टि हो गई',
@@ -431,27 +562,267 @@ export default {
            */
           verify:
             'जिन सबको आप चुना रहने देंगे, उन सबको आपकी नई कुंजियों के साथ फिर से आपके वॉलेट तक पहुँच मिल जाएगी। हर एक का वर्शन और पुष्टि की तारीख जाँचें। अगर किसी का वर्शन वह नहीं है जिसकी आपने पुष्टि की थी, तो उसका निशान हटाएँ: वे पहुँच खो देंगे, और आप बाद में उन्हें फिर से ग्रीटिंग लिंक से पुष्टि कर सकते हैं और वॉलेट फिर से साझा कर सकते हैं। {more}',
-          /**
-           * Name of the link to the page explaining what the server can and cannot do
-           *
-           * Content interpolated in the string above as a link
-           */
-          more: 'और जानें',
-          /**
-           * Tooltip of the link to the Naito Wallet documentation about what the server can and cannot do
-           *
-           * Check official documentation name in the corresponding language
-           */
-          moreTooltip: 'थ्रेट मॉडल',
-          /**
-           * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
-           */
-          wallet: 'वॉलेट "{name}"',
         },
       },
     },
+    'wallets-walletId': {
+      /**
+       * Title of the overview page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId': 'सारांश',
+    },
+    'wallets-walletId-accounts': {
+      /**
+       * Title of the accounts page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-accounts': 'खाते',
+      /**
+       * Shown in place of the list when the wallet has no account yet
+       */
+      empty: 'अभी कोई खाता नहीं। अपना पहला खाता बनाएँ!',
+    },
+    'wallets-walletId-records': {
+      /**
+       * Title of the records page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-records': 'लेन-देन',
+    },
+    'wallets-walletId-statistics': {
+      /**
+       * Title of the statistics page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-statistics': 'आँकड़े',
+      /**
+       * Shown in place of the statistics, which have no interface yet
+       */
+      empty: 'आँकड़े अभी बने नहीं हैं।',
+    },
+    'wallets-walletId-planned': {
+      /**
+       * Title of the planned payments page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-planned': 'नियोजित भुगतान',
+      /**
+       * Shown in place of the list when the wallet has no planned payment. They cannot be created yet
+       */
+      empty: 'इस वॉलेट में कोई नियोजित भुगतान नहीं है।',
+    },
+    'wallets-walletId-debts': {
+      /**
+       * Title of the debts page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-debts': 'उधार',
+      /**
+       * Heading of the debts where the user lent money, which they are owed. Also shown as the state of one such debt on its own page
+       */
+      lent: 'उधार दिया',
+      /**
+       * Heading of the debts where the user borrowed money, which they owe. Also shown as the state of one such debt on its own page
+       */
+      borrowed: 'उधार लिया',
+      /**
+       * Heading of the debts that are settled or were closed. Also shown as the state of one such debt on its own page
+       */
+      closed: 'बंद',
+    },
+    'wallets-walletId-debts-debtId': {
+      /**
+       * Title of the page of one debt, shown beside the wallet's name
+       */
+      'wallets-walletId-debts-debtId': 'उधार',
+      /**
+       * Shown beside the title of the page of one debt, naming whether it is lent, borrowed or closed, where that state is interpolated as {state}
+       */
+      state: '({state})',
+      /**
+       * Label of the button that closes a debt where the user lent money, letting go of what is still owed to them
+       */
+      forgive: 'उधार माफ़ करें',
+      /**
+       * Label of the button that closes a debt where the user borrowed money, letting go of what they still owe
+       */
+      ignore: 'उधार नज़रअंदाज़ करें',
+      /**
+       * Label of the button that opens a closed debt again
+       */
+      reopen: 'उधार फिर से खोलें',
+      /**
+       * Body of the modal confirming that a debt is closed
+       */
+      closeWarning:
+        'उधार का हर लेन-देन बना रहता है, लेकिन चुकता न होने पर भी यह "बंद" हिस्से में चला जाता है। आप इसे बाद में फिर से खोल सकते हैं।',
+      /**
+       * Body of the modal confirming that a closed debt is opened again
+       */
+      reopenWarning: 'उधार फिर से "खुले" हिस्से में चला जाता है।',
+      /**
+       * Title of the error notification shown when closing or reopening the debt fails
+       */
+      closeFailed: 'उधार नहीं बदला जा सका',
+    },
+    'wallets-walletId-categories': {
+      /**
+       * Title of the categories page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-categories': 'श्रेणियाँ',
+    },
+    'wallets-walletId-labels': {
+      /**
+       * Title of the labels page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-labels': 'लेबल',
+      /**
+       * Shown in place of the list when the wallet has no label yet
+       */
+      empty: 'अभी कोई लेबल नहीं। अपना पहला लेबल बनाएँ!',
+    },
   },
   components: {
+    accountFormModal: {
+      /**
+       * Placeholder of the account name field
+       */
+      namePlaceholder: 'नकद',
+      /**
+       * Label of the account currency field
+       */
+      currency: 'मुद्रा',
+      /**
+       * Label of the field holding what the account held when the user started tracking it
+       */
+      openingBalance: 'शुरुआती बैलेंस',
+      /**
+       * Description under the opening balance field, explaining that it is stored as an ordinary record and is edited there afterwards
+       */
+      openingBalanceDescription:
+        '"समायोजन" श्रेणी में एक लेन-देन के रूप में सहेजा जाता है',
+      /**
+       * Label of the field holding the date the opening balance is dated at
+       */
+      openingBalanceDate: 'शुरुआती बैलेंस की तारीख',
+      /**
+       * Title of the error notification shown when the account could not be stored
+       */
+      failed: 'खाता सहेजा नहीं जा सका',
+    },
+    categoryPicker: {
+      /**
+       * Label of the category button while no category is picked yet, and title of the modal listing the categories to pick from
+       */
+      choose: 'श्रेणी चुनें',
+    },
+    overviewAccounts: {
+      /**
+       * Heading of the accounts section of a wallet's overview page
+       */
+      title: 'खातों की सूची',
+      /**
+       * Tooltip of the button leading to the accounts page, where accounts are managed
+       */
+      manage: 'खाते संभालें',
+      filter: {
+        /**
+         * Tooltip of an account tile while every account is shown, which narrows the page to that one account
+         */
+        only: 'सिर्फ़ यह खाता दिखाएँ',
+        /**
+         * Tooltip of an account tile the page is not narrowed to, which adds it to the ones shown
+         */
+        also: 'यह खाता भी दिखाएँ',
+        /**
+         * Tooltip of an account tile the page is narrowed to, among others, which takes it out of the ones shown
+         */
+        stop: 'यह खाता दिखाना बंद करें',
+        /**
+         * Tooltip of the only account tile the page is narrowed to, which widens the page back to every account
+         */
+        all: 'सभी खाते दिखाएँ',
+      },
+    },
+    overviewRecords: {
+      /**
+       * Heading of the records section of a wallet's overview page
+       */
+      title: 'हाल के लेन-देन',
+      /**
+       * Aria label of the selector choosing how far back the records go
+       */
+      span: 'इतने समय के लेन-देन दिखाएँ',
+    },
+    overviewTotal: {
+      /**
+       * Heading above the sum of every account's balance, on a wallet's overview page
+       */
+      title: 'सभी खाते',
+    },
+    recordCreateButton: {
+      /**
+       * Accessible name of the button that opens the menu offering to create a record or a transfer
+       */
+      open: 'नया लेन-देन',
+    },
+    recordFormModal: {
+      /**
+       * Label of the account a transfer takes money from
+       */
+      fromAccount: 'इस खाते से',
+      /**
+       * Label of the account a transfer puts money into
+       */
+      toAccount: 'इस खाते में',
+      /**
+       * Message shown when a transfer would move money from an account into itself
+       */
+      sameAccount: 'कोई दूसरा खाता होना चाहिए',
+      /**
+       * Label of the category field of a record
+       */
+      category: 'श्रेणी',
+      /**
+       * Placeholder of the payee field
+       */
+      payeePlaceholder: 'किराना स्टोर',
+      /**
+       * Placeholder of the description field
+       */
+      descriptionPlaceholder: 'महीने का राशन',
+      /**
+       * Label of the field holding when a record happened
+       */
+      datetime: 'तारीख और समय',
+      /**
+       * Label of the button deleting a record, and title of the modal confirming it
+       */
+      delete: 'लेन-देन मिटाएँ',
+      /**
+       * Paragraph of the modal confirming the deletion of a record
+       */
+      deleteWarning:
+        'यह लेन-देन उन सभी डिवाइस से मिट जाएगा जिनके पास यह वॉलेट है।',
+      /**
+       * Paragraph of the modal confirming the deletion of a record that is one half of a transfer, where both halves go
+       */
+      deleteTransferWarning:
+        'इस ट्रांसफ़र के दोनों हिस्से उन सभी डिवाइस से मिट जाएंगे जिनके पास यह वॉलेट है।',
+      /**
+       * Title of the error notification shown when the record could not be stored
+       */
+      failed: 'लेन-देन सहेजा नहीं जा सका',
+      /**
+       * Title of the error notification shown when the record could not be deleted
+       */
+      deleteFailed: 'लेन-देन मिटाया नहीं जा सका',
+    },
+    recordItem: {
+      /**
+       * Shown in place of the category of a record that is one half of a transfer
+       */
+      transfer: 'ट्रांसफ़र',
+      /**
+       * Shown in place of the category of a record whose category this device does not hold
+       */
+      unknownCategory: 'अनजान श्रेणी',
+    },
     logoutModal: {
       /**
        * Title of the modal asking the user to confirm logging out
@@ -553,14 +924,6 @@ export default {
       issuerTooltip: '"{nickname}" ने आपके साथ साझा किया',
     },
     walletCreateModal: {
-      /**
-       * Title of the modal that creates a wallet
-       */
-      title: 'वॉलेट बनाएँ',
-      /**
-       * Label of the wallet name field, in the modals that create and rename a wallet
-       */
-      name: 'नाम',
       /**
        * Label of the button that submits the wallet creation form
        */
@@ -757,7 +1120,7 @@ export default {
        * Paragraph of the forget modal, where the name the current user gave the known user is interpolated as {nickname}
        */
       warning:
-        '"{nickname}" को भूलने पर वे आपके जाने-पहचाने लोगों से हट जाते हैं। आप उनके साथ वॉलेट साझा नहीं कर सकते, और उन्होंने जो वॉलेट आपके साथ साझा किए हैं वे इस्तेमाल लायक नहीं रहते, जब तक आप नए ग्रीटिंग लिंक से उनकी फिर से पुष्टि न करें।',
+        '"{nickname}" को भूलने पर वे आपके जाने-पहचाने लोगों से हट जाते हैं। आप उनके साथ वॉलेट साझा नहीं कर सकते, और फिर से साझा करने के लिए आपको उनकी नए ग्रीटिंग लिंक से पुष्टि करनी होगी।',
       /**
        * Paragraph of the forget modal explaining what happens to the wallets shared with the known user, where the name the current user gave them is interpolated as {nickname}
        */
@@ -768,22 +1131,6 @@ export default {
        */
       verify:
         'जिन लोगों की पहुँच बनी रहती है, उन सबका वर्शन और पुष्टि की तारीख जाँचें। अगर किसी का वर्शन वह नहीं है जिसकी आपने पुष्टि की थी, तो रद्द करें और इस व्यक्ति को भूलने से पहले ग्रीटिंग लिंक से उनकी फिर से पुष्टि करें। {more}',
-      /**
-       * Name of the link to the page explaining what the server can and cannot do
-       *
-       * Content interpolated in the string above as a link
-       */
-      more: 'और जानें',
-      /**
-       * Tooltip of the link to the Naito Wallet documentation about what the server can and cannot do
-       *
-       * Check official documentation name in the corresponding language
-       */
-      moreTooltip: 'थ्रेट मॉडल',
-      /**
-       * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
-       */
-      wallet: 'वॉलेट "{name}"',
       /**
        * Paragraph of the forget modal explaining what happens to the wallets the known user shared with the current user, whose keys are theirs and cannot be replaced, where the name the current user gave them is interpolated as {nickname}
        */
@@ -837,7 +1184,8 @@ export default {
       /**
        * Tooltip of the button that confirms removing the known user
        */
-      forgetTooltip: 'इस व्यक्ति को अपने जाने-पहचाने लोगों से हटाएँ',
+      forgetTooltip:
+        'इस व्यक्ति के साथ साझा हर वॉलेट को नई कुंजी दें, फिर उन्हें अपने जाने-पहचाने लोगों से हटाएँ',
     },
     shareGreetingModal: {
       /**
@@ -888,12 +1236,6 @@ export default {
        */
       base: 'ग्रीटिंग सिर्फ़ उन लोगों से स्वीकार करें जिन्हें आप जानते हैं, और सिर्फ़ सुरक्षित चैनलों से आई हुई। {more}',
       /**
-       * Name of the link to the page explaining what a secure channel is
-       *
-       * Content interpolated in the string above as a link
-       */
-      more: 'और जानें',
-      /**
        * Tooltip of the link to the Naito Wallet documentation about sharing safely, section about secure channels
        *
        * Check official documentation name in the corresponding language
@@ -907,12 +1249,6 @@ export default {
        * Base text in which the label of the login page's trust checkbox is interpolated as {trust}, and the content below as a link
        */
       base: 'डेटा खोने से बचने के लिए, आप अपना पासवर्ड सिर्फ़ भरोसेमंद डिवाइस से ही बदल सकते हैं। कृपया फिर से लॉग इन करें और "{trust}" चुनें। {more}',
-      /**
-       * Name of the link to the page explaining what a trusted device is
-       *
-       * Content interpolated in the string above as a link
-       */
-      more: 'और जानें',
       /**
        * Tooltip of the link to the Naito Wallet documentation about trusted devices
        *
@@ -951,6 +1287,228 @@ export default {
        * Tooltip of the link to the signup page
        */
       accountTooltip: 'अपने वॉलेट सिंक और साझा करने के लिए खाता बनाएँ',
+    },
+    recordSpanPicker: {
+      /**
+       * Accessible name of the select choosing how much time the list of records covers
+       */
+      span: 'समयावधि',
+      groups: {
+        /**
+         * Heading of the spans that end now, such as the last 30 days, in the span selector
+         */
+        durations: 'अवधियाँ',
+        /**
+         * Heading of the spans that follow the calendar, such as a month, in the span selector
+         */
+        periods: 'कैलेंडर अवधियाँ',
+      },
+      /**
+       * Accessible name of the button moving to the period before the one shown
+       */
+      older: 'पिछली अवधि',
+      /**
+       * Accessible name of the button moving to the period after the one shown
+       */
+      newer: 'अगली अवधि',
+      durations: {
+        /**
+         * Name of a span of days ending now, where how many days it covers is interpolated as {count}. One form per plural form of the language. Keyed by Luxon's duration units, so the keys are plural
+         */
+        days: 'पिछला {count} दिन | पिछले {count} दिन',
+        /**
+         * Name of a span of weeks ending now, where how many weeks it covers is interpolated as {count}. One form per plural form of the language
+         */
+        weeks: 'पिछला {count} हफ़्ता | पिछले {count} हफ़्ते',
+        /**
+         * Name of a span of months ending now, where how many months it covers is interpolated as {count}. One form per plural form of the language
+         */
+        months: 'पिछला {count} महीना | पिछले {count} महीने',
+        /**
+         * Name of a span of years ending now, where how many years it covers is interpolated as {count}. One form per plural form of the language
+         */
+        years: 'पिछला {count} साल | पिछले {count} साल',
+      },
+      units: {
+        /**
+         * Name of the calendar day as a span the list of records can cover
+         */
+        day: 'दिन',
+        /**
+         * Name of the calendar week as a span the list of records can cover
+         */
+        week: 'हफ़्ता',
+        /**
+         * Name of the calendar month as a span the list of records can cover
+         */
+        month: 'महीना',
+        /**
+         * Name of the calendar quarter as a span the list of records can cover
+         */
+        quarter: 'तिमाही',
+        /**
+         * Name of the calendar year as a span the list of records can cover
+         */
+        year: 'साल',
+      },
+      relative: {
+        day: {
+          /**
+           * Shown when the list of records covers the current day
+           */
+          current: 'आज',
+          /**
+           * Shown when the list of records covers the day before the current one
+           */
+          previous: 'कल',
+          /**
+           * Shown when the list of records covers an earlier day, where how many days back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: '{count} दिन पहले | {count} दिन पहले',
+        },
+        week: {
+          /**
+           * Shown when the list of records covers the current week
+           */
+          current: 'इस हफ़्ते',
+          /**
+           * Shown when the list of records covers the week before the current one
+           */
+          previous: 'पिछले हफ़्ते',
+          /**
+           * Shown when the list of records covers an earlier week, where how many weeks back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: '{count} हफ़्ता पहले | {count} हफ़्ते पहले',
+        },
+        month: {
+          /**
+           * Shown when the list of records covers the current month
+           */
+          current: 'इस महीने',
+          /**
+           * Shown when the list of records covers the month before the current one
+           */
+          previous: 'पिछले महीने',
+          /**
+           * Shown when the list of records covers an earlier month, where how many months back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: '{count} महीना पहले | {count} महीने पहले',
+        },
+        quarter: {
+          /**
+           * Shown when the list of records covers the current quarter
+           */
+          current: 'इस तिमाही',
+          /**
+           * Shown when the list of records covers the quarter before the current one
+           */
+          previous: 'पिछली तिमाही',
+          /**
+           * Shown when the list of records covers an earlier quarter, where how many quarters back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: '{count} तिमाही पहले | {count} तिमाही पहले',
+        },
+        year: {
+          /**
+           * Shown when the list of records covers the current year
+           */
+          current: 'इस साल',
+          /**
+           * Shown when the list of records covers the year before the current one
+           */
+          previous: 'पिछले साल',
+          /**
+           * Shown when the list of records covers an earlier year, where how many years back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: '{count} साल पहले | {count} साल पहले',
+        },
+      },
+    },
+    accountDeleteModal: {
+      /**
+       * Title of the modal to confirm the deletion of an account. The name of the account is interpolated as {name}
+       */
+      title: 'खाता "{name}" मिटाएँ?',
+      /**
+       * Paragraph of the modal warning that deleting an account also deletes it's records
+       */
+      deleting: 'इसके लेन-देन और नियोजित भुगतान भी इसके साथ मिट जाते हैं।',
+      /**
+       * Title of the error notification shown when deleting the account fails
+       */
+      failed: 'खाता मिटाया नहीं जा सका',
+    },
+    labelFormModal: {
+      /**
+       * Placeholder of the name field of the label form
+       */
+      namePlaceholder: 'काम',
+      /**
+       * Title of the error notification shown when storing the label fails
+       */
+      failed: 'लेबल सहेजा नहीं जा सका',
+    },
+    labelDeleteModal: {
+      /**
+       * Title of the modal to confirm the deletion of a label. The name of the label is interpolated as {name}
+       */
+      title: 'लेबल "{name}" मिटाएँ?',
+      /**
+       * Paragraph of the modal warning that deleting a label removes it from records
+       */
+      deleting:
+        'जिन लेन-देन और नियोजित भुगतानों से यह जुड़ा था, उनसे यह हट जाता है।',
+      /**
+       * Title of the error notification shown when deleting the label fails
+       */
+      failed: 'लेबल मिटाया नहीं जा सका',
+    },
+    debtItem: {
+      /**
+       * What a debt where the user lent money says under the payee's name, where that name is interpolated as {payee}
+       */
+      lent: '{payee} को मुझे देना है',
+      /**
+       * What a debt where the user borrowed money says under the payee's name, where that name is interpolated as {payee}
+       */
+      borrowed: 'मुझे {payee} को देना है',
+      /**
+       * What a debt that is settled or was closed says under the payee's name
+       */
+      closed: 'चुकता',
+    },
+    debtFormModal: {
+      /**
+       * Placeholder of the payee field of the debt form
+       */
+      payeePlaceholder: 'राहुल शर्मा',
+      /**
+       * Placeholder of the description field of the debt form
+       */
+      descriptionPlaceholder: 'कॉन्सर्ट के टिकट',
+      /**
+       * Description of the amount field of the debt form, saying which sign means what
+       */
+      valueDescription:
+        'ऋणात्मक राशि का मतलब उधार देना है, धनात्मक राशि का मतलब उधार लेना।',
+      /**
+       * Title of the error notification shown when storing the debt fails
+       */
+      failed: 'उधार सहेजा नहीं जा सका',
+    },
+    debtRecordFormModal: {
+      /**
+       * Description of the amount field of the form adding a record to a debt, where what would settle the debt is interpolated as {amount}
+       */
+      valueDescription: '{amount} से यह उधार चुकता हो जाता है।',
+      /**
+       * Placeholder of the description field of the form adding a record to a debt
+       */
+      descriptionPlaceholder: 'पहली किस्त',
+      /**
+       * Title of the error notification shown when storing the record fails
+       */
+      failed: 'लेन-देन सहेजा नहीं जा सका',
     },
     unlockModal: {
       /**

@@ -18,6 +18,10 @@ export default {
      * Generic message for validating a field that has to repeat another one, where the other field's name is interpolated as {field}
      */
     mustMatch: 'يجب أن يطابق "{field}"',
+    /**
+     * Generic message for validating a field that has to be a number
+     */
+    number: 'يجب أن يكون رقمًا',
   },
   general: {
     /**
@@ -38,10 +42,6 @@ export default {
      * Logging out clears all local data for untrusted sessions, ends the session and redirects to the login page
      */
     logout: 'تسجيل الخروج',
-    /**
-     * Aria Label of the header login button that redirects to the login page
-     */
-    login: 'تسجيل الدخول',
     loggedOutElsewhere: {
       /**
        * Title of the toast shown when the server no longer accepts this session. The user is sent to the login page at the same time
@@ -53,10 +53,41 @@ export default {
       description:
         'انتهت هذه الجلسة بواسطة جهاز آخر، أو انتهت صلاحيتها. سجّل الدخول مرة أخرى للمتابعة.',
     },
+    walletNotFound: {
+      /**
+       * Title of the toast shown when the wallet a link names doesn't exist on this device. The user is sent to the wallets overview at the same time
+       */
+      title: 'هذه المحفظة غير موجودة',
+      /**
+       * Description of the toast shown when the wallet a link names doesn't exist on this device. The user is sent to the wallets overview at the same time
+       */
+      description:
+        'قد تكون حُذفت، أو قد يكون الرابط خاطئًا. افتحها من قائمة محافظك بدلًا من ذلك.',
+    },
+    debtNotFound: {
+      /**
+       * Title of the toast shown when the debt a link names doesn't exist on this device. The user is sent to the wallet's debts at the same time
+       */
+      title: 'هذا الدين غير موجود',
+      /**
+       * Description of the toast shown when the debt a link names doesn't exist on this device. The user is sent to the wallet's debts at the same time
+       */
+      description:
+        'قد يكون حُذف، أو قد يكون الرابط خاطئًا. افتحه من قائمة ديون المحفظة بدلًا من ذلك.',
+    },
     /**
      * Label of the button that closes a modal without doing anything
      */
     cancel: 'إلغاء',
+    /**
+     * Names of the currencies an account can be held in, shown beside the currency code in the account form
+     */
+    currencies: {
+      CHF: 'الفرنك السويسري',
+      EUR: 'اليورو',
+      GBP: 'الجنيه الإسترليني',
+      USD: 'الدولار الأمريكي',
+    },
     /**
      * Label of the button that closes a modal showing information, where there is nothing to cancel
      */
@@ -70,7 +101,7 @@ export default {
      */
     revoke: 'سحب الوصول',
     /**
-     * Label of every button that deletes a wallet the current user owns, for everyone it was shared with: the tooltip of the home page button, the label of that action in its overflow menu, and the confirmation button of the delete modal
+     * Label of every button that deletes something: the tooltip of the delete button of an account or a label, the tooltip of the home page button that deletes a wallet the current user owns for everyone it was shared with, the label of that action in its overflow menu, and the confirmation button of each of those modals
      */
     delete: 'حذف',
     /**
@@ -95,6 +126,110 @@ export default {
      * Label of the button that confirms an action such as in a modal
      */
     confirm: 'تأكيد',
+    /**
+     * Label of every button that goes back one step: the button of the greeting page and the accessible name of the back button in a wallet's header
+     */
+    back: 'رجوع',
+    /**
+     * Accessible name of the button that opens and closes the sidebar of a wallet
+     */
+    toggleSidebar: 'إظهار الشريط الجانبي أو إخفاؤه',
+    /**
+     * Name of every link to the Naito Wallet documentation, wherever one is shown inside a longer sentence
+     *
+     * Content interpolated in a base string as a link
+     */
+    learnMore: 'معرفة المزيد',
+    /**
+     * Tooltip of every link to the Naito Wallet documentation about what the server can and cannot do: the one in the password change confirmation and the one in the forget user modal
+     *
+     * Check official documentation name in the corresponding language
+     */
+    threatModel: 'نموذج التهديد',
+    /**
+     * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
+     */
+    walletHeading: 'محفظة "{name}"',
+    /**
+     * Shown in place of the list of records when no record falls in the period being shown, on the records page and on a wallet's overview
+     */
+    noRecords: 'لا توجد معاملات لعرضها',
+    /**
+     * Label of every button that creates a wallet: the one on the home page, the title of the modal it opens
+     */
+    createWallet: 'إنشاء محفظة',
+    /**
+     * Label of every button that creates an account: the one at the end of the accounts page, the one on a wallet's overview, and the title and submit button of the modal they open
+     */
+    createAccount: 'إنشاء حساب',
+    /**
+     * Label of every button that edits an account: the tooltip of an account row, and the title and submit button of the modal it opens
+     */
+    editAccount: 'تعديل الحساب',
+    /**
+     * Label of every button that creates a label: the one at the end of the labels page, and the title and submit button of the modal it opens
+     */
+    createLabel: 'إنشاء تسمية',
+    /**
+     * Label of every button that edits a label: the tooltip of a label row, and the title and submit button of the modal it opens
+     */
+    editLabel: 'تعديل التسمية',
+    /**
+     * Label of every button that creates a debt: the one at the end of the debts page, and the title and submit button of the modal it opens
+     */
+    createDebt: 'إنشاء دين',
+    /**
+     * Label of every button that edits a debt: the tooltip of a debt row, the tooltip of the button on the page of one debt, and the title and submit button of the modal they open
+     */
+    editDebt: 'تعديل الدين',
+    /**
+     * Label of every button that creates a record: the tooltip of the entry in the create menu, and the title and submit button of the modal it opens
+     */
+    createRecord: 'إنشاء معاملة',
+    /**
+     * Label of every button that creates a transfer, which is money moved between two accounts of the wallet: the tooltip of the entry in the create menu, and the title and submit button of the modal it opens
+     */
+    createTransfer: 'إنشاء تحويل',
+    /**
+     * Label of every button that edits a record: the tooltip of a record row, and the title and submit button of the modal it opens
+     */
+    editRecord: 'تعديل المعاملة',
+    /**
+     * Label of every button that adds a record to a debt, such as a repayment: the one on the page of one debt, and the title and submit button of the modal it opens
+     */
+    addRecord: 'إضافة معاملة',
+    /**
+     * Label of the name field of every form that has one: the wallet, account and label forms
+     */
+    name: 'الاسم',
+    /**
+     * Label of the colour field of every form that has one: the account and label forms
+     */
+    color: 'اللون',
+    /**
+     * Label of the field naming who the money went to or came from, in the record and debt forms
+     */
+    payee: 'المستفيد',
+    /**
+     * Label of the free text field describing a record or a debt
+     */
+    description: 'الوصف',
+    /**
+     * Label of the amount field of the record and debt forms. A negative amount is money spent and a positive one is money received
+     */
+    amount: 'المبلغ',
+    /**
+     * Label of the account field of the record and debt forms
+     */
+    account: 'الحساب',
+    /**
+     * Label of the date field of the debt forms
+     */
+    date: 'التاريخ',
+    /**
+     * Label of the field attaching labels to a record or a debt
+     */
+    labels: 'التسميات',
   },
   pages: {
     login: {
@@ -196,13 +331,13 @@ export default {
        */
       index: 'الرئيسية',
       /**
-       * Label of the button to create a new wallet on the home page
-       */
-      create: 'إنشاء محفظة',
-      /**
        * Tooltip of the button to create a new wallet on the home page
        */
       createTooltip: 'إنشاء محفظة فارغة لا يمكن لأحد قراءتها سواك',
+      /**
+       * Shown in place of the list when the current user has no wallet yet
+       */
+      empty: 'لا توجد محافظ بعد. أنشِئ أول محفظة لك!',
       /**
        * Placeholder name of a wallet shared with the current user that they can't open yet, so its real name is unknown
        */
@@ -333,10 +468,6 @@ export default {
        */
       updateTooltip: 'التحقّق من مفاتيح هذا المستخدم الجديدة واستبدال مدخله',
       /**
-       * Label of the button that returns to the share page
-       */
-      back: 'رجوع',
-      /**
        * Title of the notification shown once a known user is stored
        */
       verified: 'تم التحقّق من المستخدم',
@@ -427,27 +558,265 @@ export default {
            */
           verify:
             'كل من تتركه محدّدًا يستعيد الوصول إلى محافظك بمفاتيحك الجديدة. تحقّق من الإصدار وتاريخ التحقّق لكل واحد. إذا لم يكن أحدهم بالإصدار الذي تحقّقت منه، ألغِ تحديده: سيفقد الوصول، ويمكنك التحقّق منه مرة أخرى عبر رابط تعريف ومشاركة المحفظة معه مرة أخرى بعد ذلك. {more}',
-          /**
-           * Name of the link to the page explaining what the server can and cannot do
-           *
-           * Content interpolated in the string above as a link
-           */
-          more: 'معرفة المزيد',
-          /**
-           * Tooltip of the link to the Naito Wallet documentation about what the server can and cannot do
-           *
-           * Check official documentation name in the corresponding language
-           */
-          moreTooltip: 'نموذج التهديد',
-          /**
-           * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
-           */
-          wallet: 'محفظة "{name}"',
         },
       },
     },
+    'wallets-walletId': {
+      /**
+       * Title of the overview page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId': 'نظرة عامة',
+    },
+    'wallets-walletId-accounts': {
+      /**
+       * Title of the accounts page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-accounts': 'الحسابات',
+      /**
+       * Shown in place of the list when the wallet has no account yet
+       */
+      empty: 'لا توجد حسابات بعد. أنشِئ أول حساب لك!',
+    },
+    'wallets-walletId-records': {
+      /**
+       * Title of the records page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-records': 'المعاملات',
+    },
+    'wallets-walletId-statistics': {
+      /**
+       * Title of the statistics page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-statistics': 'الإحصاءات',
+      /**
+       * Shown in place of the statistics, which have no interface yet
+       */
+      empty: 'الإحصاءات لم تُبنَ بعد.',
+    },
+    'wallets-walletId-planned': {
+      /**
+       * Title of the planned payments page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-planned': 'المدفوعات المخطّطة',
+      /**
+       * Shown in place of the list when the wallet has no planned payment. They cannot be created yet
+       */
+      empty: 'لا توجد مدفوعات مخطّطة في هذه المحفظة.',
+    },
+    'wallets-walletId-debts': {
+      /**
+       * Title of the debts page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-debts': 'الديون',
+      /**
+       * Heading of the debts where the user lent money, which they are owed. Also shown as the state of one such debt on its own page
+       */
+      lent: 'مُقرَض',
+      /**
+       * Heading of the debts where the user borrowed money, which they owe. Also shown as the state of one such debt on its own page
+       */
+      borrowed: 'مُقترَض',
+      /**
+       * Heading of the debts that are settled or were closed. Also shown as the state of one such debt on its own page
+       */
+      closed: 'مُغلَق',
+    },
+    'wallets-walletId-debts-debtId': {
+      /**
+       * Title of the page of one debt, shown beside the wallet's name
+       */
+      'wallets-walletId-debts-debtId': 'دين',
+      /**
+       * Shown beside the title of the page of one debt, naming whether it is lent, borrowed or closed, where that state is interpolated as {state}
+       */
+      state: '({state})',
+      /**
+       * Label of the button that closes a debt where the user lent money, letting go of what is still owed to them
+       */
+      forgive: 'التنازل عن الدين',
+      /**
+       * Label of the button that closes a debt where the user borrowed money, letting go of what they still owe
+       */
+      ignore: 'تجاهل الدين',
+      /**
+       * Label of the button that opens a closed debt again
+       */
+      reopen: 'إعادة فتح الدين',
+      /**
+       * Body of the modal confirming that a debt is closed
+       */
+      closeWarning:
+        'تبقى كل معاملات الدين، لكنه ينتقل إلى قسم "المُغلَقة" حتى إن لم يكن مسدَّدًا. ويمكنك إعادة فتحه لاحقًا.',
+      /**
+       * Body of the modal confirming that a closed debt is opened again
+       */
+      reopenWarning: 'يعود الدين إلى قسم "المفتوحة".',
+      /**
+       * Title of the error notification shown when closing or reopening the debt fails
+       */
+      closeFailed: 'تعذّر تعديل الدين',
+    },
+    'wallets-walletId-categories': {
+      /**
+       * Title of the categories page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-categories': 'الفئات',
+    },
+    'wallets-walletId-labels': {
+      /**
+       * Title of the labels page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-labels': 'التسميات',
+      /**
+       * Shown in place of the list when the wallet has no label yet
+       */
+      empty: 'لا توجد تسميات بعد. أنشِئ أول تسمية لك!',
+    },
   },
   components: {
+    accountFormModal: {
+      /**
+       * Placeholder of the account name field
+       */
+      namePlaceholder: 'نقد',
+      /**
+       * Label of the account currency field
+       */
+      currency: 'العملة',
+      /**
+       * Label of the field holding what the account held when the user started tracking it
+       */
+      openingBalance: 'الرصيد الافتتاحي',
+      /**
+       * Description under the opening balance field, explaining that it is stored as an ordinary record and is edited there afterwards
+       */
+      openingBalanceDescription: 'يُحفَظ كمعاملة في فئة "التسويات"',
+      /**
+       * Label of the field holding the date the opening balance is dated at
+       */
+      openingBalanceDate: 'تاريخ الرصيد الافتتاحي',
+      /**
+       * Title of the error notification shown when the account could not be stored
+       */
+      failed: 'تعذّر حفظ الحساب',
+    },
+    categoryPicker: {
+      /**
+       * Label of the category button while no category is picked yet, and title of the modal listing the categories to pick from
+       */
+      choose: 'اختر فئة',
+    },
+    overviewAccounts: {
+      /**
+       * Heading of the accounts section of a wallet's overview page
+       */
+      title: 'قائمة الحسابات',
+      /**
+       * Tooltip of the button leading to the accounts page, where accounts are managed
+       */
+      manage: 'إدارة الحسابات',
+      filter: {
+        /**
+         * Tooltip of an account tile while every account is shown, which narrows the page to that one account
+         */
+        only: 'عرض هذا الحساب فقط',
+        /**
+         * Tooltip of an account tile the page is not narrowed to, which adds it to the ones shown
+         */
+        also: 'عرض هذا الحساب أيضًا',
+        /**
+         * Tooltip of an account tile the page is narrowed to, among others, which takes it out of the ones shown
+         */
+        stop: 'التوقّف عن عرض هذا الحساب',
+        /**
+         * Tooltip of the only account tile the page is narrowed to, which widens the page back to every account
+         */
+        all: 'عرض جميع الحسابات',
+      },
+    },
+    overviewRecords: {
+      /**
+       * Heading of the records section of a wallet's overview page
+       */
+      title: 'أحدث المعاملات',
+      /**
+       * Aria label of the selector choosing how far back the records go
+       */
+      span: 'عرض معاملات آخر',
+    },
+    overviewTotal: {
+      /**
+       * Heading above the sum of every account's balance, on a wallet's overview page
+       */
+      title: 'جميع الحسابات',
+    },
+    recordCreateButton: {
+      /**
+       * Accessible name of the button that opens the menu offering to create a record or a transfer
+       */
+      open: 'معاملة جديدة',
+    },
+    recordFormModal: {
+      /**
+       * Label of the account a transfer takes money from
+       */
+      fromAccount: 'من الحساب',
+      /**
+       * Label of the account a transfer puts money into
+       */
+      toAccount: 'إلى الحساب',
+      /**
+       * Message shown when a transfer would move money from an account into itself
+       */
+      sameAccount: 'يجب أن يكون حسابًا آخر',
+      /**
+       * Label of the category field of a record
+       */
+      category: 'الفئة',
+      /**
+       * Placeholder of the payee field
+       */
+      payeePlaceholder: 'سوق البقالة',
+      /**
+       * Placeholder of the description field
+       */
+      descriptionPlaceholder: 'بقالة الشهر',
+      /**
+       * Label of the field holding when a record happened
+       */
+      datetime: 'التاريخ والوقت',
+      /**
+       * Label of the button deleting a record, and title of the modal confirming it
+       */
+      delete: 'حذف المعاملة',
+      /**
+       * Paragraph of the modal confirming the deletion of a record
+       */
+      deleteWarning: 'ستُحذف هذه المعاملة من كل جهاز يحتوي على هذه المحفظة.',
+      /**
+       * Paragraph of the modal confirming the deletion of a record that is one half of a transfer, where both halves go
+       */
+      deleteTransferWarning:
+        'سيُحذف شطرا هذا التحويل كلاهما، من كل جهاز يحتوي على هذه المحفظة.',
+      /**
+       * Title of the error notification shown when the record could not be stored
+       */
+      failed: 'تعذّر حفظ المعاملة',
+      /**
+       * Title of the error notification shown when the record could not be deleted
+       */
+      deleteFailed: 'تعذّر حذف المعاملة',
+    },
+    recordItem: {
+      /**
+       * Shown in place of the category of a record that is one half of a transfer
+       */
+      transfer: 'تحويل',
+      /**
+       * Shown in place of the category of a record whose category this device does not hold
+       */
+      unknownCategory: 'فئة غير معروفة',
+    },
     logoutModal: {
       /**
        * Title of the modal asking the user to confirm logging out
@@ -549,14 +918,6 @@ export default {
       issuerTooltip: 'شاركها معك "{nickname}"',
     },
     walletCreateModal: {
-      /**
-       * Title of the modal that creates a wallet
-       */
-      title: 'إنشاء محفظة',
-      /**
-       * Label of the wallet name field, in the modals that create and rename a wallet
-       */
-      name: 'الاسم',
       /**
        * Label of the button that submits the wallet creation form
        */
@@ -751,7 +1112,7 @@ export default {
        * Paragraph of the forget modal, where the name the current user gave the known user is interpolated as {nickname}
        */
       warning:
-        'نسيان "{nickname}" يزيله من المستخدمين المعروفين. لن تستطيع مشاركة المحافظ معه، وستتوقّف المحافظ التي شاركها معك عن العمل، إلى أن تتحقّق منه مرة أخرى عبر رابط تعريف جديد.',
+        'نسيان "{nickname}" يزيله من المستخدمين المعروفين. لن تستطيع مشاركة المحافظ معه، وسيتعيّن عليك التحقّق منه عبر رابط تعريف جديد قبل أن تستطيع ذلك مرة أخرى.',
       /**
        * Paragraph of the forget modal explaining what happens to the wallets shared with the known user, where the name the current user gave them is interpolated as {nickname}
        */
@@ -762,22 +1123,6 @@ export default {
        */
       verify:
         'تحقّق من الإصدار ومن تاريخ التحقّق لكل من يحتفظ بالوصول. إذا لم يكن أحدهم بالإصدار الذي تحقّقت منه، فألغِ العملية وتحقّق منه مرة أخرى عبر رابط تعريف قبل نسيان هذا المستخدم. {more}',
-      /**
-       * Name of the link to the page explaining what the server can and cannot do
-       *
-       * Content interpolated in the string above as a link
-       */
-      more: 'معرفة المزيد',
-      /**
-       * Tooltip of the link to the Naito Wallet documentation about what the server can and cannot do
-       *
-       * Check official documentation name in the corresponding language
-       */
-      moreTooltip: 'نموذج التهديد',
-      /**
-       * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
-       */
-      wallet: 'محفظة "{name}"',
       /**
        * Paragraph of the forget modal explaining what happens to the wallets the known user shared with the current user, whose keys are theirs and cannot be replaced, where the name the current user gave them is interpolated as {nickname}
        */
@@ -830,7 +1175,8 @@ export default {
       /**
        * Tooltip of the button that confirms removing the known user
        */
-      forgetTooltip: 'إزالة هذا المستخدم من المستخدمين المعروفين',
+      forgetTooltip:
+        'إعطاء كل محفظة شاركتها مع هذا المستخدم مفتاحًا جديدًا، ثم إزالته من المستخدمين المعروفين',
     },
     shareGreetingModal: {
       /**
@@ -881,12 +1227,6 @@ export default {
        */
       base: 'لا تقبل التعريف إلا من أشخاص تعرفهم، وعبر قنوات آمنة. {more}',
       /**
-       * Name of the link to the page explaining what a secure channel is
-       *
-       * Content interpolated in the string above as a link
-       */
-      more: 'معرفة المزيد',
-      /**
        * Tooltip of the link to the Naito Wallet documentation about sharing safely, section about secure channels
        *
        * Check official documentation name in the corresponding language
@@ -900,12 +1240,6 @@ export default {
        * Base text in which the label of the login page's trust checkbox is interpolated as {trust}, and the content below as a link
        */
       base: 'لمنع فقدان البيانات، لا يمكنك تغيير كلمة مرورك إلا من جهاز موثوق. سجّل الدخول مرة أخرى وفعّل "{trust}". {more}',
-      /**
-       * Name of the link to the page explaining what a trusted device is
-       *
-       * Content interpolated in the string above as a link
-       */
-      more: 'معرفة المزيد',
       /**
        * Tooltip of the link to the Naito Wallet documentation about trusted devices
        *
@@ -944,6 +1278,229 @@ export default {
        * Tooltip of the link to the signup page
        */
       accountTooltip: 'أنشِئ حسابًا لمزامنة محافظك ومشاركتها',
+    },
+    recordSpanPicker: {
+      /**
+       * Accessible name of the select choosing how much time the list of records covers
+       */
+      span: 'المدة الزمنية',
+      groups: {
+        /**
+         * Heading of the spans that end now, such as the last 30 days, in the span selector
+         */
+        durations: 'المدد',
+        /**
+         * Heading of the spans that follow the calendar, such as a month, in the span selector
+         */
+        periods: 'الفترات',
+      },
+      /**
+       * Accessible name of the button moving to the period before the one shown
+       */
+      older: 'الفترة السابقة',
+      /**
+       * Accessible name of the button moving to the period after the one shown
+       */
+      newer: 'الفترة التالية',
+      durations: {
+        /**
+         * Name of a span of days ending now, where how many days it covers is interpolated as {count}. One form per plural form of the language. Keyed by Luxon's duration units, so the keys are plural
+         */
+        days: 'آخر {count} يوم | آخر يوم | آخر يومين | آخر {count} أيام | آخر {count} يومًا | آخر {count} يوم',
+        /**
+         * Name of a span of weeks ending now, where how many weeks it covers is interpolated as {count}. One form per plural form of the language
+         */
+        weeks:
+          'آخر {count} أسبوع | آخر أسبوع | آخر أسبوعين | آخر {count} أسابيع | آخر {count} أسبوعًا | آخر {count} أسبوع',
+        /**
+         * Name of a span of months ending now, where how many months it covers is interpolated as {count}. One form per plural form of the language
+         */
+        months:
+          'آخر {count} شهر | آخر شهر | آخر شهرين | آخر {count} أشهر | آخر {count} شهرًا | آخر {count} شهر',
+        /**
+         * Name of a span of years ending now, where how many years it covers is interpolated as {count}. One form per plural form of the language
+         */
+        years:
+          'آخر {count} سنة | آخر سنة | آخر سنتين | آخر {count} سنوات | آخر {count} سنة | آخر {count} سنة',
+      },
+      units: {
+        /**
+         * Name of the calendar day as a span the list of records can cover
+         */
+        day: 'يوم',
+        /**
+         * Name of the calendar week as a span the list of records can cover
+         */
+        week: 'أسبوع',
+        /**
+         * Name of the calendar month as a span the list of records can cover
+         */
+        month: 'شهر',
+        /**
+         * Name of the calendar quarter as a span the list of records can cover
+         */
+        quarter: 'ربع سنة',
+        /**
+         * Name of the calendar year as a span the list of records can cover
+         */
+        year: 'سنة',
+      },
+      relative: {
+        day: {
+          /**
+           * Shown when the list of records covers the current day
+           */
+          current: 'اليوم',
+          /**
+           * Shown when the list of records covers the day before the current one
+           */
+          previous: 'أمس',
+          /**
+           * Shown when the list of records covers an earlier day, where how many days back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: 'قبل {count} يوم | قبل يوم | قبل يومين | قبل {count} أيام | قبل {count} يومًا | قبل {count} يوم',
+        },
+        week: {
+          /**
+           * Shown when the list of records covers the current week
+           */
+          current: 'هذا الأسبوع',
+          /**
+           * Shown when the list of records covers the week before the current one
+           */
+          previous: 'الأسبوع الماضي',
+          /**
+           * Shown when the list of records covers an earlier week, where how many weeks back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: 'قبل {count} أسبوع | قبل أسبوع | قبل أسبوعين | قبل {count} أسابيع | قبل {count} أسبوعًا | قبل {count} أسبوع',
+        },
+        month: {
+          /**
+           * Shown when the list of records covers the current month
+           */
+          current: 'هذا الشهر',
+          /**
+           * Shown when the list of records covers the month before the current one
+           */
+          previous: 'الشهر الماضي',
+          /**
+           * Shown when the list of records covers an earlier month, where how many months back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: 'قبل {count} شهر | قبل شهر | قبل شهرين | قبل {count} أشهر | قبل {count} شهرًا | قبل {count} شهر',
+        },
+        quarter: {
+          /**
+           * Shown when the list of records covers the current quarter
+           */
+          current: 'هذا الربع',
+          /**
+           * Shown when the list of records covers the quarter before the current one
+           */
+          previous: 'الربع الماضي',
+          /**
+           * Shown when the list of records covers an earlier quarter, where how many quarters back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: 'قبل {count} ربع | قبل ربع سنة | قبل ربعين | قبل {count} أرباع | قبل {count} ربعًا | قبل {count} ربع',
+        },
+        year: {
+          /**
+           * Shown when the list of records covers the current year
+           */
+          current: 'هذه السنة',
+          /**
+           * Shown when the list of records covers the year before the current one
+           */
+          previous: 'السنة الماضية',
+          /**
+           * Shown when the list of records covers an earlier year, where how many years back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: 'قبل {count} سنة | قبل سنة | قبل سنتين | قبل {count} سنوات | قبل {count} سنة | قبل {count} سنة',
+        },
+      },
+    },
+    accountDeleteModal: {
+      /**
+       * Title of the modal to confirm the deletion of an account. The name of the account is interpolated as {name}
+       */
+      title: 'حذف الحساب "{name}"؟',
+      /**
+       * Paragraph of the modal warning that deleting an account also deletes it's records
+       */
+      deleting: 'تُحذف معاملاته ومدفوعاته المخطّطة معه.',
+      /**
+       * Title of the error notification shown when deleting the account fails
+       */
+      failed: 'تعذّر حذف الحساب',
+    },
+    labelFormModal: {
+      /**
+       * Placeholder of the name field of the label form
+       */
+      namePlaceholder: 'العمل',
+      /**
+       * Title of the error notification shown when storing the label fails
+       */
+      failed: 'تعذّر حفظ التسمية',
+    },
+    labelDeleteModal: {
+      /**
+       * Title of the modal to confirm the deletion of a label. The name of the label is interpolated as {name}
+       */
+      title: 'حذف التسمية "{name}"؟',
+      /**
+       * Paragraph of the modal warning that deleting a label removes it from records
+       */
+      deleting: 'تُزال من المعاملات والمدفوعات المخطّطة التي كانت مرتبطة بها.',
+      /**
+       * Title of the error notification shown when deleting the label fails
+       */
+      failed: 'تعذّر حذف التسمية',
+    },
+    debtItem: {
+      /**
+       * What a debt where the user lent money says under the payee's name, where that name is interpolated as {payee}
+       */
+      lent: '{payee} مدين لي',
+      /**
+       * What a debt where the user borrowed money says under the payee's name, where that name is interpolated as {payee}
+       */
+      borrowed: 'أنا مدين لـ {payee}',
+      /**
+       * What a debt that is settled or was closed says under the payee's name
+       */
+      closed: 'مُسدَّد',
+    },
+    debtFormModal: {
+      /**
+       * Placeholder of the payee field of the debt form
+       */
+      payeePlaceholder: 'سامي العامري',
+      /**
+       * Placeholder of the description field of the debt form
+       */
+      descriptionPlaceholder: 'تذاكر الحفلة',
+      /**
+       * Description of the amount field of the debt form, saying which sign means what
+       */
+      valueDescription: 'المبلغ السالب يُقرض المال، والموجب يستقرضه.',
+      /**
+       * Title of the error notification shown when storing the debt fails
+       */
+      failed: 'تعذّر حفظ الدين',
+    },
+    debtRecordFormModal: {
+      /**
+       * Description of the amount field of the form adding a record to a debt, where what would settle the debt is interpolated as {amount}
+       */
+      valueDescription: '{amount} يسدّد هذا الدين بالكامل.',
+      /**
+       * Placeholder of the description field of the form adding a record to a debt
+       */
+      descriptionPlaceholder: 'أول سداد',
+      /**
+       * Title of the error notification shown when storing the record fails
+       */
+      failed: 'تعذّر حفظ المعاملة',
     },
     unlockModal: {
       /**

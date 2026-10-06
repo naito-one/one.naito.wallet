@@ -18,6 +18,10 @@ export default {
      * Generic message for validating a field that has to repeat another one, where the other field's name is interpolated as {field}
      */
     mustMatch: 'Muss mit „{field}“ übereinstimmen',
+    /**
+     * Generic message for validating a field that has to be a number
+     */
+    number: 'Muss eine Zahl sein',
   },
   general: {
     /**
@@ -38,10 +42,6 @@ export default {
      * Logging out clears all local data for untrusted sessions, ends the session and redirects to the login page
      */
     logout: 'Abmelden',
-    /**
-     * Aria Label of the header login button that redirects to the login page
-     */
-    login: 'Anmelden',
     loggedOutElsewhere: {
       /**
        * Title of the toast shown when the server no longer accepts this session. The user is sent to the login page at the same time
@@ -53,10 +53,41 @@ export default {
       description:
         'Diese Sitzung wurde von einem anderen Gerät beendet oder ist abgelaufen. Melden Sie sich erneut an, um fortzufahren.',
     },
+    walletNotFound: {
+      /**
+       * Title of the toast shown when the wallet a link names doesn't exist on this device. The user is sent to the wallets overview at the same time
+       */
+      title: 'Dieses Wallet existiert nicht',
+      /**
+       * Description of the toast shown when the wallet a link names doesn't exist on this device. The user is sent to the wallets overview at the same time
+       */
+      description:
+        'Es wurde vielleicht gelöscht, oder der Link ist falsch. Öffnen Sie es stattdessen aus der Liste Ihrer Wallets.',
+    },
+    debtNotFound: {
+      /**
+       * Title of the toast shown when the debt a link names doesn't exist on this device. The user is sent to the wallet's debts at the same time
+       */
+      title: 'Diese Schuld existiert nicht',
+      /**
+       * Description of the toast shown when the debt a link names doesn't exist on this device. The user is sent to the wallet's debts at the same time
+       */
+      description:
+        'Sie wurde vielleicht gelöscht, oder der Link ist falsch. Öffnen Sie sie stattdessen aus der Liste der Schulden des Wallets.',
+    },
     /**
      * Label of the button that closes a modal without doing anything
      */
     cancel: 'Abbrechen',
+    /**
+     * Names of the currencies an account can be held in, shown beside the currency code in the account form
+     */
+    currencies: {
+      CHF: 'Schweizer Franken',
+      EUR: 'Euro',
+      GBP: 'Pfund Sterling',
+      USD: 'US-Dollar',
+    },
     /**
      * Label of the button that closes a modal showing information, where there is nothing to cancel
      */
@@ -70,7 +101,7 @@ export default {
      */
     revoke: 'Entziehen',
     /**
-     * Label of every button that deletes a wallet the current user owns, for everyone it was shared with: the tooltip of the home page button, the label of that action in its overflow menu, and the confirmation button of the delete modal
+     * Label of every button that deletes something: the tooltip of the delete button of an account or a label, the tooltip of the home page button that deletes a wallet the current user owns for everyone it was shared with, the label of that action in its overflow menu, and the confirmation button of each of those modals
      */
     delete: 'Löschen',
     /**
@@ -95,6 +126,110 @@ export default {
      * Label of the button that confirms an action such as in a modal
      */
     confirm: 'Bestätigen',
+    /**
+     * Label of every button that goes back one step: the button of the greeting page and the accessible name of the back button in a wallet's header
+     */
+    back: 'Zurück',
+    /**
+     * Accessible name of the button that opens and closes the sidebar of a wallet
+     */
+    toggleSidebar: 'Seitenleiste ein- und ausblenden',
+    /**
+     * Name of every link to the Naito Wallet documentation, wherever one is shown inside a longer sentence
+     *
+     * Content interpolated in a base string as a link
+     */
+    learnMore: 'Mehr erfahren',
+    /**
+     * Tooltip of every link to the Naito Wallet documentation about what the server can and cannot do: the one in the password change confirmation and the one in the forget user modal
+     *
+     * Check official documentation name in the corresponding language
+     */
+    threatModel: 'Bedrohungsmodell',
+    /**
+     * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
+     */
+    walletHeading: 'Wallet „{name}“',
+    /**
+     * Shown in place of the list of records when no record falls in the period being shown, on the records page and on a wallet's overview
+     */
+    noRecords: 'Keine Buchungen zum Anzeigen',
+    /**
+     * Label of every button that creates a wallet: the one on the home page, the title of the modal it opens
+     */
+    createWallet: 'Wallet erstellen',
+    /**
+     * Label of every button that creates an account: the one at the end of the accounts page, the one on a wallet's overview, and the title and submit button of the modal they open
+     */
+    createAccount: 'Konto erstellen',
+    /**
+     * Label of every button that edits an account: the tooltip of an account row, and the title and submit button of the modal it opens
+     */
+    editAccount: 'Konto bearbeiten',
+    /**
+     * Label of every button that creates a label: the one at the end of the labels page, and the title and submit button of the modal it opens
+     */
+    createLabel: 'Label erstellen',
+    /**
+     * Label of every button that edits a label: the tooltip of a label row, and the title and submit button of the modal it opens
+     */
+    editLabel: 'Label bearbeiten',
+    /**
+     * Label of every button that creates a debt: the one at the end of the debts page, and the title and submit button of the modal it opens
+     */
+    createDebt: 'Schuld erstellen',
+    /**
+     * Label of every button that edits a debt: the tooltip of a debt row, the tooltip of the button on the page of one debt, and the title and submit button of the modal they open
+     */
+    editDebt: 'Schuld bearbeiten',
+    /**
+     * Label of every button that creates a record: the tooltip of the entry in the create menu, and the title and submit button of the modal it opens
+     */
+    createRecord: 'Buchung erstellen',
+    /**
+     * Label of every button that creates a transfer, which is money moved between two accounts of the wallet: the tooltip of the entry in the create menu, and the title and submit button of the modal it opens
+     */
+    createTransfer: 'Umbuchung erstellen',
+    /**
+     * Label of every button that edits a record: the tooltip of a record row, and the title and submit button of the modal it opens
+     */
+    editRecord: 'Buchung bearbeiten',
+    /**
+     * Label of every button that adds a record to a debt, such as a repayment: the one on the page of one debt, and the title and submit button of the modal it opens
+     */
+    addRecord: 'Buchung hinzufügen',
+    /**
+     * Label of the name field of every form that has one: the wallet, account and label forms
+     */
+    name: 'Name',
+    /**
+     * Label of the colour field of every form that has one: the account and label forms
+     */
+    color: 'Farbe',
+    /**
+     * Label of the field naming who the money went to or came from, in the record and debt forms
+     */
+    payee: 'Empfänger:in',
+    /**
+     * Label of the free text field describing a record or a debt
+     */
+    description: 'Beschreibung',
+    /**
+     * Label of the amount field of the record and debt forms. A negative amount is money spent and a positive one is money received
+     */
+    amount: 'Betrag',
+    /**
+     * Label of the account field of the record and debt forms
+     */
+    account: 'Konto',
+    /**
+     * Label of the date field of the debt forms
+     */
+    date: 'Datum',
+    /**
+     * Label of the field attaching labels to a record or a debt
+     */
+    labels: 'Labels',
   },
   pages: {
     login: {
@@ -196,13 +331,13 @@ export default {
        */
       index: 'Start',
       /**
-       * Label of the button to create a new wallet on the home page
-       */
-      create: 'Wallet erstellen',
-      /**
        * Tooltip of the button to create a new wallet on the home page
        */
       createTooltip: 'Ein leeres Wallet erstellen, das nur Sie lesen können',
+      /**
+       * Shown in place of the list when the current user has no wallet yet
+       */
+      empty: 'Noch kein Wallet. Erstellen Sie Ihr erstes!',
       /**
        * Placeholder name of a wallet shared with the current user that they can't open yet, so its real name is unknown
        */
@@ -337,10 +472,6 @@ export default {
       updateTooltip:
         'Die neuen Schlüssel dieser Person verifizieren und ihren Eintrag ersetzen',
       /**
-       * Label of the button that returns to the share page
-       */
-      back: 'Zurück',
-      /**
        * Title of the notification shown once a known user is stored
        */
       verified: 'Person verifiziert',
@@ -433,27 +564,267 @@ export default {
            */
           verify:
             'Alle, die Sie angekreuzt lassen, erhalten wieder Zugriff auf Ihre Wallets unter Ihren neuen Schlüsseln. Prüfen Sie Version und Verifizierungsdatum jeder Person. Ist eine davon nicht die Version, die Sie verifiziert haben, wählen Sie sie ab: Sie verlieren den Zugriff, und Sie können sie später wieder mit einem Begrüssungslink verifizieren und das Wallet erneut mit ihnen teilen. {more}',
-          /**
-           * Name of the link to the page explaining what the server can and cannot do
-           *
-           * Content interpolated in the string above as a link
-           */
-          more: 'Mehr erfahren',
-          /**
-           * Tooltip of the link to the Naito Wallet documentation about what the server can and cannot do
-           *
-           * Check official documentation name in the corresponding language
-           */
-          moreTooltip: 'Bedrohungsmodell',
-          /**
-           * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
-           */
-          wallet: 'Wallet „{name}“',
         },
       },
     },
+    'wallets-walletId': {
+      /**
+       * Title of the overview page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId': 'Übersicht',
+    },
+    'wallets-walletId-accounts': {
+      /**
+       * Title of the accounts page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-accounts': 'Konten',
+      /**
+       * Shown in place of the list when the wallet has no account yet
+       */
+      empty: 'Noch kein Konto. Erstellen Sie Ihr erstes!',
+    },
+    'wallets-walletId-records': {
+      /**
+       * Title of the records page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-records': 'Buchungen',
+    },
+    'wallets-walletId-statistics': {
+      /**
+       * Title of the statistics page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-statistics': 'Statistiken',
+      /**
+       * Shown in place of the statistics, which have no interface yet
+       */
+      empty: 'Die Statistiken sind noch nicht gebaut.',
+    },
+    'wallets-walletId-planned': {
+      /**
+       * Title of the planned payments page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-planned': 'Geplante Zahlungen',
+      /**
+       * Shown in place of the list when the wallet has no planned payment. They cannot be created yet
+       */
+      empty: 'Dieses Wallet hat keine geplante Zahlung.',
+    },
+    'wallets-walletId-debts': {
+      /**
+       * Title of the debts page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-debts': 'Schulden',
+      /**
+       * Heading of the debts where the user lent money, which they are owed. Also shown as the state of one such debt on its own page
+       */
+      lent: 'Verliehen',
+      /**
+       * Heading of the debts where the user borrowed money, which they owe. Also shown as the state of one such debt on its own page
+       */
+      borrowed: 'Geliehen',
+      /**
+       * Heading of the debts that are settled or were closed. Also shown as the state of one such debt on its own page
+       */
+      closed: 'Abgeschlossen',
+    },
+    'wallets-walletId-debts-debtId': {
+      /**
+       * Title of the page of one debt, shown beside the wallet's name
+       */
+      'wallets-walletId-debts-debtId': 'Schuld',
+      /**
+       * Shown beside the title of the page of one debt, naming whether it is lent, borrowed or closed, where that state is interpolated as {state}
+       */
+      state: '({state})',
+      /**
+       * Label of the button that closes a debt where the user lent money, letting go of what is still owed to them
+       */
+      forgive: 'Auf die Schuld verzichten',
+      /**
+       * Label of the button that closes a debt where the user borrowed money, letting go of what they still owe
+       */
+      ignore: 'Die Schuld ignorieren',
+      /**
+       * Label of the button that opens a closed debt again
+       */
+      reopen: 'Die Schuld wieder öffnen',
+      /**
+       * Body of the modal confirming that a debt is closed
+       */
+      closeWarning:
+        'Alle Buchungen der Schuld bleiben, aber sie wandert in den Abschnitt „abgeschlossen“, auch wenn sie nicht beglichen ist. Sie können sie später wieder öffnen.',
+      /**
+       * Body of the modal confirming that a closed debt is opened again
+       */
+      reopenWarning: 'Die Schuld wandert zurück in den Abschnitt „offen“.',
+      /**
+       * Title of the error notification shown when closing or reopening the debt fails
+       */
+      closeFailed: 'Die Schuld konnte nicht geändert werden',
+    },
+    'wallets-walletId-categories': {
+      /**
+       * Title of the categories page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-categories': 'Kategorien',
+    },
+    'wallets-walletId-labels': {
+      /**
+       * Title of the labels page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-labels': 'Labels',
+      /**
+       * Shown in place of the list when the wallet has no label yet
+       */
+      empty: 'Noch kein Label. Erstellen Sie Ihr erstes!',
+    },
   },
   components: {
+    accountFormModal: {
+      /**
+       * Placeholder of the account name field
+       */
+      namePlaceholder: 'Bargeld',
+      /**
+       * Label of the account currency field
+       */
+      currency: 'Währung',
+      /**
+       * Label of the field holding what the account held when the user started tracking it
+       */
+      openingBalance: 'Anfangsbestand',
+      /**
+       * Description under the opening balance field, explaining that it is stored as an ordinary record and is edited there afterwards
+       */
+      openingBalanceDescription:
+        'Wird als Buchung in der Kategorie „Anpassungen“ gespeichert',
+      /**
+       * Label of the field holding the date the opening balance is dated at
+       */
+      openingBalanceDate: 'Datum des Anfangsbestands',
+      /**
+       * Title of the error notification shown when the account could not be stored
+       */
+      failed: 'Das Konto konnte nicht gespeichert werden',
+    },
+    categoryPicker: {
+      /**
+       * Label of the category button while no category is picked yet, and title of the modal listing the categories to pick from
+       */
+      choose: 'Kategorie wählen',
+    },
+    overviewAccounts: {
+      /**
+       * Heading of the accounts section of a wallet's overview page
+       */
+      title: 'Liste der Konten',
+      /**
+       * Tooltip of the button leading to the accounts page, where accounts are managed
+       */
+      manage: 'Konten verwalten',
+      filter: {
+        /**
+         * Tooltip of an account tile while every account is shown, which narrows the page to that one account
+         */
+        only: 'Nur dieses Konto anzeigen',
+        /**
+         * Tooltip of an account tile the page is not narrowed to, which adds it to the ones shown
+         */
+        also: 'Dieses Konto auch anzeigen',
+        /**
+         * Tooltip of an account tile the page is narrowed to, among others, which takes it out of the ones shown
+         */
+        stop: 'Dieses Konto nicht mehr anzeigen',
+        /**
+         * Tooltip of the only account tile the page is narrowed to, which widens the page back to every account
+         */
+        all: 'Alle Konten anzeigen',
+      },
+    },
+    overviewRecords: {
+      /**
+       * Heading of the records section of a wallet's overview page
+       */
+      title: 'Letzte Buchungen',
+      /**
+       * Aria label of the selector choosing how far back the records go
+       */
+      span: 'Buchungen anzeigen der letzten',
+    },
+    overviewTotal: {
+      /**
+       * Heading above the sum of every account's balance, on a wallet's overview page
+       */
+      title: 'Alle Konten',
+    },
+    recordCreateButton: {
+      /**
+       * Accessible name of the button that opens the menu offering to create a record or a transfer
+       */
+      open: 'Neue Buchung',
+    },
+    recordFormModal: {
+      /**
+       * Label of the account a transfer takes money from
+       */
+      fromAccount: 'Von Konto',
+      /**
+       * Label of the account a transfer puts money into
+       */
+      toAccount: 'Auf Konto',
+      /**
+       * Message shown when a transfer would move money from an account into itself
+       */
+      sameAccount: 'Muss ein anderes Konto sein',
+      /**
+       * Label of the category field of a record
+       */
+      category: 'Kategorie',
+      /**
+       * Placeholder of the payee field
+       */
+      payeePlaceholder: 'Supermarkt AG',
+      /**
+       * Placeholder of the description field
+       */
+      descriptionPlaceholder: 'Monatlicher Einkauf',
+      /**
+       * Label of the field holding when a record happened
+       */
+      datetime: 'Datum und Uhrzeit',
+      /**
+       * Label of the button deleting a record, and title of the modal confirming it
+       */
+      delete: 'Buchung löschen',
+      /**
+       * Paragraph of the modal confirming the deletion of a record
+       */
+      deleteWarning:
+        'Diese Buchung wird auf jedem Gerät gelöscht, das dieses Wallet hat.',
+      /**
+       * Paragraph of the modal confirming the deletion of a record that is one half of a transfer, where both halves go
+       */
+      deleteTransferWarning:
+        'Beide Hälften dieser Umbuchung werden gelöscht, auf jedem Gerät, das dieses Wallet hat.',
+      /**
+       * Title of the error notification shown when the record could not be stored
+       */
+      failed: 'Die Buchung konnte nicht gespeichert werden',
+      /**
+       * Title of the error notification shown when the record could not be deleted
+       */
+      deleteFailed: 'Die Buchung konnte nicht gelöscht werden',
+    },
+    recordItem: {
+      /**
+       * Shown in place of the category of a record that is one half of a transfer
+       */
+      transfer: 'Umbuchung',
+      /**
+       * Shown in place of the category of a record whose category this device does not hold
+       */
+      unknownCategory: 'Unbekannte Kategorie',
+    },
     logoutModal: {
       /**
        * Title of the modal asking the user to confirm logging out
@@ -555,14 +926,6 @@ export default {
       issuerTooltip: 'Von „{nickname}“ mit Ihnen geteilt',
     },
     walletCreateModal: {
-      /**
-       * Title of the modal that creates a wallet
-       */
-      title: 'Wallet erstellen',
-      /**
-       * Label of the wallet name field, in the modals that create and rename a wallet
-       */
-      name: 'Name',
       /**
        * Label of the button that submits the wallet creation form
        */
@@ -759,7 +1122,7 @@ export default {
        * Paragraph of the forget modal, where the name the current user gave the known user is interpolated as {nickname}
        */
       warning:
-        '„{nickname}“ zu vergessen entfernt diese Person aus Ihren bekannten Personen. Sie können keine Wallets mehr mit ihr teilen, und die Wallets, die sie mit Ihnen geteilt hat, lassen sich nicht mehr nutzen, bis Sie sie mit einem neuen Begrüssungslink erneut verifizieren.',
+        '„{nickname}“ zu vergessen entfernt diese Person aus Ihren bekannten Personen. Sie können keine Wallets mehr mit ihr teilen, und müssen sie zuerst mit einem neuen Begrüssungslink verifizieren, bevor das wieder geht.',
       /**
        * Paragraph of the forget modal explaining what happens to the wallets shared with the known user, where the name the current user gave them is interpolated as {nickname}
        */
@@ -770,22 +1133,6 @@ export default {
        */
       verify:
         'Prüfen Sie Version und Verifizierungsdatum aller Personen, die den Zugriff behalten. Ist eine davon nicht die Version, die Sie verifiziert haben, brechen Sie ab und verifizieren Sie diese Person erneut mit einem Begrüssungslink, bevor Sie diese Person vergessen. {more}',
-      /**
-       * Name of the link to the page explaining what the server can and cannot do
-       *
-       * Content interpolated in the string above as a link
-       */
-      more: 'Mehr erfahren',
-      /**
-       * Tooltip of the link to the Naito Wallet documentation about what the server can and cannot do
-       *
-       * Check official documentation name in the corresponding language
-       */
-      moreTooltip: 'Bedrohungsmodell',
-      /**
-       * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
-       */
-      wallet: 'Wallet „{name}“',
       /**
        * Paragraph of the forget modal explaining what happens to the wallets the known user shared with the current user, whose keys are theirs and cannot be replaced, where the name the current user gave them is interpolated as {nickname}
        */
@@ -839,7 +1186,8 @@ export default {
       /**
        * Tooltip of the button that confirms removing the known user
        */
-      forgetTooltip: 'Diese Person aus Ihren bekannten Personen entfernen',
+      forgetTooltip:
+        'Jedem mit dieser Person geteilten Wallet einen neuen Schlüssel geben und sie dann aus Ihren bekannten Personen entfernen',
     },
     shareGreetingModal: {
       /**
@@ -890,12 +1238,6 @@ export default {
        */
       base: 'Nehmen Sie Begrüssungen nur von Personen an, die Sie kennen, und nur über sichere Kanäle. {more}',
       /**
-       * Name of the link to the page explaining what a secure channel is
-       *
-       * Content interpolated in the string above as a link
-       */
-      more: 'Mehr erfahren',
-      /**
        * Tooltip of the link to the Naito Wallet documentation about sharing safely, section about secure channels
        *
        * Check official documentation name in the corresponding language
@@ -909,12 +1251,6 @@ export default {
        * Base text in which the label of the login page's trust checkbox is interpolated as {trust}, and the content below as a link
        */
       base: 'Um Datenverlust zu verhindern, können Sie Ihr Passwort nur von einem vertrauenswürdigen Gerät aus ändern. Melden Sie sich erneut an und kreuzen Sie „{trust}“ an. {more}',
-      /**
-       * Name of the link to the page explaining what a trusted device is
-       *
-       * Content interpolated in the string above as a link
-       */
-      more: 'Mehr erfahren',
       /**
        * Tooltip of the link to the Naito Wallet documentation about trusted devices
        *
@@ -954,6 +1290,229 @@ export default {
        */
       accountTooltip:
         'Ein Konto erstellen, um Ihre Wallets zu synchronisieren und zu teilen',
+    },
+    recordSpanPicker: {
+      /**
+       * Accessible name of the select choosing how much time the list of records covers
+       */
+      span: 'Zeitraum',
+      groups: {
+        /**
+         * Heading of the spans that end now, such as the last 30 days, in the span selector
+         */
+        durations: 'Zeitspannen',
+        /**
+         * Heading of the spans that follow the calendar, such as a month, in the span selector
+         */
+        periods: 'Perioden',
+      },
+      /**
+       * Accessible name of the button moving to the period before the one shown
+       */
+      older: 'Frühere Periode',
+      /**
+       * Accessible name of the button moving to the period after the one shown
+       */
+      newer: 'Spätere Periode',
+      durations: {
+        /**
+         * Name of a span of days ending now, where how many days it covers is interpolated as {count}. One form per plural form of the language. Keyed by Luxon's duration units, so the keys are plural
+         */
+        days: 'Letzter {count} Tag | Letzte {count} Tage',
+        /**
+         * Name of a span of weeks ending now, where how many weeks it covers is interpolated as {count}. One form per plural form of the language
+         */
+        weeks: 'Letzte {count} Woche | Letzte {count} Wochen',
+        /**
+         * Name of a span of months ending now, where how many months it covers is interpolated as {count}. One form per plural form of the language
+         */
+        months: 'Letzter {count} Monat | Letzte {count} Monate',
+        /**
+         * Name of a span of years ending now, where how many years it covers is interpolated as {count}. One form per plural form of the language
+         */
+        years: 'Letztes {count} Jahr | Letzte {count} Jahre',
+      },
+      units: {
+        /**
+         * Name of the calendar day as a span the list of records can cover
+         */
+        day: 'Tag',
+        /**
+         * Name of the calendar week as a span the list of records can cover
+         */
+        week: 'Woche',
+        /**
+         * Name of the calendar month as a span the list of records can cover
+         */
+        month: 'Monat',
+        /**
+         * Name of the calendar quarter as a span the list of records can cover
+         */
+        quarter: 'Quartal',
+        /**
+         * Name of the calendar year as a span the list of records can cover
+         */
+        year: 'Jahr',
+      },
+      relative: {
+        day: {
+          /**
+           * Shown when the list of records covers the current day
+           */
+          current: 'Heute',
+          /**
+           * Shown when the list of records covers the day before the current one
+           */
+          previous: 'Gestern',
+          /**
+           * Shown when the list of records covers an earlier day, where how many days back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: 'Vor {count} Tag | Vor {count} Tagen',
+        },
+        week: {
+          /**
+           * Shown when the list of records covers the current week
+           */
+          current: 'Diese Woche',
+          /**
+           * Shown when the list of records covers the week before the current one
+           */
+          previous: 'Letzte Woche',
+          /**
+           * Shown when the list of records covers an earlier week, where how many weeks back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: 'Vor {count} Woche | Vor {count} Wochen',
+        },
+        month: {
+          /**
+           * Shown when the list of records covers the current month
+           */
+          current: 'Diesen Monat',
+          /**
+           * Shown when the list of records covers the month before the current one
+           */
+          previous: 'Letzten Monat',
+          /**
+           * Shown when the list of records covers an earlier month, where how many months back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: 'Vor {count} Monat | Vor {count} Monaten',
+        },
+        quarter: {
+          /**
+           * Shown when the list of records covers the current quarter
+           */
+          current: 'Dieses Quartal',
+          /**
+           * Shown when the list of records covers the quarter before the current one
+           */
+          previous: 'Letztes Quartal',
+          /**
+           * Shown when the list of records covers an earlier quarter, where how many quarters back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: 'Vor {count} Quartal | Vor {count} Quartalen',
+        },
+        year: {
+          /**
+           * Shown when the list of records covers the current year
+           */
+          current: 'Dieses Jahr',
+          /**
+           * Shown when the list of records covers the year before the current one
+           */
+          previous: 'Letztes Jahr',
+          /**
+           * Shown when the list of records covers an earlier year, where how many years back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: 'Vor {count} Jahr | Vor {count} Jahren',
+        },
+      },
+    },
+    accountDeleteModal: {
+      /**
+       * Title of the modal to confirm the deletion of an account. The name of the account is interpolated as {name}
+       */
+      title: 'Das Konto „{name}“ löschen?',
+      /**
+       * Paragraph of the modal warning that deleting an account also deletes it's records
+       */
+      deleting:
+        'Seine Buchungen und geplanten Zahlungen werden mit ihm gelöscht.',
+      /**
+       * Title of the error notification shown when deleting the account fails
+       */
+      failed: 'Das Konto konnte nicht gelöscht werden',
+    },
+    labelFormModal: {
+      /**
+       * Placeholder of the name field of the label form
+       */
+      namePlaceholder: 'Arbeit',
+      /**
+       * Title of the error notification shown when storing the label fails
+       */
+      failed: 'Das Label konnte nicht gespeichert werden',
+    },
+    labelDeleteModal: {
+      /**
+       * Title of the modal to confirm the deletion of a label. The name of the label is interpolated as {name}
+       */
+      title: 'Das Label „{name}“ löschen?',
+      /**
+       * Paragraph of the modal warning that deleting a label removes it from records
+       */
+      deleting:
+        'Es wird von allen Buchungen und geplanten Zahlungen entfernt, mit denen es verknüpft war.',
+      /**
+       * Title of the error notification shown when deleting the label fails
+       */
+      failed: 'Das Label konnte nicht gelöscht werden',
+    },
+    debtItem: {
+      /**
+       * What a debt where the user lent money says under the payee's name, where that name is interpolated as {payee}
+       */
+      lent: '{payee} schuldet mir',
+      /**
+       * What a debt where the user borrowed money says under the payee's name, where that name is interpolated as {payee}
+       */
+      borrowed: 'Ich schulde {payee}',
+      /**
+       * What a debt that is settled or was closed says under the payee's name
+       */
+      closed: 'Beglichen',
+    },
+    debtFormModal: {
+      /**
+       * Placeholder of the payee field of the debt form
+       */
+      payeePlaceholder: 'Alex Muster',
+      /**
+       * Placeholder of the description field of the debt form
+       */
+      descriptionPlaceholder: 'Konzerttickets',
+      /**
+       * Description of the amount field of the debt form, saying which sign means what
+       */
+      valueDescription:
+        'Ein negativer Betrag verleiht Geld, ein positiver leiht es sich.',
+      /**
+       * Title of the error notification shown when storing the debt fails
+       */
+      failed: 'Die Schuld konnte nicht gespeichert werden',
+    },
+    debtRecordFormModal: {
+      /**
+       * Description of the amount field of the form adding a record to a debt, where what would settle the debt is interpolated as {amount}
+       */
+      valueDescription: '{amount} begleicht diese Schuld.',
+      /**
+       * Placeholder of the description field of the form adding a record to a debt
+       */
+      descriptionPlaceholder: 'Erste Rückzahlung',
+      /**
+       * Title of the error notification shown when storing the record fails
+       */
+      failed: 'Die Buchung konnte nicht gespeichert werden',
     },
     unlockModal: {
       /**

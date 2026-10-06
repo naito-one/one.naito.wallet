@@ -18,6 +18,10 @@ export default {
      * Generic message for validating a field that has to repeat another one, where the other field's name is interpolated as {field}
      */
     mustMatch: 'Doit correspondre à « {field} »',
+    /**
+     * Generic message for validating a field that has to be a number
+     */
+    number: 'Doit être un nombre',
   },
   general: {
     /**
@@ -38,10 +42,6 @@ export default {
      * Logging out clears all local data for untrusted sessions, ends the session and redirects to the login page
      */
     logout: 'Se déconnecter',
-    /**
-     * Aria Label of the header login button that redirects to the login page
-     */
-    login: 'Se connecter',
     loggedOutElsewhere: {
       /**
        * Title of the toast shown when the server no longer accepts this session. The user is sent to the login page at the same time
@@ -53,10 +53,41 @@ export default {
       description:
         'Cette session a été terminée par un autre appareil, ou elle a expiré. Connectez-vous à nouveau pour continuer.',
     },
+    walletNotFound: {
+      /**
+       * Title of the toast shown when the wallet a link names doesn't exist on this device. The user is sent to the wallets overview at the same time
+       */
+      title: "Ce portefeuille n'existe pas",
+      /**
+       * Description of the toast shown when the wallet a link names doesn't exist on this device. The user is sent to the wallets overview at the same time
+       */
+      description:
+        'Il a peut-être été supprimé, ou le lien est erroné. Ouvrez-le plutôt depuis la liste de vos portefeuilles.',
+    },
+    debtNotFound: {
+      /**
+       * Title of the toast shown when the debt a link names doesn't exist on this device. The user is sent to the wallet's debts at the same time
+       */
+      title: "Cette dette n'existe pas",
+      /**
+       * Description of the toast shown when the debt a link names doesn't exist on this device. The user is sent to the wallet's debts at the same time
+       */
+      description:
+        'Elle a peut-être été supprimée, ou le lien est erroné. Ouvrez-la plutôt depuis la liste des dettes du portefeuille.',
+    },
     /**
      * Label of the button that closes a modal without doing anything
      */
     cancel: 'Annuler',
+    /**
+     * Names of the currencies an account can be held in, shown beside the currency code in the account form
+     */
+    currencies: {
+      CHF: 'Franc suisse',
+      EUR: 'Euro',
+      GBP: 'Livre sterling',
+      USD: 'Dollar américain',
+    },
     /**
      * Label of the button that closes a modal showing information, where there is nothing to cancel
      */
@@ -70,7 +101,7 @@ export default {
      */
     revoke: 'Révoquer',
     /**
-     * Label of every button that deletes a wallet the current user owns, for everyone it was shared with: the tooltip of the home page button, the label of that action in its overflow menu, and the confirmation button of the delete modal
+     * Label of every button that deletes something: the tooltip of the delete button of an account or a label, the tooltip of the home page button that deletes a wallet the current user owns for everyone it was shared with, the label of that action in its overflow menu, and the confirmation button of each of those modals
      */
     delete: 'Supprimer',
     /**
@@ -95,6 +126,110 @@ export default {
      * Label of the button that confirms an action such as in a modal
      */
     confirm: 'Confirmer',
+    /**
+     * Label of every button that goes back one step: the button of the greeting page and the accessible name of the back button in a wallet's header
+     */
+    back: 'Retour',
+    /**
+     * Accessible name of the button that opens and closes the sidebar of a wallet
+     */
+    toggleSidebar: 'Afficher ou masquer la barre latérale',
+    /**
+     * Name of every link to the Naito Wallet documentation, wherever one is shown inside a longer sentence
+     *
+     * Content interpolated in a base string as a link
+     */
+    learnMore: 'En savoir plus',
+    /**
+     * Tooltip of every link to the Naito Wallet documentation about what the server can and cannot do: the one in the password change confirmation and the one in the forget user modal
+     *
+     * Check official documentation name in the corresponding language
+     */
+    threatModel: 'Modèle de menace',
+    /**
+     * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
+     */
+    walletHeading: 'Portefeuille « {name} »',
+    /**
+     * Shown in place of the list of records when no record falls in the period being shown, on the records page and on a wallet's overview
+     */
+    noRecords: 'Aucune opération à afficher',
+    /**
+     * Label of every button that creates a wallet: the one on the home page, the title of the modal it opens
+     */
+    createWallet: 'Créer un portefeuille',
+    /**
+     * Label of every button that creates an account: the one at the end of the accounts page, the one on a wallet's overview, and the title and submit button of the modal they open
+     */
+    createAccount: 'Créer un compte',
+    /**
+     * Label of every button that edits an account: the tooltip of an account row, and the title and submit button of the modal it opens
+     */
+    editAccount: 'Modifier le compte',
+    /**
+     * Label of every button that creates a label: the one at the end of the labels page, and the title and submit button of the modal it opens
+     */
+    createLabel: 'Créer une étiquette',
+    /**
+     * Label of every button that edits a label: the tooltip of a label row, and the title and submit button of the modal it opens
+     */
+    editLabel: "Modifier l'étiquette",
+    /**
+     * Label of every button that creates a debt: the one at the end of the debts page, and the title and submit button of the modal it opens
+     */
+    createDebt: 'Créer une dette',
+    /**
+     * Label of every button that edits a debt: the tooltip of a debt row, the tooltip of the button on the page of one debt, and the title and submit button of the modal they open
+     */
+    editDebt: 'Modifier la dette',
+    /**
+     * Label of every button that creates a record: the tooltip of the entry in the create menu, and the title and submit button of the modal it opens
+     */
+    createRecord: 'Créer une opération',
+    /**
+     * Label of every button that creates a transfer, which is money moved between two accounts of the wallet: the tooltip of the entry in the create menu, and the title and submit button of the modal it opens
+     */
+    createTransfer: 'Créer un virement',
+    /**
+     * Label of every button that edits a record: the tooltip of a record row, and the title and submit button of the modal it opens
+     */
+    editRecord: "Modifier l'opération",
+    /**
+     * Label of every button that adds a record to a debt, such as a repayment: the one on the page of one debt, and the title and submit button of the modal it opens
+     */
+    addRecord: 'Ajouter une opération',
+    /**
+     * Label of the name field of every form that has one: the wallet, account and label forms
+     */
+    name: 'Nom',
+    /**
+     * Label of the colour field of every form that has one: the account and label forms
+     */
+    color: 'Couleur',
+    /**
+     * Label of the field naming who the money went to or came from, in the record and debt forms
+     */
+    payee: 'Bénéficiaire',
+    /**
+     * Label of the free text field describing a record or a debt
+     */
+    description: 'Description',
+    /**
+     * Label of the amount field of the record and debt forms. A negative amount is money spent and a positive one is money received
+     */
+    amount: 'Montant',
+    /**
+     * Label of the account field of the record and debt forms
+     */
+    account: 'Compte',
+    /**
+     * Label of the date field of the debt forms
+     */
+    date: 'Date',
+    /**
+     * Label of the field attaching labels to a record or a debt
+     */
+    labels: 'Étiquettes',
   },
   pages: {
     login: {
@@ -196,13 +331,13 @@ export default {
        */
       index: 'Accueil',
       /**
-       * Label of the button to create a new wallet on the home page
-       */
-      create: 'Créer un portefeuille',
-      /**
        * Tooltip of the button to create a new wallet on the home page
        */
       createTooltip: 'Créer un portefeuille vide que vous seul pouvez lire',
+      /**
+       * Shown in place of the list when the current user has no wallet yet
+       */
+      empty: 'Aucun portefeuille. Créez votre premier !',
       /**
        * Placeholder name of a wallet shared with the current user that they can't open yet, so its real name is unknown
        */
@@ -337,10 +472,6 @@ export default {
       updateTooltip:
         'Vérifier les nouvelles clés de cette personne et remplacer son entrée',
       /**
-       * Label of the button that returns to the share page
-       */
-      back: 'Retour',
-      /**
        * Title of the notification shown once a known user is stored
        */
       verified: 'Identité vérifiée',
@@ -433,27 +564,267 @@ export default {
            */
           verify:
             "Toute personne que vous laissez cochée retrouve l'accès à vos portefeuilles sous vos nouvelles clés. Vérifiez la version et la date de vérification de chacune. Si l'une d'elles n'est pas la version que vous avez vérifiée, décochez-la : elle perd l'accès, et vous pourrez la vérifier à nouveau avec un lien de présentation et repartager le portefeuille avec elle ensuite. {more}",
-          /**
-           * Name of the link to the page explaining what the server can and cannot do
-           *
-           * Content interpolated in the string above as a link
-           */
-          more: 'En savoir plus',
-          /**
-           * Tooltip of the link to the Naito Wallet documentation about what the server can and cannot do
-           *
-           * Check official documentation name in the corresponding language
-           */
-          moreTooltip: 'Modèle de menace',
-          /**
-           * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
-           */
-          wallet: 'Portefeuille « {name} »',
         },
       },
     },
+    'wallets-walletId': {
+      /**
+       * Title of the overview page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId': "Vue d'ensemble",
+    },
+    'wallets-walletId-accounts': {
+      /**
+       * Title of the accounts page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-accounts': 'Comptes',
+      /**
+       * Shown in place of the list when the wallet has no account yet
+       */
+      empty: 'Aucun compte. Créez votre premier !',
+    },
+    'wallets-walletId-records': {
+      /**
+       * Title of the records page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-records': 'Opérations',
+    },
+    'wallets-walletId-statistics': {
+      /**
+       * Title of the statistics page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-statistics': 'Statistiques',
+      /**
+       * Shown in place of the statistics, which have no interface yet
+       */
+      empty: 'Les statistiques ne sont pas encore prêtes.',
+    },
+    'wallets-walletId-planned': {
+      /**
+       * Title of the planned payments page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-planned': 'Paiements planifiés',
+      /**
+       * Shown in place of the list when the wallet has no planned payment. They cannot be created yet
+       */
+      empty: "Ce portefeuille n'a aucun paiement planifié.",
+    },
+    'wallets-walletId-debts': {
+      /**
+       * Title of the debts page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-debts': 'Dettes',
+      /**
+       * Heading of the debts where the user lent money, which they are owed. Also shown as the state of one such debt on its own page
+       */
+      lent: 'Prêté',
+      /**
+       * Heading of the debts where the user borrowed money, which they owe. Also shown as the state of one such debt on its own page
+       */
+      borrowed: 'Emprunté',
+      /**
+       * Heading of the debts that are settled or were closed. Also shown as the state of one such debt on its own page
+       */
+      closed: 'Clôturé',
+    },
+    'wallets-walletId-debts-debtId': {
+      /**
+       * Title of the page of one debt, shown beside the wallet's name
+       */
+      'wallets-walletId-debts-debtId': 'Dette',
+      /**
+       * Shown beside the title of the page of one debt, naming whether it is lent, borrowed or closed, where that state is interpolated as {state}
+       */
+      state: '({state})',
+      /**
+       * Label of the button that closes a debt where the user lent money, letting go of what is still owed to them
+       */
+      forgive: 'Renoncer à la dette',
+      /**
+       * Label of the button that closes a debt where the user borrowed money, letting go of what they still owe
+       */
+      ignore: 'Ignorer la dette',
+      /**
+       * Label of the button that opens a closed debt again
+       */
+      reopen: 'Rouvrir la dette',
+      /**
+       * Body of the modal confirming that a debt is closed
+       */
+      closeWarning:
+        "Toutes les opérations de la dette restent, mais elle passe dans la section « clôturées » même si elle n'est pas réglée. Vous pourrez la rouvrir plus tard.",
+      /**
+       * Body of the modal confirming that a closed debt is opened again
+       */
+      reopenWarning: 'La dette repasse dans la section « ouvertes ».',
+      /**
+       * Title of the error notification shown when closing or reopening the debt fails
+       */
+      closeFailed: 'Impossible de modifier la dette',
+    },
+    'wallets-walletId-categories': {
+      /**
+       * Title of the categories page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-categories': 'Catégories',
+    },
+    'wallets-walletId-labels': {
+      /**
+       * Title of the labels page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-labels': 'Étiquettes',
+      /**
+       * Shown in place of the list when the wallet has no label yet
+       */
+      empty: 'Aucune étiquette. Créez votre première !',
+    },
   },
   components: {
+    accountFormModal: {
+      /**
+       * Placeholder of the account name field
+       */
+      namePlaceholder: 'Espèces',
+      /**
+       * Label of the account currency field
+       */
+      currency: 'Devise',
+      /**
+       * Label of the field holding what the account held when the user started tracking it
+       */
+      openingBalance: 'Solde initial',
+      /**
+       * Description under the opening balance field, explaining that it is stored as an ordinary record and is edited there afterwards
+       */
+      openingBalanceDescription:
+        'Enregistré comme une opération dans la catégorie « Ajustements »',
+      /**
+       * Label of the field holding the date the opening balance is dated at
+       */
+      openingBalanceDate: 'Date du solde initial',
+      /**
+       * Title of the error notification shown when the account could not be stored
+       */
+      failed: "Impossible d'enregistrer le compte",
+    },
+    categoryPicker: {
+      /**
+       * Label of the category button while no category is picked yet, and title of the modal listing the categories to pick from
+       */
+      choose: 'Choisir une catégorie',
+    },
+    overviewAccounts: {
+      /**
+       * Heading of the accounts section of a wallet's overview page
+       */
+      title: 'Liste des comptes',
+      /**
+       * Tooltip of the button leading to the accounts page, where accounts are managed
+       */
+      manage: 'Gérer les comptes',
+      filter: {
+        /**
+         * Tooltip of an account tile while every account is shown, which narrows the page to that one account
+         */
+        only: 'Afficher seulement ce compte',
+        /**
+         * Tooltip of an account tile the page is not narrowed to, which adds it to the ones shown
+         */
+        also: 'Afficher aussi ce compte',
+        /**
+         * Tooltip of an account tile the page is narrowed to, among others, which takes it out of the ones shown
+         */
+        stop: 'Ne plus afficher ce compte',
+        /**
+         * Tooltip of the only account tile the page is narrowed to, which widens the page back to every account
+         */
+        all: 'Afficher tous les comptes',
+      },
+    },
+    overviewRecords: {
+      /**
+       * Heading of the records section of a wallet's overview page
+       */
+      title: 'Dernières opérations',
+      /**
+       * Aria label of the selector choosing how far back the records go
+       */
+      span: 'Afficher les opérations des',
+    },
+    overviewTotal: {
+      /**
+       * Heading above the sum of every account's balance, on a wallet's overview page
+       */
+      title: 'Tous les comptes',
+    },
+    recordCreateButton: {
+      /**
+       * Accessible name of the button that opens the menu offering to create a record or a transfer
+       */
+      open: 'Nouvelle opération',
+    },
+    recordFormModal: {
+      /**
+       * Label of the account a transfer takes money from
+       */
+      fromAccount: 'Du compte',
+      /**
+       * Label of the account a transfer puts money into
+       */
+      toAccount: 'Vers le compte',
+      /**
+       * Message shown when a transfer would move money from an account into itself
+       */
+      sameAccount: 'Doit être un autre compte',
+      /**
+       * Label of the category field of a record
+       */
+      category: 'Catégorie',
+      /**
+       * Placeholder of the payee field
+       */
+      payeePlaceholder: 'Supermarché SA',
+      /**
+       * Placeholder of the description field
+       */
+      descriptionPlaceholder: 'Courses du mois',
+      /**
+       * Label of the field holding when a record happened
+       */
+      datetime: 'Date et heure',
+      /**
+       * Label of the button deleting a record, and title of the modal confirming it
+       */
+      delete: "Supprimer l'opération",
+      /**
+       * Paragraph of the modal confirming the deletion of a record
+       */
+      deleteWarning:
+        'Cette opération sera supprimée sur tous les appareils qui détiennent ce portefeuille.',
+      /**
+       * Paragraph of the modal confirming the deletion of a record that is one half of a transfer, where both halves go
+       */
+      deleteTransferWarning:
+        'Les deux moitiés de ce virement seront supprimées, sur tous les appareils qui détiennent ce portefeuille.',
+      /**
+       * Title of the error notification shown when the record could not be stored
+       */
+      failed: "Impossible d'enregistrer l'opération",
+      /**
+       * Title of the error notification shown when the record could not be deleted
+       */
+      deleteFailed: "Impossible de supprimer l'opération",
+    },
+    recordItem: {
+      /**
+       * Shown in place of the category of a record that is one half of a transfer
+       */
+      transfer: 'Virement',
+      /**
+       * Shown in place of the category of a record whose category this device does not hold
+       */
+      unknownCategory: 'Catégorie inconnue',
+    },
     logoutModal: {
       /**
        * Title of the modal asking the user to confirm logging out
@@ -555,14 +926,6 @@ export default {
       issuerTooltip: 'Partagé avec vous par « {nickname} »',
     },
     walletCreateModal: {
-      /**
-       * Title of the modal that creates a wallet
-       */
-      title: 'Créer un portefeuille',
-      /**
-       * Label of the wallet name field, in the modals that create and rename a wallet
-       */
-      name: 'Nom',
       /**
        * Label of the button that submits the wallet creation form
        */
@@ -762,7 +1125,7 @@ export default {
        * Paragraph of the forget modal, where the name the current user gave the known user is interpolated as {nickname}
        */
       warning:
-        "Oublier « {nickname} » la retire de vos personnes connues. Vous ne pouvez plus partager de portefeuilles avec elle, et les portefeuilles qu'elle a partagés avec vous deviennent inutilisables, jusqu'à ce que vous la vérifiiez à nouveau avec un nouveau lien de présentation.",
+        'Oublier « {nickname} » la retire de vos personnes connues. Vous ne pouvez plus partager de portefeuilles avec elle, et vous devrez la vérifier avec un nouveau lien de présentation avant de pouvoir le refaire.',
       /**
        * Paragraph of the forget modal explaining what happens to the wallets shared with the known user, where the name the current user gave them is interpolated as {nickname}
        */
@@ -774,26 +1137,10 @@ export default {
       verify:
         "Vérifiez la version et la date de vérification de chaque personne qui garde l'accès. Si l'une d'elles n'est pas la version que vous avez vérifiée, annulez et vérifiez-la à nouveau avec un lien de présentation avant d'oublier cette personne. {more}",
       /**
-       * Name of the link to the page explaining what the server can and cannot do
-       *
-       * Content interpolated in the string above as a link
-       */
-      more: 'En savoir plus',
-      /**
-       * Tooltip of the link to the Naito Wallet documentation about what the server can and cannot do
-       *
-       * Check official documentation name in the corresponding language
-       */
-      moreTooltip: 'Modèle de menace',
-      /**
-       * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
-       */
-      wallet: 'Portefeuille « {name} »',
-      /**
        * Paragraph of the forget modal explaining what happens to the wallets the known user shared with the current user, whose keys are theirs and cannot be replaced, where the name the current user gave them is interpolated as {nickname}
        */
       received:
-        "Les portefeuilles que « {nickname} » a partagés avec vous restent sur cet appareil et deviennent inutilisables, jusqu'à ce que vous les vérifiiez à nouveau avec un nouveau lien de présentation. Leurs clés sont les siennes, donc l'oublier ne peut pas lui retirer son accès. Cochez plutôt ceux que vous voulez retirer de cet appareil.",
+        "Les portefeuilles que « {nickname} » a partagés avec vous restent sur cet appareil et deviennent inutilisables, jusqu'à ce que vous la vérifiiez à nouveau avec un nouveau lien de présentation. Leurs clés sont les siennes, donc l'oublier ne peut pas lui retirer son accès. Cochez plutôt ceux que vous voulez retirer de cet appareil.",
       /**
        * Shown under the name of each wallet the known user shared, as the description of the checkbox that removes it from this device
        */
@@ -843,7 +1190,8 @@ export default {
       /**
        * Tooltip of the button that confirms removing the known user
        */
-      forgetTooltip: 'Retirer cette personne de vos personnes connues',
+      forgetTooltip:
+        'Donner une nouvelle clé à chaque portefeuille partagé avec cette personne, puis la retirer de vos personnes connues',
     },
     shareGreetingModal: {
       /**
@@ -894,12 +1242,6 @@ export default {
        */
       base: "N'acceptez que les présentations de personnes que vous connaissez, transmises par des canaux sécurisés. {more}",
       /**
-       * Name of the link to the page explaining what a secure channel is
-       *
-       * Content interpolated in the string above as a link
-       */
-      more: 'En savoir plus',
-      /**
        * Tooltip of the link to the Naito Wallet documentation about sharing safely, section about secure channels
        *
        * Check official documentation name in the corresponding language
@@ -914,12 +1256,6 @@ export default {
        * Base text in which the label of the login page's trust checkbox is interpolated as {trust}, and the content below as a link
        */
       base: 'Pour éviter toute perte de données, vous ne pouvez changer votre mot de passe que depuis un appareil de confiance. Reconnectez-vous et cochez « {trust} ». {more}',
-      /**
-       * Name of the link to the page explaining what a trusted device is
-       *
-       * Content interpolated in the string above as a link
-       */
-      more: 'En savoir plus',
       /**
        * Tooltip of the link to the Naito Wallet documentation about trusted devices
        *
@@ -959,6 +1295,229 @@ export default {
        */
       accountTooltip:
         'Créer un compte pour synchroniser et partager vos portefeuilles',
+    },
+    recordSpanPicker: {
+      /**
+       * Accessible name of the select choosing how much time the list of records covers
+       */
+      span: 'Période',
+      groups: {
+        /**
+         * Heading of the spans that end now, such as the last 30 days, in the span selector
+         */
+        durations: 'Durées',
+        /**
+         * Heading of the spans that follow the calendar, such as a month, in the span selector
+         */
+        periods: 'Périodes',
+      },
+      /**
+       * Accessible name of the button moving to the period before the one shown
+       */
+      older: 'Période précédente',
+      /**
+       * Accessible name of the button moving to the period after the one shown
+       */
+      newer: 'Période suivante',
+      durations: {
+        /**
+         * Name of a span of days ending now, where how many days it covers is interpolated as {count}. One form per plural form of the language. Keyed by Luxon's duration units, so the keys are plural
+         */
+        days: '{count} dernier jour | {count} derniers jours',
+        /**
+         * Name of a span of weeks ending now, where how many weeks it covers is interpolated as {count}. One form per plural form of the language
+         */
+        weeks: '{count} dernière semaine | {count} dernières semaines',
+        /**
+         * Name of a span of months ending now, where how many months it covers is interpolated as {count}. One form per plural form of the language
+         */
+        months: '{count} dernier mois | {count} derniers mois',
+        /**
+         * Name of a span of years ending now, where how many years it covers is interpolated as {count}. One form per plural form of the language
+         */
+        years: '{count} dernière année | {count} dernières années',
+      },
+      units: {
+        /**
+         * Name of the calendar day as a span the list of records can cover
+         */
+        day: 'Jour',
+        /**
+         * Name of the calendar week as a span the list of records can cover
+         */
+        week: 'Semaine',
+        /**
+         * Name of the calendar month as a span the list of records can cover
+         */
+        month: 'Mois',
+        /**
+         * Name of the calendar quarter as a span the list of records can cover
+         */
+        quarter: 'Trimestre',
+        /**
+         * Name of the calendar year as a span the list of records can cover
+         */
+        year: 'Année',
+      },
+      relative: {
+        day: {
+          /**
+           * Shown when the list of records covers the current day
+           */
+          current: "Aujourd'hui",
+          /**
+           * Shown when the list of records covers the day before the current one
+           */
+          previous: 'Hier',
+          /**
+           * Shown when the list of records covers an earlier day, where how many days back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: 'Il y a {count} jour | Il y a {count} jours',
+        },
+        week: {
+          /**
+           * Shown when the list of records covers the current week
+           */
+          current: 'Cette semaine',
+          /**
+           * Shown when the list of records covers the week before the current one
+           */
+          previous: 'La semaine dernière',
+          /**
+           * Shown when the list of records covers an earlier week, where how many weeks back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: 'Il y a {count} semaine | Il y a {count} semaines',
+        },
+        month: {
+          /**
+           * Shown when the list of records covers the current month
+           */
+          current: 'Ce mois-ci',
+          /**
+           * Shown when the list of records covers the month before the current one
+           */
+          previous: 'Le mois dernier',
+          /**
+           * Shown when the list of records covers an earlier month, where how many months back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: 'Il y a {count} mois | Il y a {count} mois',
+        },
+        quarter: {
+          /**
+           * Shown when the list of records covers the current quarter
+           */
+          current: 'Ce trimestre',
+          /**
+           * Shown when the list of records covers the quarter before the current one
+           */
+          previous: 'Le trimestre dernier',
+          /**
+           * Shown when the list of records covers an earlier quarter, where how many quarters back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: 'Il y a {count} trimestre | Il y a {count} trimestres',
+        },
+        year: {
+          /**
+           * Shown when the list of records covers the current year
+           */
+          current: 'Cette année',
+          /**
+           * Shown when the list of records covers the year before the current one
+           */
+          previous: "L'année dernière",
+          /**
+           * Shown when the list of records covers an earlier year, where how many years back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: 'Il y a {count} an | Il y a {count} ans',
+        },
+      },
+    },
+    accountDeleteModal: {
+      /**
+       * Title of the modal to confirm the deletion of an account. The name of the account is interpolated as {name}
+       */
+      title: 'Supprimer le compte « {name} » ?',
+      /**
+       * Paragraph of the modal warning that deleting an account also deletes it's records
+       */
+      deleting:
+        'Ses opérations et ses paiements planifiés sont supprimés avec lui.',
+      /**
+       * Title of the error notification shown when deleting the account fails
+       */
+      failed: 'Impossible de supprimer le compte',
+    },
+    labelFormModal: {
+      /**
+       * Placeholder of the name field of the label form
+       */
+      namePlaceholder: 'Travail',
+      /**
+       * Title of the error notification shown when storing the label fails
+       */
+      failed: "Impossible d'enregistrer l'étiquette",
+    },
+    labelDeleteModal: {
+      /**
+       * Title of the modal to confirm the deletion of a label. The name of the label is interpolated as {name}
+       */
+      title: "Supprimer l'étiquette « {name} » ?",
+      /**
+       * Paragraph of the modal warning that deleting a label removes it from records
+       */
+      deleting:
+        'Elle est retirée des opérations et des paiements planifiés auxquels elle était associée.',
+      /**
+       * Title of the error notification shown when deleting the label fails
+       */
+      failed: "Impossible de supprimer l'étiquette",
+    },
+    debtItem: {
+      /**
+       * What a debt where the user lent money says under the payee's name, where that name is interpolated as {payee}
+       */
+      lent: '{payee} me doit',
+      /**
+       * What a debt where the user borrowed money says under the payee's name, where that name is interpolated as {payee}
+       */
+      borrowed: 'Je dois à {payee}',
+      /**
+       * What a debt that is settled or was closed says under the payee's name
+       */
+      closed: 'Réglée',
+    },
+    debtFormModal: {
+      /**
+       * Placeholder of the payee field of the debt form
+       */
+      payeePlaceholder: 'Camille Dupont',
+      /**
+       * Placeholder of the description field of the debt form
+       */
+      descriptionPlaceholder: 'Billets de concert',
+      /**
+       * Description of the amount field of the debt form, saying which sign means what
+       */
+      valueDescription:
+        'Un montant négatif prête de l’argent, un montant positif en emprunte.',
+      /**
+       * Title of the error notification shown when storing the debt fails
+       */
+      failed: "Impossible d'enregistrer la dette",
+    },
+    debtRecordFormModal: {
+      /**
+       * Description of the amount field of the form adding a record to a debt, where what would settle the debt is interpolated as {amount}
+       */
+      valueDescription: '{amount} règle cette dette.',
+      /**
+       * Placeholder of the description field of the form adding a record to a debt
+       */
+      descriptionPlaceholder: 'Premier remboursement',
+      /**
+       * Title of the error notification shown when storing the record fails
+       */
+      failed: "Impossible d'enregistrer l'opération",
     },
     unlockModal: {
       /**

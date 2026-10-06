@@ -18,6 +18,10 @@ export default {
      * Generic message for validating a field that has to repeat another one, where the other field's name is interpolated as {field}
      */
     mustMatch: 'Должно совпадать с «{field}»',
+    /**
+     * Generic message for validating a field that has to be a number
+     */
+    number: 'Должно быть числом',
   },
   general: {
     /**
@@ -38,10 +42,6 @@ export default {
      * Logging out clears all local data for untrusted sessions, ends the session and redirects to the login page
      */
     logout: 'Выйти',
-    /**
-     * Aria Label of the header login button that redirects to the login page
-     */
-    login: 'Войти',
     loggedOutElsewhere: {
       /**
        * Title of the toast shown when the server no longer accepts this session. The user is sent to the login page at the same time
@@ -53,10 +53,41 @@ export default {
       description:
         'Эта сессия была завершена на другом устройстве или истекла. Войдите снова, чтобы продолжить.',
     },
+    walletNotFound: {
+      /**
+       * Title of the toast shown when the wallet a link names doesn't exist on this device. The user is sent to the wallets overview at the same time
+       */
+      title: 'Такого кошелька не существует',
+      /**
+       * Description of the toast shown when the wallet a link names doesn't exist on this device. The user is sent to the wallets overview at the same time
+       */
+      description:
+        'Возможно, он был удалён или ссылка неверна. Откройте его из списка своих кошельков.',
+    },
+    debtNotFound: {
+      /**
+       * Title of the toast shown when the debt a link names doesn't exist on this device. The user is sent to the wallet's debts at the same time
+       */
+      title: 'Такого долга не существует',
+      /**
+       * Description of the toast shown when the debt a link names doesn't exist on this device. The user is sent to the wallet's debts at the same time
+       */
+      description:
+        'Возможно, он был удалён или ссылка неверна. Откройте его из списка долгов кошелька.',
+    },
     /**
      * Label of the button that closes a modal without doing anything
      */
     cancel: 'Отмена',
+    /**
+     * Names of the currencies an account can be held in, shown beside the currency code in the account form
+     */
+    currencies: {
+      CHF: 'Швейцарский франк',
+      EUR: 'Евро',
+      GBP: 'Фунт стерлингов',
+      USD: 'Доллар США',
+    },
     /**
      * Label of the button that closes a modal showing information, where there is nothing to cancel
      */
@@ -70,7 +101,7 @@ export default {
      */
     revoke: 'Отозвать',
     /**
-     * Label of every button that deletes a wallet the current user owns, for everyone it was shared with: the tooltip of the home page button, the label of that action in its overflow menu, and the confirmation button of the delete modal
+     * Label of every button that deletes something: the tooltip of the delete button of an account or a label, the tooltip of the home page button that deletes a wallet the current user owns for everyone it was shared with, the label of that action in its overflow menu, and the confirmation button of each of those modals
      */
     delete: 'Удалить',
     /**
@@ -95,6 +126,110 @@ export default {
      * Label of the button that confirms an action such as in a modal
      */
     confirm: 'Подтвердить',
+    /**
+     * Label of every button that goes back one step: the button of the greeting page and the accessible name of the back button in a wallet's header
+     */
+    back: 'Назад',
+    /**
+     * Accessible name of the button that opens and closes the sidebar of a wallet
+     */
+    toggleSidebar: 'Показать или скрыть боковую панель',
+    /**
+     * Name of every link to the Naito Wallet documentation, wherever one is shown inside a longer sentence
+     *
+     * Content interpolated in a base string as a link
+     */
+    learnMore: 'Подробнее',
+    /**
+     * Tooltip of every link to the Naito Wallet documentation about what the server can and cannot do: the one in the password change confirmation and the one in the forget user modal
+     *
+     * Check official documentation name in the corresponding language
+     */
+    threatModel: 'Модель угроз',
+    /**
+     * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
+     */
+    walletHeading: 'Кошелёк «{name}»',
+    /**
+     * Shown in place of the list of records when no record falls in the period being shown, on the records page and on a wallet's overview
+     */
+    noRecords: 'Нет операций для показа',
+    /**
+     * Label of every button that creates a wallet: the one on the home page, the title of the modal it opens
+     */
+    createWallet: 'Создать кошелёк',
+    /**
+     * Label of every button that creates an account: the one at the end of the accounts page, the one on a wallet's overview, and the title and submit button of the modal they open
+     */
+    createAccount: 'Создать счёт',
+    /**
+     * Label of every button that edits an account: the tooltip of an account row, and the title and submit button of the modal it opens
+     */
+    editAccount: 'Изменить счёт',
+    /**
+     * Label of every button that creates a label: the one at the end of the labels page, and the title and submit button of the modal it opens
+     */
+    createLabel: 'Создать метку',
+    /**
+     * Label of every button that edits a label: the tooltip of a label row, and the title and submit button of the modal it opens
+     */
+    editLabel: 'Изменить метку',
+    /**
+     * Label of every button that creates a debt: the one at the end of the debts page, and the title and submit button of the modal it opens
+     */
+    createDebt: 'Создать долг',
+    /**
+     * Label of every button that edits a debt: the tooltip of a debt row, the tooltip of the button on the page of one debt, and the title and submit button of the modal they open
+     */
+    editDebt: 'Изменить долг',
+    /**
+     * Label of every button that creates a record: the tooltip of the entry in the create menu, and the title and submit button of the modal it opens
+     */
+    createRecord: 'Создать операцию',
+    /**
+     * Label of every button that creates a transfer, which is money moved between two accounts of the wallet: the tooltip of the entry in the create menu, and the title and submit button of the modal it opens
+     */
+    createTransfer: 'Создать перевод',
+    /**
+     * Label of every button that edits a record: the tooltip of a record row, and the title and submit button of the modal it opens
+     */
+    editRecord: 'Изменить операцию',
+    /**
+     * Label of every button that adds a record to a debt, such as a repayment: the one on the page of one debt, and the title and submit button of the modal it opens
+     */
+    addRecord: 'Добавить операцию',
+    /**
+     * Label of the name field of every form that has one: the wallet, account and label forms
+     */
+    name: 'Название',
+    /**
+     * Label of the colour field of every form that has one: the account and label forms
+     */
+    color: 'Цвет',
+    /**
+     * Label of the field naming who the money went to or came from, in the record and debt forms
+     */
+    payee: 'Получатель',
+    /**
+     * Label of the free text field describing a record or a debt
+     */
+    description: 'Описание',
+    /**
+     * Label of the amount field of the record and debt forms. A negative amount is money spent and a positive one is money received
+     */
+    amount: 'Сумма',
+    /**
+     * Label of the account field of the record and debt forms
+     */
+    account: 'Счёт',
+    /**
+     * Label of the date field of the debt forms
+     */
+    date: 'Дата',
+    /**
+     * Label of the field attaching labels to a record or a debt
+     */
+    labels: 'Метки',
   },
   pages: {
     login: {
@@ -196,13 +331,13 @@ export default {
        */
       index: 'Главная',
       /**
-       * Label of the button to create a new wallet on the home page
-       */
-      create: 'Создать кошелёк',
-      /**
        * Tooltip of the button to create a new wallet on the home page
        */
       createTooltip: 'Создать пустой кошелёк, который можете читать только вы',
+      /**
+       * Shown in place of the list when the current user has no wallet yet
+       */
+      empty: 'Кошельков пока нет. Создайте первый!',
       /**
        * Placeholder name of a wallet shared with the current user that they can't open yet, so its real name is unknown
        */
@@ -337,10 +472,6 @@ export default {
       updateTooltip:
         'Проверить новые ключи этого пользователя и заменить его запись',
       /**
-       * Label of the button that returns to the share page
-       */
-      back: 'Назад',
-      /**
        * Title of the notification shown once a known user is stored
        */
       verified: 'Пользователь проверен',
@@ -433,27 +564,267 @@ export default {
            */
           verify:
             'Все, кого вы оставите отмеченными, снова получат доступ к вашим кошелькам под новыми ключами. Проверьте версию и дату проверки каждого. Если у кого-то версия не та, которую вы проверяли, снимите отметку: он потеряет доступ, и позже вы можете проверить его снова по ссылке-приветствию и поделиться кошельком снова. {more}',
-          /**
-           * Name of the link to the page explaining what the server can and cannot do
-           *
-           * Content interpolated in the string above as a link
-           */
-          more: 'Подробнее',
-          /**
-           * Tooltip of the link to the Naito Wallet documentation about what the server can and cannot do
-           *
-           * Check official documentation name in the corresponding language
-           */
-          moreTooltip: 'Модель угроз',
-          /**
-           * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
-           */
-          wallet: 'Кошелёк «{name}»',
         },
       },
     },
+    'wallets-walletId': {
+      /**
+       * Title of the overview page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId': 'Обзор',
+    },
+    'wallets-walletId-accounts': {
+      /**
+       * Title of the accounts page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-accounts': 'Счета',
+      /**
+       * Shown in place of the list when the wallet has no account yet
+       */
+      empty: 'Счетов пока нет. Создайте первый!',
+    },
+    'wallets-walletId-records': {
+      /**
+       * Title of the records page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-records': 'Операции',
+    },
+    'wallets-walletId-statistics': {
+      /**
+       * Title of the statistics page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-statistics': 'Статистика',
+      /**
+       * Shown in place of the statistics, which have no interface yet
+       */
+      empty: 'Статистика пока не сделана.',
+    },
+    'wallets-walletId-planned': {
+      /**
+       * Title of the planned payments page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-planned': 'Запланированные платежи',
+      /**
+       * Shown in place of the list when the wallet has no planned payment. They cannot be created yet
+       */
+      empty: 'В этом кошельке нет запланированных платежей.',
+    },
+    'wallets-walletId-debts': {
+      /**
+       * Title of the debts page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-debts': 'Долги',
+      /**
+       * Heading of the debts where the user lent money, which they are owed. Also shown as the state of one such debt on its own page
+       */
+      lent: 'Дано в долг',
+      /**
+       * Heading of the debts where the user borrowed money, which they owe. Also shown as the state of one such debt on its own page
+       */
+      borrowed: 'Взято в долг',
+      /**
+       * Heading of the debts that are settled or were closed. Also shown as the state of one such debt on its own page
+       */
+      closed: 'Закрыто',
+    },
+    'wallets-walletId-debts-debtId': {
+      /**
+       * Title of the page of one debt, shown beside the wallet's name
+       */
+      'wallets-walletId-debts-debtId': 'Долг',
+      /**
+       * Shown beside the title of the page of one debt, naming whether it is lent, borrowed or closed, where that state is interpolated as {state}
+       */
+      state: '({state})',
+      /**
+       * Label of the button that closes a debt where the user lent money, letting go of what is still owed to them
+       */
+      forgive: 'Простить долг',
+      /**
+       * Label of the button that closes a debt where the user borrowed money, letting go of what they still owe
+       */
+      ignore: 'Игнорировать долг',
+      /**
+       * Label of the button that opens a closed debt again
+       */
+      reopen: 'Открыть долг снова',
+      /**
+       * Body of the modal confirming that a debt is closed
+       */
+      closeWarning:
+        'Все операции по долгу остаются, но он переходит в раздел «закрытые», даже если не погашен. Позже вы можете открыть его снова.',
+      /**
+       * Body of the modal confirming that a closed debt is opened again
+       */
+      reopenWarning: 'Долг возвращается в раздел «открытые».',
+      /**
+       * Title of the error notification shown when closing or reopening the debt fails
+       */
+      closeFailed: 'Не удалось изменить долг',
+    },
+    'wallets-walletId-categories': {
+      /**
+       * Title of the categories page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-categories': 'Категории',
+    },
+    'wallets-walletId-labels': {
+      /**
+       * Title of the labels page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-labels': 'Метки',
+      /**
+       * Shown in place of the list when the wallet has no label yet
+       */
+      empty: 'Меток пока нет. Создайте первую!',
+    },
   },
   components: {
+    accountFormModal: {
+      /**
+       * Placeholder of the account name field
+       */
+      namePlaceholder: 'Наличные',
+      /**
+       * Label of the account currency field
+       */
+      currency: 'Валюта',
+      /**
+       * Label of the field holding what the account held when the user started tracking it
+       */
+      openingBalance: 'Начальный баланс',
+      /**
+       * Description under the opening balance field, explaining that it is stored as an ordinary record and is edited there afterwards
+       */
+      openingBalanceDescription:
+        'Сохраняется как операция в категории «Корректировки»',
+      /**
+       * Label of the field holding the date the opening balance is dated at
+       */
+      openingBalanceDate: 'Дата начального баланса',
+      /**
+       * Title of the error notification shown when the account could not be stored
+       */
+      failed: 'Не удалось сохранить счёт',
+    },
+    categoryPicker: {
+      /**
+       * Label of the category button while no category is picked yet, and title of the modal listing the categories to pick from
+       */
+      choose: 'Выберите категорию',
+    },
+    overviewAccounts: {
+      /**
+       * Heading of the accounts section of a wallet's overview page
+       */
+      title: 'Список счетов',
+      /**
+       * Tooltip of the button leading to the accounts page, where accounts are managed
+       */
+      manage: 'Управлять счетами',
+      filter: {
+        /**
+         * Tooltip of an account tile while every account is shown, which narrows the page to that one account
+         */
+        only: 'Показать только этот счёт',
+        /**
+         * Tooltip of an account tile the page is not narrowed to, which adds it to the ones shown
+         */
+        also: 'Показать также этот счёт',
+        /**
+         * Tooltip of an account tile the page is narrowed to, among others, which takes it out of the ones shown
+         */
+        stop: 'Больше не показывать этот счёт',
+        /**
+         * Tooltip of the only account tile the page is narrowed to, which widens the page back to every account
+         */
+        all: 'Показать все счета',
+      },
+    },
+    overviewRecords: {
+      /**
+       * Heading of the records section of a wallet's overview page
+       */
+      title: 'Последние операции',
+      /**
+       * Aria label of the selector choosing how far back the records go
+       */
+      span: 'Показать операции за',
+    },
+    overviewTotal: {
+      /**
+       * Heading above the sum of every account's balance, on a wallet's overview page
+       */
+      title: 'Все счета',
+    },
+    recordCreateButton: {
+      /**
+       * Accessible name of the button that opens the menu offering to create a record or a transfer
+       */
+      open: 'Новая операция',
+    },
+    recordFormModal: {
+      /**
+       * Label of the account a transfer takes money from
+       */
+      fromAccount: 'Со счёта',
+      /**
+       * Label of the account a transfer puts money into
+       */
+      toAccount: 'На счёт',
+      /**
+       * Message shown when a transfer would move money from an account into itself
+       */
+      sameAccount: 'Должен быть другой счёт',
+      /**
+       * Label of the category field of a record
+       */
+      category: 'Категория',
+      /**
+       * Placeholder of the payee field
+       */
+      payeePlaceholder: 'Супермаркет',
+      /**
+       * Placeholder of the description field
+       */
+      descriptionPlaceholder: 'Продукты за месяц',
+      /**
+       * Label of the field holding when a record happened
+       */
+      datetime: 'Дата и время',
+      /**
+       * Label of the button deleting a record, and title of the modal confirming it
+       */
+      delete: 'Удалить операцию',
+      /**
+       * Paragraph of the modal confirming the deletion of a record
+       */
+      deleteWarning:
+        'Эта операция будет удалена на всех устройствах, где есть этот кошелёк.',
+      /**
+       * Paragraph of the modal confirming the deletion of a record that is one half of a transfer, where both halves go
+       */
+      deleteTransferWarning:
+        'Обе половины этого перевода будут удалены на всех устройствах, где есть этот кошелёк.',
+      /**
+       * Title of the error notification shown when the record could not be stored
+       */
+      failed: 'Не удалось сохранить операцию',
+      /**
+       * Title of the error notification shown when the record could not be deleted
+       */
+      deleteFailed: 'Не удалось удалить операцию',
+    },
+    recordItem: {
+      /**
+       * Shown in place of the category of a record that is one half of a transfer
+       */
+      transfer: 'Перевод',
+      /**
+       * Shown in place of the category of a record whose category this device does not hold
+       */
+      unknownCategory: 'Неизвестная категория',
+    },
     logoutModal: {
       /**
        * Title of the modal asking the user to confirm logging out
@@ -555,14 +926,6 @@ export default {
       issuerTooltip: 'Поделился с вами «{nickname}»',
     },
     walletCreateModal: {
-      /**
-       * Title of the modal that creates a wallet
-       */
-      title: 'Создать кошелёк',
-      /**
-       * Label of the wallet name field, in the modals that create and rename a wallet
-       */
-      name: 'Название',
       /**
        * Label of the button that submits the wallet creation form
        */
@@ -759,7 +1122,7 @@ export default {
        * Paragraph of the forget modal, where the name the current user gave the known user is interpolated as {nickname}
        */
       warning:
-        'Если забыть «{nickname}», он уйдёт из ваших известных пользователей. Вы больше не сможете делиться с ним кошельками, а кошельки, которыми он поделился с вами, перестанут работать, пока вы не проверите его снова по новой ссылке-приветствию.',
+        'Если забыть «{nickname}», он уйдёт из ваших известных пользователей. Вы больше не сможете делиться с ним кошельками, а чтобы снова смогли, вам нужно будет проверить его по новой ссылке-приветствию.',
       /**
        * Paragraph of the forget modal explaining what happens to the wallets shared with the known user, where the name the current user gave them is interpolated as {nickname}
        */
@@ -770,22 +1133,6 @@ export default {
        */
       verify:
         'Проверьте версию и дату проверки у всех, кто сохраняет доступ. Если у кого-то версия не та, которую вы проверяли, отмените и проверьте его снова по ссылке-приветствию, прежде чем забыть этого пользователя. {more}',
-      /**
-       * Name of the link to the page explaining what the server can and cannot do
-       *
-       * Content interpolated in the string above as a link
-       */
-      more: 'Подробнее',
-      /**
-       * Tooltip of the link to the Naito Wallet documentation about what the server can and cannot do
-       *
-       * Check official documentation name in the corresponding language
-       */
-      moreTooltip: 'Модель угроз',
-      /**
-       * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
-       */
-      wallet: 'Кошелёк «{name}»',
       /**
        * Paragraph of the forget modal explaining what happens to the wallets the known user shared with the current user, whose keys are theirs and cannot be replaced, where the name the current user gave them is interpolated as {nickname}
        */
@@ -839,7 +1186,8 @@ export default {
       /**
        * Tooltip of the button that confirms removing the known user
        */
-      forgetTooltip: 'Убрать этого пользователя из известных пользователей',
+      forgetTooltip:
+        'Дать новый ключ каждому кошельку, которым вы поделились с этим пользователем, и затем убрать его из известных пользователей',
     },
     shareGreetingModal: {
       /**
@@ -890,12 +1238,6 @@ export default {
        */
       base: 'Принимайте приветствия только от людей, которых вы знаете, и только по защищённым каналам. {more}',
       /**
-       * Name of the link to the page explaining what a secure channel is
-       *
-       * Content interpolated in the string above as a link
-       */
-      more: 'Подробнее',
-      /**
        * Tooltip of the link to the Naito Wallet documentation about sharing safely, section about secure channels
        *
        * Check official documentation name in the corresponding language
@@ -909,12 +1251,6 @@ export default {
        * Base text in which the label of the login page's trust checkbox is interpolated as {trust}, and the content below as a link
        */
       base: 'Чтобы не допустить потери данных, вы можете менять пароль только с доверенного устройства. Войдите снова и отметьте «{trust}». {more}',
-      /**
-       * Name of the link to the page explaining what a trusted device is
-       *
-       * Content interpolated in the string above as a link
-       */
-      more: 'Подробнее',
       /**
        * Tooltip of the link to the Naito Wallet documentation about trusted devices
        *
@@ -954,6 +1290,232 @@ export default {
        */
       accountTooltip:
         'Создать аккаунт, чтобы синхронизировать кошельки и делиться ими',
+    },
+    recordSpanPicker: {
+      /**
+       * Accessible name of the select choosing how much time the list of records covers
+       */
+      span: 'Период',
+      groups: {
+        /**
+         * Heading of the spans that end now, such as the last 30 days, in the span selector
+         */
+        durations: 'Промежутки',
+        /**
+         * Heading of the spans that follow the calendar, such as a month, in the span selector
+         */
+        periods: 'Периоды',
+      },
+      /**
+       * Accessible name of the button moving to the period before the one shown
+       */
+      older: 'Предыдущий период',
+      /**
+       * Accessible name of the button moving to the period after the one shown
+       */
+      newer: 'Следующий период',
+      durations: {
+        /**
+         * Name of a span of days ending now, where how many days it covers is interpolated as {count}. One form per plural form of the language. Keyed by Luxon's duration units, so the keys are plural
+         */
+        days: 'Последний {count} день | Последние {count} дня | Последние {count} дней',
+        /**
+         * Name of a span of weeks ending now, where how many weeks it covers is interpolated as {count}. One form per plural form of the language
+         */
+        weeks:
+          'Последняя {count} неделя | Последние {count} недели | Последние {count} недель',
+        /**
+         * Name of a span of months ending now, where how many months it covers is interpolated as {count}. One form per plural form of the language
+         */
+        months:
+          'Последний {count} месяц | Последние {count} месяца | Последние {count} месяцев',
+        /**
+         * Name of a span of years ending now, where how many years it covers is interpolated as {count}. One form per plural form of the language
+         */
+        years:
+          'Последний {count} год | Последние {count} года | Последние {count} лет',
+      },
+      units: {
+        /**
+         * Name of the calendar day as a span the list of records can cover
+         */
+        day: 'День',
+        /**
+         * Name of the calendar week as a span the list of records can cover
+         */
+        week: 'Неделя',
+        /**
+         * Name of the calendar month as a span the list of records can cover
+         */
+        month: 'Месяц',
+        /**
+         * Name of the calendar quarter as a span the list of records can cover
+         */
+        quarter: 'Квартал',
+        /**
+         * Name of the calendar year as a span the list of records can cover
+         */
+        year: 'Год',
+      },
+      relative: {
+        day: {
+          /**
+           * Shown when the list of records covers the current day
+           */
+          current: 'Сегодня',
+          /**
+           * Shown when the list of records covers the day before the current one
+           */
+          previous: 'Вчера',
+          /**
+           * Shown when the list of records covers an earlier day, where how many days back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: '{count} день назад | {count} дня назад | {count} дней назад',
+        },
+        week: {
+          /**
+           * Shown when the list of records covers the current week
+           */
+          current: 'Эта неделя',
+          /**
+           * Shown when the list of records covers the week before the current one
+           */
+          previous: 'Прошлая неделя',
+          /**
+           * Shown when the list of records covers an earlier week, where how many weeks back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: '{count} неделю назад | {count} недели назад | {count} недель назад',
+        },
+        month: {
+          /**
+           * Shown when the list of records covers the current month
+           */
+          current: 'Этот месяц',
+          /**
+           * Shown when the list of records covers the month before the current one
+           */
+          previous: 'Прошлый месяц',
+          /**
+           * Shown when the list of records covers an earlier month, where how many months back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: '{count} месяц назад | {count} месяца назад | {count} месяцев назад',
+        },
+        quarter: {
+          /**
+           * Shown when the list of records covers the current quarter
+           */
+          current: 'Этот квартал',
+          /**
+           * Shown when the list of records covers the quarter before the current one
+           */
+          previous: 'Прошлый квартал',
+          /**
+           * Shown when the list of records covers an earlier quarter, where how many quarters back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: '{count} квартал назад | {count} квартала назад | {count} кварталов назад',
+        },
+        year: {
+          /**
+           * Shown when the list of records covers the current year
+           */
+          current: 'Этот год',
+          /**
+           * Shown when the list of records covers the year before the current one
+           */
+          previous: 'Прошлый год',
+          /**
+           * Shown when the list of records covers an earlier year, where how many years back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: '{count} год назад | {count} года назад | {count} лет назад',
+        },
+      },
+    },
+    accountDeleteModal: {
+      /**
+       * Title of the modal to confirm the deletion of an account. The name of the account is interpolated as {name}
+       */
+      title: 'Удалить счёт «{name}»?',
+      /**
+       * Paragraph of the modal warning that deleting an account also deletes it's records
+       */
+      deleting:
+        'Его операции и запланированные платежи удаляются вместе с ним.',
+      /**
+       * Title of the error notification shown when deleting the account fails
+       */
+      failed: 'Не удалось удалить счёт',
+    },
+    labelFormModal: {
+      /**
+       * Placeholder of the name field of the label form
+       */
+      namePlaceholder: 'Работа',
+      /**
+       * Title of the error notification shown when storing the label fails
+       */
+      failed: 'Не удалось сохранить метку',
+    },
+    labelDeleteModal: {
+      /**
+       * Title of the modal to confirm the deletion of a label. The name of the label is interpolated as {name}
+       */
+      title: 'Удалить метку «{name}»?',
+      /**
+       * Paragraph of the modal warning that deleting a label removes it from records
+       */
+      deleting:
+        'Она убирается с операций и запланированных платежей, к которым была привязана.',
+      /**
+       * Title of the error notification shown when deleting the label fails
+       */
+      failed: 'Не удалось удалить метку',
+    },
+    debtItem: {
+      /**
+       * What a debt where the user lent money says under the payee's name, where that name is interpolated as {payee}
+       */
+      lent: '{payee} должен мне',
+      /**
+       * What a debt where the user borrowed money says under the payee's name, where that name is interpolated as {payee}
+       */
+      borrowed: 'Я должен {payee}',
+      /**
+       * What a debt that is settled or was closed says under the payee's name
+       */
+      closed: 'Погашен',
+    },
+    debtFormModal: {
+      /**
+       * Placeholder of the payee field of the debt form
+       */
+      payeePlaceholder: 'Иван Иванов',
+      /**
+       * Placeholder of the description field of the debt form
+       */
+      descriptionPlaceholder: 'Билеты на концерт',
+      /**
+       * Description of the amount field of the debt form, saying which sign means what
+       */
+      valueDescription:
+        'Отрицательная сумма даёт деньги в долг, положительная берёт их в долг.',
+      /**
+       * Title of the error notification shown when storing the debt fails
+       */
+      failed: 'Не удалось сохранить долг',
+    },
+    debtRecordFormModal: {
+      /**
+       * Description of the amount field of the form adding a record to a debt, where what would settle the debt is interpolated as {amount}
+       */
+      valueDescription: '{amount} полностью погашает этот долг.',
+      /**
+       * Placeholder of the description field of the form adding a record to a debt
+       */
+      descriptionPlaceholder: 'Первый платёж',
+      /**
+       * Title of the error notification shown when storing the record fails
+       */
+      failed: 'Не удалось сохранить операцию',
     },
     unlockModal: {
       /**
