@@ -8,23 +8,41 @@ export type Span =
   | { type: 'period'; unit: DateTimeUnit }
 
 /**
- * The spans the user chooses from, durations first
+ * The duration spans the user chooses from
  */
-export const SPANS: Span[] = [
-  ...[
-    { days: 7 },
-    { days: 30 },
-    { weeks: 12 },
-    { months: 6 },
-    { years: 1 },
-  ].map((span): Span => ({
-    type: 'duration',
-    duration: Duration.fromObject(span),
-  })),
-  ...(['day', 'week', 'month', 'quarter', 'year'] as DateTimeUnit[]).map(
-    (unit): Span => ({ type: 'period', unit }),
-  ),
-]
+export const DURATION_SPANS: Span[] = [
+  { days: 7 },
+  { days: 30 },
+  { weeks: 12 },
+  { months: 6 },
+  { years: 1 },
+].map((span): Span => ({
+  type: 'duration',
+  duration: Duration.fromObject(span),
+}))
+
+/**
+ * The calendar period spans the user chooses from
+ */
+export const PERIOD_SPANS: Span[] = (
+  ['day', 'week', 'month', 'quarter', 'year'] as DateTimeUnit[]
+).map((unit): Span => ({ type: 'period', unit }))
+
+/**
+ * The unit and how many of it a duration span is made of. Every duration span uses a single unit, so that a language can give the whole phrase one plural form
+ */
+export function durationParts(span: Span & { type: 'duration' }): {
+  unit: string
+  count: number
+} {
+  const [unit, count] = Object.entries(span.duration.toObject())[0]!
+  return { unit, count }
+}
+
+/**
+ * Every span the user chooses from, durations first. An index into this array is what the picker tracks
+ */
+export const SPANS: Span[] = [...DURATION_SPANS, ...PERIOD_SPANS]
 
 /**
  * The span a list starts on, which is the current calendar year

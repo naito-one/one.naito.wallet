@@ -40,7 +40,7 @@ const elementBaseClass = 'w-1/2 p-1 sm:w-1/3'
 <template>
   <section class="flex w-full flex-col gap-2">
     <div class="flex w-full items-center justify-between">
-      <h2 class="text-lg">
+      <h2 class="text-muted text-lg">
         {{ $t('components.overviewAccounts.title') }}
       </h2>
       <UTooltip arrow :text="$t('components.overviewAccounts.manage')">

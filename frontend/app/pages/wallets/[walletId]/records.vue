@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { and, desc, eq, getTableColumns, gte, lt, not } from 'drizzle-orm'
+import { DateTime } from 'luxon'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
 import { DEFAULT_SPAN, SPANS, spanRange } from '~/lib/spans'
@@ -10,6 +11,7 @@ definePageMeta({
 })
 
 const route = useRoute()
+const { locale } = useI18n()
 
 // the global wallet middleware refuses a route whose walletId isn't a UUID, and the wallet layout sends the user back when no such wallet exists
 const walletId = computed(() => route.params.walletId as string)
@@ -42,18 +44,37 @@ const records = liveIncrementalQuery(
 const shownRecords = computed(() => records.rows.value ?? [])
 
 const loading = useFirstSync(['records', 'record_labels'], records)
+
+const dates = computed(() => {
+  const from = DateTime.fromJSDate(range.value.from).reconfigure({
+    locale: locale.value,
+  })
+  // the end is exclusive, so the last moment it covers is the one before it
+  const to = DateTime.fromJSDate(range.value.to)
+    .minus({ millisecond: 1 })
+    .reconfigure({ locale: locale.value })
+  return `${from.toLocaleString()} - ${to.toLocaleString()}`
+})
 </script>
 
 <template>
   <div
-    class="flex w-full grow flex-col items-center gap-4 p-6 pt-0 sm:mx-auto sm:max-w-lg md:max-w-xl"
+    class="flex w-full grow flex-col items-center p-6 pt-0 sm:mx-auto sm:max-w-lg md:max-w-xl lg:max-w-2xl xl:max-w-4xl"
   >
-    <RecordSpanPicker v-model:range="range" />
+    <h2 class="text-center text-lg font-medium">Records</h2>
+    <span class="mb-4">{{ dates }}</span>
 
-    <USkeleton
-      v-if="loading && shownRecords.length === 0"
-      class="h-24 w-full"
-    />
+    <ul v-if="loading && shownRecords.length === 0" class="w-full">
+      <li class="p-2">
+        <RecordSkeleton />
+      </li>
+      <li class="p-2">
+        <RecordSkeleton />
+      </li>
+      <li class="p-2">
+        <RecordSkeleton />
+      </li>
+    </ul>
 
     <RecordList
       :accounts="accounts"
@@ -63,10 +84,18 @@ const loading = useFirstSync(['records', 'record_labels'], records)
       :records="shownRecords"
     />
 
+    <p
+      v-if="!loading && shownRecords.length === 0"
+      class="text-muted text-center italic"
+    >
+      No records to show
+    </p>
+
     <RecordCreateButton
       :accounts="accounts"
       :categories="categories"
       :labels="labels"
     />
   </div>
+  <RecordSpanPicker v-model:range="range" />
 </template>

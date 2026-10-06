@@ -82,6 +82,10 @@ const loading = useFirstSync(['records', 'record_labels'], records)
       v-model="filter"
       :items="filterItems"
       :aria-label="$t('components.overviewRecords.span')"
+      :content="{
+        position: 'item-aligned',
+      }"
+      class="w-32"
     />
   </div>
 

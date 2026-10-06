@@ -1,6 +1,14 @@
 <script setup lang="ts">
-import { DateTime } from 'luxon'
-import { DEFAULT_SPAN, SPANS, spanRange, type Span } from '~/lib/spans'
+import {
+  DEFAULT_SPAN,
+  durationParts,
+  DURATION_SPANS,
+  PERIOD_SPANS,
+  SPANS,
+  spanRange,
+  type Span,
+} from '~/lib/spans'
+import { type SelectItem } from '@nuxt/ui'
 
 /**
  * The moments the chosen span covers, which the page queries between
@@ -9,7 +17,7 @@ const range = defineModel<{ from: Date; to: Date }>('range', {
   required: true,
 })
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 
 const index = ref(DEFAULT_SPAN)
 const page = ref(0)
@@ -17,14 +25,37 @@ const page = ref(0)
 const span = computed(() => SPANS[index.value]!)
 
 function name(span: Span) {
-  return span.type === 'duration'
-    ? span.duration.reconfigure({ locale: locale.value }).toHuman()
-    : t(`components.recordSpanPicker.units.${span.unit}`)
+  if (span.type !== 'duration')
+    return t(`components.recordSpanPicker.units.${span.unit}`)
+  const { unit, count } = durationParts(span)
+  // the count picks the plural form the language defines
+  return t(`components.recordSpanPicker.durations.${unit}`, count)
 }
 
-const items = computed(() =>
-  SPANS.map((span, value) => ({ value, label: name(span) })),
-)
+/**
+ * The two kinds of span as one list, separated. The value of an item is its index in SPANS, so the two groups are numbered as they are concatenated there
+ */
+const items = computed<SelectItem[]>(() => [
+  {
+    type: 'label',
+    label: 'Durations',
+  },
+  ...DURATION_SPANS.map((span, index) => ({
+    type: 'item' as const,
+    value: index,
+    label: name(span),
+  })),
+  { type: 'separator' as const },
+  {
+    type: 'label',
+    label: 'Periods',
+  },
+  ...PERIOD_SPANS.map((span, index) => ({
+    type: 'item' as const,
+    value: DURATION_SPANS.length + index,
+    label: name(span),
+  })),
+])
 
 // a duration always ends now, so there is nothing to page through
 const pageable = computed(() => span.value.type === 'period')
@@ -41,17 +72,6 @@ const current = computed(() => {
   return t(`${key}.past`, page.value)
 })
 
-const dates = computed(() => {
-  const from = DateTime.fromJSDate(range.value.from).reconfigure({
-    locale: locale.value,
-  })
-  // the end is exclusive, so the last moment it covers is the one before it
-  const to = DateTime.fromJSDate(range.value.to)
-    .minus({ millisecond: 1 })
-    .reconfigure({ locale: locale.value })
-  return `${from.toLocaleString()} - ${to.toLocaleString()}`
-})
-
 watch(index, () => (page.value = 0))
 
 watchEffect(() => {
@@ -60,35 +80,56 @@ watchEffect(() => {
 </script>
 
 <template>
-  <div class="flex w-full flex-col items-center gap-1">
-    <div class="flex w-full items-center gap-2">
-      <UButton
-        v-if="pageable"
-        icon="material-symbols:chevron-left-rounded"
-        color="neutral"
-        variant="ghost"
-        square
-        :aria-label="$t('components.recordSpanPicker.older')"
-        @click="page++"
-      />
+  <div class="bg-elevated w-stretch fixed bottom-0 flex justify-center">
+    <div class="flex w-full items-center lg:w-2/3 xl:w-1/2 2xl:w-1/3">
+      <UTooltip arrow :text="$t('components.recordSpanPicker.older')">
+        <UButton
+          color="neutral"
+          variant="ghost"
+          square
+          @click="page++"
+          class="p-3"
+          :class="[!pageable ? 'pointer-events-none opacity-0' : '']"
+        >
+          <UIcon
+            name="material-symbols:chevron-left-rounded"
+            class="text-2xl"
+          />
+        </UButton>
+      </UTooltip>
       <USelect
         v-model="index"
         :items="items"
-        class="grow"
+        class="group my-2 grow"
         :aria-label="$t('components.recordSpanPicker.span')"
-      />
-      <UButton
-        v-if="pageable"
-        icon="material-symbols:chevron-right-rounded"
-        color="neutral"
-        variant="ghost"
-        square
-        :disabled="page === 0"
-        :aria-label="$t('components.recordSpanPicker.newer')"
-        @click="page--"
-      />
+        :ui="{ value: 'w-full text-center' }"
+      >
+        <template #default>
+          <span
+            class="hidden group-hover:inline group-data-[state=open]:inline"
+            >{{ name(span) }}</span
+          >
+          <span class="group-hover:hidden group-data-[state=open]:hidden">{{
+            current
+          }}</span>
+        </template>
+      </USelect>
+      <UTooltip arrow :text="$t('components.recordSpanPicker.newer')">
+        <UButton
+          color="neutral"
+          variant="ghost"
+          square
+          :disabled="pageable && page === 0"
+          @click="page--"
+          class="p-3"
+          :class="[!pageable ? 'pointer-events-none opacity-0' : '']"
+        >
+          <UIcon
+            name="material-symbols:chevron-right-rounded"
+            class="text-2xl"
+          />
+        </UButton>
+      </UTooltip>
     </div>
-    <span class="font-medium">{{ current }}</span>
-    <span class="text-muted text-sm">{{ dates }}</span>
   </div>
 </template>

@@ -88,6 +88,12 @@
   }
 }
 
+@utility w-stretch {
+  width: stretch;
+  width: -webkit-fill-available;
+  width: -moz-available;
+}
+
 @keyframes stripes-scroll {
   to {
     /* shift by exactly one horizontal period */

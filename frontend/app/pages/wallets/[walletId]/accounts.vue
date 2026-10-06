@@ -30,8 +30,9 @@ function openWith(account: AccountWithBalance | null) {
 
 <template>
   <div
-    class="flex w-full grow flex-col items-center gap-4 p-6 pt-0 sm:mx-auto sm:max-w-lg md:max-w-xl"
+    class="flex w-full grow flex-col items-center p-6 pt-0 sm:mx-auto sm:max-w-lg md:max-w-xl"
   >
+    <h2 class="mb-4 text-center text-lg font-medium">Accounts</h2>
     <ul class="flex w-full flex-col gap-2">
       <template v-if="loading && accounts.length === 0">
         <li>
@@ -85,7 +86,7 @@ function openWith(account: AccountWithBalance | null) {
       </li>
     </ul>
 
-    <UButton block @click="openWith(null)">
+    <UButton class="mt-4" block @click="openWith(null)">
       {{ $t('pages.wallets-walletId-accounts.create') }}
     </UButton>
 

@@ -29,8 +29,9 @@ function openWith(account: schema.Label | null) {
 
 <template>
   <div
-    class="flex w-full grow flex-col items-center gap-4 p-6 pt-0 sm:mx-auto sm:max-w-lg md:max-w-xl"
+    class="flex w-full grow flex-col items-center p-6 pt-0 sm:mx-auto sm:max-w-lg md:max-w-xl"
   >
+    <h2 class="mb-4 text-center text-lg font-medium">Labels</h2>
     <ul class="flex w-full flex-col gap-2">
       <template v-if="loading && labels.length === 0">
         <li>
@@ -81,16 +82,11 @@ function openWith(account: schema.Label | null) {
       </li>
     </ul>
 
-    <UButton block @click="openWith(null)">
+    <UButton class="mt-4" block @click="openWith(null)">
       {{ $t('pages.wallets-walletId-labels.create') }}
     </UButton>
-
-    <LabelFormModal
-      v-model:open="open"
-      :wallet-id="walletId"
-      :label="editing"
-    />
-
-    <LabelDeleteModal v-model="deleting" />
   </div>
+  <LabelFormModal v-model:open="open" :wallet-id="walletId" :label="editing" />
+
+  <LabelDeleteModal v-model="deleting" />
 </template>

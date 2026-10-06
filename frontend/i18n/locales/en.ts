@@ -1303,6 +1303,24 @@ export default {
        * Accessible name of the button moving to the period after the one shown
        */
       newer: 'Later period',
+      durations: {
+        /**
+         * Name of a span of days ending now, where how many days it covers is interpolated as {count}. One form per plural form of the language. Keyed by Luxon's duration units, so the keys are plural
+         */
+        days: 'Last {count} day | Last {count} days',
+        /**
+         * Name of a span of weeks ending now, where how many weeks it covers is interpolated as {count}. One form per plural form of the language
+         */
+        weeks: 'Last {count} week | Last {count} weeks',
+        /**
+         * Name of a span of months ending now, where how many months it covers is interpolated as {count}. One form per plural form of the language
+         */
+        months: 'Last {count} month | Last {count} months',
+        /**
+         * Name of a span of years ending now, where how many years it covers is interpolated as {count}. One form per plural form of the language
+         */
+        years: 'Last {count} year | Last {count} years',
+      },
       units: {
         /**
          * Name of the calendar day as a span the list of records can cover
