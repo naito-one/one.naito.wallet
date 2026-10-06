@@ -15,7 +15,7 @@ useHead({
 })
 </script>
 <template>
-  <main class="flex">
+  <main class="flex w-full">
     <slot />
   </main>
 </template>
