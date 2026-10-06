@@ -2,8 +2,8 @@ import { eq } from 'drizzle-orm'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import type { LocalTx } from '~/sync/store'
-import { DEBTS_PAID, DEBTS_RECEIVED, findKeyedCategory } from './categories'
-import { moneyToNumber, type Money } from './money'
+import { debtCategory } from './categories'
+import type { Money } from './money'
 import { insertRecord } from './records'
 
 /**
@@ -23,20 +23,6 @@ export interface DebtRecordInput {
   value: Money
   description: string | null
   datetime: Date
-}
-
-/**
- * The category a record of a debt belongs to, which the direction the money moves decides: money leaving the wallet lends or repays, money arriving borrows or is repaid
- */
-async function debtCategory(tx: LocalTx, walletId: string, value: Money) {
-  const key = moneyToNumber(value) < 0 ? DEBTS_PAID : DEBTS_RECEIVED
-  const categoryId = await findKeyedCategory(tx, walletId, key)
-  if (!categoryId) {
-    throw new Error(
-      `Wallet ${walletId} has no "${key}" category to book the debt's record under`,
-    )
-  }
-  return categoryId
 }
 
 /**

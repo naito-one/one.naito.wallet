@@ -10,9 +10,14 @@ defineProps<{
 <template>
   <ul class="w-full">
     <li v-for="debt of debts" :key="debt.id">
-      <ULink :to="`/wallets/${walletId}/debts/${debt.id}`" class="block py-2">
-        <DebtItem :debt="debt" />
-      </ULink>
+      <UTooltip arrow text="Edit debt">
+        <ULink
+          :to="`/wallets/${walletId}/debts/${debt.id}`"
+          class="hover:bg-elevated text-default block p-2"
+        >
+          <DebtItem :debt="debt" />
+        </ULink>
+      </UTooltip>
     </li>
   </ul>
 </template>

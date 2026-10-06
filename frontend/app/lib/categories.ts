@@ -1,6 +1,7 @@
 import { and, eq, not } from 'drizzle-orm'
 import * as schema from '~/db/schema'
 import type { LocalTx } from '~/sync/store'
+import { moneyToNumber, type Money } from './money'
 
 /**
  * The category every half of a transfer belongs to
@@ -519,4 +520,22 @@ export async function findKeyedCategory(
       ),
     )
   return category?.id ?? null
+}
+
+/**
+ * The category a record of a debt belongs to, which the direction the money moves decides: money leaving the wallet lends or repays, money arriving borrows or is repaid
+ */
+export async function debtCategory(
+  tx: LocalTx,
+  walletId: string,
+  value: Money,
+) {
+  const key = moneyToNumber(value) < 0 ? DEBTS_PAID : DEBTS_RECEIVED
+  const categoryId = await findKeyedCategory(tx, walletId, key)
+  if (!categoryId) {
+    throw new Error(
+      `Wallet ${walletId} has no "${key}" category to book the debt's record under`,
+    )
+  }
+  return categoryId
 }

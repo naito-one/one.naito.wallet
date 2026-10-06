@@ -16,6 +16,10 @@ export type DebtWithBalance = schema.Debt & {
    * TODO: a debt whose records are on accounts of several currencies is summed as one number, which is wrong. It needs either one currency per debt or a conversion rate
    */
   currency: string | null
+  /**
+   * When the debt last moved, which is the datetime of its most recent record, null while it has no record
+   */
+  updatedAt: Date | null
 }
 
 /**
@@ -34,6 +38,7 @@ export default function useWalletDebts(walletId: MaybeRefOrGetter<string>) {
           ...getTableColumns(schema.debts),
           balance: sql<Money>`coalesce(sum(${schema.records.value}) filter (where not ${schema.records.deleted}), 0)`,
           currency: sql<string | null>`min(${schema.accounts.currency})`,
+          updatedAt: sql<Date | null>`max(${schema.records.datetime}) filter (where not ${schema.records.deleted})`,
         })
         .from(schema.debts)
         .leftJoin(schema.records, eq(schema.records.debtId, schema.debts.id))

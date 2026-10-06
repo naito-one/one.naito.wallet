@@ -2,6 +2,7 @@ import { and, eq, inArray } from 'drizzle-orm'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import type { LocalTx } from '~/sync/store'
+import { debtCategory } from './categories'
 import { negateMoney, type Money } from './money'
 
 /**
@@ -127,6 +128,8 @@ export async function createTransfer(input: RecordInput, toAccountId: string) {
  * Overwrite a record with what the user filled in, and the other half of a transfer along with it
  *
  * The other half keeps its own account and takes the opposite value, since a transfer moves one amount between two accounts
+ *
+ * A record of a debt takes the category its new sign calls for rather than the one the user picked, so flipping the sign turns lending into being repaid on its own
  */
 export async function updateRecord(
   record: schema.Record,
@@ -137,7 +140,13 @@ export async function updateRecord(
       .update(schema.records)
       .set({
         accountId: input.accountId,
-        categoryId: input.categoryId,
+        categoryId: record.debtId
+          ? await debtCategory(
+              tx,
+              await debtWallet(tx, record.debtId),
+              input.value,
+            )
+          : input.categoryId,
         value: input.value,
         payee: input.payee,
         description: input.description,
@@ -149,6 +158,7 @@ export async function updateRecord(
     if (!record.transferId) {
       return
     }
+    // a record cannot be linked both to a debt and a transfer, so no need for the special debt checks below
     await tx
       .update(schema.records)
       .set({
@@ -165,6 +175,22 @@ export async function updateRecord(
       )
     await setLabels(tx, record.transferId, input.labelIds)
   })
+}
+
+/**
+ * The wallet a debt belongs to. A record names no wallet of its own, so the debt it hangs on is what points at one
+ */
+async function debtWallet(tx: LocalTx, debtId: string) {
+  const [debt] = await tx
+    .select({ walletId: schema.debts.walletId })
+    .from(schema.debts)
+    .where(eq(schema.debts.id, debtId))
+  if (!debt) {
+    throw new Error(
+      `Record points at debt ${debtId}, which the wallet does not hold`,
+    )
+  }
+  return debt.walletId
 }
 
 /**

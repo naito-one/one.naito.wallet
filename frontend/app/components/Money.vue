@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { formatMoney, moneyToNumber, type Money } from '~/lib/money'
 
-const props = defineProps<{
-  amount: Money | number
-  currency: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    amount: Money | number
+    currency: string
+    colored?: boolean
+  }>(),
+  { colored: true },
+)
 
 const { locale } = useI18n()
 
@@ -20,9 +24,11 @@ const negative = computed(
   <span
     class="font-medium"
     :class="
-      negative
-        ? 'text-red-700 dark:text-red-400'
-        : 'text-green-700 dark:text-green-400'
+      colored
+        ? negative
+          ? 'text-red-700 dark:text-red-400'
+          : 'text-green-700 dark:text-green-400'
+        : ''
     "
     >{{ formatMoney(amount, currency, locale) }}</span
   >

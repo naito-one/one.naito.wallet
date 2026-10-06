@@ -45,28 +45,44 @@ const creating = ref(false)
 
 <template>
   <div
-    class="flex w-full grow flex-col items-center gap-4 p-6 pt-0 sm:mx-auto sm:max-w-lg md:max-w-xl"
+    class="flex w-full grow flex-col items-center gap-4 p-6 pt-0 sm:mx-auto sm:max-w-lg md:max-w-xl lg:max-w-2xl xl:max-w-4xl"
   >
-    <USkeleton v-if="loading && debts.length === 0" class="h-24 w-full" />
+    <h2 class="text-center text-lg font-medium">Debts</h2>
+
+    <template v-if="loading && debts.length === 0">
+      <div class="flex justify-center">
+        <USkeleton class="h-6 w-24" />
+      </div>
+      <ul class="w-full">
+        <li class="p-2">
+          <DebtSkeleton />
+        </li>
+        <li class="p-2">
+          <DebtSkeleton />
+        </li>
+      </ul>
+    </template>
 
     <template v-if="lent.length > 0">
-      <h2 class="text-error w-full text-lg font-medium">
+      <h3 class="w-full text-center font-medium text-red-700 dark:text-red-400">
         {{ $t('pages.wallets-walletId-debts.lent') }}
-      </h2>
+      </h3>
       <DebtList :wallet-id="walletId" :debts="lent" />
     </template>
 
     <template v-if="borrowed.length > 0">
-      <h2 class="text-success w-full text-lg font-medium">
+      <h3
+        class="w-full text-center font-medium text-green-700 dark:text-green-400"
+      >
         {{ $t('pages.wallets-walletId-debts.borrowed') }}
-      </h2>
+      </h3>
       <DebtList :wallet-id="walletId" :debts="borrowed" />
     </template>
 
     <template v-if="closed.length > 0">
-      <h2 class="w-full text-lg font-medium">
+      <h3 class="w-full text-center font-medium">
         {{ $t('pages.wallets-walletId-debts.closed') }}
-      </h2>
+      </h3>
       <DebtList :wallet-id="walletId" :debts="closed" />
     </template>
 
