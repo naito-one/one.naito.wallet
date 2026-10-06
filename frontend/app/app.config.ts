@@ -103,7 +103,7 @@ export default defineAppConfig({
     formField: {
       slots: {
         label: 'font-normal text-base',
-        error: 'my-1.5 absolute top-0 right-4',
+        error: 'absolute top-1/2 -translate-y-1/2 right-4 m-0',
       },
       variants: {
         orientation: {

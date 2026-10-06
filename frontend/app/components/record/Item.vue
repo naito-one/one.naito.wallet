@@ -63,15 +63,7 @@ const date = computed(() =>
       <span>{{ account.name }}</span>
       <span v-if="description" class="italic">"{{ description }}"</span>
       <ul class="flex flex-wrap gap-2">
-        <li
-          v-for="label of labels"
-          :key="label.id"
-          class="rounded-lg px-3 py-1 text-sm"
-          :style="{ backgroundColor: label.color }"
-          :class="useBlackText(label.color) ? 'text-black' : 'text-white'"
-        >
-          {{ label.name }}
-        </li>
+        <LabelBadge v-for="label of labels" :key="label.id" :label="label" />
       </ul>
     </div>
     <div class="flex shrink-0 flex-col text-right">
