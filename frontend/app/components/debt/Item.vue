@@ -47,7 +47,7 @@ const date = computed(() => {
     <div
       class="bg-accented flex size-10 shrink-0 items-center justify-center rounded-full"
     >
-      <UIcon name="material-symbols:person-outline-rounded" class="text-xl" />
+      <UIcon name="material-symbols:person-outline-rounded" />
     </div>
     <div class="flex grow flex-col text-left">
       <span class="uppercase">{{

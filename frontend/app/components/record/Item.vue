@@ -54,7 +54,6 @@ const date = computed(() =>
     >
       <UIcon
         :name="icon"
-        class="text-xl"
         :class="useBlackText(color) ? 'text-black' : 'text-white'"
       />
     </div>

@@ -36,6 +36,9 @@ const borrowed = computed(() =>
 )
 const closed = computed(() =>
   debts.value.filter(
+    // in theory, adding an entry to a debt that brings the balance to zero closes that debt
+    // and the UI prevents reopening it
+    // for sanity, we also show not closed but with a balance of zero as closed
     (debt) => debt.closed || moneyToNumber(debt.balance) === 0,
   ),
 )

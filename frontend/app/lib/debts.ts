@@ -53,14 +53,22 @@ export async function createDebt(
 
 /**
  * Store one more record on a debt, which is a repayment when its sign is the opposite of what the debt holds
+ *
+ * If debt is closed, it gets re-open
  */
 export async function createDebtRecord(
   debt: schema.Debt,
   input: DebtRecordInput,
 ) {
-  await db.transaction((tx) =>
-    insertDebtRecord(tx, debt.walletId, debt.id, debt.payee, input),
-  )
+  await db.transaction(async (tx) => {
+    await insertDebtRecord(tx, debt.walletId, debt.id, debt.payee, input)
+    if (debt.closed) {
+      await tx
+        .update(schema.debts)
+        .set({ closed: false })
+        .where(eq(schema.debts.id, debt.id))
+    }
+  })
 }
 
 async function insertDebtRecord(

@@ -576,11 +576,11 @@ export default {
        * Body of the modal confirming that a debt is closed
        */
       closeWarning:
-        'The debt stays with its records, and what it still holds is written off. You can open it again later.',
+        'Every record of the debt remains, but it moves to the "closed" section even though it\'s not settled. You can reopen it later.',
       /**
        * Body of the modal confirming that a closed debt is opened again
        */
-      reopenWarning: 'The debt counts again for what it still holds.',
+      reopenWarning: 'The debt moves back to the "open" section.',
       /**
        * Title of the error notification shown when closing or reopening the debt fails
        */

@@ -19,18 +19,18 @@ const tree = computed(() => categoryTree(props.categories))
       :style="{ backgroundColor: category.color }"
       :class="useBlackText(category.color) ? 'text-black' : 'text-white'"
     >
-      <div class="flex items-center gap-2 p-3">
-        <UIcon :name="category.icon" class="text-xl" />
+      <div class="flex items-center gap-3 p-3">
+        <UIcon :name="category.icon" />
         {{ category.name }}
       </div>
       <div
         v-for="child of category.children"
         :key="child.id"
-        class="ml-6 flex items-center gap-2 p-3"
+        class="ml-6 flex items-center gap-3 p-3"
         :style="{ backgroundColor: child.color }"
         :class="useBlackText(child.color) ? 'text-black' : 'text-white'"
       >
-        <UIcon :name="child.icon" class="text-xl" />
+        <UIcon :name="child.icon" />
         {{ child.name }}
       </div>
     </li>

@@ -60,22 +60,22 @@ function choose(categoryId: string) {
         >
           <button
             type="button"
-            class="flex cursor-pointer items-center gap-2 p-3 text-left"
+            class="flex cursor-pointer items-center gap-3 p-3 text-left"
             @click="choose(category.id)"
           >
-            <UIcon :name="category.icon" class="text-xl" />
+            <UIcon :name="category.icon" />
             {{ category.name }}
           </button>
           <button
             v-for="child of category.children"
             :key="child.id"
             type="button"
-            class="ml-6 flex cursor-pointer items-center gap-2 p-3 text-left"
+            class="ml-6 flex cursor-pointer items-center gap-3 p-3 text-left"
             :style="{ backgroundColor: child.color }"
             :class="useBlackText(child.color) ? 'text-black' : 'text-white'"
             @click="choose(child.id)"
           >
-            <UIcon :name="child.icon" class="text-xl" />
+            <UIcon :name="child.icon" />
             {{ child.name }}
           </button>
         </li>

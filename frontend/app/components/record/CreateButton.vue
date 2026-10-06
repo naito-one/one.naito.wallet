@@ -25,13 +25,13 @@ function start(transfer: boolean) {
 
 <template>
   <ul
-    class="fixed right-8 bottom-16 flex flex-col-reverse items-end gap-4"
+    class="fixed right-8 bottom-16 flex flex-col-reverse items-end gap-4 print:hidden"
     ref="menu"
   >
     <li v-if="!openMenu">
       <UButton
         square
-        class="rounded-full p-5 shadow-lg print:hidden"
+        class="rounded-full p-5 shadow-lg"
         :aria-label="$t('components.recordCreateButton.record')"
         @click="openMenu = true"
       >
@@ -48,7 +48,7 @@ function start(transfer: boolean) {
       >
         <UButton
           square
-          class="rounded-full p-5 shadow-lg print:hidden"
+          class="rounded-full p-5 shadow-lg"
           @click="start(false)"
         >
           <UIcon
@@ -67,7 +67,7 @@ function start(transfer: boolean) {
       >
         <UButton
           square
-          class="rounded-full p-5 shadow-lg print:hidden"
+          class="rounded-full p-5 shadow-lg"
           :disabled="props.accounts.length < 2"
           @click="start(true)"
         >

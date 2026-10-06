@@ -70,11 +70,17 @@ watchEffect(() => {
 const balance = computed(() => moneyToNumber(debt.value?.balance ?? '0'))
 
 const state = computed(() => {
-  if (!debt.value || debt.value.closed || balance.value === 0) {
+  // in theory, adding an entry to a debt that brings the balance to zero closes that debt
+  // and the UI prevents reopening it
+  // for sanity, we also show not closed but with a balance of zero as closed
+  if (debt.value?.closed || balance.value === 0) {
     return 'closed'
   }
   return balance.value > 0 ? 'borrowed' : 'lent'
 })
+const stateLabel = computed(() =>
+  debt.value ? `(${t(`pages.wallets-walletId-debts.${state.value}`)})` : '',
+)
 
 /**
  * What closing this debt does to what it still holds: writing off money lent, or letting go of money borrowed
@@ -114,98 +120,136 @@ async function onToggleClosed() {
 
 <template>
   <div
-    class="flex w-full grow flex-col items-center gap-4 p-6 pt-0 sm:mx-auto sm:max-w-lg md:max-w-xl"
+    class="flex w-full grow flex-col items-center gap-4 p-6 pt-0 sm:mx-auto sm:max-w-lg md:max-w-xl lg:max-w-2xl xl:max-w-4xl"
   >
-    <USkeleton v-if="!debt" class="h-24 w-full" />
+    <h2 class="text-center text-lg font-medium">Debt {{ stateLabel }}</h2>
 
-    <template v-else>
-      <h2 class="w-full text-lg font-medium">
-        {{ $t(`pages.wallets-walletId-debts.${state}`) }}
-      </h2>
+    <!-- create additional padding to align with records -->
+    <!-- records need the padding for background on hover -->
+    <div class="mb-4 w-full px-2">
+      <DebtSkeleton v-if="!debt" />
+      <DebtItem v-else :debt="debt" />
+    </div>
 
-      <DebtItem :debt="debt" />
+    <ul v-if="loading && debtRecords.length === 0" class="w-full">
+      <li class="p-2">
+        <RecordSkeleton />
+      </li>
+      <li class="p-2">
+        <RecordSkeleton />
+      </li>
+      <li class="p-2">
+        <RecordSkeleton />
+      </li>
+    </ul>
 
-      <div class="flex w-full gap-2 print:hidden">
-        <UButton
-          block
-          icon="material-symbols:add-rounded"
-          @click="repaying = true"
+    <RecordList
+      :accounts="accounts"
+      :categories="categories"
+      :labels="labels"
+      :labels-by-record="labelsByRecord"
+      :records="debtRecords"
+    />
+
+    <ul class="fixed right-8 bottom-16 flex items-end gap-4">
+      <li>
+        <UTooltip
+          :content="{ side: 'top' }"
+          arrow
+          :text="$t('pages.wallets-walletId-debts-debtId.record')"
         >
-          {{ $t('pages.wallets-walletId-debts-debtId.record') }}
-        </UButton>
-        <UButton
-          block
-          color="neutral"
-          variant="soft"
-          icon="material-symbols:edit-outline-rounded"
-          @click="editing = true"
+          <UButton
+            square
+            class="rounded-full p-5 shadow-lg"
+            @click="repaying = true"
+            :disabled="!debt"
+          >
+            <UIcon class="text-lg" name="material-symbols:add-rounded" />
+          </UButton>
+        </UTooltip>
+      </li>
+      <li>
+        <UTooltip
+          :content="{ side: 'top' }"
+          arrow
+          :text="$t('pages.wallets-walletId-debts-debtId.edit')"
         >
-          {{ $t('pages.wallets-walletId-debts-debtId.edit') }}
-        </UButton>
-      </div>
-
-      <UButton
-        block
-        color="neutral"
-        variant="soft"
-        :icon="
-          debt.closed
-            ? 'material-symbols:folder-open-outline-rounded'
-            : 'material-symbols:folder-zip-outline-rounded'
-        "
-        class="print:hidden"
-        @click="confirmingClose = true"
-      >
-        {{ closeLabel }}
-      </UButton>
-
-      <RecordList
-        :accounts="accounts"
-        :categories="categories"
-        :labels="labels"
-        :labels-by-record="labelsByRecord"
-        :records="debtRecords"
-      />
-
-      <DebtFormModal
-        v-model:open="editing"
-        :wallet-id="walletId"
-        :accounts="accounts"
-        :labels="labels"
-        :debt="debt"
-      />
-
-      <DebtRecordFormModal
-        v-model:open="repaying"
-        :accounts="accounts"
-        :labels="labels"
-        :debt="debt"
-      />
-
-      <UModal v-model:open="confirmingClose" :title="closeLabel">
-        <template #body>
-          <p>
-            {{
-              debt.closed
-                ? $t('pages.wallets-walletId-debts-debtId.reopenWarning')
-                : $t('pages.wallets-walletId-debts-debtId.closeWarning')
-            }}
-          </p>
-          <div class="mt-6 flex gap-2">
-            <UButton
-              color="neutral"
-              block
-              variant="soft"
-              @click="confirmingClose = false"
-            >
-              {{ $t('general.cancel') }}
-            </UButton>
-            <UButton block :loading="busy" @click="onToggleClosed">
-              {{ $t('general.confirm') }}
-            </UButton>
-          </div>
-        </template>
-      </UModal>
-    </template>
+          <UButton
+            square
+            color="secondary"
+            class="rounded-full p-5 shadow-lg"
+            @click="editing = true"
+            :disabled="!debt"
+          >
+            <UIcon
+              class="text-lg"
+              name="material-symbols:edit-outline-rounded"
+            />
+          </UButton>
+        </UTooltip>
+      </li>
+      <li>
+        <UTooltip :content="{ side: 'top' }" arrow :text="closeLabel">
+          <UButton
+            square
+            color="secondary"
+            class="rounded-full p-5 shadow-lg"
+            @click="confirmingClose = true"
+            :disabled="!debt || balance === 0"
+          >
+            <UIcon
+              class="text-lg"
+              :name="
+                debt?.closed
+                  ? 'material-symbols:folder-open-outline-rounded'
+                  : 'material-symbols:folder-zip-outline-rounded'
+              "
+            />
+          </UButton>
+        </UTooltip>
+      </li>
+    </ul>
   </div>
+
+  <template v-if="debt">
+    <DebtFormModal
+      v-model:open="editing"
+      :wallet-id="walletId"
+      :accounts="accounts"
+      :labels="labels"
+      :debt="debt"
+    />
+
+    <DebtRecordFormModal
+      v-model:open="repaying"
+      :accounts="accounts"
+      :labels="labels"
+      :debt="debt"
+    />
+
+    <UModal v-model:open="confirmingClose" :title="closeLabel">
+      <template #body>
+        <p>
+          {{
+            debt.closed
+              ? $t('pages.wallets-walletId-debts-debtId.reopenWarning')
+              : $t('pages.wallets-walletId-debts-debtId.closeWarning')
+          }}
+        </p>
+        <div class="mt-6 flex gap-2">
+          <UButton
+            color="neutral"
+            block
+            variant="soft"
+            @click="confirmingClose = false"
+          >
+            {{ $t('general.cancel') }}
+          </UButton>
+          <UButton block :loading="busy" @click="onToggleClosed">
+            {{ $t('general.confirm') }}
+          </UButton>
+        </div>
+      </template>
+    </UModal>
+  </template>
 </template>
