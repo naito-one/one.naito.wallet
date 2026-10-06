@@ -31,7 +31,9 @@ function openWith(account: schema.Label | null) {
   <div
     class="flex w-full grow flex-col items-center p-6 pt-0 sm:mx-auto sm:max-w-lg md:max-w-xl"
   >
-    <h2 class="mb-4 text-center text-lg font-medium">Labels</h2>
+    <h2 class="mb-4 text-center text-lg font-medium">
+      {{ $t('pages.wallets-walletId-labels.wallets-walletId-labels') }}
+    </h2>
     <ul class="flex w-full flex-col gap-2">
       <template v-if="loading && labels.length === 0">
         <li>
@@ -49,7 +51,9 @@ function openWith(account: schema.Label | null) {
         v-if="!loading && labels.length === 0"
         class="text-muted flex h-14 items-center justify-center italic"
       >
-        <p class="text-center">No label yet. Create your first one!</p>
+        <p class="text-center">
+          {{ $t('pages.wallets-walletId-labels.empty') }}
+        </p>
       </li>
 
       <li
@@ -57,7 +61,7 @@ function openWith(account: schema.Label | null) {
         :key="label.id"
         class="bg-elevated flex rounded-md"
       >
-        <UTooltip arrow text="Edit label">
+        <UTooltip arrow :text="$t('general.editLabel')">
           <button
             class="flex h-14 w-0 grow items-center pr-0 pl-4"
             @click="openWith(label)"
@@ -83,7 +87,7 @@ function openWith(account: schema.Label | null) {
     </ul>
 
     <UButton class="mt-4" block @click="openWith(null)">
-      {{ $t('pages.wallets-walletId-labels.create') }}
+      {{ $t('general.createLabel') }}
     </UButton>
   </div>
   <LabelFormModal v-model:open="open" :wallet-id="walletId" :label="editing" />

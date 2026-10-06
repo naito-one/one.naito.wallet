@@ -176,7 +176,7 @@ async function verify() {
         leading-icon="material-symbols:arrow-back-rounded"
         :color="greeting && !alreadyKnown ? 'neutral' : 'primary'"
         variant="soft"
-        >{{ $t('pages.greeting.back') }}</UButton
+        >{{ $t('general.back') }}</UButton
       >
     </section>
     <AlertSecureChannel v-if="!alreadyKnown" class="mt-auto" />

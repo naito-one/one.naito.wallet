@@ -77,11 +77,11 @@ const elementBaseClass = 'w-1/2 p-1 sm:w-1/3'
           :text="
             shown.size > 0
               ? dimmed(account.id)
-                ? 'Also show this account'
+                ? $t('components.overviewAccounts.filter.also')
                 : shown.size === 1
-                  ? 'Show all accounts'
-                  : 'Stop showing this account'
-              : 'Show only this account'
+                  ? $t('components.overviewAccounts.filter.all')
+                  : $t('components.overviewAccounts.filter.stop')
+              : $t('components.overviewAccounts.filter.only')
           "
         >
           <button
@@ -111,7 +111,7 @@ const elementBaseClass = 'w-1/2 p-1 sm:w-1/3'
           class="h-full"
           @click="creating = true"
         >
-          {{ $t('components.overviewAccounts.create') }}
+          {{ $t('general.createAccount') }}
         </UButton>
       </li>
     </ul>

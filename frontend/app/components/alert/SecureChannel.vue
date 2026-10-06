@@ -11,7 +11,7 @@
             <ULink
               class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
               ><UIcon name="material-symbols:open-in-new-rounded" />
-              {{ $t('components.alertSecureChannel.more') }}</ULink
+              {{ $t('general.learnMore') }}</ULink
             >
           </UTooltip>
         </template>

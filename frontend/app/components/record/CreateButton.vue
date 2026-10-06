@@ -32,7 +32,7 @@ function start(transfer: boolean) {
       <UButton
         square
         class="rounded-full p-5 shadow-lg"
-        :aria-label="$t('components.recordCreateButton.record')"
+        :aria-label="$t('components.recordCreateButton.open')"
         @click="openMenu = true"
       >
         <UIcon class="text-lg" name="material-symbols:add-rounded"
@@ -44,7 +44,7 @@ function start(transfer: boolean) {
         :content="{ side: 'left' }"
         :ui="{ content: 'text-base rounded-md animate-none!' }"
         :open="true"
-        text="Create record"
+        :text="$t('general.createRecord')"
       >
         <UButton
           square
@@ -63,7 +63,7 @@ function start(transfer: boolean) {
         :content="{ side: 'left' }"
         :ui="{ content: 'text-base rounded-md animate-none!' }"
         :open="true"
-        text="Create transfer"
+        :text="$t('general.createTransfer')"
       >
         <UButton
           square

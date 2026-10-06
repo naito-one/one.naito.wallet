@@ -180,7 +180,7 @@ const items = computed<NavigationMenuItem[]>(() =>
           square
           color="neutral"
           variant="soft"
-          aria-label="Back"
+          :aria-label="$t('general.back')"
         />
         <UButton
           v-else
@@ -188,11 +188,11 @@ const items = computed<NavigationMenuItem[]>(() =>
           square
           color="neutral"
           variant="soft"
-          aria-label="Toggle sidebar"
+          :aria-label="$t('general.toggleSidebar')"
           @click="open = !open"
         />
 
-        <UTooltip text="Back to wallets overview">
+        <UTooltip arrow :text="$t('pages.index.index')">
           <UButton
             icon="material-symbols:home-outline-rounded"
             square

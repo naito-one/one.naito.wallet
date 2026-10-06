@@ -206,11 +206,11 @@ async function onDelete() {
 
 const title = computed(() => {
   if (props.record) {
-    return t('components.recordFormModal.update')
+    return t('general.editRecord')
   }
   return transfer.value
-    ? t('components.recordFormModal.createTransfer')
-    : t('components.recordFormModal.create')
+    ? t('general.createTransfer')
+    : t('general.createRecord')
 })
 </script>
 
@@ -223,7 +223,7 @@ const title = computed(() => {
           :label="
             transfer
               ? $t('components.recordFormModal.fromAccount')
-              : $t('components.recordFormModal.account')
+              : $t('general.account')
           "
           name="accountId"
         >
@@ -256,18 +256,14 @@ const title = computed(() => {
 
         <UFormField
           required
-          :label="$t('components.recordFormModal.value')"
+          :label="$t('general.amount')"
           name="value"
           class="mt-2"
         >
           <UInput v-model="state.value" type="number" step="0.01" autofocus />
         </UFormField>
 
-        <UFormField
-          :label="$t('components.recordFormModal.payee')"
-          name="payee"
-          class="mt-2"
-        >
+        <UFormField :label="$t('general.payee')" name="payee" class="mt-2">
           <UInput
             v-model="state.payee"
             :disabled="fromDebt"
@@ -276,7 +272,7 @@ const title = computed(() => {
         </UFormField>
 
         <UFormField
-          :label="$t('components.recordFormModal.description')"
+          :label="$t('general.description')"
           name="description"
           class="mt-2"
         >
@@ -299,7 +295,7 @@ const title = computed(() => {
 
         <UFormField
           v-if="labels.length > 0"
-          :label="$t('components.recordFormModal.labels')"
+          :label="$t('general.labels')"
           name="labelIds"
           class="mt-2"
         >

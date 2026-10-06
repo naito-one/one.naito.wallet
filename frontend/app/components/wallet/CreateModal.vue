@@ -46,14 +46,10 @@ async function onSubmit() {
 }
 </script>
 <template>
-  <UModal v-model:open="open" :title="$t('components.walletCreateModal.title')">
+  <UModal v-model:open="open" :title="$t('general.createWallet')">
     <template #body>
       <UForm :schema="formSchema" :state="state" @submit="onSubmit">
-        <UFormField
-          required
-          :label="$t('components.walletCreateModal.name')"
-          name="name"
-        >
+        <UFormField required :label="$t('general.name')" name="name">
           <UInput v-model="state.name" autofocus />
         </UFormField>
 

@@ -117,19 +117,11 @@ async function onSubmit() {
 <template>
   <UModal
     v-model:open="open"
-    :title="
-      creating
-        ? $t('components.debtFormModal.create')
-        : $t('components.debtFormModal.update')
-    "
+    :title="creating ? $t('general.createDebt') : $t('general.editDebt')"
   >
     <template #body>
       <UForm :schema="formSchema" :state="state" @submit="onSubmit">
-        <UFormField
-          required
-          :label="$t('components.debtFormModal.payee')"
-          name="payee"
-        >
+        <UFormField required :label="$t('general.payee')" name="payee">
           <UInput
             v-model="state.payee"
             autofocus
@@ -138,7 +130,7 @@ async function onSubmit() {
         </UFormField>
 
         <UFormField
-          :label="$t('components.debtFormModal.description')"
+          :label="$t('general.description')"
           name="description"
           class="mt-2"
         >
@@ -151,7 +143,7 @@ async function onSubmit() {
         <template v-if="creating">
           <UFormField
             required
-            :label="$t('components.debtFormModal.account')"
+            :label="$t('general.account')"
             name="accountId"
             class="mt-2"
           >
@@ -160,7 +152,7 @@ async function onSubmit() {
 
           <UFormField
             required
-            :label="$t('components.debtFormModal.value')"
+            :label="$t('general.amount')"
             :description="$t('components.debtFormModal.valueDescription')"
             name="value"
             class="mt-2"
@@ -170,7 +162,7 @@ async function onSubmit() {
 
           <UFormField
             required
-            :label="$t('components.debtFormModal.datetime')"
+            :label="$t('general.date')"
             name="datetime"
             class="mt-2"
           >
@@ -179,7 +171,7 @@ async function onSubmit() {
 
           <UFormField
             v-if="labels.length > 0"
-            :label="$t('components.debtFormModal.labels')"
+            :label="$t('general.labels')"
             name="labelIds"
             class="mt-2"
           >
@@ -198,11 +190,7 @@ async function onSubmit() {
             {{ $t('general.cancel') }}
           </UButton>
           <UButton type="submit" block :loading="busy">
-            {{
-              creating
-                ? $t('components.debtFormModal.create')
-                : $t('components.debtFormModal.update')
-            }}
+            {{ creating ? $t('general.createDebt') : $t('general.editDebt') }}
           </UButton>
         </div>
       </UForm>

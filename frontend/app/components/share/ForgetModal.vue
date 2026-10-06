@@ -231,25 +231,18 @@ async function onConfirm() {
           <!-- everyone who keeps access is listed, since a rotation rewraps their grants, which is where the server could replay an old known user, whose keys it knows, as the latest version of a peer -->
           <i18n-t keypath="components.shareForgetModal.verify" tag="p">
             <template v-slot:more>
-              <UTooltip
-                arrow
-                :text="$t('components.shareForgetModal.moreTooltip')"
-              >
+              <UTooltip arrow :text="$t('general.threatModel')">
                 <ULink
                   class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
                   ><UIcon name="material-symbols:open-in-new-rounded" />
-                  {{ $t('components.shareForgetModal.more') }}</ULink
+                  {{ $t('general.learnMore') }}</ULink
                 >
               </UTooltip>
             </template>
           </i18n-t>
           <div v-for="{ item, issued } of shared" :key="item.wallet.id">
             <h3 class="mb-2 font-semibold">
-              {{
-                $t('components.shareForgetModal.wallet', {
-                  name: item.wallet.name,
-                })
-              }}
+              {{ $t('general.walletHeading', { name: item.wallet.name }) }}
             </h3>
             <ul class="flex flex-col gap-2">
               <li

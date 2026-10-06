@@ -197,7 +197,7 @@ async function copy(item: WalletItem) {
         v-if="!loading && items.length === 0"
         class="text-muted flex h-14 items-center justify-center italic"
       >
-        <p class="text-center">No wallet yet. Create your first one!</p>
+        <p class="text-center">{{ $t('pages.index.empty') }}</p>
       </li>
       <WalletEntry
         v-for="item of items"
@@ -218,7 +218,7 @@ async function copy(item: WalletItem) {
     </ul>
     <UTooltip arrow :text="$t('pages.index.createTooltip')">
       <UButton block @click="creating = true" class="my-6">{{
-        $t('pages.index.create')
+        $t('general.createWallet')
       }}</UButton>
     </UTooltip>
 

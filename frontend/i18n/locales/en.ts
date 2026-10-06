@@ -42,10 +42,6 @@ export default {
      * Logging out clears all local data for untrusted sessions, ends the session and redirects to the login page
      */
     logout: 'Logout',
-    /**
-     * Aria Label of the header login button that redirects to the login page
-     */
-    login: 'Login',
     loggedOutElsewhere: {
       /**
        * Title of the toast shown when the server no longer accepts this session. The user is sent to the login page at the same time
@@ -105,7 +101,7 @@ export default {
      */
     revoke: 'Revoke',
     /**
-     * Label of every button that deletes a wallet the current user owns, for everyone it was shared with: the tooltip of the home page button, the label of that action in its overflow menu, and the confirmation button of the delete modal
+     * Label of every button that deletes something: the tooltip of the delete button of an account or a label, the tooltip of the home page button that deletes a wallet the current user owns for everyone it was shared with, the label of that action in its overflow menu, and the confirmation button of each of those modals
      */
     delete: 'Delete',
     /**
@@ -130,6 +126,110 @@ export default {
      * Label of the button that confirms an action such as in a modal
      */
     confirm: 'Confirm',
+    /**
+     * Label of every button that goes back one step: the button of the greeting page and the accessible name of the back button in a wallet's header
+     */
+    back: 'Go back',
+    /**
+     * Accessible name of the button that opens and closes the sidebar of a wallet
+     */
+    toggleSidebar: 'Toggle the sidebar',
+    /**
+     * Name of every link to the Naito Wallet documentation, wherever one is shown inside a longer sentence
+     *
+     * Content interpolated in a base string as a link
+     */
+    learnMore: 'Learn more',
+    /**
+     * Tooltip of every link to the Naito Wallet documentation about what the server can and cannot do: the one in the password change confirmation and the one in the forget user modal
+     *
+     * Check official documentation name in the corresponding language
+     */
+    threatModel: 'Threat model',
+    /**
+     * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
+     */
+    walletHeading: 'Wallet "{name}"',
+    /**
+     * Shown in place of the list of records when no record falls in the period being shown, on the records page and on a wallet's overview
+     */
+    noRecords: 'No records to show',
+    /**
+     * Label of every button that creates a wallet: the one on the home page, the title of the modal it opens
+     */
+    createWallet: 'Create wallet',
+    /**
+     * Label of every button that creates an account: the one at the end of the accounts page, the one on a wallet's overview, and the title and submit button of the modal they open
+     */
+    createAccount: 'Create account',
+    /**
+     * Label of every button that edits an account: the tooltip of an account row, and the title and submit button of the modal it opens
+     */
+    editAccount: 'Edit account',
+    /**
+     * Label of every button that creates a label: the one at the end of the labels page, and the title and submit button of the modal it opens
+     */
+    createLabel: 'Create label',
+    /**
+     * Label of every button that edits a label: the tooltip of a label row, and the title and submit button of the modal it opens
+     */
+    editLabel: 'Edit label',
+    /**
+     * Label of every button that creates a debt: the one at the end of the debts page, and the title and submit button of the modal it opens
+     */
+    createDebt: 'Create debt',
+    /**
+     * Label of every button that edits a debt: the tooltip of a debt row, the tooltip of the button on the page of one debt, and the title and submit button of the modal they open
+     */
+    editDebt: 'Edit debt',
+    /**
+     * Label of every button that creates a record: the tooltip of the entry in the create menu, and the title and submit button of the modal it opens
+     */
+    createRecord: 'Create record',
+    /**
+     * Label of every button that creates a transfer, which is money moved between two accounts of the wallet: the tooltip of the entry in the create menu, and the title and submit button of the modal it opens
+     */
+    createTransfer: 'Create transfer',
+    /**
+     * Label of every button that edits a record: the tooltip of a record row, and the title and submit button of the modal it opens
+     */
+    editRecord: 'Edit record',
+    /**
+     * Label of every button that adds a record to a debt, such as a repayment: the one on the page of one debt, and the title and submit button of the modal it opens
+     */
+    addRecord: 'Add a record',
+    /**
+     * Label of the name field of every form that has one: the wallet, account and label forms
+     */
+    name: 'Name',
+    /**
+     * Label of the colour field of every form that has one: the account and label forms
+     */
+    color: 'Color',
+    /**
+     * Label of the field naming who the money went to or came from, in the record and debt forms
+     */
+    payee: 'Payee',
+    /**
+     * Label of the free text field describing a record or a debt
+     */
+    description: 'Description',
+    /**
+     * Label of the amount field of the record and debt forms. A negative amount is money spent and a positive one is money received
+     */
+    amount: 'Amount',
+    /**
+     * Label of the account field of the record and debt forms
+     */
+    account: 'Account',
+    /**
+     * Label of the date field of the debt forms
+     */
+    date: 'Date',
+    /**
+     * Label of the field attaching labels to a record or a debt
+     */
+    labels: 'Labels',
   },
   pages: {
     login: {
@@ -231,13 +331,13 @@ export default {
        */
       index: 'Home',
       /**
-       * Label of the button to create a new wallet on the home page
-       */
-      create: 'Create wallet',
-      /**
        * Tooltip of the button to create a new wallet on the home page
        */
       createTooltip: 'Create a new empty wallet only you can read',
+      /**
+       * Shown in place of the list when the current user has no wallet yet
+       */
+      empty: 'No wallet yet. Create your first one!',
       /**
        * Placeholder name of a wallet shared with the current user that they can't open yet, so its real name is unknown
        */
@@ -370,10 +470,6 @@ export default {
        */
       updateTooltip: 'Verify the new keys of this user and replace their entry',
       /**
-       * Label of the button that returns to the share page
-       */
-      back: 'Go back',
-      /**
        * Title of the notification shown once a known user is stored
        */
       verified: 'User verified',
@@ -464,22 +560,6 @@ export default {
            */
           verify:
             "Everyone you keep checked gets access to your wallets again under your new keys. Check the version and the verification date of each one. If one of them isn't the version you verified, uncheck them: they lose access, and you can verify them again with a greeting link and share the wallet with them again afterwards. {more}",
-          /**
-           * Name of the link to the page explaining what the server can and cannot do
-           *
-           * Content interpolated in the string above as a link
-           */
-          more: 'Learn more',
-          /**
-           * Tooltip of the link to the Naito Wallet documentation about what the server can and cannot do
-           *
-           * Check official documentation name in the corresponding language
-           */
-          moreTooltip: 'Threat model',
-          /**
-           * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
-           */
-          wallet: 'Wallet "{name}"',
         },
       },
     },
@@ -495,9 +575,9 @@ export default {
        */
       'wallets-walletId-accounts': 'Accounts',
       /**
-       * Label of the button that opens the form creating an account, at the end of the list
+       * Shown in place of the list when the wallet has no account yet
        */
-      create: 'Create an account',
+      empty: 'No account yet. Create your first one!',
     },
     'wallets-walletId-records': {
       /**
@@ -542,10 +622,6 @@ export default {
        * Heading of the debts that are settled or were closed. Also shown as the state of one such debt on its own page
        */
       closed: 'Closed',
-      /**
-       * Label of the button that opens the form creating a debt, at the end of the lists
-       */
-      create: 'Create a debt',
     },
     'wallets-walletId-debts-debtId': {
       /**
@@ -553,13 +629,9 @@ export default {
        */
       'wallets-walletId-debts-debtId': 'Debt',
       /**
-       * Label of the button that opens the form adding a record to the debt, such as a repayment
+       * Shown beside the title of the page of one debt, naming whether it is lent, borrowed or closed, where that state is interpolated as {state}
        */
-      record: 'Add a record',
-      /**
-       * Label of the button that opens the form editing the debt itself
-       */
-      edit: 'Edit',
+      state: '({state})',
       /**
        * Label of the button that closes a debt where the user lent money, letting go of what is still owed to them
        */
@@ -598,33 +670,17 @@ export default {
        */
       'wallets-walletId-labels': 'Labels',
       /**
-       * Label of the button to create a new label on the labels page
+       * Shown in place of the list when the wallet has no label yet
        */
-      create: 'Create label',
+      empty: 'No label yet. Create your first one!',
     },
   },
   components: {
     accountFormModal: {
       /**
-       * Title of the modal creating an account, and label of its submit button
-       */
-      create: 'Create account',
-      /**
-       * Title of the modal editing an account, and label of its submit button
-       */
-      update: 'Edit account',
-      /**
-       * Label of the account name field
-       */
-      name: 'Name',
-      /**
        * Placeholder of the account name field
        */
       namePlaceholder: 'Cash',
-      /**
-       * Label of the account colour field, which picks the colour the account is shown in
-       */
-      color: 'Colour',
       /**
        * Label of the account currency field
        */
@@ -649,13 +705,9 @@ export default {
     },
     categoryPicker: {
       /**
-       * Label of the category button while no category is picked yet
+       * Label of the category button while no category is picked yet, and title of the modal listing the categories to pick from
        */
-      none: 'Choose a category',
-      /**
-       * Title of the modal listing the categories to pick from
-       */
-      title: 'Choose a category',
+      choose: 'Choose a category',
     },
     overviewAccounts: {
       /**
@@ -663,13 +715,27 @@ export default {
        */
       title: 'List of accounts',
       /**
-       * Aria label of the button leading to the accounts page, where accounts are managed
+       * Tooltip of the button leading to the accounts page, where accounts are managed
        */
       manage: 'Manage accounts',
-      /**
-       * Label of the button opening the modal that creates an account
-       */
-      create: 'Create account',
+      filter: {
+        /**
+         * Tooltip of an account tile while every account is shown, which narrows the page to that one account
+         */
+        only: 'Show only this account',
+        /**
+         * Tooltip of an account tile the page is not narrowed to, which adds it to the ones shown
+         */
+        also: 'Also show this account',
+        /**
+         * Tooltip of an account tile the page is narrowed to, among others, which takes it out of the ones shown
+         */
+        stop: 'Stop showing this account',
+        /**
+         * Tooltip of the only account tile the page is narrowed to, which widens the page back to every account
+         */
+        all: 'Show all accounts',
+      },
     },
     overviewRecords: {
       /**
@@ -689,31 +755,11 @@ export default {
     },
     recordCreateButton: {
       /**
-       * Label of the entry creating one record, and aria label of the button opening the menu
+       * Accessible name of the button that opens the menu offering to create a record or a transfer
        */
-      record: 'New record',
-      /**
-       * Label of the entry creating a transfer, which is money moved between two accounts of the wallet
-       */
-      transfer: 'New transfer',
+      open: 'New record',
     },
     recordFormModal: {
-      /**
-       * Title of the modal creating a record, and label of its submit button
-       */
-      create: 'Create record',
-      /**
-       * Title of the modal creating a transfer, and label of its submit button
-       */
-      createTransfer: 'Create transfer',
-      /**
-       * Title of the modal editing a record, and label of its submit button
-       */
-      update: 'Edit record',
-      /**
-       * Label of the account field of a record
-       */
-      account: 'Account',
       /**
        * Label of the account a transfer takes money from
        */
@@ -731,21 +777,9 @@ export default {
        */
       category: 'Category',
       /**
-       * Label of the amount field of a record. A negative amount is money spent and a positive one is money received
-       */
-      value: 'Amount',
-      /**
-       * Label of the field naming who the money went to or came from
-       */
-      payee: 'Payee',
-      /**
        * Placeholder of the payee field
        */
       payeePlaceholder: 'Groceries Ltd.',
-      /**
-       * Label of the free text field describing a record
-       */
-      description: 'Description',
       /**
        * Placeholder of the description field
        */
@@ -754,10 +788,6 @@ export default {
        * Label of the field holding when a record happened
        */
       datetime: 'Date and time',
-      /**
-       * Label of the field attaching labels to a record
-       */
-      labels: 'Labels',
       /**
        * Label of the button deleting a record, and title of the modal confirming it
        */
@@ -892,14 +922,6 @@ export default {
       issuerTooltip: 'Shared with you by "{nickname}"',
     },
     walletCreateModal: {
-      /**
-       * Title of the modal that creates a wallet
-       */
-      title: 'Create wallet',
-      /**
-       * Label of the wallet name field, in the modals that create and rename a wallet
-       */
-      name: 'Name',
       /**
        * Label of the button that submits the wallet creation form
        */
@@ -1107,22 +1129,6 @@ export default {
       verify:
         "Check the version and the verification date of everyone who keeps access. If one of them isn't the version you verified, cancel and verify them again with a greeting link before forgetting this user. {more}",
       /**
-       * Name of the link to the page explaining what the server can and cannot do
-       *
-       * Content interpolated in the string above as a link
-       */
-      more: 'Learn more',
-      /**
-       * Tooltip of the link to the Naito Wallet documentation about what the server can and cannot do
-       *
-       * Check official documentation name in the corresponding language
-       */
-      moreTooltip: 'Threat model',
-      /**
-       * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
-       */
-      wallet: 'Wallet "{name}"',
-      /**
        * Paragraph of the forget modal explaining what happens to the wallets the known user shared with the current user, whose keys are theirs and cannot be replaced, where the name the current user gave them is interpolated as {nickname}
        */
       received:
@@ -1226,12 +1232,6 @@ export default {
        */
       base: 'Only accept greetings from people you know, transmitted through secure channels. {more}',
       /**
-       * Name of the link to the page explaining what a secure channel is
-       *
-       * Content interpolated in the string above as a link
-       */
-      more: 'Learn more',
-      /**
        * Tooltip of the link to the Naito Wallet documentation about sharing safely, section about secure channels
        *
        * Check official documentation name in the corresponding language
@@ -1245,12 +1245,6 @@ export default {
        * Base text in which the label of the login page's trust checkbox is interpolated as {trust}, and the content below as a link
        */
       base: 'In order to prevent data loss, you may only change your password from a trusted device. Please sign in again and check "{trust}". {more}',
-      /**
-       * Name of the link to the page explaining what a trusted device is
-       *
-       * Content interpolated in the string above as a link
-       */
-      more: 'Learn more',
       /**
        * Tooltip of the link to the Naito Wallet documentation about trusted devices
        *
@@ -1295,6 +1289,16 @@ export default {
        * Accessible name of the select choosing how much time the list of records covers
        */
       span: 'Time span',
+      groups: {
+        /**
+         * Heading of the spans that end now, such as the last 30 days, in the span selector
+         */
+        durations: 'Durations',
+        /**
+         * Heading of the spans that follow the calendar, such as a month, in the span selector
+         */
+        periods: 'Periods',
+      },
       /**
        * Accessible name of the button moving to the period before the one shown
        */
@@ -1432,25 +1436,9 @@ export default {
     },
     labelFormModal: {
       /**
-       * Title of the modal creating a label, and label of its submit button
-       */
-      create: 'Create a label',
-      /**
-       * Title of the modal editing a label, and label of its submit button
-       */
-      update: 'Edit the label',
-      /**
-       * Label of the name field of the label form
-       */
-      name: 'Name',
-      /**
        * Placeholder of the name field of the label form
        */
       namePlaceholder: 'Work',
-      /**
-       * Label of the color field of the label form
-       */
-      color: 'Color',
       /**
        * Title of the error notification shown when storing the label fails
        */
@@ -1487,50 +1475,18 @@ export default {
     },
     debtFormModal: {
       /**
-       * Title of the modal creating a debt, and label of its submit button
-       */
-      create: 'Create a debt',
-      /**
-       * Title of the modal editing a debt, and label of its submit button
-       */
-      update: 'Edit the debt',
-      /**
-       * Label of the payee field of the debt form, which is who the money is owed to or by
-       */
-      payee: 'Payee',
-      /**
        * Placeholder of the payee field of the debt form
        */
       payeePlaceholder: 'Jane Doe',
-      /**
-       * Label of the description field of the debt form
-       */
-      description: 'Description',
       /**
        * Placeholder of the description field of the debt form
        */
       descriptionPlaceholder: 'Concert tickets',
       /**
-       * Label of the account field of the debt form, which is the account the first record of the debt is booked on
-       */
-      account: 'Account',
-      /**
-       * Label of the amount field of the debt form
-       */
-      value: 'Amount',
-      /**
        * Description of the amount field of the debt form, saying which sign means what
        */
       valueDescription:
         'A negative amount lends money out, a positive one borrows it.',
-      /**
-       * Label of the date field of the debt form
-       */
-      datetime: 'Date',
-      /**
-       * Label of the labels field of the debt form
-       */
-      labels: 'Labels',
       /**
        * Title of the error notification shown when storing the debt fails
        */
@@ -1538,37 +1494,13 @@ export default {
     },
     debtRecordFormModal: {
       /**
-       * Title of the modal adding a record to a debt, and label of its submit button
-       */
-      title: 'Add a record',
-      /**
-       * Label of the account field of the form adding a record to a debt
-       */
-      account: 'Account',
-      /**
-       * Label of the amount field of the form adding a record to a debt
-       */
-      value: 'Amount',
-      /**
        * Description of the amount field of the form adding a record to a debt, where what would settle the debt is interpolated as {amount}
        */
       valueDescription: '{amount} settles this debt.',
       /**
-       * Label of the description field of the form adding a record to a debt
-       */
-      description: 'Description',
-      /**
        * Placeholder of the description field of the form adding a record to a debt
        */
       descriptionPlaceholder: 'First repayment',
-      /**
-       * Label of the date field of the form adding a record to a debt
-       */
-      datetime: 'Date',
-      /**
-       * Label of the labels field of the form adding a record to a debt
-       */
-      labels: 'Labels',
       /**
        * Title of the error notification shown when storing the record fails
        */

@@ -50,7 +50,9 @@ const creating = ref(false)
   <div
     class="flex w-full grow flex-col items-center gap-4 p-6 pt-0 sm:mx-auto sm:max-w-lg md:max-w-xl lg:max-w-2xl xl:max-w-4xl"
   >
-    <h2 class="text-center text-lg font-medium">Debts</h2>
+    <h2 class="text-center text-lg font-medium">
+      {{ $t('pages.wallets-walletId-debts.wallets-walletId-debts') }}
+    </h2>
 
     <template v-if="loading && debts.length === 0">
       <div class="flex justify-center">
@@ -90,7 +92,7 @@ const creating = ref(false)
     </template>
 
     <UButton block @click="creating = true">
-      {{ $t('pages.wallets-walletId-debts.create') }}
+      {{ $t('general.createDebt') }}
     </UButton>
 
     <DebtFormModal

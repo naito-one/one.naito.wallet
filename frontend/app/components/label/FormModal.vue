@@ -74,19 +74,11 @@ async function onSubmit() {
 <template>
   <UModal
     v-model:open="open"
-    :title="
-      creating
-        ? $t('components.labelFormModal.create')
-        : $t('components.labelFormModal.update')
-    "
+    :title="creating ? $t('general.createLabel') : $t('general.editLabel')"
   >
     <template #body>
       <UForm :schema="formSchema" :state="state" @submit="onSubmit">
-        <UFormField
-          required
-          :label="$t('components.labelFormModal.name')"
-          name="name"
-        >
+        <UFormField required :label="$t('general.name')" name="name">
           <UInput
             v-model="state.name"
             autofocus
@@ -96,7 +88,7 @@ async function onSubmit() {
 
         <UFormField
           required
-          :label="$t('components.labelFormModal.color')"
+          :label="$t('general.color')"
           name="color"
           class="mt-2"
         >
@@ -114,11 +106,7 @@ async function onSubmit() {
             {{ $t('general.cancel') }}
           </UButton>
           <UButton type="submit" block :loading="busy">
-            {{
-              creating
-                ? $t('components.labelFormModal.create')
-                : $t('components.labelFormModal.update')
-            }}
+            {{ creating ? $t('general.createLabel') : $t('general.editLabel') }}
           </UButton>
         </div>
       </UForm>

@@ -79,7 +79,11 @@ const state = computed(() => {
   return balance.value > 0 ? 'borrowed' : 'lent'
 })
 const stateLabel = computed(() =>
-  debt.value ? `(${t(`pages.wallets-walletId-debts.${state.value}`)})` : '',
+  debt.value
+    ? t('pages.wallets-walletId-debts-debtId.state', {
+        state: t(`pages.wallets-walletId-debts.${state.value}`),
+      })
+    : '',
 )
 
 /**
@@ -122,7 +126,12 @@ async function onToggleClosed() {
   <div
     class="flex w-full grow flex-col items-center gap-4 p-6 pt-0 sm:mx-auto sm:max-w-lg md:max-w-xl lg:max-w-2xl xl:max-w-4xl"
   >
-    <h2 class="text-center text-lg font-medium">Debt {{ stateLabel }}</h2>
+    <h2 class="text-center text-lg font-medium">
+      {{
+        $t('pages.wallets-walletId-debts-debtId.wallets-walletId-debts-debtId')
+      }}
+      {{ stateLabel }}
+    </h2>
 
     <!-- create additional padding to align with records -->
     <!-- records need the padding for background on hover -->
@@ -156,7 +165,7 @@ async function onToggleClosed() {
         <UTooltip
           :content="{ side: 'top' }"
           arrow
-          :text="$t('pages.wallets-walletId-debts-debtId.record')"
+          :text="$t('general.addRecord')"
         >
           <UButton
             square
@@ -172,7 +181,7 @@ async function onToggleClosed() {
         <UTooltip
           :content="{ side: 'top' }"
           arrow
-          :text="$t('pages.wallets-walletId-debts-debtId.edit')"
+          :text="$t('general.editDebt')"
         >
           <UButton
             square

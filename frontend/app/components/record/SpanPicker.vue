@@ -38,7 +38,7 @@ function name(span: Span) {
 const items = computed<SelectItem[]>(() => [
   {
     type: 'label',
-    label: 'Durations',
+    label: t('components.recordSpanPicker.groups.durations'),
   },
   ...DURATION_SPANS.map((span, index) => ({
     type: 'item' as const,
@@ -48,7 +48,7 @@ const items = computed<SelectItem[]>(() => [
   { type: 'separator' as const },
   {
     type: 'label',
-    label: 'Periods',
+    label: t('components.recordSpanPicker.groups.periods'),
   },
   ...PERIOD_SPANS.map((span, index) => ({
     type: 'item' as const,

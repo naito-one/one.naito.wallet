@@ -32,7 +32,9 @@ function openWith(account: AccountWithBalance | null) {
   <div
     class="flex w-full grow flex-col items-center p-6 pt-0 sm:mx-auto sm:max-w-lg md:max-w-xl"
   >
-    <h2 class="mb-4 text-center text-lg font-medium">Accounts</h2>
+    <h2 class="mb-4 text-center text-lg font-medium">
+      {{ $t('pages.wallets-walletId-accounts.wallets-walletId-accounts') }}
+    </h2>
     <ul class="flex w-full flex-col gap-2">
       <template v-if="loading && accounts.length === 0">
         <li>
@@ -47,7 +49,9 @@ function openWith(account: AccountWithBalance | null) {
         v-if="!loading && accounts.length === 0"
         class="text-muted flex h-14 items-center justify-center italic"
       >
-        <p class="text-center">No account yet. Create your first one!</p>
+        <p class="text-center">
+          {{ $t('pages.wallets-walletId-accounts.empty') }}
+        </p>
       </li>
 
       <li
@@ -55,7 +59,7 @@ function openWith(account: AccountWithBalance | null) {
         :key="account.id"
         class="bg-elevated flex rounded-md"
       >
-        <UTooltip arrow text="Edit account">
+        <UTooltip arrow :text="$t('general.editAccount')">
           <button
             class="flex h-14 grow items-center pr-0 pl-4"
             @click="openWith(account)"
@@ -87,7 +91,7 @@ function openWith(account: AccountWithBalance | null) {
     </ul>
 
     <UButton class="mt-4" block @click="openWith(null)">
-      {{ $t('pages.wallets-walletId-accounts.create') }}
+      {{ $t('general.createAccount') }}
     </UButton>
 
     <AccountFormModal

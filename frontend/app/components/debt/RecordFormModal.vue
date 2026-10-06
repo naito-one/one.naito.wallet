@@ -112,23 +112,16 @@ async function onSubmit() {
 </script>
 
 <template>
-  <UModal
-    v-model:open="open"
-    :title="$t('components.debtRecordFormModal.title')"
-  >
+  <UModal v-model:open="open" :title="$t('general.addRecord')">
     <template #body>
       <UForm :schema="formSchema" :state="state" @submit="onSubmit">
-        <UFormField
-          required
-          :label="$t('components.debtRecordFormModal.account')"
-          name="accountId"
-        >
+        <UFormField required :label="$t('general.account')" name="accountId">
           <USelect v-model="state.accountId" :items="accountItems" />
         </UFormField>
 
         <UFormField
           required
-          :label="$t('components.debtRecordFormModal.value')"
+          :label="$t('general.amount')"
           :description="
             $t('components.debtRecordFormModal.valueDescription', {
               amount: repayment,
@@ -141,7 +134,7 @@ async function onSubmit() {
         </UFormField>
 
         <UFormField
-          :label="$t('components.debtRecordFormModal.description')"
+          :label="$t('general.description')"
           name="description"
           class="mt-2"
         >
@@ -155,7 +148,7 @@ async function onSubmit() {
 
         <UFormField
           required
-          :label="$t('components.debtRecordFormModal.datetime')"
+          :label="$t('general.date')"
           name="datetime"
           class="mt-2"
         >
@@ -164,7 +157,7 @@ async function onSubmit() {
 
         <UFormField
           v-if="labels.length > 0"
-          :label="$t('components.debtRecordFormModal.labels')"
+          :label="$t('general.labels')"
           name="labelIds"
           class="mt-2"
         >
@@ -182,7 +175,7 @@ async function onSubmit() {
             {{ $t('general.cancel') }}
           </UButton>
           <UButton type="submit" block :loading="busy">
-            {{ $t('components.debtRecordFormModal.title') }}
+            {{ $t('general.addRecord') }}
           </UButton>
         </div>
       </UForm>

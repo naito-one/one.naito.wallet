@@ -10,7 +10,7 @@ defineProps<{
 <template>
   <ul class="w-full">
     <li v-for="debt of debts" :key="debt.id">
-      <UTooltip arrow text="Edit debt">
+      <UTooltip arrow :text="$t('general.editDebt')">
         <ULink
           :to="`/wallets/${walletId}/debts/${debt.id}`"
           class="hover:bg-elevated text-default block p-2"

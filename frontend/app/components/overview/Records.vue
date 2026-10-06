@@ -113,6 +113,6 @@ const loading = useFirstSync(['records', 'record_labels'], records)
     v-if="!loading && shownRecords.length === 0"
     class="text-muted text-center italic"
   >
-    No records to show
+    {{ $t('general.noRecords') }}
   </p>
 </template>

@@ -61,7 +61,9 @@ const dates = computed(() => {
   <div
     class="flex w-full grow flex-col items-center p-6 pt-0 sm:mx-auto sm:max-w-lg md:max-w-xl lg:max-w-2xl xl:max-w-4xl"
   >
-    <h2 class="text-center text-lg font-medium">Records</h2>
+    <h2 class="text-center text-lg font-medium">
+      {{ $t('pages.wallets-walletId-records.wallets-walletId-records') }}
+    </h2>
     <span class="mb-4">{{ dates }}</span>
 
     <ul v-if="loading && shownRecords.length === 0" class="w-full">
@@ -88,7 +90,7 @@ const dates = computed(() => {
       v-if="!loading && shownRecords.length === 0"
       class="text-muted text-center italic"
     >
-      No records to show
+      {{ $t('general.noRecords') }}
     </p>
 
     <RecordCreateButton

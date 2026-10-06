@@ -45,10 +45,10 @@ function choose(categoryId: string) {
     }"
     :style="{ 'background-color': current?.color ?? defaultColor }"
   >
-    {{ current?.name ?? $t('components.categoryPicker.none') }}
+    {{ current?.name ?? $t('components.categoryPicker.choose') }}
   </UButton>
 
-  <UModal v-model:open="open" :title="$t('components.categoryPicker.title')">
+  <UModal v-model:open="open" :title="$t('components.categoryPicker.choose')">
     <template #body>
       <ul class="flex flex-col gap-2">
         <li

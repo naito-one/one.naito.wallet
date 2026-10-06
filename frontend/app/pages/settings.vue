@@ -402,25 +402,18 @@ async function onConfirm() {
         <!-- everyone who keeps access is listed, since this is where the server could replay an old known user, whose keys it knows, as the latest version of a peer who keeps access -->
         <i18n-t keypath="pages.settings.changePassword.confirm.verify" tag="p">
           <template v-slot:more>
-            <UTooltip
-              arrow
-              :text="$t('pages.settings.changePassword.confirm.moreTooltip')"
-            >
+            <UTooltip arrow :text="$t('general.threatModel')">
               <ULink
                 class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
                 ><UIcon name="material-symbols:open-in-new-rounded" />
-                {{ $t('pages.settings.changePassword.confirm.more') }}</ULink
+                {{ $t('general.learnMore') }}</ULink
               >
             </UTooltip>
           </template>
         </i18n-t>
         <div v-for="wallet of shared" :key="wallet.walletId">
           <h3 class="mb-2 font-semibold">
-            {{
-              $t('pages.settings.changePassword.confirm.wallet', {
-                name: wallet.name,
-              })
-            }}
+            {{ $t('general.walletHeading', { name: wallet.name }) }}
           </h3>
           <ul class="flex flex-col gap-2">
             <li

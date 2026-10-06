@@ -121,19 +121,11 @@ async function onSubmit() {
 <template>
   <UModal
     v-model:open="open"
-    :title="
-      creating
-        ? $t('components.accountFormModal.create')
-        : $t('components.accountFormModal.update')
-    "
+    :title="creating ? $t('general.createAccount') : $t('general.editAccount')"
   >
     <template #body>
       <UForm :schema="formSchema" :state="state" @submit="onSubmit">
-        <UFormField
-          required
-          :label="$t('components.accountFormModal.name')"
-          name="name"
-        >
+        <UFormField required :label="$t('general.name')" name="name">
           <UInput
             v-model="state.name"
             autofocus
@@ -143,7 +135,7 @@ async function onSubmit() {
 
         <UFormField
           required
-          :label="$t('components.accountFormModal.color')"
+          :label="$t('general.color')"
           name="color"
           class="mt-2"
         >
@@ -193,9 +185,7 @@ async function onSubmit() {
           </UButton>
           <UButton type="submit" block :loading="busy">
             {{
-              creating
-                ? $t('components.accountFormModal.create')
-                : $t('components.accountFormModal.update')
+              creating ? $t('general.createAccount') : $t('general.editAccount')
             }}
           </UButton>
         </div>
