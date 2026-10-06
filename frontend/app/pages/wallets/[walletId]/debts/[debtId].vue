@@ -8,6 +8,7 @@ import { runAfterRedraw } from '~/utils'
 
 definePageMeta({
   layout: 'wallet',
+  backTo: (route) => `/wallets/${route.params.walletId}/debts`,
   sync: [
     'accounts',
     'categories',

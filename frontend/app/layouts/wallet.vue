@@ -53,6 +53,11 @@ watchEffect(() => {
 
 const routeName = computed(() => route.name?.toString())
 
+/**
+ * Where the current page's back button leads, undefined on a page that is shown with the navigation menu instead
+ */
+const backTo = computed(() => route.meta.backTo?.(route))
+
 useHead({
   // the parts are template params rather than reads inside the template, since unhead only tracks the refs it finds in the head input: a name arriving with the wallet's row would otherwise never reach the title
   templateParams: {
@@ -129,6 +134,7 @@ const items = computed<NavigationMenuItem[]>(() =>
 <template>
   <div class="flex">
     <USidebar
+      v-if="!backTo"
       v-model:open="open"
       mode="drawer"
       class="z-100"
@@ -163,11 +169,21 @@ const items = computed<NavigationMenuItem[]>(() =>
         </p>
       </div>
     </USidebar>
-    <main class="relative flex min-h-screen w-full grow flex-col pb-12">
+    <main class="relative flex min-h-screen w-full grow flex-col">
       <header
         class="fixed top-0 left-0 z-20 flex w-full items-center justify-between gap-6 p-6"
       >
         <UButton
+          v-if="backTo"
+          :to="backTo"
+          icon="material-symbols:arrow-back-rounded"
+          square
+          color="neutral"
+          variant="soft"
+          aria-label="Back"
+        />
+        <UButton
+          v-else
           icon="material-symbols:menu-rounded"
           square
           color="neutral"
