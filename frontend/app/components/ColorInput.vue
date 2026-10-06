@@ -32,7 +32,12 @@ function restore() {
 
 <template>
   <UPopover arrow :content="{ align: 'start' }">
-    <UInput v-model="text" type="text" @blur="restore">
+    <UInput
+      v-model="text"
+      type="text"
+      :ui="{ leading: 'pointer-events-none' }"
+      @blur="restore"
+    >
       <template #leading>
         <span class="size-4 rounded-full" :style="{ backgroundColor: color }" />
       </template>
