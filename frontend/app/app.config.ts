@@ -159,5 +159,10 @@ export default defineAppConfig({
         link: 'transition-[background-position,color] wallet-secondary hover:wallet-secondary-hover',
       },
     },
+    select: {
+      slots: {
+        base: 'w-full',
+      },
+    },
   },
 })
