@@ -32,10 +32,15 @@ async function onConfirm() {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="$t('components.labelDeleteModal.title')">
+  <UModal
+    v-model:open="open"
+    :title="
+      $t('components.labelDeleteModal.title', { name: label?.name ?? '' })
+    "
+  >
     <template #body>
       <p v-if="label">
-        {{ $t('components.labelDeleteModal.deleting', { name: label.name }) }}
+        {{ $t('components.labelDeleteModal.deleting') }}
       </p>
       <div class="mt-6 flex gap-2">
         <UButton color="neutral" block variant="soft" @click="label = null">

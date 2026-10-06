@@ -16,63 +16,77 @@ const { labels, query } = useWalletLabels(walletId)
 
 const loading = useFirstSync(['labels'], query)
 
-const creating = ref(false)
 const editing = ref<schema.Label | null>(null)
 const deleting = ref<schema.Label | null>(null)
 
-const editingOpen = useTargetModal(editing)
+const open = ref(false)
+
+function openWith(account: schema.Label | null) {
+  editing.value = account
+  open.value = true
+}
 </script>
 
 <template>
   <div
     class="flex w-full grow flex-col items-center gap-4 p-6 pt-0 sm:mx-auto sm:max-w-lg md:max-w-xl"
   >
-    <USkeleton v-if="loading && labels.length === 0" class="h-24 w-full" />
-
     <ul class="flex w-full flex-col gap-2">
-      <li v-for="label of labels" :key="label.id" class="flex gap-2">
-        <UButton
-          color="neutral"
-          variant="ghost"
-          class="grow p-3"
-          @click="editing = label"
-        >
-          <span
-            class="rounded-lg px-3 py-1 text-sm"
-            :style="{ backgroundColor: label.color }"
-            :class="useBlackText(label.color) ? 'text-black' : 'text-white'"
+      <template v-if="loading && labels.length === 0">
+        <li>
+          <USkeleton class="h-14 w-full" />
+        </li>
+        <li>
+          <USkeleton class="h-14 w-full" />
+        </li>
+        <li>
+          <USkeleton class="h-14 w-full" />
+        </li>
+      </template>
+
+      <li
+        v-if="!loading && labels.length === 0"
+        class="text-muted flex h-14 items-center justify-center italic"
+      >
+        <p class="text-center">No label yet. Create your first one!</p>
+      </li>
+
+      <li
+        v-for="label of labels"
+        :key="label.id"
+        class="bg-elevated flex rounded-md"
+      >
+        <UTooltip arrow text="Edit label">
+          <button
+            class="flex h-14 w-0 grow items-center pr-0 pl-4"
+            @click="openWith(label)"
           >
-            {{ label.name }}
-          </span>
-          <UIcon
-            name="material-symbols:edit-outline-rounded"
-            class="ml-auto shrink-0 text-lg"
-          />
-        </UButton>
-        <UButton
-          icon="material-symbols:delete-outline-rounded"
-          color="error"
-          variant="ghost"
-          square
-          class="p-3"
-          :aria-label="$t('general.delete')"
-          @click="deleting = label"
-        />
+            <LabelBadge :label="label" />
+            <UIcon
+              class="ml-auto w-13 shrink-0"
+              name="material-symbols:edit-outline-rounded"
+            />
+          </button>
+        </UTooltip>
+        <UTooltip arrow :text="$t('general.delete')">
+          <UButton
+            class="w-13 justify-center"
+            color="neutral"
+            variant="ghost"
+            @click="deleting = label"
+          >
+            <UIcon name="material-symbols:delete-outline-rounded" />
+          </UButton>
+        </UTooltip>
       </li>
     </ul>
 
-    <UButton block @click="creating = true">
+    <UButton block @click="openWith(null)">
       {{ $t('pages.wallets-walletId-labels.create') }}
     </UButton>
 
     <LabelFormModal
-      v-model:open="creating"
-      :wallet-id="walletId"
-      :label="null"
-    />
-
-    <LabelFormModal
-      v-model:open="editingOpen"
+      v-model:open="open"
       :wallet-id="walletId"
       :label="editing"
     />

@@ -100,18 +100,7 @@ async function onSubmit() {
           name="color"
           class="mt-2"
         >
-          <UPopover>
-            <UButton color="neutral" variant="subtle">
-              <span
-                class="size-4 rounded-full"
-                :style="{ backgroundColor: state.color }"
-              />
-              {{ state.color }}
-            </UButton>
-            <template #content>
-              <UColorPicker v-model="state.color" class="p-2" />
-            </template>
-          </UPopover>
+          <ColorInput v-model="state.color" />
         </UFormField>
 
         <div class="mt-6 flex gap-2">

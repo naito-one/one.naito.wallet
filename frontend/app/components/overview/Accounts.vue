@@ -85,7 +85,7 @@ const elementBaseClass = 'w-1/2 p-1 sm:w-1/3'
           "
         >
           <button
-            class="flex w-full flex-col items-start rounded-md px-4 py-2 transition-[filter]"
+            class="flex w-full flex-col items-start rounded-md px-4 py-2 text-left transition-[filter]"
             :style="{ backgroundColor: account.color }"
             :class="[
               useBlackText(account.color) ? 'text-black' : 'text-white',
@@ -94,7 +94,9 @@ const elementBaseClass = 'w-1/2 p-1 sm:w-1/3'
             ]"
             @click="toggle(account.id)"
           >
-            <span class="truncate text-sm font-light">{{ account.name }}</span>
+            <span class="w-full truncate text-sm font-light">{{
+              account.name
+            }}</span>
             <span class="font-medium">{{
               formatMoney(account.balance, account.currency, locale)
             }}</span>

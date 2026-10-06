@@ -1440,14 +1440,14 @@ export default {
     },
     labelDeleteModal: {
       /**
-       * Title of the modal confirming that a label is deleted
+       * Title of the modal to confirm the deletion of a label. The name of the label is interpolated as {name}
        */
-      title: 'Delete the label',
+      title: 'Delete the label "{name}"?',
       /**
-       * Body of the modal confirming that a label is deleted, where its name is interpolated as {name}
+       * Paragraph of the modal warning that deleting a label removes it from records
        */
       deleting:
-        'The label "{name}" is deleted on every device holding this wallet, and taken off the records and planned payments carrying it.',
+        'It removes it from records and planned payments it was associated with.',
       /**
        * Title of the error notification shown when deleting the label fails
        */
