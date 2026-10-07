@@ -127,11 +127,11 @@ export default {
      */
     confirm: 'पुष्टि करें',
     /**
-     * Label of every button that goes back one step: the button of the greeting page and the accessible name of the back button in a wallet's header
+     * Label of every button that goes back one step: the button of the greeting page and the tooltip of the back button in a wallet's header
      */
     back: 'वापस जाएँ',
     /**
-     * Accessible name of the button that opens and closes the sidebar of a wallet
+     * Tooltip and accessible name of the button that opens and closes the sidebar of a wallet
      */
     toggleSidebar: 'साइडबार दिखाएँ या छिपाएँ',
     /**
@@ -757,7 +757,7 @@ export default {
     },
     recordCreateButton: {
       /**
-       * Accessible name of the button that opens the menu offering to create a record or a transfer
+       * Tooltip and accessible name of the button that opens the menu offering to create a record or a transfer
        */
       open: 'नया लेन-देन',
     },
@@ -1304,11 +1304,11 @@ export default {
         periods: 'कैलेंडर अवधियाँ',
       },
       /**
-       * Accessible name of the button moving to the period before the one shown
+       * Tooltip and accessible name of the button moving to the period before the one shown
        */
       older: 'पिछली अवधि',
       /**
-       * Accessible name of the button moving to the period after the one shown
+       * Tooltip and accessible name of the button moving to the period after the one shown
        */
       newer: 'अगली अवधि',
       durations: {

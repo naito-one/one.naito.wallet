@@ -1,13 +1,13 @@
 <template>
   <UPopover arrow :content="{ side: 'right', align: 'start' }">
-    <UTooltip
-      arrow
-      :text="$t('components.settingsAccessibilityVertical.tooltip')"
+    <IconButton
+      :label="$t('components.settingsAccessibilityVertical.tooltip')"
+      square
+      color="neutral"
+      variant="soft"
     >
-      <UButton square color="neutral" variant="soft">
-        <UIcon name="material-symbols:accessibility-new-rounded" />
-      </UButton>
-    </UTooltip>
+      <UIcon name="material-symbols:accessibility-new-rounded" />
+    </IconButton>
 
     <template #content>
       <div class="flex flex-col gap-6 p-3">

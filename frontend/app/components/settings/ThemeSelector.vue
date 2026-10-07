@@ -13,14 +13,14 @@ const isDark = computed({
 </script>
 
 <template>
-  <UButton
-    @click="isDark = !isDark"
+  <IconButton
+    :label="$t('general.theme')"
     square
     color="neutral"
     variant="soft"
-    :aria-label="$t('general.theme')"
+    @click="isDark = !isDark"
   >
     <UIcon class="hidden dark:inline-block" :name="appConfig.ui.icons.dark" />
     <UIcon class="dark:hidden" :name="appConfig.ui.icons.light" />
-  </UButton>
+  </IconButton>
 </template>

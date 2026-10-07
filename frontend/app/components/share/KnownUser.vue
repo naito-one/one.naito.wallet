@@ -70,16 +70,16 @@ const note = computed<Note | null>(() => {
         />
       </UTooltip>
 
-      <UTooltip arrow v-if="canForget" :text="$t('general.forget')">
-        <UButton
-          color="neutral"
-          variant="ghost"
-          class="w-13 justify-center rounded-none rounded-r-md"
-          @click="$emit('forget')"
-        >
-          <UIcon name="material-symbols:delete-outline-rounded" />
-        </UButton>
-      </UTooltip>
+      <IconButton
+        v-if="canForget"
+        :label="$t('general.forget')"
+        color="neutral"
+        variant="ghost"
+        class="w-13 justify-center rounded-none rounded-r-md"
+        @click="$emit('forget')"
+      >
+        <UIcon name="material-symbols:delete-outline-rounded" />
+      </IconButton>
     </div>
 
     <div v-if="note" class="relative z-10 p-4 pt-0">

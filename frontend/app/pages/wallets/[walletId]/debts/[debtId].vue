@@ -162,60 +162,49 @@ async function onToggleClosed() {
 
     <ul class="fixed right-8 bottom-16 flex items-end gap-4">
       <li>
-        <UTooltip
-          :content="{ side: 'top' }"
-          arrow
-          :text="$t('general.addRecord')"
+        <IconButton
+          :label="$t('general.addRecord')"
+          :tooltip="{ content: { side: 'top' } }"
+          square
+          class="rounded-full p-5 shadow-lg"
+          @click="repaying = true"
+          :disabled="!debt"
         >
-          <UButton
-            square
-            class="rounded-full p-5 shadow-lg"
-            @click="repaying = true"
-            :disabled="!debt"
-          >
-            <UIcon class="text-lg" name="material-symbols:add-rounded" />
-          </UButton>
-        </UTooltip>
+          <UIcon class="text-lg" name="material-symbols:add-rounded" />
+        </IconButton>
       </li>
       <li>
-        <UTooltip
-          :content="{ side: 'top' }"
-          arrow
-          :text="$t('general.editDebt')"
+        <IconButton
+          :label="$t('general.editDebt')"
+          :tooltip="{ content: { side: 'top' } }"
+          square
+          color="secondary"
+          class="rounded-full p-5 shadow-lg"
+          @click="editing = true"
+          :disabled="!debt"
         >
-          <UButton
-            square
-            color="secondary"
-            class="rounded-full p-5 shadow-lg"
-            @click="editing = true"
-            :disabled="!debt"
-          >
-            <UIcon
-              class="text-lg"
-              name="material-symbols:edit-outline-rounded"
-            />
-          </UButton>
-        </UTooltip>
+          <UIcon class="text-lg" name="material-symbols:edit-outline-rounded" />
+        </IconButton>
       </li>
       <li>
-        <UTooltip :content="{ side: 'top' }" arrow :text="closeLabel">
-          <UButton
-            square
-            color="secondary"
-            class="rounded-full p-5 shadow-lg"
-            @click="confirmingClose = true"
-            :disabled="!debt || balance === 0"
-          >
-            <UIcon
-              class="text-lg"
-              :name="
-                debt?.closed
-                  ? 'material-symbols:folder-open-outline-rounded'
-                  : 'material-symbols:folder-zip-outline-rounded'
-              "
-            />
-          </UButton>
-        </UTooltip>
+        <IconButton
+          :label="closeLabel"
+          :tooltip="{ content: { side: 'top' } }"
+          square
+          color="secondary"
+          class="rounded-full p-5 shadow-lg"
+          @click="confirmingClose = true"
+          :disabled="!debt || balance === 0"
+        >
+          <UIcon
+            class="text-lg"
+            :name="
+              debt?.closed
+                ? 'material-symbols:folder-open-outline-rounded'
+                : 'material-symbols:folder-zip-outline-rounded'
+            "
+          />
+        </IconButton>
       </li>
     </ul>
   </div>

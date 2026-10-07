@@ -77,16 +77,15 @@ function openWith(account: AccountWithBalance | null) {
             <UIcon class="w-13" name="material-symbols:edit-outline-rounded" />
           </button>
         </UTooltip>
-        <UTooltip arrow :text="$t('general.delete')">
-          <UButton
-            class="w-13 justify-center"
-            color="neutral"
-            variant="ghost"
-            @click="deleting = account"
-          >
-            <UIcon name="material-symbols:delete-outline-rounded" />
-          </UButton>
-        </UTooltip>
+        <IconButton
+          :label="$t('general.delete')"
+          class="w-13 justify-center"
+          color="neutral"
+          variant="ghost"
+          @click="deleting = account"
+        >
+          <UIcon name="material-symbols:delete-outline-rounded" />
+        </IconButton>
       </li>
     </ul>
 

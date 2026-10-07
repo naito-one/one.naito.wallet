@@ -73,6 +73,7 @@ localStorage.setItem('nt1:wallet:session', JSON.stringify({ token, userId }))
 - **Namespace as `nt1`.** This covers Postgres custom settings (`nt1.remote`), browser storage keys (`nt1:wallet:session`) and similar identifiers. The product name stays in names, such as the database `one.naito.wallet`.
 - **A translation key is named after where it's shown.** Strings shown on a page live under `pages.<page>`, one shown in a component goes in `components.<folder><Component>`, such as `components.walletEntry` for `frontend/app/components/wallet/Entry.vue`. A string several places share goes in `general`. Moving markup into a component moves its keys with it, in every locale file.
 - **Icon Bundle.** Every icon the app uses is manually listed in `nuxt.config.ts`'s `icon.clientBundle.icons`.
+- **An icon-only control goes through `IconButton` or `IconLink`.** They wrap a `UButton` or a `ULink` in a `UTooltip` and give both the tooltip and the accessible name from one `label` prop, so the two can never drift apart.
 - **Don't add a server-side guard against something the key design already neutralises.**
 
 ### Test writing best practices

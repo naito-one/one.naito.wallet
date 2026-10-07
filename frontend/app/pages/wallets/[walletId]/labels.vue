@@ -73,16 +73,15 @@ function openWith(account: schema.Label | null) {
             />
           </button>
         </UTooltip>
-        <UTooltip arrow :text="$t('general.delete')">
-          <UButton
-            class="w-13 justify-center"
-            color="neutral"
-            variant="ghost"
-            @click="deleting = label"
-          >
-            <UIcon name="material-symbols:delete-outline-rounded" />
-          </UButton>
-        </UTooltip>
+        <IconButton
+          :label="$t('general.delete')"
+          class="w-13 justify-center"
+          color="neutral"
+          variant="ghost"
+          @click="deleting = label"
+        >
+          <UIcon name="material-symbols:delete-outline-rounded" />
+        </IconButton>
       </li>
     </ul>
 

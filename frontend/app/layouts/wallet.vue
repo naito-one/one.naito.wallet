@@ -173,34 +173,33 @@ const items = computed<NavigationMenuItem[]>(() =>
       <header
         class="fixed top-0 left-0 z-20 flex w-full items-center justify-between gap-6 p-6"
       >
-        <UButton
+        <IconButton
           v-if="backTo"
+          :label="$t('general.back')"
           :to="backTo"
           icon="material-symbols:arrow-back-rounded"
           square
           color="neutral"
           variant="soft"
-          :aria-label="$t('general.back')"
         />
-        <UButton
+        <IconButton
           v-else
+          :label="$t('general.toggleSidebar')"
           icon="material-symbols:menu-rounded"
           square
           color="neutral"
           variant="soft"
-          :aria-label="$t('general.toggleSidebar')"
           @click="open = !open"
         />
 
-        <UTooltip arrow :text="$t('pages.index.index')">
-          <UButton
-            icon="material-symbols:home-outline-rounded"
-            square
-            color="neutral"
-            variant="soft"
-            href="/"
-          />
-        </UTooltip>
+        <IconButton
+          :label="$t('pages.index.index')"
+          icon="material-symbols:home-outline-rounded"
+          square
+          color="neutral"
+          variant="soft"
+          href="/"
+        />
       </header>
       <div class="m-6 flex h-9 items-center justify-center">
         <USkeleton v-if="!wallet" class="h-6 w-48" />

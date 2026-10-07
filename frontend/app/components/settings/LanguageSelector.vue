@@ -37,13 +37,13 @@ const items = computed<DropdownMenuItem[]>(() =>
 
 <template>
   <UDropdownMenu :items="items">
-    <UButton
+    <IconButton
+      :label="$t('general.language')"
       square
       color="neutral"
       variant="soft"
-      :aria-label="$t('general.language')"
     >
       <UIcon name="material-symbols:language" />
-    </UButton>
+    </IconButton>
   </UDropdownMenu>
 </template>

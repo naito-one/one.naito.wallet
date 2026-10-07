@@ -82,21 +82,17 @@ watchEffect(() => {
 <template>
   <div class="bg-elevated w-stretch fixed bottom-0 flex justify-center">
     <div class="flex w-full items-center lg:w-2/3 xl:w-1/2 2xl:w-1/3">
-      <UTooltip arrow :text="$t('components.recordSpanPicker.older')">
-        <UButton
-          color="neutral"
-          variant="ghost"
-          square
-          @click="page++"
-          class="p-3"
-          :class="[!pageable ? 'pointer-events-none opacity-0' : '']"
-        >
-          <UIcon
-            name="material-symbols:chevron-left-rounded"
-            class="text-2xl"
-          />
-        </UButton>
-      </UTooltip>
+      <IconButton
+        :label="$t('components.recordSpanPicker.older')"
+        color="neutral"
+        variant="ghost"
+        square
+        @click="page++"
+        class="p-3"
+        :class="[!pageable ? 'pointer-events-none opacity-0' : '']"
+      >
+        <UIcon name="material-symbols:chevron-left-rounded" class="text-2xl" />
+      </IconButton>
       <USelect
         v-model="index"
         :items="items"
@@ -114,22 +110,18 @@ watchEffect(() => {
           }}</span>
         </template>
       </USelect>
-      <UTooltip arrow :text="$t('components.recordSpanPicker.newer')">
-        <UButton
-          color="neutral"
-          variant="ghost"
-          square
-          :disabled="pageable && page === 0"
-          @click="page--"
-          class="p-3"
-          :class="[!pageable ? 'pointer-events-none opacity-0' : '']"
-        >
-          <UIcon
-            name="material-symbols:chevron-right-rounded"
-            class="text-2xl"
-          />
-        </UButton>
-      </UTooltip>
+      <IconButton
+        :label="$t('components.recordSpanPicker.newer')"
+        color="neutral"
+        variant="ghost"
+        square
+        :disabled="pageable && page === 0"
+        @click="page--"
+        class="p-3"
+        :class="[!pageable ? 'pointer-events-none opacity-0' : '']"
+      >
+        <UIcon name="material-symbols:chevron-right-rounded" class="text-2xl" />
+      </IconButton>
     </div>
   </div>
 </template>

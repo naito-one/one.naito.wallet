@@ -131,15 +131,14 @@ onMounted(() => {
           :placeholder="$t('pages.signup.form.generating')"
         >
           <template #trailing>
-            <UTooltip arrow :text="$t('pages.signup.form.generate')">
-              <UButton
-                color="neutral"
-                variant="link"
-                size="sm"
-                icon="material-symbols:cached-rounded"
-                @click="refreshUsername"
-              />
-            </UTooltip>
+            <IconButton
+              :label="$t('pages.signup.form.generate')"
+              color="neutral"
+              variant="link"
+              size="sm"
+              icon="material-symbols:cached-rounded"
+              @click="refreshUsername"
+            />
           </template>
         </UInput>
       </UFormField>

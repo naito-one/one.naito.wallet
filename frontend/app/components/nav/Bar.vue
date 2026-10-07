@@ -38,18 +38,17 @@ const dockItems: DockItem[] = [
   <nav class="bg-default fixed bottom-0 left-0 w-full">
     <ul class="border-accented flex border-t">
       <li class="grow basis-0" v-for="item in dockItems">
-        <UTooltip arrow :text="$t(item.label)">
-          <ULink
-            class="group/nav flex h-12 items-center justify-center"
-            active-class="is-active"
-            :to="item.to"
-          >
-            <UIcon
-              :name="item.icon"
-              class="group-[.is-active]/nav:wallet-primary group-[.is-active:hover]/nav:wallet-primary-hover text-xl"
-            />
-          </ULink>
-        </UTooltip>
+        <IconLink
+          :label="$t(item.label)"
+          class="group/nav flex h-12 items-center justify-center"
+          active-class="is-active"
+          :to="item.to"
+        >
+          <UIcon
+            :name="item.icon"
+            class="group-[.is-active]/nav:wallet-primary group-[.is-active:hover]/nav:wallet-primary-hover text-xl"
+          />
+        </IconLink>
       </li>
     </ul>
   </nav>

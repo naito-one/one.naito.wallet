@@ -253,38 +253,32 @@ const menu = computed<DropdownMenuItem[]>(() =>
           class="self-center"
         />
       </UTooltip>
-      <UTooltip
+      <IconButton
         v-for="action of actions"
         :key="action.icon"
-        arrow
-        :text="action.text"
+        :label="action.text"
+        :class="`${action.overflow ? 'hidden' : ''} w-13 justify-center`"
+        color="neutral"
+        variant="ghost"
+        :disabled="action.disabled"
+        :loading="action.loading"
+        @click="action.select()"
       >
-        <UButton
-          :class="`${action.overflow ? 'hidden' : ''} w-13 justify-center`"
+        <UIcon
+          v-if="!action.loading"
+          :name="action.icon"
+          :class="action.iconClass"
+        />
+      </IconButton>
+      <UDropdownMenu arrow :items="menu">
+        <IconButton
+          :label="$t('components.walletEntry.actions.more')"
+          icon="material-symbols:more-horiz"
+          square
           color="neutral"
           variant="ghost"
-          :disabled="action.disabled"
-          :loading="action.loading"
-          @click="action.select()"
-        >
-          <UIcon
-            v-if="!action.loading"
-            :name="action.icon"
-            :class="action.iconClass"
-          />
-        </UButton>
-      </UTooltip>
-      <UDropdownMenu arrow :items="menu">
-        <UTooltip arrow :text="$t('components.walletEntry.actions.more')">
-          <UButton
-            icon="material-symbols:more-horiz"
-            square
-            color="neutral"
-            variant="ghost"
-            class="w-13 justify-center"
-          >
-          </UButton>
-        </UTooltip>
+          class="w-13 justify-center"
+        />
       </UDropdownMenu>
     </div>
     <!-- Notes -->

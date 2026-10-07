@@ -43,17 +43,16 @@ const elementBaseClass = 'w-1/2 p-1 sm:w-1/3'
       <h2 class="text-muted text-lg">
         {{ $t('components.overviewAccounts.title') }}
       </h2>
-      <UTooltip arrow :text="$t('components.overviewAccounts.manage')">
-        <UButton
-          icon="material-symbols:edit-outline-rounded"
-          square
-          color="neutral"
-          variant="soft"
-          href="/"
-          class="print:hidden"
-          :to="`/wallets/${walletId}/accounts`"
-        />
-      </UTooltip>
+      <IconButton
+        :label="$t('components.overviewAccounts.manage')"
+        icon="material-symbols:edit-outline-rounded"
+        square
+        color="neutral"
+        variant="soft"
+        href="/"
+        class="print:hidden"
+        :to="`/wallets/${walletId}/accounts`"
+      />
     </div>
 
     <ul class="flex w-full flex-wrap sm:justify-center">

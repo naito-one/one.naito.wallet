@@ -127,11 +127,11 @@ export default {
      */
     confirm: 'Bestätigen',
     /**
-     * Label of every button that goes back one step: the button of the greeting page and the accessible name of the back button in a wallet's header
+     * Label of every button that goes back one step: the button of the greeting page and the tooltip of the back button in a wallet's header
      */
     back: 'Zurück',
     /**
-     * Accessible name of the button that opens and closes the sidebar of a wallet
+     * Tooltip and accessible name of the button that opens and closes the sidebar of a wallet
      */
     toggleSidebar: 'Seitenleiste ein- und ausblenden',
     /**
@@ -759,7 +759,7 @@ export default {
     },
     recordCreateButton: {
       /**
-       * Accessible name of the button that opens the menu offering to create a record or a transfer
+       * Tooltip and accessible name of the button that opens the menu offering to create a record or a transfer
        */
       open: 'Neue Buchung',
     },
@@ -1307,11 +1307,11 @@ export default {
         periods: 'Perioden',
       },
       /**
-       * Accessible name of the button moving to the period before the one shown
+       * Tooltip and accessible name of the button moving to the period before the one shown
        */
       older: 'Frühere Periode',
       /**
-       * Accessible name of the button moving to the period after the one shown
+       * Tooltip and accessible name of the button moving to the period after the one shown
        */
       newer: 'Spätere Periode',
       durations: {

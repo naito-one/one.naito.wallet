@@ -127,11 +127,11 @@ export default {
      */
     confirm: '確認',
     /**
-     * Label of every button that goes back one step: the button of the greeting page and the accessible name of the back button in a wallet's header
+     * Label of every button that goes back one step: the button of the greeting page and the tooltip of the back button in a wallet's header
      */
     back: '戻る',
     /**
-     * Accessible name of the button that opens and closes the sidebar of a wallet
+     * Tooltip and accessible name of the button that opens and closes the sidebar of a wallet
      */
     toggleSidebar: 'サイドバーの表示を切り替える',
     /**
@@ -755,7 +755,7 @@ export default {
     },
     recordCreateButton: {
       /**
-       * Accessible name of the button that opens the menu offering to create a record or a transfer
+       * Tooltip and accessible name of the button that opens the menu offering to create a record or a transfer
        */
       open: '新しい取引',
     },
@@ -1302,11 +1302,11 @@ export default {
         periods: 'カレンダー単位',
       },
       /**
-       * Accessible name of the button moving to the period before the one shown
+       * Tooltip and accessible name of the button moving to the period before the one shown
        */
       older: '前の期間',
       /**
-       * Accessible name of the button moving to the period after the one shown
+       * Tooltip and accessible name of the button moving to the period after the one shown
        */
       newer: '次の期間',
       durations: {

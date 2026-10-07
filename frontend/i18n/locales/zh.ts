@@ -124,11 +124,11 @@ export default {
      */
     confirm: '确认',
     /**
-     * Label of every button that goes back one step: the button of the greeting page and the accessible name of the back button in a wallet's header
+     * Label of every button that goes back one step: the button of the greeting page and the tooltip of the back button in a wallet's header
      */
     back: '返回',
     /**
-     * Accessible name of the button that opens and closes the sidebar of a wallet
+     * Tooltip and accessible name of the button that opens and closes the sidebar of a wallet
      */
     toggleSidebar: '展开或收起侧边栏',
     /**
@@ -742,7 +742,7 @@ export default {
     },
     recordCreateButton: {
       /**
-       * Accessible name of the button that opens the menu offering to create a record or a transfer
+       * Tooltip and accessible name of the button that opens the menu offering to create a record or a transfer
        */
       open: '新交易记录',
     },
@@ -1278,11 +1278,11 @@ export default {
         periods: '日历周期',
       },
       /**
-       * Accessible name of the button moving to the period before the one shown
+       * Tooltip and accessible name of the button moving to the period before the one shown
        */
       older: '上一个周期',
       /**
-       * Accessible name of the button moving to the period after the one shown
+       * Tooltip and accessible name of the button moving to the period after the one shown
        */
       newer: '下一个周期',
       durations: {

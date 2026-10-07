@@ -29,51 +29,49 @@ function start(transfer: boolean) {
     ref="menu"
   >
     <li v-if="!openMenu">
-      <UButton
+      <IconButton
+        :label="$t('components.recordCreateButton.open')"
+        :tooltip="{ content: { side: 'left' } }"
         square
         class="rounded-full p-5 shadow-lg"
-        :aria-label="$t('components.recordCreateButton.open')"
         @click="openMenu = true"
       >
-        <UIcon class="text-lg" name="material-symbols:add-rounded"
-      /></UButton>
+        <UIcon class="text-lg" name="material-symbols:add-rounded" />
+      </IconButton>
     </li>
     <li v-if="openMenu">
-      <UTooltip
-        arrow
-        :content="{ side: 'left' }"
-        :ui="{ content: 'text-base rounded-md animate-none!' }"
-        :open="true"
-        :text="$t('general.createRecord')"
+      <IconButton
+        :label="$t('general.createRecord')"
+        :tooltip="{
+          content: { side: 'left' },
+          ui: { content: 'text-base rounded-md animate-none!' },
+          open: true,
+        }"
+        square
+        class="rounded-full p-5 shadow-lg"
+        @click="start(false)"
       >
-        <UButton
-          square
-          class="rounded-full p-5 shadow-lg"
-          @click="start(false)"
-        >
-          <UIcon
-            class="text-lg"
-            name="material-symbols:receipt-long-outline-rounded"
-        /></UButton>
-      </UTooltip>
+        <UIcon
+          class="text-lg"
+          name="material-symbols:receipt-long-outline-rounded"
+        />
+      </IconButton>
     </li>
     <li v-if="openMenu">
-      <UTooltip
-        arrow
-        :content="{ side: 'left' }"
-        :ui="{ content: 'text-base rounded-md animate-none!' }"
-        :open="true"
-        :text="$t('general.createTransfer')"
+      <IconButton
+        :label="$t('general.createTransfer')"
+        :tooltip="{
+          content: { side: 'left' },
+          ui: { content: 'text-base rounded-md animate-none!' },
+          open: true,
+        }"
+        square
+        class="rounded-full p-5 shadow-lg"
+        :disabled="props.accounts.length < 2"
+        @click="start(true)"
       >
-        <UButton
-          square
-          class="rounded-full p-5 shadow-lg"
-          :disabled="props.accounts.length < 2"
-          @click="start(true)"
-        >
-          <UIcon class="text-lg" name="material-symbols:sync-alt-rounded"
-        /></UButton>
-      </UTooltip>
+        <UIcon class="text-lg" name="material-symbols:sync-alt-rounded" />
+      </IconButton>
     </li>
   </ul>
 
