@@ -92,6 +92,17 @@ export default defineNuxtConfig({
     },
   },
 
+  hooks: {
+    // the worker resolves PGlite's WebAssembly and its data file by URL at runtime, so the document prefetching them only spends the first seconds of every page load on 16 MB the renderer never looks at, at the lowest priority there is, which the worker's own request then waits behind
+    'build:manifest'(manifest) {
+      for (const entry of Object.values(manifest)) {
+        entry.assets = entry.assets?.filter(
+          (asset) => !/\.(?:wasm|data)$/.test(asset),
+        )
+      }
+    },
+  },
+
   ogImage: {
     enabled: false,
   },
