@@ -48,15 +48,24 @@ pnpm dev
 
 The frontend uses pnpm, not npm. The local database is PGlite, kept in the browser's IndexedDB and migrated at startup. A frontend served from `localhost` talks to the backend at `encore run`'s local address, so start the backend first. `pnpm test` runs the client sync engine's test suite against an in-memory PGlite and a fake server, with no backend needed.
 
-### Checking the back/forward cache
+### Browser debugging scripts
 
-`scripts/bfcache.mjs` reports whether a page can be restored from Chrome's back/forward cache, and why not when it can't:
+Four scripts in `scripts/` drive a real Chrome over the DevTools protocol, for the things a tab only does when it is frozen, restored or sharing a database with another tab. None of them runs automatically, and none is a test. Each takes `CHROME` for the browser binary and needs Node 22 for its global `WebSocket`; each one's own comment says what its output means.
 
 ```bash
+# why a page can't be restored from the back/forward cache, with the reason behind DevTools' "Internal error"
 node scripts/bfcache.mjs https://dev.wallet.naito.one/login
+
+# what two tabs do when the one holding the database is frozen and then closed
+cd frontend && pnpm generate --envName dev && cd ..
+node scripts/serve-static.mjs frontend/.output/public 34180 &
+node scripts/multitab.mjs http://localhost:34180/wallets/<id>/accounts
+
+# what PGlite's own onLeaderChange announces, which `leaderEpoch` depends on
+node scripts/pglite-leader.mjs
 ```
 
-It drives a real Chrome over the DevTools protocol — loads the page, navigates away, goes back — and prints the reasons together with Chrome's internal bfcache histograms, which carry the numeric reason behind the "Internal error" that DevTools' own test reports for a browser-side eviction. `INIT_SCRIPT` runs in the page first, which is how a suspect is ruled out; the script's own comment has the ones worth trying. It is a tool, not a test, and nothing runs it automatically.
+`bfcache.mjs` and `multitab.mjs` take an `INIT_SCRIPT` that runs in the page before anything else, which is how a suspect is ruled out — `window.Worker=function(){throw new Error('x')}` keeps PGlite out of the way, and tells an app-level problem from one in the local database. `serve-static.mjs` answers a client-side route with `200.html` and a 200, the way the backend does, because a 404 would keep every page out of the back/forward cache by itself.
 
 ### Frontend build environment
 

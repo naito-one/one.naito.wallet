@@ -327,7 +327,12 @@ export class SyncEngine {
           this.onRevoked(results.rows.map((wallet) => wallet.wallet_id)),
         ),
     ])
+    // the connection these were made on, which a closed one has already taken its subscriptions down with: asking it to drop them only throws, since it has no channel left to ask on
+    const connection = this.deps.pg()
     const unsubscribe = async () => {
+      if (connection.closed) {
+        return
+      }
       await Promise.all(watched.map((query) => query.unsubscribe()))
     }
     if (this.userId !== userId) {

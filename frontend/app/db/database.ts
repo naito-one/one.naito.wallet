@@ -109,6 +109,7 @@ async function connect() {
     await connected.close()
     return
   }
+  watchLeader(connected)
   pg = connected
   current.value = connected
   const pending = waiting
@@ -116,6 +117,30 @@ async function connect() {
   for (const resolve of pending) {
     resolve(connected)
   }
+}
+
+/**
+ * How many times the tab holding the database has been replaced, which is what a subscription has to be made again for
+ *
+ * A live query's views and temporary tables live in the leader's own database, so the leader going away leaves every other tab subscribed to something that no longer exists. Nothing says so: queries keep working, against the new leader, and only the subscriptions are silently dead
+ */
+export const leaderEpoch = shallowRef(0)
+
+/**
+ * Follow a connection's leader, so `leaderEpoch` counts the changes that cost this tab its subscriptions
+ */
+function watchLeader(connected: LocalPg) {
+  // the same change is announced twice, a few milliseconds apart: once by the new leader's broadcast and once by this tab's own worker
+  let counted = false
+  connected.onLeaderChange(() => {
+    // the election every tab runs at startup announces a leader too, before the connection is ready and before anything is subscribed
+    if (!connected.ready || current.value !== connected || counted) {
+      return
+    }
+    counted = true
+    setTimeout(() => (counted = false), 100)
+    leaderEpoch.value += 1
+  })
 }
 
 /**
@@ -158,6 +183,26 @@ type LiveSelect<T extends unknown[]> = SQLWrapper & {
 }
 
 /**
+ * A live query subscription, with the connection it was made on
+ */
+type Subscription = {
+  connection: LocalPg
+  unsubscribe: () => Promise<void>
+}
+
+/**
+ * Tear a subscription down, unless the connection it was made on is already closed
+ *
+ * A subscription's views and temporary tables live in the leader's database, and the dropping of them is a query like any other. A closed connection has no channel left to send it on, so asking anyway only throws. Against a new leader it is a few harmless `drop ... if exists` statements
+ */
+async function drop(subscription: Subscription) {
+  if (subscription.connection.closed) {
+    return
+  }
+  await subscription.unsubscribe()
+}
+
+/**
  * Live query on a Drizzle select, with rows mapped the way Drizzle maps its own results: property names and decoded values
  *
  * Resubscribes when the tab reconnects to the worker, since the connection it was closed with delivers nothing
@@ -174,16 +219,25 @@ export function liveIncrementalQuery<T extends unknown[]>(
       ? computed(query)
       : shallowRef(query as LiveSelect<T>)
   const rows = shallowRef<T>()
-  let unsubscribe: (() => Promise<void>) | undefined
+  let held: Subscription | undefined
 
+  // every caller leaves this running, so a teardown that fails has nowhere to report but here
   async function stop() {
-    const previous = unsubscribe
-    unsubscribe = undefined
-    await previous?.()
+    const previous = held
+    held = undefined
+    if (!previous) {
+      return
+    }
+    try {
+      await drop(previous)
+    } catch (err) {
+      // what is left behind is a few views in a database this query no longer reads, which is not worth failing the subscription that replaces it over
+      console.warn('Failed to unsubscribe a live query', err)
+    }
   }
 
   watch(
-    [current, source],
+    [current, source, leaderEpoch],
     ([connected, select]) => {
       void stop()
       if (!connected) {
@@ -192,7 +246,7 @@ export function liveIncrementalQuery<T extends unknown[]>(
       const { sql, params } = dialect.sqlToQuery(select.getSQL())
       const fields = orderSelectedFields(select._.config.fields)
       // the connection this subscription belongs to, so one opened later isn't unsubscribed by an answer arriving late
-      const subscribed = connected
+      const connection = connected
       void connected.live
         .incrementalQuery<Record<string, unknown>>(
           sql,
@@ -209,10 +263,14 @@ export function liveIncrementalQuery<T extends unknown[]>(
           },
         )
         .then((subscription) => {
-          if (current.value === subscribed) {
-            unsubscribe = () => subscription.unsubscribe()
+          const made: Subscription = {
+            connection,
+            unsubscribe: () => subscription.unsubscribe(),
+          }
+          if (current.value === connection) {
+            held = made
           } else {
-            void subscription.unsubscribe()
+            void drop(made)
           }
         })
     },
