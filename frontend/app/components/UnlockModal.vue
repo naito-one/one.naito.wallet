@@ -17,6 +17,8 @@ const showUnlock = computed(
   () => lockedSession.value !== null && !ignoredRoutes.includes(route.path),
 )
 
+const passwordInput = useTemplateRef('passwordInput')
+
 const schema = computed(() =>
   z.object({
     password: coercedString.pipe(
@@ -41,11 +43,12 @@ async function onSubmit() {
   await runAfterRedraw()
   try {
     await unlock(state.password)
-    state.password = ''
   } catch (e) {
     failed(t('components.unlockModal.failed'), e)
+    runAfterRedraw().then(() => passwordInput.value?.inputRef?.focus())
   } finally {
     busy.value = false
+    state.password = ''
   }
 }
 </script>
@@ -65,7 +68,12 @@ async function onSubmit() {
           :label="$t('pages.login.form.password')"
           name="password"
         >
-          <UInput v-model="state.password" type="password" />
+          <UInput
+            autofocus
+            ref="passwordInput"
+            v-model="state.password"
+            type="password"
+          />
         </UFormField>
 
         <div class="mt-6 flex gap-2">
