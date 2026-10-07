@@ -10,7 +10,7 @@ The README is the developer guide and is imported below; this file only adds wha
 
 ## Docs and tracking
 
-- **Current progress** is on the [Trello board](https://trello.com/b/wGwOItBV/naito-wallet) and, in phased form, in `docs/roadmap.md`.
+- **Current progress** is on the [Trello board](https://trello.com/b/wGwOItBV/naito-wallet), which you can access through MCP.
 - **Pending decisions** are in `docs/decisions.md`, along with the reasoning behind settled ones and the alternatives that were rejected. Check it before proposing a design change — it may already have been weighed.
 - **Keep the markdown in `docs/` up to date** as part of doing the work, not afterwards. A change to the schema, the sync engine or the crypto design should land with the doc edit that reflects it. Specs describe the current design; rationale, rejected options and open questions go in `decisions.md`. When cleaning up a spec, move its history there rather than deleting it.
 - **Follow the README's code and test best practices.** A correction joins that list when it is a non-trivial rule about this workspace, which a developer here has to be told. A correction you need because of how you work as a tool, and that a developer would never have to read, goes in your own memory instead. When you can't tell the two apart, use your memory.

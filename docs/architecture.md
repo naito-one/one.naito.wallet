@@ -286,9 +286,8 @@ Forgetting a peer marks their `known_users` entry deleted, which on its own take
 
 ## Where the frontend stands
 
-`frontend/app/db/` holds the plaintext schema and its migrations, bundled into `export.json` and applied by the worker holding PGlite when it is elected, and `frontend/app/sync/` the client half of the sync engine. The home page lists, creates, renames, deletes, forks, shares and revokes wallets through it, says when a wallet was revoked, is being rotated or can't be read, and on a trusted device offers to keep a wallet available offline. The login and signup pages open a session through `frontend/app/lib/session.ts` (see Accounts and sessions), and the engine runs while one is open. Known users and greeting links have their own page, the greeting link its landing page, and changing the password the account page, all minimal. The port of `wallet-spa`'s interface is outstanding — see `roadmap.md`.
-
-`wallet-spa`'s PouchDB layer does not carry over; PGlite is a different storage engine entirely and the data access has to be rebuilt. Its Vue components, forms, stores and translations should transfer with moderate rework, being a Vue SPA to Nuxt move rather than a rewrite.
+`frontend/app/db/` holds the plaintext schema and its migrations, bundled into `export.json` and applied by the worker holding PGlite when it is elected, and `frontend/app/sync/` the client half of the sync engine. The home page lists, creates, renames, deletes, forks, shares and revokes wallets through it, says when a wallet was revoked, is being rotated or can't be read, and on a trusted device offers to keep a wallet available offline. The login and signup pages open a session through `frontend/app/lib/session.ts` (see Accounts and sessions), and the engine runs while one is open. Known users and greeting links have their own page, the greeting link its landing page, and changing the password the account page, all minimal.
+The business logic is available after clicking on a wallet.
 
 ## Future: double-entry bookkeeping
 
