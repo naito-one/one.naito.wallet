@@ -164,6 +164,14 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Holding the worker connection open while a tab is frozen.** The leader's Web Lock would stay held by a page that can't answer, so every other tab would wait on a sleeping database. Closing it on `pagehide` is also what makes the page eligible for the back/forward cache.
 
+**Waiting for the local database before the app mounts.** A top-level `await` in `database.ts` put the worker, PGlite's 16 MB of WebAssembly and the migrations in front of the first paint, and left everything Nuxt does afterwards — the rest of the plugins, the mount, the first render — in a single task of several seconds once it resolved. The skeletons, the navigation and the unlock modal need no database, the lists already show a skeleton while their query hasn't answered, and `liveIncrementalQuery` already subscribes when a connection appears. All the wait bought was `db` existing before the first component read it.
+
+**Making each caller wait for the database itself**, rather than one Drizzle instance over a deferred client. Building a query needs no connection at all and only running one does, so the wait belongs at the point the query runs — in one place — not in twenty call sites that would each have to remember it. It also removes the reconnection case: the client reads the current connection per query, so the one `db` survives the close and reopen a restored tab makes, where a Drizzle instance per connection had to be replaced and read through an accessor.
+
+**Prefetching PGlite's WebAssembly and its data file from the document.** Nuxt links a chunk's assets in the HTML head, so every page asked for 16 MB at the lowest priority there is, alongside the JavaScript the first render needed; the worker's own high-priority request for the same file then resolved no earlier than that prefetch did. The worker asks for them as soon as the database starts opening, which is early enough, and a `build:manifest` hook keeps them out of the head.
+
+**Dynamically importing `@electric-sql/pglite` on the main thread**, to keep its WebAssembly loader out of the eager chunk. `drizzle-orm/pglite`'s driver imports `PGlite` as a value, since it constructs one when given a connection string, so the module stays in the eager graph whatever `database.ts` does. Splitting it out means not using that driver.
+
 **`@electric-sql/pglite-vue`'s `useLiveIncrementalQuery`.** It resolves the database once, at component setup, so every live query in a restored tab would stay bound to the connection that tab closed.
 
 **`@electric-sql/pglite-prepopulatedfs`.** It ships a 4.3 MB data directory to skip `initdb`, saving about 620 ms — once per browser, since `initdb` only runs when IndexedDB is empty. Downloading 4.3 MB costs more on a slow connection, `loadDataDir` refuses a directory that already holds a database rather than ignoring it, and the package pins one exact PGlite version.
