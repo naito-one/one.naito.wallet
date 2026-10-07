@@ -1,4 +1,4 @@
-import type { PGlite, PGliteInterfaceExtensions } from '@electric-sql/pglite'
+import type { PGliteInterfaceExtensions } from '@electric-sql/pglite'
 import { live } from '@electric-sql/pglite/live'
 import { PGliteWorker } from '@electric-sql/pglite/worker'
 import {
@@ -12,6 +12,7 @@ import type { PgColumn, PgSelectConfig } from 'drizzle-orm/pg-core'
 import { PgDialect } from 'drizzle-orm/pg-core/dialect'
 import { drizzle, type PgliteDatabase } from 'drizzle-orm/pglite'
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
+import { deferredClient } from './deferred'
 import { DB_NAME } from './name'
 import * as schema from './schema'
 
@@ -32,10 +33,25 @@ const isDev = process.env.NODE_ENV === 'development'
 const dialect = new PgDialect()
 
 /**
- * The connection to the worker holding the database, `undefined` between `closeDatabase` and the next `openDatabase`
+ * The connection to the worker holding the database, `undefined` until the first `openDatabase` has finished and between `closeDatabase` and the next one
  */
 // reactive, so a live query resubscribes against the connection a restored tab opened
 const current = shallowRef<LocalPg>()
+
+/**
+ * Whoever is waiting for a connection, resolved by the next `openDatabase`
+ */
+let waiting: ((connection: LocalPg) => void)[] = []
+
+/**
+ * The open in progress, so the app's own startup and a restored tab can't each create a worker
+ */
+let opening: Promise<void> | undefined
+
+/**
+ * Bumped by every close, so an open abandoned while it was still connecting hands nothing to a tab that has moved on
+ */
+let generation = 0
 
 export type LocalPg = PGliteWorker &
   PGliteInterfaceExtensions<{ live: typeof live }>
@@ -43,38 +59,74 @@ export type LocalPg = PGliteWorker &
 export type LocalDb = PgliteDatabase<typeof schema>
 
 /**
- * The database, through whichever tab is currently the leader
+ * The database, through whichever tab is currently the leader. Assigned by `openDatabase`, so read it at the point of use, and only once `whenDatabaseReady` has resolved
  */
 export let pg!: LocalPg
 
 /**
- * Drizzle over `pg`. Reassigned by `openDatabase`, so read it at the point of use rather than keeping a copy
+ * The current connection, or a promise for the one the next `openDatabase` makes
  */
-export let db!: LocalDb
+function connection(): LocalPg | Promise<LocalPg> {
+  return current.value ?? new Promise((resolve) => waiting.push(resolve))
+}
+
+/**
+ * Resolves once there is a connection to run queries on, immediately when there already is one
+ *
+ * Only code reaching for `pg` itself has to wait. A query through `db` waits by itself, and a live query subscribes when the connection appears
+ */
+export async function whenDatabaseReady(): Promise<void> {
+  await connection()
+}
+
+/**
+ * Drizzle over whichever connection is current, which outlives every one of them
+ */
+export const db: LocalDb = drizzle({
+  client: deferredClient(connection),
+  schema,
+  logger: isDev,
+})
 
 /**
  * Connect to the worker holding the database, joining the leader election
  */
-export async function openDatabase() {
-  if (current.value) {
-    return
-  }
-  const connection = (await PGliteWorker.create(
+export function openDatabase(): Promise<void> {
+  opening ??= connect().catch((err) => {
+    opening = undefined
+    throw err
+  })
+  return opening
+}
+
+async function connect() {
+  const mine = generation
+  const connected = (await PGliteWorker.create(
     new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }),
     { id: DB_NAME, extensions: { live } },
   )) as LocalPg
-  pg = connection
-  db = drizzle(connection as unknown as PGlite, { schema, logger: isDev })
-  current.value = connection
+  if (mine !== generation) {
+    await connected.close()
+    return
+  }
+  pg = connected
+  current.value = connected
+  const pending = waiting
+  waiting = []
+  for (const resolve of pending) {
+    resolve(connected)
+  }
 }
 
 /**
  * Disconnect from the worker, which releases the lock the leader holds and hands the database to another tab
  */
 export async function closeDatabase() {
-  const connection = current.value
+  const connected = current.value
   current.value = undefined
-  await connection?.close()
+  opening = undefined
+  generation += 1
+  await connected?.close()
 }
 
 /**
@@ -93,7 +145,10 @@ export async function requestPersistence(): Promise<boolean> {
   )
 }
 
-await openDatabase()
+// not awaited: the app paints its skeletons, and its unlock modal, while Postgres and its WebAssembly are still loading
+openDatabase().catch((err) =>
+  console.error('Failed to open the local database', err),
+)
 
 /**
  * A Drizzle select, typed from the builder itself
@@ -129,16 +184,16 @@ export function liveIncrementalQuery<T extends unknown[]>(
 
   watch(
     [current, source],
-    ([connection, select]) => {
+    ([connected, select]) => {
       void stop()
-      if (!connection) {
+      if (!connected) {
         return
       }
       const { sql, params } = dialect.sqlToQuery(select.getSQL())
       const fields = orderSelectedFields(select._.config.fields)
       // the connection this subscription belongs to, so one opened later isn't unsubscribed by an answer arriving late
-      const subscribed = connection
-      void connection.live
+      const subscribed = connected
+      void connected.live
         .incrementalQuery<Record<string, unknown>>(
           sql,
           params,

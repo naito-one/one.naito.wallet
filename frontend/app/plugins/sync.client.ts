@@ -1,4 +1,10 @@
-import { closeDatabase, db, openDatabase, pg } from '~/db/database'
+import {
+  closeDatabase,
+  db,
+  openDatabase,
+  pg,
+  whenDatabaseReady,
+} from '~/db/database'
 import { APIError, ErrCode } from '~/lib/client'
 import {
   attachLocalData,
@@ -32,8 +38,8 @@ export default defineNuxtPlugin(async () => {
   const client = authenticatedClient()
 
   const engine = new SyncEngine({
-    // read through, since reconnecting to the worker replaces both
     db: () => db,
+    // read through, since reconnecting to the worker replaces it
     pg: () => pg,
     async open(handshake) {
       const stream = await client.sync.syncStream(handshake)
@@ -98,6 +104,8 @@ export default defineNuxtPlugin(async () => {
     // nothing is running yet, so the engine can't report this part itself
     engine.setStarting(true)
     try {
+      // the engine subscribes live queries of its own, which need the connection rather than just the queries `db` defers until it has one
+      await whenDatabaseReady()
       // wallets created without an account hold no key, so they are claimed before the engine has anything to upload
       await claimLocalWallets()
       await engine.start(userId)
