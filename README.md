@@ -51,6 +51,16 @@ pnpm dev
 
 The frontend uses pnpm, not npm. The local database is PGlite, kept in the browser's IndexedDB and migrated at startup. A frontend served from `localhost` talks to the backend at `encore run`'s local address, so start the backend first. `pnpm test` runs the client sync engine's test suite against an in-memory PGlite and a fake server, with no backend needed.
 
+### Checking the back/forward cache
+
+`scripts/bfcache.mjs` reports whether a page can be restored from Chrome's back/forward cache, and why not when it can't:
+
+```bash
+node scripts/bfcache.mjs https://dev.wallet.naito.one/login
+```
+
+It drives a real Chrome over the DevTools protocol — loads the page, navigates away, goes back — and prints the reasons together with Chrome's internal bfcache histograms, which carry the numeric reason behind the "Internal error" that DevTools' own test reports for a browser-side eviction. `INIT_SCRIPT` runs in the page first, which is how a suspect is ruled out; the script's own comment has the ones worth trying. It is a tool, not a test, and nothing runs it automatically.
+
 ### Frontend build environment
 
 `import.meta.appEnv` is `'local' | 'dev' | 'prod'`, declared in `frontend/appEnv.d.ts` and replaced at build time. A build picks its value with `nuxt generate --envName dev` or `--envName prod`, which the `$env` overrides in `frontend/nuxt.config.ts` match; those overrides also set the site's base URL per environment. Anything built without `--envName`, the dev server included, is `'local'`. `.github/workflows/build-push-deploy.yml` passes the branch name, so the `dev` branch deploys a `'dev'` build and the `prod` branch a `'prod'` one.

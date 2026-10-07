@@ -162,6 +162,8 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 ### Client
 
+**Letting `vue-router` save the scroll position on `pagehide`.** `createWebHistory` registers that listener itself, and it writes the position with `history.replaceState`. It runs on the persisted `pagehide` that freezes the page into the back/forward cache too, and Chrome evicts a frozen page that commits a same-document navigation, so every restore failed — reported as an unactionable "Internal error. IgnoreEventAndEvict", since the eviction happens in the browser rather than in the page. `app/router.options.ts` builds the history itself and declines that one registration while `createWebHistory` runs. **A `pnpm` patch of `vue-router`** fixes it where nothing in the codebase points at it and every upgrade has to re-apply it. **Guarding `history.replaceState` on `document.visibilityState`** does not work at all: the page is still `visible` while `pagehide` runs.
+
 **Holding the worker connection open while a tab is frozen.** The leader's Web Lock would stay held by a page that can't answer, so every other tab would wait on a sleeping database. Closing it on `pagehide` is also what makes the page eligible for the back/forward cache.
 
 **Waiting for the local database before the app mounts.** A top-level `await` in `database.ts` put the worker, PGlite's 16 MB of WebAssembly and the migrations in front of the first paint, and left everything Nuxt does afterwards — the rest of the plugins, the mount, the first render — in a single task of several seconds once it resolved. The skeletons, the navigation and the unlock modal need no database, the lists already show a skeleton while their query hasn't answered, and `liveIncrementalQuery` already subscribes when a connection appears. All the wait bought was `db` existing before the first component read it.
@@ -209,6 +211,8 @@ Things the design does not defend against, or pays for, on purpose. None of thes
 **The rotation flag is outside the seal and outside any signature**, so the server can claim a rotation that isn't running or hide one that is. It drives what the interface offers and nothing else — never a key, never a deletion, never a cursor — so a forged value denies writes the server could already deny, visibly.
 
 **The server can mark a wallet read-only** by serving a grant dated after the current one with a broken signature, and can clear the mark by serving the older grant again. Both are denials it could already achieve by withholding the wallet's streams.
+
+**The scroll position is not written to the history entry when the page is unloaded.** `vue-router` saves it on every navigation the app makes, which is what back and forward restore, and a page restored from the back/forward cache keeps its scroll natively. What is lost is the position of the entry the user was on when they reloaded or closed the tab. It goes with declining the listener that saved it, above.
 
 **A row that never opens stays in `sync_undecoded` for good** and is retried on every key change. It goes with its wallet, and on logout.
 
