@@ -1,9 +1,11 @@
 import {
   closeDatabase,
   db,
+  drainDatabase,
   leaderEpoch,
   openDatabase,
   pg,
+  unflushed,
   whenDatabaseReady,
 } from '~/db/database'
 import { APIError, ErrCode } from '~/lib/client'
@@ -13,6 +15,7 @@ import {
   checkSession,
   discardUntrusted,
   endRefusedSession,
+  leavingBlocked,
   lockedSession,
   logout,
   onStorage,
@@ -42,6 +45,7 @@ export default defineNuxtPlugin(async () => {
     db: () => db,
     // read through, since reconnecting to the worker replaces it
     pg: () => pg,
+    leader: () => leaderEpoch.value,
     async open(handshake) {
       const stream = await client.sync.syncStream(handshake)
       usePing(stream.socket.ws).catch(console.error)
@@ -78,6 +82,7 @@ export default defineNuxtPlugin(async () => {
   attachLocalData({
     pending: () => engine.status.pending,
     revoked: () => engine.status.revoked.length,
+    unflushed: () => unflushed.value,
     clear: () => engine.clear(),
   })
   await discardUntrusted()
@@ -116,12 +121,20 @@ export default defineNuxtPlugin(async () => {
     }
   }
 
-  // the listener is added only while leaving would lose changes, since holding one otherwise keeps the page out of the bfcache
+  // the listener is added only while leaving would lose changes, so the browser asks nothing of a user who has nothing to lose. Holding one costs no back/forward cache: a page with a `beforeunload` listener is still restored
   let warnOnUnload: ((event: BeforeUnloadEvent) => void) | undefined
   watchEffect(() => {
     if (unloadLosesChanges()) {
       if (!warnOnUnload) {
-        warnOnUnload = (event) => event.preventDefault()
+        warnOnUnload = (event) => {
+          event.preventDefault()
+          // the dialog is the page's last stretch of time, and the worker goes on writing while it is up, so this is what gets the data down. It also starts a round again where the last one gave up, which is the state the user is warned about most sharply and the one where nothing would otherwise be running
+          drainDatabase().catch((err) =>
+            console.error('Failed to write the local database to disk', err),
+          )
+          // the browser's own dialog says nothing about what is at stake, and the page is still here to explain it if the user stays
+          leavingBlocked.value += 1
+        }
         window.addEventListener('beforeunload', warnOnUnload)
       }
     } else if (warnOnUnload) {
@@ -130,15 +143,27 @@ export default defineNuxtPlugin(async () => {
     }
   })
 
+  // the moment a tab is put aside is the last one with time to spare: `pagehide` runs about two milliseconds before the page is frozen, and on a page that is going away it runs before `visibilitychange` as well
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      drainDatabase().catch((err) =>
+        console.error('Failed to write the local database to disk', err),
+      )
+    }
+  })
+
   // another tab logging out or changing the password rewrites the stored session, which this tab follows in `onStorage`, and the watch on `session` below stops the engine
   window.addEventListener('storage', onStorage)
 
   // the tab holding the database going away leaves the engine's live queries registered in a database that no longer exists, and nothing else would notice: its queries keep working, against the new leader, while the subscriptions it needs to see a write are silently dead. `liveIncrementalQuery` follows `leaderEpoch` by itself
-  watch(leaderEpoch, async () => {
+  watch(leaderEpoch, () => {
     const value = session.value
-    if (value) {
-      await startSyncing(value.userId)
+    if (!value) {
+      return
     }
+    startSyncing(value.userId).catch((err) =>
+      console.error('Failed to start syncing against the new leader', err),
+    )
   })
 
   window.addEventListener('pagehide', () => {

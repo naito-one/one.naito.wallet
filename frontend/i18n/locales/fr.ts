@@ -42,6 +42,22 @@ export default {
      * Logging out clears all local data for untrusted sessions, ends the session and redirects to the login page
      */
     logout: 'Se déconnecter',
+    leavingBlocked: {
+      /**
+       * Title of the toast shown when the browser asked the user to confirm leaving, because changes are not on this device's disk yet
+       */
+      title: 'Tes modifications sont en cours d’enregistrement',
+      /**
+       * Description of the toast shown when the browser asked the user to confirm leaving, because changes are not on this device's disk yet
+       */
+      description:
+        'Les dernières modifications ne sont pas encore enregistrées sur cet appareil. Attends un instant, puis quitte à nouveau.',
+      /**
+       * Description used instead when writing to this device has failed round after round, so waiting will not help on its own
+       */
+      failing:
+        'L’enregistrement sur cet appareil échoue de façon répétée. Tes modifications les plus récentes n’existent que dans cet onglet et seraient perdues en le fermant.',
+    },
     loggedOutElsewhere: {
       /**
        * Title of the toast shown when the server no longer accepts this session. The user is sent to the login page at the same time

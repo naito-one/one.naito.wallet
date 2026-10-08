@@ -11,7 +11,8 @@
  *
  * What the counts mean:
  *
- * - `Channel is closed` must stay at 0. It means a subscription was torn down on a connection that was already closed, which `drop` in `app/db/database.ts` is there to prevent
+ * - `Channel is closed` and `Failed to unsubscribe` must stay at 0. Each means a subscription was torn down on a connection that could not carry it
+ * - `Prepared statement gone` is expected a handful of times at a leader change and never again: dropping a subscription against the leader that replaced the one holding it is how its notification listener is taken off the tab, and PGlite deallocates by name without an `if exists`, so the drop itself fails. One per subscription, once. Growing with every write afterwards is the bug it prevents — a dead subscription answering writes by querying views that are not there
  * - `Leader changed` is a query that was in flight when the leader went away. Nothing retries one, so each is a promise the app abandoned — check whether any view stayed stuck before deciding it is only noise
  * - `Failed query` is the same thing with a Drizzle query behind it, which names the statement that was lost
  *
@@ -95,8 +96,11 @@ const seen = []
 // what a leader change costs, and the crash that used to come with it
 const WATCHED = [
   ['Channel is closed', /Channel is closed|InvalidStateError/],
-  ['Leader changed', /Leader changed|indeterminate state/],
+  ['Failed to unsubscribe', /Failed to unsubscribe/],
+  ['Prepared statement gone', /prepared statement .* does not exist/],
+  ['Relation gone', /relation .* does not exist/],
   ['Failed query', /Failed query/],
+  ['Leader changed', /Leader changed|indeterminate state/],
   ['Kept undecoded row', /until it can be opened/],
 ]
 
@@ -243,4 +247,5 @@ if (first) {
 ws.close()
 chrome.kill()
 // a closed connection's teardown throwing is a regression, the rest is for reading
-process.exit(seen.some((hit) => hit.name === 'Channel is closed') ? 1 : 0)
+const REGRESSIONS = ['Channel is closed', 'Failed to unsubscribe']
+process.exit(seen.some((hit) => REGRESSIONS.includes(hit.name)) ? 1 : 0)

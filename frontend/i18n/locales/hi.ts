@@ -42,6 +42,22 @@ export default {
      * Logging out clears all local data for untrusted sessions, ends the session and redirects to the login page
      */
     logout: 'लॉग आउट करें',
+    leavingBlocked: {
+      /**
+       * Title of the toast shown when the browser asked the user to confirm leaving, because changes are not on this device's disk yet
+       */
+      title: 'आपके बदलाव अभी सहेजे जा रहे हैं',
+      /**
+       * Description of the toast shown when the browser asked the user to confirm leaving, because changes are not on this device's disk yet
+       */
+      description:
+        'आपके हाल के बदलाव अभी इस डिवाइस पर सहेजे नहीं गए हैं। एक क्षण रुकें, फिर दोबारा छोड़ें।',
+      /**
+       * Description used instead when writing to this device has failed round after round, so waiting will not help on its own
+       */
+      failing:
+        'इस डिवाइस पर सहेजना बार-बार विफल हो रहा है। आपके सबसे नए बदलाव केवल इस टैब में हैं और इसे बंद करने पर खो जाएंगे।',
+    },
     loggedOutElsewhere: {
       /**
        * Title of the toast shown when the server no longer accepts this session. The user is sent to the login page at the same time

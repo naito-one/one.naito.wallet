@@ -42,6 +42,22 @@ export default {
      * Logging out clears all local data for untrusted sessions, ends the session and redirects to the login page
      */
     logout: 'تسجيل الخروج',
+    leavingBlocked: {
+      /**
+       * Title of the toast shown when the browser asked the user to confirm leaving, because changes are not on this device's disk yet
+       */
+      title: 'لا يزال يتم حفظ تغييراتك',
+      /**
+       * Description of the toast shown when the browser asked the user to confirm leaving, because changes are not on this device's disk yet
+       */
+      description:
+        'لم يتم حفظ أحدث تغييراتك على هذا الجهاز بعد. انتظر لحظة ثم حاول المغادرة مرة أخرى.',
+      /**
+       * Description used instead when writing to this device has failed round after round, so waiting will not help on its own
+       */
+      failing:
+        'يستمر فشل الحفظ على هذا الجهاز. توجد أحدث تغييراتك في هذه النافذة فقط وستفقد عند إغلاقها.',
+    },
     loggedOutElsewhere: {
       /**
        * Title of the toast shown when the server no longer accepts this session. The user is sent to the login page at the same time

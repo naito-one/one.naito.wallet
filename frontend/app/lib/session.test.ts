@@ -210,6 +210,7 @@ let server: ReturnType<typeof fakeServer>
 let local: {
   pending: number
   revoked: number
+  unflushed: boolean
   clear: Mock<() => Promise<void>>
 }
 
@@ -269,10 +270,16 @@ async function asPeer(during?: () => Promise<void>) {
 
 beforeEach(() => {
   server = fakeServer()
-  local = { pending: 0, revoked: 0, clear: vi.fn(async () => {}) }
+  local = {
+    pending: 0,
+    revoked: 0,
+    unflushed: false,
+    clear: vi.fn(async () => {}),
+  }
   attachLocalData({
     pending: () => local.pending,
     revoked: () => local.revoked,
+    unflushed: () => local.unflushed,
     clear: local.clear,
   })
 })
@@ -399,6 +406,7 @@ describe('login', () => {
     reloaded.attachLocalData({
       pending: () => 0,
       revoked: () => 0,
+      unflushed: () => false,
       clear: local.clear,
     })
 
@@ -500,6 +508,7 @@ describe('checkSession', () => {
     reloaded.attachLocalData({
       pending: () => 0,
       revoked: () => 0,
+      unflushed: () => false,
       clear: local.clear,
     })
     expect(reloaded.lockedSession.value?.username).toBe(USERNAME)
@@ -539,6 +548,7 @@ describe('discardUntrusted', () => {
     reloaded.attachLocalData({
       pending: () => 0,
       revoked: () => 0,
+      unflushed: () => false,
       clear: local.clear,
     })
 
@@ -574,6 +584,21 @@ describe('unloadLosesChanges', () => {
   it('counts changes still waiting to upload', async () => {
     await signup(USERNAME, PASSWORD, false) // not trusted
     local.pending = 3
+
+    expect(unloadLosesChanges()).toBe(true)
+  })
+
+  it('counts writes that are not on disk on a trusted device too, since the next session may be offline', async () => {
+    await signup(USERNAME, PASSWORD) // trusted
+    expect(unloadLosesChanges()).toBe(false)
+
+    local.unflushed = true
+
+    expect(unloadLosesChanges()).toBe(true)
+  })
+
+  it('counts writes that are not on disk with no session at all, since a wallet can be made before signing up', async () => {
+    local.unflushed = true
 
     expect(unloadLosesChanges()).toBe(true)
   })

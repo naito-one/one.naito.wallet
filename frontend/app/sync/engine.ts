@@ -32,6 +32,10 @@ export interface SyncEngineDeps {
    */
   db: () => LocalDb
   pg: () => PGliteWithLive
+  /**
+   * How many times the tab holding the database has been replaced, which the live queries below are not torn down across. Left out where no tab can take the database over, as the tests do
+   */
+  leader?: () => number
   open: OpenStream
   /**
    * `GET /api/wallets`, for the wallets a new grant brings into reach
@@ -327,13 +331,22 @@ export class SyncEngine {
           this.onRevoked(results.rows.map((wallet) => wallet.wallet_id)),
         ),
     ])
-    // the connection these were made on, which a closed one has already taken its subscriptions down with: asking it to drop them only throws, since it has no channel left to ask on
+    // the connection and the leader these were made against. A closed connection took them down with it, so there is nothing to ask of it and no channel to ask on
     const connection = this.deps.pg()
+    const leader = this.deps.leader?.()
     const unsubscribe = async () => {
       if (connection.closed) {
         return
       }
-      await Promise.all(watched.map((query) => query.unsubscribe()))
+      // a leader that replaced that one never held these, so dropping them fails on the prepared statements PGlite deallocates by name. It is asked anyway: that is what takes their notification listeners off this tab, which otherwise answer every later write by querying views that are not there. Each is asked whatever the others did, so none is left behind
+      const stale = this.deps.leader?.() !== leader
+      const dropped = await Promise.allSettled(
+        watched.map((query) => query.unsubscribe()),
+      )
+      const failed = dropped.find((result) => result.status === 'rejected')
+      if (failed && !stale) {
+        throw failed.reason
+      }
     }
     if (this.userId !== userId) {
       await unsubscribe()

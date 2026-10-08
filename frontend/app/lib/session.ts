@@ -61,6 +61,10 @@ export interface LocalData {
    */
   revoked(): number
   /**
+   * Whether the local database holds writes that aren't on disk yet. Synchronous, so an unload handler can ask
+   */
+  unflushed(): boolean
+  /**
    * Stop syncing, and delete every synced row, cursor and queued change
    */
   clear(): Promise<void>
@@ -239,6 +243,20 @@ export function pendingChanges(): number {
 export function revokedWallets(): number {
   return localData?.revoked() ?? 0
 }
+
+/**
+ * Whether the local database holds writes that aren't on disk yet, which closing the tab holding it would lose
+ */
+export function unflushedWrites(): boolean {
+  return localData?.unflushed() ?? false
+}
+
+/**
+ * How many times the user has been stopped from leaving the page, so that something on screen can say why
+ *
+ * A count rather than a flag: two attempts settled in one go would be one value change and the second would go unsaid
+ */
+export const leavingBlocked = ref(0)
 
 function remember(
   value: Pick<Session, 'token' | 'userId' | 'username' | 'trusted'>,
@@ -484,7 +502,11 @@ export async function logout() {
  * Used to toggle the `beforeunload` event
  */
 export function unloadLosesChanges(): boolean {
-  return untrustedSession() && (pendingChanges() > 0 || revokedWallets() > 0)
+  // the unflushed condition stands on its own, whether the device is trusted or not: a change the user made has to be on this device's disk before the next time the app opens, which may be offline, so the server holding it too is no answer
+  return (
+    unflushedWrites() ||
+    (untrustedSession() && (pendingChanges() > 0 || revokedWallets() > 0))
+  )
 }
 
 /**

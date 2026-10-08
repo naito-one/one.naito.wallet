@@ -1,5 +1,6 @@
 <script setup lang="ts">
 useRemoteLogout()
+useLeavingBlocked()
 </script>
 <template>
   <UApp>

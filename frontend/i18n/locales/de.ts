@@ -42,6 +42,22 @@ export default {
      * Logging out clears all local data for untrusted sessions, ends the session and redirects to the login page
      */
     logout: 'Abmelden',
+    leavingBlocked: {
+      /**
+       * Title of the toast shown when the browser asked the user to confirm leaving, because changes are not on this device's disk yet
+       */
+      title: 'Deine Änderungen werden noch gespeichert',
+      /**
+       * Description of the toast shown when the browser asked the user to confirm leaving, because changes are not on this device's disk yet
+       */
+      description:
+        'Die letzten Änderungen sind noch nicht auf diesem Gerät gespeichert. Warte einen Moment und verlasse die Seite dann erneut.',
+      /**
+       * Description used instead when writing to this device has failed round after round, so waiting will not help on its own
+       */
+      failing:
+        'Das Speichern auf diesem Gerät schlägt weiterhin fehl. Deine neuesten Änderungen bestehen nur in diesem Tab und gehen beim Schliessen verloren.',
+    },
     loggedOutElsewhere: {
       /**
        * Title of the toast shown when the server no longer accepts this session. The user is sent to the login page at the same time

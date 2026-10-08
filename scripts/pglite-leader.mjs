@@ -62,14 +62,18 @@ import { PGliteWorker } from '/pglite/worker/index.js'
 const tag = new URLSearchParams(location.search).get('tag') ?? '?'
 const pg = await PGliteWorker.create(new Worker('/w.js', { type: 'module' }), { id: 'probe' })
 let epoch = 0
-let counted = false
+let settling = false
 pg.onLeaderChange(() => {
   console.log(\`\${tag}: announced  ready=\${pg.ready} isLeader=\${pg.isLeader}\`)
-  if (!pg.ready || counted) return
-  counted = true
-  setTimeout(() => (counted = false), 100)
-  epoch += 1
-  console.log(\`\${tag}: counted, epoch is now \${epoch}\`)
+  if (!pg.ready || settling) return
+  settling = true
+  setTimeout(() => {
+    void pg.waitReady.then(() => {
+      settling = false
+      epoch += 1
+      console.log(\`\${tag}: counted once there was a leader again, epoch is now \${epoch}\`)
+    })
+  }, 100)
 })
 window.__epoch = () => epoch
 await pg.waitReady
