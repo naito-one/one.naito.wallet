@@ -191,6 +191,14 @@ export default {
      */
     editLabel: "Modifier l'étiquette",
     /**
+     * Label of every button that creates a category: the one at the end of the categories page, and the title and submit button of the modal it opens
+     */
+    createCategory: 'Créer une catégorie',
+    /**
+     * Label of every button that edits a category: a row of the category tree on the categories page, and the title and submit button of the modal it opens
+     */
+    editCategory: 'Modifier la catégorie',
+    /**
      * Label of every button that creates a debt: the one at the end of the debts page, and the title and submit button of the modal it opens
      */
     createDebt: 'Créer une dette',
@@ -728,6 +736,53 @@ export default {
        * Label of the category button while no category is picked yet, and title of the modal listing the categories to pick from
        */
       choose: 'Choisir une catégorie',
+    },
+    categoryFormModal: {
+      /**
+       * Label of the icon field of the category form
+       */
+      icon: 'Icône',
+      /**
+       * Hint below the icon field, telling the user the field takes the name of an icon
+       */
+      iconDescription:
+        "Le nom d'une icône, par exemple material-symbols:home-outline-rounded",
+      /**
+       * Label of the field of the category form choosing which category this one sits under
+       */
+      parent: 'Dans',
+      /**
+       * Option of the "Inside" field that puts the category at the top level, under no other
+       */
+      noParent: 'Aucune catégorie',
+      /**
+       * Shown in the category form when the category is one the wallet needs, such as transfers or adjustments, which can be renamed but not deleted
+       */
+      keyed:
+        'Le portefeuille a besoin de cette catégorie. Elle peut être renommée, mais pas supprimée.',
+      /**
+       * Error toast shown when a category could not be saved
+       */
+      failed: "Impossible d'enregistrer la catégorie",
+    },
+    categoryDeleteModal: {
+      /**
+       * Title of the modal to confirm the deletion of a category. The name of the category is interpolated as {name}
+       */
+      title: 'Supprimer la catégorie « {name} » ?',
+      /**
+       * Explanation in the delete modal, telling the user that a record must belong to a category so the ones in this category have to move to another
+       */
+      explanation:
+        'Chaque opération et chaque paiement planifié qui s’y trouve doit être déplacé vers une autre catégorie. Choisissez laquelle.',
+      /**
+       * Label of the field choosing which category the records move to
+       */
+      destination: 'Déplacer vers',
+      /**
+       * Error toast shown when a category could not be deleted
+       */
+      failed: 'Impossible de supprimer la catégorie',
     },
     overviewAccounts: {
       /**

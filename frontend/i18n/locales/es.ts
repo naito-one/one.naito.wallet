@@ -191,6 +191,14 @@ export default {
      */
     editLabel: 'Editar etiqueta',
     /**
+     * Label of every button that creates a category: the one at the end of the categories page, and the title and submit button of the modal it opens
+     */
+    createCategory: 'Crear categoría',
+    /**
+     * Label of every button that edits a category: a row of the category tree on the categories page, and the title and submit button of the modal it opens
+     */
+    editCategory: 'Editar categoría',
+    /**
      * Label of every button that creates a debt: the one at the end of the debts page, and the title and submit button of the modal it opens
      */
     createDebt: 'Crear deuda',
@@ -727,6 +735,53 @@ export default {
        * Label of the category button while no category is picked yet, and title of the modal listing the categories to pick from
        */
       choose: 'Elegir una categoría',
+    },
+    categoryFormModal: {
+      /**
+       * Label of the icon field of the category form
+       */
+      icon: 'Icono',
+      /**
+       * Hint below the icon field, telling the user the field takes the name of an icon
+       */
+      iconDescription:
+        'El nombre de un icono, por ejemplo material-symbols:home-outline-rounded',
+      /**
+       * Label of the field of the category form choosing which category this one sits under
+       */
+      parent: 'Dentro de',
+      /**
+       * Option of the "Inside" field that puts the category at the top level, under no other
+       */
+      noParent: 'Ninguna categoría',
+      /**
+       * Shown in the category form when the category is one the wallet needs, such as transfers or adjustments, which can be renamed but not deleted
+       */
+      keyed:
+        'La cartera necesita esta categoría. Puedes renombrarla, pero no eliminarla.',
+      /**
+       * Error toast shown when a category could not be saved
+       */
+      failed: 'No se pudo guardar la categoría',
+    },
+    categoryDeleteModal: {
+      /**
+       * Title of the modal to confirm the deletion of a category. The name of the category is interpolated as {name}
+       */
+      title: '¿Eliminar la categoría «{name}»?',
+      /**
+       * Explanation in the delete modal, telling the user that a record must belong to a category so the ones in this category have to move to another
+       */
+      explanation:
+        'Cada movimiento y cada pago planificado que contiene tiene que pasar a otra categoría. Elige a cuál.',
+      /**
+       * Label of the field choosing which category the records move to
+       */
+      destination: 'Mover a',
+      /**
+       * Error toast shown when a category could not be deleted
+       */
+      failed: 'No se pudo eliminar la categoría',
     },
     overviewAccounts: {
       /**

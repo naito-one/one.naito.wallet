@@ -187,6 +187,14 @@ export default {
      */
     editLabel: '编辑标签',
     /**
+     * Label of every button that creates a category: the one at the end of the categories page, and the title and submit button of the modal it opens
+     */
+    createCategory: '创建分类',
+    /**
+     * Label of every button that edits a category: a row of the category tree on the categories page, and the title and submit button of the modal it opens
+     */
+    editCategory: '编辑分类',
+    /**
      * Label of every button that creates a debt: the one at the end of the debts page, and the title and submit button of the modal it opens
      */
     createDebt: '创建借贷',
@@ -710,6 +718,51 @@ export default {
        * Label of the category button while no category is picked yet, and title of the modal listing the categories to pick from
        */
       choose: '选择分类',
+    },
+    categoryFormModal: {
+      /**
+       * Label of the icon field of the category form
+       */
+      icon: '图标',
+      /**
+       * Hint below the icon field, telling the user the field takes the name of an icon
+       */
+      iconDescription: '图标名称，例如 material-symbols:home-outline-rounded',
+      /**
+       * Label of the field of the category form choosing which category this one sits under
+       */
+      parent: '所属分类',
+      /**
+       * Option of the "Inside" field that puts the category at the top level, under no other
+       */
+      noParent: '无分类',
+      /**
+       * Shown in the category form when the category is one the wallet needs, such as transfers or adjustments, which can be renamed but not deleted
+       */
+      keyed: '钱包需要这个分类，可以重命名，但无法删除。',
+      /**
+       * Error toast shown when a category could not be saved
+       */
+      failed: '无法保存分类',
+    },
+    categoryDeleteModal: {
+      /**
+       * Title of the modal to confirm the deletion of a category. The name of the category is interpolated as {name}
+       */
+      title: '删除分类「{name}」？',
+      /**
+       * Explanation in the delete modal, telling the user that a record must belong to a category so the ones in this category have to move to another
+       */
+      explanation:
+        '其中的每一条交易记录和计划付款都需要移到其他分类。请选择移到哪里。',
+      /**
+       * Label of the field choosing which category the records move to
+       */
+      destination: '移动到',
+      /**
+       * Error toast shown when a category could not be deleted
+       */
+      failed: '无法删除分类',
     },
     overviewAccounts: {
       /**

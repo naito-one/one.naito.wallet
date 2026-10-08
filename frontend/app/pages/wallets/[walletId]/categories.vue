@@ -1,5 +1,8 @@
 <script setup lang="ts">
-// TODO: the categories can only be read here. Creating, editing and reparenting one is its own card, and the categories carrying a `key` are the ones it must refuse to delete
+// TODO: placeholder interface. the tree, the modals and the logic behind them work; the layout, the icon picker and the create-child and delete affordances on each row are still to be designed
+import type * as schema from '~/db/schema'
+import type { CategoryNode } from '~/lib/categories'
+
 definePageMeta({
   layout: 'wallet',
   sync: ['categories'],
@@ -13,6 +16,30 @@ const walletId = computed(() => route.params.walletId as string)
 const { categories, query } = useWalletCategories(walletId)
 
 const loading = useFirstSync(['categories'], query)
+
+const editing = ref<schema.Category | null>(null)
+const editingOpen = useTargetModal(editing)
+
+const deleting = ref<schema.Category | null>(null)
+const deletingOpen = useTargetModal(deleting)
+
+const creating = ref(false)
+const parentId = ref<string | null>(null)
+
+function createRoot() {
+  parentId.value = null
+  creating.value = true
+}
+
+function edit(category: CategoryNode) {
+  editing.value = category
+}
+
+// TODO: deleting is reached from the edit modal until each row carries its own buttons
+function remove(category: schema.Category) {
+  editing.value = null
+  deleting.value = category
+}
 </script>
 
 <template>
@@ -21,6 +48,32 @@ const loading = useFirstSync(['categories'], query)
   >
     <USkeleton v-if="loading && categories.length === 0" class="h-24 w-full" />
 
-    <CategoryTree :categories="categories" />
+    <CategoryTree selectable :categories="categories" @select="edit" />
+
+    <UButton block @click="createRoot">
+      {{ $t('general.createCategory') }}
+    </UButton>
+
+    <CategoryFormModal
+      v-model:open="editingOpen"
+      :wallet-id="walletId"
+      :categories="categories"
+      :category="editing"
+      @delete="remove"
+    />
+
+    <CategoryFormModal
+      v-model:open="creating"
+      :wallet-id="walletId"
+      :categories="categories"
+      :category="null"
+      :parent-id="parentId"
+    />
+
+    <CategoryDeleteModal
+      v-model:open="deletingOpen"
+      :categories="categories"
+      :category="deleting"
+    />
   </div>
 </template>

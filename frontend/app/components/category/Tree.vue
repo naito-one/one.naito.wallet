@@ -1,10 +1,17 @@
 <script setup lang="ts">
-import { categoryTree } from '~/lib/categories'
+import { categoryTree, type CategoryNode } from '~/lib/categories'
 import * as schema from '~/db/schema'
-import { useBlackText } from '~/utils'
 
 const props = defineProps<{
   categories: schema.Category[]
+  /**
+   * Whether a category answers a click. The picker selects the one clicked, and the categories page opens it for editing
+   */
+  selectable?: boolean
+}>()
+
+defineEmits<{
+  select: [category: CategoryNode]
 }>()
 
 const tree = computed(() => categoryTree(props.categories))
@@ -13,26 +20,16 @@ const tree = computed(() => categoryTree(props.categories))
 <template>
   <ul class="flex w-full flex-col gap-2">
     <li
-      v-for="category of tree"
-      :key="category.id"
+      v-for="node of tree"
+      :key="node.id"
       class="flex flex-col overflow-hidden rounded-md"
-      :style="{ backgroundColor: category.color }"
-      :class="useBlackText(category.color) ? 'text-black' : 'text-white'"
     >
-      <div class="flex items-center gap-3 p-3">
-        <UIcon :name="category.icon" />
-        {{ category.name }}
-      </div>
-      <div
-        v-for="child of category.children"
-        :key="child.id"
-        class="ml-6 flex items-center gap-3 p-3"
-        :style="{ backgroundColor: child.color }"
-        :class="useBlackText(child.color) ? 'text-black' : 'text-white'"
-      >
-        <UIcon :name="child.icon" />
-        {{ child.name }}
-      </div>
+      <CategoryTreeNode
+        :node="node"
+        :depth="1"
+        :selectable="selectable"
+        @select="$emit('select', $event)"
+      />
     </li>
   </ul>
 </template>

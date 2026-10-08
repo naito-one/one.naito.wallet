@@ -191,6 +191,14 @@ export default {
      */
     editLabel: 'Изменить метку',
     /**
+     * Label of every button that creates a category: the one at the end of the categories page, and the title and submit button of the modal it opens
+     */
+    createCategory: 'Создать категорию',
+    /**
+     * Label of every button that edits a category: a row of the category tree on the categories page, and the title and submit button of the modal it opens
+     */
+    editCategory: 'Изменить категорию',
+    /**
      * Label of every button that creates a debt: the one at the end of the debts page, and the title and submit button of the modal it opens
      */
     createDebt: 'Создать долг',
@@ -728,6 +736,53 @@ export default {
        * Label of the category button while no category is picked yet, and title of the modal listing the categories to pick from
        */
       choose: 'Выберите категорию',
+    },
+    categoryFormModal: {
+      /**
+       * Label of the icon field of the category form
+       */
+      icon: 'Значок',
+      /**
+       * Hint below the icon field, telling the user the field takes the name of an icon
+       */
+      iconDescription:
+        'Название значка, например material-symbols:home-outline-rounded',
+      /**
+       * Label of the field of the category form choosing which category this one sits under
+       */
+      parent: 'Внутри',
+      /**
+       * Option of the "Inside" field that puts the category at the top level, under no other
+       */
+      noParent: 'Без категории',
+      /**
+       * Shown in the category form when the category is one the wallet needs, such as transfers or adjustments, which can be renamed but not deleted
+       */
+      keyed:
+        'Этой категории кошелёк не может лишиться. Её можно переименовать, но не удалить.',
+      /**
+       * Error toast shown when a category could not be saved
+       */
+      failed: 'Не удалось сохранить категорию',
+    },
+    categoryDeleteModal: {
+      /**
+       * Title of the modal to confirm the deletion of a category. The name of the category is interpolated as {name}
+       */
+      title: 'Удалить категорию «{name}»?',
+      /**
+       * Explanation in the delete modal, telling the user that a record must belong to a category so the ones in this category have to move to another
+       */
+      explanation:
+        'Каждую операцию и каждый запланированный платёж в ней нужно перенести в другую категорию. Выберите, в какую.',
+      /**
+       * Label of the field choosing which category the records move to
+       */
+      destination: 'Перенести в',
+      /**
+       * Error toast shown when a category could not be deleted
+       */
+      failed: 'Не удалось удалить категорию',
     },
     overviewAccounts: {
       /**

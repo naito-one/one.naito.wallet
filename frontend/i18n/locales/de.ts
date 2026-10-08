@@ -191,6 +191,14 @@ export default {
      */
     editLabel: 'Label bearbeiten',
     /**
+     * Label of every button that creates a category: the one at the end of the categories page, and the title and submit button of the modal it opens
+     */
+    createCategory: 'Kategorie erstellen',
+    /**
+     * Label of every button that edits a category: a row of the category tree on the categories page, and the title and submit button of the modal it opens
+     */
+    editCategory: 'Kategorie bearbeiten',
+    /**
      * Label of every button that creates a debt: the one at the end of the debts page, and the title and submit button of the modal it opens
      */
     createDebt: 'Schuld erstellen',
@@ -728,6 +736,53 @@ export default {
        * Label of the category button while no category is picked yet, and title of the modal listing the categories to pick from
        */
       choose: 'Kategorie wählen',
+    },
+    categoryFormModal: {
+      /**
+       * Label of the icon field of the category form
+       */
+      icon: 'Symbol',
+      /**
+       * Hint below the icon field, telling the user the field takes the name of an icon
+       */
+      iconDescription:
+        'Der Name eines Symbols, etwa material-symbols:home-outline-rounded',
+      /**
+       * Label of the field of the category form choosing which category this one sits under
+       */
+      parent: 'Gehört zu',
+      /**
+       * Option of the "Inside" field that puts the category at the top level, under no other
+       */
+      noParent: 'Keine Kategorie',
+      /**
+       * Shown in the category form when the category is one the wallet needs, such as transfers or adjustments, which can be renamed but not deleted
+       */
+      keyed:
+        'Das Wallet braucht diese Kategorie. Sie kann umbenannt, aber nicht gelöscht werden.',
+      /**
+       * Error toast shown when a category could not be saved
+       */
+      failed: 'Die Kategorie konnte nicht gespeichert werden',
+    },
+    categoryDeleteModal: {
+      /**
+       * Title of the modal to confirm the deletion of a category. The name of the category is interpolated as {name}
+       */
+      title: 'Die Kategorie „{name}“ löschen?',
+      /**
+       * Explanation in the delete modal, telling the user that a record must belong to a category so the ones in this category have to move to another
+       */
+      explanation:
+        'Jede Buchung und jede geplante Zahlung darin muss in eine andere Kategorie verschoben werden. Wählen Sie, wohin.',
+      /**
+       * Label of the field choosing which category the records move to
+       */
+      destination: 'Verschieben nach',
+      /**
+       * Error toast shown when a category could not be deleted
+       */
+      failed: 'Die Kategorie konnte nicht gelöscht werden',
     },
     overviewAccounts: {
       /**

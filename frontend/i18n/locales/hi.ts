@@ -191,6 +191,14 @@ export default {
      */
     editLabel: 'लेबल बदलें',
     /**
+     * Label of every button that creates a category: the one at the end of the categories page, and the title and submit button of the modal it opens
+     */
+    createCategory: 'श्रेणी बनाएँ',
+    /**
+     * Label of every button that edits a category: a row of the category tree on the categories page, and the title and submit button of the modal it opens
+     */
+    editCategory: 'श्रेणी बदलें',
+    /**
      * Label of every button that creates a debt: the one at the end of the debts page, and the title and submit button of the modal it opens
      */
     createDebt: 'उधार बनाएँ',
@@ -726,6 +734,53 @@ export default {
        * Label of the category button while no category is picked yet, and title of the modal listing the categories to pick from
        */
       choose: 'श्रेणी चुनें',
+    },
+    categoryFormModal: {
+      /**
+       * Label of the icon field of the category form
+       */
+      icon: 'आइकन',
+      /**
+       * Hint below the icon field, telling the user the field takes the name of an icon
+       */
+      iconDescription:
+        'किसी आइकन का नाम, जैसे material-symbols:home-outline-rounded',
+      /**
+       * Label of the field of the category form choosing which category this one sits under
+       */
+      parent: 'इसके अंदर',
+      /**
+       * Option of the "Inside" field that puts the category at the top level, under no other
+       */
+      noParent: 'कोई श्रेणी नहीं',
+      /**
+       * Shown in the category form when the category is one the wallet needs, such as transfers or adjustments, which can be renamed but not deleted
+       */
+      keyed:
+        'वॉलेट को इस श्रेणी की ज़रूरत है। इसका नाम बदला जा सकता है, पर इसे मिटाया नहीं जा सकता।',
+      /**
+       * Error toast shown when a category could not be saved
+       */
+      failed: 'श्रेणी सहेजी नहीं जा सकी',
+    },
+    categoryDeleteModal: {
+      /**
+       * Title of the modal to confirm the deletion of a category. The name of the category is interpolated as {name}
+       */
+      title: 'श्रेणी "{name}" मिटाएँ?',
+      /**
+       * Explanation in the delete modal, telling the user that a record must belong to a category so the ones in this category have to move to another
+       */
+      explanation:
+        'इसमें मौजूद हर लेन-देन और नियोजित भुगतान को किसी दूसरी श्रेणी में जाना होगा। चुनें कि कहाँ।',
+      /**
+       * Label of the field choosing which category the records move to
+       */
+      destination: 'इसमें ले जाएँ',
+      /**
+       * Error toast shown when a category could not be deleted
+       */
+      failed: 'श्रेणी मिटाई नहीं जा सकी',
     },
     overviewAccounts: {
       /**

@@ -162,6 +162,30 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 ### Client
 
+**Synchronising the device's settings.** Whether amounts are masked is a choice about the screen in front of you, not about the data, so carrying it to another device would be answering a question nobody asked there. A wallet's account order is one person's order, and a wallet is shared, so the obvious cheap home for it — a sealed column on `wallets`, which `payload` absorbs with no server migration — would hand every holder whichever order was written last. The order is also a manual one, which is the case last-write-wins settles worst: two devices reordering the same accounts do not merge, one simply wins, and the loser's arrangement is gone rather than merely stale. Both live in local storage instead.
+
+**A user-scoped `preferences` table, sealed under the owner's own key**, the way `known_users` is. It is the right answer for a setting that genuinely should follow the user, and nothing here is one yet: it costs a table in both schemas, the triggers in both, a `protect` on the server, a client registration and a sync level, for two settings that are about the device. Worth revisiting the first time a setting turns up that a second device has to agree about.
+
+**Identifying a wallet's default categories at random.** A category's `key` is sealed in the payload, so the server cannot enforce one `transfers` category per wallet, and the client schema has no constraint to do it either. Seeding the same wallet twice — a retry, or a buggy client — therefore left a second set of defaults that every device then held, with no way to tell which was meant. Every default's identifier is derived instead, as `uuidv5(wallet.id, "category:" + path)` where the path is the template names from the root down. A second seeding writes the same rows, so it collides on the primary key locally and settles by last-write-wins between devices.
+
+**PGlite's `uuid-ossp` extension**, which ships with it and whose `uuid_generate_v5` gives the right answer. It is SQL, so every identifier costs an async round trip to whichever tab holds the database. That is nothing for seeding a wallet's defaults, which is one statement inside a transaction that is happening anyway, but a planned payment's occurrences are a projection computed for display and never stored, so its identifiers are wanted synchronously while rendering. One implementation that works in both places beats a fast one that only works in the first. `uuidv5` in `frontend/app/lib/uuid.ts` costs no new dependency either, since `@noble/hashes` is already here for the account keys, and it is testable with no database at all.
+
+**The browser's own crypto.** `crypto.randomUUID` is version 4 only, and `crypto.subtle.digest` is asynchronous, so a name-based identifier built on it has the same problem as the extension.
+
+**Deriving only the keyed defaults**, as this was first written up. Two of the four keyed categories are nested under parents that carry no key, so the leaves would collide while their parents stayed random: the duplicate simply moves up a level, and what is left behind is a childless copy of "Income" nobody can account for. The template path covers every default, and the shipped template has no two categories sharing one path.
+
+**Gotcha.** This says nothing about wallets seeded before it. Their defaults keep the identifiers they were given, and any duplicate they already hold stays. Nothing reads a default category by its identifier — `findKeyedCategory` looks it up by `key` — so those wallets go on working, and the derivation is there to stop it happening again rather than to repair it. A fork is not derived either: `copyWithIds` gives every copied row a fresh identifier, and a fork happens once on one device, so there is no race to lose.
+
+**Deleting a category and leaving its records behind.** A record and a planned payment must each name a category, and `category_id` is not nullable, so a soft deleted category leaves them pointing at a row every query filters out — on screen, an "Unknown category" with no way back. Deleting one therefore asks which category its contents move to and moves them, deleted records included, so nothing at all is left pointing at it. The categories directly under it move up to its own parent instead: they are categories in their own right rather than contents, and moving them up can never breach the depth limit, since they end up shallower than they were.
+
+**Gotcha.** The destination cannot be the `transfers` category. A record filed there reads as a transfer, so merging into it would reclassify every record moved, which is the same hazard the record form's picker avoids. Unlike the picker's, this refusal is in the write path rather than the interface: nothing legitimately merges records into that category, so there is no caller to make an exception for.
+
+**Refusing to delete a category that is in use**, which is the other way to keep that promise. It is safe and says what it means, but with no way to recategorise records in bulk it leaves the user stuck with a category they cannot be rid of.
+
+**Letting the hierarchy be any depth**, which `category_id` allows. A picker and a tree have to stay navigable, and nothing would stop a hierarchy ten levels deep that no interface could show. Three levels is the limit, checked when a category is created and when one is moved, counting what is already underneath it so a move cannot push a branch past it. The shipped defaults use two, so a wallet starts with one level spare.
+
+**Trusting the hierarchy that arrives.** `category_id` is not a foreign key, nothing validates it on the way in, and the server leaves it unchecked, so a cycle another device wrote can be synchronised however carefully this device refuses to make one. Every walk up the hierarchy stops at a category it has already passed. A category caught in a cycle is shown as a root rather than dropped, so the user can see it and move it somewhere sensible.
+
 **Deciding a transfer by `records.transfer_id` alone.** That column pairs the two halves of a transfer between two of the wallet's accounts, and the record list read it as the whole answer. So a half with no counterpart stored rendered as an ordinary record under the name of the "Transfers" category, which is nonsense on screen: it happens to a transfer to or from outside the wallet, which has no second half by construction, and to an import that held only one of the two accounts. The category carries the answer instead, through its `transfers` key, the way everything else that has to recognise a category does. The link still counts on its own, so a paired record is a transfer whatever category it carries — that is what deleting and editing a pair already assume, and it means a record held without its category yet reads as it did before.
 
 **Gotcha.** This makes filing a record under the "Transfers" category a hazard where it was harmless. It used to give the record an odd name and nothing more; now it reclassifies it, and the edit form then hides the category field, so there is no way back through the interface. `recordCategories` leaves that one category out of what the picker offers. The other protected categories stay in it: nothing keys off them for identity, and filing an adjustment by hand is a real thing to want.
@@ -256,6 +280,8 @@ Things the design does not defend against, or pays for, on purpose. None of thes
 
 **The scroll position is not written to the history entry when the page is unloaded.** `vue-router` saves it on every navigation the app makes, which is what back and forward restore, and a page restored from the back/forward cache keeps its scroll natively. What is lost is the position of the entry the user was on when they reloaded or closed the tab. It goes with declining the listener that saved it, above.
 
+**Two devices merging categories in a chain lose track of where the records went.** One device merges a category into B while another, offline, merges B into C. The records the first device moved to B are never carried on to C, and B is deleted, so they name a category every query leaves out and show as an unknown one. There is nothing to follow: a deleted category records no destination, and adding one is a column. The records are still there, in a category the user can see is wrong and can set again by hand.
+
 **A row that never opens stays in `sync_undecoded` for good** and is retried on every key change. It goes with its wallet, and on logout.
 
 **On a device that holds nothing for a wallet yet, the first grant that verifies wins**, and the first copy of a row to arrive wins. A server installing a peer's key for someone else's wallet id makes every real row fail to open and the wallet appear empty — visible, which a covert adversary avoids.
@@ -280,13 +306,9 @@ Things the design does not defend against, or pays for, on purpose. None of thes
 
 ## Open questions
 
-### Default categories and duplicate keys
+### Duplicate link rows
 
-A category's `key` is sealed in the payload, so the server cannot enforce one `transfers` or `adjustments` category per wallet, and the client schema has no constraints. Two devices creating a wallet's defaults independently, or a buggy client, leave duplicates every device then holds.
-
-Candidate: derive the default categories' identifiers deterministically, as `uuidv5(wallet.id, "category:" + key)`, the way planned occurrences are, so a duplicate collides on the primary key and resolves by last-write-wins.
-
-The same would help `planned_labels` and `record_labels`, whose pairs the server does keep unique. Two offline devices attaching the same label to the same record create two rows, and the server refuses whichever arrives second, which its device then drops from its outbox. With `uuidv5(record.id, "label:" + label.id)` both would be one row.
+`planned_labels` and `record_labels` have pairs the server keeps unique. Two offline devices attaching the same label to the same record create two rows, and the server refuses whichever arrives second, which its device then drops from its outbox. With `uuidv5(record.id, "label:" + label.id)` both would be one row, the way a wallet's default categories were settled above.
 
 ### Rotation cost on large wallets
 

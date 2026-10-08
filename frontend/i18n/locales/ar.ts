@@ -191,6 +191,14 @@ export default {
      */
     editLabel: 'تعديل التسمية',
     /**
+     * Label of every button that creates a category: the one at the end of the categories page, and the title and submit button of the modal it opens
+     */
+    createCategory: 'إنشاء فئة',
+    /**
+     * Label of every button that edits a category: a row of the category tree on the categories page, and the title and submit button of the modal it opens
+     */
+    editCategory: 'تعديل الفئة',
+    /**
      * Label of every button that creates a debt: the one at the end of the debts page, and the title and submit button of the modal it opens
      */
     createDebt: 'إنشاء دين',
@@ -721,6 +729,51 @@ export default {
        * Label of the category button while no category is picked yet, and title of the modal listing the categories to pick from
        */
       choose: 'اختر فئة',
+    },
+    categoryFormModal: {
+      /**
+       * Label of the icon field of the category form
+       */
+      icon: 'الأيقونة',
+      /**
+       * Hint below the icon field, telling the user the field takes the name of an icon
+       */
+      iconDescription: 'اسم أيقونة، مثل material-symbols:home-outline-rounded',
+      /**
+       * Label of the field of the category form choosing which category this one sits under
+       */
+      parent: 'داخل',
+      /**
+       * Option of the "Inside" field that puts the category at the top level, under no other
+       */
+      noParent: 'بدون فئة',
+      /**
+       * Shown in the category form when the category is one the wallet needs, such as transfers or adjustments, which can be renamed but not deleted
+       */
+      keyed: 'المحفظة تحتاج هذه الفئة، فيمكن تغيير اسمها دون حذفها.',
+      /**
+       * Error toast shown when a category could not be saved
+       */
+      failed: 'تعذّر حفظ الفئة',
+    },
+    categoryDeleteModal: {
+      /**
+       * Title of the modal to confirm the deletion of a category. The name of the category is interpolated as {name}
+       */
+      title: 'حذف الفئة "{name}"؟',
+      /**
+       * Explanation in the delete modal, telling the user that a record must belong to a category so the ones in this category have to move to another
+       */
+      explanation:
+        'يجب نقل كل معاملة ودفعة مخطّطة فيها إلى فئة أخرى. اختر إلى أين.',
+      /**
+       * Label of the field choosing which category the records move to
+       */
+      destination: 'النقل إلى',
+      /**
+       * Error toast shown when a category could not be deleted
+       */
+      failed: 'تعذّر حذف الفئة',
     },
     overviewAccounts: {
       /**

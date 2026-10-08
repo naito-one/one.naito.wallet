@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import * as schema from '~/db/schema'
-import { categoryTree } from '~/lib/categories'
+import type { CategoryNode } from '~/lib/categories'
 import { useBlackText } from '~/utils'
 
 const props = defineProps<{
@@ -22,10 +22,8 @@ const current = computed(() =>
 
 const defaultColor = '#eee'
 
-const tree = computed(() => categoryTree(props.categories))
-
-function choose(categoryId: string) {
-  selected.value = categoryId
+function choose(category: CategoryNode) {
+  selected.value = category.id
   open.value = false
 }
 </script>
@@ -50,36 +48,7 @@ function choose(categoryId: string) {
 
   <UModal v-model:open="open" :title="$t('components.categoryPicker.choose')">
     <template #body>
-      <ul class="flex flex-col gap-2">
-        <li
-          v-for="category of tree"
-          :key="category.id"
-          class="flex flex-col overflow-hidden rounded-md"
-          :style="{ backgroundColor: category.color }"
-          :class="useBlackText(category.color) ? 'text-black' : 'text-white'"
-        >
-          <button
-            type="button"
-            class="flex cursor-pointer items-center gap-3 p-3 text-left"
-            @click="choose(category.id)"
-          >
-            <UIcon :name="category.icon" />
-            {{ category.name }}
-          </button>
-          <button
-            v-for="child of category.children"
-            :key="child.id"
-            type="button"
-            class="ml-6 flex cursor-pointer items-center gap-3 p-3 text-left"
-            :style="{ backgroundColor: child.color }"
-            :class="useBlackText(child.color) ? 'text-black' : 'text-white'"
-            @click="choose(child.id)"
-          >
-            <UIcon :name="child.icon" />
-            {{ child.name }}
-          </button>
-        </li>
-      </ul>
+      <CategoryTree selectable :categories="categories" @select="choose" />
     </template>
   </UModal>
 </template>

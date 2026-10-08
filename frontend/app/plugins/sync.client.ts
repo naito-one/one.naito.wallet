@@ -9,6 +9,7 @@ import {
   whenDatabaseReady,
 } from '~/db/database'
 import { APIError, ErrCode } from '~/lib/client'
+import { onStorage as onPreferencesStorage } from '~/lib/preferences'
 import {
   attachLocalData,
   authenticatedClient,
@@ -154,6 +155,9 @@ export default defineNuxtPlugin(async () => {
 
   // another tab logging out or changing the password rewrites the stored session, which this tab follows in `onStorage`, and the watch on `session` below stops the engine
   window.addEventListener('storage', onStorage)
+
+  // the device's settings are shared by every tab on it, so a change in one is the answer in all of them
+  window.addEventListener('storage', onPreferencesStorage)
 
   // the tab holding the database going away leaves the engine's live queries registered in a database that no longer exists, and nothing else would notice: its queries keep working, against the new leader, while the subscriptions it needs to see a write are silently dead. `liveIncrementalQuery` follows `leaderEpoch` by itself
   watch(leaderEpoch, () => {

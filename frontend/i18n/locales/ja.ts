@@ -191,6 +191,14 @@ export default {
      */
     editLabel: 'ラベルを編集',
     /**
+     * Label of every button that creates a category: the one at the end of the categories page, and the title and submit button of the modal it opens
+     */
+    createCategory: 'カテゴリーを作成',
+    /**
+     * Label of every button that edits a category: a row of the category tree on the categories page, and the title and submit button of the modal it opens
+     */
+    editCategory: 'カテゴリーを編集',
+    /**
      * Label of every button that creates a debt: the one at the end of the debts page, and the title and submit button of the modal it opens
      */
     createDebt: '貸し借りを作成',
@@ -724,6 +732,53 @@ export default {
        * Label of the category button while no category is picked yet, and title of the modal listing the categories to pick from
        */
       choose: 'カテゴリーを選ぶ',
+    },
+    categoryFormModal: {
+      /**
+       * Label of the icon field of the category form
+       */
+      icon: 'アイコン',
+      /**
+       * Hint below the icon field, telling the user the field takes the name of an icon
+       */
+      iconDescription:
+        'アイコンの名前（例: material-symbols:home-outline-rounded）',
+      /**
+       * Label of the field of the category form choosing which category this one sits under
+       */
+      parent: '親カテゴリー',
+      /**
+       * Option of the "Inside" field that puts the category at the top level, under no other
+       */
+      noParent: 'カテゴリーなし',
+      /**
+       * Shown in the category form when the category is one the wallet needs, such as transfers or adjustments, which can be renamed but not deleted
+       */
+      keyed:
+        'ウォレットにはこのカテゴリーが必要です。名前は変えられますが、削除はできません。',
+      /**
+       * Error toast shown when a category could not be saved
+       */
+      failed: 'カテゴリーを保存できませんでした',
+    },
+    categoryDeleteModal: {
+      /**
+       * Title of the modal to confirm the deletion of a category. The name of the category is interpolated as {name}
+       */
+      title: 'カテゴリー「{name}」を削除しますか？',
+      /**
+       * Explanation in the delete modal, telling the user that a record must belong to a category so the ones in this category have to move to another
+       */
+      explanation:
+        'その中のすべての取引と予定された支払いを別のカテゴリーに移す必要があります。移動先を選んでください。',
+      /**
+       * Label of the field choosing which category the records move to
+       */
+      destination: '移動先',
+      /**
+       * Error toast shown when a category could not be deleted
+       */
+      failed: 'カテゴリーを削除できませんでした',
     },
     overviewAccounts: {
       /**

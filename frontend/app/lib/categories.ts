@@ -1,7 +1,9 @@
 import { and, eq, not } from 'drizzle-orm'
+import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import type { LocalTx } from '~/sync/store'
 import { moneyToNumber, type Money } from './money'
+import { uuidv5 } from './uuid'
 
 /**
  * The category every half of a transfer belongs to
@@ -510,9 +512,20 @@ const DEFAULT_CATEGORIES: CategoryTemplate[] = [
  */
 export async function insertDefaultCategories(tx: LocalTx, walletId: string) {
   const rows: (typeof schema.categories.$inferInsert)[] = []
-  const flatten = (nodes: CategoryTemplate[], categoryId: string | null) => {
+  const flatten = (
+    nodes: CategoryTemplate[],
+    categoryId: string | null,
+    path: string,
+  ) => {
     for (const node of nodes) {
-      const id = crypto.randomUUID()
+      if (node.name.includes('/')) {
+        // the identifier is derived from the names joined by a slash, so a name carrying one could collide with a category nested somewhere else
+        throw new Error(
+          `Default category "${node.name}" cannot have a slash in its name`,
+        )
+      }
+      const here = path ? `${path}/${node.name}` : node.name
+      const id = defaultCategoryId(walletId, here)
       rows.push({
         id,
         walletId,
@@ -522,39 +535,149 @@ export async function insertDefaultCategories(tx: LocalTx, walletId: string) {
         icon: node.icon,
         key: node.key ?? null,
       })
-      flatten(node.children ?? [], id)
+      flatten(node.children ?? [], id, here)
     }
   }
-  flatten(DEFAULT_CATEGORIES, null)
+  flatten(DEFAULT_CATEGORIES, null, '')
   await tx.insert(schema.categories).values(rows)
 }
+
+/**
+ * The identifier a wallet's default category has, derived from the wallet and the category's place in the template
+ *
+ * Seeding one wallet twice therefore writes the same rows rather than a second set of them, and two devices that both seed it collide on the primary key and settle by last-write-wins (docs/decisions.md)
+ *
+ * Every default is derived, not only the ones carrying a `key`: two of those are nested under parents that carry none, so deriving the leaves alone would still leave their parents duplicated
+ *
+ * @param path The template names from the root down to the category, joined by a slash
+ */
+function defaultCategoryId(walletId: string, path: string): string {
+  return uuidv5(walletId, `category:${path}`)
+}
+
+/**
+ * How many levels of categories a wallet may have
+ *
+ * Deep enough to be worth having, shallow enough that a picker stays something you can navigate. The shipped defaults are exactly this deep
+ */
+export const MAX_CATEGORY_DEPTH = 3
 
 /**
  * One category with the categories whose parent it is
  */
 export interface CategoryNode extends schema.Category {
-  children: schema.Category[]
+  children: CategoryNode[]
+}
+
+/**
+ * `id` and every category above it, nearest first
+ *
+ * Stops at a category it has already passed, so a cycle is walked once instead of for ever. One can arrive from another device however carefully this one refuses to make one: `categoryId` is not a foreign key, nothing validates it on the way in, and the server leaves it unchecked (docs/decisions.md)
+ */
+export function categoryAncestors(
+  byId: Map<string, schema.Category>,
+  id: string,
+): schema.Category[] {
+  const line: schema.Category[] = []
+  const seen = new Set<string>()
+  let next: string | null = id
+  while (next && !seen.has(next)) {
+    const category = byId.get(next)
+    if (!category) {
+      break
+    }
+    seen.add(next)
+    line.push(category)
+    next = category.categoryId
+  }
+  return line
+}
+
+/**
+ * Whether walking up from `id` leads back to `id`
+ *
+ * `categoryAncestors` stops before it repeats itself, so its result never shows the loop: a category on one has to be recognised by walking for it. A cycle that does not pass through `id` is not one of its own, and says nothing about where it sits
+ */
+export function onCategoryCycle(
+  byId: Map<string, schema.Category>,
+  id: string,
+): boolean {
+  const seen = new Set<string>([id])
+  let next = byId.get(id)?.categoryId ?? null
+  while (next) {
+    if (next === id) {
+      return true
+    }
+    if (seen.has(next)) {
+      return false
+    }
+    seen.add(next)
+    next = byId.get(next)?.categoryId ?? null
+  }
+  return false
+}
+
+/**
+ * Which level `id` sits on, a root being the first
+ */
+export function categoryDepth(
+  byId: Map<string, schema.Category>,
+  id: string,
+): number {
+  return categoryAncestors(byId, id).length
+}
+
+/**
+ * How many levels `id` takes up with everything under it, a category with no children taking one
+ *
+ * @param path The categories already passed on the way down, which a cycle would otherwise lead through for ever
+ */
+export function categoryHeight(
+  categories: schema.Category[],
+  id: string,
+  path: ReadonlySet<string> = new Set(),
+): number {
+  if (path.has(id)) {
+    return 0
+  }
+  const below = new Set(path).add(id)
+  const children = categories.filter((category) => category.categoryId === id)
+  return (
+    1 +
+    Math.max(
+      0,
+      ...children.map((child) => categoryHeight(categories, child.id, below)),
+    )
+  )
 }
 
 /**
  * The categories as a tree of parents and their children
  *
- * A category whose parent is not in `categories` is a root, the way a record whose category we don't hold is shown without one (docs/architecture.md)
+ * A category whose parent is not in `categories` is a root, the way a record whose category we don't hold is shown without one (docs/architecture.md). So is one caught in a cycle, so that a hierarchy another device left in a bad state is on screen where the user can repair it rather than missing
  *
- * TODO: handle arbitrary category depth. we cannot know the depth of the tree, so this shows two levels
+ * Every category given appears exactly once
  */
 export function categoryTree(categories: schema.Category[]): CategoryNode[] {
   const byId = new Map(categories.map((category) => [category.id, category]))
-  return categories
-    .filter(
-      (category) => !category.categoryId || !byId.has(category.categoryId),
-    )
-    .map((root) => ({
-      ...root,
-      children: categories.filter(
-        (category) => category.categoryId === root.id,
-      ),
-    }))
+  const children = new Map<string, schema.Category[]>()
+  const roots: schema.Category[] = []
+
+  for (const category of categories) {
+    const parent = category.categoryId
+    // a category whose own line leads back to it has no parent to hang under
+    if (!parent || !byId.has(parent) || onCategoryCycle(byId, category.id)) {
+      roots.push(category)
+      continue
+    }
+    children.set(parent, [...(children.get(parent) ?? []), category])
+  }
+
+  const build = (category: schema.Category): CategoryNode => ({
+    ...category,
+    children: (children.get(category.id) ?? []).map(build),
+  })
+  return roots.map(build)
 }
 
 /**
@@ -594,4 +717,227 @@ export async function debtCategory(
     )
   }
   return categoryId
+}
+
+/**
+ * What the user fills in for one category
+ */
+export interface CategoryInput {
+  name: string
+  color: string
+  icon: string
+  /**
+   * The category this one hangs under, or null for a root
+   */
+  categoryId: string | null
+}
+
+/**
+ * One category of the wallet, or a refusal naming what is wrong
+ *
+ * A missing row and a row that is there but unusable are told apart, since `categoryId` is not a foreign key and the database would accept either without a word
+ */
+async function loadCategory(tx: LocalTx, id: string): Promise<schema.Category> {
+  const [category] = await tx
+    .select()
+    .from(schema.categories)
+    .where(eq(schema.categories.id, id))
+  if (!category) {
+    throw new Error(`No category ${id} in this device's copy of the wallet`)
+  }
+  return category
+}
+
+/**
+ * Every category of `walletId` this device holds, deleted ones left out
+ */
+async function walletCategories(tx: LocalTx, walletId: string) {
+  return tx
+    .select()
+    .from(schema.categories)
+    .where(
+      and(
+        eq(schema.categories.walletId, walletId),
+        not(schema.categories.deleted),
+      ),
+    )
+}
+
+/**
+ * Check that `categoryId` can be the parent of something `height` levels tall
+ */
+async function assertParent(
+  tx: LocalTx,
+  walletId: string,
+  categoryId: string | null,
+  height: number,
+) {
+  if (!categoryId) {
+    if (height > MAX_CATEGORY_DEPTH) {
+      throw new Error(
+        `A category ${height} levels tall does not fit in ${MAX_CATEGORY_DEPTH}`,
+      )
+    }
+    return
+  }
+  const parent = await loadCategory(tx, categoryId)
+  if (parent.walletId !== walletId) {
+    throw new Error(`Category ${categoryId} belongs to another wallet`)
+  }
+  if (parent.deleted) {
+    throw new Error(`Category ${categoryId} is deleted`)
+  }
+  const categories = await walletCategories(tx, walletId)
+  const byId = new Map(categories.map((category) => [category.id, category]))
+  const depth = categoryDepth(byId, categoryId) + height
+  if (depth > MAX_CATEGORY_DEPTH) {
+    throw new Error(
+      `Hanging ${height} levels under category ${categoryId} would reach level ${depth}, past ${MAX_CATEGORY_DEPTH}`,
+    )
+  }
+}
+
+/**
+ * Store a category inside a transaction the caller owns
+ *
+ * @returns The new category's id
+ */
+export async function insertCategory(
+  tx: LocalTx,
+  walletId: string,
+  input: CategoryInput,
+): Promise<string> {
+  // a category with nothing under it yet takes one level
+  await assertParent(tx, walletId, input.categoryId, 1)
+  const id = crypto.randomUUID()
+  await tx.insert(schema.categories).values({
+    id,
+    walletId,
+    categoryId: input.categoryId,
+    name: input.name,
+    color: input.color,
+    icon: input.icon,
+    key: null,
+  })
+  return id
+}
+
+/**
+ * Overwrite a category with what the user filled in, moving it and everything under it if the parent changed
+ *
+ * A category cannot be hung under itself or under anything already below it, which would cut the branch off from every root
+ */
+export async function moveCategory(
+  tx: LocalTx,
+  id: string,
+  input: CategoryInput,
+): Promise<void> {
+  const category = await loadCategory(tx, id)
+  if (input.categoryId !== category.categoryId) {
+    if (input.categoryId === id) {
+      throw new Error(`Category ${id} cannot be its own parent`)
+    }
+    const categories = await walletCategories(tx, category.walletId)
+    const byId = new Map(categories.map((one) => [one.id, one]))
+    if (
+      input.categoryId &&
+      categoryAncestors(byId, input.categoryId).some((one) => one.id === id)
+    ) {
+      throw new Error(
+        `Category ${input.categoryId} is below category ${id}, which cannot hang under it`,
+      )
+    }
+    await assertParent(
+      tx,
+      category.walletId,
+      input.categoryId,
+      categoryHeight(categories, id),
+    )
+  }
+  await tx
+    .update(schema.categories)
+    .set({
+      categoryId: input.categoryId,
+      name: input.name,
+      color: input.color,
+      icon: input.icon,
+    })
+    .where(eq(schema.categories.id, id))
+}
+
+/**
+ * Soft delete a category, moving everything filed under it to `destinationId`
+ *
+ * A record and a planned payment must each name a category, so deleting one without saying where its contents go would leave them pointing at a row every query filters out. Deleted records are moved too, so nothing at all is left pointing at it
+ *
+ * The categories directly under it move up to its own parent rather than into the destination: they are categories of their own, not contents, and moving them up can never breach the depth limit since they end up shallower than they were
+ *
+ * A category carrying a `key` is refused: code recognises those by it, and a wallet without them cannot book a transfer, an opening balance or a debt's record
+ */
+export async function removeCategory(
+  tx: LocalTx,
+  id: string,
+  destinationId: string,
+): Promise<void> {
+  const category = await loadCategory(tx, id)
+  if (category.key) {
+    throw new Error(
+      `Category ${id} is the wallet's "${category.key}" category, which it cannot be without`,
+    )
+  }
+  if (category.deleted) {
+    throw new Error(`Category ${id} is already deleted`)
+  }
+  if (destinationId === id) {
+    throw new Error(`Category ${id} cannot be merged into itself`)
+  }
+  const destination = await loadCategory(tx, destinationId)
+  if (destination.walletId !== category.walletId) {
+    throw new Error(`Category ${destinationId} belongs to another wallet`)
+  }
+  if (destination.deleted) {
+    throw new Error(`Category ${destinationId} is deleted`)
+  }
+  if (destination.key === TRANSFERS) {
+    throw new Error(
+      `Every record moved to category ${destinationId} would read as a transfer`,
+    )
+  }
+
+  await tx
+    .update(schema.records)
+    .set({ categoryId: destinationId })
+    .where(eq(schema.records.categoryId, id))
+  await tx
+    .update(schema.planned)
+    .set({ categoryId: destinationId })
+    .where(eq(schema.planned.categoryId, id))
+  await tx
+    .update(schema.categories)
+    .set({ categoryId: category.categoryId })
+    .where(eq(schema.categories.categoryId, id))
+  await tx
+    .update(schema.categories)
+    .set({ deleted: true })
+    .where(eq(schema.categories.id, id))
+}
+
+/**
+ * Store a category
+ *
+ * @returns The new category's id
+ */
+export async function createCategory(walletId: string, input: CategoryInput) {
+  return db.transaction((tx) => insertCategory(tx, walletId, input))
+}
+
+export async function updateCategory(id: string, input: CategoryInput) {
+  await db.transaction((tx) => moveCategory(tx, id, input))
+}
+
+/**
+ * Soft delete a category, moving everything filed under it to `destinationId`
+ */
+export async function deleteCategory(id: string, destinationId: string) {
+  await db.transaction((tx) => removeCategory(tx, id, destinationId))
 }
