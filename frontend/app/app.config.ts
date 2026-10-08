@@ -164,5 +164,10 @@ export default defineAppConfig({
         base: 'w-full',
       },
     },
+    drawer: {
+      slots: {
+        handle: 'mb-4',
+      },
+    },
   },
 })
