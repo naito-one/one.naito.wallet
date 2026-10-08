@@ -3,7 +3,12 @@ import { DateTime } from 'luxon'
 import * as z from 'zod'
 import type { AccountWithBalance } from '~/lib/accounts'
 import * as schema from '~/db/schema'
-import { TRANSFERS } from '~/lib/categories'
+import {
+  isTransfer,
+  recordCategories,
+  recordCategory,
+  TRANSFERS,
+} from '~/lib/categories'
 import { toMoney } from '~/lib/money'
 import {
   createRecord,
@@ -36,10 +41,17 @@ const open = defineModel<boolean>('open', { required: true })
 const { t } = useI18n()
 const failed = useErrorToast()
 
-// a record that is one half of a transfer stays one, and a new record is only a transfer when the caller asked for it
+const categoriesById = computed(
+  () => new Map(props.categories.map((category) => [category.id, category])),
+)
+
+// a record already in the wallet's `transfers` category stays a transfer, and a new record is only a transfer when the caller asked for it
 const transfer = computed(() =>
   props.record
-    ? Boolean(props.record.transferId)
+    ? isTransfer(
+        categoriesById.value.get(props.record.categoryId),
+        props.record.transferId,
+      )
     : Boolean(props.createTransfer),
 )
 // a debt's record is written by the debt, so what belongs to the debt is read-only here
@@ -146,6 +158,11 @@ const transfersCategory = computed(
   () => props.categories.find((category) => category.key === TRANSFERS)?.id,
 )
 
+/**
+ * The categories the picker offers, which leaves out the one that would make the record a transfer
+ */
+const chosenCategories = computed(() => recordCategories(props.categories))
+
 const busy = ref(false)
 const confirmingDelete = ref(false)
 
@@ -157,9 +174,12 @@ async function onSubmit() {
   // make sure we draw the submit button as loading before we start doing the work
   await runAfterRedraw()
   try {
-    const categoryId = transfer.value
-      ? transfersCategory.value
-      : state.categoryId
+    const categoryId = recordCategory({
+      transfer: transfer.value,
+      stored: props.record?.categoryId ?? null,
+      transfers: transfersCategory.value,
+      chosen: state.categoryId,
+    })
     if (!categoryId) {
       throw new Error('No category to store the record under')
     }
@@ -249,7 +269,7 @@ const title = computed(() => {
         >
           <CategoryPicker
             v-model="state.categoryId"
-            :categories="categories"
+            :categories="chosenCategories"
             :disabled="fromDebt"
           />
         </UFormField>

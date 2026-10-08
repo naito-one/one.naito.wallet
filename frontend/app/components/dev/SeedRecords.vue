@@ -2,6 +2,7 @@
 import { DateTime } from 'luxon'
 import type { AccountWithBalance } from '~/lib/accounts'
 import * as schema from '~/db/schema'
+import { recordCategories } from '~/lib/categories'
 import { toMoney } from '~/lib/money'
 import { createRecord } from '~/lib/records'
 
@@ -41,6 +42,9 @@ function randomText() {
   ).join(' ')
 }
 
+// filing a record under the wallet's `transfers` category would make it read as a transfer with no second half, which is not what a random record is meant to be
+const chosenCategories = computed(() => recordCategories(props.categories))
+
 const busy = ref(false)
 
 async function seed() {
@@ -51,7 +55,7 @@ async function seed() {
     for (let i = 0; i < COUNT; i++) {
       await createRecord({
         accountId: choose(props.accounts).id,
-        categoryId: choose(props.categories).id,
+        categoryId: choose(chosenCategories.value).id,
         labelIds: chooseMany(
           props.labels,
           Math.round(Math.random() * props.labels.length),

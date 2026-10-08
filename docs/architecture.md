@@ -32,7 +32,9 @@ Defined twice, as the same tables in two forms. `frontend/app/db/schema.ts` is t
 
 **`debts`** — money owed to or by someone. Carries `closed`, which is stored because it can be set independently of the balance, for instance when writing off a remainder.
 
-**`records`** — a transaction. Belongs to an account and a category, and may reference a debt, a planned payment, or another record. The self-reference is how transfers work: a transfer is two records naming each other through `transfer_id`. That column is deliberately not a foreign key, so that both halves can be written together; the client deletes both halves together, and treats a link whose target it does not hold as no link.
+**`records`** — a transaction. Belongs to an account and a category, and may reference a debt, a planned payment, or another record. A transfer between two of the wallet's accounts is two records naming each other through `transfer_id`. That column is deliberately not a foreign key, so that both halves can be written together; the client deletes both halves together, and treats a link whose target it does not hold as no link.
+
+What makes a record _read_ as a transfer, though, is its category carrying the `transfers` key, not that link. A transfer to or from outside the wallet is one record with nothing to pair with, and an import may hold only one side of a real transfer, so the link is absent in cases where the record is still a transfer. The link counts on its own as well, so a paired record is a transfer whatever category it carries, which is what deleting and editing a pair already assume. `isTransfer` in `frontend/app/lib/categories.ts` is the one place this is decided.
 
 **`planned`** — a recurring or one-time future payment, with a start date and an optional recurrence rule. **`planned_entries`** records a user's decision about one occurrence of it.
 

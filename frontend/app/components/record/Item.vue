@@ -2,6 +2,7 @@
 import { DateTime } from 'luxon'
 import type { AccountWithBalance } from '~/lib/accounts'
 import * as schema from '~/db/schema'
+import { isTransfer } from '~/lib/categories'
 import { useBlackText } from '~/utils'
 
 const props = defineProps<{
@@ -14,7 +15,9 @@ const props = defineProps<{
 const { t, locale } = useI18n()
 
 // both halves of a transfer carry the wallet's `transfers` category, but the entry reads as a transfer rather than as that category
-const transfer = computed(() => Boolean(props.record.transferId))
+const transfer = computed(() =>
+  isTransfer(props.category, props.record.transferId),
+)
 
 const description = computed(() =>
   [props.record.description, props.record.payee].filter(Boolean).join(' - '),

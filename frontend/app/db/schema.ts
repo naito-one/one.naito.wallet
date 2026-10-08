@@ -185,7 +185,8 @@ export const plannedEntries = p.pgTable('planned_entries', {
   ...syncColumns,
 })
 
-// a transfer is two records naming each other in `transferId`. a link whose target isn't stored is not a link
+// what makes a record a transfer is its category carrying the `transfers` key, not `transferId`, which only pairs the two halves of one. a transfer to or from outside the wallet has no second half, and an import may hold only one side (`isTransfer` in app/lib/categories.ts)
+// a transfer between two accounts is two records naming each other in `transferId`. a link whose target isn't stored is not a link
 export const records = p.pgTable(
   'records',
   {

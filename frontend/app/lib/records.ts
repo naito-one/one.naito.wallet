@@ -101,7 +101,7 @@ export async function createRecord(input: RecordInput) {
 /**
  * Store a transfer as two records naming each other: `value` leaves `input.accountId` and arrives on `toAccountId`
  *
- * Both halves carry the wallet's `transfers` category, which statistics exclude
+ * Both halves carry the wallet's `transfers` category, which is what makes each of them read as a transfer and what statistics exclude. `transferId` only pairs them
  *
  * @returns The id of the record money leaves
  */

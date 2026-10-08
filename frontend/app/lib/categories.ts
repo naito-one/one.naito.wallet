@@ -33,6 +33,62 @@ export const PROTECTED_KEYS = [
   DEBTS_RECEIVED,
 ]
 
+/**
+ * True if the record is considered a transfer
+ *
+ * The category is what makes a record one: both halves of a transfer carry the wallet's `transfers` category, and so does a transfer to or from outside the wallet, which has no second half to pair with. `records.transferId` only pairs two halves, so it says nothing about a half whose counterpart was never stored (docs/decisions.md)
+ *
+ * A pairing link still counts on its own, so a record paired with another is a transfer whatever category it carries. That is what `updateRecord` and `deleteRecord` already assume of a pair, and it means a record this device holds without its category is read the way it was before
+ */
+export function isTransfer(
+  category: schema.Category | undefined,
+  transferId: string | null,
+): boolean {
+  return category?.key === TRANSFERS || transferId !== null
+}
+
+/**
+ * The categories the user may file a record under
+ *
+ * The wallet's `transfers` category is left out, since filing a record under it would make the record read as a transfer, which is what the transfer actions are for rather than the category picker
+ */
+export function recordCategories(
+  categories: schema.Category[],
+): schema.Category[] {
+  return categories.filter((category) => category.key !== TRANSFERS)
+}
+
+/**
+ * The category to store a record under, which is not always the one the picker holds
+ *
+ * A transfer's category is decided rather than chosen. A transfer already stored keeps the category it carries, since a wallet can hold more than one category with the `transfers` key and moving the record to whichever comes first is a change nobody asked for
+ *
+ * Undefined when there is no category to store it under at all, which the caller refuses rather than writing a record with none
+ */
+export function recordCategory(options: {
+  /**
+   * True if the record is considered a transfer
+   */
+  transfer: boolean
+  /**
+   * The category the record already carries, or null when it is being created
+   */
+  stored: string | null
+  /**
+   * The wallet's `transfers` category, if it holds one
+   */
+  transfers: string | undefined
+  /**
+   * The category the user picked
+   */
+  chosen: string | null
+}): string | undefined {
+  if (!options.transfer) {
+    return options.chosen ?? undefined
+  }
+  return options.stored ?? options.transfers
+}
+
 interface CategoryTemplate {
   name: string
   color: string

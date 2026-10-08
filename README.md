@@ -8,6 +8,7 @@ A local-first, end-to-end encrypted, self-hostable personal finance app.
 - [`docs/architecture.md`](docs/architecture.md) — data model, sync engine, infrastructure
 - [`docs/decisions.md`](docs/decisions.md) — why the design is the way it is, and what's still open
 - [`docs/deployment.md`](docs/deployment.md) — what a new backend environment needs before it'll boot
+- [`docs/phase-2.md`](docs/phase-2.md) — the Feature Complete sprint: what it covers, in what order, and why
 - [`CHANGELOG.md`](CHANGELOG.md) — what shipped in each release
 
 ## Stack

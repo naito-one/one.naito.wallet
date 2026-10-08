@@ -1,8 +1,5 @@
-import { PGlite } from '@electric-sql/pglite'
-import { live, type PGliteWithLive } from '@electric-sql/pglite/live'
+import { type PGliteWithLive } from '@electric-sql/pglite/live'
 import { eq } from 'drizzle-orm'
-import { PgDialect } from 'drizzle-orm/pg-core/dialect'
-import { drizzle } from 'drizzle-orm/pglite'
 import { ref, watchEffect } from 'vue'
 import {
   afterAll,
@@ -14,8 +11,8 @@ import {
   it,
   vi,
 } from 'vitest'
-import migrations from '../db/migrations/export.json'
 import * as schema from '../db/schema'
+import { createTestDatabase, type TestDatabase } from '../db/testing'
 import type { sync } from '../lib/client'
 import { accountSuite, deriveAccountKeys } from '../lib/crypto/account'
 import {
@@ -537,6 +534,7 @@ function peerGrant(
 // Tests
 // ---------------------------------------------------------------------------
 
+let database: TestDatabase
 let pg: PGliteWithLive
 let db: LocalDb
 let server: FakeServer
@@ -544,33 +542,19 @@ let engine: SyncEngine
 let claim: SignedGrant
 
 // creating a PGlite runs initdb, which takes about 1.5 s, so every test shares one and empties it afterwards
-let tables: string[]
-
 beforeAll(async () => {
-  pg = (await PGlite.create({
-    extensions: { live },
-  })) as unknown as PGliteWithLive
-  db = drizzle(pg as unknown as PGlite, { schema })
-  // @ts-ignore same as app/db/database.ts
-  await new PgDialect().migrate(migrations, db._.session, 'test')
-  const { rows } = await pg.query<{ tablename: string }>(
-    `SELECT tablename FROM pg_tables WHERE schemaname = 'public'`,
-  )
-  tables = rows.map((row) => `"${row.tablename}"`)
+  database = await createTestDatabase()
+  pg = database.pg
+  db = database.db
 })
 
 afterAll(async () => {
-  await pg.close()
+  await database.close()
 })
 
 beforeEach(async () => {
   // a write the previous test's engine finished after stop() would land here and make this test pass or fail by accident
-  const { rows } = await pg.query<{ count: number }>(
-    tables
-      .map((table) => `SELECT count(*)::int FROM ${table}`)
-      .join(' UNION ALL '),
-  )
-  expect(rows.every((row) => row.count === 0)).toBe(true)
+  expect(await database.empty()).toBe(true)
 
   server = new FakeServer()
   engine = new SyncEngine({
@@ -600,8 +584,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await engine.stop()
   endSession()
-  // TRUNCATE fires no row trigger, so nothing is queued in sync_outbox
-  await pg.exec(`TRUNCATE ${tables.join(', ')}`)
+  await database.truncate()
 })
 
 const outbox = () => db.select().from(schema.syncOutbox)
