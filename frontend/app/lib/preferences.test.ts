@@ -32,7 +32,6 @@ const storage = vi.hoisted(() => {
 })
 
 const KEY = 'nt1:wallet:preferences'
-const WALLET = '00000000-0000-4000-8000-000000000001'
 
 /**
  * A tab starting up now, which reads whatever is in storage
@@ -52,7 +51,6 @@ describe('preferences', () => {
     const { preferences } = await freshTab()
 
     expect(preferences.value.hideAmounts).toBe(false)
-    expect(preferences.value.accountOrder).toEqual({})
   })
 
   it('stores what it is given and reads it back in the next tab', async () => {
@@ -64,15 +62,6 @@ describe('preferences', () => {
     expect((await freshTab()).preferences.value.hideAmounts).toBe(true)
   })
 
-  it('leaves the settings it was not given alone', async () => {
-    const { preferences, setPreferences } = await freshTab()
-    setPreferences({ accountOrder: { [WALLET]: ['a', 'b'] } })
-    setPreferences({ hideAmounts: true })
-
-    expect(preferences.value.accountOrder).toEqual({ [WALLET]: ['a', 'b'] })
-    expect(preferences.value.hideAmounts).toBe(true)
-  })
-
   it('falls back to the defaults on a stored value that is not settings at all', async () => {
     storage.items.set(KEY, 'not json')
 
@@ -80,23 +69,16 @@ describe('preferences', () => {
   })
 
   it('falls back to the defaults on a setting stored with the wrong type', async () => {
-    storage.items.set(
-      KEY,
-      JSON.stringify({ hideAmounts: 'yes', accountOrder: { [WALLET]: 'a' } }),
-    )
-    const { preferences } = await freshTab()
+    storage.items.set(KEY, JSON.stringify({ hideAmounts: 'yes' }))
 
-    expect(preferences.value.hideAmounts).toBe(false)
-    expect(preferences.value.accountOrder).toEqual({})
+    expect((await freshTab()).preferences.value.hideAmounts).toBe(false)
   })
 
   it('fills in a setting a stored version did not have', async () => {
-    // a device that stored its settings before a later version added one
-    storage.items.set(KEY, JSON.stringify({ hideAmounts: true }))
-    const { preferences } = await freshTab()
+    // a device that stored its settings before a later version added one, which parses rather than falling back to the defaults wholesale
+    storage.items.set(KEY, JSON.stringify({}))
 
-    expect(preferences.value.hideAmounts).toBe(true)
-    expect(preferences.value.accountOrder).toEqual({})
+    expect((await freshTab()).preferences.value.hideAmounts).toBe(false)
   })
 
   it('starts on the defaults when the device refuses to be read', async () => {

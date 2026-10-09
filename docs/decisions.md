@@ -162,11 +162,11 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 ### Client
 
-**Synchronising the device's settings.** Whether amounts are masked is a choice about the screen in front of you, not about the data, so carrying it to another device would be answering a question nobody asked there. A wallet's account order is one person's order, and a wallet is shared, so the obvious cheap home for it — a sealed column on `wallets`, which `payload` absorbs with no server migration — would hand every holder whichever order was written last. The order is also a manual one, which is the case last-write-wins settles worst: two devices reordering the same accounts do not merge, one simply wins, and the loser's arrangement is gone rather than merely stale. Both live in local storage instead.
+**Synchronising the device's settings.** Whether amounts are masked is a choice about the screen in front of you, not about the data, so carrying it to another device would be answering a question nobody asked there. It lives in local storage instead.
 
 **Replacing a hidden amount with a fixed mask**, such as a run of dots of the same width. It hides more: the figure never reaches the page, so neither its magnitude nor its sign leaks, and a screenshot carries nothing. A hidden amount is blurred in place instead, because the setting answers "somebody can see my screen" rather than "this device must not hold the figure", and the figure is in the page's data either way. Blurring keeps every row its real width, so nothing moves when the setting is turned on, and the amount is readable again the moment it is turned off.
 
-**A user-scoped `preferences` table, sealed under the owner's own key**, the way `known_users` is. It is the right answer for a setting that genuinely should follow the user, and nothing here is one yet: it costs a table in both schemas, the triggers in both, a `protect` on the server, a client registration and a sync level, for two settings that are about the device. Worth revisiting the first time a setting turns up that a second device has to agree about.
+**A user-scoped `preferences` table, sealed under the owner's own key**, the way `known_users` is. It is the right answer for a setting that genuinely should follow the user, and nothing here is one yet: it costs a table in both schemas, the triggers in both, a `protect` on the server, a client registration and a sync level, for one setting that is about the device. Worth revisiting the first time a setting turns up that a second device has to agree about.
 
 **Identifying a wallet's default categories at random.** A category's `key` is sealed in the payload, so the server cannot enforce one `transfers` category per wallet, and the client schema has no constraint to do it either. Seeding the same wallet twice — a retry, or a buggy client — therefore left a second set of defaults that every device then held, with no way to tell which was meant. Every default's identifier is derived instead, as `uuidv5(wallet.id, "category:" + path)` where the path is the template names from the root down. A second seeding writes the same rows, so it collides on the primary key locally and settles by last-write-wins between devices.
 
@@ -331,6 +331,12 @@ Open: the server's share, which isn't measured. `protect` checks each foreign ke
 A debt has no currency of its own: what it holds is the sum of its records, and each of those belongs to an account with its own currency. A debt whose records sit on accounts in different currencies is therefore summed as one number and shown in one of them, which is wrong.
 
 Most likely candidate: convert all to a reference currency of the user's choice for displaying totals. Same will apply to the overview page.
+
+### Where a widget's settings live
+
+The overview's widgets are fixed today. The plan is for the user to choose which widgets the page shows, with each widget carrying its own settings — the accounts widget's sort order being the first of them. Open: whether those settings stay on the device, the way hiding amounts does, or follow the user, the way a sealed per-user row would.
+
+A manual order is the case last-write-wins settles worst, so the cheap synchronised home — a sealed column on `wallets`, which `payload` absorbs with no server migration — is not enough on its own: a wallet is shared, so every holder would be handed whichever order was written last, and two devices reordering the same accounts do not merge, one simply wins and the loser's arrangement is gone rather than merely stale. A per-user home avoids the sharing half of that. Settling it belongs to designing the widget system.
 
 ### Whether `plannedEntry.approved` is needed at all
 

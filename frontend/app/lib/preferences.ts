@@ -4,19 +4,13 @@ import { ref, type Ref } from 'vue'
 /**
  * Settings that belong to the device rather than to the data
  *
- * They are never synchronised and never encrypted, because they hold nothing of the user's wallets. Hiding amounts is a choice about this screen, in this room, and a wallet's account order is one person's, so a wallet shared with someone else would otherwise hand them whichever order was written last (docs/decisions.md)
+ * They are never synchronised and never encrypted, because they hold nothing of the user's wallets. Hiding amounts is a choice about this screen, in this room, so another device has no reason to follow it (docs/decisions.md)
  */
 export interface Preferences {
   /**
    * Whether every amount is masked wherever it is shown
    */
   hideAmounts: boolean
-  /**
-   * The order the user put a wallet's accounts in, as account ids, by wallet id
-   *
-   * Sparse on purpose: an account named here keeps its place, and one that is not sorts after those that are, so an account added on another device appears without the order having to be repaired
-   */
-  accountOrder: Record<string, string[]>
 }
 
 const STORAGE_KEY = 'nt1:wallet:preferences'
@@ -24,11 +18,10 @@ const STORAGE_KEY = 'nt1:wallet:preferences'
 // what a device wrote is not to be trusted: an older version stored fewer settings, and nothing stops anything else writing under the key
 const schema = z.object({
   hideAmounts: z.boolean().default(false),
-  accountOrder: z.record(z.string(), z.array(z.string())).default({}),
 })
 
 function defaults(): Preferences {
-  return { hideAmounts: false, accountOrder: {} }
+  return { hideAmounts: false }
 }
 
 function read(): Preferences {
