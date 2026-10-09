@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addMoney, isZeroMoney, subtractMoney } from './money'
+import { addMoney, isZeroMoney, moneySign, subtractMoney } from './money'
 
 describe('exact arithmetic', () => {
   it('adds two amounts without the drift a float would have', () => {
@@ -42,5 +42,27 @@ describe('zero', () => {
   it('is not the smallest amount the column can hold', () => {
     expect(isZeroMoney('0.0001')).toBe(false)
     expect(isZeroMoney('-0.0001')).toBe(false)
+  })
+})
+
+describe('moneySign', () => {
+  it('says which side of zero an amount is on', () => {
+    expect(moneySign('12.0000')).toBe(1)
+    expect(moneySign('-12.0000')).toBe(-1)
+    expect(moneySign('0.0000')).toBe(0)
+  })
+
+  it('reads the smallest amount the column can hold as either side of zero', () => {
+    // a float would round these to zero, which is why the sign is read off the decimal string
+    expect(moneySign('0.0001')).toBe(1)
+    expect(moneySign('-0.0001')).toBe(-1)
+  })
+
+  it('reads a zero written as negative as zero', () => {
+    expect(moneySign('-0.0000')).toBe(0)
+  })
+
+  it('refuses what is not an amount at all', () => {
+    expect(() => moneySign('twenty')).toThrow()
   })
 })

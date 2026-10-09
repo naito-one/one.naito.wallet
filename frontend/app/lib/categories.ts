@@ -688,6 +688,38 @@ export function categoryTree(categories: schema.Category[]): CategoryNode[] {
 }
 
 /**
+ * The categories `ids` names and every category under them
+ *
+ * An id no category of the wallet carries is in the result on its own, so narrowing a list to a category this device has since deleted leaves nothing rather than everything
+ *
+ * Walks with a seen set, so a cycle another device wrote is passed once instead of for ever
+ */
+export function categorySubtree(
+  categories: schema.Category[],
+  ids: string[],
+): Set<string> {
+  const children = new Map<string, string[]>()
+  for (const category of categories) {
+    const parent = category.categoryId
+    if (parent) {
+      children.set(parent, [...(children.get(parent) ?? []), category.id])
+    }
+  }
+
+  const subtree = new Set<string>()
+  const pending = [...ids]
+  while (pending.length > 0) {
+    const id = pending.pop()!
+    if (subtree.has(id)) {
+      continue
+    }
+    subtree.add(id)
+    pending.push(...(children.get(id) ?? []))
+  }
+  return subtree
+}
+
+/**
  * The id of the wallet's category with `key`, or null when the wallet holds no category with it
  */
 export async function findKeyedCategory(

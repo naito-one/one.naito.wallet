@@ -864,6 +864,40 @@ export default {
        */
       open: 'New record',
     },
+    recordFilter: {
+      /**
+       * Placeholder and accessible name of the box the user types text to look for in, on the records page
+       */
+      search: 'Search payee or description',
+      /**
+       * Placeholder and accessible name of the control narrowing the records to some of the wallet's accounts
+       */
+      accounts: 'Accounts',
+      /**
+       * Placeholder and accessible name of the control narrowing the records to some of the wallet's categories
+       */
+      categories: 'Categories',
+      /**
+       * Accessible name of the control narrowing the records to money coming in or money going out
+       */
+      sign: 'Income or expenses',
+      /**
+       * Option of that control that narrows to neither side, which is how the records page starts
+       */
+      anySign: 'Both',
+      /**
+       * Option of that control that keeps only the records bringing money in
+       */
+      income: 'Income',
+      /**
+       * Option of that control that keeps only the records taking money out
+       */
+      expense: 'Expenses',
+      /**
+       * Button putting every part of the filter but the span back to showing everything
+       */
+      clear: 'Clear',
+    },
     recordFormModal: {
       /**
        * Label of the account a transfer takes money from

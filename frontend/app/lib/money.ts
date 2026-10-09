@@ -67,6 +67,19 @@ export function isZeroMoney(value: Money): boolean {
 }
 
 /**
+ * Which side of zero an amount is on, as 1, -1 or 0
+ *
+ * Read off the decimal string rather than off a float it was converted to, so the smallest amount the column can hold still has a side
+ */
+export function moneySign(value: Money): -1 | 0 | 1 {
+  const units = toUnits(value)
+  if (units === 0n) {
+    return 0
+  }
+  return units < 0n ? -1 : 1
+}
+
+/**
  * Round an amount the user entered to the decimals the interface works in, as an exact decimal string
  */
 export function toMoney(value: number | string): Money {

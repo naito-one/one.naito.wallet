@@ -6,6 +6,7 @@ import {
   ADJUSTMENTS,
   categoryDepth,
   categoryHeight,
+  categorySubtree,
   categoryTree,
   type CategoryInput,
   DEBTS_PAID,
@@ -730,5 +731,50 @@ describe('removeCategory', () => {
     expect(moved?.categoryId).toBe(destination.id)
     expect((await read(destination.id))?.categoryId).toBeNull()
     expect((await read(merging.id))?.deleted).toBe(true)
+  })
+})
+
+describe('categorySubtree', () => {
+  it('takes nothing when no category was named', () => {
+    const parent = category()
+
+    expect(categorySubtree([parent], [])).toEqual(new Set())
+  })
+
+  it('takes a category and everything under it, however deep', () => {
+    const parent = category({ name: 'Food' })
+    const child = category({ name: 'Groceries', categoryId: parent.id })
+    const grandchild = category({ name: 'Bakery', categoryId: child.id })
+    const other = category({ name: 'Rent' })
+
+    expect(
+      categorySubtree([parent, child, grandchild, other], [parent.id]),
+    ).toEqual(new Set([parent.id, child.id, grandchild.id]))
+  })
+
+  it('takes everything under each of the categories named', () => {
+    const food = category({ name: 'Food' })
+    const groceries = category({ name: 'Groceries', categoryId: food.id })
+    const rent = category({ name: 'Rent' })
+
+    expect(
+      categorySubtree([food, groceries, rent], [food.id, rent.id]),
+    ).toEqual(new Set([food.id, groceries.id, rent.id]))
+  })
+
+  it('takes a category the wallet does not hold as itself, so a filter naming it narrows to nothing', () => {
+    // the filter's ids come from a URL, which may name a category this device has since deleted
+    expect(categorySubtree([category()], ['gone'])).toEqual(new Set(['gone']))
+  })
+
+  it('passes a cycle once instead of for ever', () => {
+    // another device can write a cycle however carefully this one refuses to make one
+    const left = category()
+    const right = category({ categoryId: left.id })
+    left.categoryId = right.id
+
+    expect(categorySubtree([left, right], [left.id])).toEqual(
+      new Set([left.id, right.id]),
+    )
   })
 })

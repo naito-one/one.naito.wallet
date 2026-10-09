@@ -1,26 +1,26 @@
 <script setup lang="ts">
 import {
-  DEFAULT_SPAN,
   durationParts,
   DURATION_SPANS,
   PERIOD_SPANS,
   SPANS,
-  spanRange,
   type Span,
 } from '~/lib/spans'
 import { type SelectItem } from '@nuxt/ui'
 
 /**
- * The moments the chosen span covers, which the page queries between
+ * Which span the list covers, as an index into `SPANS`
  */
-const range = defineModel<{ from: Date; to: Date }>('range', {
-  required: true,
-})
+const index = defineModel<number>('spanIndex', { required: true })
+
+/**
+ * How many periods back from the current one the list covers
+ *
+ * The page the user is on belongs to the span they chose, so whoever owns the pair puts it back to the current period when the span changes. This control only ever moves it by one
+ */
+const page = defineModel<number>('page', { required: true })
 
 const { t } = useI18n()
-
-const index = ref(DEFAULT_SPAN)
-const page = ref(0)
 
 const span = computed(() => SPANS[index.value]!)
 
@@ -70,12 +70,6 @@ const current = computed(() => {
   if (page.value === 1) return t(`${key}.previous`)
   // the count picks the plural form the language defines, which the two keys above can't do since how many forms exist differs per language
   return t(`${key}.past`, page.value)
-})
-
-watch(index, () => (page.value = 0))
-
-watchEffect(() => {
-  range.value = spanRange(span.value, page.value)
 })
 </script>
 

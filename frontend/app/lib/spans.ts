@@ -68,3 +68,24 @@ export function spanRange(span: Span, page: number): { from: Date; to: Date } {
     to: (page === 0 ? now : start.minus({ [span.unit]: page - 1 })).toJSDate(),
   }
 }
+
+/**
+ * A span's name in a URL
+ *
+ * A duration is named by how long it is and a period by its unit, so no name is ever a position in `SPANS`: reordering that array would otherwise change which span an existing link asks for
+ */
+export function spanKey(span: Span): string {
+  if (span.type !== 'duration') {
+    return span.unit
+  }
+  const { unit, count } = durationParts(span)
+  return `${count}${unit}`
+}
+
+/**
+ * Which span `key` names, as an index into `SPANS`, or null when no span carries it
+ */
+export function spanIndexFromKey(key: string): number | null {
+  const index = SPANS.findIndex((span) => spanKey(span) === key)
+  return index === -1 ? null : index
+}
