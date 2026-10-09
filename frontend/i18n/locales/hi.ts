@@ -844,7 +844,7 @@ export default {
       /**
        * Message shown when a transfer would move money from an account into itself
        */
-      sameAccount: 'कोई दूसरा खाता होना चाहिए',
+      sameSide: 'कोई दूसरा खाता होना चाहिए',
       /**
        * Label of the category field of a record
        */
@@ -885,10 +885,6 @@ export default {
       deleteFailed: 'लेन-देन मिटाया नहीं जा सका',
     },
     recordItem: {
-      /**
-       * Shown in place of the category of a record that is one half of a transfer
-       */
-      transfer: 'ट्रांसफ़र',
       /**
        * Shown in place of the category of a record whose category this device does not hold
        */

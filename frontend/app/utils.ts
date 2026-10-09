@@ -72,8 +72,8 @@ const white = new Color('white')
 export function useBlackText(backgroundColor: string) {
   const background = new Color(backgroundColor)
   return (
-    Math.abs(background.contrast(black, 'WCAG21')) >
-    Math.abs(background.contrast(white, 'WCAG21'))
+    Math.abs(background.contrast(black, 'APCA')) >
+    Math.abs(background.contrast(white, 'APCA'))
   )
 }
 

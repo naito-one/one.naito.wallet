@@ -846,7 +846,7 @@ export default {
       /**
        * Message shown when a transfer would move money from an account into itself
        */
-      sameAccount: 'Muss ein anderes Konto sein',
+      sameSide: 'Muss ein anderes Konto sein',
       /**
        * Label of the category field of a record
        */
@@ -887,10 +887,6 @@ export default {
       deleteFailed: 'Die Buchung konnte nicht gelöscht werden',
     },
     recordItem: {
-      /**
-       * Shown in place of the category of a record that is one half of a transfer
-       */
-      transfer: 'Umbuchung',
       /**
        * Shown in place of the category of a record whose category this device does not hold
        */

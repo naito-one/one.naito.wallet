@@ -215,6 +215,18 @@ export default {
      */
     createTransfer: 'Create transfer',
     /**
+     * Shown in the record list in place of the category of a transfer between two of the wallet's accounts, and used as the name of the wallet's transfers category when a wallet is created
+     */
+    transfer: 'Transfer',
+    /**
+     * Shown in the record list in place of the category of a transfer to or from somewhere the wallet does not track
+     */
+    transferOutside: 'Transfer outside',
+    /**
+     * Option offered on both sides of a transfer, standing for somewhere the wallet does not track, so that money can be moved in from or out to it
+     */
+    outside: 'Outside',
+    /**
      * Label of every button that edits a record: the tooltip of a record row, and the title and submit button of the modal it opens
      */
     editRecord: 'Edit record',
@@ -757,6 +769,11 @@ export default {
       keyed:
         'The wallet needs this category, so it can be renamed but not deleted.',
       /**
+       * Shown in the category form for the transfers category, whose name the record list does not show, so the user can change neither its name nor the fact it exists
+       */
+      named:
+        'The wallet needs this category, and the app names it, so only its colour and icon can be changed.',
+      /**
        * Error toast shown when a category could not be saved
        */
       failed: 'Could not store the category',
@@ -840,9 +857,9 @@ export default {
        */
       toAccount: 'To account',
       /**
-       * Message shown when a transfer would move money from an account into itself
+       * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
        */
-      sameAccount: 'Must be another account',
+      sameSide: 'Must be the other side of the transfer',
       /**
        * Label of the category field of a record
        */
@@ -883,10 +900,6 @@ export default {
       deleteFailed: 'Could not delete the record',
     },
     recordItem: {
-      /**
-       * Shown in place of the category of a record that is one half of a transfer
-       */
-      transfer: 'Transfer',
       /**
        * Shown in place of the category of a record whose category this device does not hold
        */

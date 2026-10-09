@@ -509,8 +509,14 @@ const DEFAULT_CATEGORIES: CategoryTemplate[] = [
  * Store the categories a new wallet starts with, parents before their children
  *
  * Runs inside the transaction that creates the wallet, so a wallet never exists without the categories a record needs
+ *
+ * @param names The name to give a keyed category, by its key, for the ones the app names itself. Anything left out takes the template's English name, which the user renames
  */
-export async function insertDefaultCategories(tx: LocalTx, walletId: string) {
+export async function insertDefaultCategories(
+  tx: LocalTx,
+  walletId: string,
+  names: Partial<Record<string, string>> = {},
+) {
   const rows: (typeof schema.categories.$inferInsert)[] = []
   const flatten = (
     nodes: CategoryTemplate[],
@@ -530,7 +536,8 @@ export async function insertDefaultCategories(tx: LocalTx, walletId: string) {
         id,
         walletId,
         categoryId,
-        name: node.name,
+        // the identifier comes from the template name, so a translated name changes nothing about which row this is
+        name: (node.key && names[node.key]) || node.name,
         color: node.color,
         icon: node.icon,
         key: node.key ?? null,
@@ -858,7 +865,8 @@ export async function moveCategory(
     .update(schema.categories)
     .set({
       categoryId: input.categoryId,
-      name: input.name,
+      // the record list shows "Transfer" and "Transfer outside" for this category rather than its name, so the name is the app's and stays as the wallet was created with it
+      name: category.key === TRANSFERS ? category.name : input.name,
       color: input.color,
       icon: input.icon,
     })

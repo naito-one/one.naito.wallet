@@ -23,11 +23,16 @@ const description = computed(() =>
   [props.record.description, props.record.payee].filter(Boolean).join(' - '),
 )
 
-const title = computed(() =>
-  transfer.value
-    ? t('components.recordItem.transfer')
-    : (props.category?.name ?? t('components.recordItem.unknownCategory')),
-)
+const title = computed(() => {
+  // a transfer is named by the app rather than by its category, so it reads the same whatever the wallet calls that category
+  if (props.record.transferId) {
+    return t('general.transfer')
+  }
+  if (transfer.value) {
+    return t('general.transferOutside')
+  }
+  return props.category?.name ?? t('components.recordItem.unknownCategory')
+})
 
 const color = computed(() => props.category?.color ?? '#333')
 const icon = computed(

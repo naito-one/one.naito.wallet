@@ -4,6 +4,7 @@ import * as z from 'zod'
 import * as schema from '~/db/schema'
 import {
   createCategory,
+  TRANSFERS,
   updateCategory,
   type CategoryInput,
 } from '~/lib/categories'
@@ -35,6 +36,9 @@ const creating = computed(() => props.category === null)
 
 // a category the wallet recognises by its key keeps that key, and is not the user's to delete
 const keyed = computed(() => Boolean(props.category?.key))
+
+// the record list shows "Transfer" and "Transfer outside" for this category rather than its name, so the name is the app's
+const namedByApp = computed(() => props.category?.key === TRANSFERS)
 
 const formSchema = computed(() =>
   z.object({
@@ -140,7 +144,7 @@ async function onSubmit() {
     <template #body>
       <UForm :schema="formSchema" :state="state" @submit="onSubmit">
         <UFormField required :label="$t('general.name')" name="name">
-          <UInput v-model="state.name" autofocus />
+          <UInput v-model="state.name" :disabled="namedByApp" autofocus />
         </UFormField>
 
         <UFormField
@@ -171,7 +175,11 @@ async function onSubmit() {
         </UFormField>
 
         <p v-if="keyed" class="text-muted mt-2 text-sm">
-          {{ $t('components.categoryFormModal.keyed') }}
+          {{
+            namedByApp
+              ? $t('components.categoryFormModal.named')
+              : $t('components.categoryFormModal.keyed')
+          }}
         </p>
 
         <UButton

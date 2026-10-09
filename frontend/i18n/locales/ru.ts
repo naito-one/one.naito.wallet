@@ -846,7 +846,7 @@ export default {
       /**
        * Message shown when a transfer would move money from an account into itself
        */
-      sameAccount: 'Должен быть другой счёт',
+      sameSide: 'Должен быть другой счёт',
       /**
        * Label of the category field of a record
        */
@@ -887,10 +887,6 @@ export default {
       deleteFailed: 'Не удалось удалить операцию',
     },
     recordItem: {
-      /**
-       * Shown in place of the category of a record that is one half of a transfer
-       */
-      transfer: 'Перевод',
       /**
        * Shown in place of the category of a record whose category this device does not hold
        */

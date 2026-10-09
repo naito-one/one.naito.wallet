@@ -845,7 +845,7 @@ export default {
       /**
        * Message shown when a transfer would move money from an account into itself
        */
-      sameAccount: 'Debe ser otra cuenta',
+      sameSide: 'Debe ser otra cuenta',
       /**
        * Label of the category field of a record
        */
@@ -886,10 +886,6 @@ export default {
       deleteFailed: 'No se pudo eliminar el movimiento',
     },
     recordItem: {
-      /**
-       * Shown in place of the category of a record that is one half of a transfer
-       */
-      transfer: 'Transferencia',
       /**
        * Shown in place of the category of a record whose category this device does not hold
        */

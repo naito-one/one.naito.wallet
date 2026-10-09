@@ -842,7 +842,7 @@ export default {
       /**
        * Message shown when a transfer would move money from an account into itself
        */
-      sameAccount: '別の口座を選んでください',
+      sameSide: '別の口座を選んでください',
       /**
        * Label of the category field of a record
        */
@@ -883,10 +883,6 @@ export default {
       deleteFailed: '取引を削除できませんでした',
     },
     recordItem: {
-      /**
-       * Shown in place of the category of a record that is one half of a transfer
-       */
-      transfer: '振替',
       /**
        * Shown in place of the category of a record whose category this device does not hold
        */

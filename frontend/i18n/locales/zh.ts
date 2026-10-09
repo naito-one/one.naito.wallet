@@ -826,7 +826,7 @@ export default {
       /**
        * Message shown when a transfer would move money from an account into itself
        */
-      sameAccount: '必须是另一个账户',
+      sameSide: '必须是另一个账户',
       /**
        * Label of the category field of a record
        */
@@ -866,10 +866,6 @@ export default {
       deleteFailed: '无法删除交易记录',
     },
     recordItem: {
-      /**
-       * Shown in place of the category of a record that is one half of a transfer
-       */
-      transfer: '转账',
       /**
        * Shown in place of the category of a record whose category this device does not hold
        */

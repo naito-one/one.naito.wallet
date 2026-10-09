@@ -353,6 +353,33 @@ describe('insertDefaultCategories', () => {
     expect(theirs.some((id) => mine.has(id))).toBe(false)
   })
 
+  it('names a keyed category what the caller asked, leaving the others in English', async () => {
+    await db.transaction((tx) =>
+      insertDefaultCategories(tx, WALLET, { [TRANSFERS]: 'Virement' }),
+    )
+    const stored = await db.select().from(schema.categories)
+
+    expect(stored.find((c) => c.key === TRANSFERS)?.name).toBe('Virement')
+    expect(stored.find((c) => c.key === ADJUSTMENTS)?.name).toBe('Adjustments')
+  })
+
+  it('identifies a keyed category by its place in the template, not by the name it was given', async () => {
+    // the name is translated, so deriving the identifier from it would give one wallet different rows per language
+    await db.transaction((tx) =>
+      insertDefaultCategories(tx, WALLET, { [TRANSFERS]: 'Virement' }),
+    )
+    const named = (await db.select().from(schema.categories)).find(
+      (c) => c.key === TRANSFERS,
+    )!
+    await database.truncate()
+    await db.transaction((tx) => insertDefaultCategories(tx, WALLET))
+    const english = (await db.select().from(schema.categories)).find(
+      (c) => c.key === TRANSFERS,
+    )!
+
+    expect(english.id).toBe(named.id)
+  })
+
   it('derives the identifier of a keyed category nested under an unkeyed parent', async () => {
     // the parents of the two nested keyed defaults must be derived as well, or they are what ends up duplicated
     await db.transaction((tx) => insertDefaultCategories(tx, WALLET))
@@ -526,6 +553,27 @@ describe('moveCategory', () => {
     )
 
     expect((await read(moving.id))?.categoryId).toBe(parent.id)
+  })
+
+  it('keeps the name of the transfers category, which the app names rather than the user', async () => {
+    // the record list shows "Transfer" and "Transfer outside" for it, so a name the user typed would never be seen
+    const stored = await store({ key: TRANSFERS, name: 'Transfer' })
+
+    await db.transaction((tx) =>
+      moveCategory(tx, stored.id, input({ name: 'Something else' })),
+    )
+
+    expect((await read(stored.id))?.name).toBe('Transfer')
+  })
+
+  it('takes the name of another protected category, which the user may rename', async () => {
+    const stored = await store({ key: ADJUSTMENTS, name: 'Adjustments' })
+
+    await db.transaction((tx) =>
+      moveCategory(tx, stored.id, input({ name: 'Corrections' })),
+    )
+
+    expect((await read(stored.id))?.name).toBe('Corrections')
   })
 
   it('moves a category caught in a cycle back up to be a root', async () => {

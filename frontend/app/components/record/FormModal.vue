@@ -9,7 +9,7 @@ import {
   recordCategory,
   TRANSFERS,
 } from '~/lib/categories'
-import { toMoney } from '~/lib/money'
+import { negateMoney, toMoney } from '~/lib/money'
 import {
   createRecord,
   createTransfer,
@@ -31,7 +31,7 @@ const props = defineProps<{
    */
   recordLabels: schema.Label[]
   /**
-   * Whether a new record is the two halves of a transfer rather than one record
+   * Whether a new record is a transfer rather than an ordinary record
    */
   createTransfer?: boolean
 }>()
@@ -54,6 +54,13 @@ const transfer = computed(() =>
       )
     : Boolean(props.createTransfer),
 )
+
+/**
+ * Stands for the other side of a transfer to or from outside the wallet, in place of an account id
+ *
+ * Not an account and never stored: a transfer with it on one side is one record on the account on the other side (docs/decisions.md)
+ */
+const OUTSIDE = 'outside'
 // a debt's record is written by the debt, so what belongs to the debt is read-only here
 const fromDebt = computed(() => Boolean(props.record?.debtId))
 
@@ -63,6 +70,14 @@ const accountItems = computed(() =>
     label: account.name,
   })),
 )
+
+/**
+ * The accounts a transfer can name on either side, plus somewhere the wallet does not track
+ */
+const transferItems = computed(() => [
+  ...accountItems.value,
+  { value: OUTSIDE, label: t('general.outside') },
+])
 const labelItems = computed(() =>
   props.labels.map((label) => ({ value: label.id, label: label.name })),
 )
@@ -73,7 +88,11 @@ const formSchema = computed(() =>
       accountId: coercedString.pipe(
         z.string().nonempty({ error: t('validation.nonempty') }),
       ),
-      toAccountId: coercedString,
+      toAccountId: transfer.value
+        ? coercedString.pipe(
+            z.string().nonempty({ error: t('validation.nonempty') }),
+          )
+        : coercedString,
       // a transfer's category is decided for the user, so the field is hidden and nothing is asked of it
       categoryId: transfer.value
         ? z.string().nullable()
@@ -88,13 +107,14 @@ const formSchema = computed(() =>
       ),
       labelIds: z.array(z.string()),
     })
+    // one check covers both ways a transfer can go nowhere: the same account twice, and outside the wallet on both sides
     .refine(
       (fields) =>
         !transfer.value ||
         Boolean(props.record) ||
         fields.accountId !== fields.toAccountId,
       {
-        error: t('components.recordFormModal.sameAccount'),
+        error: t('components.recordFormModal.sameSide'),
         path: ['toAccountId'],
       },
     ),
@@ -125,7 +145,7 @@ function localInput(moment: DateTime) {
 function blank(): FormState {
   return {
     accountId: props.accounts[0]?.id ?? '',
-    toAccountId: props.accounts[1]?.id ?? '',
+    toAccountId: props.accounts[1]?.id ?? OUTSIDE,
     categoryId: null,
     value: 0,
     payee: '',
@@ -194,6 +214,12 @@ async function onSubmit() {
     }
     if (props.record) {
       await updateRecord(props.record, input)
+    } else if (state.accountId === OUTSIDE) {
+      // money arrives from somewhere the wallet does not track, so it is one record on the account it lands in
+      await createRecord({ ...input, accountId: state.toAccountId })
+    } else if (state.toAccountId === OUTSIDE) {
+      // money leaves for somewhere the wallet does not track, so the account it leaves loses it, like the first half of a transfer
+      await createRecord({ ...input, value: negateMoney(input.value) })
     } else if (props.createTransfer) {
       await createTransfer(input, state.toAccountId)
     } else {
@@ -241,13 +267,16 @@ const title = computed(() => {
         <UFormField
           required
           :label="
-            transfer
+            transfer && !record
               ? $t('components.recordFormModal.fromAccount')
               : $t('general.account')
           "
           name="accountId"
         >
-          <USelect v-model="state.accountId" :items="accountItems" />
+          <USelect
+            v-model="state.accountId"
+            :items="transfer && !record ? transferItems : accountItems"
+          />
         </UFormField>
 
         <UFormField
@@ -257,7 +286,7 @@ const title = computed(() => {
           name="toAccountId"
           class="mt-2"
         >
-          <USelect v-model="state.toAccountId" :items="accountItems" />
+          <USelect v-model="state.toAccountId" :items="transferItems" />
         </UFormField>
 
         <UFormField
@@ -360,7 +389,7 @@ const title = computed(() => {
     <template #body>
       <p>
         {{
-          transfer
+          record?.transferId
             ? $t('components.recordFormModal.deleteTransferWarning')
             : $t('components.recordFormModal.deleteWarning')
         }}

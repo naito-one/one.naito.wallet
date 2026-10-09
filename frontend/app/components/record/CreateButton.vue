@@ -2,7 +2,7 @@
 import type { AccountWithBalance } from '~/lib/accounts'
 import * as schema from '~/db/schema'
 
-const props = defineProps<{
+defineProps<{
   accounts: AccountWithBalance[]
   categories: schema.Category[]
   labels: schema.Label[]
@@ -67,7 +67,6 @@ function start(transfer: boolean) {
         }"
         square
         class="rounded-full p-5 shadow-lg"
-        :disabled="props.accounts.length < 2"
         @click="start(true)"
       >
         <UIcon class="text-lg" name="material-symbols:sync-alt-rounded" />

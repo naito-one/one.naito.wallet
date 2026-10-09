@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import * as z from 'zod'
+import { TRANSFERS } from '~/lib/categories'
 import { createWallet } from '~/lib/wallet'
 import { coercedString, runAfterRedraw } from '~/utils'
 
@@ -36,7 +37,8 @@ async function onSubmit() {
   // make sure we draw the submit button as loading before we start doing the work
   await runAfterRedraw()
   try {
-    await createWallet(state.name)
+    // the record list names a transfer itself, so the wallet's transfers category is named the same way rather than in English
+    await createWallet(state.name, { [TRANSFERS]: t('general.transfer') })
     open.value = false
   } catch (e) {
     failed(t('components.walletCreateModal.failed'), e)

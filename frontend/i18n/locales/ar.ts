@@ -837,7 +837,7 @@ export default {
       /**
        * Message shown when a transfer would move money from an account into itself
        */
-      sameAccount: 'يجب أن يكون حسابًا آخر',
+      sameSide: 'يجب أن يكون حسابًا آخر',
       /**
        * Label of the category field of a record
        */
@@ -877,10 +877,6 @@ export default {
       deleteFailed: 'تعذّر حذف المعاملة',
     },
     recordItem: {
-      /**
-       * Shown in place of the category of a record that is one half of a transfer
-       */
-      transfer: 'تحويل',
       /**
        * Shown in place of the category of a record whose category this device does not hold
        */

@@ -846,7 +846,7 @@ export default {
       /**
        * Message shown when a transfer would move money from an account into itself
        */
-      sameAccount: 'Doit être un autre compte',
+      sameSide: 'Doit être un autre compte',
       /**
        * Label of the category field of a record
        */
@@ -887,10 +887,6 @@ export default {
       deleteFailed: "Impossible de supprimer l'opération",
     },
     recordItem: {
-      /**
-       * Shown in place of the category of a record that is one half of a transfer
-       */
-      transfer: 'Virement',
       /**
        * Shown in place of the category of a record whose category this device does not hold
        */

@@ -130,51 +130,62 @@ export async function createTransfer(input: RecordInput, toAccountId: string) {
  * The other half keeps its own account and takes the opposite value, since a transfer moves one amount between two accounts
  *
  * A record of a debt takes the category its new sign calls for rather than the one the user picked, so flipping the sign turns lending into being repaid on its own
+ *
+ * The other half is only written when the two name each other, so an outside transfer and a half whose counterpart was never stored are edited alone
+ */
+export async function writeRecord(
+  tx: LocalTx,
+  record: schema.Record,
+  input: RecordInput,
+): Promise<void> {
+  await tx
+    .update(schema.records)
+    .set({
+      accountId: input.accountId,
+      categoryId: record.debtId
+        ? await debtCategory(
+            tx,
+            await debtWallet(tx, record.debtId),
+            input.value,
+          )
+        : input.categoryId,
+      value: input.value,
+      payee: input.payee,
+      description: input.description,
+      datetime: input.datetime,
+    })
+    .where(eq(schema.records.id, record.id))
+  await setLabels(tx, record.id, input.labelIds)
+
+  if (!record.transferId) {
+    return
+  }
+  // a record cannot be linked both to a debt and a transfer, so no need for the special debt checks below
+  await tx
+    .update(schema.records)
+    .set({
+      value: negateMoney(input.value),
+      payee: input.payee,
+      description: input.description,
+      datetime: input.datetime,
+    })
+    .where(
+      and(
+        eq(schema.records.id, record.transferId),
+        eq(schema.records.transferId, record.id),
+      ),
+    )
+  await setLabels(tx, record.transferId, input.labelIds)
+}
+
+/**
+ * Overwrite a record with what the user filled in, and the other half of a transfer along with it
  */
 export async function updateRecord(
   record: schema.Record,
   input: RecordInput,
 ): Promise<void> {
-  await db.transaction(async (tx) => {
-    await tx
-      .update(schema.records)
-      .set({
-        accountId: input.accountId,
-        categoryId: record.debtId
-          ? await debtCategory(
-              tx,
-              await debtWallet(tx, record.debtId),
-              input.value,
-            )
-          : input.categoryId,
-        value: input.value,
-        payee: input.payee,
-        description: input.description,
-        datetime: input.datetime,
-      })
-      .where(eq(schema.records.id, record.id))
-    await setLabels(tx, record.id, input.labelIds)
-
-    if (!record.transferId) {
-      return
-    }
-    // a record cannot be linked both to a debt and a transfer, so no need for the special debt checks below
-    await tx
-      .update(schema.records)
-      .set({
-        value: negateMoney(input.value),
-        payee: input.payee,
-        description: input.description,
-        datetime: input.datetime,
-      })
-      .where(
-        and(
-          eq(schema.records.id, record.transferId),
-          eq(schema.records.transferId, record.id),
-        ),
-      )
-    await setLabels(tx, record.transferId, input.labelIds)
-  })
+  await db.transaction((tx) => writeRecord(tx, record, input))
 }
 
 /**
@@ -194,18 +205,27 @@ async function debtWallet(tx: LocalTx, debtId: string) {
 }
 
 /**
+ * Soft delete a record inside a transaction the caller owns, and the other half of a transfer along with it
+ */
+export async function removeRecord(
+  tx: LocalTx,
+  record: schema.Record,
+): Promise<void> {
+  // an outside transfer and a half whose counterpart was never stored have nothing to take with them
+  const ids = record.transferId ? [record.id, record.transferId] : [record.id]
+  await tx
+    .update(schema.records)
+    .set({ deleted: true })
+    .where(inArray(schema.records.id, ids))
+  await tx
+    .update(schema.recordLabels)
+    .set({ deleted: true })
+    .where(inArray(schema.recordLabels.recordId, ids))
+}
+
+/**
  * Soft delete a record, and the other half of a transfer along with it, so every device learns it is gone
  */
 export async function deleteRecord(record: schema.Record): Promise<void> {
-  const ids = record.transferId ? [record.id, record.transferId] : [record.id]
-  await db.transaction(async (tx) => {
-    await tx
-      .update(schema.records)
-      .set({ deleted: true })
-      .where(inArray(schema.records.id, ids))
-    await tx
-      .update(schema.recordLabels)
-      .set({ deleted: true })
-      .where(inArray(schema.recordLabels.recordId, ids))
-  })
+  await db.transaction((tx) => removeRecord(tx, record))
 }

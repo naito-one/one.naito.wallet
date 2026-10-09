@@ -35,14 +35,18 @@ async function insertWallet(tx: LocalTx, id: string, name: string) {
 /**
  * Create a wallet holding nothing but its default categories
  *
+ * @param categoryNames The name to give a keyed default category, by its key, for the ones the app names itself rather than the user. The caller translates them, since this is not a component
  * @returns The new wallet's id
  */
-export async function createWallet(name: string) {
+export async function createWallet(
+  name: string,
+  categoryNames: Partial<Record<string, string>> = {},
+) {
   const walletId = crypto.randomUUID()
   await db.transaction(async (tx) => {
     await insertWallet(tx, walletId, name)
     // a fork copies the categories of the wallet it came from instead, so only a wallet created from nothing gets the defaults
-    await insertDefaultCategories(tx, walletId)
+    await insertDefaultCategories(tx, walletId, categoryNames)
   })
   return walletId
 }
