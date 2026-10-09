@@ -96,7 +96,7 @@ The app never sets `op_time` and never talks to the sync engine directly: it wri
 
 Prettier, its one plugin (`prettier-plugin-tailwindcss`, for class sorting) and husky are installed only at the repo root (`pnpm install` there). Neither `backend/` nor `frontend/` carries its own copy, its own `.prettierrc` or its own `.prettierignore` — the single root `.prettierrc` and `.prettierignore` cover the whole repo, since Prettier resolves config and ignore rules per file regardless of which directory it's invoked from. There is no per-workspace `format` script; running `prettier --write .` from the root is the only way to bulk-format, and you shouldn't need to run it.
 
-Write valid code and don't spend effort on its style. A pre-commit hook (`.husky/pre-commit`) formats every staged file before each commit, repo-wide, in one pass. Since commits are the user's to make, this means you never run a formatter yourself during a task — not once, not as a last step. Leave it entirely to the hook.
+Write valid code and don't spend effort on its style. A pre-commit hook (`.husky/pre-commit`) formats every staged file before each commit, repo-wide, in one pass. Since commits are the user's to make, you never run a formatter yourself during a task — not once, not while working, not as a last step before reporting. `prettier --write` and `prettier --check` both add nothing: the hook already covers every file it owns, and a formatter turns valid input into valid output, so there is nothing to confirm either way. A task has no formatting step at all, which makes the order write, typecheck, test, report.
 
 ## Comment style
 

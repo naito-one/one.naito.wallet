@@ -115,6 +115,8 @@ export default defineNuxtConfig({
   seo: {
     // seo utils
     enabled: true,
+    // it's deprecated apparently
+    automaticTwitterTags: false,
   },
   schemaOrg: {
     enabled: false,

@@ -54,6 +54,8 @@ This is deliberate and is the fix for the prototype's least reliable behaviour. 
 
 Setting an opening balance is therefore not a special field but an ordinary record under the protected `adjustments` category, and so is correcting a divergence from a real-world statement. One mechanism replaces three.
 
+Stating what an account holds is therefore a write over its records rather than a column: `writeAccountBalance` in `frontend/app/lib/accounts.ts` subtracts the balance at the stated moment from the stated amount, and books the difference by raising the newest live record at or before that moment when it is already an adjustment, or by inserting one dated at that moment when it is not. Creating an account with an opening balance and correcting an account against a statement both go through it (docs/decisions.md).
+
 ### Foreign key behaviour
 
 Every foreign key in the server schema has an explicit `ON DELETE` rule, chosen per relationship rather than by default. Ordinary deletion in the application is soft — the `deleted` flag — so these fire only on genuine physical deletion, principally when erasing a user entirely.

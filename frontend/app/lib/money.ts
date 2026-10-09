@@ -8,6 +8,64 @@ export type Money = string
 // what the user enters and reads. the column keeps 4 so a future currency with more minor units needs no migration
 const USER_DECIMALS = 2
 
+// the scale of the `numeric(19, 4)` columns, which is how exact an amount can be
+const MONEY_DECIMALS = 4
+
+/**
+ * Zero, with the decimals the amount columns hold
+ */
+export const ZERO_MONEY: Money = '0.0000'
+
+// an optional sign, at least one digit, and at most as many decimals as the column holds. Postgres writes a sum of nothing as a bare `0`, so fewer decimals than the column's scale are acceptable
+const MONEY_PATTERN = /^-?\d+(\.\d{1,4})?$/
+
+/**
+ * An amount as the number of hundredths of a cent it is worth, which is what makes arithmetic on it exact
+ */
+function toUnits(value: Money): bigint {
+  const text = value.trim()
+  if (!MONEY_PATTERN.test(text)) {
+    throw new Error(
+      `Not an amount with at most ${MONEY_DECIMALS} decimals: ${value}`,
+    )
+  }
+  const negative = text.startsWith('-')
+  const [whole, decimals = ''] = (negative ? text.slice(1) : text).split('.')
+  const units = BigInt(whole + decimals.padEnd(MONEY_DECIMALS, '0'))
+  return negative ? -units : units
+}
+
+function fromUnits(units: bigint): Money {
+  const negative = units < 0n
+  const digits = (negative ? -units : units)
+    .toString()
+    .padStart(MONEY_DECIMALS + 1, '0')
+  const whole = digits.slice(0, -MONEY_DECIMALS)
+  const decimals = digits.slice(-MONEY_DECIMALS)
+  return `${negative ? '-' : ''}${whole}.${decimals}`
+}
+
+/**
+ * Add two amounts exactly, which float arithmetic on them would not be
+ */
+export function addMoney(a: Money, b: Money): Money {
+  return fromUnits(toUnits(a) + toUnits(b))
+}
+
+/**
+ * Subtract `b` from `a` exactly, which float arithmetic on them would not be
+ */
+export function subtractMoney(a: Money, b: Money): Money {
+  return fromUnits(toUnits(a) - toUnits(b))
+}
+
+/**
+ * Whether an amount is worth nothing, however many decimals it is written with
+ */
+export function isZeroMoney(value: Money): boolean {
+  return toUnits(value) === 0n
+}
+
 /**
  * Round an amount the user entered to the decimals the interface works in, as an exact decimal string
  */

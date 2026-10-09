@@ -735,6 +735,19 @@ export default {
        */
       openingBalanceDate: 'Opening balance date',
       /**
+       * Label of the field holding what the account holds at a moment the user picks, shown while editing an account
+       */
+      currentBalance: 'Current balance',
+      /**
+       * Description under the current balance field, explaining that stating one books a record under the "Adjustments" category and that leaving the field empty changes nothing
+       */
+      currentBalanceDescription:
+        'Adjust the balance to the current real balance with "Adjustments" records. Leave it empty to keep the balance as it is',
+      /**
+       * Label of the field holding the moment the stated current balance is counted at, shown while editing an account
+       */
+      currentBalanceDate: 'Balance as of',
+      /**
        * Title of the error notification shown when the account could not be stored
        */
       failed: 'Could not save the account',

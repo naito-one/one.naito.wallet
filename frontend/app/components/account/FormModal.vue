@@ -2,7 +2,12 @@
 import { DateTime } from 'luxon'
 import * as z from 'zod'
 import * as schema from '~/db/schema'
-import { createAccount, updateAccount, CURRENCIES } from '~/lib/accounts'
+import {
+  createAccount,
+  updateAccount,
+  CURRENCIES,
+  type BalanceInput,
+} from '~/lib/accounts'
 import { toMoney } from '~/lib/money'
 import { coercedString, runAfterRedraw } from '~/utils'
 
@@ -19,7 +24,6 @@ const open = defineModel<boolean>('open', { required: true })
 const { t } = useI18n()
 const failed = useErrorToast()
 
-// an existing account's opening balance is an ordinary record, which the user edits in the record list, so the field is only offered while creating one
 const creating = computed(() => props.account === null)
 
 const formSchema = computed(() =>
@@ -34,8 +38,15 @@ const formSchema = computed(() =>
     currency: coercedString.pipe(
       z.string().nonempty({ error: t('validation.nonempty') }),
     ),
-    openingBalance: z.coerce.number({ error: t('validation.number') }),
-    openingBalanceDate: coercedString.pipe(
+    // a blank balance means the user is not stating one, which a number would turn into zero
+    balance: coercedString.pipe(
+      z
+        .string()
+        .refine((value) => value === '' || Number.isFinite(Number(value)), {
+          error: t('validation.number'),
+        }),
+    ),
+    balanceDate: coercedString.pipe(
       z.string().nonempty({ error: t('validation.nonempty') }),
     ),
   }),
@@ -50,8 +61,8 @@ function blank(): Schema {
     name: '',
     color: '#bf1e4e',
     currency: CURRENCIES[0],
-    openingBalance: 0,
-    openingBalanceDate: localInput(DateTime.now()),
+    balance: '',
+    balanceDate: localInput(DateTime.now()),
   }
 }
 
@@ -95,19 +106,17 @@ async function onSubmit() {
       color: state.color,
       currency: state.currency,
     }
+    const balance: BalanceInput | null =
+      state.balance === ''
+        ? null
+        : {
+            value: toMoney(state.balance),
+            datetime: DateTime.fromISO(state.balanceDate).toJSDate(),
+          }
     if (props.account) {
-      await updateAccount(props.account.id, input)
+      await updateAccount(props.account.id, input, balance)
     } else {
-      await createAccount(
-        props.walletId,
-        input,
-        state.openingBalance === 0
-          ? null
-          : {
-              value: toMoney(state.openingBalance),
-              datetime: DateTime.fromISO(state.openingBalanceDate).toJSDate(),
-            },
-      )
+      await createAccount(props.walletId, input, balance)
     }
     open.value = false
   } catch (e) {
@@ -151,27 +160,39 @@ async function onSubmit() {
           <USelect v-model="state.currency" :items="currencyItems" />
         </UFormField>
 
-        <template v-if="creating">
-          <UFormField
-            :label="$t('components.accountFormModal.openingBalance')"
-            :description="
-              $t('components.accountFormModal.openingBalanceDescription')
-            "
-            name="openingBalance"
-            class="mt-2"
-          >
-            <UInput v-model="state.openingBalance" type="number" step="0.01" />
-          </UFormField>
+        <UFormField
+          :label="
+            creating
+              ? $t('components.accountFormModal.openingBalance')
+              : $t('components.accountFormModal.currentBalance')
+          "
+          :description="
+            creating
+              ? $t('components.accountFormModal.openingBalanceDescription')
+              : $t('components.accountFormModal.currentBalanceDescription')
+          "
+          name="balance"
+          class="mt-2"
+        >
+          <UInput v-model="state.balance" type="number" step="0.01" />
+        </UFormField>
 
-          <UFormField
-            required
-            :label="$t('components.accountFormModal.openingBalanceDate')"
-            name="openingBalanceDate"
-            class="mt-2"
-          >
-            <UInput v-model="state.openingBalanceDate" type="datetime-local" />
-          </UFormField>
-        </template>
+        <UFormField
+          :required="state.balance !== ''"
+          :label="
+            creating
+              ? $t('components.accountFormModal.openingBalanceDate')
+              : $t('components.accountFormModal.currentBalanceDate')
+          "
+          name="balanceDate"
+          class="mt-2"
+        >
+          <UInput
+            v-model="state.balanceDate"
+            type="datetime-local"
+            :disabled="state.balance === ''"
+          />
+        </UFormField>
 
         <div class="mt-6 flex gap-2">
           <UButton

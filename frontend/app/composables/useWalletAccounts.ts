@@ -1,8 +1,7 @@
 import { and, asc, eq, getTableColumns, not, sql } from 'drizzle-orm'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
-import type { AccountWithBalance } from '~/lib/accounts'
-import type { Money } from '~/lib/money'
+import { balanceAsOf, type AccountWithBalance } from '~/lib/accounts'
 
 /**
  * Every account of a wallet with its live balance
@@ -18,7 +17,7 @@ export default function useWalletAccounts(walletId: MaybeRefOrGetter<string>) {
         .select({
           ...getTableColumns(schema.accounts),
           // records dated in the future are left out, so the balance is what the account holds today
-          balance: sql<Money>`coalesce(sum(${schema.records.value}) filter (where not ${schema.records.deleted} and ${schema.records.datetime} <= now()), 0)`,
+          balance: balanceAsOf(sql`now()`),
         })
         .from(schema.accounts)
         .leftJoin(
