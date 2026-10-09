@@ -26,6 +26,29 @@ export interface DebtRecordInput {
 }
 
 /**
+ * Store a debt inside a transaction the caller owns, with nothing booked on it yet
+ *
+ * A debt whose only entry is a planned payment still to come holds no record at all, which is what a debt opened from the form with a future or recurring date is
+ *
+ * @returns The new debt's id
+ */
+export async function insertDebt(
+  tx: LocalTx,
+  walletId: string,
+  input: DebtInput,
+) {
+  const debtId = crypto.randomUUID()
+  await tx.insert(schema.debts).values({
+    id: debtId,
+    walletId,
+    payee: input.payee,
+    description: input.description,
+    created: new Date(),
+  })
+  return debtId
+}
+
+/**
  * Store a debt together with the record that opens it
  *
  * A negative amount lends money out, a positive one borrows it
@@ -37,18 +60,11 @@ export async function createDebt(
   input: DebtInput,
   first: DebtRecordInput,
 ) {
-  const debtId = crypto.randomUUID()
-  await db.transaction(async (tx) => {
-    await tx.insert(schema.debts).values({
-      id: debtId,
-      walletId,
-      payee: input.payee,
-      description: input.description,
-      created: new Date(),
-    })
+  return db.transaction(async (tx) => {
+    const debtId = await insertDebt(tx, walletId, input)
     await insertDebtRecord(tx, walletId, debtId, input.payee, first)
+    return debtId
   })
-  return debtId
 }
 
 /**

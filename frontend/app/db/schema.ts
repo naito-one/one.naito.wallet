@@ -152,10 +152,22 @@ export const debts = p.pgTable('debts', {
   ...syncColumns,
 })
 
+// a planned payment is a transfer when its category carries the `transfers` key, the way a record is. `toAccountId` names the account the money arrives on, and a planned transfer with none moves it outside the wallet (`isTransfer` in app/lib/categories.ts)
+// what is due at any moment is `startDate` expanded through `recurrenceRule`, computed for display and never stored. a record exists for an occurrence only once the user validated it, under the identifier `occurrenceId` derives
 export const planned = p.pgTable('planned', {
   id: p.uuid().primaryKey().default(defaultUuid),
   accountId: p.uuid('account_id').notNull(),
+  /**
+   * The account the money arrives on, for a planned transfer between two of the wallet's accounts
+   *
+   * Null on everything else, which for a planned transfer means it moves the money outside the wallet. `value` applies to `accountId` with the sign it carries, and the opposite reaches `toAccountId`
+   */
+  toAccountId: p.uuid('to_account_id'),
   categoryId: p.uuid('category_id').notNull(),
+  /**
+   * The debt every record of this planned payment is booked on, or null
+   */
+  debtId: p.uuid('debt_id'),
   name: p.text().notNull(),
   value: money().notNull(),
   payee: p.text(),
@@ -163,6 +175,18 @@ export const planned = p.pgTable('planned', {
   startDate: p.timestamp('start_date', { withTimezone: true }).notNull(),
   // null means a one-time payment
   recurrenceRule: p.text('recurrence_rule'),
+  /**
+   * The IANA zone the recurrence rule is read in, which is what "the same time every month" means when the offset changes under it
+   *
+   * It is stored rather than taken from the device, because expanding the rule has to give every device the same instants: that is what makes the identifier an occurrence derives the same everywhere. Null, on a row written before this column or by another implementation, is read as UTC
+   */
+  timezone: p.text(),
+  /**
+   * Whether an occurrence becomes a record on its own once its date has passed, rather than waiting for the user to validate it
+   *
+   * This is the only write the app makes without the user acting in the moment, so it only runs on a device that has finished its first sync (docs/decisions.md)
+   */
+  autoValidate: p.boolean('auto_validate').notNull().default(false),
   created: p.timestamp({ withTimezone: true }).notNull(),
   ...syncColumns,
 })
@@ -176,11 +200,14 @@ export const plannedLabels = p.pgTable('planned_labels', {
   ...syncColumns,
 })
 
+/**
+ * One occurrence of a planned payment the user does not want
+ *
+ * The row's existence is the dismissal, so there is nothing to store beside which occurrence it is: an approved occurrence is a `records` row under the identifier `occurrenceId` derives, and an occurrence with neither is still waiting (docs/decisions.md). Wanting a dismissed occurrence after all soft deletes the row, and dismissing it again revives it, the way a label taken off a record does
+ */
 export const plannedEntries = p.pgTable('planned_entries', {
   id: p.uuid().primaryKey().default(defaultUuid),
   plannedId: p.uuid('planned_id').notNull(),
-  approved: p.boolean().notNull().default(false),
-  dismissed: p.boolean().notNull().default(false),
   plannedDate: p.timestamp('planned_date', { withTimezone: true }).notNull(),
   ...syncColumns,
 })

@@ -211,10 +211,6 @@ export default {
      */
     createRecord: 'Crear movimiento',
     /**
-     * Label of every button that creates a transfer, which is money moved between two accounts of the wallet: the tooltip of the entry in the create menu, and the title and submit button of the modal it opens
-     */
-    createTransfer: 'Crear transferencia',
-    /**
      * Label of every button that edits a record: the tooltip of a record row, and the title and submit button of the modal it opens
      */
     editRecord: 'Editar movimiento',
@@ -1560,28 +1556,9 @@ export default {
        */
       descriptionPlaceholder: 'Entradas del concierto',
       /**
-       * Description of the amount field of the debt form, saying which sign means what
-       */
-      valueDescription:
-        'Un importe negativo presta dinero, uno positivo lo recibe prestado.',
-      /**
        * Title of the error notification shown when storing the debt fails
        */
       failed: 'No se pudo guardar la deuda',
-    },
-    debtRecordFormModal: {
-      /**
-       * Description of the amount field of the form adding a record to a debt, where what would settle the debt is interpolated as {amount}
-       */
-      valueDescription: '{amount} liquida esta deuda.',
-      /**
-       * Placeholder of the description field of the form adding a record to a debt
-       */
-      descriptionPlaceholder: 'Primer reembolso',
-      /**
-       * Title of the error notification shown when storing the record fails
-       */
-      failed: 'No se pudo guardar el movimiento',
     },
     unlockModal: {
       /**

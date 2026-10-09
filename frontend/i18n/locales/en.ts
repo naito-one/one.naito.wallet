@@ -95,6 +95,21 @@ export default {
       description:
         "It may have been deleted, or the link may be wrong. Open it from the list of the wallet's debts instead.",
     },
+    plannedNotFound: {
+      /**
+       * Title of the toast shown when the planned payment a link names doesn't exist on this device. The user is sent to the wallet's planned payments at the same time
+       */
+      title: "This planned payment doesn't exist",
+      /**
+       * Description of the toast shown when the planned payment a link names doesn't exist on this device. The user is sent to the wallet's planned payments at the same time
+       */
+      description:
+        "It may have been deleted, or the link may be wrong. Open it from the list of the wallet's planned payments instead.",
+    },
+    /**
+     * Placeholder of a search field that narrows a list to what matches it
+     */
+    search: 'Search',
     /**
      * Label of the button that closes a modal without doing anything
      */
@@ -214,10 +229,6 @@ export default {
      * Label of every button that creates a record: the tooltip of the entry in the create menu, and the title and submit button of the modal it opens
      */
     createRecord: 'Create record',
-    /**
-     * Label of every button that creates a transfer, which is money moved between two accounts of the wallet: the tooltip of the entry in the create menu, and the title and submit button of the modal it opens
-     */
-    createTransfer: 'Create transfer',
     /**
      * Shown in the record list in place of the category of a transfer between two of the wallet's accounts, and used as the name of the wallet's transfers category when a wallet is created
      */
@@ -641,9 +652,51 @@ export default {
        */
       'wallets-walletId-planned': 'Planned payments',
       /**
-       * Shown in place of the list when the wallet has no planned payment. They cannot be created yet
+       * Shown in place of the list when the wallet has no planned payment
        */
       empty: 'This wallet has no planned payment.',
+      /**
+       * Shown in place of the list when the wallet has planned payments but none matches the filter and the search
+       */
+      noMatch: 'No planned payment matches.',
+      /**
+       * Title of the error notification shown when the payments that have come due could not be recorded
+       */
+      materialiseFailed: 'Could not record the payments that are due',
+    },
+    'wallets-walletId-planned-plannedId': {
+      /**
+       * Title of the page of one planned payment of a wallet
+       */
+      'wallets-walletId-planned-plannedId': 'Planned payment',
+      /**
+       * Label of the button turning one payment that has come due into a record
+       */
+      validate: 'Record it',
+      /**
+       * Label of the button saying the user does not want one payment of a planned payment
+       */
+      dismiss: 'Skip this payment',
+      /**
+       * Label of the button that wants a skipped payment after all
+       */
+      restore: 'Unskip this payment',
+      /**
+       * Shown under the date of a payment the user said they do not want
+       */
+      dismissed: 'Skipped',
+      /**
+       * Shown under the date of the next payment, which has not come due yet
+       */
+      upcoming: 'Still to come',
+      /**
+       * Shown under the date of a payment that has come due and is waiting for the user to confirm it
+       */
+      waiting: 'Waiting for you',
+      /**
+       * Title of the error notification shown when skipping a payment, or wanting it again, could not be stored
+       */
+      dismissFailed: 'Could not change this payment',
     },
     'wallets-walletId-debts': {
       /**
@@ -949,6 +1002,159 @@ export default {
        * Title of the error notification shown when the record could not be deleted
        */
       deleteFailed: 'Could not delete the record',
+      /**
+       * Label of the field choosing whether the entry is money coming in, money going out, or money moving between two accounts
+       */
+      kind: 'Kind',
+      kinds: {
+        /**
+         * Option of the kind field for money coming into the wallet
+         */
+        income: 'Income',
+        /**
+         * Option of the kind field for money going out of the wallet
+         */
+        expense: 'Expense',
+        /**
+         * Option of the kind field for money moving between two accounts, or in or out of the wallet without being earned or spent
+         */
+        transfer: 'Transfer',
+      },
+      /**
+       * Label of the switch turning an entry into one that comes round again on a schedule
+       */
+      recurring: 'Repeats',
+      /**
+       * Label of the field choosing how often a recurring entry comes round
+       */
+      recurrence: 'How often',
+      recurrences: {
+        /**
+         * Option of the recurrence field, and how a planned payment due every day is described in a list
+         */
+        daily: 'Every day',
+        /**
+         * Option of the recurrence field, and how a planned payment due every week is described in a list
+         */
+        weekly: 'Every week',
+        /**
+         * Option of the recurrence field, and how a planned payment due every month is described in a list
+         */
+        monthly: 'Every month',
+        /**
+         * Option of the recurrence field, and how a planned payment due every year is described in a list
+         */
+        yearly: 'Every year',
+      },
+      /**
+       * Label of the switch that lets each occurrence of a recurring payment become a record on its own once its date has passed
+       */
+      autoValidate: 'Record it for me',
+      /**
+       * Description under the switch that lets each occurrence become a record on its own
+       */
+      autoValidateHelp:
+        'Each payment is recorded once its date has passed, instead of waiting for you to confirm it.',
+      /**
+       * Label of the field holding when a planned payment starts, which replaces the date of a one-off entry
+       */
+      startDate: 'Starts on',
+      /**
+       * Description under the start date field while a planned payment is being edited, where leaving the field empty keeps the date it has
+       */
+      startDateHelp:
+        'Leave this empty to keep the current start date. A new one has to come after every payment already recorded.',
+      /**
+       * Message shown under the start date field when the new one would fall on or before a payment that was already recorded
+       */
+      badStartDate: 'Invalid date and time',
+      /**
+       * Title of the toast explaining why a new start date was refused
+       */
+      badStartDateTitle: 'This start date cannot be used',
+      /**
+       * Description of the toast explaining why a new start date was refused
+       */
+      badStartDateHelp:
+        'Moving the start date re-plans every payment after it, so it has to come after the last payment already recorded. Nothing already recorded is changed.',
+      /**
+       * Label of the button that books the entry on a debt, and title of the modal listing the debts to pick from
+       */
+      linkDebt: 'Link to a debt',
+      /**
+       * Label of the option opening a debt the wallet does not have yet, in the list of debts to pick from
+       */
+      newDebt: 'New debt',
+      /**
+       * Label of the button that takes the entry off the debt it is booked on, leaving the entry as it is
+       */
+      unlinkDebt: 'Unlink from debt',
+      /**
+       * Title of the form while a planned payment is being edited
+       */
+      editPlanned: 'Edit planned payment',
+      /**
+       * Title of the form while one payment of a planned payment is being turned into a record
+       */
+      validate: 'Record this payment',
+      /**
+       * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
+       */
+      pastTitle: 'This date has passed',
+      /**
+       * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
+       */
+      pastWarning:
+        'The date you picked has passed, so this will be recorded as an ordinary entry rather than planned. Cancel to change the date.',
+      /**
+       * Paragraph of the modal confirming the deletion of a planned payment, where the records it already produced stay
+       */
+      deletePlannedWarning:
+        'This planned payment will be deleted on every device holding this wallet. The entries it already recorded are kept.',
+    },
+    plannedItem: {
+      /**
+       * Shown in place of the name of a planned payment that has none, which a one-off payment needs no description for
+       */
+      unnamed: 'Planned payment',
+      /**
+       * How a planned payment that happens only once is described where the others name how often they come round
+       */
+      once: 'Once',
+      /**
+       * Badge counting the payments of one planned payment that have come due and are waiting for the user to confirm them
+       */
+      waiting: '{n} waiting | {n} waiting | {n} waiting',
+    },
+    plannedFilterBar: {
+      kinds: {
+        /**
+         * Option of the filter that leaves every planned payment in the list
+         */
+        all: 'All',
+        /**
+         * Option of the filter that leaves only the planned payments bringing money in
+         */
+        income: 'Income',
+        /**
+         * Option of the filter that leaves only the planned payments taking money out
+         */
+        expense: 'Expenses',
+        /**
+         * Option of the filter that leaves only the planned transfers
+         */
+        transfer: 'Transfers',
+      },
+      sorts: {
+        /**
+         * Option ordering the planned payments by name, from A to Z
+         */
+        name: 'By name',
+        /**
+         * Option ordering the planned payments by when they next come round, soonest first
+         */
+        next: 'By next date',
+      },
     },
     recordItem: {
       /**
@@ -1618,28 +1824,9 @@ export default {
        */
       descriptionPlaceholder: 'Concert tickets',
       /**
-       * Description of the amount field of the debt form, saying which sign means what
-       */
-      valueDescription:
-        'A negative amount lends money out, a positive one borrows it.',
-      /**
        * Title of the error notification shown when storing the debt fails
        */
       failed: 'Could not store the debt',
-    },
-    debtRecordFormModal: {
-      /**
-       * Description of the amount field of the form adding a record to a debt, where what would settle the debt is interpolated as {amount}
-       */
-      valueDescription: '{amount} settles this debt.',
-      /**
-       * Placeholder of the description field of the form adding a record to a debt
-       */
-      descriptionPlaceholder: 'First repayment',
-      /**
-       * Title of the error notification shown when storing the record fails
-       */
-      failed: 'Could not store the record',
     },
     unlockModal: {
       /**

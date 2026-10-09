@@ -3,6 +3,8 @@ import type { AccountWithBalance } from '~/lib/accounts'
 import * as schema from '~/db/schema'
 
 const props = defineProps<{
+  walletId: string
+  debts: schema.Debt[]
   accounts: AccountWithBalance[]
   categories: schema.Category[]
   labels: schema.Label[]
@@ -45,6 +47,8 @@ const editingOpen = useTargetModal(editing)
 
   <RecordFormModal
     v-model:open="editingOpen"
+    :wallet-id="walletId"
+    :debts="debts"
     :accounts="accounts"
     :categories="categories"
     :labels="labels"

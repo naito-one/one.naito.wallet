@@ -1,6 +1,6 @@
 {
-  "id": "a35cc1eb-ddb6-4069-bb6b-4f99c070d74c",
-  "prevId": "6f09b598-899f-4ec5-ab7d-d0ab0f9461c0",
+  "id": "78ebe413-8863-4737-a547-9edcd7e02bdd",
+  "prevId": "618dfa94-fa2b-43a3-be20-301a6a8d8e81",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -387,11 +387,23 @@
           "primaryKey": false,
           "notNull": true
         },
+        "to_account_id": {
+          "name": "to_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "category_id": {
           "name": "category_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
+        },
+        "debt_id": {
+          "name": "debt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "payload": {
           "name": "payload",
@@ -441,6 +453,19 @@
           "onUpdate": "no action",
           "onDelete": "cascade"
         },
+        "planned_to_account_id_accounts_id_fk": {
+          "name": "planned_to_account_id_accounts_id_fk",
+          "tableFrom": "planned",
+          "columnsFrom": [
+            "to_account_id"
+          ],
+          "tableTo": "accounts",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        },
         "planned_category_id_categories_id_fk": {
           "name": "planned_category_id_categories_id_fk",
           "tableFrom": "planned",
@@ -453,6 +478,19 @@
           ],
           "onUpdate": "no action",
           "onDelete": "cascade"
+        },
+        "planned_debt_id_debts_id_fk": {
+          "name": "planned_debt_id_debts_id_fk",
+          "tableFrom": "planned",
+          "columnsFrom": [
+            "debt_id"
+          ],
+          "tableTo": "debts",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
         }
       },
       "compositePrimaryKeys": {},

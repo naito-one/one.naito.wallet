@@ -211,10 +211,6 @@ export default {
      */
     createRecord: 'Создать операцию',
     /**
-     * Label of every button that creates a transfer, which is money moved between two accounts of the wallet: the tooltip of the entry in the create menu, and the title and submit button of the modal it opens
-     */
-    createTransfer: 'Создать перевод',
-    /**
      * Label of every button that edits a record: the tooltip of a record row, and the title and submit button of the modal it opens
      */
     editRecord: 'Изменить операцию',
@@ -1561,28 +1557,9 @@ export default {
        */
       descriptionPlaceholder: 'Билеты на концерт',
       /**
-       * Description of the amount field of the debt form, saying which sign means what
-       */
-      valueDescription:
-        'Отрицательная сумма даёт деньги в долг, положительная берёт их в долг.',
-      /**
        * Title of the error notification shown when storing the debt fails
        */
       failed: 'Не удалось сохранить долг',
-    },
-    debtRecordFormModal: {
-      /**
-       * Description of the amount field of the form adding a record to a debt, where what would settle the debt is interpolated as {amount}
-       */
-      valueDescription: '{amount} полностью погашает этот долг.',
-      /**
-       * Placeholder of the description field of the form adding a record to a debt
-       */
-      descriptionPlaceholder: 'Первый платёж',
-      /**
-       * Title of the error notification shown when storing the record fails
-       */
-      failed: 'Не удалось сохранить операцию',
     },
     unlockModal: {
       /**

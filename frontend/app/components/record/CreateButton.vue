@@ -3,84 +3,40 @@ import type { AccountWithBalance } from '~/lib/accounts'
 import * as schema from '~/db/schema'
 
 defineProps<{
+  walletId: string
   accounts: AccountWithBalance[]
   categories: schema.Category[]
   labels: schema.Label[]
+  debts: schema.Debt[]
 }>()
 
+// one button and one form: whether the entry is income, an expense or a transfer is a control inside it
 const openForm = ref(false)
-const openMenu = ref(false)
-const asTransfer = ref(false)
-
-const menu = useTemplateRef('menu')
-
-onClickOutside(menu, () => (openMenu.value = false))
-
-function start(transfer: boolean) {
-  asTransfer.value = transfer
-  openForm.value = true
-  openMenu.value = false
-}
 </script>
 
 <template>
-  <ul
-    class="fixed right-8 bottom-16 flex flex-col-reverse items-end gap-4 print:hidden"
-    ref="menu"
-  >
-    <li v-if="!openMenu">
+  <ul class="fixed right-8 bottom-16 flex items-end gap-4 print:hidden">
+    <li>
       <IconButton
         :label="$t('components.recordCreateButton.open')"
         :tooltip="{ content: { side: 'left' } }"
         square
         class="rounded-full p-5 shadow-lg"
-        @click="openMenu = true"
+        @click="openForm = true"
       >
         <UIcon class="text-lg" name="material-symbols:add-rounded" />
-      </IconButton>
-    </li>
-    <li v-if="openMenu">
-      <IconButton
-        :label="$t('general.createRecord')"
-        :tooltip="{
-          content: { side: 'left' },
-          ui: { content: 'text-base rounded-md animate-none!' },
-          open: true,
-        }"
-        square
-        class="rounded-full p-5 shadow-lg"
-        @click="start(false)"
-      >
-        <UIcon
-          class="text-lg"
-          name="material-symbols:receipt-long-outline-rounded"
-        />
-      </IconButton>
-    </li>
-    <li v-if="openMenu">
-      <IconButton
-        :label="$t('general.createTransfer')"
-        :tooltip="{
-          content: { side: 'left' },
-          ui: { content: 'text-base rounded-md animate-none!' },
-          open: true,
-        }"
-        square
-        class="rounded-full p-5 shadow-lg"
-        @click="start(true)"
-      >
-        <UIcon class="text-lg" name="material-symbols:sync-alt-rounded" />
       </IconButton>
     </li>
   </ul>
 
   <RecordFormModal
     v-model:open="openForm"
+    :wallet-id="walletId"
     :accounts="accounts"
     :categories="categories"
     :labels="labels"
+    :debts="debts"
     :record="null"
     :record-labels="[]"
-    :create-transfer="asTransfer"
   />
 </template>

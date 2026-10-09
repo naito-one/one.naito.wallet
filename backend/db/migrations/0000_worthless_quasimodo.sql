@@ -52,7 +52,9 @@ CREATE TABLE "labels" (
 CREATE TABLE "planned" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"account_id" uuid NOT NULL,
+	"to_account_id" uuid,
 	"category_id" uuid NOT NULL,
+	"debt_id" uuid,
 	"payload" "bytea" NOT NULL,
 	"cipher_suite" text NOT NULL,
 	"op_time" timestamp with time zone NOT NULL,
@@ -168,7 +170,9 @@ ALTER TABLE "debts" ADD CONSTRAINT "debts_wallet_id_wallets_id_fk" FOREIGN KEY (
 ALTER TABLE "known_users" ADD CONSTRAINT "known_users_owner_id_users_id_fk" FOREIGN KEY ("owner_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "labels" ADD CONSTRAINT "labels_wallet_id_wallets_id_fk" FOREIGN KEY ("wallet_id") REFERENCES "public"."wallets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "planned" ADD CONSTRAINT "planned_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "planned" ADD CONSTRAINT "planned_to_account_id_accounts_id_fk" FOREIGN KEY ("to_account_id") REFERENCES "public"."accounts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "planned" ADD CONSTRAINT "planned_category_id_categories_id_fk" FOREIGN KEY ("category_id") REFERENCES "public"."categories"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "planned" ADD CONSTRAINT "planned_debt_id_debts_id_fk" FOREIGN KEY ("debt_id") REFERENCES "public"."debts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "planned_entries" ADD CONSTRAINT "planned_entries_planned_id_planned_id_fk" FOREIGN KEY ("planned_id") REFERENCES "public"."planned"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "planned_labels" ADD CONSTRAINT "planned_labels_planned_id_planned_id_fk" FOREIGN KEY ("planned_id") REFERENCES "public"."planned"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "planned_labels" ADD CONSTRAINT "planned_labels_label_id_labels_id_fk" FOREIGN KEY ("label_id") REFERENCES "public"."labels"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

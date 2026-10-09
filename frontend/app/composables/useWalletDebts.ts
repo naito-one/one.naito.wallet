@@ -4,7 +4,7 @@ import * as schema from '~/db/schema'
 import type { Money } from '~/lib/money'
 
 /**
- * A debt and what it still holds, which is the sum of its records and is never stored (docs/architecture.md)
+ * A debt and what it still holds, which is the sum of its records and is never stored
  *
  * A positive balance means we borrowed the money, a negative one that we lent it
  */

@@ -207,10 +207,6 @@ export default {
      */
     createRecord: '创建交易记录',
     /**
-     * Label of every button that creates a transfer, which is money moved between two accounts of the wallet: the tooltip of the entry in the create menu, and the title and submit button of the modal it opens
-     */
-    createTransfer: '创建转账',
-    /**
      * Label of every button that edits a record: the tooltip of a record row, and the title and submit button of the modal it opens
      */
     editRecord: '编辑交易记录',
@@ -1524,27 +1520,9 @@ export default {
        */
       descriptionPlaceholder: '演唱会门票',
       /**
-       * Description of the amount field of the debt form, saying which sign means what
-       */
-      valueDescription: '负数金额表示借出，正数金额表示借入。',
-      /**
        * Title of the error notification shown when storing the debt fails
        */
       failed: '无法保存借贷',
-    },
-    debtRecordFormModal: {
-      /**
-       * Description of the amount field of the form adding a record to a debt, where what would settle the debt is interpolated as {amount}
-       */
-      valueDescription: '{amount} 可结清这笔借贷。',
-      /**
-       * Placeholder of the description field of the form adding a record to a debt
-       */
-      descriptionPlaceholder: '第一次还款',
-      /**
-       * Title of the error notification shown when storing the record fails
-       */
-      failed: '无法保存交易记录',
     },
     unlockModal: {
       /**

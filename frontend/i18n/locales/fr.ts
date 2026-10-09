@@ -211,10 +211,6 @@ export default {
      */
     createRecord: 'Créer une opération',
     /**
-     * Label of every button that creates a transfer, which is money moved between two accounts of the wallet: the tooltip of the entry in the create menu, and the title and submit button of the modal it opens
-     */
-    createTransfer: 'Créer un virement',
-    /**
      * Label of every button that edits a record: the tooltip of a record row, and the title and submit button of the modal it opens
      */
     editRecord: "Modifier l'opération",
@@ -1563,28 +1559,9 @@ export default {
        */
       descriptionPlaceholder: 'Billets de concert',
       /**
-       * Description of the amount field of the debt form, saying which sign means what
-       */
-      valueDescription:
-        'Un montant négatif prête de l’argent, un montant positif en emprunte.',
-      /**
        * Title of the error notification shown when storing the debt fails
        */
       failed: "Impossible d'enregistrer la dette",
-    },
-    debtRecordFormModal: {
-      /**
-       * Description of the amount field of the form adding a record to a debt, where what would settle the debt is interpolated as {amount}
-       */
-      valueDescription: '{amount} règle cette dette.',
-      /**
-       * Placeholder of the description field of the form adding a record to a debt
-       */
-      descriptionPlaceholder: 'Premier remboursement',
-      /**
-       * Title of the error notification shown when storing the record fails
-       */
-      failed: "Impossible d'enregistrer l'opération",
     },
     unlockModal: {
       /**

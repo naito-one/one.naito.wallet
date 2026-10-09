@@ -1,7 +1,14 @@
 <script setup lang="ts">
 definePageMeta({
   layout: 'wallet',
-  sync: ['accounts', 'categories', 'labels', 'records', 'record_labels'],
+  sync: [
+    'accounts',
+    'categories',
+    'labels',
+    'debts',
+    'records',
+    'record_labels',
+  ],
 })
 
 const route = useRoute()
@@ -14,6 +21,7 @@ const walletId = computed(() => route.params.walletId as string)
 
 const { accounts, categories, labels, labelsByRecord, queries } =
   useWalletData(walletId)
+const { debts } = useWalletDebts(walletId)
 
 const loading = useFirstSync(
   ['accounts', 'categories', 'labels'],
@@ -47,6 +55,7 @@ const shown = ref(new Set<string>())
       :categories="categories"
       :labels="labels"
       :labels-by-record="labelsByRecord"
+      :debts="debts"
       :shown="shown"
     />
 
@@ -58,9 +67,11 @@ const shown = ref(new Set<string>())
     />
 
     <RecordCreateButton
+      :wallet-id="walletId"
       :accounts="accounts"
       :categories="categories"
       :labels="labels"
+      :debts="debts"
     />
   </div>
 </template>

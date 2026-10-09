@@ -3,7 +3,7 @@ import { moneyToNumber } from '~/lib/money'
 
 definePageMeta({
   layout: 'wallet',
-  sync: ['accounts', 'labels', 'debts', 'records'],
+  sync: ['accounts', 'categories', 'labels', 'debts', 'records'],
 })
 
 const route = useRoute()
@@ -12,11 +12,12 @@ const route = useRoute()
 const walletId = computed(() => route.params.walletId as string)
 
 const { accounts, query: accountsQuery } = useWalletAccounts(walletId)
+const { categories } = useWalletCategories(walletId)
 const { labels, query: labelsQuery } = useWalletLabels(walletId)
 const { debts, query: debtsQuery } = useWalletDebts(walletId)
 
 const loading = useFirstSync(
-  ['accounts', 'labels', 'debts', 'records'],
+  ['accounts', 'categories', 'labels', 'debts', 'records'],
   debtsQuery,
   accountsQuery,
   labelsQuery,
@@ -95,12 +96,16 @@ const creating = ref(false)
       {{ $t('general.createDebt') }}
     </UButton>
 
-    <DebtFormModal
+    <RecordFormModal
       v-model:open="creating"
       :wallet-id="walletId"
       :accounts="accounts"
+      :categories="categories"
       :labels="labels"
-      :debt="null"
+      :debts="debts"
+      :record="null"
+      :record-labels="[]"
+      new-debt
     />
   </div>
 </template>

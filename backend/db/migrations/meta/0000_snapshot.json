@@ -1,5 +1,5 @@
 {
-  "id": "6f09b598-899f-4ec5-ab7d-d0ab0f9461c0",
+  "id": "618dfa94-fa2b-43a3-be20-301a6a8d8e81",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -387,11 +387,23 @@
           "primaryKey": false,
           "notNull": true
         },
+        "to_account_id": {
+          "name": "to_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "category_id": {
           "name": "category_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
+        },
+        "debt_id": {
+          "name": "debt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "payload": {
           "name": "payload",
@@ -441,6 +453,19 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
+        "planned_to_account_id_accounts_id_fk": {
+          "name": "planned_to_account_id_accounts_id_fk",
+          "tableFrom": "planned",
+          "tableTo": "accounts",
+          "columnsFrom": [
+            "to_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
         "planned_category_id_categories_id_fk": {
           "name": "planned_category_id_categories_id_fk",
           "tableFrom": "planned",
@@ -452,6 +477,19 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "planned_debt_id_debts_id_fk": {
+          "name": "planned_debt_id_debts_id_fk",
+          "tableFrom": "planned",
+          "tableTo": "debts",
+          "columnsFrom": [
+            "debt_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },

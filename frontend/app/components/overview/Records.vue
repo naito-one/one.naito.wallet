@@ -11,6 +11,7 @@ const props = defineProps<{
   categories: schema.Category[]
   labels: schema.Label[]
   labelsByRecord: Map<string, schema.Label[]>
+  debts: schema.Debt[]
   /**
    * The accounts to show records of. Empty means every account of the wallet
    */
@@ -102,6 +103,8 @@ const loading = useFirstSync(['records', 'record_labels'], records)
   </ul>
 
   <RecordList
+    :wallet-id="walletId"
+    :debts="debts"
     :accounts="accounts"
     :categories="categories"
     :labels="labels"

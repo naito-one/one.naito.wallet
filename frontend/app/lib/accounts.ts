@@ -13,7 +13,7 @@ import {
 import { insertRecord } from './records'
 
 /**
- * An account and what it holds right now, which is the sum of its records and is never stored (docs/architecture.md)
+ * An account and what it holds right now, which is the sum of its records and is never stored
  */
 export type AccountWithBalance = schema.Account & { balance: Money }
 
@@ -48,7 +48,7 @@ export function balanceAsOf(at: SQL): SQL<Money> {
 }
 
 /**
- * What one account holds at `at`, which is the sum of its live records dated then or earlier (docs/architecture.md)
+ * What one account holds at `at`, which is the sum of its live records dated then or earlier
  */
 export async function accountBalanceAt(
   tx: LocalTx,
@@ -151,7 +151,7 @@ export async function writeAccountBalance(
 /**
  * Store an account, with its opening balance as a record under the wallet's `adjustments` category
  *
- * There is no opening balance column: setting one and correcting drift against a real statement are the same thing, an ordinary record (docs/architecture.md)
+ * There is no opening balance column: setting one and correcting drift against a real statement are the same thing, an ordinary record
  *
  * @returns The new account's id
  */

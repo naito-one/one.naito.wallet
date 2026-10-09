@@ -153,6 +153,8 @@ async function onToggleClosed() {
     </ul>
 
     <RecordList
+      :wallet-id="walletId"
+      :debts="debts"
       :accounts="accounts"
       :categories="categories"
       :labels="labels"
@@ -210,19 +212,18 @@ async function onToggleClosed() {
   </div>
 
   <template v-if="debt">
-    <DebtFormModal
-      v-model:open="editing"
+    <DebtFormModal v-model:open="editing" :debt="debt" />
+
+    <RecordFormModal
+      v-model:open="repaying"
       :wallet-id="walletId"
       :accounts="accounts"
+      :categories="categories"
       :labels="labels"
-      :debt="debt"
-    />
-
-    <DebtRecordFormModal
-      v-model:open="repaying"
-      :accounts="accounts"
-      :labels="labels"
-      :debt="debt"
+      :debts="debts"
+      :record="null"
+      :record-labels="[]"
+      :debt-id="debt.id"
     />
 
     <UModal v-model:open="confirmingClose" :title="closeLabel">

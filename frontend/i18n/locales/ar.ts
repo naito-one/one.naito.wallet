@@ -211,10 +211,6 @@ export default {
      */
     createRecord: 'إنشاء معاملة',
     /**
-     * Label of every button that creates a transfer, which is money moved between two accounts of the wallet: the tooltip of the entry in the create menu, and the title and submit button of the modal it opens
-     */
-    createTransfer: 'إنشاء تحويل',
-    /**
      * Label of every button that edits a record: the tooltip of a record row, and the title and submit button of the modal it opens
      */
     editRecord: 'تعديل المعاملة',
@@ -1545,27 +1541,9 @@ export default {
        */
       descriptionPlaceholder: 'تذاكر الحفلة',
       /**
-       * Description of the amount field of the debt form, saying which sign means what
-       */
-      valueDescription: 'المبلغ السالب يُقرض المال، والموجب يستقرضه.',
-      /**
        * Title of the error notification shown when storing the debt fails
        */
       failed: 'تعذّر حفظ الدين',
-    },
-    debtRecordFormModal: {
-      /**
-       * Description of the amount field of the form adding a record to a debt, where what would settle the debt is interpolated as {amount}
-       */
-      valueDescription: '{amount} يسدّد هذا الدين بالكامل.',
-      /**
-       * Placeholder of the description field of the form adding a record to a debt
-       */
-      descriptionPlaceholder: 'أول سداد',
-      /**
-       * Title of the error notification shown when storing the record fails
-       */
-      failed: 'تعذّر حفظ المعاملة',
     },
     unlockModal: {
       /**

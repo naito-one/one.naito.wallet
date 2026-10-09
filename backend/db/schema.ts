@@ -231,16 +231,23 @@ export const debts = p.pgTable('debts', {
   ...syncColumns,
 })
 
+// `to_account_id` is the account a planned transfer's money arrives on. losing that account leaves the planned payment moving the money outside the wallet, which is what an unpaired half of a record transfer already reads as, so it is set null rather than cascaded
 export const planned = p.pgTable('planned', {
   id: p.uuid().primaryKey().default(defaultUuid),
   accountId: p
     .uuid('account_id')
     .notNull()
     .references(() => accounts.id, { onDelete: 'cascade' }),
+  toAccountId: p
+    .uuid('to_account_id')
+    .references(() => accounts.id, { onDelete: 'set null' }),
   categoryId: p
     .uuid('category_id')
     .notNull()
     .references(() => categories.id, { onDelete: 'cascade' }),
+  debtId: p.uuid('debt_id').references(() => debts.id, {
+    onDelete: 'set null',
+  }),
   ...sealedColumns,
   ...syncColumns,
 })

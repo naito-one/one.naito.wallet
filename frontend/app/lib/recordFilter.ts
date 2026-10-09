@@ -17,7 +17,7 @@ import {
 export type RecordSign = 'income' | 'expense'
 
 /**
- * What a record list is narrowed to, which is the whole of the records page's state (docs/architecture.md)
+ * What a record list is narrowed to, which is the whole of the records page's state
  */
 export interface RecordFilter {
   /**

@@ -3,7 +3,7 @@ import { sha1 } from '@noble/hashes/legacy.js'
 /**
  * A name-based UUID, as RFC 9562 Section 5.5 defines version 5
  *
- * The same namespace and name always give the same identifier, which is what lets two devices act on one thing without agreeing on an identifier first: the wallet's default categories, and a planned payment's occurrences (docs/architecture.md)
+ * The same namespace and name always give the same identifier, which is what lets two devices act on one thing without agreeing on an identifier first: the wallet's default categories, and a planned payment's occurrences
  *
  * @param namespace A UUID, which is read as the sixteen bytes it stands for rather than as its text
  * @param name Anything identifying the thing inside that namespace, hashed as UTF-8

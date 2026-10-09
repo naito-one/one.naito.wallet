@@ -15,7 +15,14 @@ import {
 
 definePageMeta({
   layout: 'wallet',
-  sync: ['accounts', 'categories', 'labels', 'records', 'record_labels'],
+  sync: [
+    'accounts',
+    'categories',
+    'labels',
+    'debts',
+    'records',
+    'record_labels',
+  ],
 })
 
 const route = useRoute()
@@ -26,9 +33,10 @@ const { locale } = useI18n()
 const walletId = computed(() => route.params.walletId as string)
 
 const { accounts, categories, labels, labelsByRecord } = useWalletData(walletId)
+const { debts } = useWalletDebts(walletId)
 
 /**
- * What the list is narrowed to, which lives in the URL and nowhere else, so the page is its own permalink (docs/architecture.md)
+ * What the list is narrowed to, which lives in the URL and nowhere else, so the page is its own permalink
  */
 const filter = computed(() => parseRecordFilter(route.query))
 
@@ -123,6 +131,8 @@ const dates = computed(() => {
     </ul>
 
     <RecordList
+      :wallet-id="walletId"
+      :debts="debts"
       :accounts="accounts"
       :categories="categories"
       :labels="labels"
@@ -138,9 +148,11 @@ const dates = computed(() => {
     </p>
 
     <RecordCreateButton
+      :wallet-id="walletId"
       :accounts="accounts"
       :categories="categories"
       :labels="labels"
+      :debts="debts"
     />
   </div>
   <RecordSpanPicker

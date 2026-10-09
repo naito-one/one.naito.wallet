@@ -114,6 +114,56 @@ describe('a planned payment', () => {
 
     expect(stored).toMatchObject({ categoryId: own.category.id })
   })
+
+  it('is stored with no link at all when the client sends neither a destination account nor a debt', async () => {
+    const { ownerId, own } = await twoWallets()
+
+    const [stored] = await write(table, caller(ownerId), own.walletId, [
+      {
+        id: crypto.randomUUID(),
+        accountId: own.account.id,
+        categoryId: own.category.id,
+        ...sealedRow,
+      },
+    ])
+
+    expect(stored).toMatchObject({ toAccountId: null, debtId: null })
+  })
+
+  it('cannot be pointed at an account of another wallet as a transfer destination', async () => {
+    const { ownerId, own, other } = await twoWallets()
+
+    await expect(
+      write(table, caller(ownerId), own.walletId, [
+        {
+          id: crypto.randomUUID(),
+          accountId: own.account.id,
+          toAccountId: other.account.id,
+          categoryId: own.category.id,
+          debtId: null,
+          ...sealedRow,
+        },
+      ]),
+    ).rejects.toThrow(ProtectionError)
+  })
+
+  it('cannot be booked on a debt of another wallet', async () => {
+    const { ownerId, own, other } = await twoWallets()
+    const debt = await fixtures.debt(other.walletId)
+
+    await expect(
+      write(table, caller(ownerId), own.walletId, [
+        {
+          id: crypto.randomUUID(),
+          accountId: own.account.id,
+          toAccountId: null,
+          categoryId: own.category.id,
+          debtId: debt.id,
+          ...sealedRow,
+        },
+      ]),
+    ).rejects.toThrow(ProtectionError)
+  })
 })
 
 describe('a planned entry', () => {

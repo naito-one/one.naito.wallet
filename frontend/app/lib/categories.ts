@@ -11,7 +11,7 @@ import { uuidv5 } from './uuid'
 export const TRANSFERS = 'transfers'
 
 /**
- * The category an opening balance and a correction against a real-world statement belong to (docs/architecture.md)
+ * The category an opening balance and a correction against a real-world statement belong to
  */
 export const ADJUSTMENTS = 'adjustments'
 
@@ -661,7 +661,7 @@ export function categoryHeight(
 /**
  * The categories as a tree of parents and their children
  *
- * A category whose parent is not in `categories` is a root, the way a record whose category we don't hold is shown without one (docs/architecture.md). So is one caught in a cycle, so that a hierarchy another device left in a bad state is on screen where the user can repair it rather than missing
+ * A category whose parent is not in `categories` is a root, the way a record whose category we don't hold is shown without one. So is one caught in a cycle, so that a hierarchy another device left in a bad state is on screen where the user can repair it rather than missing
  *
  * Every category given appears exactly once
  */

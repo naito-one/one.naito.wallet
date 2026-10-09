@@ -32,21 +32,25 @@ export enum SyncLevel {
    */
   THIRD,
   /**
-   * Debts, planned
+   * Debts
    */
   FOURTH,
   /**
-   * Planned entries, planned lebels
+   * Planned, which names the debt its records are booked on, so it cannot reach the server before the debts do
    */
-  FITH,
+  FIFTH,
   /**
-   * Records
+   * Planned entries, planned labels
    */
   SIXTH,
   /**
-   * Record labels
+   * Records
    */
   SEVENTH,
+  /**
+   * Record labels
+   */
+  EIGHTH,
 }
 
 interface ClientSyncTableInput {
@@ -215,17 +219,17 @@ export const syncTables = {
   planned: define({
     name: 'planned',
     table: planned,
-    level: SyncLevel.FOURTH,
+    level: SyncLevel.FIFTH,
     scope: 'wallet',
     domain: accounts.walletId,
     wallet: accounts.walletId,
     joinDomain: throughAccount(planned.accountId),
-    plaintext: ['accountId', 'categoryId'],
+    plaintext: ['accountId', 'toAccountId', 'categoryId', 'debtId'],
   }),
   planned_entries: define({
     name: 'planned_entries',
     table: plannedEntries,
-    level: SyncLevel.FITH,
+    level: SyncLevel.SIXTH,
     scope: 'wallet',
     domain: accounts.walletId,
     wallet: accounts.walletId,
@@ -238,7 +242,7 @@ export const syncTables = {
   planned_labels: define({
     name: 'planned_labels',
     table: plannedLabels,
-    level: SyncLevel.FITH,
+    level: SyncLevel.SIXTH,
     scope: 'wallet',
     domain: accounts.walletId,
     wallet: accounts.walletId,
@@ -251,7 +255,7 @@ export const syncTables = {
   records: define({
     name: 'records',
     table: records,
-    level: SyncLevel.SIXTH,
+    level: SyncLevel.SEVENTH,
     scope: 'wallet',
     domain: accounts.walletId,
     wallet: accounts.walletId,
@@ -261,7 +265,7 @@ export const syncTables = {
   record_labels: define({
     name: 'record_labels',
     table: recordLabels,
-    level: SyncLevel.SEVENTH,
+    level: SyncLevel.EIGHTH,
     scope: 'wallet',
     domain: accounts.walletId,
     wallet: accounts.walletId,

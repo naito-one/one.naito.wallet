@@ -84,13 +84,17 @@ CREATE TABLE "offline_wallets" (
 CREATE TABLE "planned" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"account_id" uuid NOT NULL,
+	"to_account_id" uuid,
 	"category_id" uuid NOT NULL,
+	"debt_id" uuid,
 	"name" text NOT NULL,
 	"value" numeric(19, 4) NOT NULL,
 	"payee" text,
 	"description" text,
 	"start_date" timestamp with time zone NOT NULL,
 	"recurrence_rule" text,
+	"timezone" text,
+	"auto_validate" boolean DEFAULT false NOT NULL,
 	"created" timestamp with time zone NOT NULL,
 	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
 	"deleted" boolean DEFAULT false NOT NULL
@@ -99,8 +103,6 @@ CREATE TABLE "planned" (
 CREATE TABLE "planned_entries" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"planned_id" uuid NOT NULL,
-	"approved" boolean DEFAULT false NOT NULL,
-	"dismissed" boolean DEFAULT false NOT NULL,
 	"planned_date" timestamp with time zone NOT NULL,
 	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
 	"deleted" boolean DEFAULT false NOT NULL

@@ -1,7 +1,7 @@
 /**
  * An amount as the database holds it: an exact decimal string, never a float
  *
- * The `numeric(19, 4)` columns of `records` and `planned` come back as strings, which is what keeps a total exact however many records it sums (docs/architecture.md)
+ * The `numeric(19, 4)` columns of `records` and `planned` come back as strings, which is what keeps a total exact however many records it sums
  */
 export type Money = string
 

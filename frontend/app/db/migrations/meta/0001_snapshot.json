@@ -1,6 +1,6 @@
 {
-  "id": "2209afb6-d0ed-4ee4-9ab5-df51b9f04559",
-  "prevId": "c558fb7f-2898-4c73-915d-a4d0968af456",
+  "id": "b156991b-fad7-447e-8a68-e378eb93b717",
+  "prevId": "c70aa321-8c75-4b3d-a39e-bc00c1eb43f5",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -498,11 +498,23 @@
           "primaryKey": false,
           "notNull": true
         },
+        "to_account_id": {
+          "name": "to_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "category_id": {
           "name": "category_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
+        },
+        "debt_id": {
+          "name": "debt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "name": {
           "name": "name",
@@ -539,6 +551,19 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "timezone": {
+          "name": "timezone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "auto_validate": {
+          "name": "auto_validate",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "created": {
           "name": "created",
@@ -585,20 +610,6 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
-        },
-        "approved": {
-          "name": "approved",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "dismissed": {
-          "name": "dismissed",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "planned_date": {
           "name": "planned_date",

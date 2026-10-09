@@ -38,7 +38,7 @@ Deleting a category is a merge: a record and a planned payment must each name on
 
 What makes a record _read_ as a transfer, though, is its category carrying the `transfers` key, not that link. A transfer to or from outside the wallet is one record with nothing to pair with — the form offers "Outside" on both sides of a transfer, and whichever side holds it is the direction the money moved — and an import may hold only one side of a real transfer, so the link is absent in cases where the record is still a transfer. The link counts on its own as well, so a paired record is a transfer whatever category it carries, which is what deleting and editing a pair already assume. `isTransfer` in `frontend/app/lib/categories.ts` is the one place this is decided.
 
-**`planned`** — a recurring or one-time future payment, with a start date and an optional recurrence rule. **`planned_entries`** records a user's decision about one occurrence of it.
+**`planned`** — a recurring or one-time future payment, with a start date and an optional recurrence rule. It carries the same shape as the record it produces: an account, a category, an amount, a payee, a description and labels. `to_account_id` names the account the money arrives on, which makes it a planned transfer, and is null for a transfer to or from outside the wallet, exactly as a record's missing half is. `debt_id` books every record it produces on that debt. `auto_validate` says whether an occurrence writes its record on its own once it is no longer in the future, instead of waiting for the user. `timezone` is the IANA zone the recurrence rule is read in, stored because expanding it has to give every device the same instants. **`planned_entries`** is a dismissal: the row exists when the user said they do not want one occurrence, and holds nothing beyond which occurrence that is.
 
 **`users`**, **`wallet_grants`** and **`known_users`** hold the identity and sharing material from `security-whitepaper.md`. `users` carries each user's salt, published keys and self-signature from registration (Section 5.2); it is never synchronised and exists only in the server schema. `wallet_grants` is the signed, encrypted grant of one user's access to one wallet (Section 8.1): the KEM ciphertext and wrapped domain key, the access level, and the signature over the grant. It is identical in both schemas, since the client stores the domain key wrapped, exactly as received. `known_users` is one entry in a user's known-users list (Section 7.3): the peer's user id, the signing key and account suite they were verified with, a nickname, the verification date and a version. The client holds those in plaintext; the server holds only the row's id and its owner, with the rest sealed into `payload` under a key derived from the owner's master key.
 
@@ -188,10 +188,11 @@ The application treats a row whose parent is not stored as it treats a parent ca
 1. `wallets`, `known_users`
 2. `wallet_grants_held`
 3. `wallet_grants_issued`, `accounts`, `categories`, `labels`
-4. `debts`, `planned`
-5. `planned_entries`, `planned_labels`
-6. `records`
-7. `record_labels`
+4. `debts`
+5. `planned`
+6. `planned_entries`, `planned_labels`
+7. `records`
+8. `record_labels`
 
 A wallet's rows at one level are sent only once none of that wallet's rows at a lower level are waiting. They go in batches of up to 200, each awaited until acknowledged and then taken off the outbox, unless the row changed again meanwhile. A wallet's own streams open only once the server holds the grant claiming it, since their handshake is refused until then. Rows of one table go in any order: `categories.category_id` and `records.transfer_id` are not foreign keys on the server either.
 
@@ -237,13 +238,25 @@ This is what lets the test suite run the real engine against in-memory fakes, wi
 
 Planned payments need upcoming occurrences to become concrete rows without network coordination, since several offline devices may independently decide an occurrence should exist.
 
-**An unreviewed occurrence is never written.** Expanding a recurrence rule over a date range is a pure computation — every device gets the same answer, and there is nothing to disagree about until someone acts. Upcoming occurrences are therefore a client-side projection: computed for display, never inserted. A `planned_entries` row is created only when the user actually approves or dismisses one.
+**An occurrence is not a row, it is a projection.** Expanding a recurrence rule over a date range is a pure computation — every device gets the same answer, and there is nothing to disagree about until someone acts. What an occurrence is, then, is read off what exists rather than off a flag:
 
-This removes the problem rather than managing it. Because every row that exists represents a deliberate action, an ordinary `op_time` of now is always correct on it; there is no case of a device passively regenerating a default and overwriting a real decision, because nothing is written passively.
+- it was **validated** when a record is stored under the identifier it derives
+- it was **dismissed** when a `planned_entries` row is stored under the identifier it derives
+- it is **waiting** when neither is
 
-**Identifiers are deterministic anyway,** for a narrower reason: the same occurrence can still be acted on independently on two offline devices before either syncs. Both are genuine actions, so last-write-wins between them is correct regardless — determinism just makes it resolve to one row rather than two duplicates. The client computes `uuidv5(planned.id, "<domain>:" + occurrenceDateISO)`, where `<domain>` is `entry` or `records` so that an entry and the record it produces do not collide. No schema change: identifier columns are already plain UUIDs, and determinism is only a matter of which value the client supplies.
+This is why `planned_entries` holds no state of its own. A boolean saying an occurrence was approved would be a second answer to a question the record already answers, and the two could disagree. `occurrenceList` in `frontend/app/lib/planned.ts` is the one place the projection is computed.
 
-Two _conflicting_ real actions on one occurrence — approved on one device, dismissed on another — is an ordinary concurrent edit, and last-write-wins is the expected resolution rather than a problem to solve here.
+**The schedule is expanded over wall clocks in the zone the planned payment carries.** `rrule` has no notion of a zone and reads every date as a wall clock, so each occurrence is converted into the zone on the way out. That is what keeps a monthly payment at 09:00 when the offset changes under it. The zone comes from `planned.timezone` rather than from the device, because the identifier an occurrence derives is computed from the instant it falls on: two devices in different zones would otherwise expand one rule to different instants, derive different identifiers, and each write its own record for what the user sees as one occurrence. An expansion also stops after `MAX_OCCURRENCES`, since a rule that arrived from another implementation can name any frequency.
+
+**Identifiers are deterministic** so that two offline devices acting on the same occurrence resolve to one row rather than two duplicates. The client computes `uuidv5(planned.id, "<domain>:" + occurrenceDateISO)`, where `<domain>` is `entry` for the dismissal, `records` for the record, and `records:in` for the half of a planned transfer the money arrives on, so that none of them collide. Identifier columns are already plain UUIDs, so determinism is only a matter of which value the client supplies.
+
+Because the identifier is what ties a record to its occurrence, the date on that record is the user's to change. Moving a validated payment to another day leaves it the occurrence it validated. A record that belongs to no occurrence of the schedule is still shown, under the date it carries, which is what a record put on a schedule after the fact is: making an existing record recurring keeps the record under its own identifier and writes a dismissal for the occurrence it falls on, so materialising does not write it a second time.
+
+**Writing a record is the only passive write**, and only for a planned payment whose `auto_validate` is set. The client writes the records of every occurrence that is no longer in the future, each under the identifier that occurrence derives and only where nothing is stored under it yet, so a record the user has since edited is left exactly as it is. It runs once the device's first sync has completed, so a device that has not yet heard what another device already validated does not write over it. Two devices that both write the same occurrence agree on the row, since the identifier and the values both come from the planned payment.
+
+Two _conflicting_ real actions on one occurrence — validated on one device, dismissed on another — is an ordinary concurrent edit, and last-write-wins is the expected resolution rather than a problem to solve here.
+
+**A start date may only move forward past what is already validated.** The rule the user is given is that editing a planned payment never rewrites history: the recurrence takes over from the new start date, and no validated record is touched. Since `occurrenceId` is one-way and a validated record's date is editable, the last validated occurrence is found by walking the schedule from the old start date to the first occurrence after now — the furthest anything can have been validated — and asking which derived identifiers are stored.
 
 ## Accounts and sessions
 
