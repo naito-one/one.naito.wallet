@@ -62,7 +62,7 @@ const date = computed(() => {
         :colored="false"
         :amount="debt.balance"
         :currency="currency"
-        class="shrink-0"
+        class="shrink-0 font-medium"
       />
       <span v-if="date" class="text-muted text-sm">{{ date }}</span>
     </div>

@@ -3,7 +3,6 @@ import { and, asc, eq, getTableColumns, not } from 'drizzle-orm'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
 import { CURRENCIES } from '~/lib/accounts'
-import { formatMoney } from '~/lib/money'
 
 // TODO: this page only lists the planned payments. Creating and editing one, turning its recurrence rule into the entries it is due, and approving an entry into a record or dismissing it, all still want an interface
 definePageMeta({
@@ -12,8 +11,6 @@ definePageMeta({
 })
 
 const route = useRoute()
-const { locale } = useI18n()
-
 // the global wallet middleware refuses a route whose walletId isn't a UUID, and the wallet layout sends the user back when no such wallet exists
 const walletId = computed(() => route.params.walletId as string)
 
@@ -67,13 +64,14 @@ const loading = useFirstSync(['planned'], planned)
           >
         </div>
         <!-- the account names the currency, and the first currency the app offers stands in while its row hasn't arrived -->
-        <span class="shrink-0">{{
-          formatMoney(
-            payment.value,
-            accountsById.get(payment.accountId)?.currency ?? CURRENCIES[0],
-            locale,
-          )
-        }}</span>
+        <Money
+          :colored="false"
+          :amount="payment.value"
+          :currency="
+            accountsById.get(payment.accountId)?.currency ?? CURRENCIES[0]
+          "
+          class="shrink-0"
+        />
       </li>
     </ul>
   </div>

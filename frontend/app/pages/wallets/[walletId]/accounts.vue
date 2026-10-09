@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { AccountWithBalance } from '~/lib/accounts'
-import { formatMoney } from '~/lib/money'
 
 definePageMeta({
   layout: 'wallet',
@@ -8,7 +7,6 @@ definePageMeta({
 })
 
 const route = useRoute()
-const { locale } = useI18n()
 
 // the global wallet middleware refuses a route whose walletId isn't a UUID, and the wallet layout sends the user back when no such wallet exists
 const walletId = computed(() => route.params.walletId as string)
@@ -71,9 +69,12 @@ function openWith(account: AccountWithBalance | null) {
             <span class="mx-2 w-0 grow truncate text-left">{{
               account.name
             }}</span>
-            <span class="shrink-0">{{
-              formatMoney(account.balance, account.currency, locale)
-            }}</span>
+            <Money
+              :colored="false"
+              :amount="account.balance"
+              :currency="account.currency"
+              class="shrink-0"
+            />
             <UIcon class="w-13" name="material-symbols:edit-outline-rounded" />
           </button>
         </UTooltip>

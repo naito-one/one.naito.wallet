@@ -6,7 +6,7 @@ import type { DebtWithBalance } from '~/composables/useWalletDebts'
 import * as schema from '~/db/schema'
 import { CURRENCIES } from '~/lib/accounts'
 import { createDebtRecord } from '~/lib/debts'
-import { formatMoney, moneyToNumber, negateMoney, toMoney } from '~/lib/money'
+import { moneyToNumber, negateMoney, toMoney } from '~/lib/money'
 import { coercedString, runAfterRedraw } from '~/utils'
 
 const props = defineProps<{
@@ -17,7 +17,7 @@ const props = defineProps<{
 
 const open = defineModel<boolean>('open', { required: true })
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const failed = useErrorToast()
 
 const accountItems = computed(() =>
@@ -76,11 +76,10 @@ const repayment = computed(() => {
     (account) => account.id === state.accountId,
   )
   // a debt with no record yet has no account to name a currency, so the account the user picked names it, and the first currency the app offers is the last resort
-  return formatMoney(
-    negateMoney(props.debt.balance),
-    props.debt.currency ?? account?.currency ?? CURRENCIES[0],
-    locale.value,
-  )
+  return {
+    amount: negateMoney(props.debt.balance),
+    currency: props.debt.currency ?? account?.currency ?? CURRENCIES[0],
+  }
 })
 
 watch(open, () => Object.assign(state, blank()))
@@ -122,14 +121,24 @@ async function onSubmit() {
         <UFormField
           required
           :label="$t('general.amount')"
-          :description="
-            $t('components.debtRecordFormModal.valueDescription', {
-              amount: repayment,
-            })
-          "
           name="value"
           class="mt-2"
         >
+          <template #description>
+            <i18n-t
+              keypath="components.debtRecordFormModal.valueDescription"
+              tag="span"
+            >
+              <template v-slot:amount>
+                <Money
+                  :colored="false"
+                  :amount="repayment.amount"
+                  :currency="repayment.currency"
+                />
+              </template>
+            </i18n-t>
+          </template>
+
           <UInput v-model="state.value" type="number" step="0.01" autofocus />
         </UFormField>
 

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { AccountWithBalance } from '~/lib/accounts'
-import { formatMoney } from '~/lib/money'
 import { useBlackText } from '~/utils'
 
 const props = defineProps<{
@@ -13,8 +12,6 @@ const props = defineProps<{
  * The accounts the rest of the page is narrowed to. Empty means every account, which is how the page starts
  */
 const shown = defineModel<Set<string>>('shown', { required: true })
-
-const { locale } = useI18n()
 
 const creating = ref(false)
 
@@ -96,9 +93,12 @@ const elementBaseClass = 'w-1/2 p-1 sm:w-1/3'
             <span class="w-full truncate text-sm font-light">{{
               account.name
             }}</span>
-            <span class="font-medium">{{
-              formatMoney(account.balance, account.currency, locale)
-            }}</span>
+            <Money
+              :colored="false"
+              :amount="account.balance"
+              :currency="account.currency"
+              class="font-medium"
+            />
           </button>
         </UTooltip>
       </li>

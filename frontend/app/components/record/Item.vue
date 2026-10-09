@@ -74,7 +74,11 @@ const date = computed(() =>
       </ul>
     </div>
     <div class="flex shrink-0 flex-col text-right">
-      <Money :amount="record.value" :currency="account.currency" />
+      <Money
+        :amount="record.value"
+        :currency="account.currency"
+        class="font-medium"
+      />
       <!-- TODO maybe: intermediary value -->
       <span class="text-muted text-sm">{{ date }}</span>
     </div>

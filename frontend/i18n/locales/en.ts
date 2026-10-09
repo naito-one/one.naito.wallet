@@ -37,6 +37,10 @@ export default {
      */
     theme: 'Theme',
     /**
+     * Label of the setting that blurs every amount the app shows, so nobody next to the user can read them
+     */
+    hideAmounts: 'Hide amounts',
+    /**
      * Label of every button that logs out: the header button, the confirmation button of the logout modal and the button of the unlock modal
      *
      * Logging out clears all local data for untrusted sessions, ends the session and redirects to the login page
