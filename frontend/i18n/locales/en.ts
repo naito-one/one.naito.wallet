@@ -281,6 +281,10 @@ export default {
      * Label of the field attaching labels to a record or a debt
      */
     labels: 'Labels',
+    /**
+     * Shown in place of the value of a field the user has not picked anything for yet
+     */
+    choose: 'Choose…',
   },
   pages: {
     login: {
@@ -1005,7 +1009,7 @@ export default {
       /**
        * Label of the field choosing whether the entry is money coming in, money going out, or money moving between two accounts
        */
-      kind: 'Kind',
+      kind: 'Switch the kind of record',
       kinds: {
         /**
          * Option of the kind field for money coming into the wallet
@@ -1021,13 +1025,17 @@ export default {
         transfer: 'Transfer',
       },
       /**
-       * Label of the switch turning an entry into one that comes round again on a schedule
+       * Label of the switch turning an entry into a normal one-time entry
        */
-      recurring: 'Repeats',
+      oneTime: 'One-time',
       /**
-       * Label of the field choosing how often a recurring entry comes round
+       * Label of the switch turning an entry into a recurring planned payment
        */
-      recurrence: 'How often',
+      recurring: 'Recurring',
+      /**
+       * Label of the field choosing the interval of a recurring entry
+       */
+      recurrence: 'Recurrence',
       recurrences: {
         /**
          * Option of the recurrence field, and how a planned payment due every day is described in a list
@@ -1051,14 +1059,9 @@ export default {
        */
       autoValidate: 'Record it for me',
       /**
-       * Description under the switch that lets each occurrence become a record on its own
-       */
-      autoValidateHelp:
-        'Each payment is recorded once its date has passed, instead of waiting for you to confirm it.',
-      /**
        * Label of the field holding when a planned payment starts, which replaces the date of a one-off entry
        */
-      startDate: 'Starts on',
+      startDate: 'Start date and time',
       /**
        * Description under the start date field while a planned payment is being edited, where leaving the field empty keeps the date it has
        */

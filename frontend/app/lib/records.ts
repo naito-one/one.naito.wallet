@@ -2,7 +2,13 @@ import { and, eq, inArray, not } from 'drizzle-orm'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import type { LocalTx } from '~/sync/store'
-import { debtCategory } from './categories'
+import {
+  debtCategory,
+  findKeyedCategory,
+  isTransfer,
+  recordCategory,
+  TRANSFERS,
+} from './categories'
 import { negateMoney, type Money } from './money'
 
 /**
@@ -113,7 +119,12 @@ export async function insertRecord(
   const stored = await tx
     .insert(schema.records)
     .values(values)
-    .onConflictDoNothing()
+    .onConflictDoUpdate({
+      target: schema.records.id,
+      set: { ...values, deleted: false },
+      // a row the user deleted is written again, since the occurrence it stood for is offered once more. a row that is there is a decision somebody made and is left exactly as it is
+      setWhere: eq(schema.records.deleted, true),
+    })
     .returning({ id: schema.records.id })
   if (stored.length > 0) {
     await setLabels(tx, id, input.labelIds)
@@ -203,59 +214,216 @@ export async function insertTransfer(
 }
 
 /**
+ * What an edit says about where a record points
+ */
+export interface RecordEdit {
+  /**
+   * The debt to book the record on, or null to take it off the one it is on. Left out, the record keeps the debt it carries
+   */
+  debtId?: string | null
+  /**
+   * The account the money reaches, which is what makes the record a transfer between two of the wallet's accounts
+   *
+   * A string pairs the record with that account, writing the other half when there is none yet. Null leaves the record standing alone, soft deleting the half it was paired with, which is both an ordinary record and a transfer out of the wallet. Left out, the record keeps the pairing it carries
+   */
+  toAccountId?: string | null
+}
+
+/**
  * Overwrite a record with what the user filled in, and the other half of a transfer along with it
- *
- * The other half keeps its own account and takes the opposite value, since a transfer moves one amount between two accounts
  *
  * A record of a debt takes the category its new sign calls for rather than the one the user picked, so flipping the sign turns lending into being repaid on its own
  *
- * The other half is only written when the two name each other, so an outside transfer and a half whose counterpart was never stored are edited alone
- *
- * @param links The debt to book the record on, or null to take it off the one it is on. Left out, the record keeps the debt it carries
+ * The pairing follows `links.toAccountId`, so one edit can turn an expense into a transfer and a transfer back into an expense. A half whose counterpart this device does not hold counts as no pair, so pairing writes it a new one rather than editing a row it cannot see
  */
 export async function writeRecord(
   tx: LocalTx,
   record: schema.Record,
   input: RecordInput,
-  links: { debtId?: string | null } = {},
+  links: RecordEdit = {},
 ): Promise<void> {
   // leaving the link out keeps the one the record carries, so only a caller that offers the control decides it
   const debtId = links.debtId === undefined ? record.debtId : links.debtId
+  if (debtId && links.toAccountId) {
+    throw new Error(
+      `Record ${record.id} cannot be on debt ${debtId} and a transfer at once`,
+    )
+  }
+  // `writePair` returns an identifier whenever the record ends up paired, so what the edit leaves the record as is known before either half is written
+  const paired =
+    links.toAccountId === undefined
+      ? Boolean(record.transferId)
+      : Boolean(links.toAccountId)
+  const fields = {
+    ...input,
+    categoryId: await editCategory(tx, record, input, debtId, paired),
+  }
+  const transferId =
+    links.toAccountId === undefined
+      ? record.transferId
+      : await writePair(tx, record, fields, links.toAccountId)
+
   await tx
     .update(schema.records)
     .set({
-      accountId: input.accountId,
+      accountId: fields.accountId,
       debtId,
-      categoryId: debtId
-        ? await debtCategory(tx, await debtWallet(tx, debtId), input.value)
-        : input.categoryId,
-      value: input.value,
-      payee: input.payee,
-      description: input.description,
-      datetime: input.datetime,
+      transferId,
+      categoryId: fields.categoryId,
+      value: fields.value,
+      payee: fields.payee,
+      description: fields.description,
+      datetime: fields.datetime,
     })
     .where(eq(schema.records.id, record.id))
-  await setLabels(tx, record.id, input.labelIds)
+  await setLabels(tx, record.id, fields.labelIds)
 
-  if (!record.transferId) {
+  if (links.toAccountId !== undefined || !transferId) {
     return
   }
-  // a record cannot be linked both to a debt and a transfer, so no need for the special debt checks below
+  // a record cannot be linked both to a debt and a transfer, so no need for the special debt checks below. the half keeps the account it is on, since the caller said nothing about where the money goes
   await tx
     .update(schema.records)
     .set({
+      categoryId: fields.categoryId,
+      value: negateMoney(fields.value),
+      payee: fields.payee,
+      description: fields.description,
+      datetime: fields.datetime,
+    })
+    .where(
+      and(
+        eq(schema.records.id, transferId),
+        eq(schema.records.transferId, record.id),
+      ),
+    )
+  await setLabels(tx, transferId, fields.labelIds)
+}
+
+/**
+ * The category a record takes after an edit, which is not always the one the user picked
+ *
+ * A record of a debt takes the category the direction of the money calls for. A record paired with another account takes the wallet's `transfers` category, so pairing an ordinary record files it as a transfer rather than leaving it under the category it was an expense in
+ *
+ * @param paired Whether the record ends up paired with another of the wallet's accounts
+ */
+async function editCategory(
+  tx: LocalTx,
+  record: schema.Record,
+  input: RecordInput,
+  debtId: string | null,
+  paired: boolean,
+): Promise<string> {
+  if (debtId) {
+    return debtCategory(tx, await debtWallet(tx, debtId), input.value)
+  }
+  if (!paired) {
+    return input.categoryId
+  }
+  const [category] = await tx
+    .select()
+    .from(schema.categories)
+    .where(eq(schema.categories.id, record.categoryId))
+  const transfers = await findKeyedCategory(
+    tx,
+    await accountWallet(tx, input.accountId),
+    TRANSFERS,
+  )
+  const categoryId = recordCategory({
+    transfer: true,
+    // a record that already reads as a transfer keeps the category it carries, since a wallet can hold more than one category with the `transfers` key
+    stored: isTransfer(category, record.transferId) ? record.categoryId : null,
+    transfers: transfers ?? undefined,
+    chosen: input.categoryId,
+  })
+  if (!categoryId) {
+    throw new Error(
+      `Wallet has no "${TRANSFERS}" category to file record ${record.id} under`,
+    )
+  }
+  return categoryId
+}
+
+/**
+ * Bring the other half of a transfer in line with the edit, and name the identifier the record is now paired with
+ *
+ * @param toAccountId The account the money reaches, or null for a record that stands alone
+ * @returns The other half's id, or null once the record has no pair
+ */
+async function writePair(
+  tx: LocalTx,
+  record: schema.Record,
+  input: RecordInput,
+  toAccountId: string | null,
+): Promise<string | null> {
+  const held = await recordPair(tx, record)
+  if (!toAccountId) {
+    if (held) {
+      // the half alone, not the pair `removeRecord` would take: the record it was paired with is the one being edited
+      await softDeleteRecords(tx, [held.id])
+    }
+    return null
+  }
+  if (!held) {
+    // the new half goes on the same schedule as the record it pairs with, so a planned payment keeps producing both of them
+    return insertRecord(
+      tx,
+      {
+        ...input,
+        accountId: toAccountId,
+        value: negateMoney(input.value),
+      },
+      {
+        transferId: record.id,
+        plannedId: record.plannedId,
+      },
+    )
+  }
+  await tx
+    .update(schema.records)
+    .set({
+      accountId: toAccountId,
+      categoryId: input.categoryId,
       value: negateMoney(input.value),
       payee: input.payee,
       description: input.description,
       datetime: input.datetime,
     })
+    .where(eq(schema.records.id, held.id))
+  await setLabels(tx, held.id, input.labelIds)
+  return held.id
+}
+
+/**
+ * The other half of a transfer, when the two name each other and this device holds it. A link whose target is missing is not a link
+ */
+export async function recordPair(
+  tx: LocalTx,
+  record: schema.Record,
+): Promise<schema.Record | null> {
+  if (!record.transferId) {
+    return null
+  }
+  const [pair] = await tx
+    .select()
+    .from(schema.records)
     .where(
       and(
         eq(schema.records.id, record.transferId),
         eq(schema.records.transferId, record.id),
+        not(schema.records.deleted),
       ),
     )
-  await setLabels(tx, record.transferId, input.labelIds)
+  return pair ?? null
+}
+
+/**
+ * The other half of a transfer, when the two name each other and this device holds it
+ */
+export async function loadRecordPair(
+  record: schema.Record,
+): Promise<schema.Record | null> {
+  return db.transaction((tx) => recordPair(tx, record))
 }
 
 /**
@@ -264,9 +432,23 @@ export async function writeRecord(
 export async function updateRecord(
   record: schema.Record,
   input: RecordInput,
-  links: { debtId?: string | null } = {},
+  links: RecordEdit = {},
 ): Promise<void> {
   await db.transaction((tx) => writeRecord(tx, record, input, links))
+}
+
+/**
+ * The wallet an account belongs to
+ */
+export async function accountWallet(tx: LocalTx, accountId: string) {
+  const [account] = await tx
+    .select({ walletId: schema.accounts.walletId })
+    .from(schema.accounts)
+    .where(eq(schema.accounts.id, accountId))
+  if (!account) {
+    throw new Error(`Account ${accountId} is not one the wallet holds`)
+  }
+  return account.walletId
 }
 
 /**
@@ -293,7 +475,16 @@ export async function removeRecord(
   record: schema.Record,
 ): Promise<void> {
   // an outside transfer and a half whose counterpart was never stored have nothing to take with them
-  const ids = record.transferId ? [record.id, record.transferId] : [record.id]
+  await softDeleteRecords(
+    tx,
+    record.transferId ? [record.id, record.transferId] : [record.id],
+  )
+}
+
+/**
+ * Soft delete records and the labels on them, so every device learns they are gone
+ */
+async function softDeleteRecords(tx: LocalTx, ids: string[]): Promise<void> {
   await tx
     .update(schema.records)
     .set({ deleted: true })

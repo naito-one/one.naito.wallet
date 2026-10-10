@@ -169,5 +169,38 @@ export default defineAppConfig({
         handle: 'mb-4',
       },
     },
+    tabs: {
+      slots: {
+        trigger: 'font-normal ',
+        indicator:
+          'transition-[background-position,color,translate,width] disabled:opacity-50 aria-disabled:opacity-50',
+        leadingIcon: 'size-4!',
+      },
+      variants: {
+        size: {
+          md: {
+            trigger: 'px-4 py-2 text-base gap-1.5 leading-5',
+          },
+        },
+      },
+      compoundVariants: [
+        {
+          color: 'primary',
+          variant: 'pill',
+          class: {
+            trigger: 'text-emerald-50! hover:text-white',
+            indicator: 'wallet-primary hover:wallet-primary-hover',
+          },
+        },
+        {
+          color: 'secondary',
+          variant: 'pill',
+          class: {
+            trigger: 'text-wallet-secondary-950! hover:text-black',
+            indicator: 'wallet-secondary hover:wallet-secondary-hover',
+          },
+        },
+      ],
+    },
   },
 })

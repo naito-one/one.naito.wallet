@@ -12,17 +12,20 @@ import {
 import { insertDebt, type DebtInput } from './debts'
 import { moneyToNumber, type Money } from './money'
 import {
+  accountWallet,
   insertRecord,
   insertTransfer,
+  recordPair,
   writeRecord,
+  type RecordEdit,
   type RecordInput,
 } from './records'
 import {
   deviceZone,
-  nextOccurrence,
   occurrenceId,
   occurrencesBetween,
   occurrencesFrom,
+  occurrencesThrough,
 } from './recurrence'
 
 /**
@@ -116,22 +119,6 @@ async function setLabels(tx: LocalTx, plannedId: string, labelIds: string[]) {
       .insert(schema.plannedLabels)
       .values(added.map((labelId) => ({ plannedId, labelId })))
   }
-}
-
-/**
- * The wallet a planned payment belongs to. It names no wallet of its own, so its account is what points at one
- */
-async function plannedWallet(tx: LocalTx, accountId: string) {
-  const [account] = await tx
-    .select({ walletId: schema.accounts.walletId })
-    .from(schema.accounts)
-    .where(eq(schema.accounts.id, accountId))
-  if (!account) {
-    throw new Error(
-      `Planned payment is on account ${accountId}, which the wallet does not hold`,
-    )
-  }
-  return account.walletId
 }
 
 /**
@@ -268,7 +255,8 @@ async function occurrenceCategory(
   planned: schema.Planned,
   input: RecordInput,
 ): Promise<string> {
-  const walletId = await plannedWallet(tx, planned.accountId)
+  // a planned payment names no wallet of its own, so its account is what points at one
+  const walletId = await accountWallet(tx, planned.accountId)
   if (planned.debtId) {
     return debtCategory(tx, walletId, input.value)
   }
@@ -400,19 +388,16 @@ export async function restoreOccurrence(
 }
 
 /**
- * The identifiers of every row this device holds for the occurrences of `plannedId`: the records that validated one, and the entries that dismissed one
+ * The identifiers of every row this device holds for the occurrences of `plannedId`: the records that validated one, the entries that dismissed one, and every record ever written for one
+ *
+ * `written` holds the deleted records too, which is what tells an occurrence nothing has happened to from one whose record the user deleted. The first is the app's to write without being asked, the second is a decision the user made
  */
 async function occurrenceRows(tx: LocalTx, plannedId: string) {
   const [records, entries] = await Promise.all([
     tx
-      .select({ id: schema.records.id })
+      .select({ id: schema.records.id, deleted: schema.records.deleted })
       .from(schema.records)
-      .where(
-        and(
-          eq(schema.records.plannedId, plannedId),
-          not(schema.records.deleted),
-        ),
-      ),
+      .where(eq(schema.records.plannedId, plannedId)),
     tx
       .select({ id: schema.plannedEntries.id })
       .from(schema.plannedEntries)
@@ -424,9 +409,47 @@ async function occurrenceRows(tx: LocalTx, plannedId: string) {
       ),
   ])
   return {
-    records: new Set(records.map((row) => row.id)),
+    records: new Set(
+      records.filter((row) => !row.deleted).map((row) => row.id),
+    ),
+    written: new Set(records.map((row) => row.id)),
     entries: new Set(entries.map((row) => row.id)),
   }
+}
+
+/**
+ * The occurrences of a planned payment the app offers the user, which is every one the schedule has produced so far and the first one still to come that nothing has settled
+ *
+ * A future occurrence the user has already validated or dismissed is on the list too, since the walk goes past it: there is always one occurrence left to act on, however far ahead the user works
+ *
+ * @param settled Whether an occurrence falling on that date already has a record or has been dismissed
+ */
+function offeredDates(
+  planned: schema.Planned,
+  now: Date,
+  settled: (date: Date) => boolean,
+): Date[] {
+  return occurrencesThrough(
+    planned.startDate,
+    planned.recurrenceRule,
+    plannedZone(planned),
+    (date) => date > now && !settled(date),
+  )
+}
+
+/**
+ * Whether an occurrence of a planned payment is settled, told from the identifiers it derives
+ *
+ * @param holds Whether a row with that identifier exists, which is one of the planned payment's records or one of its entries
+ */
+function isSettled(
+  plannedId: string,
+  holds: (id: string) => boolean,
+): (date: Date) => boolean {
+  return (date) =>
+    holds(occurrenceId(plannedId, date, 'records')) ||
+    holds(occurrenceId(plannedId, date, 'records:in')) ||
+    holds(occurrenceId(plannedId, date, 'entry'))
 }
 
 /**
@@ -434,26 +457,21 @@ async function occurrenceRows(tx: LocalTx, plannedId: string) {
  *
  * An occurrence is recognised by the identifier it derives rather than by any date stored on the record, since the user is free to move a validated record to another day and it stays the occurrence it was
  *
- * The walk stops at the first occurrence after `now`, which is as far ahead as the app ever lets one be validated: materialising only reaches what has come due, and the form only offers the next one
+ * The walk reaches as far ahead as the app lets an occurrence be validated, which `offeredDates` decides, so that moving the start date past an occurrence the user already validated ahead of time never re-plans it
  */
 export async function lastValidatedOccurrence(
   tx: LocalTx,
   planned: schema.Planned,
   now: Date = new Date(),
 ): Promise<Date | null> {
-  const { records } = await occurrenceRows(tx, planned.id)
+  const { records, entries } = await occurrenceRows(tx, planned.id)
   if (records.size === 0) {
     return null
   }
-  const zone = plannedZone(planned)
-  const horizon =
-    nextOccurrence(planned.startDate, planned.recurrenceRule, now, zone) ?? now
-  const dates = occurrencesBetween(
-    planned.startDate,
-    planned.recurrenceRule,
-    planned.startDate,
-    new Date(horizon.getTime() + 1),
-    zone,
+  const dates = offeredDates(
+    planned,
+    now,
+    isSettled(planned.id, (id) => records.has(id) || entries.has(id)),
   )
   const derived = [...dates]
     .reverse()
@@ -526,24 +544,14 @@ export function occurrenceList(
   dismissals: schema.PlannedEntry[],
   now: Date,
 ): Occurrence[] {
-  const zone = plannedZone(planned)
-  const next = nextOccurrence(
-    planned.startDate,
-    planned.recurrenceRule,
-    now,
-    zone,
-  )
-  const horizon = next ?? now
-  const dates = occurrencesBetween(
-    planned.startDate,
-    planned.recurrenceRule,
-    planned.startDate,
-    new Date(horizon.getTime() + 1),
-    zone,
-  )
   const dismissed = new Set(dismissals.map((entry) => entry.id))
   const byId = new Map(records.map((record) => [record.id, record]))
   const shown = new Set<string>()
+  const dates = offeredDates(
+    planned,
+    now,
+    isSettled(planned.id, (id) => byId.has(id) || dismissed.has(id)),
+  )
 
   const occurrences = dates.map((date): Occurrence => {
     // a transfer writes two records for one occurrence, and the half the money leaves is the one that stands for it
@@ -570,7 +578,11 @@ export function occurrenceList(
   // a record that belongs to no occurrence still moved money, so it is on the list under its own date. both halves of a transfer are one line, the way one occurrence's two records are
   const loose: Occurrence[] = []
   for (const record of records) {
-    if (shown.has(record.id)) {
+    // a half whose counterpart is already on the list is that same line, whatever identifier either of them carries
+    if (
+      shown.has(record.id) ||
+      (record.transferId && shown.has(record.transferId))
+    ) {
       continue
     }
     shown.add(record.id)
@@ -626,7 +638,7 @@ export async function materialiseDue(
 
   let written = 0
   for (const planned of due) {
-    const { records, entries } = await occurrenceRows(tx, planned.id)
+    const { written: stored, entries } = await occurrenceRows(tx, planned.id)
     const dates = occurrencesBetween(
       planned.startDate,
       planned.recurrenceRule,
@@ -636,9 +648,10 @@ export async function materialiseDue(
       plannedZone(planned),
     )
     for (const date of dates) {
+      // a record the user deleted counts, so auto-validation never writes back what they took away
       if (
         entries.has(occurrenceId(planned.id, date, 'entry')) ||
-        records.has(occurrenceId(planned.id, date, 'records'))
+        stored.has(occurrenceId(planned.id, date, 'records'))
       ) {
         continue
       }
@@ -674,7 +687,7 @@ export async function makeRecordRecurring(
     )
   }
 
-  const pair = await loadPair(tx, record)
+  const pair = await recordPair(tx, record)
   // the planned payment is stored sender-first, so the user opening either half of a transfer describes the same plan
   const leaving = pair && moneyToNumber(record.value) > 0 ? pair : record
   const arriving = pair && leaving === record ? pair : record
@@ -739,7 +752,7 @@ export async function writeRecordAndMakeRecurring(
   tx: LocalTx,
   record: schema.Record,
   input: RecordInput,
-  links: { debtId?: string | null },
+  links: RecordEdit,
   schedule: RecurringInput,
 ): Promise<string> {
   await writeRecord(tx, record, input, links)
@@ -753,26 +766,6 @@ export async function writeRecordAndMakeRecurring(
     )
   }
   return makeRecordRecurring(tx, stored, schedule)
-}
-
-/**
- * The other half of a transfer, when the two name each other and this device holds it. A link whose target is missing is not a link
- */
-async function loadPair(tx: LocalTx, record: schema.Record) {
-  if (!record.transferId) {
-    return null
-  }
-  const [pair] = await tx
-    .select()
-    .from(schema.records)
-    .where(
-      and(
-        eq(schema.records.id, record.transferId),
-        eq(schema.records.transferId, record.id),
-        not(schema.records.deleted),
-      ),
-    )
-  return pair ?? null
 }
 
 /**
@@ -883,7 +876,7 @@ export async function createPlannedFromRecord(
 export async function updateRecordAndMakeRecurring(
   record: schema.Record,
   input: RecordInput,
-  links: { debtId?: string | null },
+  links: RecordEdit,
   schedule: RecurringInput,
 ) {
   return db.transaction((tx) =>

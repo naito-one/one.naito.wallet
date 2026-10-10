@@ -1,15 +1,14 @@
 import { and, asc, eq, getTableColumns, isNotNull, not } from 'drizzle-orm'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
-import { occurrenceList, plannedZone, type Occurrence } from '~/lib/planned'
-import { nextOccurrence } from '~/lib/recurrence'
+import { occurrenceList, type Occurrence } from '~/lib/planned'
 
 /**
  * A planned payment with what its schedule says, which is computed rather than stored: expanding a recurrence rule is the same answer on every device, so an occurrence nobody has acted on is never a row
  */
 export type PlannedWithSchedule = schema.Planned & {
   /**
-   * The next occurrence still to come, or null once the schedule has none left
+   * The next occurrence still to come that the user has neither validated nor dismissed, or null once the schedule has none left
    */
   nextDate: Date | null
   /**
@@ -200,27 +199,27 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
   }
 
   const withSchedule = computed<PlannedWithSchedule[]>(() =>
-    rows.value.map((row) => ({
-      ...row,
-      nextDate: nextOccurrence(
-        row.startDate,
-        row.recurrenceRule,
-        now.value,
-        plannedZone(row),
-      ),
-      pending: occurrenceList(
+    rows.value.map((row) => {
+      const occurrences = occurrenceList(
         row,
         recordsByPlanned.value.get(row.id) ?? [],
         entriesByPlanned.value.get(row.id) ?? [],
         now.value,
       )
-        .filter(
-          (occurrence) =>
-            !occurrence.future && !occurrence.record && !occurrence.dismissed,
-        )
-        .map((occurrence) => occurrence.date),
-      labels: labelsByPlanned.value.get(row.id) ?? [],
-    })),
+      const open = occurrences.filter(
+        (occurrence) => !occurrence.record && !occurrence.dismissed,
+      )
+      // the list is newest first, so the soonest occurrence still to come is the last of the ones ahead of now
+      const upcoming = open.filter((occurrence) => occurrence.future)
+      return {
+        ...row,
+        nextDate: upcoming[upcoming.length - 1]?.date ?? null,
+        pending: open
+          .filter((occurrence) => !occurrence.future)
+          .map((occurrence) => occurrence.date),
+        labels: labelsByPlanned.value.get(row.id) ?? [],
+      }
+    }),
   )
 
   return {

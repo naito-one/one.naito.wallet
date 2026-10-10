@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon'
-import { RRule } from 'rrule'
+import { RRuleTemporal, type TemporalZonedDateTimeInput } from 'rrule-temporal'
 import { uuidv5 } from './uuid'
 
 /**
@@ -73,12 +73,11 @@ export function occurrencesFrom(
   if (!rule) {
     return [startDate]
   }
-  const expansion = expand(startDate, rule, zone)
+  const ceiling = Math.min(count, MAX_OCCURRENCES)
   const dates: Date[] = []
-  // `all` takes a callback so that an endless rule can be stopped rather than expanded for ever
-  expansion.all((date) => {
-    dates.push(fromFloating(date, zone))
-    return dates.length < Math.min(count, MAX_OCCURRENCES)
+  walk(startDate, rule, zone, (date) => {
+    dates.push(date)
+    return dates.length < ceiling
   })
   return dates
 }
@@ -98,18 +97,39 @@ export function occurrencesBetween(
   if (!rule) {
     return startDate >= from && startDate < to ? [startDate] : []
   }
-  const floor = toFloating(from, zone)
-  const ceiling = toFloating(to, zone)
   const dates: Date[] = []
-  // `all` rather than `between`, which expands the whole span however many occurrences that is: a rule the user never typed, such as one from an import, can name a frequency of seconds
-  // both bounds are inclusive here because a wall clock carries no milliseconds, so `to` rounds down to the occurrence it was meant to exclude. the exact span is applied to the instants below
-  expand(startDate, rule, zone).all((date) => {
-    if (date >= floor && date <= ceiling) {
-      dates.push(fromFloating(date, zone))
+  // we walk from the start date rather than calling `between`, which expands the whole span however many occurrences that is: a rule the user never typed, such as one from an import, can name a frequency of seconds
+  walk(startDate, rule, zone, (date) => {
+    if (date >= from && date < to) {
+      dates.push(date)
     }
-    return date <= ceiling && dates.length < MAX_OCCURRENCES
+    return date < to && dates.length < MAX_OCCURRENCES
   })
-  return dates.filter((date) => date >= from && date < to)
+  return dates
+}
+
+/**
+ * Every occurrence of a schedule from its start date up to and including the first one `isLast` accepts, up to `MAX_OCCURRENCES` of them
+ *
+ * The caller decides where the walk ends from the dates themselves, which is how the planned payment list always offers one occurrence more than the user has settled
+ *
+ * @param zone The zone the schedule is read in, which comes from the planned payment rather than from the device, because two devices expanding one rule have to reach the same instants
+ */
+export function occurrencesThrough(
+  startDate: Date,
+  rule: string | null,
+  zone: string,
+  isLast: (date: Date) => boolean,
+): Date[] {
+  if (!rule) {
+    return [startDate]
+  }
+  const dates: Date[] = []
+  walk(startDate, rule, zone, (date) => {
+    dates.push(date)
+    return !isLast(date) && dates.length < MAX_OCCURRENCES
+  })
+  return dates
 }
 
 /**
@@ -124,54 +144,43 @@ export function nextOccurrence(
   if (!rule) {
     return startDate > after ? startDate : null
   }
-  const next = expand(startDate, rule, zone).after(
-    toFloating(after, zone),
-    false,
-  )
-  return next ? fromFloating(next, zone) : null
+  const next = expand(startDate, rule, zone).next(after, false)
+  return next ? new Date(next.epochMilliseconds) : null
 }
 
-function expand(startDate: Date, rule: string, zone: string): RRule {
-  return new RRule({
-    ...RRule.parseString(rule),
-    dtstart: toFloating(startDate, zone),
+/**
+ * Visits the occurrences a schedule produces, in order, for as long as `visit` asks for another one
+ *
+ * @param visit Called with each occurrence as the instant it stands for, and returns whether the walk goes on
+ */
+function walk(
+  startDate: Date,
+  rule: string,
+  zone: string,
+  visit: (date: Date) => boolean,
+): void {
+  // `all` takes a callback so that an endless rule can be stopped rather than expanded for ever
+  expand(startDate, rule, zone).all((occurrence) =>
+    visit(new Date(occurrence.epochMilliseconds)),
+  )
+}
+
+function expand(startDate: Date, rule: string, zone: string): RRuleTemporal {
+  return new RRuleTemporal({
+    rruleString: rule,
+    dtstart: zoned(startDate, zone),
+    tzid: zone,
   })
 }
 
 /**
- * The moment `date` reads as in `zone`, as the Date rrule would have to be given to mean it
+ * `date` as the zoned start the library reads a rule from, which is an instant and the zone to expand it in
  *
- * rrule has no notion of a zone: it reads and writes every Date as a wall clock in UTC. So the schedule is expanded over wall clocks, which is what keeps a monthly payment at 09:00 when the offset changes under it, and each one is read back as an instant with `fromFloating`
+ * The library takes any value carrying a zone and an ISO string, so this spares us a Temporal polyfill of our own. The offset has to stay on the string, or the instant reads as a wall clock in `zone` instead
  */
-function toFloating(date: Date, zone: string): Date {
-  const local = DateTime.fromJSDate(date, { zone })
-  return DateTime.fromObject(
-    {
-      year: local.year,
-      month: local.month,
-      day: local.day,
-      hour: local.hour,
-      minute: local.minute,
-      second: local.second,
-    },
-    { zone: 'utc' },
-  ).toJSDate()
-}
-
-/**
- * The instant a wall clock rrule produced stands for in `zone`
- */
-function fromFloating(date: Date, zone: string): Date {
-  const floating = DateTime.fromJSDate(date, { zone: 'utc' })
-  return DateTime.fromObject(
-    {
-      year: floating.year,
-      month: floating.month,
-      day: floating.day,
-      hour: floating.hour,
-      minute: floating.minute,
-      second: floating.second,
-    },
-    { zone },
-  ).toJSDate()
+function zoned(date: Date, zone: string): TemporalZonedDateTimeInput {
+  return {
+    timeZoneId: zone,
+    toString: () => `${date.toISOString()}[${zone}]`,
+  }
 }

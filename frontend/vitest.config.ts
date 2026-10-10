@@ -9,7 +9,8 @@ export default defineConfig({
   test: {
     include: ['app/**/*.test.ts'],
     environment: 'node',
-    // a backstop against a hung test, not a claim about how fast the code is. the suites run in parallel forks and the post-quantum crypto in them can starve the others of the processor for seconds at a time
+    // a backstop against a hung test or hook, not a claim about how fast the code is. the suites run in parallel forks and the post-quantum crypto in them can starve the others of the processor for seconds at a time, and a hook that boots two PGlite instances takes the brunt of it
     testTimeout: 30000,
+    hookTimeout: 30000,
   },
 })

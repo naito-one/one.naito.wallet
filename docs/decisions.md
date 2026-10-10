@@ -282,6 +282,10 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **A `kind` column saying whether a planned payment is income, an expense or a transfer.** The sign of `value` and the category's `transfers` key answer it already, the way they answer it for a record, and a third encoding is one more thing the schema cannot keep in agreement with the other two.
 
+**The `rrule` package for expanding a recurrence rule.** It has no notion of a time zone and reads every date as a wall clock, so a start date had to be shifted into the zone on the way in and every occurrence shifted back out, and its range expansion treats both bounds as inclusive, which we filtered afterwards. `rrule-temporal` takes the zone as a `tzid` and the start date as a zoned instant, and hands back a `Temporal.ZonedDateTime` we read the instant off, so the conversions and the filter are gone and the zone handling is the library's rather than ours.
+
+**Showing occurrences only up to the first one still to come.** It is the obvious window and it leaves the user with nothing to do the moment they validate that occurrence: the list reaches no further, so the next one appears only once time has passed. The walk goes on past any occurrence that already has a record or a dismissal instead, which keeps exactly one occurrence open however far ahead the user works.
+
 ---
 
 ## Known gaps and accepted costs

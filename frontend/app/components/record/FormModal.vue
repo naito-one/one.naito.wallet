@@ -4,6 +4,7 @@ import * as z from 'zod'
 import type { AccountWithBalance } from '~/lib/accounts'
 import * as schema from '~/db/schema'
 import {
+  type CategoryNode,
   isTransfer,
   recordCategories,
   recordCategory,
@@ -25,10 +26,19 @@ import {
   createRecord,
   createTransfer,
   deleteRecord,
+  loadRecordPair,
   updateRecord,
 } from '~/lib/records'
 import { RECURRENCES } from '~/lib/recurrence'
-import { coercedString, runAfterRedraw } from '~/utils'
+import {
+  adjustBackgroundColor,
+  coercedString,
+  getControlColors,
+  runAfterRedraw,
+  toSRGB,
+  useBlackText,
+} from '~/utils'
+import { type TabsItem } from '@nuxt/ui'
 
 const props = defineProps<{
   walletId: string
@@ -98,6 +108,9 @@ const NEW_DEBT = 'new'
 const categoriesById = computed(
   () => new Map(props.categories.map((category) => [category.id, category])),
 )
+const accountsById = computed(
+  () => new Map(props.accounts.map((account) => [account.id, account])),
+)
 
 /**
  * The planned payment this form writes to, which is the one being edited or the one the occurrence belongs to
@@ -115,7 +128,7 @@ const editingPlanned = computed(() => Boolean(props.planned))
 
 interface FormState {
   kind: 'income' | 'expense' | 'transfer'
-  amount: number
+  amount: number | null
   accountId: string
   toAccountId: string
   categoryId: string | null
@@ -176,11 +189,27 @@ const transferItems = computed(() => [
   ...accountItems.value,
   { value: OUTSIDE, label: t('general.outside') },
 ])
+const recurringItems = computed(
+  () =>
+    [
+      {
+        value: 'off',
+        label: t('components.recordFormModal.oneTime'),
+      },
+      {
+        value: 'on',
+        label: t('components.recordFormModal.recurring'),
+      },
+    ] satisfies TabsItem[],
+)
 const labelItems = computed(() =>
   props.labels.map((label) => ({ value: label.id, label: label.name })),
 )
 const kindItems = computed(() =>
-  (['income', 'expense', 'transfer'] as const).map((kind) => ({
+  (onDebt.value
+    ? (['income', 'expense'] as const)
+    : (['income', 'expense', 'transfer'] as const)
+  ).map((kind) => ({
     value: kind,
     label: t(`components.recordFormModal.kinds.${kind}`),
   })),
@@ -191,6 +220,13 @@ const recurrenceItems = computed(() =>
     label: t(`components.recordFormModal.recurrences.${recurrence.key}`),
   })),
 )
+
+const isRecurring = computed({
+  get: () => (state.recurring ? 'on' : 'off'),
+  set: (v) => {
+    state.recurring = v === 'on'
+  },
+})
 
 /**
  * The categories the picker offers, which leaves out the one that would make the entry a transfer
@@ -253,10 +289,7 @@ const formSchema = computed(() =>
     })
     // one check covers both ways a transfer can go nowhere: the same account twice, and outside the wallet on both sides
     .refine(
-      (fields) =>
-        !transfer.value ||
-        Boolean(props.record) ||
-        fields.accountId !== fields.toAccountId,
+      (fields) => !transfer.value || fields.accountId !== fields.toAccountId,
       {
         error: t('components.recordFormModal.sameSide'),
         path: ['toAccountId'],
@@ -276,7 +309,7 @@ function localInput(moment: DateTime) {
 function blank(): FormState {
   return {
     kind: props.createTransfer ? 'transfer' : 'expense',
-    amount: 0,
+    amount: null,
     accountId: props.accounts[0]?.id ?? '',
     toAccountId: props.accounts[1]?.id ?? OUTSIDE,
     categoryId: null,
@@ -363,14 +396,19 @@ watch(open, () => {
 
   const record = props.record
   if (record) {
-    fill({
-      ...record,
-      // a record names the other half of its transfer where a planned payment names the account the money arrives on
-      toAccountId: record.transferId,
-      labels: props.recordLabels,
+    // a record names the other half of its transfer, where a planned payment names the account the money arrives on, so the half this device holds is what says which account that is
+    void loadRecordPair(record).then((pair) => {
+      if (props.record !== record) {
+        return
+      }
+      fill({
+        ...record,
+        toAccountId: pair?.accountId ?? null,
+        labels: props.recordLabels,
+      })
+      state.recurring = record.plannedId !== null
+      state.datetime = localInput(DateTime.fromJSDate(record.datetime))
     })
-    state.recurring = record.plannedId !== null
-    state.datetime = localInput(DateTime.fromJSDate(record.datetime))
   }
 })
 
@@ -391,12 +429,39 @@ const busy = ref(false)
 const confirmingDelete = ref(false)
 const confirmingPast = ref(false)
 const pickingDebt = ref(false)
+const pickingFrom = ref(false)
+const pickingTo = ref(false)
 const debtSearch = ref('')
 const startDateError = ref<string | undefined>()
 
 function chooseDebt(id: string) {
   state.debtId = id
   pickingDebt.value = false
+}
+
+/**
+ * The name of one side of the entry, which is an account unless the money comes from or goes outside the wallet
+ */
+function sideName(id: string) {
+  if (id === OUTSIDE) {
+    return t('general.outside')
+  }
+  return accountsById.value.get(id)?.name ?? t('general.choose')
+}
+
+function chooseFrom(id: string) {
+  state.accountId = id
+  pickingFrom.value = false
+}
+
+function chooseTo(id: string) {
+  state.toAccountId = id
+  pickingTo.value = false
+}
+
+function chooseCategory(category: CategoryNode) {
+  state.categoryId = category.id
+  pickingTo.value = false
 }
 
 const shownDebts = computed(() => {
@@ -428,10 +493,14 @@ const value = computed(() => {
   if (props.record && transfer.value) {
     // editing one half of a transfer keeps the direction it was stored with, since the sign is what says which half the user opened
     return toMoney(
-      moneyToNumber(props.record.value) < 0 ? -state.amount : state.amount,
+      moneyToNumber(props.record.value) < 0
+        ? -(state.amount ?? 0)
+        : (state.amount ?? 0),
     )
   }
-  return toMoney(state.kind === 'income' ? state.amount : -state.amount)
+  return toMoney(
+    state.kind === 'income' ? (state.amount ?? 0) : -(state.amount ?? 0),
+  )
 })
 
 /**
@@ -563,7 +632,10 @@ async function store() {
 
   if (props.record) {
     const fields = recordFields()
-    const links = { debtId: debtLink.value }
+    const links = {
+      debtId: debtLink.value,
+      toAccountId: sides.value.toAccountId,
+    }
     // the record stays as it is and becomes the first thing a new planned payment produced
     if (!props.record.plannedId && state.recurring) {
       await updateRecordAndMakeRecurring(props.record, fields, links, {
@@ -683,219 +755,391 @@ const title = computed(() => {
   }
   return t('general.createRecord')
 })
+
+// a media query can't read a `var()`, so we resolve the `md` breakpoint from the root element, where `main.css` exposes it
+const md = useMediaQuery(
+  () =>
+    `(min-width: ${getComputedStyle(document.documentElement).getPropertyValue('--breakpoint-md')})`,
+)
+
+const currency = computed(
+  () =>
+    accountsById.value.get(
+      state.accountId === OUTSIDE ? state.toAccountId : state.accountId,
+    )?.currency,
+)
+
+// defaults to the same color as the transfers category
+const accentColor = computed(
+  () => accountsById.value.get(state.accountId)?.color || '#206270',
+)
+
+const safeBg = computed(() =>
+  adjustBackgroundColor(accentColor.value, 0.15, 0.25),
+)
+
+const controlsColor = computed(() => getControlColors(safeBg.value, 0.05, 2))
+
+const blackText = computed(() => useBlackText(safeBg.value))
+
+const amountInput = useTemplateRef('amountInput')
+
+const amountText = computed(() => String(state.amount ?? ''))
+
+const { fontSize } = useAutoFitFontSize({
+  target: amountInput,
+  text: amountText,
+  max: 80,
+  min: 20,
+})
+
+function focusAmount() {
+  runAfterRedraw().then(() => amountInput.value?.focus())
+}
+
+// if switching back to income/expense but account is still outside, reuse default account
+watch(
+  () => state.kind,
+  (kind) => {
+    if (kind !== 'transfer' && state.accountId === OUTSIDE) {
+      state.accountId = accountItems.value[0]?.value ?? ''
+    }
+  },
+)
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="title">
+  <UModal
+    :fullscreen="!md"
+    v-model:open="open"
+    :close="false"
+    :ui="{ body: 'p-0!' }"
+  >
     <template #body>
       <UForm :schema="formSchema" :state="state" @submit="onSubmit">
-        <UFormField
-          required
-          :label="$t('components.recordFormModal.kind')"
-          name="kind"
+        <div
+          class="transition"
+          :class="[blackText ? 'text-black' : 'text-white']"
+          :style="{
+            backgroundColor: toSRGB(safeBg),
+          }"
         >
-          <!-- a debt's record moves money in or out of the wallet, never between its accounts -->
-          <USelect
-            v-model="state.kind"
-            :items="kindItems"
-            :disabled="Boolean(record || planned || occurrence) || onDebt"
-          />
-        </UFormField>
+          <!--- kind -->
+          <ul class="flex w-full font-medium">
+            <li
+              v-for="kind in kindItems"
+              :key="kind.value"
+              class="flex grow basis-0 first:md:[&>label]:rounded-tl-lg last:md:[&>label]:rounded-tr-lg"
+            >
+              <UTooltip
+                arrow
+                :content="{ side: 'bottom' }"
+                :text="$t('components.recordFormModal.kind')"
+              >
+                <!-- we move focus to the amount on a pointer press only, since a keyboard user picks the kind with the arrow keys and has to keep the focus on the radio to carry on choosing -->
+                <label
+                  class="flex h-12 grow cursor-pointer items-center justify-center outline-current/50 transition-colors has-focus-visible:outline-2 has-focus-visible:-outline-offset-2"
+                  :style="{
+                    backgroundColor:
+                      state.kind === kind.value
+                        ? controlsColor.darker
+                        : undefined,
+                  }"
+                  @pointerup="focusAmount"
+                >
+                  <input
+                    class="sr-only"
+                    v-model="state.kind"
+                    :value="kind.value"
+                    type="radio"
+                    name="kind"
+                  />
+                  <span class="text-center">{{ kind.label }}</span>
+                </label>
+              </UTooltip>
+            </li>
+          </ul>
 
-        <UFormField
-          required
-          :label="
-            transfer && !record
-              ? $t('components.recordFormModal.fromAccount')
-              : $t('general.account')
-          "
-          name="accountId"
-          class="mt-2"
-        >
-          <USelect
-            v-model="state.accountId"
-            :items="transfer && !record ? transferItems : accountItems"
-          />
-        </UFormField>
+          <div class="my-12 flex h-24 w-full items-center gap-2 px-8 font-bold">
+            <label for="amount" :style="{ fontSize: `${fontSize}px` }">{{
+              state.kind === 'income' ? '+' : '-'
+            }}</label>
+            <input
+              ref="amountInput"
+              class="min-w-0 grow [appearance:textfield] border-0 border-b-2 border-transparent pr-[15%] pl-2 text-right focus:border-current/50 focus:ring-0 focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+              :style="{ fontSize: `${fontSize}px` }"
+              :aria-label="$t('general.amount')"
+              id="amount"
+              name="amount"
+              v-model="state.amount"
+              type="number"
+              step="0.01"
+              placeholder="0"
+              autofocus
+            />
+            <label for="amount" class="text-3xl">{{ currency }}</label>
+          </div>
 
-        <UFormField
-          v-if="transfer && !record"
-          required
-          :label="$t('components.recordFormModal.toAccount')"
-          name="toAccountId"
-          class="mt-2"
-        >
-          <USelect v-model="state.toAccountId" :items="transferItems" />
-        </UFormField>
+          <ul class="flex w-full">
+            <!--- account / from account -->
+            <li class="flex grow basis-0">
+              <UPopover
+                v-model:open="pickingFrom"
+                arrow
+                :content="{ align: 'center' }"
+              >
+                <button
+                  type="button"
+                  class="flex h-14 w-full cursor-pointer flex-col items-center justify-center text-center outline-current/50 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2"
+                  :style="{
+                    backgroundColor: controlsColor.lighter,
+                  }"
+                >
+                  <span class="text-sm opacity-75">{{
+                    transfer
+                      ? $t('components.recordFormModal.fromAccount')
+                      : $t('general.account')
+                  }}</span>
+                  <span class="text-medium">{{
+                    sideName(state.accountId)
+                  }}</span>
+                </button>
+                <template #content>
+                  <ul class="max-h-[50vh] w-56 overflow-y-auto p-1">
+                    <li
+                      v-for="item of transfer ? transferItems : accountItems"
+                      :key="item.value"
+                    >
+                      <button
+                        type="button"
+                        class="hover:bg-elevated w-full rounded-md p-2 text-left"
+                        :class="{
+                          'bg-elevated font-medium':
+                            item.value === state.accountId,
+                        }"
+                        @click="chooseFrom(item.value)"
+                      >
+                        {{ item.label }}
+                      </button>
+                    </li>
+                  </ul>
+                </template>
+              </UPopover>
+            </li>
+            <!-- category / to account-->
+            <li class="flex grow basis-0" v-if="!onDebt">
+              <UPopover
+                v-model:open="pickingTo"
+                arrow
+                :content="{ align: 'center' }"
+              >
+                <button
+                  type="button"
+                  class="flex h-14 w-full cursor-pointer flex-col items-center justify-center text-center outline-current/50 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2"
+                  :style="{
+                    backgroundColor: controlsColor.lighter,
+                  }"
+                >
+                  <span class="text-sm opacity-75">{{
+                    transfer
+                      ? $t('components.recordFormModal.toAccount')
+                      : $t('components.recordFormModal.category')
+                  }}</span>
+                  <span class="text-medium">{{
+                    transfer
+                      ? sideName(state.toAccountId)
+                      : (categoriesById.get(state.categoryId ?? '')?.name ??
+                        $t('general.choose'))
+                  }}</span>
+                </button>
+                <template #content>
+                  <ul
+                    v-if="transfer"
+                    class="max-h-[50vh] w-56 overflow-y-auto p-1"
+                  >
+                    <li v-for="item of transferItems" :key="item.value">
+                      <button
+                        type="button"
+                        class="hover:bg-elevated w-full rounded-md p-2 text-left"
+                        :class="{
+                          'bg-elevated font-medium':
+                            item.value === state.toAccountId,
+                        }"
+                        @click="chooseTo(item.value)"
+                      >
+                        {{ item.label }}
+                      </button>
+                    </li>
+                  </ul>
+                  <div v-else class="max-h-[50vh] w-72 overflow-y-auto p-2">
+                    <CategoryTree
+                      selectable
+                      :categories="chosenCategories"
+                      @select="chooseCategory"
+                    />
+                  </div>
+                </template>
+              </UPopover>
+            </li>
+          </ul>
+        </div>
 
-        <UFormField
-          v-if="!transfer && !onDebt"
-          required
-          :label="$t('components.recordFormModal.category')"
-          name="categoryId"
-          class="mt-2"
-        >
-          <CategoryPicker
-            v-model="state.categoryId"
-            :categories="chosenCategories"
-          />
-        </UFormField>
-
-        <UFormField
-          required
-          :label="$t('general.amount')"
-          name="amount"
-          class="mt-2"
-        >
-          <UInput v-model="state.amount" type="number" step="0.01" autofocus />
-        </UFormField>
-
-        <UFormField
-          :label="$t('general.payee')"
-          :required="onNewDebt"
-          name="payee"
-          class="mt-2"
-        >
-          <!-- the payee of every record of a debt is the debt's, so it is the debt that names it -->
-          <UInput
-            v-model="state.payee"
-            :disabled="onDebt && !onNewDebt"
-            :placeholder="$t('components.recordFormModal.payeePlaceholder')"
-          />
-        </UFormField>
-
-        <UFormField
-          :label="$t('general.description')"
-          :required="state.recurring"
-          name="description"
-          class="mt-2"
-        >
-          <UInput
-            v-model="state.description"
-            :placeholder="
-              $t('components.recordFormModal.descriptionPlaceholder')
-            "
-          />
-        </UFormField>
-
-        <UFormField
-          :required="!editingPlanned"
-          :label="
-            planning
-              ? $t('components.recordFormModal.startDate')
-              : $t('components.recordFormModal.datetime')
-          "
-          :description="
-            editingPlanned
-              ? $t('components.recordFormModal.startDateHelp')
-              : undefined
-          "
-          :error="startDateError"
-          name="datetime"
-          class="mt-2"
-        >
-          <UInput
-            v-model="state.datetime"
-            type="datetime-local"
-            :placeholder="
-              planned ? localInput(DateTime.fromJSDate(planned.startDate)) : ''
-            "
-          />
-        </UFormField>
-
-        <UFormField
-          :label="$t('components.recordFormModal.recurring')"
-          name="recurring"
-          class="mt-2"
-        >
+        <!-- elements that have standard padding -->
+        <div class="p-4 sm:p-6">
           <!-- a recurring payment cannot be made one-time again: the records it already produced belong to a schedule -->
-          <USwitch v-model="state.recurring" :disabled="lockedRecurring" />
-        </UFormField>
+          <UTabs
+            color="secondary"
+            :content="false"
+            v-model="isRecurring"
+            :items="recurringItems"
+            :disabled="lockedRecurring"
+            class="w-full"
+          />
 
-        <template v-if="state.recurring">
           <UFormField
-            required
-            :label="$t('components.recordFormModal.recurrence')"
-            name="recurrenceRule"
+            :label="$t('general.description')"
+            :required="state.recurring"
+            name="description"
             class="mt-2"
           >
-            <USelect
-              v-model="state.recurrenceRule"
-              :items="recurrenceItems"
-              :disabled="unknownRule"
+            <UInput
+              v-model="state.description"
+              :placeholder="
+                $t('components.recordFormModal.descriptionPlaceholder')
+              "
             />
           </UFormField>
 
           <UFormField
-            :label="$t('components.recordFormModal.autoValidate')"
-            :description="$t('components.recordFormModal.autoValidateHelp')"
-            name="autoValidate"
+            :label="$t('general.payee')"
+            :required="onNewDebt"
+            name="payee"
             class="mt-2"
           >
-            <USwitch v-model="state.autoValidate" />
+            <!-- the payee of every record of a debt is the debt's, so it is the debt that names it -->
+            <UInput
+              v-model="state.payee"
+              :disabled="onDebt && !onNewDebt"
+              :placeholder="$t('components.recordFormModal.payeePlaceholder')"
+            />
           </UFormField>
-        </template>
 
-        <UFormField
-          v-if="labels.length > 0"
-          :label="$t('general.labels')"
-          name="labelIds"
-          class="mt-2"
-        >
-          <UCheckboxGroup v-model="state.labelIds" :items="labelItems" />
-        </UFormField>
+          <UFormField
+            :required="!editingPlanned"
+            :label="
+              planning
+                ? $t('components.recordFormModal.startDate')
+                : $t('components.recordFormModal.datetime')
+            "
+            :description="
+              editingPlanned
+                ? $t('components.recordFormModal.startDateHelp')
+                : undefined
+            "
+            :error="startDateError"
+            name="datetime"
+            class="mt-2"
+          >
+            <UInput
+              v-model="state.datetime"
+              type="datetime-local"
+              :placeholder="
+                planned
+                  ? localInput(DateTime.fromJSDate(planned.startDate))
+                  : ''
+              "
+            />
+          </UFormField>
 
-        <div v-if="!transfer" class="mt-4">
+          <div class="flex gap-2">
+            <UFormField
+              required
+              :label="$t('components.recordFormModal.recurrence')"
+              name="recurrenceRule"
+              class="mt-2"
+            >
+              <USelect
+                v-model="state.recurrenceRule"
+                :items="recurrenceItems"
+                :disabled="unknownRule || !state.recurring"
+              />
+            </UFormField>
+
+            <!-- TODO: make it a checkbox -->
+            <UFormField
+              :label="$t('components.recordFormModal.autoValidate')"
+              name="autoValidate"
+              class="mt-2"
+            >
+              <USwitch
+                :disabled="!state.recurring"
+                v-model="state.autoValidate"
+              />
+            </UFormField>
+          </div>
+
+          <!-- TODO: turn into a searchable multi-select -->
+          <UFormField
+            v-if="labels.length > 0"
+            :label="$t('general.labels')"
+            name="labelIds"
+            class="mt-2"
+          >
+            <UCheckboxGroup v-model="state.labelIds" :items="labelItems" />
+          </UFormField>
+
+          <div v-if="!transfer" class="mt-4">
+            <UButton
+              type="button"
+              color="neutral"
+              variant="soft"
+              block
+              icon="material-symbols:handshake-outline-rounded"
+              @click="pickingDebt = true"
+            >
+              {{ debtLabel }}
+            </UButton>
+            <UButton
+              v-if="onDebt && !newDebt"
+              type="button"
+              color="neutral"
+              variant="soft"
+              block
+              class="mt-1"
+              @click="state.debtId = null"
+            >
+              {{ $t('components.recordFormModal.unlinkDebt') }}
+            </UButton>
+          </div>
+
+          <div class="mt-6 flex gap-2">
+            <UButton
+              type="button"
+              color="neutral"
+              block
+              variant="soft"
+              @click="open = false"
+            >
+              {{ $t('general.cancel') }}
+            </UButton>
+            <UButton type="submit" block :loading="busy">
+              {{ title }}
+            </UButton>
+          </div>
+
           <UButton
+            v-if="record || planned"
             type="button"
-            color="secondary"
+            color="error"
             variant="soft"
             block
-            icon="material-symbols:person-outline-rounded"
-            @click="pickingDebt = true"
+            icon="material-symbols:delete-outline-rounded"
+            class="mt-2"
+            @click="confirmingDelete = true"
           >
-            {{ debtLabel }}
-          </UButton>
-          <UButton
-            v-if="onDebt && !newDebt"
-            type="button"
-            color="neutral"
-            variant="ghost"
-            block
-            class="mt-1"
-            @click="state.debtId = null"
-          >
-            {{ $t('components.recordFormModal.unlinkDebt') }}
+            {{ $t('components.recordFormModal.delete') }}
           </UButton>
         </div>
-
-        <div class="mt-6 flex gap-2">
-          <UButton
-            type="button"
-            color="neutral"
-            block
-            variant="soft"
-            @click="open = false"
-          >
-            {{ $t('general.cancel') }}
-          </UButton>
-          <UButton type="submit" block :loading="busy">
-            {{ title }}
-          </UButton>
-        </div>
-
-        <UButton
-          v-if="record || planned"
-          type="button"
-          color="error"
-          variant="ghost"
-          block
-          icon="material-symbols:delete-outline-rounded"
-          class="mt-2"
-          @click="confirmingDelete = true"
-        >
-          {{ $t('components.recordFormModal.delete') }}
-        </UButton>
       </UForm>
     </template>
   </UModal>

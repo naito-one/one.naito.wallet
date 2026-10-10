@@ -6,6 +6,7 @@ import {
   occurrenceId,
   occurrencesBetween,
   occurrencesFrom,
+  occurrencesThrough,
 } from './recurrence'
 
 const PLANNED = '00000000-0000-4000-8000-000000000001'
@@ -48,6 +49,13 @@ describe('expanding a schedule', () => {
         DateTime.fromJSDate(occurrence, { zone: 'Europe/Zurich' }).hour,
       ).toBe(9)
     }
+  })
+
+  it('starts on the instant it was given, whatever zone it is read in', () => {
+    // an offset of +05:45, so a start date read as a wall clock instead of an instant would land on another time
+    expect(occurrencesFrom(JANUARY, MONTHLY, 1, 'Asia/Kathmandu')).toEqual([
+      JANUARY,
+    ])
   })
 
   it('leaves out an occurrence falling on the exclusive end of the range', () => {
@@ -187,5 +195,37 @@ describe('the zone a schedule is read in', () => {
     )
 
     expect(dates).toHaveLength(MAX_OCCURRENCES)
+  })
+})
+
+describe('expanding a schedule until a date the caller accepts', () => {
+  it('stops on the first occurrence the caller calls the last one, which it keeps', () => {
+    const february = new Date('2026-02-15T10:00:00.000Z')
+
+    expect(
+      occurrencesThrough(JANUARY, MONTHLY, 'UTC', (date) => date >= february),
+    ).toEqual([JANUARY, february])
+  })
+
+  it('happens once, on its start date, when there is no recurrence rule', () => {
+    expect(occurrencesThrough(JANUARY, null, 'UTC', () => false)).toEqual([
+      JANUARY,
+    ])
+  })
+
+  it('ends where the rule does when the caller accepts no occurrence', () => {
+    expect(
+      occurrencesThrough(JANUARY, THREE_MONTHS, 'UTC', () => false),
+    ).toEqual([
+      JANUARY,
+      new Date('2026-02-15T10:00:00.000Z'),
+      new Date('2026-03-15T10:00:00.000Z'),
+    ])
+  })
+
+  it('walks no further than the ceiling for a rule the caller never accepts an occurrence of', () => {
+    expect(
+      occurrencesThrough(JANUARY, 'FREQ=SECONDLY', 'UTC', () => false),
+    ).toHaveLength(MAX_OCCURRENCES)
   })
 })

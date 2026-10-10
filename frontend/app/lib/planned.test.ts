@@ -18,7 +18,12 @@ import {
   writePlanned,
   type PlannedInput,
 } from './planned'
-import { insertRecord, insertTransfer, type RecordInput } from './records'
+import {
+  insertRecord,
+  insertTransfer,
+  removeRecord,
+  type RecordInput,
+} from './records'
 import { occurrenceId } from './recurrence'
 
 let database: TestDatabase
@@ -47,6 +52,8 @@ const MONTHLY = 'FREQ=MONTHLY'
 const JANUARY = new Date('2026-01-15T10:00:00.000Z')
 const FEBRUARY = new Date('2026-02-15T10:00:00.000Z')
 const MARCH = new Date('2026-03-15T10:00:00.000Z')
+const APRIL = new Date('2026-04-15T10:00:00.000Z')
+const MAY = new Date('2026-05-15T10:00:00.000Z')
 
 /**
  * A wallet with two accounts, the keyed categories a transfer and a debt need, one ordinary category, one label and one debt
@@ -214,6 +221,59 @@ describe('validating an occurrence', () => {
     )
 
     expect((await readRecord(recordId))?.value).toBe('-999.0000')
+  })
+
+  it('writes the record again once the user has deleted the one it wrote before', async () => {
+    const { groceries } = await wallet()
+    const id = await db.transaction((tx) =>
+      insertPlanned(tx, plan({ categoryId: groceries })),
+    )
+    const planned = await readPlanned(id)
+    const fields = input({ categoryId: groceries, datetime: FEBRUARY })
+    await db.transaction((tx) =>
+      validateOccurrence(tx, planned, FEBRUARY, fields),
+    )
+    const recordId = occurrenceId(id, FEBRUARY, 'records')
+    const written = (await readRecord(recordId))!
+    await db.transaction((tx) => removeRecord(tx, written))
+
+    await db.transaction((tx) =>
+      validateOccurrence(tx, planned, FEBRUARY, {
+        ...fields,
+        value: '-7.0000',
+      }),
+    )
+
+    expect(await readRecord(recordId)).toMatchObject({
+      deleted: false,
+      value: '-7.0000',
+    })
+  })
+
+  it('writes both halves of a transfer again once the user has deleted them', async () => {
+    const { transfers } = await wallet()
+    const id = await db.transaction((tx) =>
+      insertPlanned(
+        tx,
+        plan({ categoryId: transfers, toAccountId: THERE, value: '-50.0000' }),
+      ),
+    )
+    const planned = await readPlanned(id)
+    const fields = input({ categoryId: transfers, value: '-50.0000' })
+    await db.transaction((tx) =>
+      validateOccurrence(tx, planned, FEBRUARY, fields),
+    )
+    const leaving = occurrenceId(id, FEBRUARY, 'records')
+    const written = (await readRecord(leaving))!
+    await db.transaction((tx) => removeRecord(tx, written))
+
+    await db.transaction((tx) =>
+      validateOccurrence(tx, planned, FEBRUARY, fields),
+    )
+
+    const records = await recordsOf(id)
+    expect(records).toHaveLength(2)
+    expect(records.every((record) => !record.deleted)).toBe(true)
   })
 
   it('writes both halves of a planned transfer, naming each other', async () => {
@@ -411,6 +471,21 @@ describe('materialising what has come due', () => {
     expect(await recordsOf(id)).toHaveLength(0)
   })
 
+  it('writes nothing again for an occurrence whose record the user deleted', async () => {
+    const { groceries } = await wallet()
+    const id = await db.transaction((tx) =>
+      insertPlanned(tx, plan({ categoryId: groceries, autoValidate: true })),
+    )
+    const now = new Date('2026-02-20T00:00:00.000Z')
+    await db.transaction((tx) => materialiseDue(tx, WALLET, now))
+    const unwanted = (await readRecord(occurrenceId(id, JANUARY, 'records')))!
+    await db.transaction((tx) => removeRecord(tx, unwanted))
+
+    await db.transaction((tx) => materialiseDue(tx, WALLET, now))
+
+    expect((await readRecord(unwanted.id))?.deleted).toBe(true)
+  })
+
   it('writes nothing for an occurrence the user dismissed', async () => {
     const { groceries } = await wallet()
     const id = await db.transaction((tx) =>
@@ -490,6 +565,69 @@ describe('moving a start date', () => {
     expect(
       await db.transaction((tx) => lastValidatedOccurrence(tx, planned, MARCH)),
     ).toEqual(FEBRUARY)
+  })
+
+  it('names an occurrence the user validated ahead of now, whatever date that record now carries', async () => {
+    const { groceries } = await wallet()
+    const id = await db.transaction((tx) =>
+      insertPlanned(tx, plan({ categoryId: groceries })),
+    )
+    // read in UTC, so an occurrence in a summer month falls on the hour the test names whatever zone this device is in
+    await db.update(schema.planned).set({ timezone: 'UTC' })
+    const planned = await readPlanned(id)
+    for (const date of [MARCH, APRIL]) {
+      await db.transaction((tx) =>
+        validateOccurrence(
+          tx,
+          planned,
+          date,
+          input({ categoryId: groceries, datetime: date }),
+        ),
+      )
+    }
+    // both records sit on a day of the user's choosing, so only the identifiers they carry say which occurrences they settled
+    await db.update(schema.records).set({ datetime: JANUARY })
+
+    expect(
+      await db.transaction((tx) =>
+        lastValidatedOccurrence(tx, planned, FEBRUARY),
+      ),
+    ).toEqual(APRIL)
+  })
+
+  it('refuses a start date that would re-plan an occurrence the user validated ahead of now', async () => {
+    const { groceries } = await wallet()
+    const id = await db.transaction((tx) =>
+      insertPlanned(tx, plan({ categoryId: groceries })),
+    )
+    // read in UTC, so an occurrence in a summer month falls on the hour the test names whatever zone this device is in
+    await db.update(schema.planned).set({ timezone: 'UTC' })
+    const planned = await readPlanned(id)
+    for (const date of [MARCH, APRIL]) {
+      await db.transaction((tx) =>
+        validateOccurrence(
+          tx,
+          planned,
+          date,
+          input({ categoryId: groceries, datetime: date }),
+        ),
+      )
+    }
+    await db.update(schema.records).set({ datetime: JANUARY })
+
+    await expect(
+      db.transaction((tx) =>
+        writePlanned(
+          tx,
+          planned,
+          plan({
+            categoryId: groceries,
+            startDate: new Date('2026-04-01T10:00:00.000Z'),
+          }),
+          FEBRUARY,
+        ),
+      ),
+    ).rejects.toThrow()
   })
 
   it('has no last validated occurrence while nothing has been validated', async () => {
@@ -730,6 +868,97 @@ describe('listing the occurrences of a planned payment', () => {
       JANUARY,
     ])
     expect(occurrences.map((one) => one.future)).toEqual([true, false, false])
+  })
+
+  it('offers one occurrence more once the one still to come has a record', async () => {
+    const { groceries } = await wallet()
+    const id = await db.transaction((tx) =>
+      insertPlanned(tx, plan({ categoryId: groceries })),
+    )
+    // read in UTC, so an occurrence in a summer month falls on the hour the test names whatever zone this device is in
+    await db.update(schema.planned).set({ timezone: 'UTC' })
+    const planned = await readPlanned(id)
+    await db.transaction((tx) =>
+      validateOccurrence(
+        tx,
+        planned,
+        MARCH,
+        input({ categoryId: groceries, datetime: MARCH }),
+      ),
+    )
+
+    const occurrences = occurrenceList(
+      planned,
+      await recordsOf(id),
+      [],
+      BETWEEN,
+    )
+
+    expect(occurrences.map((one) => one.date)).toEqual([
+      APRIL,
+      MARCH,
+      FEBRUARY,
+      JANUARY,
+    ])
+    expect(occurrences[0]).toMatchObject({ record: null, future: true })
+  })
+
+  it('offers one occurrence more once the one still to come was dismissed', async () => {
+    const { groceries } = await wallet()
+    const id = await db.transaction((tx) =>
+      insertPlanned(tx, plan({ categoryId: groceries })),
+    )
+    // read in UTC, so an occurrence in a summer month falls on the hour the test names whatever zone this device is in
+    await db.update(schema.planned).set({ timezone: 'UTC' })
+    const planned = await readPlanned(id)
+    await db.transaction((tx) => dismissOccurrence(tx, planned, MARCH))
+
+    const occurrences = occurrenceList(
+      planned,
+      [],
+      await entriesOf(id),
+      BETWEEN,
+    )
+
+    expect(occurrences.map((one) => one.date)).toEqual([
+      APRIL,
+      MARCH,
+      FEBRUARY,
+      JANUARY,
+    ])
+    expect(occurrences[0]).toMatchObject({ dismissed: false, future: true })
+  })
+
+  it('offers no occurrence beyond the last one a rule produces', async () => {
+    const { groceries } = await wallet()
+    const id = await db.transaction((tx) =>
+      insertPlanned(
+        tx,
+        plan({ categoryId: groceries, recurrenceRule: 'FREQ=MONTHLY;COUNT=3' }),
+      ),
+    )
+    const planned = await readPlanned(id)
+    await db.transaction((tx) =>
+      validateOccurrence(
+        tx,
+        planned,
+        MARCH,
+        input({ categoryId: groceries, datetime: MARCH }),
+      ),
+    )
+
+    const occurrences = occurrenceList(
+      planned,
+      await recordsOf(id),
+      [],
+      BETWEEN,
+    )
+
+    expect(occurrences.map((one) => one.date)).toEqual([
+      MARCH,
+      FEBRUARY,
+      JANUARY,
+    ])
   })
 
   it('shows the two records of a validated transfer as the one occurrence they settled', async () => {

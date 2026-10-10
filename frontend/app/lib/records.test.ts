@@ -82,6 +82,28 @@ const read = (id: string) =>
     .where(eq(schema.records.id, id))
     .then((rows) => rows[0])
 
+/**
+ * Two records naming each other, as `createTransfer` writes them
+ */
+async function paired(transfers: string) {
+  return db.transaction(async (tx) => {
+    const from = await insertRecord(
+      tx,
+      input({ categoryId: transfers, value: '-20.0000' }),
+    )
+    const to = await insertRecord(
+      tx,
+      input({ categoryId: transfers, accountId: THERE }),
+      { transferId: from },
+    )
+    await tx
+      .update(schema.records)
+      .set({ transferId: to })
+      .where(eq(schema.records.id, from))
+    return { from, to }
+  })
+}
+
 describe('an outside transfer', () => {
   it('is one record under the transfers category with nothing to pair with', async () => {
     const { transfers } = await wallet()
@@ -136,28 +158,6 @@ describe('an outside transfer', () => {
 })
 
 describe('a transfer between two accounts', () => {
-  /**
-   * Two records naming each other, as `createTransfer` writes them
-   */
-  async function paired(transfers: string) {
-    return db.transaction(async (tx) => {
-      const from = await insertRecord(
-        tx,
-        input({ categoryId: transfers, value: '-20.0000' }),
-      )
-      const to = await insertRecord(
-        tx,
-        input({ categoryId: transfers, accountId: THERE }),
-        { transferId: from },
-      )
-      await tx
-        .update(schema.records)
-        .set({ transferId: to })
-        .where(eq(schema.records.id, from))
-      return { from, to }
-    })
-  }
-
   it('carries an edit to its other half, taking the opposite value', async () => {
     const { transfers } = await wallet()
     const { from, to } = await paired(transfers)
@@ -207,5 +207,194 @@ describe('a transfer between two accounts', () => {
 
     expect((await read(lonely))?.value).toBe('-77.0000')
     expect((await read(one))?.value).toBe('20.0000')
+  })
+})
+
+describe('changing which side of the wallet a record is on', () => {
+  it('writes the other half when an ordinary record becomes a transfer', async () => {
+    const { transfers, groceries } = await wallet()
+    const id = await db.transaction((tx) =>
+      insertRecord(tx, input({ categoryId: groceries, value: '-20.0000' })),
+    )
+
+    const stored = (await read(id))!
+    await db.transaction((tx) =>
+      writeRecord(
+        tx,
+        stored,
+        input({ categoryId: transfers, value: '-20.0000' }),
+        {
+          toAccountId: THERE,
+        },
+      ),
+    )
+
+    const from = (await read(id))!
+    const to = (await read(from.transferId!))!
+    expect(from.categoryId).toBe(transfers)
+    expect(to).toMatchObject({
+      accountId: THERE,
+      categoryId: transfers,
+      value: '20.0000',
+      transferId: id,
+    })
+  })
+
+  it("files the record under the wallet's transfers category when it becomes a transfer", async () => {
+    const { transfers, groceries } = await wallet()
+    const id = await db.transaction((tx) =>
+      insertRecord(tx, input({ categoryId: groceries, value: '-20.0000' })),
+    )
+
+    const stored = (await read(id))!
+    // the category the user picked while the record was an expense, which it cannot keep as a transfer
+    await db.transaction((tx) =>
+      writeRecord(
+        tx,
+        stored,
+        input({ categoryId: groceries, value: '-20.0000' }),
+        { toAccountId: THERE },
+      ),
+    )
+
+    const from = (await read(id))!
+    expect(from.categoryId).toBe(transfers)
+    expect((await read(from.transferId!))?.categoryId).toBe(transfers)
+  })
+
+  it('keeps the transfers category a transfer already carries, rather than moving it to another one', async () => {
+    const { transfers, groceries } = await wallet()
+    const second = crypto.randomUUID()
+    await db.insert(schema.categories).values({
+      id: second,
+      walletId: WALLET,
+      name: 'Transfers, from another device',
+      color: '#fff',
+      icon: 'x',
+      key: TRANSFERS,
+    })
+    const { from } = await paired(second)
+
+    const stored = (await read(from))!
+    await db.transaction((tx) =>
+      writeRecord(
+        tx,
+        stored,
+        input({ categoryId: groceries, value: '-20.0000' }),
+        { toAccountId: THERE },
+      ),
+    )
+
+    expect((await read(from))?.categoryId).toBe(second)
+    expect(transfers).not.toBe(second)
+  })
+
+  it('sends the money to the account the user picked instead when a transfer is moved', async () => {
+    const { transfers } = await wallet()
+    const { from, to } = await paired(transfers)
+
+    const stored = (await read(from))!
+    await db.transaction((tx) =>
+      writeRecord(
+        tx,
+        stored,
+        input({ categoryId: transfers, value: '-20.0000' }),
+        {
+          toAccountId: HERE,
+        },
+      ),
+    )
+
+    expect((await read(from))?.transferId).toBe(to)
+    expect((await read(to))?.accountId).toBe(HERE)
+    expect(await db.select().from(schema.records)).toHaveLength(2)
+  })
+
+  it('takes the other half away when a transfer becomes an ordinary record', async () => {
+    const { transfers, groceries } = await wallet()
+    const { from, to } = await paired(transfers)
+
+    const stored = (await read(from))!
+    await db.transaction((tx) =>
+      writeRecord(
+        tx,
+        stored,
+        input({ categoryId: groceries, value: '-20.0000' }),
+        {
+          toAccountId: null,
+        },
+      ),
+    )
+
+    expect(await read(from)).toMatchObject({
+      categoryId: groceries,
+      transferId: null,
+      deleted: false,
+    })
+    expect((await read(to))?.deleted).toBe(true)
+  })
+
+  it('writes a half of its own for a transfer whose counterpart this device does not hold', async () => {
+    const { transfers } = await wallet()
+    const one = await db.transaction((tx) =>
+      insertRecord(tx, input({ categoryId: transfers })),
+    )
+    const lonely = await db.transaction((tx) =>
+      insertRecord(tx, input({ categoryId: transfers, accountId: THERE }), {
+        transferId: one,
+      }),
+    )
+
+    const stored = (await read(lonely))!
+    await db.transaction((tx) =>
+      writeRecord(
+        tx,
+        stored,
+        input({ categoryId: transfers, accountId: THERE }),
+        {
+          toAccountId: HERE,
+        },
+      ),
+    )
+
+    const half = (await read(lonely))!
+    expect(half.transferId).not.toBe(one)
+    expect((await read(half.transferId!))?.transferId).toBe(lonely)
+    // the record the one-sided link pointed at is somebody else's half and is left alone
+    expect((await read(one))?.transferId).toBeNull()
+  })
+
+  it('keeps the pairing a record carries when the edit says nothing about it', async () => {
+    const { transfers } = await wallet()
+    const { from, to } = await paired(transfers)
+
+    const stored = (await read(from))!
+    await db.transaction((tx) =>
+      writeRecord(
+        tx,
+        stored,
+        input({ categoryId: transfers, value: '-77.0000' }),
+      ),
+    )
+
+    expect((await read(from))?.transferId).toBe(to)
+    expect((await read(to))?.accountId).toBe(THERE)
+  })
+
+  it('refuses to put a record on a debt and a transfer at once', async () => {
+    const { transfers } = await wallet()
+    const id = await db.transaction((tx) =>
+      insertRecord(tx, input({ categoryId: transfers })),
+    )
+
+    const stored = (await read(id))!
+    await expect(
+      db.transaction((tx) =>
+        writeRecord(tx, stored, input({ categoryId: transfers }), {
+          debtId: WALLET,
+          toAccountId: THERE,
+        }),
+      ),
+    ).rejects.toThrow()
   })
 })

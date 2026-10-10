@@ -106,6 +106,7 @@
 
   /* Tailwind only emits a theme variable the stylesheet uses, and the wallet layout reads this one at runtime to build its media query */
   --breakpoint-lg: theme(--breakpoint-lg);
+  --breakpoint-md: theme(--breakpoint-md);
 }
 
 :root,
