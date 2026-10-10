@@ -31,7 +31,7 @@ const title = computed(() => {
   if (transfer.value) {
     return t('general.transferOutside')
   }
-  return props.category?.name ?? t('components.recordItem.unknownCategory')
+  return props.category?.name ?? t('general.unknownCategory')
 })
 
 const color = computed(() => props.category?.color ?? '#333')

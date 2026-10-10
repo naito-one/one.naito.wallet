@@ -25,6 +25,10 @@ export default {
   },
   general: {
     /**
+     * Shown in place of the category of a record or a planned payment whose category this device does not hold
+     */
+    unknownCategory: 'Categoría desconocida',
+    /**
      * Label of the accessibility settings section
      */
     accessibility: 'Accesibilidad',
@@ -613,10 +617,6 @@ export default {
        * Title of the statistics page of a wallet, also shown as label in the sidebar
        */
       'wallets-walletId-statistics': 'Estadísticas',
-      /**
-       * Shown in place of the statistics, which have no interface yet
-       */
-      empty: 'Las estadísticas todavía no están hechas.',
     },
     'wallets-walletId-planned': {
       /**
@@ -880,12 +880,6 @@ export default {
        * Title of the error notification shown when the record could not be deleted
        */
       deleteFailed: 'No se pudo eliminar el movimiento',
-    },
-    recordItem: {
-      /**
-       * Shown in place of the category of a record whose category this device does not hold
-       */
-      unknownCategory: 'Categoría desconocida',
     },
     logoutModal: {
       /**

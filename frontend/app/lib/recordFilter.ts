@@ -17,6 +17,23 @@ import {
 export type RecordSign = 'income' | 'expense'
 
 /**
+ * One control of the filter bar, for a page that only wants some of them: the statistics tabs show the controls whose data the charts of that tab read, so nothing on screen narrows something the user cannot see
+ */
+export type RecordFilterControl =
+  'text' | 'accounts' | 'categories' | 'labels' | 'sign'
+
+/**
+ * Every control of the filter bar, which is what a page showing all of them asks for
+ */
+export const EVERY_RECORD_FILTER_CONTROL: RecordFilterControl[] = [
+  'text',
+  'accounts',
+  'categories',
+  'labels',
+  'sign',
+]
+
+/**
  * What a record list is narrowed to, which is the whole of the records page's state
  */
 export interface RecordFilter {
@@ -28,6 +45,10 @@ export interface RecordFilter {
    * The categories to show records of, each standing for everything under it. Empty means every category
    */
   categoryIds: string[]
+  /**
+   * The labels to show records of, a record carrying any one of them being enough. Empty means every label
+   */
+  labelIds: string[]
   /**
    * Which side of zero the records have to be on. Null means both, which is also the only way to see a record worth nothing
    */
@@ -53,6 +74,7 @@ export function defaultRecordFilter(): RecordFilter {
   return {
     accountIds: [],
     categoryIds: [],
+    labelIds: [],
     sign: null,
     text: '',
     spanIndex: DEFAULT_SPAN,
@@ -108,6 +130,7 @@ export function parseRecordFilter(query: LocationQuery): RecordFilter {
   return {
     accountIds: ids(single(query, 'accounts')),
     categoryIds: ids(single(query, 'categories')),
+    labelIds: ids(single(query, 'labels')),
     sign: sign === 'income' || sign === 'expense' ? sign : null,
     text: single(query, 'q').trim(),
     spanIndex,
@@ -128,6 +151,9 @@ export function recordFilterQuery(filter: RecordFilter): LocationQuery {
   }
   if (filter.categoryIds.length > 0) {
     query.categories = filter.categoryIds.join(',')
+  }
+  if (filter.labelIds.length > 0) {
+    query.labels = filter.labelIds.join(',')
   }
   if (filter.sign) {
     query.sign = filter.sign
@@ -154,6 +180,7 @@ export function recordFilterActive(filter: RecordFilter): boolean {
   return (
     filter.accountIds.length > 0 ||
     filter.categoryIds.length > 0 ||
+    filter.labelIds.length > 0 ||
     filter.sign !== null ||
     filter.text.length > 0
   )
@@ -220,16 +247,25 @@ export function recordQueryInputs(filter: () => RecordFilter): {
 }
 
 /**
+ * The labels of a record that carries none, for a caller reading off a map that only holds the records that have any
+ */
+export const NO_LABELS: ReadonlySet<string> = new Set()
+
+/**
  * Whether a record is one the filter shows, for everything SQL does not answer for
  *
- * These narrow the rows the query already returned, so toggling an account, a category or a side of zero reopens nothing
+ * These narrow the rows the query already returned, so toggling an account, a category, a label or a side of zero reopens nothing
+ *
+ * The record is the three fields this reads and not a whole row, so the statistics page can pass the narrow rows its own query selects
  *
  * @param categoryIds The categories the filter names and everything under them, from `categorySubtree`. Empty means every category
+ * @param labelIds The labels this record carries, which the caller holds as a map off the `record_labels` links
  */
 export function matchesRecordFilter(
-  record: schema.Record,
+  record: Pick<schema.Record, 'accountId' | 'categoryId' | 'value'>,
   filter: RecordFilter,
   categoryIds: ReadonlySet<string>,
+  labelIds: ReadonlySet<string>,
 ): boolean {
   if (
     filter.accountIds.length > 0 &&
@@ -238,6 +274,12 @@ export function matchesRecordFilter(
     return false
   }
   if (categoryIds.size > 0 && !categoryIds.has(record.categoryId)) {
+    return false
+  }
+  if (
+    filter.labelIds.length > 0 &&
+    !filter.labelIds.some((id) => labelIds.has(id))
+  ) {
     return false
   }
   if (filter.sign === 'income') {

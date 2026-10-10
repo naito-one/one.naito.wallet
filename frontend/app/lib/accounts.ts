@@ -36,15 +36,30 @@ export interface AccountInput {
   currency: string
 }
 
+function balanceWhere(bound: SQL): SQL<Money> {
+  return sql<Money>`coalesce(sum(${schema.records.value}) filter (where not ${schema.records.deleted} and ${bound}), 0)::numeric(19, 4)`
+}
+
 /**
- * What an account holds at `at`, as a column of a query over `records`
+ * What an account holds at `at`, as a column of a query over `records`, counting a record dated exactly then
  *
  * The cast keeps the shape the column has even when no record matches, where `coalesce` would otherwise answer the bare `0` literal
  *
  * @param at The moment to sum up to, as SQL, so a caller can pass `now()` as well as a date of its own
  */
 export function balanceAsOf(at: SQL): SQL<Money> {
-  return sql<Money>`coalesce(sum(${schema.records.value}) filter (where not ${schema.records.deleted} and ${schema.records.datetime} <= ${at}), 0)::numeric(19, 4)`
+  return balanceWhere(sql`${schema.records.datetime} <= ${at}`)
+}
+
+/**
+ * What an account held just before `at`, as a column of a query over `records`, leaving out a record dated exactly then
+ *
+ * This is the balance a period starts on: a period runs from its first instant up to but not including the next one's, so whoever reads a period's records and this column together counts a record dated on the boundary once
+ *
+ * @param at The moment to sum up to but not including, as SQL
+ */
+export function balanceBefore(at: SQL): SQL<Money> {
+  return balanceWhere(sql`${schema.records.datetime} < ${at}`)
 }
 
 /**

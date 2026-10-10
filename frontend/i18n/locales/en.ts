@@ -25,6 +25,10 @@ export default {
   },
   general: {
     /**
+     * Shown in place of the category of a record or a planned payment whose category this device does not hold
+     */
+    unknownCategory: 'Unknown category',
+    /**
      * Label of the accessibility settings section
      */
     accessibility: 'Accessibility',
@@ -646,9 +650,30 @@ export default {
        */
       'wallets-walletId-statistics': 'Statistics',
       /**
-       * Shown in place of the statistics, which have no interface yet
+       * Names of the tabs of the statistics page
        */
-      empty: 'The statistics are not built yet.',
+      tabs: {
+        /**
+         * Tab showing what the wallet holds and how that moved over the period
+         */
+        balance: 'Balance',
+        /**
+         * Tab showing what the planned payments of the period ahead come to
+         */
+        projections: 'Projections',
+        /**
+         * Tab showing what came in and what went out over the period
+         */
+        cashFlow: 'Cash flow',
+        /**
+         * Tab showing where the money of the period went
+         */
+        expenses: 'Expenses',
+        /**
+         * Tab showing the figures of the period as tables
+         */
+        reports: 'Reports',
+      },
     },
     'wallets-walletId-planned': {
       /**
@@ -935,6 +960,10 @@ export default {
        */
       categories: 'Categories',
       /**
+       * Placeholder and accessible name of the control narrowing the records to some of the wallet's labels
+       */
+      labels: 'Labels',
+      /**
        * Accessible name of the control narrowing the records to money coming in or money going out
        */
       sign: 'Income or expenses',
@@ -1158,12 +1187,6 @@ export default {
          */
         next: 'By next date',
       },
-    },
-    recordItem: {
-      /**
-       * Shown in place of the category of a record whose category this device does not hold
-       */
-      unknownCategory: 'Unknown category',
     },
     logoutModal: {
       /**
@@ -1763,6 +1786,206 @@ export default {
           past: '{count} year ago | {count} years ago',
         },
       },
+    },
+    statisticsBalance: {
+      /**
+       * Title of the chart drawing what the wallet held over the period
+       */
+      trend: 'Balance trend',
+      /**
+       * Title of the chart drawing what each account held at the end of the period
+       */
+      perAccount: 'Balance per account',
+      /**
+       * Shown in place of that chart when the filter leaves no account to draw
+       */
+      noAccounts: 'No account to show',
+    },
+    statisticsCashFlow: {
+      /**
+       * Title of the figures and the chart comparing what came in with what went out over the period
+       */
+      title: 'Cash flow',
+      /**
+       * Label of the money that came in over the period
+       */
+      income: 'Income',
+      /**
+       * Label of the money that went out over the period
+       */
+      expense: 'Expenses',
+      /**
+       * Title of the chart drawing what came in and what went out over the period, with the difference as a line
+       */
+      trend: 'Cash flow trend',
+      /**
+       * Title of the chart comparing the period with the one before it and with the same period a year ago
+       */
+      comparison: 'Comparison',
+      /**
+       * Accessible name of the control choosing which figure the three periods are compared on
+       */
+      comparedOn: 'Compared on',
+      /**
+       * Options of that control
+       */
+      compared: {
+        /**
+         * Compares what the periods were left with, which is what came in less what went out
+         */
+        net: 'Cash flow',
+        /**
+         * Compares what came in over the periods
+         */
+        income: 'Income',
+        /**
+         * Compares what went out over the periods
+         */
+        expense: 'Expenses',
+      },
+      /**
+       * Name of the line drawing the period on screen
+       */
+      thisPeriod: 'This period',
+      /**
+       * Name of the line drawing the period before the one on screen
+       */
+      lastPeriod: 'Last period',
+      /**
+       * Name of the line drawing the same period a year ago
+       */
+      lastYear: 'Last year',
+    },
+    statisticsExpenses: {
+      /**
+       * Title of the chart splitting the expenses of the period, which the user can open a category of
+       */
+      perCategory: 'Expenses per category',
+      /**
+       * Accessible name of the control choosing whether the expenses are split by category or by label
+       */
+      groupedBy: 'Grouped by',
+      /**
+       * Options of that control
+       */
+      grouping: {
+        /**
+         * Splits the expenses by the category each record is filed under
+         */
+        categories: 'Categories',
+        /**
+         * Splits the expenses by the labels each record carries
+         */
+        labels: 'Labels',
+      },
+      /**
+       * Slice holding the expenses of records that carry no label
+       */
+      unlabelled: 'No label',
+      /**
+       * Step of the trail back to the whole period, shown before the category the user opened
+       */
+      everyCategory: 'All categories',
+      /**
+       * Title of the chart drawing what each category spent over the buckets of the period
+       */
+      stacks: 'Over the period',
+      /**
+       * Title of the list of the biggest expenses of the period
+       */
+      highest: 'Highest expenses',
+      /**
+       * Title of the chart drawing the categories that spent the most, each one on its own
+       */
+      main: 'Main categories',
+      /**
+       * Shown in place of the charts when the period holds no expense
+       */
+      noExpenses: 'No expenses over this period',
+    },
+    statisticsProjections: {
+      /**
+       * Title of the chart drawing what the planned payments of the period ahead come to, per category
+       */
+      payments: 'Payments next period',
+      /**
+       * Figure holding what every planned payment of the period ahead comes to
+       */
+      plannedTotal: 'Planned',
+      /**
+       * Shown in place of that chart when nothing is planned for the period ahead
+       */
+      noPayments: 'Nothing planned for the next period',
+      /**
+       * Title of the chart drawing what the accounts would hold at the end of the period ahead
+       */
+      balance: 'Balance end of next period',
+      /**
+       * Bar holding what the accounts hold now, which is where the projection starts
+       */
+      starting: 'Now',
+      /**
+       * Bar holding what the planned payments of the period ahead bring in
+       */
+      income: 'Planned income',
+      /**
+       * Bar holding what the planned payments of the period ahead take out
+       */
+      expense: 'Planned expenses',
+      /**
+       * Bar holding what the accounts would hold once the period ahead is over
+       */
+      final: 'End of period',
+    },
+    statisticsReports: {
+      /**
+       * Title of the table holding the figures of what came in and what went out over the period
+       */
+      cashFlow: 'Cash flow',
+      /**
+       * Column of the records that brought money in
+       */
+      income: 'Income',
+      /**
+       * Column of the records that took money out
+       */
+      expense: 'Expenses',
+      /**
+       * Row holding how many records each column counts
+       */
+      count: 'Records',
+      /**
+       * Row holding what each column comes to per day of the period, which stays a day whatever the period is
+       */
+      dailyAverage: 'Daily average',
+      /**
+       * Row holding what one record of the column is worth on average
+       */
+      recordAverage: 'Per record',
+      /**
+       * Row holding what the whole column comes to
+       */
+      total: 'Total',
+      /**
+       * Figure holding what the period was left with, which is what came in less what went out
+       */
+      net: 'Cash flow',
+      /**
+       * Title of the table holding what each category came to over the period
+       */
+      book: 'Records book',
+      /**
+       * Line holding what every category of the table comes to
+       */
+      grandTotal: 'Total',
+      /**
+       * Accessible name of the button showing the categories filed under a category
+       */
+      open: 'Show the categories below',
+      /**
+       * Shown in place of a side of the table when no category holds anything on it
+       */
+      noCategories: 'Nothing on this side',
     },
     accountDeleteModal: {
       /**

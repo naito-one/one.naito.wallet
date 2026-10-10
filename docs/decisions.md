@@ -286,6 +286,18 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Showing occurrences only up to the first one still to come.** It is the obvious window and it leaves the user with nothing to do the moment they validate that occurrence: the list reaches no further, so the next one appears only once time has passed. The walk goes on past any occurrence that already has a record or a dismissal instead, which keeps exactly one occurrence open however far ahead the user works.
 
+**Computing each statistic with its own aggregate query.** It is what the sprint plan assumed and what the server would do: Postgres groups and sums better than we do, and nothing has to hold the period's rows in the page. The page needs around fourteen aggregates, though, and a live query is resubscribed whenever its getter reads something that changed, which tears the subscription views down and recreates them in the worker holding PGlite. A spike measured both: the first paint is a wash, while one tick of the filter costs 3–40 ms of pure functions against 131–348 ms of reopening fourteen live queries, at 5k to 50k records. Four queries narrow the rows and pure functions do the rest. The same measurement is why the records query takes six columns rather than the whole row — 25/97/243 ms against 45/180/477 ms at 5k/20k/50k records — and why the label links are a query of their own, gated on the tabs that read them, since they were about 40% of the narrowing cost.
+
+**Caching a period's totals**, which is what `wallet-spa` did with its monthly aggregates. A cache has to be invalidated by every write, including the ones another device synchronises, and a wrong total is worse than a slow one. Nothing is stored: the figures are computed on every read, which the measurement above says is affordable.
+
+**Plotly for the charts.** It draws more kinds of chart, and its interactions — zoom, pan, selecting a range — come for free. Chart.js covers everything the page draws, answers a click with the slice or the bar under it, which is all the drill-down needs, and updates a chart in place from new data. It is also about a tenth of Plotly's bundle, which matters for an app that ships its frontend inside the backend image, and it tree-shakes down to the controllers, elements and scales actually used.
+
+**Removing the figures from the page while amounts are hidden.** It hides more, the way a fixed mask would for an amount, and it is the same argument answered the same way: the setting is about somebody seeing the screen, not about what the device may hold. A chart's value axis is drawn through a canvas blur filter and its tooltips are turned off, so the chart keeps its shape, its size and its colours, and the numbers come back the moment the setting does.
+
+**An interface tooltip of our own, drawn in the DOM beside the canvas.** It would style like the rest of the app and could hold anything, including a link into a record. It is also a positioning problem solved badly by hand, and the only thing the page needs from a tooltip is the amount under the cursor, which Chart.js already draws on the canvas — where the blur rule applies to it without any more code.
+
+**A route per tab**, which is how the rest of the app navigates. The tabs share one span, one filter and one set of queries, so each route would mount and tear all of that down to change which charts are drawn. The tab goes in the query string beside the filter instead, so the page is still its own permalink and switching tabs keeps the queries open. Only the tab on screen is mounted, which is what keeps the projections tab's planned payments unread until it is asked for.
+
 ---
 
 ## Known gaps and accepted costs

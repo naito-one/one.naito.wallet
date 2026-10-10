@@ -531,6 +531,36 @@ export interface Occurrence {
 }
 
 /**
+ * The occurrences of a planned payment falling in a window that nothing has settled, which is what a projection of a period ahead is made of
+ *
+ * An occurrence the user has already validated or dismissed is left out, since its money is either in the records already or never coming
+ *
+ * @param records The planned payment's records, deleted ones already left out
+ * @param dismissals Its entries, deleted ones already left out
+ * @param to The end of the window, which it does not reach
+ */
+export function unsettledOccurrences(
+  planned: schema.Planned,
+  records: schema.Record[],
+  dismissals: schema.PlannedEntry[],
+  from: Date,
+  to: Date,
+): Date[] {
+  const held = new Set([
+    ...records.map((record) => record.id),
+    ...dismissals.map((entry) => entry.id),
+  ])
+  const settled = isSettled(planned.id, (id) => held.has(id))
+  return occurrencesBetween(
+    planned.startDate,
+    planned.recurrenceRule,
+    from,
+    to,
+    plannedZone(planned),
+  ).filter((date) => !settled(date))
+}
+
+/**
  * Every occurrence of a planned payment worth showing, newest first
  *
  * That is every occurrence the schedule has produced so far, the next one it will produce, and any record of the planned payment that belongs to no occurrence at all — which is what a record put on a schedule after the fact is

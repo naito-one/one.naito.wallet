@@ -6,6 +6,7 @@ import * as schema from '~/db/schema'
 import { categorySubtree } from '~/lib/categories'
 import {
   matchesRecordFilter,
+  NO_LABELS,
   parseRecordFilter,
   recordFilterConditions,
   recordFilterQuery,
@@ -75,16 +76,34 @@ const records = liveIncrementalQuery(
 )
 
 /**
+ * The ids of the labels each record carries, which is what the label filter reads. The labels themselves are what the list shows, so both shapes are held
+ */
+const labelIdsByRecord = computed(
+  () =>
+    new Map(
+      [...labelsByRecord.value].map(([recordId, labels]) => [
+        recordId,
+        new Set(labels.map((label) => label.id)),
+      ]),
+    ),
+)
+
+/**
  * The categories the filter names and everything under them, so picking a category brings what is filed below it
  */
 const filteredCategories = computed(() =>
   categorySubtree(categories.value, filter.value.categoryIds),
 )
 
-// the accounts, the categories and the side of zero narrow what the query returned, so touching one of them reopens nothing
+// the accounts, the categories, the labels and the side of zero narrow what the query returned, so touching one of them reopens nothing
 const shownRecords = computed(() =>
   (records.rows.value ?? []).filter((record) =>
-    matchesRecordFilter(record, filter.value, filteredCategories.value),
+    matchesRecordFilter(
+      record,
+      filter.value,
+      filteredCategories.value,
+      labelIdsByRecord.value.get(record.id) ?? NO_LABELS,
+    ),
   ),
 )
 
@@ -114,6 +133,7 @@ const dates = computed(() => {
     <RecordFilter
       :accounts="accounts"
       :categories="categories"
+      :labels="labels"
       :filter="filter"
       @update="setFilter"
     />

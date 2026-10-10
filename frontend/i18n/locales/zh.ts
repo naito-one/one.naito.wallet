@@ -25,6 +25,10 @@ export default {
   },
   general: {
     /**
+     * Shown in place of the category of a record or a planned payment whose category this device does not hold
+     */
+    unknownCategory: '未知分类',
+    /**
      * Label of the accessibility settings section
      */
     accessibility: '无障碍',
@@ -597,10 +601,6 @@ export default {
        * Title of the statistics page of a wallet, also shown as label in the sidebar
        */
       'wallets-walletId-statistics': '统计',
-      /**
-       * Shown in place of the statistics, which have no interface yet
-       */
-      empty: '统计功能还没有做好。',
     },
     'wallets-walletId-planned': {
       /**
@@ -860,12 +860,6 @@ export default {
        * Title of the error notification shown when the record could not be deleted
        */
       deleteFailed: '无法删除交易记录',
-    },
-    recordItem: {
-      /**
-       * Shown in place of the category of a record whose category this device does not hold
-       */
-      unknownCategory: '未知分类',
     },
     logoutModal: {
       /**

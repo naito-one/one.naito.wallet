@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { addMoney, isZeroMoney, moneySign, subtractMoney } from './money'
+import {
+  addMoney,
+  divideMoney,
+  isZeroMoney,
+  moneySign,
+  subtractMoney,
+  type Money,
+} from './money'
 
 describe('exact arithmetic', () => {
   it('adds two amounts without the drift a float would have', () => {
@@ -64,5 +71,29 @@ describe('moneySign', () => {
 
   it('refuses what is not an amount at all', () => {
     expect(() => moneySign('twenty')).toThrow()
+  })
+})
+
+describe('divideMoney', () => {
+  it('divides an amount by a count', () => {
+    expect(divideMoney('100.0000' as Money, 4)).toBe('25.0000')
+  })
+
+  it('rounds to the hundredth of a cent the columns hold', () => {
+    expect(divideMoney('100.0000' as Money, 3)).toBe('33.3333')
+    expect(divideMoney('-100.0000' as Money, 3)).toBe('-33.3333')
+  })
+
+  it('rounds a half away from zero, the way a reader rounds it', () => {
+    expect(divideMoney('0.0001' as Money, 2)).toBe('0.0001')
+    expect(divideMoney('-0.0001' as Money, 2)).toBe('-0.0001')
+  })
+
+  it('divides by a count that is not whole, which a daily average over a clock change is', () => {
+    expect(divideMoney('10.0000' as Money, 2.5)).toBe('4.0000')
+  })
+
+  it('reads a division by nothing as nothing, which is what an empty column shows', () => {
+    expect(divideMoney('100.0000' as Money, 0)).toBe('0.0000')
   })
 })

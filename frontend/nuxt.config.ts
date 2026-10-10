@@ -211,6 +211,10 @@ export default defineNuxtConfig({
         'material-symbols:question-mark-rounded',
         'material-symbols:folder-zip-outline-rounded',
         'material-symbols:person-outline-rounded',
+        'material-symbols:expand-more-rounded',
+        'material-symbols:trending-up-rounded',
+        'material-symbols:trending-down-rounded',
+        'material-symbols:trending-flat-rounded',
         // dev UI icons
         'material-symbols:data-object-rounded',
         // category icons

@@ -1,7 +1,11 @@
 import { and, asc, eq, getTableColumns, isNotNull, not } from 'drizzle-orm'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
-import { occurrenceList, type Occurrence } from '~/lib/planned'
+import {
+  occurrenceList,
+  unsettledOccurrences,
+  type Occurrence,
+} from '~/lib/planned'
 
 /**
  * A planned payment with what its schedule says, which is computed rather than stored: expanding a recurrence rule is the same answer on every device, so an occurrence nobody has acted on is never a row
@@ -198,6 +202,24 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
     )
   }
 
+  /**
+   * Every occurrence of the wallet's planned payments falling in a window that nothing has settled, which is what the statistics page projects a period ahead from
+   */
+  function unsettledBetween(
+    from: Date,
+    to: Date,
+  ): { planned: schema.Planned; date: Date }[] {
+    return rows.value.flatMap((row) =>
+      unsettledOccurrences(
+        row,
+        recordsByPlanned.value.get(row.id) ?? [],
+        entriesByPlanned.value.get(row.id) ?? [],
+        from,
+        to,
+      ).map((date) => ({ planned: row, date })),
+    )
+  }
+
   const withSchedule = computed<PlannedWithSchedule[]>(() =>
     rows.value.map((row) => {
       const occurrences = occurrenceList(
@@ -226,6 +248,7 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
     planned: withSchedule,
     labelsByPlanned,
     occurrencesOf,
+    unsettledBetween,
     now,
     /**
      * The live queries behind the planned payments, for the caller to pass to `useFirstSync`

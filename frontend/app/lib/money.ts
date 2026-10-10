@@ -60,6 +60,26 @@ export function subtractMoney(a: Money, b: Money): Money {
 }
 
 /**
+ * Divide an amount by a count, rounded to the hundredth of a cent the columns hold
+ *
+ * An average is the one place the app divides money, and the remainder has nowhere to go: a hundred divided over three days is 33.3333 a day three times over, which is a hundredth of a cent short of the total. Dividing by nothing is nothing, since an average of no records is what an empty column shows
+ */
+export function divideMoney(value: Money, by: number): Money {
+  if (!Number.isFinite(by) || by === 0) {
+    return ZERO_MONEY
+  }
+  const units = toUnits(value)
+  // bigint division truncates, so the half-way case is rounded away from zero by hand, the way a reader rounds it
+  const divisor = BigInt(Math.round(by * 1_000_000))
+  const scaled = units * 1_000_000n
+  const negative = scaled < 0n !== divisor < 0n
+  const left = scaled < 0n ? -scaled : scaled
+  const right = divisor < 0n ? -divisor : divisor
+  const rounded = (left * 2n + right) / (right * 2n)
+  return fromUnits(negative ? -rounded : rounded)
+}
+
+/**
  * Whether an amount is worth nothing, however many decimals it is written with
  */
 export function isZeroMoney(value: Money): boolean {

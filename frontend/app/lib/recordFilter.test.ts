@@ -21,6 +21,8 @@ const ACCOUNT = '00000000-0000-4000-8000-00000000000a'
 const OTHER_ACCOUNT = '00000000-0000-4000-8000-00000000000b'
 const CATEGORY = '00000000-0000-4000-8000-0000000000a1'
 const OTHER_CATEGORY = '00000000-0000-4000-8000-0000000000a2'
+const LABEL = '00000000-0000-4000-8000-0000000000b1'
+const OTHER_LABEL = '00000000-0000-4000-8000-0000000000b2'
 
 const MONTH = spanIndexFromKey('month')!
 const THIRTY_DAYS = spanIndexFromKey('30days')!
@@ -61,6 +63,12 @@ describe('parseRecordFilter', () => {
 
     expect(parsed.accountIds).toEqual([ACCOUNT, OTHER_ACCOUNT])
     expect(parsed.categoryIds).toEqual([CATEGORY])
+  })
+
+  it('reads the labels as comma-separated ids', () => {
+    const parsed = parseRecordFilter({ labels: `${LABEL},${OTHER_LABEL}` })
+
+    expect(parsed.labelIds).toEqual([LABEL, OTHER_LABEL])
   })
 
   it('names the same id once however many times the query repeats it', () => {
@@ -137,6 +145,7 @@ describe('recordFilterQuery', () => {
     const original = filter({
       accountIds: [ACCOUNT, OTHER_ACCOUNT],
       categoryIds: [CATEGORY],
+      labelIds: [LABEL],
       sign: 'expense',
       text: 'coffee',
       spanIndex: MONTH,
@@ -157,6 +166,7 @@ describe('recordFilterQuery', () => {
       filter({
         accountIds: [ACCOUNT],
         categoryIds: [CATEGORY],
+        labelIds: [LABEL],
         sign: 'income',
         text: 'coffee',
         spanIndex: MONTH,
@@ -167,6 +177,7 @@ describe('recordFilterQuery', () => {
     expect(Object.keys(query)).toEqual([
       'accounts',
       'categories',
+      'labels',
       'sign',
       'q',
       'span',
@@ -189,6 +200,7 @@ describe('recordFilterActive', () => {
   it('says something is narrowed for each of the fields the clear button clears', () => {
     expect(recordFilterActive(filter({ accountIds: [ACCOUNT] }))).toBe(true)
     expect(recordFilterActive(filter({ categoryIds: [CATEGORY] }))).toBe(true)
+    expect(recordFilterActive(filter({ labelIds: [LABEL] }))).toBe(true)
     expect(recordFilterActive(filter({ sign: 'income' }))).toBe(true)
     expect(recordFilterActive(filter({ text: 'coffee' }))).toBe(true)
   })
@@ -210,6 +222,7 @@ describe('clearedRecordFilter', () => {
     expect(clearedRecordFilter()).toEqual({
       accountIds: [],
       categoryIds: [],
+      labelIds: [],
       sign: null,
       text: '',
     })
@@ -225,22 +238,24 @@ describe('clearedRecordFilter', () => {
 
 describe('matchesRecordFilter', () => {
   const every = new Set<string>()
+  const noLabels = new Set<string>()
 
   it('takes every record when nothing is narrowed', () => {
-    expect(matchesRecordFilter(record(), defaultRecordFilter(), every)).toBe(
-      true,
-    )
+    expect(
+      matchesRecordFilter(record(), defaultRecordFilter(), every, noLabels),
+    ).toBe(true)
   })
 
   it('takes a record of an account the filter names', () => {
     const narrowed = filter({ accountIds: [ACCOUNT] })
 
-    expect(matchesRecordFilter(record(), narrowed, every)).toBe(true)
+    expect(matchesRecordFilter(record(), narrowed, every, noLabels)).toBe(true)
     expect(
       matchesRecordFilter(
         record({ accountId: OTHER_ACCOUNT }),
         narrowed,
         every,
+        noLabels,
       ),
     ).toBe(false)
   })
@@ -253,6 +268,7 @@ describe('matchesRecordFilter', () => {
         record(),
         filter({ categoryIds: [CATEGORY] }),
         categories,
+        noLabels,
       ),
     ).toBe(true)
     expect(
@@ -260,6 +276,7 @@ describe('matchesRecordFilter', () => {
         record({ categoryId: OTHER_CATEGORY }),
         filter({ categoryIds: [CATEGORY] }),
         categories,
+        noLabels,
       ),
     ).toBe(false)
   })
@@ -268,10 +285,20 @@ describe('matchesRecordFilter', () => {
     const income = filter({ sign: 'income' })
 
     expect(
-      matchesRecordFilter(record({ value: '12.0000' }), income, every),
+      matchesRecordFilter(
+        record({ value: '12.0000' }),
+        income,
+        every,
+        noLabels,
+      ),
     ).toBe(true)
     expect(
-      matchesRecordFilter(record({ value: '-12.0000' }), income, every),
+      matchesRecordFilter(
+        record({ value: '-12.0000' }),
+        income,
+        every,
+        noLabels,
+      ),
     ).toBe(false)
   })
 
@@ -279,10 +306,20 @@ describe('matchesRecordFilter', () => {
     const expense = filter({ sign: 'expense' })
 
     expect(
-      matchesRecordFilter(record({ value: '-12.0000' }), expense, every),
+      matchesRecordFilter(
+        record({ value: '-12.0000' }),
+        expense,
+        every,
+        noLabels,
+      ),
     ).toBe(true)
     expect(
-      matchesRecordFilter(record({ value: '12.0000' }), expense, every),
+      matchesRecordFilter(
+        record({ value: '12.0000' }),
+        expense,
+        every,
+        noLabels,
+      ),
     ).toBe(false)
   })
 
@@ -293,6 +330,7 @@ describe('matchesRecordFilter', () => {
         record({ value: '0.0000' }),
         filter({ sign: 'income' }),
         every,
+        noLabels,
       ),
     ).toBe(false)
     expect(
@@ -300,8 +338,37 @@ describe('matchesRecordFilter', () => {
         record({ value: '0.0000' }),
         filter({ sign: 'expense' }),
         every,
+        noLabels,
       ),
     ).toBe(false)
+  })
+
+  it('takes a record carrying any one of the labels the filter names', () => {
+    const narrowed = filter({ labelIds: [LABEL, OTHER_LABEL] })
+
+    expect(
+      matchesRecordFilter(record(), narrowed, every, new Set([OTHER_LABEL])),
+    ).toBe(true)
+  })
+
+  it('leaves out a record carrying none of the labels the filter names', () => {
+    const narrowed = filter({ labelIds: [LABEL] })
+
+    expect(
+      matchesRecordFilter(record(), narrowed, every, new Set([OTHER_LABEL])),
+    ).toBe(false)
+    expect(matchesRecordFilter(record(), narrowed, every, noLabels)).toBe(false)
+  })
+
+  it('takes a record whatever labels it carries when the filter names none', () => {
+    expect(
+      matchesRecordFilter(
+        record(),
+        defaultRecordFilter(),
+        every,
+        new Set([LABEL]),
+      ),
+    ).toBe(true)
   })
 
   it('takes a record worth nothing when neither side is asked for', () => {
@@ -310,6 +377,7 @@ describe('matchesRecordFilter', () => {
         record({ value: '0.0000' }),
         defaultRecordFilter(),
         every,
+        noLabels,
       ),
     ).toBe(true)
   })

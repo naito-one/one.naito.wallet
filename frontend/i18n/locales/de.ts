@@ -25,6 +25,10 @@ export default {
   },
   general: {
     /**
+     * Shown in place of the category of a record or a planned payment whose category this device does not hold
+     */
+    unknownCategory: 'Unbekannte Kategorie',
+    /**
      * Label of the accessibility settings section
      */
     accessibility: 'Barrierefreiheit',
@@ -614,10 +618,6 @@ export default {
        * Title of the statistics page of a wallet, also shown as label in the sidebar
        */
       'wallets-walletId-statistics': 'Statistiken',
-      /**
-       * Shown in place of the statistics, which have no interface yet
-       */
-      empty: 'Die Statistiken sind noch nicht gebaut.',
     },
     'wallets-walletId-planned': {
       /**
@@ -881,12 +881,6 @@ export default {
        * Title of the error notification shown when the record could not be deleted
        */
       deleteFailed: 'Die Buchung konnte nicht gelöscht werden',
-    },
-    recordItem: {
-      /**
-       * Shown in place of the category of a record whose category this device does not hold
-       */
-      unknownCategory: 'Unbekannte Kategorie',
     },
     logoutModal: {
       /**

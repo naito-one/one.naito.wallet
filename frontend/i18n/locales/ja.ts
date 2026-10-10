@@ -25,6 +25,10 @@ export default {
   },
   general: {
     /**
+     * Shown in place of the category of a record or a planned payment whose category this device does not hold
+     */
+    unknownCategory: '不明なカテゴリー',
+    /**
      * Label of the accessibility settings section
      */
     accessibility: 'アクセシビリティ',
@@ -611,10 +615,6 @@ export default {
        * Title of the statistics page of a wallet, also shown as label in the sidebar
        */
       'wallets-walletId-statistics': '統計',
-      /**
-       * Shown in place of the statistics, which have no interface yet
-       */
-      empty: '統計はまだ作られていません。',
     },
     'wallets-walletId-planned': {
       /**
@@ -877,12 +877,6 @@ export default {
        * Title of the error notification shown when the record could not be deleted
        */
       deleteFailed: '取引を削除できませんでした',
-    },
-    recordItem: {
-      /**
-       * Shown in place of the category of a record whose category this device does not hold
-       */
-      unknownCategory: '不明なカテゴリー',
     },
     logoutModal: {
       /**

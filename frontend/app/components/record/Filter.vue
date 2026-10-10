@@ -4,17 +4,27 @@ import * as schema from '~/db/schema'
 import { categoryAncestors } from '~/lib/categories'
 import {
   clearedRecordFilter,
+  EVERY_RECORD_FILTER_CONTROL,
   recordFilterActive,
   type RecordFilter,
+  type RecordFilterControl,
   type RecordSign,
 } from '~/lib/recordFilter'
 
 // TODO: placeholder until the records page's interface is designed. The categories are a flat list here, where the design wants the recursive CategoryTree with more than one row selectable
-const props = defineProps<{
-  accounts: AccountWithBalance[]
-  categories: schema.Category[]
-  filter: RecordFilter
-}>()
+const props = withDefaults(
+  defineProps<{
+    accounts: AccountWithBalance[]
+    categories: schema.Category[]
+    labels: schema.Label[]
+    filter: RecordFilter
+    /**
+     * The controls to show, for a page where only some of them narrow anything. The clear button is shown whenever the filter narrows something, whatever is on screen, so a narrowing the user cannot see is still one they can undo
+     */
+    controls?: RecordFilterControl[]
+  }>(),
+  { controls: () => EVERY_RECORD_FILTER_CONTROL },
+)
 
 const emit = defineEmits<{
   /**
@@ -76,12 +86,19 @@ const signItems = computed<{ value: RecordSign | null; label: string }[]>(
   ],
 )
 
+const labelItems = computed(() =>
+  props.labels.map((label) => ({ value: label.id, label: label.name })),
+)
+
+const shown = computed(() => new Set(props.controls))
+
 const active = computed(() => recordFilterActive(props.filter))
 </script>
 
 <template>
   <div class="mb-4 flex w-full flex-wrap items-center gap-2">
     <UInput
+      v-if="shown.has('text')"
       v-model="text"
       class="w-full sm:w-auto sm:grow"
       icon="material-symbols:search-rounded"
@@ -90,6 +107,7 @@ const active = computed(() => recordFilterActive(props.filter))
     />
 
     <USelectMenu
+      v-if="shown.has('accounts')"
       :model-value="filter.accountIds"
       :items="accountItems"
       value-key="value"
@@ -101,6 +119,7 @@ const active = computed(() => recordFilterActive(props.filter))
     />
 
     <USelectMenu
+      v-if="shown.has('categories')"
       :model-value="filter.categoryIds"
       :items="categoryItems"
       value-key="value"
@@ -111,7 +130,20 @@ const active = computed(() => recordFilterActive(props.filter))
       @update:model-value="emit('update', { categoryIds: $event })"
     />
 
+    <USelectMenu
+      v-if="shown.has('labels')"
+      :model-value="filter.labelIds"
+      :items="labelItems"
+      value-key="value"
+      multiple
+      class="w-full sm:w-44"
+      :placeholder="$t('components.recordFilter.labels')"
+      :aria-label="$t('components.recordFilter.labels')"
+      @update:model-value="emit('update', { labelIds: $event })"
+    />
+
     <USelect
+      v-if="shown.has('sign')"
       :model-value="filter.sign"
       :items="signItems"
       class="w-full sm:w-36"
