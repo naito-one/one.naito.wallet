@@ -7,6 +7,11 @@ on:
       - dev
       - prod
 
+# One deploy per branch at a time. A running deploy is never cancelled (Jelastic fails a redeploy issued while one is in progress); if several pushes queue up behind it, GitHub keeps only the most recently queued run and drops the older queued ones, so the branch ends up on the latest commit without stacking redundant deploys
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
 # JELASTIC_NODE_IDS is a repository variable holding a JSON object mapping each branch to its Jelastic node id, e.g. {"dev": "111", "prod": "222"}.
 env:
   REGISTRY: ghcr.io
