@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import * as schema from '~/db/schema'
+import { GREETING_NICKNAME_MAX_LENGTH } from '~/lib/crypto/greeting'
 import { greetingLink, lockedSession, session } from '~/lib/session'
 import { runAfterRedraw } from '~/utils'
 
@@ -17,6 +18,7 @@ if (!session.value && !lockedSession.value) {
 }
 
 const openGreetingModal = ref(false)
+const openScanModal = ref(false)
 const busyCreatingLink = ref(false)
 
 const { items, peers, queries } = useWalletItems(t('pages.index.sharedWallet'))
@@ -69,7 +71,11 @@ async function createLink() {
           name="nickname"
           class="grow"
         >
-          <UInput v-model="nickname" :placeholder="defaultNickname" />
+          <UInput
+            v-model="nickname"
+            :maxlength="GREETING_NICKNAME_MAX_LENGTH"
+            :placeholder="defaultNickname"
+          />
         </UFormField>
         <UTooltip arrow :text="$t('pages.share.greetingLink.createTooltip')">
           <UButton
@@ -132,6 +138,7 @@ async function createLink() {
           leading-icon="material-symbols:qr-code-rounded"
           block
           class="mt-6"
+          @click="openScanModal = true"
         >
           {{ $t('pages.share.knownUsers.scan') }}
         </UButton>
@@ -139,6 +146,7 @@ async function createLink() {
     </section>
   </div>
   <ShareGreetingModal :link="link" v-model="openGreetingModal" />
+  <ShareScanModal v-model="openScanModal" />
   <ShareForgetModal
     v-model="forgetting"
     :items="items"

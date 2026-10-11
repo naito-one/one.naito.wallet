@@ -12,6 +12,12 @@ const SALT_G_LENGTH = 32
  * `h`, in bytes
  */
 const FINGERPRINT_LENGTH = 30
+/**
+ * How long a nickname a greeting link introduces someone under may be, in characters
+ *
+ * The nickname is the only part of a link whose length the user chooses, and the link has to fit the QR code the recipient scans. A QR code holds a few thousand characters at most, and one this long already keeps the code small enough to scan off a screen
+ */
+export const GREETING_NICKNAME_MAX_LENGTH = 64
 
 /**
  * What a greeting link carries in its fragment, which never reaches a server (docs/security-whitepaper.md, Section 7.2)

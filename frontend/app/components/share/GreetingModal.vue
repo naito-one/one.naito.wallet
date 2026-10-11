@@ -1,9 +1,13 @@
 <script setup lang="ts">
+import { qrSvg } from '~/lib/qr'
+
 const toast = useToast()
 const { t } = useI18n()
 
 const props = defineProps<{ link: string }>()
 const open = defineModel<boolean>({ required: true })
+
+const qr = computed(() => qrSvg(props.link))
 
 async function copyLink() {
   await navigator.clipboard.writeText(props.link)
@@ -22,7 +26,13 @@ async function copyLink() {
     <template #body>
       <section class="flex flex-col gap-6">
         <p>{{ $t('components.shareGreetingModal.description') }}</p>
-        <!-- TODO: QR Code from link with medium-high density, full-width, height = width -->
+        <!-- the code is black on white in both themes, since that is the contrast a camera expects -->
+        <div
+          class="w-full overflow-hidden rounded-md bg-white [&>svg]:w-full"
+          role="img"
+          :aria-label="$t('components.shareGreetingModal.qr')"
+          v-html="qr"
+        ></div>
         <UInput variant="subtle" readonly :value="link" />
         <div class="flex gap-2">
           <UButton color="neutral" block variant="soft" @click="open = false">

@@ -93,7 +93,7 @@ export default defineNuxtConfig({
   },
 
   hooks: {
-    // the worker resolves PGlite's WebAssembly and its data file by URL at runtime, so the document prefetching them only spends the first seconds of every page load on 16 MB the renderer never looks at, at the lowest priority there is, which the worker's own request then waits behind
+    // PGlite's WebAssembly and its data file are resolved by URL at runtime in the worker, and the QR decoder's WebAssembly is fetched on the first scan, so the document prefetching them only spends the first seconds of every page load on 16 MB the renderer never looks at, at the lowest priority there is, which the request that actually needs them then waits behind
     'build:manifest'(manifest) {
       for (const entry of Object.values(manifest)) {
         entry.assets = entry.assets?.filter(
@@ -215,6 +215,9 @@ export default defineNuxtConfig({
         'material-symbols:trending-up-rounded',
         'material-symbols:trending-down-rounded',
         'material-symbols:trending-flat-rounded',
+        'material-symbols:image-outline-rounded',
+        'material-symbols:no-photography-outline-rounded',
+        'material-symbols:photo-camera-outline-rounded',
         // dev UI icons
         'material-symbols:data-object-rounded',
         // category icons

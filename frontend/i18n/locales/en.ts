@@ -1572,6 +1572,48 @@ export default {
        * Title of the notification shown once the greeting link is on the clipboard
        */
       copied: 'Greeting link copied',
+      /**
+       * Accessible name of the QR code holding the greeting link
+       */
+      qr: 'QR code of your greeting link',
+    },
+    shareScanModal: {
+      /**
+       * Title of the modal that scans someone else's greeting link
+       */
+      title: 'Scan a greeting link',
+      /**
+       * Paragraph of the scanning modal explaining what to point the camera at
+       */
+      description:
+        'Point your camera at the QR code the person you trust is showing you, or pick a photo of it.',
+      /**
+       * Message shown when the browser has no camera interface at all, so scanning can only be done from a photo
+       */
+      unsupported:
+        'This browser cannot use a camera. Pick a photo of the QR code instead.',
+      /**
+       * Message shown when the user refused the camera permission
+       */
+      denied:
+        'Camera access was refused. Allow it in your browser settings, or pick a photo of the QR code instead.',
+      /**
+       * Message shown when the device has no camera to offer, or another app is holding it
+       */
+      unavailable:
+        'No camera is available. Pick a photo of the QR code instead.',
+      /**
+       * Message shown when a QR code was read but carries something other than a greeting link
+       */
+      wrongCode: 'That QR code is not a greeting link.',
+      /**
+       * Message shown when the chosen photo holds no QR code we could read
+       */
+      noCode: 'No QR code was found in that photo.',
+      /**
+       * Label of the button that picks a photo of a QR code to scan
+       */
+      photo: 'Pick a photo',
     },
     navLogin: {
       /**

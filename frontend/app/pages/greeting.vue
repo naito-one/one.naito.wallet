@@ -2,7 +2,11 @@
 import { and, eq, not } from 'drizzle-orm'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
-import { decodeGreeting, introduces } from '~/lib/crypto/greeting'
+import {
+  decodeGreeting,
+  GREETING_NICKNAME_MAX_LENGTH,
+  introduces,
+} from '~/lib/crypto/greeting'
 import { acceptGreeting, latestPeers } from '~/lib/session'
 import { runAfterRedraw } from '~/utils'
 
@@ -146,7 +150,11 @@ async function verify() {
           "
           name="nickname"
         >
-          <UInput v-model="nickname" :placeholder="greeting.nickname" />
+          <UInput
+            v-model="nickname"
+            :maxlength="GREETING_NICKNAME_MAX_LENGTH"
+            :placeholder="greeting.nickname"
+          />
         </UFormField>
         <UTooltip
           arrow

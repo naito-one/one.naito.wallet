@@ -298,6 +298,16 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **A route per tab**, which is how the rest of the app navigates. The tabs share one span, one filter and one set of queries, so each route would mount and tear all of that down to change which charts are drawn. The tab goes in the query string beside the filter instead, so the page is still its own permalink and switching tabs keeps the queries open. Only the tab on screen is mounted, which is what keeps the projections tab's planned payments unread until it is asked for.
 
+**`BarcodeDetector` for scanning**, which the browser ships and which costs no bundle at all. Safari and Firefox do not have it, and a desktop Chrome on Linux answers that it exists while supporting no format, so every installation would need the fallback anyway. `zxing-wasm` is the decoder instead, and it is the only one: one code path reads a camera frame and a chosen photograph, differing in `tryHarder`, which is worth the time on a still photograph and too slow to run on every frame.
+
+**Letting the decoder fetch its WebAssembly from jsDelivr**, which is what it does unless told otherwise. A self-hosted app has no reason to reach a CDN, an offline one cannot, and a strict `connect-src` would block it. The binary is bundled through Vite's `?url` import and `prepareZXingModule`'s `locateFile`, so it is served from our own origin; nothing is fetched until the first scan.
+
+**A QR library that returns a canvas or a data URL.** `uqr` returns an SVG string with a `viewBox` and no size, so the page scales it to any width and it stays sharp on every screen, with no canvas to size against the device pixel ratio. Error correction is the middle level: a camera struggles more with small modules than with a damaged code, so the spare capacity goes into keeping the code small enough to scan off a phone screen.
+
+**Verifying the scanned greeting inside the scanning modal.** `/greeting` already decodes a link, checks the fingerprint, recognises a peer we know and asks for a nickname. A scan navigates there with the fragment it read, so there is one verification path rather than two that can drift apart. The route is given as `{ path, hash }` rather than as one string, since a nickname containing `+`, `/` or `=` is percent-escaped in the fragment and a string route would unescape it back into separators.
+
+**Letting a nickname be any length.** The nickname is the only part of a greeting link whose length the user picks, and a QR code holds a few thousand characters, so a long one makes a code too dense to scan and then refuses to render at all. `GREETING_NICKNAME_MAX_LENGTH` caps it at 64 characters, in the form that creates a link and in the one that accepts it.
+
 ---
 
 ## Known gaps and accepted costs
