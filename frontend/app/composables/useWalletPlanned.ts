@@ -8,32 +8,30 @@ import {
 } from '~/lib/planned'
 
 /**
- * A planned payment with what its schedule says, which is computed rather than stored: expanding a recurrence rule is the same answer on every device, so an occurrence nobody has acted on is never a row
+ * Planned payment with its computed schedule
  */
 export type PlannedWithSchedule = schema.Planned & {
   /**
-   * The next occurrence still to come that the user has neither validated nor dismissed, or null once the schedule has none left
+   * Next future occurrence neither validated nor dismissed. Null if the schedule has none left
    */
   nextDate: Date | null
   /**
-   * The occurrences that have come due and have neither a record nor a dismissal, newest first
+   * Due occurrences neither validated nor dismissed, newest first
    */
   pending: Date[]
   labels: schema.Label[]
 }
 
 /**
- * How often the clock behind the projection moves, in milliseconds
- *
- * An occurrence comes due at a minute's resolution at best, so a minute is as often as anything on screen can change
+ * Clock tick in milliseconds
  */
+// occurrences come due at a minute's resolution at best
 const TICK = 60_000
 
 /**
- * The current moment, moving on its own, so an occurrence coming due reaches the screen without the user doing anything
- *
- * Written out rather than taken from VueUse's `useNow`, which drives itself off `requestAnimationFrame` and has no interval of its own since version 15
+ * Current time, updated every `TICK`, so due occurrences show up on their own
  */
+// VueUse's `useNow` has no interval option, only `requestAnimationFrame`
 function useClock() {
   const now = shallowRef(new Date())
   const timer = setInterval(() => (now.value = new Date()), TICK)
@@ -42,16 +40,16 @@ function useClock() {
 }
 
 /**
- * Every planned payment of a wallet, with the occurrences its schedule produces
+ * Get every planned payment of a wallet with its schedule
  *
- * The caller's page has to declare the `accounts`, `labels`, `planned`, `planned_labels`, `planned_entries` and `records` streams in its route meta
+ * The page has to declare the `accounts`, `labels`, `planned`, `planned_labels`, `planned_entries` and `records` streams in its route meta
  */
 export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
   const id = () => toValue(walletId)
 
   const { labelsById, query: labelsQuery } = useWalletLabels(walletId)
 
-  // a planned payment belongs to a wallet through its account, the way a record does
+  // a planned payment belongs to a wallet through its account
   const planned = liveIncrementalQuery(
     () =>
       db
@@ -90,7 +88,6 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
     schema.plannedLabels.id,
   )
 
-  // the entries are the dismissals and nothing else: the row's existence is the decision
   const entries = liveIncrementalQuery(
     () =>
       db
@@ -113,7 +110,7 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
     schema.plannedEntries.id,
   )
 
-  // the records of planned payments only, since what they say is which occurrences were validated rather than what the wallet holds
+  // only records of planned payments, to know which occurrences were validated
   const records = liveIncrementalQuery(
     () =>
       db
@@ -134,7 +131,7 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
   )
 
   /**
-   * The moment the projection is read against
+   * Current time, updated every `TICK`
    */
   const now = useClock()
 
@@ -167,7 +164,7 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
   })
 
   /**
-   * The labels of each planned payment, by its id. A label that was deleted since is not in it, so nothing has to filter dangling references
+   * Labels of each planned payment, by planned payment id. Deleted labels are left out
    */
   const labelsByPlanned = computed(() => {
     const byPlanned = new Map<string, schema.Label[]>()
@@ -187,7 +184,7 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
   })
 
   /**
-   * Every occurrence of one planned payment, newest first, with the record or the dismissal that settled it
+   * Get every occurrence of a planned payment, newest first, with its record or dismissal
    */
   function occurrencesOf(plannedId: string): Occurrence[] {
     const row = rows.value.find((one) => one.id === plannedId)
@@ -203,7 +200,7 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
   }
 
   /**
-   * Every occurrence of the wallet's planned payments falling in a window that nothing has settled, which is what the statistics page projects a period ahead from
+   * Get the occurrences between two dates that are neither validated nor dismissed. Used for projections
    */
   function unsettledBetween(
     from: Date,
@@ -231,7 +228,7 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
       const open = occurrences.filter(
         (occurrence) => !occurrence.record && !occurrence.dismissed,
       )
-      // the list is newest first, so the soonest occurrence still to come is the last of the ones ahead of now
+      // newest first, so the next occurrence is the last future one
       const upcoming = open.filter((occurrence) => occurrence.future)
       return {
         ...row,
@@ -251,7 +248,7 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
     unsettledBetween,
     now,
     /**
-     * The live queries behind the planned payments, for the caller to pass to `useFirstSync`
+     * The live queries behind the planned payments, for `useFirstSync`
      */
     queries: { planned, plannedLabels, entries, records, labels: labelsQuery },
   }

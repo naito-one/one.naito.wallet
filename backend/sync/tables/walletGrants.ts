@@ -10,7 +10,9 @@ import {
 } from './access'
 
 /**
- * A grant's `grantedAt` orders it against the grant a holder's key came from, so one dated far ahead would make every grant issued after it look older and leave the wallet unreadable. A client refuses such a grant on its own clock too, since a malicious server wouldn't run this check (docs/security-whitepaper.md, Section 8.1)
+ * Throw a FutureRowError if `grantedAt` is too far ahead of the server's clock
+ *
+ * `grantedAt` orders grants. A grant dated far ahead would make every later grant look older, and leave the wallet unreadable. Clients check it too, because a malicious server wouldn't (docs/security-whitepaper.md, Section 8.1)
  */
 function assertDatedNow(row: Row) {
   const grantedAt = row.grantedAt
@@ -25,7 +27,7 @@ function assertDatedNow(row: Row) {
 }
 
 /**
- * An owner's own grant always lets them write, so an owner can never lock themselves out of managing their wallet
+ * Force write access on an owner's own grant, so an owner can never lock themselves out of their wallet
  */
 function pinOwnerAccess<
   T extends { userId: string; grantedBy: string; accessLevel: string },
@@ -36,9 +38,9 @@ function pinOwnerAccess<
 }
 
 /**
- * Grants you hold, whoever issued them: your own wallets and the ones shared with you alike. The domain is the grantee, so a change to what you can access reaches you live
+ * Grants the user holds, whoever issued them. The domain is the grantee, so a change to their access reaches them live
  *
- * The only grant you can create here is one to yourself on a wallet nobody holds yet, which is how creating a wallet works. The only change you can make to a grant someone else issued is dropping it, and one already dropped can't be restored (docs/security-whitepaper.md, Section 8.2). A grant you issued yourself is rewritten here like on `wallet_grants_issued`, such as when a rotation rewraps your own domain key
+ * The only grant a user can create here is one to themselves on a wallet nobody holds yet. That is how a wallet is created. On a grant issued by someone else, the user can only drop it, and a dropped grant can't be restored (docs/security-whitepaper.md, Section 8.2). A grant the user issued themselves is rewritten like on `wallet_grants_issued`, such as when a rotation rewraps their domain key
  */
 export const heldWalletGrantsSync = defineSyncTable({
   name: 'wallet_grants_held',
@@ -55,11 +57,12 @@ export const heldWalletGrantsSync = defineSyncTable({
   canWrite: isOwnDomain,
   async protect(domainId, row, oldRow, caller, executor) {
     if (oldRow) {
-      // dropping a grant is leaving the wallet, which needs no write access and isn't stopped by a rotation lock
+      // dropping a grant means leaving the wallet. that needs no write access, and a rotation lock doesn't stop it
       if (row.deleted === true && !oldRow.deleted) {
         return { ...oldRow, opTime: row.opTime, deleted: true }
       }
-      // anything else, restoring a revoked grant included, leaves someone else's grant as it is stored. its unchanged opTime makes the upsert a no-op
+      // any other change to someone else's grant is ignored, including restoring a revoked grant
+      // the stored opTime is unchanged, so the upsert does nothing
       if (oldRow.grantedBy !== domainId) {
         return oldRow
       }
@@ -75,14 +78,14 @@ export const heldWalletGrantsSync = defineSyncTable({
     }
 
     assertDatedNow(row)
-    // if creating, can only if claimable
+    // a new grant is only allowed on a wallet nobody claimed yet
     if (!(await canClaimWallet(row.walletId, executor))) {
       throw new ProtectionError(
         'Tried to grant yourself access to an already claimed wallet',
       )
     }
 
-    // can only claim for yourself, by yourself
+    // a claim is always to yourself, issued by yourself
     return pinOwnerAccess({
       ...row,
       userId: domainId,
@@ -92,9 +95,9 @@ export const heldWalletGrantsSync = defineSyncTable({
 })
 
 /**
- * Grants you issued, the one you gave yourself when claiming a wallet included. The domain is the grantor: sharing a wallet, unsharing it and rotating its key are all writes here
+ * Grants the user issued, including the one they gave themselves when claiming a wallet. The domain is the grantor. Sharing a wallet, unsharing it and rotating its key are all writes here
  *
- * Every write needs you to own the wallet it names, since only its owner issues grants on it (docs/security-whitepaper.md, Section 8.2). A wallet therefore has to be claimed before it can be shared. Dropping a grant you issued is the exception
+ * Every write requires owning the wallet of the grant, because only the owner issues grants (docs/security-whitepaper.md, Section 8.2). So a wallet must be claimed before it can be shared. Dropping a grant the user issued is the exception
  */
 export const issuedWalletGrantsSync = defineSyncTable({
   name: 'wallet_grants_issued',
@@ -109,7 +112,7 @@ export const issuedWalletGrantsSync = defineSyncTable({
   canAccess: isOwnDomain,
   canWrite: isOwnDomain,
   async protect(domainId, row, oldRow, caller, executor) {
-    // an owner leaving a wallet drops their own grant before the ones they issued to others, and has no write access left by then
+    // dropping needs no ownership check. an owner leaving a wallet drops their own grant first, so they no longer own it when dropping the others
     if (oldRow && row.deleted) {
       return {
         ...oldRow,

@@ -46,43 +46,43 @@ const props = defineProps<{
   categories: schema.Category[]
   labels: schema.Label[]
   /**
-   * The debts the user can book this on
+   * Debts the entry can be booked on
    */
   debts: schema.Debt[]
   /**
-   * The record being edited, or null
+   * Record being edited, or null
    */
   record: schema.Record | null
   /**
-   * The labels the edited record carries
+   * Labels of the edited record
    */
   recordLabels: schema.Label[]
   /**
-   * The planned payment being edited, or null
+   * Planned payment being edited, or null
    */
   planned?: schema.Planned | null
   /**
-   * The labels the edited planned payment carries
+   * Labels of the edited planned payment
    */
   plannedLabels?: schema.Label[]
   /**
-   * The occurrence being validated into a record, with the planned payment it belongs to. The form opens filled in with what that planned payment says
+   * Occurrence being validated into a record, with its planned payment. Prefills the form
    */
   occurrence?: { planned: schema.Planned; date: Date } | null
   /**
-   * Whether a new entry is a transfer rather than an ordinary record
+   * Whether a new entry is a transfer
    */
   createTransfer?: boolean
   /**
-   * Whether a new entry opens a debt, which is how the debts page creates one
+   * Whether a new entry creates a debt
    */
   newDebt?: boolean
   /**
-   * The debt a new entry is booked on from the start, which is how a debt's own page adds one
+   * Debt a new entry is booked on
    */
   debtId?: string | null
   /**
-   * Whether an entry dated now or earlier is confirmed before it is stored, since it becomes an ordinary record rather than the planned payment the user came to create
+   * Whether to confirm an entry dated in the past, because it becomes a record instead of a planned payment
    */
   warnIfPast?: boolean
 }>()
@@ -94,14 +94,14 @@ const failed = useErrorToast()
 const toast = useToast()
 
 /**
- * Stands for the other side of a transfer to or from outside the wallet, in place of an account id
+ * Account id standing for outside the wallet, in a transfer. Never stored
  *
- * Not an account and never stored: a transfer with it on one side is one record, or one planned payment, on the account on the other side (docs/decisions.md)
+ * A transfer with outside on one side is a single record or planned payment on the other account
  */
 const OUTSIDE = 'outside'
 
 /**
- * Stands for a debt the user has not created yet, in place of a debt id
+ * Debt id standing for a debt not created yet
  */
 const NEW_DEBT = 'new'
 
@@ -113,14 +113,14 @@ const accountsById = computed(
 )
 
 /**
- * The planned payment this form writes to, which is the one being edited or the one the occurrence belongs to
+ * Planned payment being edited, or the one of the occurrence
  */
 const schedule = computed(
   () => props.planned ?? props.occurrence?.planned ?? null,
 )
 
 /**
- * Whether the form is filling in a record of a planned payment rather than editing the plan itself
+ * Whether the form validates an occurrence into a record
  */
 const validating = computed(() => Boolean(props.occurrence))
 
@@ -147,7 +147,7 @@ const state = reactive<FormState>(blank())
 const transfer = computed(() => state.kind === 'transfer')
 
 /**
- * The debt this entry is booked on, which fixes its category and its payee
+ * Debt the entry is booked on. Sets its category and payee
  */
 const debtLink = computed(() =>
   transfer.value ? null : (state.debtId ?? null),
@@ -156,7 +156,7 @@ const onDebt = computed(() => debtLink.value !== null)
 const onNewDebt = computed(() => debtLink.value === NEW_DEBT)
 
 /**
- * Whether the entry is a planned payment rather than a record, which a date still to come makes it even when the user did not ask for a schedule
+ * Whether the entry is a planned payment. A future date makes it one, even without recurrence
  */
 const planning = computed(() => {
   if (editingPlanned.value) {
@@ -183,7 +183,7 @@ const accountItems = computed(() =>
 )
 
 /**
- * The accounts a transfer can name on either side, plus somewhere the wallet does not track
+ * Accounts a transfer can use, plus outside the wallet
  */
 const transferItems = computed(() => [
   ...accountItems.value,
@@ -229,12 +229,12 @@ const isRecurring = computed({
 })
 
 /**
- * The categories the picker offers, which leaves out the one that would make the entry a transfer
+ * Categories the picker offers, without the transfers category
  */
 const chosenCategories = computed(() => recordCategories(props.categories))
 
 /**
- * The category both halves of a transfer carry, which the user does not choose
+ * Category of transfers
  */
 const transfersCategory = computed(
   () => props.categories.find((category) => category.key === TRANSFERS)?.id,
@@ -251,7 +251,7 @@ const formSchema = computed(() =>
             z.string().nonempty({ error: t('validation.nonempty') }),
           )
         : coercedString,
-      // a transfer's category is decided for the user, and so is a debt's, so neither field is shown and nothing is asked of it
+      // transfers and debts set the category, so the field is hidden
       categoryId:
         transfer.value || onDebt.value
           ? z.string().nullable()
@@ -259,7 +259,7 @@ const formSchema = computed(() =>
               z.string().nonempty({ error: t('validation.nonempty') }),
             ),
       amount: z.coerce.number({ error: t('validation.number') }),
-      // the description of a recurring payment is what names it in the list, so it cannot be left out
+      // a recurring payment needs a description, its name in the list
       payee: onNewDebt.value
         ? coercedString.pipe(
             z.string().nonempty({ error: t('validation.nonempty') }),
@@ -275,7 +275,7 @@ const formSchema = computed(() =>
             z.string().nonempty({ error: t('validation.nonempty') }),
           )
         : coercedString,
-      // editing a planned payment leaves the start date empty to keep the one it has
+      // empty keeps the start date of an edited planned payment
       datetime: editingPlanned.value
         ? coercedString
         : coercedString.pipe(
@@ -287,7 +287,7 @@ const formSchema = computed(() =>
       kind: z.enum(['income', 'expense', 'transfer']),
       debtId: z.string().nullable(),
     })
-    // one check covers both ways a transfer can go nowhere: the same account twice, and outside the wallet on both sides
+    // refuse the same account on both sides, outside included
     .refine(
       (fields) => !transfer.value || fields.accountId !== fields.toAccountId,
       {
@@ -298,7 +298,7 @@ const formSchema = computed(() =>
 )
 
 /**
- * A moment as a `datetime-local` input writes it: no zone, no seconds
+ * Format a moment for a `datetime-local` input, without zone or seconds
  */
 function localInput(moment: DateTime) {
   return moment
@@ -325,9 +325,9 @@ function blank(): FormState {
 }
 
 /**
- * Fill the form from a planned payment, an occurrence of one, or a record
+ * Fill the form from a planned payment, an occurrence or a record
  *
- * A transfer's direction is carried by the two account fields rather than by the kind, so money arriving from outside the wallet opens with "outside" on the side it came from. Everything else takes its sign from the kind
+ * A transfer's direction is in its account fields, so incoming money from outside the wallet has `OUTSIDE` as source
  */
 function fill(source: {
   accountId: string
@@ -347,7 +347,7 @@ function fill(source: {
 
   if (isTransferSource) {
     state.kind = 'transfer'
-    // an outside transfer hangs on the one account it touches, and the sign says which way the money went
+    // positive without a receiving account means the money came from outside
     if (!source.toAccountId && amount > 0) {
       state.accountId = OUTSIDE
       state.toAccountId = source.accountId
@@ -378,7 +378,7 @@ watch(open, () => {
     state.recurring = planned.recurrenceRule !== null
     state.recurrenceRule = planned.recurrenceRule ?? RECURRENCES[2].rule
     state.autoValidate = planned.autoValidate
-    // the field starts empty, and what it holds now is only its placeholder, so leaving it alone keeps the start date it has
+    // empty keeps the start date. the current one shows as placeholder
     state.datetime = ''
     return
   }
@@ -396,7 +396,7 @@ watch(open, () => {
 
   const record = props.record
   if (record) {
-    // a record names the other half of its transfer, where a planned payment names the account the money arrives on, so the half this device holds is what says which account that is
+    // the other account of a transfer record is on its other half
     void loadRecordPair(record).then((pair) => {
       if (props.record !== record) {
         return
@@ -413,12 +413,12 @@ watch(open, () => {
 })
 
 /**
- * A record already on a planned payment is recurring and cannot be made one-time again, and a half of a stored transfer pair is edited as the pair it is
+ * Whether the record belongs to a planned payment, so it can't become one-time again
  */
 const lockedRecurring = computed(() => Boolean(props.record?.plannedId))
 
 /**
- * Whether the planned payment carries a rule this form cannot offer, which it then leaves alone rather than replacing with one it can
+ * Whether the planned payment has a recurrence rule this form doesn't offer. We keep it unchanged
  */
 const unknownRule = computed(() => {
   const rule = props.planned?.recurrenceRule
@@ -440,7 +440,7 @@ function chooseDebt(id: string) {
 }
 
 /**
- * The name of one side of the entry, which is an account unless the money comes from or goes outside the wallet
+ * Get the name of an account, or of outside the wallet
  */
 function sideName(id: string) {
   if (id === OUTSIDE) {
@@ -485,13 +485,13 @@ const debtLabel = computed(() => {
 })
 
 /**
- * The amount as it is stored, which the kind decides the sign of
+ * Amount as stored, signed by the kind
  *
- * A transfer is stored as money leaving the account it names, so its sign is the same as an expense's
+ * A transfer is negative, like an expense, because money leaves its account
  */
 const value = computed(() => {
   if (props.record && transfer.value) {
-    // editing one half of a transfer keeps the direction it was stored with, since the sign is what says which half the user opened
+    // editing a transfer half keeps its sign, which tells the halves apart
     return toMoney(
       moneyToNumber(props.record.value) < 0
         ? -(state.amount ?? 0)
@@ -504,9 +504,9 @@ const value = computed(() => {
 })
 
 /**
- * What the record or the planned payment is stored with, once a side of the transfer outside the wallet has decided which account it hangs on
+ * Accounts and amount to store
  *
- * Money arriving from somewhere the wallet does not track hangs on the account it lands in, and the sign flips to match
+ * Money coming from outside the wallet is stored on the receiving account, with the sign flipped
  */
 const sides = computed(() => {
   if (!transfer.value) {
@@ -566,7 +566,7 @@ function plannedFields() {
     categoryId,
     debtId: onNewDebt.value ? null : debtLink.value,
     labelIds: state.labelIds,
-    // a one-time planned payment needs no description, and the list names it for the user
+    // a one-time planned payment may have no description
     name: state.description || t('components.plannedItem.unnamed'),
     value: sides.value.value,
     payee: state.payee || null,
@@ -580,7 +580,7 @@ function plannedFields() {
 }
 
 async function onSubmit() {
-  // the user came to plan a payment and entered a date that has passed, so what they are about to store is an ordinary record
+  // a past date stores a record instead of the planned payment
   if (props.warnIfPast && !planning.value && !confirmingPast.value) {
     confirmingPast.value = true
     return
@@ -598,7 +598,7 @@ async function onSubmit() {
     open.value = false
   } catch (e) {
     if (e instanceof StartDateError) {
-      // the explanation is too long for the field, so the field says it is invalid and the toast says why
+      // the toast explains, because the explanation is too long for the field
       startDateError.value = t('components.recordFormModal.badStartDate')
       toast.add({
         title: t('components.recordFormModal.badStartDateTitle'),
@@ -636,7 +636,7 @@ async function store() {
       debtId: debtLink.value,
       toAccountId: sides.value.toAccountId,
     }
-    // the record stays as it is and becomes the first thing a new planned payment produced
+    // the record becomes the first occurrence of a new planned payment
     if (!props.record.plannedId && state.recurring) {
       await updateRecordAndMakeRecurring(props.record, fields, links, {
         name: state.description || t('components.plannedItem.unnamed'),
@@ -698,7 +698,7 @@ async function store() {
 }
 
 /**
- * Write the schedule back to the planned payment behind this record, which is where a change to the recurrence or to auto-validation belongs
+ * Store changes to the recurrence or auto-validation on the record's planned payment
  */
 async function syncSchedule() {
   const planned = schedule.value
@@ -797,7 +797,7 @@ function focusAmount() {
   runAfterRedraw().then(() => amountInput.value?.focus())
 }
 
-// if switching back to income/expense but account is still outside, reuse default account
+// leaving a transfer, replace outside with the default account
 watch(
   () => state.kind,
   (kind) => {
@@ -824,7 +824,7 @@ watch(
             backgroundColor: toSRGB(safeBg),
           }"
         >
-          <!--- kind -->
+          <!-- kind -->
           <ul class="flex w-full font-medium">
             <li
               v-for="kind in kindItems"
@@ -836,7 +836,7 @@ watch(
                 :content="{ side: 'bottom' }"
                 :text="$t('components.recordFormModal.kind')"
               >
-                <!-- we move focus to the amount on a pointer press only, since a keyboard user picks the kind with the arrow keys and has to keep the focus on the radio to carry on choosing -->
+                <!-- focus the amount on pointer press only, so keyboard users can keep using the arrow keys -->
                 <label
                   class="flex h-12 grow cursor-pointer items-center justify-center outline-current/50 transition-colors has-focus-visible:outline-2 has-focus-visible:-outline-offset-2"
                   :style="{
@@ -881,7 +881,7 @@ watch(
           </div>
 
           <ul class="flex w-full">
-            <!--- account / from account -->
+            <!-- account / from account -->
             <li class="flex grow basis-0">
               <UPopover
                 v-model:open="pickingFrom"
@@ -926,7 +926,7 @@ watch(
                 </template>
               </UPopover>
             </li>
-            <!-- category / to account-->
+            <!-- category / to account -->
             <li class="flex grow basis-0" v-if="!onDebt">
               <UPopover
                 v-model:open="pickingTo"
@@ -986,7 +986,7 @@ watch(
 
         <!-- elements that have standard padding -->
         <div class="p-4 sm:p-6">
-          <!-- a recurring payment cannot be made one-time again: the records it already produced belong to a schedule -->
+          <!-- a recurring payment can't become one-time again, because its records belong to it -->
           <UTabs
             color="secondary"
             :content="false"
@@ -1016,7 +1016,7 @@ watch(
             name="payee"
             class="mt-2"
           >
-            <!-- the payee of every record of a debt is the debt's, so it is the debt that names it -->
+            <!-- the debt sets the payee of its records -->
             <UInput
               v-model="state.payee"
               :disabled="onDebt && !onNewDebt"

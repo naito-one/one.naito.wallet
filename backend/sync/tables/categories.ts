@@ -15,10 +15,10 @@ export const categoriesSync = defineSyncTable({
   canAccess: canAccessWallet,
   canWrite: canWriteWallet,
   async protect(domainId, row) {
-    // categoryId is left unchecked, since a parent can arrive in the same batch as its children (docs/decisions.md)
+    // we don't check categoryId, because a parent can arrive in the same batch as its children (docs/decisions.md)
     return {
       ...row,
-      // prevent the user from relocating to another wallet
+      // the user can't move the row to another wallet
       walletId: domainId,
     }
   },

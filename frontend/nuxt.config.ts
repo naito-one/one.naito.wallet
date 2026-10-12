@@ -13,9 +13,9 @@ const baseUrls: Record<DeployedEnv, string> = {
 }
 
 /**
- * What a deployed environment overrides in the config below, selected with `nuxt generate --envName <appEnv>`
+ * Config overrides of a deployed environment, selected with `nuxt generate --envName <appEnv>`
  *
- * `local` has no entry: it is what the config itself holds, so the dev server and a build made without `--envName` both get it, and the site URL is left for the SEO modules to work out from the server they run on.
+ * `local` uses the base config. The SEO modules then work out the site URL from the server
  */
 const envConfig = (appEnv: DeployedEnv) => ({
   vite: { define: { 'import.meta.appEnv': JSON.stringify(appEnv) } },
@@ -93,7 +93,7 @@ export default defineNuxtConfig({
   },
 
   hooks: {
-    // PGlite's WebAssembly and its data file are resolved by URL at runtime in the worker, and the QR decoder's WebAssembly is fetched on the first scan, so the document prefetching them only spends the first seconds of every page load on 16 MB the renderer never looks at, at the lowest priority there is, which the request that actually needs them then waits behind
+    // PGlite's worker and the QR decoder fetch their WebAssembly themselves. prefetching 16 MB of it only delays the request that needs it
     'build:manifest'(manifest) {
       for (const entry of Object.values(manifest)) {
         entry.assets = entry.assets?.filter(
@@ -115,7 +115,7 @@ export default defineNuxtConfig({
   seo: {
     // seo utils
     enabled: true,
-    // it's deprecated apparently
+    // deprecated
     automaticTwitterTags: false,
   },
   schemaOrg: {

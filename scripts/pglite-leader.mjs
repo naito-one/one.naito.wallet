@@ -1,20 +1,14 @@
-/**
- * Check what `PGliteWorker.onLeaderChange` actually announces, against the installed PGlite and nothing else
- *
- * `leaderEpoch` in `frontend/app/db/database.ts` counts leader changes, and gets two things from this script that are not in PGlite's documentation: the election every tab runs at startup announces a leader as well, with `ready` still false, and each change is announced twice a few milliseconds apart. The guard below is the one in `database.ts`, so running this says whether it still holds after a PGlite upgrade
- *
- * Expected, with the guard in place:
- *
- *     tab A alone, after its own startup   epoch 0
- *     tab B joins as a follower            epoch 0 and 0
- *     tab A, the leader, is closed         epoch 1   <- not 2, and not 0
- *
- * Usage:
- *
- *     node scripts/pglite-leader.mjs
- *
- * It serves a page of its own, so it needs no build. Needs Node 22 for its global `WebSocket`
- */
+// check what `PGliteWorker.onLeaderChange` announces, with the installed PGlite
+// PGlite's docs don't say this, and `leaderEpoch` in `frontend/app/db/database.ts` relies on it: the startup election also announces a leader, with `ready` still false, and each change is announced twice a few milliseconds apart
+// the guard below copies the one in `database.ts`, so this tells whether it still works after a PGlite upgrade
+//
+// expected output:
+//   tab A alone, after its own startup   epoch 0
+//   tab B joins as a follower            epoch 0 and 0
+//   tab A, the leader, is closed         epoch 1   <- not 2, and not 0
+//
+// usage: node scripts/pglite-leader.mjs
+// it serves its own page, so it needs no build. needs Node 22 for its global `WebSocket`
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs'
@@ -54,7 +48,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const pages = mkdtempSync(join(tmpdir(), 'pglite-leader-'))
 
-// the guard is a copy of `watchLeader` in app/db/database.ts, with the epoch exposed so the runner can read it
+// the guard copies `watchLeader` in app/db/database.ts, and exposes the epoch to the runner
 writeFileSync(
   join(pages, 'index.html'),
   `<!doctype html><title>leader probe</title><body><script type="module">

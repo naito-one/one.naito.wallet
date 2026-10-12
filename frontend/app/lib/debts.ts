@@ -7,7 +7,7 @@ import type { Money } from './money'
 import { insertRecord } from './records'
 
 /**
- * What the user fills in for one debt
+ * Form values of a debt
  */
 export interface DebtInput {
   payee: string
@@ -15,7 +15,7 @@ export interface DebtInput {
 }
 
 /**
- * What the user fills in for a record of a debt. The category follows the direction the money moves and the payee is the debt's, so neither is here
+ * Form values of a debt record. The category and payee come from the debt
  */
 export interface DebtRecordInput {
   accountId: string
@@ -26,9 +26,9 @@ export interface DebtRecordInput {
 }
 
 /**
- * Store a debt inside a transaction the caller owns, with nothing booked on it yet
+ * Store a debt without any record, inside the caller's transaction
  *
- * A debt whose only entry is a planned payment still to come holds no record at all, which is what a debt opened from the form with a future or recurring date is
+ * Used for a debt whose only entry is a future or recurring planned payment
  *
  * @returns The new debt's id
  */
@@ -68,9 +68,9 @@ export async function createDebt(
 }
 
 /**
- * Store one more record on a debt, which is a repayment when its sign is the opposite of what the debt holds
+ * Add a record to a debt. A record with the opposite sign of the debt is a repayment
  *
- * If debt is closed, it gets re-open
+ * Opens the debt again if it is closed
  */
 export async function createDebtRecord(
   debt: schema.Debt,
@@ -101,7 +101,6 @@ async function insertDebtRecord(
       categoryId: await debtCategory(tx, walletId, input.value),
       labelIds: input.labelIds,
       value: input.value,
-      // the payee of every record of a debt is the debt's, so the two never disagree
       payee,
       description: input.description,
       datetime: input.datetime,
@@ -111,9 +110,7 @@ async function insertDebtRecord(
 }
 
 /**
- * Overwrite a debt's own values, and the payee of its records along with them
- *
- * The records carry the payee so they read on their own in the record list, so a renamed payee has to reach them too
+ * Update a debt, and the payee of its records
  */
 export async function updateDebt(
   debt: schema.Debt,
@@ -134,7 +131,7 @@ export async function updateDebt(
 }
 
 /**
- * Close a debt, which writes off whatever it still holds, or open it again
+ * Close a debt, writing off its balance, or open it again
  */
 export async function setDebtClosed(
   id: string,

@@ -3,16 +3,16 @@ import { RRuleTemporal, type TemporalZonedDateTimeInput } from 'rrule-temporal'
 import { uuidv5 } from './uuid'
 
 /**
- * What an occurrence's identifier stands for, so that the rows one occurrence can produce never collide
+ * Kind of row created for an occurrence, so the rows of one occurrence get different ids
  *
- * `records:in` is the half a transfer between two of the wallet's accounts arrives on, which needs an identifier of its own beside the half the money leaves
+ * `records:in` is the incoming record of a transfer
  */
 export type OccurrenceDomain = 'entry' | 'records' | 'records:in'
 
 /**
- * The identifier of one row of one occurrence, which every device computes the same way without talking to any other
+ * Get the id of a row of an occurrence. Every device computes the same id
  *
- * This is what lets two offline devices act on the same occurrence and settle by last-write-wins on one row, instead of leaving two duplicates behind
+ * So two offline devices acting on the same occurrence write the same row, and last-write-wins keeps one
  */
 export function occurrenceId(
   plannedId: string,
@@ -23,9 +23,9 @@ export function occurrenceId(
 }
 
 /**
- * The schedules the form offers, each with the translation key naming it
+ * Recurrences offered in the form, with their translation keys
  *
- * A planned payment can carry any RFC 5545 rule, and one that arrived from elsewhere is shown as its own text rather than refused
+ * A planned payment accepts any RFC 5545 rule. Other rules, like imported ones, are shown as text
  */
 export const RECURRENCES = [
   { key: 'daily', rule: 'FREQ=DAILY' },
@@ -35,31 +35,30 @@ export const RECURRENCES = [
 ] as const
 
 /**
- * The translation key for a recurrence rule, or null for a rule the form does not offer
+ * Get the translation key of a recurrence rule. Null if the form doesn't offer the rule
  */
 export function recurrenceKey(rule: string): string | null {
   return RECURRENCES.find((one) => one.rule === rule)?.key ?? null
 }
 
 /**
- * How many occurrences a single expansion ever walks
- *
- * A rule with no end produces them for ever, so every walk needs a ceiling. It is high enough that no real schedule reaches it — a daily payment takes thirty years to — and low enough that hitting it costs nothing
+ * Most occurrences we expand for one rule, because a rule may never end
  */
+// a daily payment takes thirty years to reach it
 export const MAX_OCCURRENCES = 10_000
 
 /**
- * The zone this device is in, which is the one a planned payment created here is read in from then on
+ * Get the time zone of this device. Planned payments created here keep it
  */
 export function deviceZone(): string {
   return DateTime.local().zoneName
 }
 
 /**
- * The first `count` occurrences of a schedule, in order, starting at `startDate`
+ * Get the first `count` occurrences of a schedule, starting at `startDate`
  *
- * @param rule An RFC 5545 RRULE without its `DTSTART`, which `startDate` supplies. Null for a payment that happens once
- * @param zone The zone the schedule is read in, which decides what "the same time every month" means across a daylight saving change. It is required, and comes from the planned payment rather than from the device, because two devices expanding one rule have to reach the same instants
+ * @param rule RFC 5545 RRULE without `DTSTART`. Null for a one-time payment
+ * @param zone Time zone of the planned payment, so every device gets the same dates across daylight saving changes
  */
 export function occurrencesFrom(
   startDate: Date,
@@ -83,9 +82,9 @@ export function occurrencesFrom(
 }
 
 /**
- * Every occurrence of a schedule from `from` included to `to` excluded, up to `MAX_OCCURRENCES` of them
+ * Get the occurrences of a schedule from `from` included to `to` excluded, up to `MAX_OCCURRENCES`
  *
- * @param zone The zone the schedule is read in, which comes from the planned payment rather than from the device, because two devices expanding one rule have to reach the same instants
+ * @param zone Time zone of the planned payment, so every device gets the same dates
  */
 export function occurrencesBetween(
   startDate: Date,
@@ -98,7 +97,7 @@ export function occurrencesBetween(
     return startDate >= from && startDate < to ? [startDate] : []
   }
   const dates: Date[] = []
-  // we walk from the start date rather than calling `between`, which expands the whole span however many occurrences that is: a rule the user never typed, such as one from an import, can name a frequency of seconds
+  // not using `between`, because it expands the whole span without a limit. an imported rule could repeat every second
   walk(startDate, rule, zone, (date) => {
     if (date >= from && date < to) {
       dates.push(date)
@@ -109,11 +108,9 @@ export function occurrencesBetween(
 }
 
 /**
- * Every occurrence of a schedule from its start date up to and including the first one `isLast` accepts, up to `MAX_OCCURRENCES` of them
+ * Get the occurrences of a schedule from its start date up to the first one `isLast` accepts, up to `MAX_OCCURRENCES`
  *
- * The caller decides where the walk ends from the dates themselves, which is how the planned payment list always offers one occurrence more than the user has settled
- *
- * @param zone The zone the schedule is read in, which comes from the planned payment rather than from the device, because two devices expanding one rule have to reach the same instants
+ * @param zone Time zone of the planned payment, so every device gets the same dates
  */
 export function occurrencesThrough(
   startDate: Date,
@@ -133,7 +130,7 @@ export function occurrencesThrough(
 }
 
 /**
- * The first occurrence of a schedule strictly after `after`, or null once it has none left
+ * Get the first occurrence of a schedule after `after`. Null if there is none
  */
 export function nextOccurrence(
   startDate: Date,
@@ -149,9 +146,7 @@ export function nextOccurrence(
 }
 
 /**
- * Visits the occurrences a schedule produces, in order, for as long as `visit` asks for another one
- *
- * @param visit Called with each occurrence as the instant it stands for, and returns whether the walk goes on
+ * Visit the occurrences of a schedule in order, until `visit` returns false
  */
 function walk(
   startDate: Date,
@@ -159,7 +154,7 @@ function walk(
   zone: string,
   visit: (date: Date) => boolean,
 ): void {
-  // `all` takes a callback so that an endless rule can be stopped rather than expanded for ever
+  // the callback of `all` can stop an endless rule
   expand(startDate, rule, zone).all((occurrence) =>
     visit(new Date(occurrence.epochMilliseconds)),
   )
@@ -174,11 +169,10 @@ function expand(startDate: Date, rule: string, zone: string): RRuleTemporal {
 }
 
 /**
- * `date` as the zoned start the library reads a rule from, which is an instant and the zone to expand it in
- *
- * The library takes any value carrying a zone and an ISO string, so this spares us a Temporal polyfill of our own. The offset has to stay on the string, or the instant reads as a wall clock in `zone` instead
+ * Convert `date` to the zoned date the rrule library expects, without a Temporal polyfill
  */
 function zoned(date: Date, zone: string): TemporalZonedDateTimeInput {
+  // the string keeps its offset, or the library reads it as a wall clock time in `zone`
   return {
     timeZoneId: zone,
     toString: () => `${date.toISOString()}[${zone}]`,

@@ -6,7 +6,7 @@ defineProps<{
   amount: Money | number
   currency: string
   /**
-   * How much more or less money moved than in the period before, left out where the figure is not compared
+   * Ratio of change since the previous period. Undefined if not compared
    */
   change?: number | null
   up?: boolean

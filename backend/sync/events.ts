@@ -2,7 +2,7 @@ import { ensureListening, subscriber } from '../db/database'
 import { SyncEvents } from './types'
 
 /**
- * The real `SyncEvents`, backed by Postgres LISTEN/NOTIFY
+ * Create the `SyncEvents` of `channel`, backed by Postgres LISTEN/NOTIFY
  */
 export function createPgSyncEvents(channel: string): SyncEvents {
   return {

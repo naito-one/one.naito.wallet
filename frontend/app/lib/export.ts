@@ -26,7 +26,7 @@ import {
 import type { Range } from './spans'
 
 /**
- * The labels each row of a link table carries, by the row they are linked to
+ * Get the label ids of each row, from a link table
  */
 function labelsByParent(
   links: Row[],
@@ -42,7 +42,7 @@ function labelsByParent(
   return labels
 }
 
-// the span and the text are what SQL narrows on the records page, so they are applied here by hand rather than being read off a query
+// the records page does this in SQL
 function matchesText(row: Row, text: string): boolean {
   const search = text.trim().toLowerCase()
   if (search.length === 0) {
@@ -54,7 +54,7 @@ function matchesText(row: Row, text: string): boolean {
 }
 
 /**
- * One row as `matchesRecordFilter` reads it, which is the three fields a record and a planned payment both carry
+ * Get the fields of a record or a planned payment used by `matchesRecordFilter`
  */
 function filterable(row: Row) {
   return {
@@ -65,14 +65,12 @@ function filterable(row: Row) {
 }
 
 /**
- * The rows an export writes, narrowed to what the user asked for
+ * Select the rows to export for the filter
  *
- * The records are narrowed first, and everything else follows from them: an account, a label, a debt or a category is written because something written names it, so a file of one month of one account carries nothing of the rest of the wallet. The four protected categories are always written, since a wallet cannot store a transfer or an opening balance without them
+ * We filter the records, then add every row they reference, and the protected categories. A planned payment is included if one of its records is, or if it has an occurrence in `range`
  *
- * A planned payment is written when a record of it is, and also when it has an occurrence inside the span, so a schedule the user has not validated yet is still in the backup. Whatever that planned payment names is then written too
- *
- * @param contents Every row of the wallet, as `walletContents` reads them
- * @param range The span the filter's span picker resolved to, passed in rather than read off the filter so the caller holds one answer for both the count it shows and the file it writes
+ * @param contents Every row of the wallet, from `walletContents`
+ * @param range Range of the filter's span
  */
 export function selectForExport(
   contents: Map<ClientSyncTable, Row[]>,
@@ -148,7 +146,7 @@ export function selectForExport(
     }
   }
 
-  // a category is stored with the ones above it, since a child whose parent is missing is a category the picker cannot show
+  // include the parents of each category, because the picker can't show a child without its parent
   const categoryById = new Map(
     categories.map((category) => [category.id, category]),
   )
@@ -200,7 +198,7 @@ export function selectForExport(
 }
 
 /**
- * The selection in upload order, so a file is read in an order its references can be stored in
+ * Sort the selection in upload order, so references can be stored in order on import
  */
 function inUploadOrder(
   rows: (name: SyncTableName) => Row[],
@@ -213,11 +211,9 @@ function inUploadOrder(
 }
 
 /**
- * Every row of the wallet, which is what an export of the whole of it writes
+ * Select every row of the wallet, including unused ones
  *
- * Nothing is narrowed, so a category, label, account or debt no record names is written too: the file is a copy of the wallet rather than of what the user is looking at
- *
- * @param contents Every row of the wallet, as `walletContents` reads them
+ * @param contents Every row of the wallet, from `walletContents`
  */
 export function selectWholeWallet(
   contents: Map<ClientSyncTable, Row[]>,
@@ -225,9 +221,6 @@ export function selectWholeWallet(
   return inUploadOrder((name) => contentRows(contents, name))
 }
 
-/**
- * How many records a selection holds, which is the number the export modal shows
- */
 export function exportedRecordCount(
   selection: Map<ClientSyncTable, Row[]>,
 ): number {
@@ -235,9 +228,9 @@ export function exportedRecordCount(
 }
 
 /**
- * What the downloaded file is called: the wallet, the day it was taken and the format, so a folder of backups sorts by wallet and reads in date order
+ * Get the name of the export file, with the wallet name, the date and the format, so backups sort by wallet then date
  *
- * A name with nothing a file name can carry, such as one written only in emoji, falls back to `wallet` rather than to an empty name
+ * Falls back to `wallet` when nothing of the wallet name is usable, like a name of only emoji
  */
 export function exportFileName(walletName: string, exportedAt: Date): string {
   const slug = walletName
@@ -249,7 +242,7 @@ export function exportFileName(walletName: string, exportedAt: Date): string {
 }
 
 /**
- * Write the selection to a file the user's browser downloads
+ * Download the selection as a file
  */
 export function downloadWalletExport(
   wallet: schema.Wallet,

@@ -10,7 +10,6 @@ defineProps<{
   debts: schema.Debt[]
 }>()
 
-// one button and one form: whether the entry is income, an expense or a transfer is a control inside it
 const openForm = ref(false)
 </script>
 

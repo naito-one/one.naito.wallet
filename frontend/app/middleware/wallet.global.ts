@@ -1,14 +1,12 @@
 import { isUuid } from '~/utils'
 
 /**
- * A route naming a wallet is only entered when its id could be one: PGlite answers a query comparing a `uuid` column against anything else with an error, so the page's queries would throw before it could redirect itself
+ * Send the user away from a route whose walletId, debtId or plannedId isn't a UUID
  *
- * The same holds for a route naming a debt or a planned payment inside the wallet
- *
- * Whether a wallet with that id exists is decided in the `wallet` layout, and whether the debt or the planned payment does in its own page, each of which has to wait for its stream to catch up first
+ * PGlite throws on a `uuid` comparison against anything else, so the page's queries would fail before it could redirect. Whether the row exists is checked by the `wallet` layout and the detail pages, once their streams caught up
  */
 export default defineNuxtRouteMiddleware((to) => {
-  // `/wallets` names no wallet and has no page of its own, so it stands for the list of them, which is the home page
+  // `/wallets` has no page of its own, and the home page lists the wallets
   if (to.path === '/wallets' || to.path === '/wallets/') {
     return navigateTo('/', { redirectCode: 301 })
   }

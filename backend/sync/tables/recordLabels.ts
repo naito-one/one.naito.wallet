@@ -34,7 +34,7 @@ export const recordLabelsSync = defineSyncTable({
 
     return {
       ...row,
-      // still allow relocating if we own the target
+      // moving to another target is allowed when it is in this wallet
       recordId: keepOrRestore(
         canRecord,
         row.recordId,

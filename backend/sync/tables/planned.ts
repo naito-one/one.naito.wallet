@@ -26,7 +26,7 @@ export const plannedSync = defineSyncTable({
     return query.innerJoin(accounts, eq(accounts.id, planned.accountId))
   },
   async protect(domainId, row, oldRow, caller, executor) {
-    // a column the client left out is the same as one it sent as null, and asking whether the wallet holds `undefined` would refuse the row instead of accepting it as having no link
+    // a column the client left out means null. checking access to `undefined` would refuse the row instead of accepting it without a link
     const toAccountId = row.toAccountId ?? null
     const debtId = row.debtId ?? null
     const [canAccount, canToAccount, canCategory, canDebt] = await Promise.all([
@@ -38,7 +38,7 @@ export const plannedSync = defineSyncTable({
 
     return {
       ...row,
-      // still allow relocating if we own the target
+      // moving to another target is allowed when it is in this wallet
       accountId: keepOrRestore(
         canAccount,
         row.accountId,

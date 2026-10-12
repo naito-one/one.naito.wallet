@@ -3,9 +3,9 @@ import type { RouteLocationNormalizedLoaded } from 'vue-router'
 declare module '#app' {
   interface PageMeta {
     /**
-     * Where the wallet layout's back button leads. A page that sets it is shown with that button in place of the navigation menu, so a detail page replaces the menu with a way back to the list it was opened from
+     * Where the wallet layout's back button leads. A page setting it shows the button instead of the navigation menu
      *
-     * A function rather than a path, since `definePageMeta` is read at build time, so the value can't be reactive. The route is given so params can be extracted
+     * A function, because `definePageMeta` is read at build time and can't hold a reactive value. It gets the route to read its params
      */
     backTo?: (route: RouteLocationNormalizedLoaded) => string
   }

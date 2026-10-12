@@ -6,7 +6,7 @@ import type { LocalStore } from './store'
 /**
  * Minimal shape needed from a stream
  *
- * Encore's `StreamInOut` satisfies this structurally, so tests can pass a plain fake instead
+ * Encore's `StreamInOut` matches it, and tests pass a fake
  */
 export interface WireStream {
   send(msg: sync.SyncInMessage): Promise<void>
@@ -17,7 +17,7 @@ export interface WireStream {
 export type OpenStream = (handshake: sync.SyncHandshake) => Promise<WireStream>
 
 /**
- * Why a stream ended before doing what was awaited of it
+ * Thrown when a stream ends before the awaited work is done
  */
 export class StreamClosedError extends Error {
   constructor(readonly reason?: sync.SyncError) {
@@ -31,44 +31,44 @@ interface ConnectionDeps {
   onApplied: (connection: Connection, rows: Row[]) => Promise<void>
   onLive: (connection: Connection) => void
   /**
-   * Wallets the server no longer reports as being rotated, whose streams can be retried at once instead of waiting out their backoff
+   * Called with wallets that stopped rotating, so their streams can retry without waiting for the backoff
    */
   onRotationsCleared: (walletIds: string[]) => void
   /**
-   * Called whenever the connection starts or stops working, so the engine can tell whether it still has something to do
+   * Called when the connection starts or stops working, so the engine knows whether it is idle
    */
   onChange: () => void
 }
 
 /**
- * One registration's stream for one domain
+ * Stream of one registration for one domain
  *
- * Applies whatever the server sends as it arrives, uploads batches on request, and settles `closed` once the stream ends for any reason. Never reconnects by itself
+ * Stores what the server sends and uploads batches on request. `closed` settles when the stream ends. Never reconnects by itself
  */
 export class Connection {
   status: 'connecting' | 'live' | 'closed' = 'connecting'
   /**
-   * Whether the initial sync completed, which tells a refused handshake from a refused batch
+   * True once the initial sync completed. Tells a refused handshake from a refused batch
    */
   wasLive = false
   /**
-   * Closed by `close()` rather than by the server or the network
+   * True if closed by `close()`, not by the server or the network
    */
   stopped = false
   /**
-   * Whether a message the server sent is being handled right now
+   * True while a server message is being handled
    */
   applying = false
   /**
-   * Whether the handshake is still on its way, which is work of ours, unlike waiting for what the server answers with
+   * True until the handshake is sent. Waiting for the server's answer doesn't count
    */
   opening = true
   /**
-   * What the server said when it ended the stream
+   * Error sent by the server when it ended the stream
    */
   error?: sync.SyncError
   /**
-   * Settles once the initial sync is stored, rejects if the stream ends first
+   * Resolves once the initial sync is stored. Rejects if the stream ends first
    */
   readonly ready: Promise<void>
   readonly closed: Promise<void>
@@ -119,7 +119,7 @@ export class Connection {
         return
       }
       for await (const message of stream) {
-        // the whole message counts as being handled, not only what it stores, so nothing sees the connection as idle between storing its rows and reporting it live
+        // covers the whole message, so the connection never looks idle between storing rows and going live
         this.applying = true
         this.deps.onChange()
         try {
@@ -147,7 +147,7 @@ export class Connection {
         }
       }
     } catch (err) {
-      // a message that failed to apply leaves the cursor where it was, so reconnecting receives it again
+      // the cursor didn't move, so reconnecting receives the message again
       console.error(`Sync stream ${this.key} failed`, err)
     } finally {
       this.status = 'closed'
@@ -171,13 +171,13 @@ export class Connection {
       }
     }
     if (this.table.name === 'wallets') {
-      // from the wire rather than from a decoded row, since the server owns this column and a row we can't open still reports it
+      // from the wire form, so a row we can't open still reports it
       const cleared = await this.deps.store.saveRotationFlags(wire)
       if (cleared.length > 0) {
         this.deps.onRotationsCleared(cleared)
       }
     }
-    // the cursor moves past a row that can't be opened, which is kept and opened once the keys change
+    // the cursor moves past unopened rows. they are stored and opened once the keys change
     const { rows, undecoded } = await decodeAll(this.table, wire, this.domainId)
     await this.deps.store.applyRemote(
       this.table,
@@ -190,9 +190,9 @@ export class Connection {
   }
 
   /**
-   * Send one batch once the initial sync is done, resolving when the server has stored it
+   * Upload a batch once the initial sync is done. Resolves when the server stored it
    *
-   * @throws StreamClosedError when the stream ends first, carrying the server's reason if it gave one
+   * @throws StreamClosedError if the stream ends first, with the server's error if there is one
    */
   async upload(rows: Row[]) {
     await this.ready
@@ -207,7 +207,7 @@ export class Connection {
     const acked = new Promise<void>((resolve, reject) =>
       this.acks.set(batch, { resolve, reject }),
     )
-    // Encore's send never settles if the socket dies before opening, so the acknowledgement is what gets awaited
+    // Encore's send never settles if the socket dies before opening, so we await the acknowledgement instead
     stream.send({ batch, rows: wire }).catch(() => {})
     await acked
   }

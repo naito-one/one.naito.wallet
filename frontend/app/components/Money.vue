@@ -24,7 +24,7 @@ const negative = computed(
 </script>
 
 <template>
-  <!-- hiding the amounts blurs the figure rather than replacing it, so it is unreadable over the user's shoulder and comes back the moment they turn the setting off -->
+  <!-- hidden amounts are blurred, not replaced, so the layout stays the same -->
   <span
     :class="[
       'transition-[filter]',

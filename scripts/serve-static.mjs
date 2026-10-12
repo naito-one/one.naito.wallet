@@ -1,15 +1,12 @@
-/**
- * Serve a `nuxt generate` build the way the backend serves it, for the debugging scripts beside this one
- *
- * A client-side route is no file on disk, so it is answered with `200.html` and a 200 — what `backend/spa/spa.controller.ts` does with `notFoundStatus`. Serving it as a 404 instead would make every page ineligible for the back/forward cache, which is a confusing thing to debug on top of whatever is being debugged. `nuxt preview` can't be used for this: it shells out to `npx serve`, which refuses to run on a Node that `devEngines` doesn't allow, and answers a client-side route with a 404 anyway
- *
- * Usage:
- *
- *     cd frontend && pnpm generate --envName dev
- *     node scripts/serve-static.mjs frontend/.output/public 34180
- *
- * `pnpm generate` with no `--envName` fails, since the sitemap module has no site URL to prerender with
- */
+// serve a `nuxt generate` build like the backend does, for the other debugging scripts
+// a client-side route gets `200.html` with a 200, like `backend/spa/spa.controller.ts`. a 404 would keep every page out of the back/forward cache
+// `nuxt preview` can't do this: it runs `npx serve`, which refuses our Node version and answers client-side routes with a 404
+//
+// usage:
+//   cd frontend && pnpm generate --envName dev
+//   node scripts/serve-static.mjs frontend/.output/public 34180
+//
+// `pnpm generate` without `--envName` fails, because the sitemap module has no site URL
 import { createServer } from 'node:http'
 import { readFile, stat } from 'node:fs/promises'
 import { extname, join, normalize } from 'node:path'
@@ -50,7 +47,7 @@ createServer(async (req, res) => {
     try {
       body = await readFile(path)
     } catch {
-      // a hashed asset that isn't here is missing rather than a route, the same distinction the backend makes
+      // a missing hashed asset is a 404, not a route, like in the backend
       if (pathname.startsWith('/_nuxt/')) {
         res.writeHead(404)
         return res.end('not found')

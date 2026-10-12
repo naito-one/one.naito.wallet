@@ -20,7 +20,7 @@ import {
 
 export interface SyncHandshake {
   /**
-   * Which registered table to sync. Registered names are defined in the database schema
+   * Name of the registered sync table
    */
   table: string
   /**
@@ -28,21 +28,22 @@ export interface SyncHandshake {
    */
   domainId: string
   /**
-   * The latest `syncedAt` the client has received on this stream. Unset on a first-ever connection
+   * The latest `syncedAt` the client received on this stream. Unset on the first connection
    */
   lastOnline?: Date
 }
 
 /**
  * How far before `lastOnline` an incremental sync starts, in ms
- *
- * `syncedAt` is stamped when a row is written but only visible once its transaction commits, and the live listener only starts after the initial sync, so a row committed around a disconnection could otherwise be missed by both. Rows sent twice are harmless
  */
+// a row gets its `syncedAt` when written, but is only visible once its transaction commits
+// the live listener only starts after the initial sync, so both could miss a row committed around a disconnection
+// sending a row twice is harmless
 export const LAST_ONLINE_MARGIN = 60 * 1000
 
 export interface SyncInMessage {
   /**
-   * Chosen by the client for a bulk upload, and echoed back in `SyncOutMessage.ack` once this batch is stored. Without it, no acknowledgement is sent
+   * Id chosen by the client. We send it back in `SyncOutMessage.ack` once the batch is stored. Without it, we send no acknowledgement
    */
   batch?: string
   rows: Row[]
@@ -51,7 +52,9 @@ export interface SyncInMessage {
 export interface SyncOutMessage {
   rows: Row[]
   /**
-   * Set on the reply to the handshake, which is sent even when empty so the client knows its initial sync is complete for this table. This allows safely opening streams in the correct order to not break foreign key constraints on new data
+   * Set on the reply to the handshake. We send that reply even when empty, so the client knows the initial sync of this table is done
+   *
+   * The client waits for it before opening the streams of tables that reference this one, so new rows never break a foreign key
    */
   initial?: boolean
   /**
@@ -65,9 +68,7 @@ export interface SyncOutMessage {
 }
 
 /**
- * Minimal shape needed from a stream
- *
- * Encore's `StreamInOut` satisfies this structurally, so tests can pass a plain fake instead
+ * The parts of a stream the engine uses. Encore's `StreamInOut` matches it, and tests pass a fake
  */
 export interface SyncStream {
   send(msg: SyncOutMessage): Promise<void>
@@ -76,19 +77,19 @@ export interface SyncStream {
 }
 
 /**
- * Injected rather than imported, so this module pulls in neither `db` nor the Encore runtime
+ * Dependencies of the engine. We pass them in, so this module loads neither `db` nor the Encore runtime
  */
 export interface SyncDeps {
   store: SyncStore
   events: SyncEvents
   /**
-   * Whether the session that opened the stream still exists and hasn't expired, read through `executor`
+   * Returns true if the session that opened the stream still exists and hasn't expired. Reads through `executor`
    */
   sessionActive: (executor: Executor) => Promise<boolean>
 }
 
 /**
- * JSON carries dates as strings, and Drizzle only accepts Dates
+ * Parse the date columns of `row`. JSON carries dates as strings, but Drizzle only accepts Dates
  *
  * @throws InvalidRowError when a value doesn't parse
  */
@@ -109,7 +110,9 @@ function parseDates(row: Row, dateKeys: string[]): Row {
 }
 
 /**
- * What the client is told when an error ends its stream. Anything unexpected is reported as `internal` without its message, which may carry database details
+ * Convert the error that ended a stream into what we tell the client
+ *
+ * An unexpected error becomes `internal` without its message, because the message may contain database details
  */
 export function toSyncError(err: unknown): SyncError {
   if (err instanceof SyncPermissionError || err instanceof ProtectionError) {
@@ -134,7 +137,9 @@ export function toSyncError(err: unknown): SyncError {
 }
 
 /**
- * Turn incoming rows into what may be stored: write access checked, dates parsed, rows of another domain dropped, each row merged onto its stored version and protected
+ * Turn incoming rows into rows we can store
+ *
+ * We check write access and parse dates. We drop rows of another domain. We merge each row onto its stored version and protect it
  */
 async function prepareWrites(
   config: SyncTableConfig,
@@ -154,7 +159,7 @@ async function prepareWrites(
   const latest = Date.now() + MAX_CLOCK_SKEW
   const ids = rows.map((r) => {
     const id = r[keys.id]
-    // an id Postgres can't parse is refused by the query, as `invalid_argument` too
+    // the query refuses an id that isn't a UUID. that also ends as `invalid_argument`
     if (typeof id !== 'string' || id === '') {
       throw new InvalidRowError(`A row has no "${keys.id}"`)
     }
@@ -167,7 +172,7 @@ async function prepareWrites(
         `Row ${id} is dated too far ahead of the server's clock`,
       )
     }
-    // "f" is truthy to a check made here and false to Postgres
+    // a string like "f" is truthy here but false to Postgres, so we only accept a boolean
     if (r[keys.deleted] !== undefined && typeof r[keys.deleted] !== 'boolean') {
       throw new InvalidRowError(
         `Row ${id} has a "${keys.deleted}" that isn't a boolean`,
@@ -192,7 +197,8 @@ async function prepareWrites(
   // merge onto the existing row so the store receives a complete one to upsert
   return Promise.all(
     rows
-      // a row reached through a many-to-many join, like a wallet held by several users, is in several domains at once, so it is outside only when none of them is this one
+      // a row reached through a many-to-many join, like a wallet held by several users, can be in several domains
+      // we only drop it when none of its domains is this one
       .filter(
         (r) =>
           !invalidIdSet.has(r[keys.id] as string) ||
@@ -213,13 +219,13 @@ async function prepareWrites(
 }
 
 /**
- * Store an incoming batch the way a stream accepts it, in one transaction: write access checked, dates parsed, rows of another domain dropped, each row merged onto its stored version and protected
+ * Store an incoming batch in one transaction, the same way a stream does
  *
- * Shared with endpoints that write synced rows outside a stream, so they accept exactly what a stream would
+ * Endpoints that write synced rows outside a stream use it too, so they accept exactly what a stream accepts
  *
- * @param sessionActive For a stream, whether its session is still active, checked in the same transaction so a session ended meanwhile can't have a batch stored after it. If not given, the caller must ensure the session is active in the store's transaction
- * @throws SessionEndedError when `sessionActive` fails
- * @returns The rows stored, or ignored by last-write-wins
+ * @param sessionActive For a stream, checks that its session is still active. It runs in the same transaction, so a batch can't be stored after its session ended. When not given, the caller must check the session in the store's transaction
+ * @throws SessionEndedError when `sessionActive` returns false
+ * @returns The rows stored, including the ones last-write-wins ignored
  * @throws SyncPermissionError when `caller` may only read `domainId`
  * @throws ProtectionError when a row can't be fixed
  * @throws InvalidRowError when a row can't be read
@@ -253,13 +259,11 @@ export function acceptWrites(
 }
 
 /**
- * Run the sync protocol for one client connection against one registered table
+ * Run the sync protocol for one client connection on one registered table
  *
- * On connect, sends every row changed since `lastOnline`, or every non-deleted row on a first-ever connect
+ * On connect, we send every row changed since `lastOnline`, or every row that isn't deleted on the first connection. Then we push live changes, including the client's own writes. We store incoming writes, drop rows of other domains, and acknowledge each batch that has an id
  *
- * Then pushes live changes as they happen, the client's own writes included, and accepts incoming writes, rejecting any row that belongs to another domain and acknowledging each identified batch once it is stored
- *
- * Any error ends the stream, a failed live push included: the client is sent the reason and the stream is closed. Encore does neither when a stream handler throws, which would leave the client waiting on a reply that never comes
+ * Any error ends the stream, including a failed live push. We send the client the reason and close the stream ourselves, because Encore does neither when a stream handler throws
  */
 export async function runSyncStream(
   config: SyncTableConfig,
@@ -276,7 +280,8 @@ export async function runSyncStream(
     }
   }
 
-  // the first error to end the stream. a failed push is never retried, the client gets the change in its incremental sync on reconnect
+  // the first error that ended the stream
+  // we never retry a failed push. the client gets the change in its incremental sync when it reconnects
   let failure: unknown
   const fail = async (err: unknown) => {
     if (failure) {
@@ -286,7 +291,7 @@ export async function runSyncStream(
     try {
       await stream.send({ rows: [], error: toSyncError(err) })
     } catch {
-      // the client is already gone, nobody left to tell
+      // the client is already gone
     }
     stream.close()
   }
@@ -300,11 +305,11 @@ export async function runSyncStream(
       if (rows.length === 0) {
         return
       }
-      // the auth data is read once, at the handshake, so a session ended while the stream is open is only caught here, and in `acceptWrites` for a batch
+      // Encore only checks the session at the handshake. a session ended during the stream is caught here and in `acceptWrites`
       if (!(await deps.sessionActive(store.executor))) {
         throw new SessionEndedError('This session has ended')
       }
-      // access checked at the handshake can be dropped while the stream is open, and a rotation can start
+      // access can be revoked, or a rotation can start, while the stream is open
       if (
         !(await config.canAccess(caller, handshake.domainId, store.executor))
       ) {
@@ -336,8 +341,7 @@ export async function runSyncStream(
         : {},
     )
 
-    // always send even if there are no rows, with initial flag so the client knows the initial sync is done
-    // this is used to sync by level and avoid breaking foreign keys
+    // sent even without rows, so the client knows the initial sync is done
     await stream.send({ rows: initialRows, initial: true })
 
     await events.ensureListening()

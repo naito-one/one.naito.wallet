@@ -10,18 +10,18 @@ import { occurrenceId, occurrencesThrough } from './recurrence'
 import { claimWallet, forgetDomainKey, ownKeySource, session } from './session'
 
 /**
- * What the user chooses when they create or rename a wallet
+ * Form values of a wallet
  */
 export interface WalletInput {
   name: string
   /**
-   * The currency the wallet reports in, and what an account of it starts on. One of `CURRENCIES`
+   * Currency of the wallet's totals, and default currency of its accounts. One of `CURRENCIES`
    */
   currency: string
 }
 
 /**
- * Store a grant to ourselves on each of `walletIds` under a fresh domain key, which claims it on the server, and record it as the key's source (docs/security-whitepaper.md, Section 8.1)
+ * Claim each of `walletIds` with a new domain key and a grant to ourselves, and store it as the key source (docs/security-whitepaper.md, Section 8.1)
  */
 async function claim(tx: LocalTx, walletIds: string[]) {
   if (walletIds.length === 0) {
@@ -35,9 +35,9 @@ async function claim(tx: LocalTx, walletIds: string[]) {
 }
 
 /**
- * Store a wallet, and a grant to ourselves on it when a session is open, which claims it on the server (docs/security-whitepaper.md, Section 8.1)
+ * Store a wallet, and claim it if a session is open (docs/security-whitepaper.md, Section 8.1)
  *
- * Without an account we hold no keys to wrap a domain key with, so the wallet is stored without a grant and stays on this device until `claimLocalWallets` claims it. A session with no connection claims it here like any other, and its grant waits in the outbox
+ * Without a session, the wallet stays on this device until `claimLocalWallets` claims it
  */
 async function insertWallet(tx: LocalTx, id: string, input: WalletInput) {
   await tx.insert(schema.wallets).values({
@@ -52,9 +52,7 @@ async function insertWallet(tx: LocalTx, id: string, input: WalletInput) {
 }
 
 /**
- * Store the rows of a wallet, parents before the rows that name them
- *
- * The rows are stored as they were handed over, so the caller is the one that points them at the wallet and gives them their ids
+ * Store the rows of a wallet as given, parents first
  */
 export async function writeContents(
   tx: LocalTx,
@@ -70,11 +68,11 @@ export async function writeContents(
 }
 
 /**
- * Store a wallet and whatever it starts with: the default categories, rows a file or another wallet gave it, or both
+ * Store a wallet with its initial rows, the default categories, or both
  *
- * @param options.contents Rows already pointed at `walletId` and already given their ids
- * @param options.seedDefaults Whether to give the wallet the default categories. A fork and an import of our own format bring their own categories, so they ask for none
- * @param categoryNames The name to give a keyed default category, by its key, for the ones the app names itself rather than the user. The caller translates them, since this is not a component
+ * @param options.contents Rows with their final ids and `walletId`
+ * @param options.seedDefaults True to add the default categories
+ * @param categoryNames Translated names of the keyed default categories, by key
  */
 export async function writeWallet(
   tx: LocalTx,
@@ -96,9 +94,9 @@ export async function writeWallet(
 }
 
 /**
- * Create a wallet holding nothing but its default categories
+ * Create a wallet with the default categories
  *
- * @param categoryNames The name to give a keyed default category, by its key, for the ones the app names itself rather than the user. The caller translates them, since this is not a component
+ * @param categoryNames Translated names of the keyed default categories, by key
  * @returns The new wallet's id
  */
 export async function createWallet(
@@ -113,11 +111,9 @@ export async function createWallet(
 }
 
 /**
- * Create a wallet from a file the user chose, holding what that file carried
+ * Create a wallet from an imported file
  *
- * The rows are built here rather than when the file was read, since every row has to name the wallet that only exists now, and an account the file gave no currency falls back to the one the user picked
- *
- * @param categoryNames The name to give a keyed default category, by its key, for a file that brings no categories of its own
+ * @param categoryNames Translated names of the keyed default categories, by key. Used when the file has no categories
  * @returns The new wallet's id
  */
 export async function importWallet(
@@ -140,16 +136,16 @@ export async function importWallet(
 }
 
 /**
- * Every row of `walletId` this device holds, deleted rows left out, which is what an export writes and a fork copies
+ * Get every row of `walletId` stored on this device, without deleted rows. Used by exports and forks
  */
 export async function walletContents(walletId: string) {
   return createLocalStore(db).walletContents(walletId)
 }
 
 /**
- * Keep `walletId` fully downloaded on this device, or stop doing so
+ * Keep `walletId` fully downloaded on this device, or stop
  *
- * The sync engine follows this table, so marking a wallet opens every one of its streams and unmarking closes them again. The choice is this device's alone and is never synced
+ * The sync engine opens or closes every stream of the wallet to match. Never synced
  */
 export async function keepWalletOffline(walletId: string, keep: boolean) {
   if (keep) {
@@ -165,9 +161,7 @@ export async function keepWalletOffline(walletId: string, keep: boolean) {
 }
 
 /**
- * Claim every wallet stored here that no grant covers, each under a fresh domain key
- *
- * Called when a session opens, since a wallet created without an account has no grant and no domain key, and only a claim makes it sync
+ * Claim every wallet created without an account, when a session opens, so it syncs
  */
 export async function claimLocalWallets() {
   const unclaimed = await db
@@ -187,21 +181,20 @@ export async function claimLocalWallets() {
 }
 
 /**
- * Leave a wallet, and remove everything in it from this device except orphan data
+ * Leave a wallet, and remove its rows from this device except orphan data
  *
- * The owner leaving deletes the wallet and every grant on it for everyone (docs/security-whitepaper.md, Section 8.2). Anyone else only drops their own grant
+ * When the owner leaves, we delete the wallet and every grant on it for everyone (docs/security-whitepaper.md, Section 8.2). Anyone else only drops their own grant
  *
- * @param grant The current user's own grant on the wallet. None for a wallet created without an account, which nothing but this device knows about, so it is hard deleted
+ * @param grant The current user's own grant on the wallet. Undefined for a wallet created without an account
  */
 export async function deleteWallet(
   walletId: string,
   grant?: schema.WalletGrant,
 ) {
-  // if the function is called on a grant already deleted, we fall in the second branch and still hard delete the wallet
-  // this will happen if we are revoked access, and the user decides to not keep the wallet
+  // a deleted grant goes to the second branch, when the user discards a revoked wallet
   if (grant && grant.grantedBy === grant.userId && !grant.deleted) {
     const { userId } = grant
-    // soft delete, which syncs to every holder. the key stays held until the wallet row is uploaded sealed under it
+    // soft delete, so it syncs to every holder. we keep the key until the wallet row is uploaded
     await db.transaction(async (tx) => {
       await tx
         .update(schema.wallets)
@@ -218,8 +211,8 @@ export async function deleteWallet(
         )
     })
   } else {
-    // we don't own it, so we have to hard delete locally. if we only soft deleted, upon getting granted access again, it would stay soft deleted and inaccessible. hard deleting forces it to be synced again
-    // an unclaimed wallet is hard deleted too, since nothing outside this device knows it exists
+    // hard delete locally, so the wallet syncs again if we get access again
+    // an unclaimed wallet only exists on this device
     await db.transaction(async (tx) => {
       if (grant && !grant.deleted) {
         await tx
@@ -231,19 +224,19 @@ export async function deleteWallet(
     })
     forgetDomainKey(walletId)
   }
-  // TODO: to prevent orphaned data, although it seems silly to download in order to delete, we need to settle all the intermediary tables first
+  // TODO: to prevent orphan data, we need to sync every intermediary table first, even if downloading to delete seems silly
   await createLocalStore(db).forgetWalletContents(walletId)
 }
 
 /**
- * Whether rows of `walletId` arrived that this device couldn't open, so what is stored of it is incomplete whatever its streams downloaded
+ * Returns true if this device received rows of `walletId` it couldn't open, so the stored wallet is incomplete
  */
 export async function walletHasUnopenedRows(walletId: string) {
   return createLocalStore(db).hasUnopenedRows(walletId)
 }
 
 /**
- * Copy a wallet this device holds into a new one, under new ids and a new domain key, shared with no one. It holds what this device held, deleted rows left out
+ * Copy a wallet into a new one with new ids and a new domain key, shared with no one. Deleted rows are left out
  *
  * @returns The new wallet's id
  */
@@ -272,20 +265,16 @@ export async function forkWallet(walletId: string, name: string) {
 }
 
 /**
- * The rows of one wallet as the rows of another: every row under an id of its own, every reference pointed at the copy of the row it named
+ * Copy the rows of a wallet for another wallet, with new ids and updated references. Writes nothing
  *
- * A row whose required reference has no copy is left out, and so is everything that required it in turn, since a fork of a wallet this device only partly holds would otherwise store a row pointing at nothing
- *
- * An occurrence of a planned payment carries an id derived from that payment's, so the copies derive theirs from the copy of the payment. A record or an entry the schedule does not account for keeps the fresh id it was given, which is what a record the user moved off its occurrence is
- *
- * Total: every map of rows produces a map of rows, and nothing is written, so a caller can count what a file would store before storing any of it
+ * A row whose required reference is missing is left out, and the rows requiring it too. Occurrences get ids derived from the copy of their planned payment
  */
 export function remapWallet(
   contents: Map<ClientSyncTable, Row[]>,
   sourceWalletId: string,
   targetWalletId: string,
 ): Map<ClientSyncTable, Row[]> {
-  // every old id to its copy's
+  // new id by old id
   const idMatcher = new Map<string, string>([[sourceWalletId, targetWalletId]])
   for (const rows of contents.values()) {
     for (const row of rows) {
@@ -313,9 +302,9 @@ export function remapWallet(
 }
 
 /**
- * Point the copy of every occurrence at the id its planned payment's copy derives, in place in `idMatcher`
+ * Set in `idMatcher` the new id of every occurrence, derived from the copy of its planned payment
  *
- * A dismissed occurrence says which date it stands for, so its id is derived from that date alone. A validated one does not: the record carries the date the user gave it, which may be any day. So the schedule is walked instead, and a record is recognised as an occurrence when its id is the one some date of that schedule derives. The walk stops once every record of the payment is accounted for
+ * A validated record may have any date, so we walk the schedule to find the date each record id derives from
  */
 function deriveOccurrenceIds(
   contents: Map<ClientSyncTable, Row[]>,
@@ -344,7 +333,7 @@ function deriveOccurrenceIds(
         .map((record) => record.id as string),
     )
     const claim = (date: Date) => {
-      // the two halves of a validated planned transfer, which derive from the same date under different domains
+      // both records of a validated transfer derive from the same date
       for (const domain of ['records', 'records:in'] as const) {
         const derived = occurrenceId(oldId, date, domain)
         if (pending.delete(derived)) {
@@ -360,25 +349,25 @@ function deriveOccurrenceIds(
     if (rule) {
       occurrencesThrough(row.startDate as Date, rule, zone, claim)
     } else {
-      // a payment that happens once is its own only occurrence, and `occurrencesThrough` answers it without walking anything
+      // a one-time payment has a single occurrence
       claim(row.startDate as Date)
     }
   }
 }
 
 /**
- * `row` under its new id, every reference pointed at the copy of its target. Undefined if a required reference has no copy
+ * Copy `row` with its new id and references. Undefined if a required reference has no copy
  */
 function copyWithIds(
   table: ClientSyncTable,
   row: Row,
   idMatcher: Map<string, string>,
 ): Row | undefined {
-  // stamped by the triggers as a new local write
+  // set by the triggers
   const { opTime: _, ...copy } = row
   copy.id = idMatcher.get(row.id as string)
   for (const [key, column] of Object.entries(getTableColumns(table.table))) {
-    // every uuid column but the id names another row of the wallet
+    // every other uuid column references a row of the wallet
     if (key === 'id' || column.getSQLType() !== 'uuid' || row[key] === null) {
       continue
     }

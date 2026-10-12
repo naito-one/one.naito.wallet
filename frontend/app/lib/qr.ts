@@ -3,7 +3,8 @@ import { prepareZXingModule, readBarcodes } from 'zxing-wasm/reader'
 import wasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url'
 import { decodeGreeting } from './crypto/greeting'
 
-// the decoder fetches its WebAssembly from a CDN unless told otherwise, which a self-hosted app has no reason to reach and an offline one can't. this only records where to look: nothing is fetched until the first `readBarcodes` call
+// by default, the decoder fetches its WebAssembly from a CDN, which an offline app can't reach
+// this only sets the path. we fetch nothing until the first `readBarcodes` call
 prepareZXingModule({
   overrides: {
     locateFile: (path: string, prefix: string) =>
@@ -12,18 +13,18 @@ prepareZXingModule({
 })
 
 /**
- * A QR code of `text` as an SVG element, sized in modules so the page can scale it to any width
+ * Render `text` as a QR code SVG, which scales to any width
  *
- * The modules are black on white in both themes, since that is the contrast a camera expects, and the error correction level is the middle one: a camera struggles more with small modules than with a damaged code, so the capacity goes into keeping the code small
+ * Always black on white, because cameras expect that contrast
  */
 export function qrSvg(text: string): string {
   return renderSVG(text, { ecc: 'M', border: 4, pixelSize: 1 })
 }
 
 /**
- * The text of the first QR code in a camera frame or an image file, or null when it holds none
+ * Get the text of the first QR code in a camera frame or an image file. Null if there is none
  *
- * @param tryHarder Spend longer on a code that is skewed, blurred or badly lit, which suits a photograph but is too slow to run on every camera frame
+ * @param tryHarder Spend longer on skewed, blurry or dark codes. Good for a photo, too slow for every camera frame
  */
 export async function decodeQr(
   source: Blob | ImageData,
@@ -34,14 +35,14 @@ export async function decodeQr(
     maxNumberOfSymbols: 1,
     tryHarder,
   })
-  // an image whose format the decoder can't read comes back as one invalid result rather than as none, so a HEIC photograph reads the same as a photograph of nothing
+  // an unreadable image format, like HEIC, gives one invalid result. we treat it like an image without a code
   return results.find((result) => result.isValid)?.text ?? null
 }
 
 /**
- * The greeting a scanned QR code introduces, as a link fragment without its `#`, or null when it carries something else
+ * Get the greeting fragment of a scanned QR code, without its `#`. Null if the code holds something else
  *
- * A code holds the whole greeting link, so the fragment is what follows its first `#`. A code carrying the fragment on its own is read too, since that is what a link we hand over by other means is made of
+ * Accepts both a whole greeting link and a bare fragment
  */
 export function greetingFragment(text: string): string | null {
   const hash = text.indexOf('#')

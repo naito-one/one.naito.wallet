@@ -27,12 +27,13 @@ export type LocalDb = PgliteDatabase<typeof schema>
 export type LocalTx = Parameters<Parameters<LocalDb['transaction']>[0]>[0]
 
 /**
- * Rows per INSERT statement when applying received rows, far under Postgres's 65535 bind parameters for the widest table
+ * Rows per INSERT statement when applying received rows
  */
+// far under Postgres's limit of 65535 bind parameters, even for the widest table
 const APPLY_CHUNK_SIZE = 500
 
 /**
- * Thrown inside a savepoint to undo a chunk that holds a row of another wallet
+ * Thrown inside a savepoint to undo a chunk with rows of another wallet
  */
 class ForeignRowsError extends Error {
   constructor(readonly ids: Set<string>) {
@@ -52,11 +53,11 @@ export function createLocalStore(db: LocalDb) {
 
   return {
     /**
-     * Store rows received from the server without queueing them for upload, keep those that couldn't be opened, and move the stream's cursor forward
+     * Store rows received from the server, store the unopened ones separately, and move the stream's cursor forward
      *
-     * A kept row is replaced only by a newer version, whether it can be opened or not
+     * A row is only replaced by a newer version
      *
-     * @param walletId The wallet a wallet table's rows were delivered for. A row of another wallet is refused and logged: one whose stored version, own wallet column or stored parent names another wallet (docs/security-whitepaper.md, Section 6.3)
+     * @param walletId Wallet the rows were delivered for. Rows belonging to another wallet are refused and logged (docs/security-whitepaper.md, Section 6.3)
      */
     async applyRemote(
       table: ClientSyncTable,
@@ -76,7 +77,7 @@ export function createLocalStore(db: LocalDb) {
                 set: buildConflictUpdateColumns(table.table),
               })
       await db.transaction(async (tx) => {
-        // read by the triggers `stamp_op_time`, `replace_if_newer` and `queue_upload` and reset when the transaction ends
+        // tells the triggers the rows come from the server. reset when the transaction ends
         await tx.execute(sql`SELECT set_config('nt1.remote', 'on', true)`)
         for (let i = 0; i < rows.length; i += APPLY_CHUNK_SIZE) {
           let chunk = rows.slice(i, i + APPLY_CHUNK_SIZE)
@@ -142,7 +143,7 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
-     * Get cursor by stream or undefined if there isn't one
+     * Get the cursor of a stream. Undefined if there is none
      */
     async getCursor(stream: string): Promise<Date | undefined> {
       const rows = await db
@@ -215,7 +216,7 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
-     * Take acknowledged rows off the outbox, unless they changed again since
+     * Remove acknowledged rows from the outbox, unless they changed since
      */
     async unqueue(table: ClientSyncTable, rows: Row[]) {
       if (rows.length === 0) {
@@ -239,7 +240,7 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
-     * Take rows off the outbox whatever their version, for rows the server refuses
+     * Remove rows from the outbox whatever their version. Used for rows the server refuses
      */
     async dropQueued(table: ClientSyncTable, ids: string[]) {
       await db
@@ -253,16 +254,16 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
-     * The grant each wallet's domain key came from
+     * Get the grant each wallet's domain key came from
      */
     async keySources(): Promise<schema.KeySource[]> {
       return db.select().from(schema.keySources)
     },
 
     /**
-     * Record the grant each of these wallets' domain keys came from now
+     * Store the grant each wallet's domain key now comes from
      *
-     * @param executor A transaction also storing the grants, for a grant this device wrote itself
+     * @param executor Transaction storing the grants, if this device wrote them
      */
     async saveKeySources(
       sources: schema.KeySource[],
@@ -281,7 +282,7 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
-     * Every grant and known-users entry stored, deleted ones included. The local database only holds ones for the current user: the grants they hold or issued, and their own known users
+     * Get every stored grant and known user, deleted ones included. All of them belong to the current user
      */
     async grantsAndKnownUsers(): Promise<{
       grants: schema.WalletGrant[]
@@ -295,14 +296,14 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
-     * Every row kept because it couldn't be opened
+     * Get every row that couldn't be opened
      */
     async undecoded(): Promise<schema.SyncUndecoded[]> {
       return db.select().from(syncUndecoded)
     },
 
     /**
-     * Delete every synced row, cursor, queued change and row kept unopened
+     * Delete every synced row, cursor, queued change and unopened row
      */
     async clear() {
       await db.transaction(async (tx) => {
@@ -320,11 +321,11 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
-     * Record which of these wallets the server reports a session is rotating, from the rows as it served them
+     * Store which wallets the server reports as rotating, from rows still in their wire form
      *
-     * Read from the wire rather than from a decoded row, so a wallet whose row can't be opened yet still reports it
+     * We read the wire form, so a wallet that can't be opened yet still reports it
      *
-     * @returns The wallets that were recorded as rotating and no longer are, whose streams can be retried at once
+     * @returns Wallets that stopped rotating, so their streams can be retried
      */
     async saveRotationFlags(wire: Row[]): Promise<string[]> {
       if (wire.length === 0) {
@@ -333,7 +334,7 @@ export function createLocalStore(db: LocalDb) {
       const rotating = wire
         .filter((row) => row.rotating === true)
         .map((row) => row.id as string)
-      // only a row that says so clears the flag. a row carrying no value for it says nothing, and taking that as "not rotating" would offer actions on a wallet the server refuses
+      // a missing value doesn't clear the flag, or we would offer actions the server refuses
       const settled = wire
         .filter((row) => row.rotating === false)
         .map((row) => row.id as string)
@@ -356,7 +357,7 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
-     * The wallets the server reports a session is rotating
+     * Get the wallets the server reports as rotating
      */
     async rotationFlags(): Promise<string[]> {
       const rows = await db
@@ -366,14 +367,14 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
-     * Rotations this device started and hasn't completed
+     * Get the rotations this device started and hasn't completed
      */
     async rotations(): Promise<schema.KeyRotation[]> {
       return db.select().from(schema.keyRotations)
     },
 
     /**
-     * Rewind the cursor of each of `streams`, so it downloads every row again next time it opens, deleted ones included
+     * Rewind the cursors of `streams`, so they download every row again, deleted ones included
      *
      * @param streams Stream keys, as `${table}:${domainId}`
      */
@@ -389,9 +390,11 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
-     * Queue every sealed row of `walletId` for upload again, the wallet's own and deleted rows included, one millisecond later than it is stored so the server takes it over its own version
+     * Queue every sealed row of `walletId` for upload again, deleted ones included
      *
-     * @param alongside More writes, made in the same transaction
+     * Each row's opTime moves 1ms later, so the server takes it over its own version
+     *
+     * @param alongside More writes for the same transaction
      */
     async requeueWallet(
       walletId: string,
@@ -406,7 +409,7 @@ export function createLocalStore(db: LocalDb) {
             )
             .where(eq(table.wallet!, walletId))
           const opTime = getTableColumns(table.table).opTime!
-          // read by the triggers: the update keeps the opTime given here rather than stamping its own, and queues nothing, so the outbox is filled below
+          // the triggers keep our opTime and queue nothing. we fill the outbox below
           await tx.execute(sql`SELECT set_config('nt1.remote', 'on', true)`)
           await tx
             .update(table.table)
@@ -437,7 +440,7 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
-     * Every row stored in `walletId`, by table, deleted ones left out
+     * Get the rows of `walletId` by table, without deleted ones
      */
     async walletContents(
       walletId: string,
@@ -454,7 +457,7 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
-     * Whether a row of `table` arrived for `domainId` that couldn't be opened, so what is stored of that stream is less than the server served
+     * Returns true if a row of `table` for `domainId` couldn't be opened
      */
     async hasUnopened(
       table: ClientSyncTable,
@@ -474,9 +477,7 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
-     * Whether rows of `walletId` arrived that couldn't be opened, which are kept apart from its tables until the keys change
-     *
-     * Such a wallet is incomplete however much of it the streams downloaded, which is what forking it has to warn about
+     * Returns true if a row of `walletId` couldn't be opened, so the local copy is incomplete
      */
     async hasUnopenedRows(walletId: string): Promise<boolean> {
       const rows = await db
@@ -496,7 +497,7 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
-     * Drop the grant `userId` holds on `walletId` as if the server had delivered it dropped, for a wallet the server no longer has
+     * Drop the grant of `userId` on `walletId` locally. Used for a wallet the server no longer has
      */
     async dropHeldGrant(userId: string, walletId: string) {
       const { walletGrants } = schema
@@ -518,9 +519,9 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
-     * Mark deleted the wallets `userId` owns whose grant to themselves is dropped, which another of their sessions deleted, as if the server had delivered the wallet deleted
+     * Delete the wallets `userId` owns whose own grant is dropped
      *
-     * The owner deleting a wallet drops their own grant on it, and the `wallets` stream joins through that grant, so it stops carrying the wallet row to them. A wallet deleted while this device was offline therefore reaches it through the grant alone
+     * The `wallets` stream joins through the grant, so it never delivers the deleted wallet. We only learn about it through the dropped grant
      */
     async deleteWalletsLeftElsewhere(userId: string) {
       const { wallets, walletGrants } = schema
@@ -568,11 +569,9 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
-     * Delete everything in a wallet from this device, including the cursors of its streams so we can sync again from scratch if needed, and its rows kept unopened. The caller must delete the wallet and grants themselves
+     * Delete the rows, cursors and unopened rows of a wallet from this device. The caller deletes the wallet and its grants
      *
-     * Since we don't have any integrity constraints, rows that cannot be traced back to their wallet (ex: record with missing account) won't be deleted
-     *
-     * To prevent orphaned data, the caller should therefore settle the required tables from the sync engine before calling
+     * A row we can't trace back to its wallet, like a record whose account is missing, isn't deleted. Settle the wallet's streams before calling
      */
     async forgetWalletContents(walletId: string) {
       // children first, since they reach their wallet through their parents
@@ -608,7 +607,7 @@ export function createLocalStore(db: LocalDb) {
         await tx
           .delete(schema.walletRotations)
           .where(eq(schema.walletRotations.walletId, walletId))
-        // the wallet is no longer here to keep available offline
+        // the wallet is no longer kept available offline
         await tx
           .delete(schema.offlineWallets)
           .where(eq(schema.offlineWallets.walletId, walletId))
@@ -620,9 +619,9 @@ export function createLocalStore(db: LocalDb) {
 export type LocalStore = ReturnType<typeof createLocalStore>
 
 /**
- * Insert the rows of `walletId` among `rows` with `insert`, and refuse the others
+ * Insert the rows of `rows` belonging to `walletId`, and refuse the others
  *
- * A row's wallet is its own column or its parent's, which only the database resolves, so the chunk is inserted in a savepoint and undone if a row it stored resolves to another wallet. A row whose parent isn't stored yet resolves to nothing, and is kept
+ * Only the database can resolve a row's wallet through its parent. So we insert in a savepoint, and undo it if a row resolves to another wallet. A row whose parent isn't stored yet is kept
  *
  * @returns The rows inserted
  */
@@ -667,7 +666,7 @@ async function insertWithinWallet(
       refused.add(id)
     }
     accepted = accepted.filter((row) => !err.ids.has(row.id as string))
-    // not checked again: a row resolves its wallet through a parent in another table, so leaving out rows of this chunk can't move the others
+    // no second check needed. parents are in another table, so removing rows of this chunk can't change the others
     await insert(tx, accepted)
   }
   if (refused.size > 0) {

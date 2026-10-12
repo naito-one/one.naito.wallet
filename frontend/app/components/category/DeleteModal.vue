@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// TODO: placeholder. deleting a category asks where everything filed under it goes, since a record and a planned payment must each name one
+// TODO: placeholder design. we ask where the category's records and planned payments go
 import * as schema from '~/db/schema'
 import { deleteCategory, recordCategories } from '~/lib/categories'
 import { runAfterRedraw } from '~/utils'
@@ -7,7 +7,7 @@ import { runAfterRedraw } from '~/utils'
 const props = defineProps<{
   categories: schema.Category[]
   /**
-   * The category being deleted, or null when the modal is closed
+   * Category being deleted. Null when the modal is closed
    */
   category: schema.Category | null
 }>()
@@ -18,7 +18,7 @@ const { t } = useI18n()
 const failed = useErrorToast()
 
 /**
- * Where the records and planned payments go. The category being deleted is not among them, and nor is the transfers category, which would turn every record moved there into a transfer
+ * Categories the records and planned payments can move to. Excludes the deleted category and the transfers category
  */
 const destinations = computed(() =>
   recordCategories(props.categories)

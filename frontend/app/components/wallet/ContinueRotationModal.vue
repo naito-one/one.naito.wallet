@@ -13,7 +13,7 @@ const open = useTargetModal(item)
 const busy = ref(false)
 
 /**
- * Take the rotation flag over from the session that started the rotation on this device (docs/security-whitepaper.md, Section 8.3)
+ * Take over the rotation an ended session on this device started (docs/security-whitepaper.md, Section 8.3)
  */
 async function onConfirm() {
   const continued = item.value

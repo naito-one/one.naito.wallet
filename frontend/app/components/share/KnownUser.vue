@@ -5,7 +5,7 @@ import { PeerCheck } from '~/lib/session'
 const props = defineProps<{
   peer: KnownUser
   /**
-   * Where the peer stands against the keys the server publishes for them, or undefined while that is still being checked
+   * Result of checking the peer's keys. Undefined while the check runs
    */
   check: PeerCheck | undefined
   canForget: boolean
@@ -15,7 +15,7 @@ defineEmits<(e: 'forget') => void>()
 const { t, localeProperties } = useI18n()
 
 /**
- * What the row of a peer whose identity isn't confirmed shows
+ * Warning shown on a peer whose identity isn't confirmed
  */
 interface Note {
   text: string

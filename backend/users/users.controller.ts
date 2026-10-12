@@ -23,11 +23,11 @@ interface SaltParams {
 
 interface SaltResponse {
   /**
-   * As base64
+   * Salt of the account, as base64
    */
   salt: string
   /**
-   * The account's `PBKDF_KDF_KGenE_KGenS` (docs/security-whitepaper.md, Section 4)
+   * Account suite as `PBKDF_KDF_KGenE_KGenS` (docs/security-whitepaper.md, Section 4)
    */
   cipherSuite: string
 }
@@ -42,7 +42,7 @@ interface PublishedKeysParams {
 
 interface ReplaceKeysParams {
   /**
-   * The current AK, base64, so a session token alone can't replace what logs the account in
+   * The current `authKey` as base64. A session token alone isn't enough to change the password
    */
   authKey: string
   /**
@@ -50,11 +50,11 @@ interface ReplaceKeysParams {
    */
   keys: AccountKeys
   /**
-   * Every grant the account issued, rewritten under `keys`, as `wallet_grants_issued` accepts them
+   * Every grant the user issued, signed again with `keys`. Same shape as `wallet_grants_issued` rows
    */
   grants: Row[]
   /**
-   * The account's known-users list, sealed under `keys`, as `known_users` accepts it
+   * Every known user of the user, sealed again with `keys`. Same shape as `known_users` rows
    */
   knownUsers: Row[]
 }
@@ -82,7 +82,7 @@ export const signup = api(
 )
 
 /**
- * The salt and cipher suite to derive the authentication key with before logging in (docs/security-whitepaper.md, Section 5.3)
+ * Get the salt and cipher suite a client needs to derive `authKey` before logging in (docs/security-whitepaper.md, Section 5.3)
  */
 export const getKeyDerivation = api(
   { expose: true, method: 'GET', path: '/api/users/:username/salt' },
@@ -96,7 +96,9 @@ export const getKeyDerivation = api(
 )
 
 /**
- * A user's published keys (docs/security-whitepaper.md, Section 7.1). Only the server's word until checked against a greeting link or a known-users entry
+ * Get the public keys of a user (docs/security-whitepaper.md, Section 7.1)
+ *
+ * Clients can't trust them until they are verified with a greeting link or a known user
  */
 export const getPublishedKeys = api(
   { expose: true, method: 'GET', path: '/api/users/:id/keys' },
@@ -110,7 +112,9 @@ export const getPublishedKeys = api(
 )
 
 /**
- * Replace the account's salt, authentication key and published keys after a password change, along with the grants and known users sealed or signed under them, then end every other session (docs/security-whitepaper.md, Section 5.4)
+ * Change the password by replacing every key of the account (docs/security-whitepaper.md, Section 5.4)
+ *
+ * The grants and known users signed or sealed with the old keys are replaced too. Every other session is logged out
  */
 export const replaceKeys = api(
   { expose: true, auth: true, method: 'PUT', path: '/api/users/current/keys' },
@@ -147,7 +151,7 @@ export const replaceKeys = api(
 )
 
 /**
- * A free username to register with. The user doesn't choose their own (docs/security-whitepaper.md, Section 5.6)
+ * Get a random free username to register with. Users don't choose their own (docs/security-whitepaper.md, Section 5.6)
  */
 export const generateUsername = api(
   { expose: true, method: 'GET', path: '/api/users/username' },

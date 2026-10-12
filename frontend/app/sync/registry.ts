@@ -15,7 +15,7 @@ import {
   walletGrants,
 } from '../db/schema'
 
-// untyped because it is shared across tables of different shapes, real typing lives in app/db/schema.ts
+// untyped because it is shared across tables. the real types are in app/db/schema.ts
 export type Row = Record<string, unknown>
 
 export enum SyncLevel {
@@ -36,7 +36,7 @@ export enum SyncLevel {
    */
   FOURTH,
   /**
-   * Planned, which names the debt its records are booked on, so it cannot reach the server before the debts do
+   * Planned, which references debts
    */
   FIFTH,
   /**
@@ -55,29 +55,31 @@ export enum SyncLevel {
 
 interface ClientSyncTableInput {
   /**
-   * The server registration it syncs with (backend/sync/tables/), given in the handshake
+   * Name of the server registration in backend/sync/tables/, sent in the handshake
    */
   name: string
   table: PgTable
   /**
-   * Uploads go level by level within a wallet, each acknowledged before the next starts, so the server's foreign keys never see a child before its parent
+   * Upload order within a wallet. Each level is acknowledged before the next starts, so the server never receives a child before its parent
    */
   level: SyncLevel
   /**
-   * Whether the stream is opened with the user's own id or with a wallet's
+   * Whether the stream's domain is the user's id or a wallet's id
    */
   scope: 'user' | 'wallet'
   /**
-   * The server registration's domain column, reached through `joinDomain` when it isn't on `table`
+   * Domain column of the server registration. Reached through `joinDomain` if it isn't on `table`
    */
   domain: PgColumn
   /**
-   * The wallet a row belongs to, reached through `joinDomain` when it isn't on `table`. Null for a table outside any wallet
+   * Wallet column of a row. Reached through `joinDomain` if it isn't on `table`. Null for a table outside wallets
    */
   wallet: PgColumn | null
   joinDomain?: (query: PgSelect) => PgSelect
   /**
-   * Keys the server holds in plaintext beside `id` and the sync columns, every other one is sealed into `payload`. Null for a table the server stores exactly as the client does, which only the grants are, since their signature covers them instead
+   * Keys the server stores in plaintext, besides `id` and the sync columns. The other keys are sealed into `payload`
+   *
+   * Null if the server stores the row as is. Only grants do, because their signature protects them
    */
   plaintext: string[] | null
 }
@@ -87,7 +89,7 @@ export interface ClientSyncTable extends ClientSyncTableInput {
   sqlName: string
   id: PgColumn
   /**
-   * The JS key of `wallet` when it is a column of `table` itself, null when it is reached through a join
+   * JS key of `wallet` if it is a column of `table`. Null if it is reached through a join
    */
   walletKey: string | null
   /**
@@ -137,9 +139,9 @@ const throughAccount = (accountId: PgColumn) => (query: PgSelect) =>
   query.innerJoin(accounts, eq(accounts.id, accountId))
 
 /**
- * One entry per server registration in backend/sync/tables/, with the same domain and joins, so a local row is uploaded on exactly the stream the server would deliver it on
+ * Client registrations, one per server registration in backend/sync/tables/
  *
- * Levels are the dependency order of docs/architecture.md
+ * The domains and joins match the server's, so a row is uploaded on the stream the server delivers it on
  */
 export const syncTables = {
   known_users: define({
@@ -282,14 +284,14 @@ export type SyncTableName = keyof typeof syncTables
 export const syncTableList: ClientSyncTable[] = Object.values(syncTables)
 
 /**
- * Every table inside a wallet, which is what holding the whole of one needs. A wallet kept available offline holds all of their streams open, and forking one settles them first
+ * Tables of the wallet scope
  */
 export const WALLET_TABLES = (
   Object.keys(syncTables) as SyncTableName[]
 ).filter((name) => syncTables[name].scope === 'wallet')
 
 /**
- * The rows `walletContents` read of one table, which is none for a wallet holding none
+ * Get the rows of one table from the result of `walletContents`
  */
 export function contentRows(
   contents: Map<ClientSyncTable, Row[]>,
@@ -299,7 +301,7 @@ export function contentRows(
 }
 
 /**
- * Always open while a user is logged in, since together they decide which domain keys are held: the grants, and the known users vouching for whoever issued them
+ * Tables deciding which domain keys we hold. Always open while a user is logged in
  */
 export const KEY_TABLES = [
   'wallet_grants_held',
@@ -307,7 +309,7 @@ export const KEY_TABLES = [
 ] as const satisfies SyncTableName[]
 
 /**
- * What rotating a wallet or changing the password rewrites: every grant and known-users entry
+ * Tables rewritten by a key rotation or a password change
  */
 export const REKEYED_TABLES = [
   ...KEY_TABLES,

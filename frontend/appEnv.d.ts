@@ -1,5 +1,5 @@
 /**
- * The environment a build targets. `local` covers the dev server and any build made without `--envName`, while `dev` and `prod` match the two deployed environments and the branches they are built from.
+ * The environment a build targets. `local` is the dev server and any build without `--envName`. `dev` and `prod` are the deployed environments
  */
 export type AppEnv = 'local' | 'dev' | 'prod'
 
@@ -8,7 +8,7 @@ declare global {
     /**
      * The environment this build targets, replaced at build time from the `$env` overrides in `nuxt.config.ts`
      *
-     * `import.meta.dev` is only ever true under the dev server, so this is what tells a deployed dev build apart from a production one.
+     * `import.meta.dev` is only true under the dev server, so use this to tell a deployed dev build from production
      */
     readonly appEnv: AppEnv
   }

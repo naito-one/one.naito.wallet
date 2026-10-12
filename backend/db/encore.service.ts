@@ -1,6 +1,6 @@
 import { Service } from 'encore.dev/service'
 
 /**
- * The Postgres database, through Drizzle, and the LISTEN connection that notifies the sync engine of changes
+ * The Postgres database accessed through Drizzle, and the LISTEN connection that tells the sync engine about changes
  */
 export default new Service('db')

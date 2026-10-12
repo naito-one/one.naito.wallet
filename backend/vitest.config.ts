@@ -6,7 +6,7 @@ const base = {
   exclude: ['node_modules', 'encore.gen'],
 }
 
-// a suite named `*.db.test.ts` talks to Postgres, which only `encore test` provisions. `npm test` runs without it and leaves those suites out
+// `*.db.test.ts` suites need Postgres, and only `encore test` provides it
 const database = Boolean(process.env.ENCORE_RUNTIME_LIB)
 
 export default defineConfig({

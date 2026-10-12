@@ -5,7 +5,7 @@ import * as schema from '~/db/schema'
 const props = defineProps<{
   categories: schema.Category[]
   /**
-   * Whether a category answers a click. The picker selects the one clicked, and the categories page opens it for editing
+   * Whether categories can be clicked
    */
   selectable?: boolean
 }>()

@@ -26,19 +26,19 @@ const greeting = computed(() => {
 })
 const nickname = ref('')
 
-// deleted entries too, since a new entry takes the version after all of them
+// deleted entries too, because a new entry takes the version after all of them
 const knownUsers = liveIncrementalQuery(
   db.select().from(schema.knownUsers),
   schema.knownUsers.id,
 )
-// our current entry for whoever the link introduces
+// our current entry for the user in the link
 const current = computed(() => {
   const introduced = greeting.value
   return introduced
     ? latestPeers(knownUsers.rows.value ?? []).get(introduced.userId)
     : undefined
 })
-// if we already verified this user with the key the link introduces, there is nothing left to verify
+// we already verified this user with the key in the link
 const alreadyKnown = computed(
   () =>
     current.value &&
@@ -62,7 +62,7 @@ async function verify() {
   busy.value = true
   await runAfterRedraw()
   try {
-    // the new entry takes the version after every stored one, so an entry the server hasn't delivered yet, or one this device can't open, must not be missing
+    // the new entry takes the version after every stored one, so we need them all, including those not delivered or opened yet
     await $sync.settle(['known_users'], [], { everyRowOpened: true })
     const peer = await acceptGreeting(
       route.hash,

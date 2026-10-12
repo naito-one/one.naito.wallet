@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// TODO: placeholder interface. the tree, the modals and the logic behind them work; the layout, the icon picker and the create-child and delete affordances on each row are still to be designed
+// TODO: placeholder interface. the tree, the modals and their logic work. the layout, the icon picker and the per-row create and delete buttons are still to be designed
 import type * as schema from '~/db/schema'
 import type { CategoryNode } from '~/lib/categories'
 
@@ -10,7 +10,7 @@ definePageMeta({
 
 const route = useRoute()
 
-// the global wallet middleware refuses a route whose walletId isn't a UUID, and the wallet layout sends the user back when no such wallet exists
+// the global wallet middleware already checked that walletId is a UUID, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
 
 const { categories, query } = useWalletCategories(walletId)

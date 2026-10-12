@@ -6,7 +6,7 @@ import { coercedString, runAfterRedraw } from '~/utils'
 
 const props = defineProps<{
   /**
-   * The debt being edited. Opening one is done from the record form, with "new debt" already chosen, so that a debt and the entry that opens it are one step
+   * Debt being edited. New debts are created from the record form
    */
   debt: schema.Debt
 }>()

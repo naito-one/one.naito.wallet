@@ -5,7 +5,7 @@ import { InvalidRowError, SyncTableConfig, SyncTableInput } from './types'
 const registry = new Map<string, SyncTableConfig>()
 
 /**
- * Resolves a configured column back to the JS property key Drizzle exposes it under in query results, instead of the SQL column name
+ * Get the JS property key of `column` in Drizzle's query results. This key can differ from the SQL column name
  */
 function keyOf(column: PgColumn): string {
   const entry = Object.entries(getTableColumns(column.table as PgTable)).find(
@@ -20,9 +20,9 @@ function keyOf(column: PgColumn): string {
 }
 
 /**
- * Register a table for generic sync, once per name, at module load time, from a file under `sync/tables/`
+ * Register a table for sync. Call it once per name, at module load, from a file in `sync/tables/`
  *
- * Caches the JS property key behind each configured column, so the engine can merge and build row objects without guessing names at runtime
+ * We cache the JS property key of each configured column, so the engine can build row objects without looking names up at runtime
  */
 export function defineSyncTable<T extends PgTable>(
   input: SyncTableInput<T>,
@@ -35,7 +35,7 @@ export function defineSyncTable<T extends PgTable>(
     // default if joinDomain is not provided
     joinDomain: (q) => q,
     ...input,
-    // the real SQL name, matching what the trigger's TG_TABLE_NAME publishes on, so every registration of a table shares it
+    // the SQL table name, like the trigger's TG_TABLE_NAME. every registration of one table shares this channel
     channel: `${getTableName(input.table)}_changes`,
     keys: {
       id: keyOf(input.columns.id),
@@ -49,13 +49,14 @@ export function defineSyncTable<T extends PgTable>(
       .map(([key]) => key),
   }
 
-  // protect's row type is contravariant in T, so a config narrowed to this table's T can't be assigned into a registry typed for every table's T. Safe because the engine only ever calls protect with rows already known to belong to this table
+  // `protect` takes rows of type T, so this config can't be assigned to the registry's generic type
+  // the cast is safe, because the engine only calls `protect` with rows of this table
   registry.set(input.name, config as unknown as SyncTableConfig)
   return config
 }
 
 /**
- * @throws InvalidRowError if no table is registered under `name`, which only a client sends
+ * @throws InvalidRowError if no table is registered under `name`. That is the client's mistake
  */
 export function getSyncTable(name: string): SyncTableConfig {
   const config = registry.get(name)

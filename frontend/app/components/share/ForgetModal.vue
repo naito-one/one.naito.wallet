@@ -11,7 +11,7 @@ const props = defineProps<{
   items: WalletItem[]
   peers: schema.KnownUser[]
   /**
-   * Whether the wallets and grants are still catching up, so the lists below may be missing a wallet
+   * Whether the wallets and grants are still syncing, so the lists may be incomplete
    */
   loading: boolean
 }>()
@@ -25,7 +25,7 @@ const { $sync, $rotation } = useNuxtApp()
 const open = useTargetModal(peer)
 
 /**
- * A wallet the current user owns and shared with the forgotten peer, with every grant they issued on it
+ * Wallet the user shared with the forgotten peer, with every grant the user issued on it
  */
 interface Shared {
   item: WalletItem
@@ -33,16 +33,16 @@ interface Shared {
 }
 
 /**
- * The wallets the user shared with the forgotten peer, as they stood when the modal opened, so confirming acts on the lists the user was shown rather than on ones a sync changed under them
+ * Wallets the user shared with the forgotten peer, frozen when the modal opens, so we act on what the user saw
  */
 const shared = ref<Shared[]>([])
 /**
- * The wallets the forgotten peer shared with the user, as they stood when the modal opened
+ * Wallets the forgotten peer shared with the user, frozen when the modal opens
  */
 const received = ref<WalletItem[]>([])
 
 /**
- * Every peer the shared wallets list, once each, since one peer can hold a grant on several wallets
+ * Unique peers holding grants on the shared wallets
  */
 const sharedPeers = computed(() => [
   ...new Map(
@@ -55,16 +55,16 @@ const sharedPeers = computed(() => [
 const checks = usePeerChecks(sharedPeers)
 
 /**
- * Whether each grant issued on a shared wallet survives the rotation, by grant id. The forgotten peer's is always false
+ * Whether each grant on a shared wallet is kept through the rotation, by grant id. Always false for the forgotten peer
  */
 const keep = reactive<Record<string, boolean>>({})
 /**
- * Whether each wallet the forgotten peer shared is left, by wallet id
+ * Whether to leave each wallet the forgotten peer shared, by wallet id
  */
 const leave = reactive<Record<string, boolean>>({})
 
 /**
- * The wallets already rotated and already left, so retrying after a failure carries on rather than rotating one twice
+ * Wallets already rotated or left, so a retry continues where it failed
  */
 const done = reactive({ rotated: [] as string[], left: [] as string[] })
 
@@ -93,7 +93,7 @@ watch(peer, (forgotten) => {
     )
     .map((item) => ({
       item,
-      // a grant held by someone the user forgot earlier is left out, so the rotation drops it. we have no keys left to verify them with, so it could only be reissued to whoever the server says they are
+      // drop grants of previously forgotten users, because we can't verify their keys anymore
       issued: item.issued.flatMap((grant) => {
         const holder = props.peers.find((p) => p.userId === grant.userId)
         return holder ? [{ grant, peer: holder }] : []
@@ -113,9 +113,9 @@ watch(peer, (forgotten) => {
 })
 
 /**
- * Why the user can't forget the peer right now, or an empty string when they can
+ * Reason the user can't forget the peer yet. Empty if they can
  *
- * Every wallet shared with them is rotated before they are forgotten, so forgetting needs what a rotation needs. A peer we shared nothing with is forgotten whatever the state of the wallets
+ * Forgetting rotates every wallet shared with the peer, so it has the same requirements as a rotation
  */
 const blocked = computed(() => {
   if (props.loading) {
@@ -137,9 +137,9 @@ const blocked = computed(() => {
 })
 
 /**
- * Give every wallet shared with the forgotten peer a new key, leave the wallets they shared that the user checked, and only then forget them, so their keys open nothing we write from now on (docs/security-whitepaper.md, Section 8.3)
+ * Rotate the wallets shared with the peer, leave the checked wallets they shared, then forget them (docs/security-whitepaper.md, Section 8.3)
  *
- * A step that fails leaves the modal open on the same lists, with what already succeeded recorded, so confirming again carries on from there and the peer stays a known user until every step went through
+ * On failure the modal stays open, and confirming again continues where it stopped
  */
 async function onConfirm() {
   const forgotten = peer.value
@@ -160,7 +160,7 @@ async function onConfirm() {
         current: i + 1,
         total: shared.value.length,
       })
-      // the users and access levels the user was shown, whatever the grants say by the time the rotation rewraps them
+      // the users and access levels the user saw, even if the grants changed since
       const kept = issued
         .filter(({ grant }) => keep[grant.id])
         .map(({ grant: { id, userId, accessLevel } }) => ({
@@ -168,7 +168,7 @@ async function onConfirm() {
           userId,
           accessLevel,
         }))
-      // a rotation this device started in a session that ended holds the flag under that session, and only taking it over moves it on
+      // a rotation left by an ended session has to be taken over first
       if ($rotation.status.stuck.includes(walletId)) {
         await $rotation.takeOver(walletId)
       } else {
@@ -228,7 +228,7 @@ async function onConfirm() {
               })
             }}
           </p>
-          <!-- everyone who keeps access is listed, since a rotation rewraps their grants, which is where the server could replay an old known user, whose keys it knows, as the latest version of a peer -->
+          <!-- list everyone keeping access, so the user can spot a replayed known user -->
           <i18n-t keypath="components.shareForgetModal.verify" tag="p">
             <template v-slot:more>
               <UTooltip arrow :text="$t('general.threatModel')">

@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import type { TooltipProps } from '@nuxt/ui'
 
-// without this the attributes land on the tooltip's root as well as on the link
+// attributes go on the link only, not on the tooltip
 defineOptions({ inheritAttrs: false })
 
 defineProps<{
   /**
-   * The link's accessible name, shown as its tooltip
+   * Accessible name of the link, also shown as its tooltip
    */
   label: string
   /**
@@ -14,7 +14,7 @@ defineProps<{
    */
   kbds?: TooltipProps['kbds']
   /**
-   * Everything else the tooltip takes, such as which side it opens on
+   * Other tooltip props, such as its side
    */
   tooltip?: TooltipProps
 }>()

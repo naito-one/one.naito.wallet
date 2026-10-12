@@ -14,7 +14,6 @@ const props = defineProps<{
 
 const { t, locale } = useI18n()
 
-// both halves of a transfer carry the wallet's `transfers` category, but the entry reads as a transfer rather than as that category
 const transfer = computed(() =>
   isTransfer(props.category, props.record.transferId),
 )
@@ -24,7 +23,7 @@ const description = computed(() =>
 )
 
 const title = computed(() => {
-  // a transfer is named by the app rather than by its category, so it reads the same whatever the wallet calls that category
+  // transfers show a fixed name, not their category's name
   if (props.record.transferId) {
     return t('general.transfer')
   }

@@ -12,18 +12,18 @@ import {
 } from './spans'
 
 /**
- * Which side of zero a record is on: money that came in, or money that went out
+ * Sign of a record
  */
 export type RecordSign = 'income' | 'expense'
 
 /**
- * One control of the filter bar, for a page that only wants some of them: the statistics tabs show the controls whose data the charts of that tab read, so nothing on screen narrows something the user cannot see
+ * Control of the filter bar. A page can show only some of them
  */
 export type RecordFilterControl =
   'text' | 'accounts' | 'categories' | 'labels' | 'sign'
 
 /**
- * Every control of the filter bar, which is what a page showing all of them asks for
+ * Every control of the filter bar
  */
 export const EVERY_RECORD_FILTER_CONTROL: RecordFilterControl[] = [
   'text',
@@ -34,23 +34,23 @@ export const EVERY_RECORD_FILTER_CONTROL: RecordFilterControl[] = [
 ]
 
 /**
- * What a record list is narrowed to, which is the whole of the records page's state
+ * Filters of a record list
  */
 export interface RecordFilter {
   /**
-   * The accounts to show records of. Empty means every account of the wallet
+   * Accounts to show. Empty means every account
    */
   accountIds: string[]
   /**
-   * The categories to show records of, each standing for everything under it. Empty means every category
+   * Categories to show, with their children. Empty means every category
    */
   categoryIds: string[]
   /**
-   * The labels to show records of, a record carrying any one of them being enough. Empty means every label
+   * Labels to show. A record needs any one of them. Empty means every label
    */
   labelIds: string[]
   /**
-   * Which side of zero the records have to be on. Null means both, which is also the only way to see a record worth nothing
+   * Sign of the records to show. Null means both, and also shows records of zero
    */
   sign: RecordSign | null
   /**
@@ -58,17 +58,17 @@ export interface RecordFilter {
    */
   text: string
   /**
-   * Which span the list covers, as an index into `SPANS`
+   * Index of the span in `SPANS`
    */
   spanIndex: number
   /**
-   * How many periods back from the current one, which only a period span has
+   * How many periods back from the current one. Only for a period span
    */
   page: number
 }
 
 /**
- * What the records page shows before the user narrows anything
+ * Get the default filters
  */
 export function defaultRecordFilter(): RecordFilter {
   return {
@@ -83,7 +83,7 @@ export function defaultRecordFilter(): RecordFilter {
 }
 
 /**
- * The first value the query holds under `key`, since a URL may repeat a key and vue-router hands those over as an array
+ * Get the first value of `key`, because a URL may repeat a key
  */
 function single(query: LocationQuery, key: string): string {
   const value = query[key]
@@ -91,9 +91,9 @@ function single(query: LocationQuery, key: string): string {
 }
 
 /**
- * The ids a comma-separated query value names, each one once
+ * Parse a comma-separated list of ids, without duplicates
  *
- * An id no account or category of the wallet carries is kept, so a link narrows to nothing rather than silently widening to the whole wallet
+ * Unknown ids are kept, so a broken link shows nothing instead of everything
  */
 function ids(value: string): string[] {
   return [
@@ -107,9 +107,7 @@ function ids(value: string): string[] {
 }
 
 /**
- * How many periods back a query value asks for
- *
- * A page is multiplied into a date, so anything but a count of periods goes back to the current one: `spanRange` turns a negative page into a window in the future, a fraction into a window no span covers, and a page that is not a number at all makes luxon throw and takes the page down with it
+ * Parse a page number. Anything but a non-negative integer becomes 0, because luxon throws on invalid values
  */
 function page(value: string): number {
   if (!/^\d+$/.test(value)) {
@@ -120,9 +118,7 @@ function page(value: string): number {
 }
 
 /**
- * Which span a URL asks for, as an index into `SPANS`
- *
- * All time is read as the span a page starts on: only the export offers it, since a page reading records out of the database would load the whole wallet to show them
+ * Parse a span key into an index into `SPANS`. All time becomes the default span, because only the export offers it
  */
 function spanIndexOf(key: string): number {
   const index = spanIndexFromKey(key)
@@ -133,9 +129,7 @@ function spanIndexOf(key: string): number {
 }
 
 /**
- * The filter a URL asks for
- *
- * Total: every query string produces a filter, and a value this cannot read falls back to what that field starts on rather than refusing the route
+ * Parsed filters from the route's query params. Invalid values fall back to their default
  */
 export function parseRecordFilter(query: LocationQuery): RecordFilter {
   const spanIndex = spanIndexOf(single(query, 'span'))
@@ -147,15 +141,13 @@ export function parseRecordFilter(query: LocationQuery): RecordFilter {
     sign: sign === 'income' || sign === 'expense' ? sign : null,
     text: single(query, 'q').trim(),
     spanIndex,
-    // a duration always ends now, so there is nothing to page through and a page would be a value the picker can never show
+    // a duration always ends now, so it has no pages
     page: SPANS[spanIndex]?.type === 'period' ? page(single(query, 'page')) : 0,
   }
 }
 
 /**
- * The URL that shows `filter` again
- *
- * Every field left on what it starts on is left out, so an unnarrowed page has no query at all, and the keys are written in one order, so one view is always one link
+ * Return the given filters as query params. Default values are not included, and the order is deterministic
  */
 export function recordFilterQuery(filter: RecordFilter): LocationQuery {
   const query: LocationQuery = {}
@@ -185,9 +177,7 @@ export function recordFilterQuery(filter: RecordFilter): LocationQuery {
 }
 
 /**
- * Whether the user narrowed the list by anything the clear control clears
- *
- * The span is left out, since it has a control of its own and clearing it would move the list to another month the user did not ask for. Read off the filter rather than off what the wallet holds, so an account or category this device has since deleted is still something the user can clear their way out of
+ * Returns true if any filter the clear control resets is set. The span has its own control
  */
 export function recordFilterActive(filter: RecordFilter): boolean {
   return (
@@ -200,30 +190,28 @@ export function recordFilterActive(filter: RecordFilter): boolean {
 }
 
 /**
- * What the clear control changes, as a patch rather than a whole filter, so clearing cannot also put back a span the user chose a moment ago
- *
- * Taken apart from the defaults rather than written out again, so a field added to the filter is cleared without this being touched
+ * Get the filters reset by the clear control, without the span
  */
 export function clearedRecordFilter(): Partial<RecordFilter> {
   const { spanIndex, page, ...cleared } = defaultRecordFilter()
   return cleared
 }
 
-// ilike reads \, % and _ as syntax, so the text the user typed is escaped in one pass: typing "50%" has to find a record whose payee holds "50%" rather than every record there is. one pass rather than three, since escaping the backslash after the wildcards would escape the escapes
+// escape \, % and _ in one pass, so a search for "50%" finds that text. separate passes would escape the escapes
 function escapeLike(text: string): string {
   return text.replace(/[\\%_]/g, '\\$&')
 }
 
 /**
- * The conditions a record has to meet that SQL answers for, for a `records` query to `and` into its own
+ * Get the SQL conditions of the span and text filters, for a `records` query
  *
- * Only these two narrow in SQL, so the page's live query is reopened when the span or the text changes and at no other time. The caller adds its own wallet scope, since that needs the join to `accounts` this knows nothing about
+ * Only these filters run in SQL, so the live query only restarts when they change. The caller adds the wallet condition
  */
 export function recordFilterConditions(
   range: { from: Date; to: Date },
   text: string,
 ): SQL | undefined {
-  // `and` skips whatever is undefined, which is what an `or` of no conditions would be, so nothing here has to assert past the type it has
+  // `and` skips undefined values, like an empty `or`
   const conditions: (SQL | undefined)[] = [
     gte(schema.records.datetime, range.from),
     lt(schema.records.datetime, range.to),
@@ -242,9 +230,9 @@ export function recordFilterConditions(
 }
 
 /**
- * The two things a records query is built from, each changing only when it changes itself
+ * Get the range and text of the filters as separate computed properties
  *
- * The live query's getter is subscribed again whenever anything it reads changes, which tears the query down and sets it up again in the worker holding the database. The whole filter is one object read off the route's query, so it is a new object whenever any part of it changes — a getter reading it would be resubscribed every time the user ticks an account. These two stand between, so only the span and the text reach the query
+ * The filter object changes on every route change, which would restart the live query. These only change with their own value
  */
 export function recordQueryInputs(filter: () => RecordFilter): {
   range: ComputedRef<{ from: Date; to: Date }>
@@ -253,26 +241,22 @@ export function recordQueryInputs(filter: () => RecordFilter): {
   const spanIndex = computed(() => filter().spanIndex)
   const page = computed(() => filter().page)
   return {
-    // `parseRecordFilter` only ever answers an index SPANS holds
+    // `parseRecordFilter` always returns a valid index
     range: computed(() => spanRange(SPANS[spanIndex.value]!, page.value)),
     text: computed(() => filter().text),
   }
 }
 
 /**
- * The labels of a record that carries none, for a caller reading off a map that only holds the records that have any
+ * Empty label set, for records missing from a labels map
  */
 export const NO_LABELS: ReadonlySet<string> = new Set()
 
 /**
- * Whether a record is one the filter shows, for everything SQL does not answer for
+ * Returns true if a record matches the filters not handled in SQL
  *
- * These narrow the rows the query already returned, so toggling an account, a category, a label or a side of zero reopens nothing
- *
- * The record is the three fields this reads and not a whole row, so the statistics page can pass the narrow rows its own query selects
- *
- * @param categoryIds The categories the filter names and everything under them, from `categorySubtree`. Empty means every category
- * @param labelIds The labels this record carries, which the caller holds as a map off the `record_labels` links
+ * @param categoryIds Filtered categories with their children, from `categorySubtree`. Empty means every category
+ * @param labelIds Labels of the record
  */
 export function matchesRecordFilter(
   record: Pick<schema.Record, 'accountId' | 'categoryId' | 'value'>,

@@ -20,7 +20,7 @@ import {
 } from '../types'
 
 /**
- * Whether the row `id` names `walletId` in its own `wallet_id` column. False if the row doesn't exist
+ * Returns true if the `wallet_id` column of row `id` is `walletId`. False when the row doesn't exist
  */
 async function inWallet(
   walletId: string,
@@ -39,7 +39,7 @@ async function inWallet(
 }
 
 /**
- * Whether the row `id` reaches `walletId` through the account its `accountIdColumn` points at. False if the row doesn't exist
+ * Returns true if the account of row `id` is in `walletId`. False when the row doesn't exist
  */
 async function inWalletThroughAccount(
   walletId: string,
@@ -59,9 +59,9 @@ async function inWalletThroughAccount(
 }
 
 /**
- * The grant `userId` holds on `walletId` that hasn't been dropped, with the session holding the wallet's rotation lock if there is one
+ * Get the grant `userId` holds on `walletId`, unless it was dropped. Also returns the session holding the rotation lock of the wallet, if any
  *
- * The grant is locked until `executor`'s transaction ends, so it can't be dropped, and the rotation lock can't be set, before a write checked against it is stored. `lockWallet` locks every grant of the wallet for that reason
+ * We lock the grant until the transaction of `executor` ends. So the grant can't be dropped, and the rotation lock can't be set, before a write checked against it is stored. That is why `lockWallet` locks every grant of the wallet
  */
 async function heldGrant(
   userId: string,
@@ -89,7 +89,8 @@ async function heldGrant(
   if (!grant) {
     return undefined
   }
-  // a separate statement, since one that waited on the grant's lock still reads from the snapshot it started with and would miss a rotation lock set meanwhile
+  // a separate statement, because a statement that waited for the grant's lock still reads its starting snapshot
+  // it would miss a rotation lock set in the meantime
   const [rotation] = await executor
     .select({ sessionId: walletRotations.sessionId })
     .from(walletRotations)
@@ -107,12 +108,12 @@ function checkUnlocked(caller: Caller, lockedBy: string | null) {
 }
 
 /**
- * Whether `caller` holds a grant to wallet `walletId` that hasn't been dropped, shared by every table who has a walletId column
+ * Returns true if `caller` holds a grant on `walletId` that wasn't dropped. Used by every table scoped to a wallet
  *
- * This decides only whether the sync engine routes ciphertext to a user. It is not the security boundary, which is whether they hold a key that decrypts it. See docs/security-whitepaper.md
+ * This only decides where the sync engine sends ciphertext. The security boundary is holding a key that decrypts it
  *
- * @throws WalletLockedError while another session rotates the wallet, since its re-encrypted rows would reach a session that can't open them yet
- * @throws WalletNotFoundError if the wallet doesn't exist at all
+ * @throws WalletLockedError while another session rotates the wallet, because its re-encrypted rows would reach a session that can't decrypt them yet
+ * @throws WalletNotFoundError if the wallet doesn't exist
  */
 export async function canAccessWallet(
   caller: Caller,
@@ -131,9 +132,9 @@ export async function canAccessWallet(
 }
 
 /**
- * Whether `caller` holds a grant to wallet `walletId` that hasn't been dropped and lets them write (docs/security-whitepaper.md, Section 8.2)
+ * Returns true if `caller` holds a write grant on `walletId` that wasn't dropped (docs/security-whitepaper.md, Section 8.2)
  *
- * Unlike `canAccessWallet`, this is the one access decision the server makes rather than a routing one: a read-only holder has the domain key and could seal a valid row
+ * Unlike `canAccessWallet`, this is a real access decision. A reader holds the domain key, so only the server can stop them from sealing a valid row
  *
  * @throws WalletLockedError while another session rotates the wallet
  */
@@ -163,7 +164,7 @@ export async function assertUnlocked(
 }
 
 /**
- * Whether `userId` owns `walletId`: their own grant on it is one they issued themselves
+ * Returns true if `userId` owns `walletId`, meaning they issued their own grant on it
  */
 export async function ownsWallet(
   userId: string,
@@ -175,7 +176,7 @@ export async function ownsWallet(
 }
 
 /**
- * Whether `domainId` is the caller themselves, for a table scoped to a user rather than a wallet
+ * Returns true if `domainId` is the caller's user id. Used by tables scoped to a user
  */
 export async function isOwnDomain(
   caller: Caller,
@@ -185,7 +186,7 @@ export async function isOwnDomain(
 }
 
 /**
- * Whether a `wallets` row with id `walletId` is stored, whoever holds it
+ * Returns true if the wallet `walletId` is stored, whoever holds it
  */
 export async function walletExists(
   walletId: string,
@@ -200,9 +201,9 @@ export async function walletExists(
 }
 
 /**
- * Whether `walletId` has no access grant at all, which is the case for a wallet the client has just created and is about to claim by granting itself access
+ * Returns true if `walletId` has no grant at all, like a wallet the client just created and is about to claim
  *
- * A dropped grant still counts, so a wallet everyone has left can't be claimed by someone new
+ * A dropped grant still counts, so nobody new can claim a wallet everyone has left
  */
 export async function canClaimWallet(
   walletId: string,
@@ -220,7 +221,7 @@ export async function canClaimWallet(
 }
 
 /**
- * Will return false if the account doesn't exist or if it isn't linked to the given walletId
+ * Returns true if the account `accountId` exists in `walletId`
  */
 export function canAccessAccount(
   walletId: string,
@@ -238,7 +239,7 @@ export function canAccessAccount(
 }
 
 /**
- * Will return false if the category doesn't exist or if it isn't linked to the given walletId
+ * Returns true if the category `categoryId` exists in `walletId`
  */
 export function canAccessCategory(
   walletId: string,
@@ -256,7 +257,7 @@ export function canAccessCategory(
 }
 
 /**
- * Will return false if the label doesn't exist or if it isn't linked to the given walletId
+ * Returns true if the label `labelId` exists in `walletId`
  */
 export function canAccessLabel(
   walletId: string,
@@ -274,7 +275,7 @@ export function canAccessLabel(
 }
 
 /**
- * Will return false if the debt doesn't exist or if it isn't linked to the given walletId
+ * Returns true if the debt `debtId` exists in `walletId`
  */
 export function canAccessDebt(
   walletId: string,
@@ -285,7 +286,7 @@ export function canAccessDebt(
 }
 
 /**
- * Will return false if the planned payment doesn't exist or if its account isn't linked to the given walletId
+ * Returns true if the planned payment `plannedId` exists and its account is in `walletId`
  */
 export function canAccessPlanned(
   walletId: string,
@@ -303,7 +304,7 @@ export function canAccessPlanned(
 }
 
 /**
- * Will return false if the record doesn't exist or if its account isn't linked to the given walletId
+ * Returns true if the record `recordId` exists and its account is in `walletId`
  */
 export function canAccessRecord(
   walletId: string,
@@ -321,13 +322,15 @@ export function canAccessRecord(
 }
 
 /**
- * Resolve one foreign key of an incoming row: keep the value the client sent when its target is inside the domain, and silently restore the previous one when it isn't
+ * Check one foreign key of an incoming row
  *
- * @param canAccess Whether the target of `id` is inside the domain
+ * We keep the value the client sent when its target is in the domain. Otherwise we silently restore the previous value
+ *
+ * @param canAccess True if the target of `id` is in the domain
  * @param id The value the client sent
- * @param oldId The value the row had before, absent when the row is new
- * @param message What to report when the row cannot be fixed
- * @throws ProtectionError when there is no previous value to fall back on, meaning a new row pointing outside the domain
+ * @param oldId The previous value. Undefined when the row is new
+ * @param message Error message when the row can't be fixed
+ * @throws ProtectionError when a new row points outside the domain
  */
 export function keepOrRestore<T extends string | null>(
   canAccess: boolean,

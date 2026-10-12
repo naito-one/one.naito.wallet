@@ -6,10 +6,10 @@ const localePath = useLocalePath()
 
 const open = ref(false)
 const busy = ref(false)
-// read when the modal opens, since it counts rows rather than following them
+// counted when the modal opens, not live
 const pending = ref(0)
 const revoked = ref(0)
-// the flag names this session, so nothing else can complete the rotation (docs/security-whitepaper.md, Section 8.3)
+// only this session can complete its rotation (docs/security-whitepaper.md, Section 8.3)
 const rotating = computed(() => $rotation.status.rotating.length > 0)
 
 export default function useLogout() {

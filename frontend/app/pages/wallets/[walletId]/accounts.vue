@@ -8,7 +8,7 @@ definePageMeta({
 
 const route = useRoute()
 
-// the global wallet middleware refuses a route whose walletId isn't a UUID, and the wallet layout sends the user back when no such wallet exists
+// the global wallet middleware already checked that walletId is a UUID, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
 
 const { accounts, query } = useWalletAccounts(walletId)

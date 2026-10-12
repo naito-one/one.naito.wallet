@@ -3,9 +3,9 @@ import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
 
 /**
- * Everything of a wallet that naming a record needs: its accounts with their balances, its categories, its labels, and which labels each record carries
+ * Get the accounts, categories and labels of a wallet, and the labels of each record
  *
- * The caller's page has to declare the `accounts`, `categories`, `labels` and `record_labels` streams in its route meta
+ * The page has to declare the `accounts`, `categories`, `labels` and `record_labels` streams in its route meta
  */
 export default function useWalletData(walletId: MaybeRefOrGetter<string>) {
   const id = () => toValue(walletId)
@@ -28,7 +28,7 @@ export default function useWalletData(walletId: MaybeRefOrGetter<string>) {
     query: labels,
   } = useWalletLabels(walletId)
 
-  // TODO: this holds every label attachment of the wallet at once, which is fine for a few thousand records and will not be for more. scope it to the records on screen once the record list paginates
+  // TODO: only query the labels of the records on screen once the record list paginates
   const recordLabels = liveIncrementalQuery(
     () =>
       db
@@ -52,7 +52,7 @@ export default function useWalletData(walletId: MaybeRefOrGetter<string>) {
   )
 
   /**
-   * The labels of each record, by record id. A label that was deleted since is not in it, so nothing has to filter dangling references
+   * Labels of each record, by record id. Deleted labels are left out
    */
   const labelsByRecord = computed(() => {
     const byRecord = new Map<string, schema.Label[]>()
@@ -80,7 +80,7 @@ export default function useWalletData(walletId: MaybeRefOrGetter<string>) {
     labelsById,
     labelsByRecord,
     /**
-     * The live queries behind the data, for the caller to pass to `useFirstSync`
+     * The live queries behind the data, for `useFirstSync`
      */
     queries: { accounts, categories, labels, recordLabels },
   }

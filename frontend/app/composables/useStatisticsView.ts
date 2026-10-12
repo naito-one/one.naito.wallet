@@ -11,9 +11,9 @@ import type { StatisticsRecord } from '~/lib/statistics'
 import type { AccountBalances } from './useWalletStatistics'
 
 /**
- * Everything every tab of the statistics page reads, worked out once
+ * Filtered data for every tab of the statistics page
  *
- * The tabs are presentation only: each one turns these rows into the charts it shows, and nothing in a tab queries the database or narrows a record again
+ * Tabs only turn this data into charts. They never query the database or filter records
  */
 export interface StatisticsView {
   /**
@@ -21,48 +21,48 @@ export interface StatisticsView {
    */
   range: Range
   /**
-   * The period before it, which every figure on screen is compared against
+   * Period before `range`, for comparing every figure
    */
   previous: Range
   /**
-   * The same period a year ago, which the comparison chart shows as a third line
+   * Same period a year ago, shown as a third line by the comparison chart
    */
   lastYear: Range
   /**
-   * The period after the one on screen, which the projections are made for
+   * Period after `range`, for the projections
    */
   next: Range
   /**
-   * How the period is cut up for a chart that draws it over time
+   * Bucket size of charts over time
    */
   unit: BucketUnit
   buckets: Date[]
   previousBuckets: Date[]
   lastYearBuckets: Date[]
   /**
-   * The records of the period that are money the wallet earned or spent, which is what every cash flow figure counts
+   * Income and expense records of the period, for cash flow figures
    */
   current: StatisticsRecord[]
   earlier: StatisticsRecord[]
   earlierYear: StatisticsRecord[]
   /**
-   * Every record of the period, transfers and adjustments included, which is what a balance counts
+   * Every record of the period, including transfers and adjustments, for balances
    */
   balance: StatisticsRecord[]
   /**
-   * What the shown accounts held when the period started
+   * Balance of the shown accounts when the period started
    */
   opening: Money
   /**
-   * What the shown accounts hold now, which is where a projection starts
+   * Current balance of the shown accounts, where projections start
    */
   starting: Money
   /**
-   * The accounts the filter names, which is every account of the wallet while it names none
+   * Accounts in the filter, or every account if the filter has none
    */
   accounts: AccountBalances[]
   /**
-   * Every account of the wallet, which is what the account control offers: narrowing the control to the accounts already chosen would leave the user unable to choose another
+   * Every account of the wallet, offered by the account filter
    */
   allAccounts: AccountBalances[]
   categories: schema.Category[]
@@ -70,21 +70,21 @@ export interface StatisticsView {
   labels: schema.Label[]
   labelIdsByRecord: Map<string, Set<string>>
   /**
-   * The ids of the records shown in full, which the page asks the database for by id
+   * Ids of the records shown in full. The page queries them by id
    */
   detailIds: string[]
   details: schema.Record[]
-  // the wallet's own currency, which every total on screen assumes its accounts are in. a wallet holding accounts in several currencies needs a rate before those accounts can be added up at all
+  // totals assume every account uses it, because we don't convert currencies
   currency: string
   loading: boolean
 }
 
 /**
- * The statistics of a wallet over the period the filter names, narrowed by everything the filter says
+ * Get the statistics of a wallet, filtered by the route's filters
  *
- * The span and the text narrow in SQL, so changing either reopens the queries; the accounts, the categories, the labels and the side of zero narrow the rows this already holds
+ * The span and the text filter in SQL, so changing them runs the queries again. The other filters work in memory
  *
- * @param labelsWanted Whether the label links are read, which only the label filter and the expenses-by-label chart need
+ * @param labelsWanted Whether to query record labels. Only the label filter and the expenses-by-label chart need them
  */
 export default function useStatisticsView(
   walletId: MaybeRefOrGetter<string>,
@@ -102,7 +102,7 @@ export default function useStatisticsView(
   )
 
   /**
-   * The categories the filter names and everything under them, so picking a category brings what is filed below it
+   * Categories in the filter, and their descendants
    */
   const filteredCategories = computed(() =>
     categorySubtree(categories.value, filter().categoryIds),

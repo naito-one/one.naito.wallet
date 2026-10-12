@@ -35,7 +35,9 @@ function fromJson(table: ClientSyncTable, key: string, value: unknown) {
 }
 
 /**
- * `ad` of docs/security-whitepaper.md Section 6.3: the table and every plaintext column of the row, in the order the whitepaper lists them, so the server cannot alter one, or serve the row as another table's, without `payload` failing to open
+ * Get the `ad` of a row: its table and plaintext columns (docs/security-whitepaper.md, Section 6.3)
+ *
+ * The server can't change a plaintext column or move the row to another table without `payload` failing to open
  */
 function associatedData(table: ClientSyncTable, wire: Row): Uint8Array {
   const fields: Row = { table: table.sqlName, id: wire.id }
@@ -49,10 +51,12 @@ function associatedData(table: ClientSyncTable, wire: Row): Uint8Array {
 }
 
 /**
- * The key `table`'s rows are sealed under: the wallet's domain key, or, for `known_users`, the current user's known-user key (docs/security-whitepaper.md, Sections 6.1 and 7.3)
+ * Get the key sealing the rows of `table` (docs/security-whitepaper.md, Sections 6.1 and 7.3)
  *
- * @param walletId The connection's domain, for a table reached through a wallet. Not needed for `wallets` itself, whose own id names the wallet it belongs to
- * @throws If `../lib/session` doesn't hold the key yet
+ * That is the wallet's domain key, or the user's known-user key for a table outside wallets
+ *
+ * @param walletId Wallet of the connection. Not needed for `wallets`, which uses the row's id
+ * @throws Error if the session doesn't hold the key yet
  */
 function sealingKey(table: ClientSyncTable, wire: Row, walletId?: string) {
   if (!table.wallet) {
@@ -71,10 +75,10 @@ function sealingKey(table: ClientSyncTable, wire: Row, walletId?: string) {
 }
 
 /**
- * The server's form of a local row: its plaintext columns as they are, every other one sealed into `payload`
+ * Convert a local row to the server's form. Plaintext columns are kept, the others are sealed into `payload`
  *
- * @param walletId The connection uploading it, for a table reached through a wallet
- * @param sealWith A key to seal under in place of the default key resolved based on the table
+ * @param walletId Wallet of the connection uploading the row
+ * @param sealWith Key to use instead of the table's default key
  */
 export async function encode(
   table: ClientSyncTable,
@@ -111,10 +115,10 @@ export async function encode(
 }
 
 /**
- * A local row from the server's form, keeping only the columns the local table has
+ * Convert a row from the server's form to a local row. Columns the local table doesn't have are dropped
  *
- * @param walletId The connection it arrived on, for a table reached through a wallet
- * @throws Error when the row can't be read, such as an unsupported or removed cipher suite, a failed seal, or a missing column
+ * @param walletId Wallet of the connection the row arrived on
+ * @throws Error if the cipher suite is unsupported, the payload fails to open, or a column is missing
  */
 export async function decode(
   table: ClientSyncTable,
@@ -130,10 +134,10 @@ export async function decode(
     const sealed = JSON.parse(
       Buffer.from(aead.SymDec(key, ciphertext, ad)).toString(),
     )
-    // only what `ad` covers comes from the wire, so a value the server adds beside the payload can't override a sealed one
+    // plaintext columns come from the wire only if `ad` covers them, so the server can't override a sealed value
     flat = { ...sealed }
     for (const key of ['id', 'opTime', 'deleted', ...table.plaintext]) {
-      // `ad` bound a missing one as null, so the payload can't supply it
+      // `ad` bound a missing column as null, so the payload can't supply it
       flat[key] = wire[key] ?? null
     }
   }
@@ -155,9 +159,9 @@ export async function decode(
 }
 
 /**
- * Rows a stream or a fetch delivered, split into those `decode` opens and those it can't open yet
+ * Decode received rows. Rows that fail to open are returned separately, to retry later
  *
- * @param domain The domain the rows were delivered for, kept with a row that can't be opened so it can be opened again later
+ * @param domain Domain the rows were delivered for. Stored with the unopened rows
  */
 export async function decodeAll(
   table: ClientSyncTable,
@@ -171,7 +175,7 @@ export async function decodeAll(
       rows.push(await decode(table, row, domain))
     } catch (err) {
       const opTime = new Date(row.opTime as string)
-      // without an id and an opTime a row can't be kept, since nothing could tell which version is newer
+      // without an id and an opTime, we can't tell which version is newer
       if (typeof row.id !== 'string' || isNaN(opTime.valueOf())) {
         console.error(`Skipping malformed ${table.name} row`, err)
         continue

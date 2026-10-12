@@ -39,48 +39,47 @@ const isDev = process.env.NODE_ENV === 'development'
 const dialect = new PgDialect()
 
 /**
- * The connection to the worker holding the database, `undefined` until the first `openDatabase` has finished and between `closeDatabase` and the next one
+ * Connection to the database worker. Undefined while closed or not opened yet
  */
-// reactive, so a live query resubscribes against the connection a restored tab opened
+// reactive, so live queries resubscribe when a restored tab reconnects
 const current = shallowRef<LocalPg>()
 
 /**
- * Whoever is waiting for a connection, resolved by the next `openDatabase`
+ * Callers waiting for a connection, resolved by the next `openDatabase`
  */
 let waiting: ((connection: LocalPg) => void)[] = []
 
 /**
- * The open in progress, so the app's own startup and a restored tab can't each create a worker
+ * Open in progress, so we never create two workers at once
  */
 let opening: Promise<void> | undefined
 
 /**
- * Bumped by every close, so an open abandoned while it was still connecting hands nothing to a tab that has moved on
+ * Incremented by every close, so an open interrupted by a close is discarded
  */
 let generation = 0
 
 /**
- * The worker the current connection was made on, which is also what the flush state is asked of
+ * Worker of the current connection. Also reports the flush state
  */
 let holder: Worker | undefined
 
 /**
- * Whether the database holds writes that are not on disk yet: a flush running, one queued behind it, or a round of them that gave up
+ * True if the database has writes that aren't on disk yet
  *
- * Only the tab holding the database reports this, since only its worker going away can lose a write. It stays false in every other tab, which is the truth for that tab. Read it wherever the app shows that it is busy, as well as before letting the page be unloaded
+ * Always false in tabs that don't hold the database, because closing them loses nothing
  */
 export const unflushed = shallowRef(false)
 
 /**
- * How many rounds of flushes have given up in a row. Above one, writing to disk is failing rather than merely slow, and the user is told so
+ * Number of consecutive flush rounds that gave up. Above 1, we warn the user that writing to disk fails
  */
 export const flushFailures = shallowRef(0)
 
 /**
- * How long `drainDatabase` waits for the worker before giving up, in ms
- *
- * A worker whose leader went away mid-request answers nothing, and a caller on its way out of the page can't wait for ever
+ * Timeout in ms of `drainDatabase`
  */
+// a worker whose leader left mid-request never answers
 const DRAIN_TIMEOUT = 3000
 
 export type LocalPg = PGliteWorker &
@@ -89,28 +88,28 @@ export type LocalPg = PGliteWorker &
 export type LocalDb = PgliteDatabase<typeof schema>
 
 /**
- * The database, through whichever tab is currently the leader. Assigned by `openDatabase`, so read it at the point of use, and only once `whenDatabaseReady` has resolved
+ * The database, through the current leader tab. Read it at the point of use, after `whenDatabaseReady` resolved
  */
 export let pg!: LocalPg
 
 /**
- * The current connection, or a promise for the one the next `openDatabase` makes
+ * Get the current connection, or a promise of the next one
  */
 function connection(): LocalPg | Promise<LocalPg> {
   return current.value ?? new Promise((resolve) => waiting.push(resolve))
 }
 
 /**
- * Resolves once there is a connection to run queries on, immediately when there already is one
+ * Resolves once there is a connection
  *
- * Only code reaching for `pg` itself has to wait. A query through `db` waits by itself, and a live query subscribes when the connection appears
+ * Only needed before using `pg`. Queries through `db` and live queries wait by themselves
  */
 export async function whenDatabaseReady(): Promise<void> {
   await connection()
 }
 
 /**
- * Drizzle over whichever connection is current, which outlives every one of them
+ * Drizzle on the current connection. Stays valid across reconnections
  */
 export const db: LocalDb = drizzle({
   client: deferredClient(connection),
@@ -135,7 +134,7 @@ async function connect() {
     type: 'module',
   })
   made.addEventListener('message', onWorkerMessage)
-  // held from here rather than once it is connected, since the migrations write and report before that
+  // set before connecting, because the migrations write and report flushes before that
   holder = made
   const connected = (await PGliteWorker.create(made, {
     id: DB_NAME,
@@ -157,31 +156,32 @@ async function connect() {
 }
 
 /**
- * How many times the tab holding the database has been replaced, which is what a subscription has to be made again for
+ * Number of times the leader tab changed. Live queries must resubscribe on change
  *
- * A live query's views and temporary tables live in the leader's own database, so the leader going away leaves every other tab subscribed to something that no longer exists. Nothing says so: queries keep working, against the new leader, and only the subscriptions are silently dead
+ * A live query's views live in the leader's database. When the leader leaves, queries still work but subscriptions silently die
  */
 export const leaderEpoch = shallowRef(0)
 
 /**
- * How long a leader change is given to be announced in full, in ms. The two announcements of one change arrive a few milliseconds apart
+ * Delay in ms to receive both announcements of a leader change
  */
+// the two announcements arrive a few milliseconds apart
 const ANNOUNCEMENTS_IN = 100
 
 /**
- * Follow a connection's leader, so `leaderEpoch` counts the changes that cost this tab its subscriptions
+ * Increment `leaderEpoch` when the connection's leader changes
  *
- * The count moves only once the connection has a leader again. A change is announced before one has been elected, and announced a second time a few milliseconds later, and the second announcement rejects whatever the first one set going with `LeaderChangedError` — so anything subscribed or queried in answer to the first announcement is lost
+ * We wait until a new leader is elected. A change is announced twice, and the second announcement rejects work started on the first with `LeaderChangedError`
  */
 function watchLeader(connected: LocalPg) {
   let settling = false
   connected.onLeaderChange(() => {
-    // the election every tab runs at startup announces a leader too, before the connection is ready and before anything is subscribed
+    // ignore the startup election, before anything is subscribed
     if (!connected.ready || current.value !== connected || settling) {
       return
     }
     settling = true
-    // both announcements have to be in before the wait for a leader starts: they arrive in either order, and only one of them marks the connection as having no leader, so starting on the other one would wait for a leader that is still the old one and find it already there
+    // wait for both announcements. they arrive in any order, and only one marks the connection as leaderless
     setTimeout(() => {
       void connected.waitReady.then(() => {
         settling = false
@@ -194,7 +194,7 @@ function watchLeader(connected: LocalPg) {
 }
 
 /**
- * Stop listening to a worker, and let go of it if it is the one held
+ * Stop listening to a worker, and release it if it is `holder`
  */
 function forget(worker: Worker) {
   worker.removeEventListener('message', onWorkerMessage)
@@ -204,7 +204,7 @@ function forget(worker: Worker) {
 }
 
 function onWorkerMessage(event: MessageEvent) {
-  // a worker that has been terminated sends nothing more, but what it had already posted still arrives, and a report from the one before would say the wrong thing about the one held now
+  // ignore late reports from a terminated worker
   if (event.target !== holder || event.data?.type !== FLUSH_REPORT) {
     return
   }
@@ -214,11 +214,11 @@ function onWorkerMessage(event: MessageEvent) {
 }
 
 /**
- * Write the database to disk and wait for it, starting a round again if the last one gave up
+ * Write the database to disk and wait for it. Retries if the last round gave up
  *
- * Called while there is still time, such as when the tab is hidden or while a dialog holds the page. It is no use on `pagehide`, which fires about two milliseconds before the page is frozen and, on a page that is going away, before `visibilitychange` as well
+ * Call it when the tab is hidden or a dialog holds the page. `pagehide` is too late, the page freezes 2ms after it
  *
- * @returns Whether the database is on disk. False where it isn't, or where the worker didn't answer in time, so a caller must not report the data as saved on the strength of this resolving
+ * @returns True if the database is on disk. False on failure or timeout
  */
 export function drainDatabase(): Promise<boolean> {
   const target = holder
@@ -243,7 +243,7 @@ export function drainDatabase(): Promise<boolean> {
 }
 
 /**
- * Disconnect from the worker, which releases the lock the leader holds and hands the database to another tab
+ * Disconnect from the worker. If this tab is the leader, another tab takes over the database
  */
 export async function closeDatabase() {
   const connected = current.value
@@ -253,18 +253,18 @@ export async function closeDatabase() {
   if (holder) {
     forget(holder)
   }
-  // the state belonged to the worker this closes, and a tab that opens one again is told about its own
+  // the next worker reports its own state
   unflushed.value = false
   flushFailures.value = 0
   await connected?.close()
 }
 
 /**
- * Ask the browser to keep the local database when the device runs out of room, which it otherwise evicts without asking. Everything written offline and not uploaded yet lives here
+ * Ask the browser not to evict the local database when storage runs low
  *
- * Chrome decides from how much the site is used and Firefox asks the user, so this belongs in a click and never in startup code. A refusal is silent, and asking again later is allowed
+ * Call it from a click, because Firefox asks the user. Asking again later is allowed
  *
- * @returns Whether the storage is kept now
+ * @returns True if the storage is persistent
  */
 export async function requestPersistence(): Promise<boolean> {
   if (typeof navigator.storage?.persist !== 'function') {
@@ -275,20 +275,20 @@ export async function requestPersistence(): Promise<boolean> {
   )
 }
 
-// not awaited: the app paints its skeletons, and its unlock modal, while Postgres and its WebAssembly are still loading
+// not awaited, so the app renders while PGlite loads
 openDatabase().catch((err) =>
   console.error('Failed to open the local database', err),
 )
 
 /**
- * A Drizzle select, typed from the builder itself
+ * Drizzle select, typed from the builder
  */
 type LiveSelect<T extends unknown[]> = SQLWrapper & {
   _: { result: T; config: PgSelectConfig }
 }
 
 /**
- * A live query subscription, with the connection and the leader it was made against
+ * Live query subscription, with its connection and leader
  */
 type Subscription = {
   connection: LocalPg
@@ -297,11 +297,9 @@ type Subscription = {
 }
 
 /**
- * Tear a subscription down
+ * Unsubscribe a live query. Does nothing if its connection is closed
  *
- * A subscription's views, temporary tables and prepared statements live in the leader's own database, and dropping them is a query like any other. A closed connection has no channel left to send it on and nothing left to drop, so it is left alone
- *
- * A leader that replaced the one the subscription was made against is different: it never held any of that, so the drop fails on the prepared statements, which PGlite deallocates by name without an `if exists`. It is sent anyway, because sending it is also what takes the subscription's notification listener off this tab — those live in the client, not in the database, and outlive the leader that the subscription belonged to. Left in place they answer every later write by querying views that are not there, which is a `relation ... does not exist` for as long as the tab is open, where sending the drop costs one of them once
+ * On a new leader the unsubscribe fails, because the views are gone. We still send it, because it also removes the notification listener from this tab
  */
 async function drop(subscription: Subscription) {
   if (subscription.connection.closed) {
@@ -311,7 +309,7 @@ async function drop(subscription: Subscription) {
   try {
     await subscription.unsubscribe()
   } catch (err) {
-    // a drop aimed at a leader that never held it fails by design, and has done its work by then
+    // expected to fail on a new leader
     if (!stale) {
       throw err
     }
@@ -319,12 +317,10 @@ async function drop(subscription: Subscription) {
 }
 
 /**
- * Live query on a Drizzle select, with rows mapped the way Drizzle maps its own results: property names and decoded values
+ * Live query on a Drizzle select, with rows mapped like Drizzle results. Resubscribes on reconnection
  *
- * Resubscribes when the tab reconnects to the worker, since the connection it was closed with delivers nothing
- *
- * @param query The select to watch, or a getter returning it, which resubscribes whenever what it reads changes
- * @param key The column that identifies a row, which the incremental query diffs by
+ * @param query Select to watch, or a getter of it. A getter resubscribes when its dependencies change
+ * @param key Column identifying a row, used to diff results
  */
 export function liveIncrementalQuery<T extends unknown[]>(
   query: LiveSelect<T> | (() => LiveSelect<T>),
@@ -337,7 +333,7 @@ export function liveIncrementalQuery<T extends unknown[]>(
   const rows = shallowRef<T>()
   let held: Subscription | undefined
 
-  // every caller leaves this running, so a teardown that fails has nowhere to report but here
+  // nobody awaits the teardown, so we log its errors here
   async function stop() {
     const previous = held
     held = undefined
@@ -347,7 +343,7 @@ export function liveIncrementalQuery<T extends unknown[]>(
     try {
       await drop(previous)
     } catch (err) {
-      // what is left behind is a few views in a database this query no longer reads, which is not worth failing the subscription that replaces it over
+      // at worst some unused views stay behind
       console.warn('Failed to unsubscribe a live query', err)
     }
   }
@@ -361,7 +357,7 @@ export function liveIncrementalQuery<T extends unknown[]>(
       }
       const { sql, params } = dialect.sqlToQuery(select.getSQL())
       const fields = orderSelectedFields(select._.config.fields)
-      // the connection and the leader this subscription belongs to, so one made later isn't unsubscribed by an answer arriving late
+      // captured, so a late answer doesn't unsubscribe a newer subscription
       const connection = connected
       const epoch = leaderEpoch.value
       void connected.live

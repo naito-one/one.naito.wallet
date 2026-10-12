@@ -26,7 +26,7 @@ const failed = useErrorToast()
 
 const creating = computed(() => props.account === null)
 
-// a wallet reports in one currency, so a new account starts on it rather than on whichever the list of currencies holds first
+// new accounts default to the wallet's currency
 const walletCurrency = useWalletCurrency(() => props.walletId)
 
 const formSchema = computed(() =>
@@ -37,11 +37,11 @@ const formSchema = computed(() =>
     color: coercedString.pipe(
       z.string().nonempty({ error: t('validation.nonempty') }),
     ),
-    // not an enum: an account synced from another device may name a currency this version does not offer, and editing it must not silently change it
+    // not an enum, so editing an account keeps a currency this version doesn't offer
     currency: coercedString.pipe(
       z.string().nonempty({ error: t('validation.nonempty') }),
     ),
-    // a blank balance means the user is not stating one, which a number would turn into zero
+    // blank means no opening balance, not zero
     balance: coercedString.pipe(
       z
         .string()
@@ -70,7 +70,7 @@ function blank(): Schema {
 }
 
 /**
- * A moment as a `datetime-local` input writes it: no zone, no seconds
+ * Format a moment for a `datetime-local` input, without zone or seconds
  */
 function localInput(moment: DateTime) {
   return moment

@@ -14,20 +14,19 @@ const props = defineProps<{ view: StatisticsView }>()
 const { t, locale } = useI18n()
 
 /**
- * What the shown accounts held at the end of each bucket of the period
+ * Balance of the shown accounts at the end of each bucket
  */
 const series = computed(() =>
   balanceSeries(props.view.opening, props.view.balance, props.view.buckets),
 )
 
 /**
- * What they held when the period ended, which is the last bucket's balance, or what they held when it started for a period holding no record at all
+ * Balance at the end of the period. The opening balance if there are no buckets
  */
 const closing = computed(
   () => series.value[series.value.length - 1] ?? props.view.opening,
 )
 
-// the balance at the end of the period before is the balance this period started on, so the two figures the trend compares are its own ends
 const change = computed(() => changeRatio(closing.value, props.view.opening))
 
 const trend = computed<ChartConfiguration>(() => ({
@@ -59,7 +58,7 @@ const trend = computed<ChartConfiguration>(() => ({
 }))
 
 /**
- * What each account held when the period ended, biggest first, so the accounts holding the money are at the top of the bars
+ * Balance of each account at the end of the period, biggest first
  */
 const byAccount = computed(() =>
   [...props.view.accounts].sort(

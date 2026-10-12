@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { lockedSession, session } from '~/lib/session'
 
-// a locked session is unlocked in place, see layouts/default.vue
+// a locked session is unlocked in place by layouts/default.vue
 const usingOffline = !session.value && !lockedSession.value
 const dismissed = ref(false)
 </script>

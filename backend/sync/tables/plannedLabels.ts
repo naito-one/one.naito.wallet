@@ -34,7 +34,7 @@ export const plannedLabelsSync = defineSyncTable({
 
     return {
       ...row,
-      // still allow relocating if we own the target
+      // moving to another target is allowed when it is in this wallet
       plannedId: keepOrRestore(
         canPlanned,
         row.plannedId,

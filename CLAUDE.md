@@ -98,28 +98,9 @@ Prettier, its one plugin (`prettier-plugin-tailwindcss`, for class sorting) and 
 
 Write valid code and don't spend effort on its style. A pre-commit hook (`.husky/pre-commit`) formats every staged file before each commit, repo-wide, in one pass. Since commits are the user's to make, you never run a formatter yourself during a task — not once, not while working, not as a last step before reporting. `prettier --write` and `prettier --check` both add nothing: the hook already covers every file it owns, and a formatter turns valid input into valid output, so there is nothing to confirm either way. A task has no formatting step at all, which makes the order write, typecheck, test, report.
 
-## Comment style
+## Comments
 
-**Never wrap comment lines.** One line per thought, however long it runs. Do not reflow to a column width, and do not break a sentence across two `*` lines.
-
-JSDoc always uses the three-line block form, never `/** collapsed */`:
-
-```ts
-/**
- * kg/L
- */
-export const WATER_DENSITY = 1
-```
-
-Separate paragraphs inside a block with a bare `*` line. Use `@param name Description` with **no dash** before the description.
-
-JSDoc above a declaration: capital first letter, usually no trailing period, often just a unit or a semantic note. Inline `//` comments: lowercase, terse fragment, no trailing period — `sum R values then invert for U value`.
-
-On a property of a type or interface, a comment relevant to whoever uses the type goes in a `/**` block above it, so it shows on hover. An implementation note only relevant to whoever maintains the code goes in a `//` comment at the end of the same line. A property can have both.
-
-Most functions get no comment at all. Comment only what the code cannot say itself: a unit, a constraint, the reason for an odd cast, a link to where an algorithm came from. Never restate what the next line does, and never narrate history — see `docs/decisions.md` for where rationale belongs.
-
-Write comments using plain-English sentences, without stacked clauses or ambiguous pronouns. Implementation jargon is fine, and shortened forms can be acceptable, but the highest priority is a comment you understand the first time you read it.
+Comments are the `comments` skill's job. Run it as the last step of any change that touched code, after the typecheck and the tests, before reporting.
 
 ## Gotchas
 

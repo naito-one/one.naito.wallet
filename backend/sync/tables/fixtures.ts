@@ -21,21 +21,18 @@ import { acceptWrites } from '../engine'
 import { createDrizzleSyncStore } from '../store'
 import { Caller, Row, SyncTableConfig } from '../types'
 
-/**
- * Rows for the `*.db.test.ts` suites, which `encore test` runs against a database of its own
- *
- * Nothing here reads key material, so every binary column holds one byte and every cipher suite is a placeholder
- */
+// fixtures for the `*.db.test.ts` suites
+// nothing here reads key material, so every binary column holds one byte and every cipher suite is a placeholder
 
 const MATERIAL = Buffer.from([0]).toString('base64')
 
 /**
- * Old enough that an incremental sync since it covers every row a test wrote
+ * Date of every fixture. Old enough that an incremental sync from it covers every row a test wrote
  */
 export const BEFORE = new Date(Date.now() - 60 * 1000)
 
 /**
- * Newer than every fixture, so last-write-wins stores a write dated with it, and not far enough ahead of the server's clock to be refused
+ * Newer than every fixture, so last-write-wins stores a write dated with it. Not far enough ahead of the server's clock to be refused
  */
 export const LATER = new Date()
 
@@ -50,9 +47,9 @@ export const caller = (userId: string, sessionId = SESSION): Caller => ({
 const sealed = { payload: MATERIAL, cipherSuite: 'suite' }
 
 /**
- * What a stream does with one incoming batch, rolled back once stored
+ * Store one batch the way a stream does, then roll it back
  *
- * @returns The rows `config`'s table holds for the ids written once the batch is stored, in the order written. A row last-write-wins kept comes back as it was
+ * @returns The stored version of each written row, in the order written. A row that last-write-wins kept comes back unchanged
  */
 export async function write(
   config: SyncTableConfig,
@@ -98,7 +95,7 @@ export interface GrantFixture {
 }
 
 /**
- * Create rows through `executor` and, for a suite that commits rather than rolling back, delete them again
+ * Create test rows through `executor`. A suite that commits instead of rolling back deletes them with `cleanup`
  */
 export function createFixtures(executor: Executor = db) {
   const userIds: string[] = []
@@ -232,7 +229,7 @@ export function createFixtures(executor: Executor = db) {
     },
 
     /**
-     * A session of `userId`, expired when `expiresAt` is past
+     * Create a session of `userId`. Pass an `expiresAt` in the past for an expired session
      */
     async session(
       userId: string,
@@ -250,14 +247,16 @@ export function createFixtures(executor: Executor = db) {
     },
 
     /**
-     * The rotation flag row alone, without the `wallets.rotating` column `lockWallet` publishes beside it. Enough for the access checks, which read this row. A test that reads the column takes the lock through `lockWallet` instead
+     * Insert only the `wallet_rotations` row of a rotation lock, without setting `wallets.rotating` like `lockWallet` does
+     *
+     * The access checks only read this row. A test that reads `wallets.rotating` takes the lock through `lockWallet` instead
      */
     async lockRow(walletId: string, sessionId: string) {
       await executor.insert(walletRotations).values({ walletId, sessionId })
     },
 
     /**
-     * A wallet id no row uses, for the case of a wallet deleted while a device was offline
+     * Get the id of a deleted wallet, like a wallet hard deleted while a device was offline
      */
     async goneWallet(): Promise<string> {
       const [wallet] = await executor
@@ -269,7 +268,9 @@ export function createFixtures(executor: Executor = db) {
     },
 
     /**
-     * Delete everything created here. Wallets first, since a grant a user issued has no cascade back to them
+     * Delete every row these fixtures created
+     *
+     * Wallets go first, because deleting a user doesn't cascade to the grants they issued
      */
     async cleanup() {
       if (walletIds.length > 0) {

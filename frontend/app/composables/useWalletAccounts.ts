@@ -4,9 +4,9 @@ import * as schema from '~/db/schema'
 import { balanceAsOf, type AccountWithBalance } from '~/lib/accounts'
 
 /**
- * Every account of a wallet with its live balance
+ * Get every account of a wallet with its live balance
  *
- * The caller's page has to declare the `accounts` and `records` streams in its route meta
+ * The page has to declare the `accounts` and `records` streams in its route meta
  */
 export default function useWalletAccounts(walletId: MaybeRefOrGetter<string>) {
   const id = () => toValue(walletId)
@@ -16,7 +16,7 @@ export default function useWalletAccounts(walletId: MaybeRefOrGetter<string>) {
       db
         .select({
           ...getTableColumns(schema.accounts),
-          // records dated in the future are left out, so the balance is what the account holds today
+          // leave out future records, so the balance is today's
           balance: balanceAsOf(sql`now()`),
         })
         .from(schema.accounts)
@@ -44,7 +44,7 @@ export default function useWalletAccounts(walletId: MaybeRefOrGetter<string>) {
     accounts: accountList,
     accountsById,
     /**
-     * The live query behind the accounts, for the caller to pass to `useFirstSync`
+     * The live query behind the accounts, for `useFirstSync`
      */
     query: accounts,
   }

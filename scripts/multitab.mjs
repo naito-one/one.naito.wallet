@@ -1,25 +1,20 @@
-/**
- * Drive two tabs through a leader change and report what the app does about it
- *
- * The tab holding the local database is the leader, and every other tab sends it their queries. Losing that tab costs the others their live query subscriptions, since the views and temporary tables behind them live in the leader's own database, and rejects whatever they had in flight with PGlite's `LeaderChangedError`. This runs the case that found those: two tabs on one page, the first sent through the back/forward cache, then closed
- *
- * Usage:
- *
- *     cd frontend && pnpm generate --envName dev
- *     node scripts/serve-static.mjs frontend/.output/public 34180 &
- *     node scripts/multitab.mjs http://localhost:34180/wallets/<id>/accounts
- *
- * What the counts mean:
- *
- * - `Channel is closed` and `Failed to unsubscribe` must stay at 0. Each means a subscription was torn down on a connection that could not carry it
- * - `Prepared statement gone` is expected a handful of times at a leader change and never again: dropping a subscription against the leader that replaced the one holding it is how its notification listener is taken off the tab, and PGlite deallocates by name without an `if exists`, so the drop itself fails. One per subscription, once. Growing with every write afterwards is the bug it prevents — a dead subscription answering writes by querying views that are not there
- * - `Leader changed` is a query that was in flight when the leader went away. Nothing retries one, so each is a promise the app abandoned — check whether any view stayed stuck before deciding it is only noise
- * - `Failed query` is the same thing with a Drizzle query behind it, which names the statement that was lost
- *
- * `INIT_SCRIPT` runs in every tab before anything else. `window.Worker=function(){throw new Error("x")}` keeps PGlite out of the way, which is how to tell an app-level problem from one in the local database
- *
- * Needs Node 22 for its global `WebSocket`
- */
+// drive two tabs through a leader change and count the errors the app logs
+// the leader tab holds the local database, and the other tabs send it their queries. when it goes away, the others lose their live query subscriptions and their queries in flight fail with `LeaderChangedError`
+// we open two tabs on one page, send the first through the back/forward cache, then close it
+//
+// usage:
+//   cd frontend && pnpm generate --envName dev
+//   node scripts/serve-static.mjs frontend/.output/public 34180 &
+//   node scripts/multitab.mjs http://localhost:34180/wallets/<id>/accounts
+//
+// what the counts mean:
+// - `Channel is closed` and `Failed to unsubscribe` must stay at 0. each is a subscription torn down on a connection that can't carry it
+// - `Prepared statement gone` is expected once per subscription at a leader change. PGlite drops the dead subscription's statement without `if exists`, so the drop fails. a count growing with every write is a bug: a dead subscription is still querying missing views
+// - `Leader changed` is a query in flight when the leader went away. nothing retries it, so check that no view stayed stuck
+// - `Failed query` is the same, with the Drizzle statement that was lost
+//
+// `INIT_SCRIPT` runs in every tab before anything else. `window.Worker=function(){throw new Error("x")}` disables PGlite, to tell an app problem from a local database one
+// needs Node 22 for its global `WebSocket`
 import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -93,7 +88,7 @@ const events = []
 const tabs = new Map()
 const seen = []
 
-// what a leader change costs, and the crash that used to come with it
+// errors a leader change can log
 const WATCHED = [
   ['Channel is closed', /Channel is closed|InvalidStateError/],
   ['Failed to unsubscribe', /Failed to unsubscribe/],
@@ -175,7 +170,7 @@ async function openTab(name) {
 }
 
 /**
- * Whether a tab still answers, which a wedged main thread does not
+ * Returns true if a tab still answers. A tab with a stuck main thread doesn't
  */
 async function alive(tab) {
   try {
@@ -246,6 +241,6 @@ if (first) {
 
 ws.close()
 chrome.kill()
-// a closed connection's teardown throwing is a regression, the rest is for reading
+// only these fail the run. the other counts are for reading
 const REGRESSIONS = ['Channel is closed', 'Failed to unsubscribe']
 process.exit(seen.some((hit) => REGRESSIONS.includes(hit.name)) ? 1 : 0)

@@ -6,12 +6,12 @@ const props = defineProps<{
   loading: boolean
   accounts: AccountWithBalance[]
   /**
-   * The wallet's own currency, which the total is shown in
+   * Currency of the wallet and of the total
    */
   currency: string
 }>()
 
-// TODO: handle the fact that there can be many currencies
+// TODO: handle accounts in other currencies
 const total = computed(() =>
   props.accounts.reduce(
     (sum, account) => sum + moneyToNumber(account.balance),

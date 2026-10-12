@@ -12,7 +12,7 @@ import {
 import { negateMoney, type Money } from './money'
 
 /**
- * What the user fills in for one record. The category of a transfer is decided for them, so it is not here
+ * Form values of a record
  */
 export interface RecordInput {
   accountId: string
@@ -25,9 +25,7 @@ export interface RecordInput {
 }
 
 /**
- * Attach exactly `labelIds` to `recordId`, reviving the rows a label removed earlier left behind
- *
- * A removed label is soft deleted rather than dropped, since every device has to learn it is gone
+ * Set the labels of `recordId` to exactly `labelIds`. Removed labels are soft deleted, so every device learns about it
  */
 async function setLabels(tx: LocalTx, recordId: string, labelIds: string[]) {
   const existing = await tx
@@ -66,30 +64,26 @@ async function setLabels(tx: LocalTx, recordId: string, labelIds: string[]) {
 }
 
 /**
- * What a record points at, and which identifier to store it under
+ * References and id of a record to insert
  */
 export interface RecordLinks {
   debtId?: string | null
   transferId?: string | null
   plannedId?: string | null
   /**
-   * The identifier to store the record under, rather than a fresh one
-   *
-   * An occurrence of a planned payment derives its own, so every device writes the same row for it
+   * Id of the record. Set for an occurrence of a planned payment, so every device writes the same row
    */
   id?: string
   /**
-   * Leave a record already stored under `id` exactly as it is, instead of failing on the identifier it already holds
-   *
-   * What validating an occurrence wants: the row that is there is a decision somebody already made, on this device or another, and the amount or the date on it may be what the user changed afterwards
+   * True to keep an existing record with `id` unchanged instead of failing. Used to validate an occurrence, because the user may have edited it since
    */
   ifAbsent?: boolean
 }
 
 /**
- * Store one record inside a transaction the caller owns, which is how a debt writes the record that opens it
+ * Store a record inside the caller's transaction
  *
- * @returns The record's id, whether this call stored it or found it already there
+ * @returns The record's id, even if it already existed
  */
 export async function insertRecord(
   tx: LocalTx,
@@ -115,14 +109,14 @@ export async function insertRecord(
     await setLabels(tx, id, input.labelIds)
     return id
   }
-  // the labels belong to the row this call stored, so a row that was already there keeps the ones it carries
+  // only set the labels on a row we stored, an existing row keeps its own
   const stored = await tx
     .insert(schema.records)
     .values(values)
     .onConflictDoUpdate({
       target: schema.records.id,
       set: { ...values, deleted: false },
-      // a row the user deleted is written again, since the occurrence it stood for is offered once more. a row that is there is a decision somebody made and is left exactly as it is
+      // overwrite a deleted row, because its occurrence is offered again
       setWhere: eq(schema.records.deleted, true),
     })
     .returning({ id: schema.records.id })
@@ -133,7 +127,7 @@ export async function insertRecord(
 }
 
 /**
- * Whether this device holds a record under `id` that is not deleted
+ * Returns true if a record with `id` is stored and not deleted
  */
 export async function hasRecord(tx: LocalTx, id: string): Promise<boolean> {
   const [held] = await tx
@@ -144,7 +138,7 @@ export async function hasRecord(tx: LocalTx, id: string): Promise<boolean> {
 }
 
 /**
- * Store one record
+ * Store a record
  *
  * @returns The new record's id
  */
@@ -153,25 +147,23 @@ export async function createRecord(input: RecordInput) {
 }
 
 /**
- * Store a transfer as two records naming each other: `value` applies to `input.accountId` with the sign it carries, and the opposite of it reaches `toAccountId`
+ * Store a transfer as two records referencing each other, with `value` on `input.accountId` and its opposite on `toAccountId`
  *
- * Both halves carry the wallet's `transfers` category, which is what makes each of them read as a transfer and what statistics exclude. `transferId` only pairs them
+ * Both records use the `transfers` category, which statistics exclude
  *
- * @returns The id of the record money leaves
+ * @returns The id of the outgoing record
  */
 export async function createTransfer(input: RecordInput, toAccountId: string) {
   return db.transaction((tx) => insertTransfer(tx, input, toAccountId))
 }
 
 /**
- * Store a transfer as two records naming each other, inside a transaction the caller owns
+ * Store a transfer as two records referencing each other, inside the caller's transaction
  *
- * `value` applies to `input.accountId` with the sign it carries, so a negative one is money leaving it, and the opposite of it reaches `toAccountId`
+ * `value` goes on `input.accountId` and its opposite on `toAccountId`
  *
- * Both halves are stamped with their own identifier before either is stored, so each names the other from the start and neither needs a second write
- *
- * @param links The identifier to store each half under, rather than fresh ones, and whether a half already stored is left as it is. An occurrence of a planned transfer derives both
- * @returns The id of the record money leaves
+ * @param links Ids and `ifAbsent` for both records, set for an occurrence of a planned transfer
+ * @returns The id of the outgoing record
  */
 export async function insertTransfer(
   tx: LocalTx,
@@ -185,7 +177,7 @@ export async function insertTransfer(
   } = {},
 ) {
   const fromId = links.fromId ?? crypto.randomUUID()
-  // both halves are written together, so finding the first one already there means the pair is there
+  // both records are written together, so if the first exists the second does too
   if (links.ifAbsent && (await hasRecord(tx, fromId))) {
     return fromId
   }
@@ -214,27 +206,25 @@ export async function insertTransfer(
 }
 
 /**
- * What an edit says about where a record points
+ * References of an edited record
  */
 export interface RecordEdit {
   /**
-   * The debt to book the record on, or null to take it off the one it is on. Left out, the record keeps the debt it carries
+   * Debt of the record. Null removes it from its debt, undefined keeps its debt
    */
   debtId?: string | null
   /**
-   * The account the money reaches, which is what makes the record a transfer between two of the wallet's accounts
+   * Receiving account, which makes the record a transfer within the wallet
    *
-   * A string pairs the record with that account, writing the other half when there is none yet. Null leaves the record standing alone, soft deleting the half it was paired with, which is both an ordinary record and a transfer out of the wallet. Left out, the record keeps the pairing it carries
+   * An id pairs the record with a record on that account. Null soft deletes the paired record. Undefined keeps the pairing
    */
   toAccountId?: string | null
 }
 
 /**
- * Overwrite a record with what the user filled in, and the other half of a transfer along with it
+ * Update a record and its paired transfer record, inside the caller's transaction
  *
- * A record of a debt takes the category its new sign calls for rather than the one the user picked, so flipping the sign turns lending into being repaid on its own
- *
- * The pairing follows `links.toAccountId`, so one edit can turn an expense into a transfer and a transfer back into an expense. A half whose counterpart this device does not hold counts as no pair, so pairing writes it a new one rather than editing a row it cannot see
+ * `links.toAccountId` can turn an expense into a transfer and back. If the paired record isn't stored on this device, we create a new one
  */
 export async function writeRecord(
   tx: LocalTx,
@@ -242,14 +232,13 @@ export async function writeRecord(
   input: RecordInput,
   links: RecordEdit = {},
 ): Promise<void> {
-  // leaving the link out keeps the one the record carries, so only a caller that offers the control decides it
   const debtId = links.debtId === undefined ? record.debtId : links.debtId
   if (debtId && links.toAccountId) {
     throw new Error(
       `Record ${record.id} cannot be on debt ${debtId} and a transfer at once`,
     )
   }
-  // `writePair` returns an identifier whenever the record ends up paired, so what the edit leaves the record as is known before either half is written
+  // known before writing, because `writePair` returns an id whenever the record ends up paired
   const paired =
     links.toAccountId === undefined
       ? Boolean(record.transferId)
@@ -281,7 +270,7 @@ export async function writeRecord(
   if (links.toAccountId !== undefined || !transferId) {
     return
   }
-  // a record cannot be linked both to a debt and a transfer, so no need for the special debt checks below. the half keeps the account it is on, since the caller said nothing about where the money goes
+  // a transfer can't be on a debt, so the debt checks below don't apply. the paired record keeps its account
   await tx
     .update(schema.records)
     .set({
@@ -301,11 +290,11 @@ export async function writeRecord(
 }
 
 /**
- * The category a record takes after an edit, which is not always the one the user picked
+ * Get the category of a record after an edit
  *
- * A record of a debt takes the category the direction of the money calls for. A record paired with another account takes the wallet's `transfers` category, so pairing an ordinary record files it as a transfer rather than leaving it under the category it was an expense in
+ * A debt record gets the category matching its sign. A transfer gets the `transfers` category. Other records keep the user's choice
  *
- * @param paired Whether the record ends up paired with another of the wallet's accounts
+ * @param paired True if the record ends up paired
  */
 async function editCategory(
   tx: LocalTx,
@@ -331,7 +320,7 @@ async function editCategory(
   )
   const categoryId = recordCategory({
     transfer: true,
-    // a record that already reads as a transfer keeps the category it carries, since a wallet can hold more than one category with the `transfers` key
+    // a transfer keeps its category, because a wallet can have several categories with the `transfers` key
     stored: isTransfer(category, record.transferId) ? record.categoryId : null,
     transfers: transfers ?? undefined,
     chosen: input.categoryId,
@@ -345,10 +334,10 @@ async function editCategory(
 }
 
 /**
- * Bring the other half of a transfer in line with the edit, and name the identifier the record is now paired with
+ * Update, create or delete the paired record of a transfer to match the edit
  *
- * @param toAccountId The account the money reaches, or null for a record that stands alone
- * @returns The other half's id, or null once the record has no pair
+ * @param toAccountId Receiving account. Null for a record without a pair
+ * @returns Id of the paired record. Null if there is none
  */
 async function writePair(
   tx: LocalTx,
@@ -359,13 +348,13 @@ async function writePair(
   const held = await recordPair(tx, record)
   if (!toAccountId) {
     if (held) {
-      // the half alone, not the pair `removeRecord` would take: the record it was paired with is the one being edited
+      // not `removeRecord`, because that would delete the edited record too
       await softDeleteRecords(tx, [held.id])
     }
     return null
   }
   if (!held) {
-    // the new half goes on the same schedule as the record it pairs with, so a planned payment keeps producing both of them
+    // same planned payment as the edited record, so the schedule keeps producing both
     return insertRecord(
       tx,
       {
@@ -395,7 +384,7 @@ async function writePair(
 }
 
 /**
- * The other half of a transfer, when the two name each other and this device holds it. A link whose target is missing is not a link
+ * Get the paired record of a transfer. Null if the records don't reference each other or the pair isn't stored
  */
 export async function recordPair(
   tx: LocalTx,
@@ -418,7 +407,7 @@ export async function recordPair(
 }
 
 /**
- * The other half of a transfer, when the two name each other and this device holds it
+ * Get the paired record of a transfer, in its own transaction
  */
 export async function loadRecordPair(
   record: schema.Record,
@@ -427,7 +416,7 @@ export async function loadRecordPair(
 }
 
 /**
- * Overwrite a record with what the user filled in, and the other half of a transfer along with it
+ * Update a record and its paired transfer record
  */
 export async function updateRecord(
   record: schema.Record,
@@ -437,9 +426,6 @@ export async function updateRecord(
   await db.transaction((tx) => writeRecord(tx, record, input, links))
 }
 
-/**
- * The wallet an account belongs to
- */
 export async function accountWallet(tx: LocalTx, accountId: string) {
   const [account] = await tx
     .select({ walletId: schema.accounts.walletId })
@@ -451,9 +437,6 @@ export async function accountWallet(tx: LocalTx, accountId: string) {
   return account.walletId
 }
 
-/**
- * The wallet a debt belongs to. A record names no wallet of its own, so the debt it hangs on is what points at one
- */
 async function debtWallet(tx: LocalTx, debtId: string) {
   const [debt] = await tx
     .select({ walletId: schema.debts.walletId })
@@ -468,13 +451,12 @@ async function debtWallet(tx: LocalTx, debtId: string) {
 }
 
 /**
- * Soft delete a record inside a transaction the caller owns, and the other half of a transfer along with it
+ * Soft delete a record and its paired transfer record, inside the caller's transaction
  */
 export async function removeRecord(
   tx: LocalTx,
   record: schema.Record,
 ): Promise<void> {
-  // an outside transfer and a half whose counterpart was never stored have nothing to take with them
   await softDeleteRecords(
     tx,
     record.transferId ? [record.id, record.transferId] : [record.id],
@@ -482,7 +464,7 @@ export async function removeRecord(
 }
 
 /**
- * Soft delete records and the labels on them, so every device learns they are gone
+ * Soft delete records and their labels
  */
 async function softDeleteRecords(tx: LocalTx, ids: string[]): Promise<void> {
   await tx
@@ -496,7 +478,7 @@ async function softDeleteRecords(tx: LocalTx, ids: string[]): Promise<void> {
 }
 
 /**
- * Soft delete a record, and the other half of a transfer along with it, so every device learns it is gone
+ * Soft delete a record and its paired transfer record
  */
 export async function deleteRecord(record: schema.Record): Promise<void> {
   await db.transaction((tx) => removeRecord(tx, record))

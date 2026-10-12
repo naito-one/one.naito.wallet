@@ -1,16 +1,16 @@
 import type { PGlite } from '@electric-sql/pglite'
 
 /**
- * What a deferred client needs of a connection. These two are everything Drizzle's PGlite driver calls
+ * Methods of a connection called by Drizzle's PGlite driver
  */
 type Queryable = Pick<PGlite, 'query' | 'transaction'>
 
 /**
- * A client that runs every query on whichever connection it is given at the time, and waits when it is given a promise rather than failing
+ * Create a client that runs queries on the current connection, and waits while there is none
  *
- * This is what lets the app build and run queries before the local database has finished opening, and keeps the one Drizzle instance valid across the close and reopen a restored tab makes
+ * Lets the app query before the database opened, and keeps one Drizzle instance across reconnections
  *
- * @param connection The connection to run on, or a promise for the next one there will be
+ * @param connection Get the current connection, or a promise of the next one
  */
 export function deferredClient(
   connection: () => Queryable | Promise<Queryable>,

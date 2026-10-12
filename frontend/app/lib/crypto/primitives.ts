@@ -9,12 +9,14 @@ import { randomBytes } from '@noble/hashes/utils.js'
 import { registerSuites } from './registry'
 
 /**
- * The platform's cryptographically secure pseudo-random generator, returning `L` bytes (docs/security-whitepaper.md, Section 4's `PRG`)
+ * Get `L` cryptographically secure random bytes (docs/security-whitepaper.md, Section 4)
  */
 export const PRG = randomBytes
 
 /**
- * `fields` joined with `||`, each prefixed with its length as a big-endian `uint32`, so no bytes can move from one field to the next (docs/security-whitepaper.md, Section 4)
+ * Concatenate `fields`, each prefixed with its length as a big-endian `uint32` (docs/security-whitepaper.md, Section 4)
+ *
+ * The length prefix makes sure no bytes can move from one field to the next
  */
 export function joinFields(fields: Uint8Array[]): Uint8Array {
   return Buffer.concat(
@@ -27,18 +29,18 @@ export function joinFields(fields: Uint8Array[]): Uint8Array {
 }
 
 /**
- * Password-based key derivation (docs/security-whitepaper.md, Section 4's `PBKDF`)
+ * Password-based key derivation (docs/security-whitepaper.md, Section 4)
  */
 export interface PbkdfSuite {
   cipherSuite: string
   /**
-   * Stretches `password` into `L` bytes, at a cost that makes each guess expensive
+   * Derive `L` bytes from `password`. Slow on purpose, so each password guess is expensive
    */
   PBKDF(password: Uint8Array, salt: Uint8Array, L: number): Uint8Array
 }
 
 /**
- * Key derivation from an input that needs no stretching, such as a shared secret (docs/security-whitepaper.md, Section 4's `KDF`)
+ * Key derivation from a high-entropy input, such as a shared secret (docs/security-whitepaper.md, Section 4)
  */
 export interface KdfSuite {
   cipherSuite: string
@@ -54,10 +56,10 @@ const scryptKdf = (x: Uint8Array, salt: Uint8Array, L: number) =>
 export const SCRYPT: PbkdfSuite & KdfSuite = {
   cipherSuite: 'scrypt',
   PBKDF: scryptKdf,
-  KDF: scryptKdf, // grants and greetings made before HKDF name scrypt as their `KDF`
+  KDF: scryptKdf, // old grants and greetings use scrypt as their `KDF`
 }
 /**
- * HKDF (RFC 5869) over SHA-512. Does no work to slow down an offline guess, so it belongs on an already-high-entropy input, such as a KEM's shared secret, rather than on a password
+ * HKDF (RFC 5869) over SHA-512. Fast, so never use it on a password
  */
 export const HKDF_SHA512: KdfSuite = {
   cipherSuite: 'hkdf-sha512',
@@ -65,19 +67,21 @@ export const HKDF_SHA512: KdfSuite = {
 }
 
 /**
- * Every KDF this client can still reproduce existing key material with, by the name a `wallet_grants` grant's `cipherSuite` names it with
+ * Every supported KDF, by suite name
  */
 export const kdfSuites = registerSuites([SCRYPT, HKDF_SHA512])
 
 /**
- * Every PBKDF a `users` account's `cipherSuite` may name. The server supplies that name before login, so accepting a `KDF` there would let it choose a fast one and receive an `AK` cheap enough to grind the password from
+ * Every supported PBKDF, by suite name
+ *
+ * Only slow functions belong here. The server sends the suite name before login, so a fast one would let a malicious server brute force the password from `authKey`
  */
 export const pbkdfSuites = registerSuites<PbkdfSuite>([SCRYPT])
 
 /**
- * The KDF a new grant wraps its domain key under and a new greeting derives its fingerprint with. An existing grant or greeting keeps whatever suite it names — see `kdfSuites`. A new account's PBKDF is part of `CURRENT_ACCOUNT_SUITE`
+ * KDF of new grants and greetings
  *
- * Both inputs need no stretching: a grant's is a KEM's shared secret, and a fingerprint is protected by its 30-byte length
+ * Neither needs a slow KDF. A grant derives from a KEM shared secret, and a fingerprint is 30 random bytes
  */
 export const CURRENT_KDF_SUITE = HKDF_SHA512
 
@@ -87,11 +91,13 @@ export const CURRENT_KDF_SUITE = HKDF_SHA512
 export interface AeadSuite {
   cipherSuite: string
   /**
-   * A fresh random nonce is generated and prepended to the returned ciphertext
+   * Encrypt `m` with a random nonce, prepended to the returned ciphertext
    */
   SymEnc(K: Uint8Array, m: Uint8Array, ad?: Uint8Array): Uint8Array
   /**
-   * @throws If `ad` does not match what `c` was sealed with, or `K` is wrong
+   * Decrypt `c`
+   *
+   * @throws Error if `ad` or `K` is wrong
    */
   SymDec(K: Uint8Array, c: Uint8Array, ad?: Uint8Array): Uint8Array
 }
@@ -112,16 +118,18 @@ export const XCHACHA20POLY1305 = managedAead(
   xchacha20poly1305,
 )
 /**
- * AES-256-GCM-SIV. Nonce-misuse resistant, unlike plain AES-GCM, so a colliding random nonce degrades rather than breaks confidentiality
+ * AES-256-GCM-SIV. Unlike plain AES-GCM, a repeated nonce doesn't break confidentiality
  */
 export const AES256GCMSIV = managedAead('aes256gcmsiv', gcmsiv)
 
 /**
- * Every symmetric suite this client can still open a sealed `payload` or a wrapped domain key with, by the name a sealed row's or a `wallet_grants` grant's `cipherSuite` names it with. Deleting an entry here is what actually retires a suite — anything still tagged with a removed name can no longer be opened
+ * Every supported AEAD, by suite name
+ *
+ * Removing a suite here makes every row and grant encrypted with it impossible to decrypt
  */
 export const aeadSuites = registerSuites([XCHACHA20POLY1305, AES256GCMSIV])
 
 /**
- * The suite new rows are sealed and new domain keys are wrapped under. An existing row or grant keeps whatever suite its own `cipherSuite` names — see `aeadSuites`
+ * AEAD of new rows and new grants
  */
 export const CURRENT_AEAD_SUITE = XCHACHA20POLY1305

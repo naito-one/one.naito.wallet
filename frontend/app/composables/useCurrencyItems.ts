@@ -1,7 +1,7 @@
 import { CURRENCIES } from '~/lib/accounts'
 
 /**
- * The currencies a picker offers, each named in the user's language next to its code
+ * Get the currencies a picker offers, with their name in the user's language
  */
 export default function useCurrencyItems() {
   const { t } = useI18n()

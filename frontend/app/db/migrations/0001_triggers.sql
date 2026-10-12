@@ -1,10 +1,10 @@
--- set to 'on' for the length of a transaction applying rows received from the server, by `applyRemote` in app/sync/store.ts
+-- 'on' while `applyRemote` applies rows received from the server
 CREATE FUNCTION is_remote()
 RETURNS BOOLEAN AS $$
     SELECT coalesce(current_setting('nt1.remote', true), '') = 'on'
 $$ LANGUAGE sql;--> statement-breakpoint
 
--- a local insert is stamped with the local clock, truncated to what a JS Date holds so an acknowledgement can match it exactly
+-- stamp local writes with the local clock, truncated to milliseconds so an acknowledgement matches a JS Date exactly
 CREATE FUNCTION stamp_op_time()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -15,7 +15,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;--> statement-breakpoint
 
--- last-write-wins for received rows: one older than the stored row is silently dropped, so they can be applied with a plain upsert
+-- last-write-wins: we drop a received row older than the stored one, so a plain upsert applies received rows
 -- a local update always supersedes the version it was made on, even one stamped by a clock ahead of ours
 CREATE FUNCTION replace_if_newer()
 RETURNS TRIGGER AS $$
@@ -31,7 +31,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;--> statement-breakpoint
 
--- a local write is queued for upload. a received row that replaces it has won last-write-wins, so there is nothing left to upload
+-- queue local writes for upload. a received row that replaces a local write has won, so we unqueue the local write
 CREATE FUNCTION queue_upload()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -46,7 +46,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;--> statement-breakpoint
 
--- physical deletion is local only, such as forgetting a wallet, so whatever was queued for the row goes with it
+-- a hard delete is local only, such as forgetting a wallet, so we unqueue the row
 CREATE FUNCTION forget_upload()
 RETURNS TRIGGER AS $$
 BEGIN

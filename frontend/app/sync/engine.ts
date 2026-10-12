@@ -28,27 +28,27 @@ import { createLocalStore, type LocalDb, type LocalStore } from './store'
 
 export interface SyncEngineDeps {
   /**
-   * Read on each use, since reconnecting to the worker holding the database replaces it and everything built on it
+   * Read on each use, because reconnecting to the database worker replaces the database
    */
   db: () => LocalDb
   pg: () => PGliteWithLive
   /**
-   * How many times the tab holding the database has been replaced, which the live queries below are not torn down across. Left out where no tab can take the database over, as the tests do
+   * Get how many times the tab holding the database changed. Left out in tests, where no other tab exists
    */
   leader?: () => number
   open: OpenStream
   /**
-   * `GET /api/wallets`, for the wallets a new grant brings into reach
+   * `GET /api/wallets`, to fetch wallets a new grant gives access to
    */
   findWallets: (ids: string[]) => Promise<Row[]>
   /**
-   * True if the session may still be used, asked over HTTP after a stream closed without the server saying why
+   * Returns true if the session is still valid. Asked over HTTP after a stream closed without an error
    *
-   * The browser learns no status code from a WebSocket refused at the upgrade, so a session the server has ended looks exactly like a network failure. Without asking, the streams of a session whose keys another device replaced would reconnect for ever instead of asking to login
+   * A WebSocket refused at the upgrade gives no status code, so an ended session looks like a network failure
    */
   probeSession: () => Promise<boolean>
   /**
-   * First reconnection delay in ms, doubled on every failure after it
+   * First reconnection delay in ms, doubled on every failure
    */
   retryDelay?: number
 }
@@ -66,34 +66,33 @@ interface Demand {
 }
 
 /**
- * In ms
+ * Delay in ms before a scheduled pass
  */
 const DEBOUNCE = 100
 /**
- * In ms
+ * First reconnection delay in ms
  */
 const DEFAULT_RETRY_DELAY = 1000
 /**
- * In ms
+ * Maximum reconnection delay in ms
  */
 const MAX_RETRY_DELAY = 30 * 1000
 /**
- * A stream that stayed up at least this long, in ms, reconnects at once when it drops
+ * Duration in ms after which a stream reconnects without delay when it drops
  */
 const STABLE_AFTER = 30 * 1000
 /**
  * Rows per uploaded batch
- *
- * This limit is somewhat arbitrary and it's goal is to prevent sending gigantic messages through the websocket
  */
+// arbitrary, to avoid huge WebSocket messages
 const UPLOAD_BATCH_SIZE = 200
 /**
- * In ms
+ * Default timeout in ms of `settle`
  */
 const SETTLE_TIMEOUT = 30 * 1000
 
 /**
- * Whether `table`'s rows are sealed under a wallet's domain key: `wallets` itself and every table in a wallet
+ * Returns true if the rows of `table` are sealed under a wallet's domain key
  */
 function sealsUnderDomainKey(table: ClientSyncTable): boolean {
   return table.wallet !== null && table.plaintext !== null
@@ -102,33 +101,35 @@ function sealsUnderDomainKey(table: ClientSyncTable): boolean {
 const LEVELS = [...new Set(syncTableList.map((t) => t.level))].sort(
   (a, b) => a - b,
 )
-// every wallet stream needs the user's own grant stored on the server, which is uploaded below this level
+// wallet streams need the user's own grant on the server, which is uploaded at a lower level
 const FIRST_WALLET_LEVEL = Math.min(
   ...syncTableList.filter((t) => t.scope === 'wallet').map((t) => t.level),
 ) as SyncLevel
 
-// not made with drizzle as they are used with the live query system
+// plain SQL, because the live query system needs it
 const QUEUED_QUERY =
   'SELECT table_name, count(*)::int AS count FROM sync_outbox GROUP BY table_name'
 const PEERS_QUERY = 'SELECT user_id FROM known_users WHERE NOT deleted'
 const OFFLINE_QUERY = 'SELECT wallet_id FROM offline_wallets'
 /**
- * A wallet someone else shared whose grant is dropped, whose rows are still stored here. the owner's own grant dropped means the wallet was deleted instead, which `deleteWalletsLeftElsewhere` marks on the row
+ * Wallets shared with the user whose grant is dropped, with rows still stored here
+ *
+ * The owner's own dropped grant means a deleted wallet instead, handled by `deleteWalletsLeftElsewhere`
  */
 const REVOKED_QUERY = `SELECT g.wallet_id FROM wallet_grants g
   JOIN wallets w ON w.id = g.wallet_id AND NOT w.deleted
   WHERE g.user_id = $1 AND g.granted_by <> $1 AND g.deleted`
 
 /**
- * Keeps the local database and the server in step, with nothing asked of the app beyond ordinary writes to PGlite and saying which tables it needs
+ * Syncs the local database with the server. The app only writes to PGlite and declares the tables it needs
  *
- * Downloads: opens every demanded stream, plus always `wallet_grants_held` and `known_users`, and stores what arrives in any order. Each stream resumes from its own cursor
+ * Downloads: we open every demanded stream, plus `wallet_grants_held` and `known_users`. Each stream resumes from its own cursor
  *
- * Keys: held grants are unwrapped on start, whenever they arrive, and whenever the known user who issued one is added, changed or deleted. A row that can't be opened yet is kept, and opened again whenever the keys change
+ * Keys: we unwrap held grants on start, when they arrive, and when their issuer's known-user entry changes. Rows that can't be opened are stored and retried when the keys change
  *
- * Uploads: every local write lands in the outbox by trigger. The engine opens whichever streams the outbox needs, demanded or not, and sends them level by level within each wallet, waiting for every acknowledgement before the next level
+ * Uploads: triggers fill the outbox. We open the streams it needs and upload level by level within each wallet
  *
- * Rotations: a wallet another session is rotating is refused as `unavailable`. Its streams reconnect with backoff and its rows stay queued until the rotation ends, whether it completes or is abandoned (docs/security-whitepaper.md, Section 8.3). Nothing sealed under a domain key is uploaded while `wallet_grants_held` and `known_users` aren't live, since a rotation completed while this device was away changes the key rows have to be sealed under, and its grant only opens once its issuer's current entry is stored
+ * Rotations: a wallet another session rotates is refused as `unavailable`, and its rows stay queued (docs/security-whitepaper.md, Section 8.3). We upload nothing sealed under a domain key until `wallet_grants_held` and `known_users` are live, because a rotation may have changed the key
  */
 export class SyncEngine {
   readonly status = reactive({
@@ -141,60 +142,60 @@ export class SyncEngine {
      */
     liveStreams: 0,
     /**
-     * Wallets the server refused because another session is rotating them, until one of their streams goes live or an upload to them is accepted
+     * Wallets the server refused because another session rotates them. Cleared when a stream goes live or an upload is accepted
      */
     locked: [] as string[],
     /**
-     * Flags used to wait before assuming the signification of a missing row. While a flag is false, absence means "not here yet"; once it's true, absence means "not there"
+     * Flags telling what a missing row means. While false, it may not be here yet. Once true, it doesn't exist
      */
     complete: {
       /**
-       * True if every grant already in the database is unwrapped, so a wallet with no domain key by now is one we can't read
+       * True once every stored grant is unwrapped. A wallet still without a domain key is unreadable
        */
       domainKeys: false,
       /**
-       * True when `wallet_grants_held` and `known_users` completed their initial sync on the streams open at the moment, so a grant whose issuer isn't a known user by now is one we have to verify
+       * True once the open `wallet_grants_held` and `known_users` streams are live. A grant whose issuer still isn't a known user needs verification
        */
       grantIssuers: false,
     },
     /**
-     * True when the server said the session ended, such as by logging out or changing the password on another device. Nothing reconnects until the engine starts again
+     * True if the server ended the session, such as after a logout or a password change on another device. Nothing reconnects until the engine starts again
      */
     sessionEnded: false,
     /**
-     * True while the engine has something to do itself: a pass running or due, a stream opening or handling a message, or background work in flight
+     * True while the engine has work: a pass running or due, a stream opening or handling a message, or background work
      *
-     * False means it has done everything it means to do with what it knows, so nothing more happens until new input arrives. A stream waiting on the server and one waiting out its reconnection backoff are not counted, since neither is work this device owes. `idle` settles on it
+     * Waiting for the server or for a reconnection backoff doesn't count. `idle` resolves when it is false
      */
     working: false,
     /**
-     * True while this device is not in step with the server, so what the app shows may be out of date: the engine is working, a stream hasn't caught up or is waiting to open again, or the device is offline
+     * True while the shown data may be out of date: the engine is working, a stream isn't live, or the device is offline
      *
-     * False while no session is syncing, since nothing is then expected from the server at all
+     * False while no session is syncing
      */
     busy: false,
     /**
-     * The user the engine is syncing as, or null. Reactive, unlike the private field it mirrors
+     * User the engine syncs as. Null if not syncing
      */
     syncing: null as string | null,
     /**
-     * Whether the browser says it has a network. Streams are all closed while it is false
+     * Whether the browser reports a network. All streams are closed while false
      */
     online: true,
     /**
-     * True while the app is opening a session: claiming the wallets made without an account, and starting the engine. Set through `setStarting`, since the engine isn't running yet and can't see that work itself
+     * True while the app opens a session, before the engine runs. Set with `setStarting`
      */
     starting: false,
     /**
-     * Streams that completed an initial sync at least once since the engine started, as `${table}:${domainId}`. A stream that drops and opens again stays in it, since the rows it delivered are still stored
+     * Streams that completed an initial sync since the engine started, as `${table}:${domainId}`. A stream stays in it when it reconnects
      */
     caughtUp: [] as string[],
     /**
-     * Streams the server refused before they ever went live, as `${table}:${domainId}`. None of them is opened again until the grants change, so what is stored of them is all this device will have
+     * Streams the server refused before going live, as `${table}:${domainId}`. They reopen only when the grants change
      */
     refused: [] as string[],
     /**
-     * Wallets someone else shared whose grant was dropped, whose rows are still stored here. They stay until the user keeps or deletes the wallet, so an untrusted session closing its tab takes them with it
+     * Wallets shared with the user whose grant was dropped, with rows still stored here. They stay until the user keeps or deletes the wallet
      */
     revoked: [] as string[],
   })
@@ -206,19 +207,19 @@ export class SyncEngine {
   private connections = new Map<string, Connection>()
   private retries = new Map<string, { attempts: number; at: number }>()
   /**
-   * `${table}:${id}` of rows in a batch the server refused, resent one at a time
+   * Rows of a batch the server refused, as `${table}:${id}`. They are resent one at a time
    */
   private suspects = new Set<string>()
   /**
-   * outbox entries per SQL table name
+   * Outbox entries per SQL table name
    */
   private queued = new Map<string, number>()
   /**
-   * Wallets whose rows wait for `resync` to rewind their streams' cursors, so nothing uploads what is about to be downloaded again
+   * Wallets whose cursors `resync` is rewinding. Their rows aren't uploaded meanwhile
    */
   private resyncing = new Set<string>()
   /**
-   * Streams that may not open while their cursor is being rewound, as `${table}:${domainId}`
+   * Streams kept closed while their cursor is rewound, as `${table}:${domainId}`
    */
   private rewinding = new Set<string>()
   /**
@@ -232,11 +233,11 @@ export class SyncEngine {
   private timer?: ReturnType<typeof setTimeout>
   private timerAt = 0
   /**
-   * True if the scheduled pass is only there to retry a reconnection, which nothing waits on
+   * True if the scheduled pass only retries a reconnection. It doesn't count as work
    */
   private timerIsRetry = false
   /**
-   * Work started outside a pass and not awaited by its caller, which each end by scheduling a pass
+   * Work started outside a pass and not awaited by its caller
    */
   private background = new Set<Promise<unknown>>()
   private idleWaiters = new Set<() => void>()
@@ -258,7 +259,7 @@ export class SyncEngine {
   }
 
   /**
-   * Made again when the tab reconnects to the worker, since a store holds the database it was made with
+   * Created on each use, because reconnecting to the database worker replaces the database
    */
   private get store(): LocalStore {
     const db = this.deps.db()
@@ -269,7 +270,7 @@ export class SyncEngine {
   }
 
   /**
-   * Say whether the app is opening a session, which happens before the engine runs and counts as busy
+   * Set whether the app is opening a session. Counts as busy
    */
   setStarting(starting: boolean) {
     this.status.starting = starting
@@ -277,17 +278,17 @@ export class SyncEngine {
   }
 
   /**
-   * Sync as `userId`, switching from whoever was syncing before
+   * Sync as `userId`, replacing the previous user
    */
   async start(userId: string) {
-    // the same user logging in again after the server ended their session starts over
+    // the same user logging in after their session ended starts over
     if (this.userId === userId && !this.status.sessionEnded) {
       return
     }
     await this.stop()
     this.userId = userId
     this.status.syncing = userId
-    // a session that starts downloads everything again, so no list can claim it is complete yet
+    // a new session downloads everything again
     this.status.caughtUp = []
     this.status.sessionEnded = false
     // grants stored before this session are never delivered again
@@ -297,9 +298,9 @@ export class SyncEngine {
     }
     this.status.complete.domainKeys = true
     await this.retryUndecoded()
-    // a grant dropped while this device was away is the only sign it has of a wallet deleted elsewhere
+    // a dropped grant is the only sign of a wallet deleted while this device was away
     await this.store.deleteWalletsLeftElsewhere(userId)
-    // a rotation this device started seals under its new key, whatever the grants unwrap to, once it holds the flag. one prepared under other account keys waits for a session holding them
+    // a rotation this device started seals under its new key. one prepared under other account keys waits for a session holding them
     for (const rotation of await this.store.rotations()) {
       if (
         rotation.stage !== 'locking' &&
@@ -314,7 +315,7 @@ export class SyncEngine {
         table_name: string
         count: number
       }>(QUEUED_QUERY, [], (results) => this.onQueued(results.rows)),
-      // the app writes a known user itself when it accepts a greeting link, so watching the table unwraps the grants they issued without waiting for the entry to come back from the server
+      // unwraps right away when the app adds a known user, without waiting for the server's echo
       this.deps
         .pg()
         .live.query<{ user_id: string }>(PEERS_QUERY, [], (results) =>
@@ -331,14 +332,15 @@ export class SyncEngine {
           this.onRevoked(results.rows.map((wallet) => wallet.wallet_id)),
         ),
     ])
-    // the connection and the leader these were made against. A closed connection took them down with it, so there is nothing to ask of it and no channel to ask on
+    // the live queries die with their connection, so there is nothing to unsubscribe once it is closed
     const connection = this.deps.pg()
     const leader = this.deps.leader?.()
     const unsubscribe = async () => {
       if (connection.closed) {
         return
       }
-      // a leader that replaced that one never held these, so dropping them fails on the prepared statements PGlite deallocates by name. It is asked anyway: that is what takes their notification listeners off this tab, which otherwise answer every later write by querying views that are not there. Each is asked whatever the others did, so none is left behind
+      // a new leader never held these queries, so unsubscribing fails there. we still unsubscribe, to remove their notification listeners from this tab
+      // each one is unsubscribed even if another failed
       const stale = this.deps.leader?.() !== leader
       const dropped = await Promise.allSettled(
         watched.map((query) => query.unsubscribe()),
@@ -356,7 +358,7 @@ export class SyncEngine {
   }
 
   /**
-   * Stop, and keep everything synced to this device
+   * Stop, and keep the synced data on this device
    */
   async stop() {
     this.userId = null
@@ -389,17 +391,17 @@ export class SyncEngine {
   }
 
   /**
-   * Stop, and delete everything synced to this device
+   * Stop, and delete the synced data from this device
    */
   async clear() {
     await this.stop()
     await this.store.clear()
-    // clear the caught up tables too to show the loading indicator instead of an empty list
+    // show the loading indicator instead of an empty list
     this.status.caughtUp = []
   }
 
   /**
-   * Store rows the server already holds, written outside a stream, as if a stream had delivered them
+   * Store rows the server already holds, like a stream would
    */
   async applyRemote(name: SyncTableName, rows: Row[]) {
     const table = syncTables[name]
@@ -408,11 +410,11 @@ export class SyncEngine {
   }
 
   /**
-   * Hold `tables` open until each has completed its initial sync and uploaded everything queued for it, for an operation that needs a complete local copy
+   * Wait until `tables` completed their initial sync and uploaded their queued rows, for work that needs a complete local copy
    *
-   * @param walletIds The wallets to sync wallet tables of
-   * @param options `timeout` in ms. Set `everyRowOpened` to true for an operation that has to read every row rather than only hold it: it then also waits until every row of `tables` is opened, so it never settles while one of them stays unopenable
-   * @throws If the engine isn't running, or it takes longer than the timeout
+   * @param walletIds Wallets whose wallet tables to sync
+   * @param options `timeout` in ms. `everyRowOpened` also waits until every row could be opened
+   * @throws Error if the engine isn't running, or on timeout
    */
   async settle(
     tables: SyncTableName[],
@@ -421,10 +423,10 @@ export class SyncEngine {
   ) {
     const source = `settle:${crypto.randomUUID()}`
     this.setDemand(source, tables, walletIds)
-    // whether anything the answer depends on moved since the last check. true to begin with, so the first check happens right away
+    // true if something changed since the last check. starts true to check right away
     let changed = true
     let wake: (() => void) | undefined
-    // `unsettled` asks the database questions the status can't answer itself, so every change is a reason to ask again
+    // `unsettled` queries the database, so we check again on every status change
     const stop = watch(
       this.status,
       () => {
@@ -435,7 +437,7 @@ export class SyncEngine {
     )
     try {
       const deadline = Date.now() + timeout
-      // why it isn't settled yet, which the timeout reports
+      // reported on timeout
       let reason: string | undefined = 'nothing was checked yet'
       while (reason) {
         if (Date.now() > deadline) {
@@ -444,7 +446,7 @@ export class SyncEngine {
           )
         }
         if (changed) {
-          // cleared before the check, so a change arriving during it is not taken for one the check already saw
+          // cleared before the check, so a change during the check triggers another one
           changed = false
           reason = await this.unsettled(tables, walletIds, everyRowOpened)
         } else {
@@ -465,16 +467,14 @@ export class SyncEngine {
   }
 
   /**
-   * Whether `tables` may still deliver rows this device doesn't have. Used to decide to show a loading indicator
+   * Returns true if `tables` may still deliver missing rows, to show a loading indicator
    *
-   * False as soon as each of them completed one initial sync, and it stays false while a stream drops and opens again, so a loading indicator never replaces live data. A stream the server refused counts as caught up too: it is opened again only once the grants change, so what is stored of it is all this device will have. False as well when nothing is expected: no session is syncing, the device is offline, or the server ended the session
+   * Stays false after one initial sync, even if a stream reconnects. Refused streams count as caught up. Also false while offline or not syncing
    *
-   * A wallet whose streams the engine holds back, because rows of a lower level are still queued or because it is being resynced, stays catching up until they open
-   *
-   * @param walletIds The wallets to answer for, for wallet tables
+   * @param walletIds Wallets to check for wallet tables
    */
   catchingUp(tables: SyncTableName[], walletIds: string[] = []): boolean {
-    // the session is being opened, so every stream is still to come
+    // every stream is still to come
     if (this.status.starting) {
       return true
     }
@@ -495,9 +495,9 @@ export class SyncEngine {
   }
 
   /**
-   * Why `tables` may still deliver or send rows, or undefined once nothing of them is outstanding
+   * Get why `tables` aren't settled yet. Undefined once they are
    *
-   * @param everyRowOpened Set to true when every row has to be opened, not only stored
+   * @param everyRowOpened Also wait until every row could be opened
    */
   private async unsettled(
     tables: SyncTableName[],
@@ -526,9 +526,9 @@ export class SyncEngine {
   }
 
   /**
-   * Run `work` with the streams `keys` names closed and none of them allowed to open, so nothing it changes is read or written meanwhile
+   * Run `work` while the streams `keys` are closed
    *
-   * @param wallets The wallets those streams belong to, which upload nothing meanwhile
+   * @param wallets Wallets of those streams. They upload nothing meanwhile
    */
   private async whileClosed(
     keys: string[],
@@ -551,7 +551,7 @@ export class SyncEngine {
         this.connections.delete(key)
         return [connection]
       })
-      // a message still being stored would move the cursor forward again
+      // wait for messages being stored, which would move the cursor again
       await Promise.all(closing.map((c) => c.closed))
       await work()
     } finally {
@@ -567,7 +567,7 @@ export class SyncEngine {
   }
 
   /**
-   * Download every row of `walletId` again, deleted ones included, which a first sync leaves out. Streams of the wallet already open are reopened
+   * Download every row of `walletId` again, including deleted ones a first sync leaves out
    */
   async resync(walletId: string) {
     const keys = WALLET_TABLES.map((name) => `${name}:${walletId}`)
@@ -577,11 +577,9 @@ export class SyncEngine {
   }
 
   /**
-   * Download the known-users list again, deleted entries included, which a first sync leaves out. A device missing a deleted entry can't change the password, since the server refuses a change that leaves one out, and reads an older live entry for a peer as current (docs/security-whitepaper.md, Section 7.4)
+   * Download the known users again, including deleted ones a first sync leaves out. A password change needs them all (docs/security-whitepaper.md, Section 7.4)
    *
-   * Uploads sealed under a domain key wait while the stream is closed, since the known users are what vouch for the issuer of a grant
-   *
-   * @throws If the engine isn't running
+   * @throws Error if the engine isn't running
    */
   async resyncKnownUsers() {
     const userId = this.userId
@@ -593,11 +591,11 @@ export class SyncEngine {
   }
 
   /**
-   * Set the streams that `source` requires. Schedules a "pass" to diffs the result against what is open, so streams still needed stay open and the rest close
+   * Set the streams `source` needs. The next pass opens and closes streams to match
    *
-   * @param source Who needs them, such as the router, so several can hold streams at once
-   * @param tables Nothing to clear the demand
-   * @param walletIds The wallets to open wallet tables for
+   * @param source Who needs the streams, such as the router
+   * @param tables Empty to clear the demand
+   * @param walletIds Wallets whose wallet tables to open
    */
   setDemand(source: string, tables: SyncTableName[], walletIds: string[] = []) {
     if (tables.length === 0) {
@@ -609,12 +607,14 @@ export class SyncEngine {
   }
 
   /**
-   * @param retry Whether the pass is only due to retry a reconnection
+   * Schedule a pass in `delay` ms, unless one is due sooner
+   *
+   * @param retry True if the pass only retries a reconnection
    */
   private schedule(delay = DEBOUNCE, retry = false) {
     const at = Date.now() + delay
     if (!retry) {
-      // a pass is due for a reason someone can wait on, whichever timer ends up firing it
+      // the pass is real work, whichever timer fires it
       this.timerIsRetry = false
     }
     if (this.timer && this.timerAt <= at) {
@@ -644,7 +644,7 @@ export class SyncEngine {
         } while (this.again)
       } catch (err) {
         console.error('Sync failed', err)
-        // the pass is tried again on a backoff, like a reconnection, so nothing waits on it either
+        // retry on a backoff, like a reconnection
         this.schedule(MAX_RETRY_DELAY, true)
       } finally {
         this.running = undefined
@@ -656,19 +656,19 @@ export class SyncEngine {
   }
 
   /**
-   * Recompute `status.working` and `status.busy`, and let whoever awaits `idle` through once the engine has nothing left to do itself
+   * Update `status.working` and `status.busy`, and resolve `idle` when there is no work left
    */
   private updateBusy() {
     const working =
       this.running !== undefined ||
       (this.timer !== undefined && !this.timerIsRetry) ||
       this.background.size > 0 ||
-      // a stream still opening or applying a message is about to change what a pass would do, and a closed one still in the map has its `onClosed` to run. one waiting for what the server answers is not counted
+      // a stream opening or applying a message is work, and a closed one still has `onClosed` to run. waiting for the server is not
       [...this.connections.values()].some(
         (c) => c.opening || c.applying || c.status === 'closed',
       )
     this.status.working = working
-    // a stream the server has yet to answer, and one waiting out its backoff, both leave the app showing less than the server has, which `working` deliberately ignores
+    // streams waiting for the server or a backoff mean the data may be out of date
     this.status.busy =
       this.status.starting ||
       (this.status.syncing !== null &&
@@ -688,7 +688,7 @@ export class SyncEngine {
   }
 
   /**
-   * Settles once `status.working` is false, so whatever the engine means to do with what it knows is done
+   * Resolves once `status.working` is false
    */
   idle(): Promise<void> {
     if (!this.status.working) {
@@ -698,7 +698,7 @@ export class SyncEngine {
   }
 
   /**
-   * Count `work` as busy until it settles. For work started outside a pass that nothing awaits
+   * Count `work` as busy until it settles. For work outside a pass that nothing awaits
    */
   private track<T>(work: Promise<T>): Promise<T> {
     this.background.add(work)
@@ -713,7 +713,7 @@ export class SyncEngine {
   }
 
   /**
-   * Open the streams that are wanted, close the others, and upload what is queued, level by level
+   * Open the needed streams, close the others, and upload queued rows level by level
    */
   private async pass() {
     const userId = this.userId
@@ -737,7 +737,7 @@ export class SyncEngine {
     let unclaimed = new Set<string>()
     for (const level of LEVELS) {
       if (level === FIRST_WALLET_LEVEL) {
-        // the row of a wallet whose issuer has to be verified waits for that, not for a claim, so its streams still open to download
+        // a wallet waiting for issuer verification still downloads
         const heldBack = unverifiedWallets()
         unclaimed = new Set(
           [...unsettled].filter((id) => !heldBack.includes(id)),
@@ -771,7 +771,7 @@ export class SyncEngine {
       wanted.set(key, { key, table, domainId })
     }
 
-    // grants decide which wallets can be reached, and bring in newly shared ones
+    // grants decide which wallets we can open
     for (const name of KEY_TABLES) {
       add(syncTables[name], userId)
     }
@@ -785,7 +785,7 @@ export class SyncEngine {
       }
     }
 
-    // a local write is uploaded whichever page made it
+    // local writes upload whatever page is shown
     for (const table of syncTableList) {
       if (!this.queued.get(table.sqlName)) {
         continue
@@ -802,7 +802,7 @@ export class SyncEngine {
   private connect(target: Target) {
     const { key } = target
     if (
-      // a pass still running when the engine stopped
+      // the engine stopped during the pass
       !this.userId ||
       this.status.sessionEnded ||
       this.connections.has(key) ||
@@ -830,7 +830,7 @@ export class SyncEngine {
   }
 
   /**
-   * Wallets whose rows `connection` uploads or refused: its own for a wallet stream, or those `rows` belong to for a user-scoped one
+   * Get the wallets of `rows` uploaded on `connection`
    */
   private walletsOf(connection: Connection, rows: Row[]): string[] {
     const { table, domainId } = connection
@@ -858,7 +858,7 @@ export class SyncEngine {
   }
 
   /**
-   * Reconnect the streams of `walletId` now rather than after their backoff, such as once this session holds its rotation flag
+   * Reconnect the streams of `walletId` now instead of after their backoff
    */
   retryWallet(walletId: string) {
     this.unmarkLocked([walletId])
@@ -871,9 +871,9 @@ export class SyncEngine {
   }
 
   /**
-   * Ask whether the session may still be used, and stop reconnecting for good if it may not
+   * Check whether the session is still valid, and stop reconnecting if not
    *
-   * One question at a time, and none while nothing is syncing or the browser says it has no network, so a wave of streams failing together asks once and a device that knows it is offline asks nothing
+   * At most one probe runs at a time, and none while offline or not syncing
    */
   private async probeSession() {
     if (
@@ -896,9 +896,9 @@ export class SyncEngine {
   }
 
   /**
-   * Unwrap the domain key of every wallet a grant `userId` holds that `which` selects, against the known users and the key sources stored, and store the key sources that changed
+   * Unwrap the domain keys of the grants of `userId` selected by `which`, and store the changed key sources
    *
-   * @returns The wallets whose grants were looked at, whether their key changed or not
+   * @returns Wallets whose grants were checked, whether their key changed or not
    */
   private async unwrap(
     userId: string,
@@ -906,7 +906,7 @@ export class SyncEngine {
   ): Promise<string[]> {
     const { grants, knownUsers } = await this.store.grantsAndKnownUsers()
     const held = grants.filter((grant) => grant.userId === userId)
-    // every grant of a wallet, since whether one is accepted depends on the others
+    // all grants of a wallet, because accepting one depends on the others
     const wallets = new Set(held.filter(which).map((grant) => grant.walletId))
     if (wallets.size === 0) {
       return []
@@ -924,7 +924,7 @@ export class SyncEngine {
     try {
       this.handleClosed(connection, openedAt)
     } finally {
-      // the connection counts as busy until the whole of `handleClosed` ran, since not every path through it schedules a pass
+      // busy until `handleClosed` is done, because not every path schedules a pass
       this.updateBusy()
     }
   }
@@ -944,14 +944,14 @@ export class SyncEngine {
       return
     }
     if (code === undefined && !connection.wasLive) {
-      // the stream closed without the server saying why, which is all the browser reports of a handshake refused at the WebSocket upgrade. asking over HTTP is the only way to tell a session the server ended from a network that dropped. a message this device failed to store closes a stream the same way, and costs one question that answers that the session is fine
+      // closed without an error, like a refused WebSocket upgrade. only HTTP tells an ended session from a network failure
       void this.track(this.probeSession())
     }
     if (connection.table.scope === 'wallet') {
       if (code === 'unavailable') {
         this.markLocked([connection.domainId])
       } else if (code === 'permission_denied' || code === 'not_found') {
-        // the wallet waits for no rotation: access to it is gone, or the wallet is. a stream refused this way never goes live, so nothing else would clear the mark a rotation that started before the revocation left
+        // access or the wallet is gone, so no rotation is pending. the stream never goes live, so we clear the mark here
         this.unmarkLocked([connection.domainId])
         if (code === 'not_found') {
           void this.track(this.walletGone(connection.domainId))
@@ -981,7 +981,9 @@ export class SyncEngine {
   }
 
   /**
-   * The server no longer has `walletId`, such as one deleted while this device was offline. Treated like revoked access: the grant held on it is dropped on this device, and its key forgotten
+   * Handle a wallet the server no longer has, such as one deleted while offline
+   *
+   * We drop its grant and forget its key, like for revoked access
    */
   private async walletGone(walletId: string) {
     const userId = this.userId
@@ -998,9 +1000,9 @@ export class SyncEngine {
   }
 
   /**
-   * Upload what `target` has queued, unless a lower level of its wallet is still waiting
+   * Upload the queued rows of `target`, except for wallets with a lower level still queued
    *
-   * @returns The wallets with rows of `target` still waiting afterwards
+   * @returns Wallets with rows of `target` still queued
    */
   private async flush(
     target: Target,
@@ -1012,8 +1014,8 @@ export class SyncEngine {
     }
     const connection = this.connections.get(target.key)
     const sealed = sealsUnderDomainKey(table)
-    // a wallet whose issuer has to be verified either has no key, or has the old key of a grant its owner reissued under new keys
-    // a wallet being resynced uploads nothing while its streams are closed, so nothing it is about to download again races with an upload
+    // a wallet waiting for issuer verification has no key, or an outdated one
+    // a wallet being resynced uploads nothing, so uploads don't race the download
     const heldBack = [
       ...unsettled,
       ...this.resyncing,
@@ -1046,7 +1048,7 @@ export class SyncEngine {
       if (rows.length === 0) {
         return
       }
-      // a batch the server refused is resent one row at a time, to find the rows it refuses
+      // resend a refused batch one row at a time, to find the refused rows
       const suspect = rows.find((row) => this.suspects.has(suspectKey(row)))
       if (suspect) {
         rows = [suspect]
@@ -1060,12 +1062,12 @@ export class SyncEngine {
             ? err.reason?.code
             : undefined
         if (code === 'unavailable') {
-          // refused only until the rotation ends, so the batch stays queued as it is and the stream reconnects with backoff
+          // refused until the rotation ends. the batch stays queued and the stream reconnects with backoff
           this.markLocked(this.walletsOf(connection, rows))
           return
         }
         if (code === 'out_of_range') {
-          // dated further ahead than the server's clock allows, so it is sent again once the server's clock caught up with it
+          // too far in the server's future. resent once the server's clock catches up
           console.warn(
             `The server refused ${table.name} rows dated ahead of its clock, sending them again later`,
           )
@@ -1100,12 +1102,12 @@ export class SyncEngine {
   }
 
   private async onApplied(table: ClientSyncTable, rows: Row[]) {
-    // a known-users row goes through the live query in `start` instead, which sees it however it was written
+    // known users are handled by the live query in `start`
     if (rows.length === 0 || table.table !== walletGrants) {
       return
     }
     const ids = new Set(rows.map((row) => row.id))
-    // logged by `rekey`, and tried again on the next start
+    // logged by `rekey`, and retried on the next start
     await this.rekey((grant) => ids.has(grant.id)).catch(() => {})
     if (this.userId && rows.some((row) => row.deleted)) {
       await this.store.deleteWalletsLeftElsewhere(this.userId)
@@ -1113,11 +1115,11 @@ export class SyncEngine {
   }
 
   /**
-   * Unwrap the grants these peers issued again, whether their entry arrived from a stream or the app just verified them
+   * Unwrap again the grants issued by these peers
    */
   private onKnownUsers(userIds: string[]) {
     const peers = new Set(userIds)
-    // a peer who just left the list is selected too, so the keys their grants gave are forgotten. selecting only the current peers would leave a wallet readable after the user deleted the entry vouching for the grant it came from
+    // include removed peers, so we forget the keys from their grants
     const changed = new Set([...peers, ...this.knownPeers])
     this.knownPeers = peers
     // logged by `rekey`
@@ -1127,18 +1129,18 @@ export class SyncEngine {
   }
 
   /**
-   * Unwrap the grants `which` selects again, and open what their keys reach
+   * Unwrap again the grants selected by `which`, and open what the new keys give access to
    *
-   * Waits for previous invocations to complete, since each reads the key sources the previous one may be storing
+   * Runs one at a time, because each run reads the key sources the previous one stores
    *
-   * @param reach Whether to open what the new keys reach, left out while starting, which does it itself
+   * @param reach Whether to open what the new keys give access to. False while starting
    */
   private rekey(
     which: (grant: WalletGrant) => boolean,
     reach = true,
   ): Promise<void> {
     const run = this.rekeying.then(() => this.rekeyGrants(which, reach))
-    // the next run waits for this one whether it failed or not. the caller is told it failed
+    // the next run waits for this one even if it fails
     this.rekeying = run.catch((err) =>
       console.error('Failed to unwrap grants again', err),
     )
@@ -1146,7 +1148,9 @@ export class SyncEngine {
   }
 
   /**
-   * @param reach Whether to open what the new keys reach, left out while starting, which does it itself
+   * Unwrap again the grants selected by `which`, and open what the new keys give access to
+   *
+   * @param reach Whether to open what the new keys give access to. False while starting
    */
   private async rekeyGrants(
     which: (grant: WalletGrant) => boolean,
@@ -1155,14 +1159,12 @@ export class SyncEngine {
     if (!this.userId) {
       return
     }
-    // unwrap anyways and return which wallets' keys changed
     const touched = await this.unwrap(this.userId, which)
 
-    // nothing left to do if nothing was touched or we got asked not to open what was rekeyed
     if (touched.length === 0 || !reach) {
       return
     }
-    // a new key may open a stream that was refused, a row kept unopened, or a wallet we don't store yet
+    // a new key may open a refused stream, an unopened row, or a missing wallet
     this.status.refused = []
     await this.retryUndecoded()
     void this.track(this.fetchWallets(touched))
@@ -1170,7 +1172,7 @@ export class SyncEngine {
   }
 
   /**
-   * Whether every table deciding which domain keys are held completed its initial sync on the stream open now: the grants, and the known users vouching for whoever issued them
+   * Returns true if the open streams of `KEY_TABLES` completed their initial sync
    */
   private grantIssuersComplete(): boolean {
     return KEY_TABLES.every(
@@ -1190,17 +1192,17 @@ export class SyncEngine {
     }
     if ((KEY_TABLES as ReadonlyArray<string>).includes(connection.table.name)) {
       void this.track(this.fetchWallets())
-      // uploads sealed under a domain key waited for the grants to catch up
+      // uploads sealed under a domain key were waiting for this
       this.schedule()
     }
   }
 
   /**
-   * Fetch the server's current rows for wallets we hold a key for, which the `wallets` stream can't deliver on its own
+   * Fetch the server's rows of wallets we hold a key for
    *
-   * A stream only pushes a row when its own table changes, so it delivers nothing for a wallet a new grant brings into reach, and it silently drops the rows of a wallet our grant was deleted on, which its `visible` condition hid from us at the time. A grant coming back therefore leaves a wallet we store holding whatever it held when access was lost, the server-owned `rotating` column included, with nothing later to correct it
+   * The `wallets` stream only pushes a row when it changes. So it never delivers a wallet a new grant gives access to, or the changes made while our grant was gone
    *
-   * @param ids The wallets to fetch. Left out, every wallet we hold a grant on and don't store, which is all a stream going live can know is behind
+   * @param ids Wallets to fetch. Defaults to wallets we hold a grant on but don't store
    */
   private async fetchWallets(ids?: string[]) {
     const userId = this.userId
@@ -1208,7 +1210,7 @@ export class SyncEngine {
       return
     }
     try {
-      // a wallet whose key we don't hold can't be opened, and the interface offers nothing on it until it can, so its row and its flag can wait for the pass that unwraps it
+      // a wallet without a key can't be opened yet. it is fetched by the pass that unwraps its key
       const wanted = (ids ?? (await this.store.missingWallets(userId))).filter(
         (id) => getDomainKey(id),
       )
@@ -1216,7 +1218,7 @@ export class SyncEngine {
         return
       }
       const wire = await this.deps.findWallets(wanted)
-      // the same server-owned column the stream carries, which this fetch is the only other source of
+      // the stream isn't the only source of the rotation flag
       for (const walletId of await this.store.saveRotationFlags(wire)) {
         this.retryWallet(walletId)
       }
@@ -1237,7 +1239,7 @@ export class SyncEngine {
   }
 
   /**
-   * Open the rows kept because they couldn't be opened, and store those that open now
+   * Retry opening the unopened rows, and store those that open now
    */
   private async retryUndecoded() {
     const groups = new Map<string, SyncUndecoded[]>()
@@ -1270,9 +1272,9 @@ export class SyncEngine {
   }
 
   /**
-   * Hold every stream of the wallets the user keeps available offline, whichever page is shown, so what is stored of them here is whole whenever access to them goes away
+   * Keep every stream of the offline wallets open, so their local copy is complete if access is lost
    *
-   * The wallet's own row travels on the user-scoped `wallets` stream, so that one is demanded for the user rather than per wallet
+   * The wallet rows are on the user-scoped `wallets` stream
    */
   private onOffline(walletIds: string[]) {
     this.setDemand(
@@ -1299,7 +1301,7 @@ export class SyncEngine {
     this.status.complete.grantIssuers = this.grantIssuersComplete()
   }
 
-  // retries reconnect on a timer, since nothing else would trigger a pass
+  // schedule a pass for the next reconnection retry
   private wakeForNextChange() {
     const now = Date.now()
     const wakes = [...this.retries.values()]

@@ -3,9 +3,9 @@ import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
 
 /**
- * Every label of a wallet
+ * Get every label of a wallet
  *
- * The caller's page has to declare the `labels` stream in its route meta
+ * The page has to declare the `labels` stream in its route meta
  */
 export default function useWalletLabels(walletId: MaybeRefOrGetter<string>) {
   const id = () => toValue(walletId)
@@ -32,7 +32,7 @@ export default function useWalletLabels(walletId: MaybeRefOrGetter<string>) {
     labels: labelList,
     labelsById,
     /**
-     * The live query behind the labels, for the caller to pass to `useFirstSync`
+     * The live query behind the labels, for `useFirstSync`
      */
     query: labels,
   }

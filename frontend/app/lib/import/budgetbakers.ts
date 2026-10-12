@@ -17,9 +17,9 @@ import {
 import type { ImportDetection, ImportFormat, ImportSource } from './types'
 
 /**
- * The default category a budgetbakers category of each name is read as, by that name
+ * Path of the default category for each budgetbakers category name
  *
- * budgetbakers names its categories in the language the account was created in, so these are the names of one real export rather than a translation of the whole set. A name missing from here is read as `Others`, which keeps the record and its amount: the user can move it, and no import ever drops money because we do not recognise a category. The business categories are all missing, since the app only ships the personal template (the TODO in categories.ts)
+ * Names from one real English export. Business categories are missing, because we only ship the personal template
  */
 const CATEGORY_PATHS: Record<string, string> = {
   '': 'Others',
@@ -100,16 +100,16 @@ const CATEGORY_PATHS: Record<string, string> = {
   'Événements de la vie': 'Life, entertainement/Life events',
 }
 
-// a category name this does not hold, which every business category is, keeps the record and files it here rather than losing it
+// for every category name missing from `CATEGORY_PATHS`, so we never drop a record
 const FALLBACK_PATH = 'Others'
 
 /**
- * One document of a budgetbakers export, which is a CouchDB dump: every document names itself through `_doc_id_rev` and a deleted one is still in the file
+ * Document of a budgetbakers export, a CouchDB dump. Deleted documents are still in the file
  */
 type Doc = Record<string, unknown>
 
 /**
- * The identifier the rest of the file points at this document by, which is its document id without the revision
+ * Get the id of a document, without its revision
  */
 function docId(doc: Doc): string | null {
   const id = doc._doc_id_rev
@@ -143,9 +143,7 @@ function ids(value: unknown): string[] {
 }
 
 /**
- * An amount as the database holds it, from the whole number of cents budgetbakers holds
- *
- * Never a float: the cents are scaled to the hundredths of a cent the column holds as an integer, so a balance of a hundred thousand is as exact as one of ten
+ * Convert integer cents from budgetbakers to an exact amount
  */
 function centsToMoney(cents: unknown, sign: 1 | -1 = 1): Money {
   const whole = BigInt(Math.round(typeof cents === 'number' ? cents : 0))
@@ -156,9 +154,9 @@ function centsToMoney(cents: unknown, sign: 1 | -1 = 1): Money {
 }
 
 /**
- * The currency of an imported account, which is the wallet's unless the file names one this app knows
+ * Get the currency of an imported account. Falls back to the wallet's currency
  *
- * budgetbakers points an account at a currency document of its own rather than naming a code, so this is almost always the wallet's
+ * budgetbakers references a currency document instead of a code, so the fallback is the usual case
  */
 function currencyOf(value: unknown, fallback: string): string {
   const code = typeof value === 'string' ? value.toUpperCase() : ''
@@ -166,9 +164,7 @@ function currencyOf(value: unknown, fallback: string): string {
 }
 
 /**
- * What a budgetbakers file turns into: the rows to store, and how many of the file's own records they hold
- *
- * The count leaves out the opening balances this books as records of their own, since it is what the modal shows the user of their file
+ * Rows to store from a budgetbakers file, and the number of records in the file. The count excludes the opening balance records we add
  */
 interface BudgetBakersImport {
   contents: Map<ClientSyncTable, Row[]>
@@ -191,7 +187,7 @@ function buildBudgetBakers(
   const transfersCategory = categoryOf(KEYED_CATEGORY_PATHS[TRANSFERS]!)
   const adjustmentsCategory = categoryOf(KEYED_CATEGORY_PATHS[ADJUSTMENTS]!)
 
-  // the opening balance is dated the account's oldest record, since a balance the account started on has to come before everything it holds
+  // the opening balance is dated at the oldest record of the account
   const openingBalance = new Map<string, unknown>()
   const oldestRecord = new Map<string, Date>()
 
@@ -232,7 +228,7 @@ function buildBudgetBakers(
     })
   }
 
-  // budgetbakers categories are not stored: a record is filed under the default category its budgetbakers one maps to, which is why an import of this format asks for the defaults to be seeded
+  // we map budgetbakers categories to the default categories instead of storing them
   const categoryIds = new Map<string, string>()
   for (const category of docs(json.Category)) {
     const id = docId(category)
@@ -244,17 +240,17 @@ function buildBudgetBakers(
   }
 
   const plannedIds = new Map<string, string>()
-  // the record of a validated occurrence, by the budgetbakers record the occurrence claims, so its identifier can be derived from the planned payment the way the app derives it when the user validates one
+  // occurrence by budgetbakers record id, so the record gets the id the app derives when validating
   const occurrences = new Map<string, { plannedId: string; date: Date }>()
   for (const planned of docs(json.StandingOrder)) {
     const id = docId(planned)
     const items = docs(planned.items)
-    // some are marked as deleted though they still hold occurrences the wallet has records for, which the user would not expect to lose
+    // keep a deleted planned payment that still has occurrences with records
     if (!id || (removed(planned) && items.length === 0)) {
       continue
     }
     const accountId = accountIds.get(String(planned.accountId))
-    // generateFromDate can be missing, in which case the first occurrence says when the schedule starts, and the day budgetbakers created it is the last resort
+    // generateFromDate can be missing. then use the first occurrence, then the creation date
     const startDate =
       moment(planned.generateFromDate) ??
       moment(items[0]?.originalDate) ??
@@ -302,7 +298,7 @@ function buildBudgetBakers(
           occurrences.set(record, { plannedId: copy, date })
         }
       } else if (item.dismissed === true) {
-        // an occurrence the user dismissed is the one thing an entry row means, so an occurrence that was validated instead is carried by the record it created
+        // only dismissed occurrences get an entry. a validated occurrence is its record
         push('planned_entries', {
           id: occurrenceId(copy, date, 'entry'),
           plannedId: copy,
@@ -320,7 +316,7 @@ function buildBudgetBakers(
     }
     const copy = crypto.randomUUID()
     debtIds.set(id, copy)
-    // the amount budgetbakers holds is dropped: a debt here is worth what its records come to, so storing the remainder beside them would be a second answer to the same question
+    // we drop the budgetbakers amount, because a debt's balance is the sum of its records
     push('debts', {
       id: copy,
       walletId,
@@ -330,7 +326,7 @@ function buildBudgetBakers(
     })
   }
 
-  // the first half of a transfer, by the identifier budgetbakers pairs the two halves under. whatever is left when every record is read is a transfer with the other side outside the wallet
+  // first record of a transfer, by budgetbakers transfer id. leftovers are transfers out of the wallet
   const transferHalves = new Map<string, Row>()
   let recordCount = 0
   for (const record of docs(json.Record)) {
@@ -389,7 +385,7 @@ function buildBudgetBakers(
     }
     if (transfer) {
       if (pairedWith) {
-        // the half stored first names this one back, so each half of a pair names the other
+        // the first record references this one back
         pairedWith.transferId = row.id
         transferHalves.delete(String(record.transferId))
       } else {
@@ -435,17 +431,17 @@ export const budgetBakersFormat: ImportFormat = {
       return null
     }
     const file = json as Record<string, unknown>
-    // the two collections every export of this format holds, which no other format we read names
+    // every budgetbakers export has these two collections
     if (!Array.isArray(file.Account) || !Array.isArray(file.Record)) {
       return null
     }
-    // built once against a wallet that will never exist, so the count the modal shows is the rows an import really writes rather than a second reading of the same rules
+    // build once with a fake wallet id, so the count matches what the import writes
     const counted = buildBudgetBakers(file, crypto.randomUUID(), CURRENCIES[0])
     return {
       formatName: 'budgetbakers',
       formatVersion: null,
       recordCount: counted.recordCount,
-      // the file is a dump of every wallet of an account at once and names none of them
+      // the file holds every wallet of an account, without naming any
       wallet: { name: null, currency: null },
       seedDefaults: true,
       build: (walletId, currency) =>

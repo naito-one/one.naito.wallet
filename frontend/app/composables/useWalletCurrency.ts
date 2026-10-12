@@ -4,9 +4,9 @@ import * as schema from '~/db/schema'
 import { DEFAULT_CURRENCY } from '~/lib/accounts'
 
 /**
- * The currency a wallet reports in, which its totals are shown in and a new account of it starts on
+ * Get the currency of a wallet. `DEFAULT_CURRENCY` until the row arrives
  *
- * Reads `DEFAULT_CURRENCY` while the row hasn't arrived, so a page shows an amount rather than waiting on a symbol. Every wallet page is shown under the wallet layout, which holds the `wallets` stream open, so no page has to declare it
+ * The wallet layout declares the `wallets` stream, so pages don't have to
  */
 export default function useWalletCurrency(walletId: MaybeRefOrGetter<string>) {
   const id = () => toValue(walletId)

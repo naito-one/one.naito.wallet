@@ -11,11 +11,11 @@ import {
 import type { WalletItem } from '~/lib/walletItem'
 
 /**
- * Every wallet this device knows of, with what the current user may do with it, and the peers they verified
+ * Get every wallet this device knows, with the current user's permissions, and the peers they verified
  *
- * The caller's page has to declare the `wallets`, `wallet_grants_issued` and `wallet_grants_held` streams in its route meta, since the items read what those deliver
+ * The page has to declare the `wallets`, `wallet_grants_issued` and `wallet_grants_held` streams in its route meta
  *
- * @param placeholderName What to call a wallet we hold no key for, whose row we therefore can't open
+ * @param placeholderName Name of wallets we hold no key for
  */
 export default function useWalletItems(placeholderName: string) {
   const { $sync, $rotation } = useNuxtApp()
@@ -78,15 +78,15 @@ export default function useWalletItems(placeholderName: string) {
           g.userId !== userId.value &&
           !g.deleted,
       ),
-      // a wallet created without an account has no grant at all, and we own that one too
+      // a wallet created without an account has no grant, and we own it
       owner: !held || (held.grantedBy === userId.value && !held.deleted),
       canWrite: (held?.accessLevel ?? 'write') === 'write',
       ready: Boolean(session.value) && $sync.status.complete.domainKeys,
       stuck: $rotation.status.stuck.includes(wallet.id),
       rotatingHere: $rotation.status.rotating.includes(wallet.id),
       revoked: Boolean(held?.deleted),
-      // the sync engine stored a rotation flag for this wallet (also happens when the current session is rotating), or the stream got locked because another session is rotating
-      // both cases are checked, as the server flag could arrive after we tried modifying the wallet
+      // the server flagged the wallet, or locked its stream because another session is rotating it
+      // we check both, because the flag can arrive after a write was refused
       rotating:
         flagged.value.has(wallet.id) || $sync.status.locked.includes(wallet.id),
       unverified: Boolean(unverifiedIssuer(wallet.id)),
@@ -99,8 +99,8 @@ export default function useWalletItems(placeholderName: string) {
         false,
       ),
     )
-    // the row of a wallet we hold no key for can't be opened, so it isn't stored and is shown under a placeholder name
-    // only once the key streams caught up, since a grant arriving before its issuer's known-users entry holds no key meanwhile
+    // we can't open the row of a wallet we hold no key for, so we show a placeholder
+    // only once the issuers caught up, because a grant can arrive before its issuer's known-users entry
     const unopened = all
       .filter(
         (g) =>
@@ -115,7 +115,7 @@ export default function useWalletItems(placeholderName: string) {
           {
             id: held.walletId,
             name: placeholderName,
-            // the currency is sealed under the key we don't hold, and nothing the entry of an unopened wallet shows reads one
+            // we can't read the currency, and an unopened wallet shows none
             currency: '',
             created: held.grantedAt,
             opTime: held.opTime,
@@ -131,19 +131,19 @@ export default function useWalletItems(placeholderName: string) {
   return {
     items,
     /**
-     * The peers the user verified, their latest entry each, sorted by nickname
+     * Latest entry of each verified peer, sorted by nickname
      */
     peers,
     /**
-     * The peers the user verified, their latest entry each, by user id
+     * Latest entry of each verified peer, by user id
      */
     latest,
     /**
-     * The ids of the wallets this device keeps fully downloaded
+     * Ids of the wallets this device keeps fully downloaded
      */
     keptOffline,
     /**
-     * The live queries behind the items, for the caller to pass to `useFirstSync`
+     * The live queries behind the items, for `useFirstSync`
      */
     queries: { wallets, grants, knownUsers },
   }

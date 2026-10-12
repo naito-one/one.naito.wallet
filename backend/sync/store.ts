@@ -4,16 +4,14 @@ import { buildConflictUpdateColumns } from '../lib/shared'
 import { InitialSyncFilter, Row, SyncStore, SyncTableConfig } from './types'
 
 /**
- * Rows per INSERT statement, each of which fires its own `notify_table_change`
- *
- * A NOTIFY payload must stay under 8000 bytes, and each UUID adds 39 bytes to it, so a statement overflows at about 200 rows
+ * How many rows we insert per statement. Each statement sends its own NOTIFY
  */
-const UPSERT_CHUNK_SIZE = 100
+const UPSERT_CHUNK_SIZE = 100 // a NOTIFY payload must stay under 8000 bytes, and each id adds 39 bytes, so a statement overflows at about 200 rows
 
 /**
- * The real `SyncStore`, backed by Postgres
+ * The `SyncStore` backed by Postgres
  *
- * Imported only by `sync.controller.ts`, so that the engine and its tests never reach a live `db` connection
+ * The engine never imports this module, so the engine's tests never reach a live database
  *
  * @param executor A transaction, for an endpoint storing synced rows along with other writes
  */
@@ -24,8 +22,8 @@ export function createDrizzleSyncStore(
   const { table, columns, joinDomain, visible } = config
   const inDomain = (domainId: string) =>
     and(eq(columns.domain, domainId), visible)
-  // selects the registered table's own columns rather than everything, so a `joinDomain` join doesn't nest the result under a table name — the engine reads rows flat
-  // built per call because a dynamic query builder carries its own `where`, and two of these run concurrently
+  // select only this table's columns, so a `joinDomain` join doesn't nest the rows under the table name
+  // build a new query per call, because a dynamic query keeps its `where` and two queries can run at once
   const baseQuery = () =>
     joinDomain(executor.select(getTableColumns(table)).from(table).$dynamic())
 
@@ -71,8 +69,8 @@ export function createDrizzleSyncStore(
       if (rows.length === 0) {
         return
       }
-      // last-write-wins is enforced by the `replace_if_newer` trigger, not by this query
-      // one transaction so the batch is still stored as a whole, notifications are delivered on commit
+      // the `replace_if_newer` trigger enforces last-write-wins, not this query
+      // one transaction stores the batch as a whole. Postgres sends the notifications on commit
       await executor.transaction(async (tx) => {
         for (let i = 0; i < rows.length; i += UPSERT_CHUNK_SIZE) {
           await tx

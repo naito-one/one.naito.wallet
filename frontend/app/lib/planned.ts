@@ -29,19 +29,19 @@ import {
 } from './recurrence'
 
 /**
- * What the user fills in for one planned payment
+ * Form values of a planned payment
  *
- * `value` applies to `accountId` with the sign it carries, so a negative one is money leaving. The opposite of it reaches `toAccountId` when a planned transfer names one
+ * `value` goes on `accountId`, and its opposite on `toAccountId` for a transfer
  */
 export interface PlannedInput {
   accountId: string
   /**
-   * The account a planned transfer's money arrives on, or null when it leaves the wallet
+   * Receiving account of a transfer. Null if the money leaves the wallet
    */
   toAccountId: string | null
   categoryId: string
   /**
-   * The debt every record of this planned payment is booked on, or null
+   * Debt of every record of the planned payment
    */
   debtId: string | null
   labelIds: string[]
@@ -51,28 +51,26 @@ export interface PlannedInput {
   description: string | null
   startDate: Date
   /**
-   * An RFC 5545 RRULE without its `DTSTART`, or null for a payment that happens once
+   * RFC 5545 RRULE without `DTSTART`. Null for a one-time payment
    */
   recurrenceRule: string | null
   autoValidate: boolean
 }
 
 /**
- * Thrown when a start date would re-plan an occurrence that already has a record, which is the one refusal the form reports on the field itself
+ * Thrown when a new start date would move an occurrence that already has a record
  */
 export class StartDateError extends Error {}
 
 /**
- * The zone a planned payment's schedule is expanded in
- *
- * A row written before the column existed, or by another implementation, is read as UTC, which every device agrees on even though it is not the zone the user meant
+ * Get the time zone of a planned payment. Defaults to UTC, so every device agrees
  */
 export function plannedZone(planned: { timezone: string | null }): string {
   return planned.timezone ?? 'UTC'
 }
 
 /**
- * The schedule to put an existing record on, which is all that making it recurring asks of the user. Everything else about the planned payment is what the record already says
+ * Form values to make an existing record recurring. The other fields come from the record
  */
 export interface RecurringInput {
   name: string
@@ -81,10 +79,9 @@ export interface RecurringInput {
 }
 
 /**
- * Attach exactly `labelIds` to `plannedId`, reviving the rows a label removed earlier left behind
- *
- * The same shape as `setLabels` in records.ts, deliberately written out again rather than shared: the two tables name their owner in different columns, and a version generic over both reads worse than either
+ * Set the labels of `plannedId` to exactly `labelIds`. Removed labels are soft deleted, so every device learns about it
  */
+// duplicated from records.ts, because a version generic over both tables reads worse
 async function setLabels(tx: LocalTx, plannedId: string, labelIds: string[]) {
   const existing = await tx
     .select()
@@ -122,7 +119,7 @@ async function setLabels(tx: LocalTx, plannedId: string, labelIds: string[]) {
 }
 
 /**
- * Store a planned payment inside a transaction the caller owns
+ * Store a planned payment inside the caller's transaction
  *
  * @returns The new planned payment's id
  */
@@ -152,11 +149,10 @@ export async function insertPlanned(
 }
 
 /**
- * Overwrite a planned payment with what the user filled in
+ * Update a planned payment inside the caller's transaction
  *
- * Moving the start date re-plans every occurrence after it, so it is refused unless it falls after every occurrence a record was already written for. Nothing already validated is ever moved or dropped; the rule takes over from the new start date on
- *
- * @param now The moment the move is judged against, which decides how far ahead an occurrence could have been validated
+ * @param now Decides how far ahead an occurrence could have been validated
+ * @throws StartDateError if the new start date isn't after every occurrence with a record
  */
 export async function writePlanned(
   tx: LocalTx,
@@ -192,9 +188,7 @@ export async function writePlanned(
 }
 
 /**
- * Change only the schedule of a planned payment, which is what the form writes when the user changes the recurrence or auto-validation on one of its records
- *
- * The start date is untouched, so no occurrence already validated can be re-planned and there is nothing to refuse
+ * Update only the recurrence and auto-validation of a planned payment, inside the caller's transaction
  */
 export async function writeSchedule(
   tx: LocalTx,
@@ -211,9 +205,9 @@ export async function writeSchedule(
 }
 
 /**
- * Soft delete a planned payment and its labels, so every device learns it is gone
+ * Soft delete a planned payment and its labels, inside the caller's transaction
  *
- * The records it produced are left alone and keep pointing at it: they are money that moved, not part of the plan
+ * Its records stay, because that money moved
  */
 export async function removePlanned(
   tx: LocalTx,
@@ -230,9 +224,7 @@ export async function removePlanned(
 }
 
 /**
- * Whether a planned payment moves money between accounts rather than in or out of the wallet
- *
- * Decided by its category the way a record's is, with `toAccountId` standing in for the pairing link, so a planned transfer whose destination account was deleted still reads as one
+ * Returns true if a planned payment is a transfer, like `isTransfer` for records
  */
 export async function isPlannedTransfer(
   tx: LocalTx,
@@ -246,16 +238,13 @@ export async function isPlannedTransfer(
 }
 
 /**
- * The category a record of this planned payment is filed under, which is not always the one the user picked
- *
- * A debt's record takes the category the direction of the money calls for, and a transfer's takes the wallet's `transfers` category, both exactly as an ordinary record of each does
+ * Get the category of a record of this planned payment, like `editCategory` for records
  */
 async function occurrenceCategory(
   tx: LocalTx,
   planned: schema.Planned,
   input: RecordInput,
 ): Promise<string> {
-  // a planned payment names no wallet of its own, so its account is what points at one
   const walletId = await accountWallet(tx, planned.accountId)
   if (planned.debtId) {
     return debtCategory(tx, walletId, input.value)
@@ -275,13 +264,11 @@ async function occurrenceCategory(
 }
 
 /**
- * Write the record one occurrence of a planned payment stands for
+ * Write the record of an occurrence, inside the caller's transaction. A transfer writes both records
  *
- * The record is stored under the identifier the occurrence derives, so every device writes the same row for it and two devices validating it at once settle on one record rather than leaving two. A record already there is left exactly as it is, since it is a decision somebody made and the user may have changed the amount or the date on it since
+ * The record id derives from the occurrence, so two devices validating it write the same row. An existing record is kept unchanged
  *
- * A planned transfer between two of the wallet's accounts writes both halves, each under its own derived identifier
- *
- * @param toAccountId Where the money arrives, for the one occurrence being validated. The planned payment's own destination by default, and null when the user says this time it left the wallet
+ * @param toAccountId Receiving account for this occurrence. Defaults to the planned payment's. Null if the money leaves the wallet
  */
 export async function validateOccurrence(
   tx: LocalTx,
@@ -312,7 +299,7 @@ export async function validateOccurrence(
 }
 
 /**
- * What a planned payment says one of its occurrences would be, which is what the form opens pre-filled with
+ * Get the form values of an occurrence
  */
 export async function occurrenceInput(
   tx: LocalTx,
@@ -340,7 +327,7 @@ export async function occurrenceInput(
 }
 
 /**
- * Record that the user does not want one occurrence, which is what keeps it from being offered again
+ * Dismiss an occurrence, so it isn't offered again
  */
 export async function dismissOccurrence(
   tx: LocalTx,
@@ -356,7 +343,7 @@ export async function dismissOccurrence(
   if (stored.length > 0) {
     return
   }
-  // an entry the user restored earlier is soft deleted, and dismissing the occurrence again revives it
+  // revive the entry if the occurrence was restored before
   await tx
     .update(schema.plannedEntries)
     .set({ deleted: false })
@@ -369,7 +356,7 @@ export async function dismissOccurrence(
 }
 
 /**
- * Want a dismissed occurrence after all, which soft deletes its entry so every device learns the dismissal is gone
+ * Restore a dismissed occurrence by soft deleting its entry
  */
 export async function restoreOccurrence(
   tx: LocalTx,
@@ -388,9 +375,9 @@ export async function restoreOccurrence(
 }
 
 /**
- * The identifiers of every row this device holds for the occurrences of `plannedId`: the records that validated one, the entries that dismissed one, and every record ever written for one
+ * Get the ids of the stored rows for the occurrences of `plannedId`
  *
- * `written` holds the deleted records too, which is what tells an occurrence nothing has happened to from one whose record the user deleted. The first is the app's to write without being asked, the second is a decision the user made
+ * `written` includes deleted records, so auto-validation doesn't write back a record the user deleted
  */
 async function occurrenceRows(tx: LocalTx, plannedId: string) {
   const [records, entries] = await Promise.all([
@@ -418,11 +405,9 @@ async function occurrenceRows(tx: LocalTx, plannedId: string) {
 }
 
 /**
- * The occurrences of a planned payment the app offers the user, which is every one the schedule has produced so far and the first one still to come that nothing has settled
+ * Get the dates of the offered occurrences: every past occurrence, and future ones up to the first unsettled one
  *
- * A future occurrence the user has already validated or dismissed is on the list too, since the walk goes past it: there is always one occurrence left to act on, however far ahead the user works
- *
- * @param settled Whether an occurrence falling on that date already has a record or has been dismissed
+ * @param settled Returns true if the occurrence on that date has a record or is dismissed
  */
 function offeredDates(
   planned: schema.Planned,
@@ -438,9 +423,9 @@ function offeredDates(
 }
 
 /**
- * Whether an occurrence of a planned payment is settled, told from the identifiers it derives
+ * Returns true if an occurrence has a record or is dismissed
  *
- * @param holds Whether a row with that identifier exists, which is one of the planned payment's records or one of its entries
+ * @param holds Returns true if a record or entry with that id exists
  */
 function isSettled(
   plannedId: string,
@@ -453,11 +438,9 @@ function isSettled(
 }
 
 /**
- * The last occurrence of a planned payment a record was written for, or null while none was
+ * Get the last occurrence that has a record. Null if there is none
  *
- * An occurrence is recognised by the identifier it derives rather than by any date stored on the record, since the user is free to move a validated record to another day and it stays the occurrence it was
- *
- * The walk reaches as far ahead as the app lets an occurrence be validated, which `offeredDates` decides, so that moving the start date past an occurrence the user already validated ahead of time never re-plans it
+ * We match records by id, because the user may move a record to another date. We walk as far as `offeredDates`, to include occurrences validated ahead of time
  */
 export async function lastValidatedOccurrence(
   tx: LocalTx,
@@ -481,7 +464,7 @@ export async function lastValidatedOccurrence(
         records.has(occurrenceId(planned.id, date, 'records:in')),
     )
 
-  // a record under none of those identifiers stands for the date it carries, the way `occurrenceList` shows it: that is what the record a planned payment was made out of is, and moving the start date past it would re-plan it too
+  // other records count with their own date, like in `occurrenceList`. this covers the record a planned payment was made from
   const derivedIds = new Set(
     dates.flatMap((date) => [
       occurrenceId(planned.id, date, 'records'),
@@ -509,35 +492,32 @@ export async function lastValidatedOccurrence(
 }
 
 /**
- * One occurrence of a planned payment, as a list shows it
+ * Occurrence of a planned payment, as shown in a list
  */
 export interface Occurrence {
   /**
-   * The date the schedule puts it on, which is not always the date of its record: the user is free to move a validated record to another day and it stays the occurrence it was
+   * Date from the schedule. The record may have another date
    */
   date: Date
   /**
-   * The record that validated it, or null while nothing has
+   * Record of the occurrence. Null if not validated
    */
   record: schema.Record | null
   /**
-   * Whether the user said they do not want it
+   * True if the user dismissed it
    */
   dismissed: boolean
   /**
-   * Whether it is still to come, which is what makes it the one occurrence shown ahead of now
+   * True if it is after now
    */
   future: boolean
 }
 
 /**
- * The occurrences of a planned payment falling in a window that nothing has settled, which is what a projection of a period ahead is made of
+ * Get the unsettled occurrences of a planned payment up to `to` excluded, for a projection
  *
- * An occurrence the user has already validated or dismissed is left out, since its money is either in the records already or never coming
- *
- * @param records The planned payment's records, deleted ones already left out
- * @param dismissals Its entries, deleted ones already left out
- * @param to The end of the window, which it does not reach
+ * @param records Records of the planned payment, without deleted ones
+ * @param dismissals Entries of the planned payment, without deleted ones
  */
 export function unsettledOccurrences(
   planned: schema.Planned,
@@ -561,12 +541,10 @@ export function unsettledOccurrences(
 }
 
 /**
- * Every occurrence of a planned payment worth showing, newest first
+ * Get the occurrences to show, newest first, from `offeredDates`, plus records that match no occurrence
  *
- * That is every occurrence the schedule has produced so far, the next one it will produce, and any record of the planned payment that belongs to no occurrence at all — which is what a record put on a schedule after the fact is
- *
- * @param records The planned payment's records, deleted ones already left out
- * @param dismissals Its entries, deleted ones already left out
+ * @param records Records of the planned payment, without deleted ones
+ * @param dismissals Entries of the planned payment, without deleted ones
  */
 export function occurrenceList(
   planned: schema.Planned,
@@ -584,7 +562,7 @@ export function occurrenceList(
   )
 
   const occurrences = dates.map((date): Occurrence => {
-    // a transfer writes two records for one occurrence, and the half the money leaves is the one that stands for it
+    // a transfer has two records, the outgoing one represents the occurrence
     const leaving = byId.get(occurrenceId(planned.id, date, 'records'))
     const arriving = byId.get(occurrenceId(planned.id, date, 'records:in'))
     const record = leaving ?? arriving ?? null
@@ -605,10 +583,10 @@ export function occurrenceList(
     occurrences.map((occurrence) => [occurrence.date.getTime(), occurrence]),
   )
 
-  // a record that belongs to no occurrence still moved money, so it is on the list under its own date. both halves of a transfer are one line, the way one occurrence's two records are
+  // records matching no occurrence are listed under their own date, one line per transfer
   const loose: Occurrence[] = []
   for (const record of records) {
-    // a half whose counterpart is already on the list is that same line, whatever identifier either of them carries
+    // skip the second record of a listed transfer
     if (
       shown.has(record.id) ||
       (record.transferId && shown.has(record.transferId))
@@ -619,7 +597,7 @@ export function occurrenceList(
     if (record.transferId) {
       shown.add(record.transferId)
     }
-    // the record a planned payment was made out of falls on an occurrence of its own schedule, which was dismissed so that materialising would not write it a second time. the record is what that occurrence did, so it reads as that one line rather than as a skipped line beside it
+    // the record a planned payment was made from replaces its dismissed occurrence in the list
     const held = byDate.get(record.datetime.getTime())
     if (held && !held.record) {
       held.record = record
@@ -640,11 +618,11 @@ export function occurrenceList(
 }
 
 /**
- * Write the records of every occurrence that has come due, for the planned payments of `walletId` that validate themselves
+ * Write the records of every due occurrence of the auto-validated planned payments of `walletId`, inside the caller's transaction
  *
- * This is the one write the app makes without the user acting in the moment, so the caller only runs it on a device that has finished its first sync of `planned`, `planned_entries` and `records`. A device that already holds the row for an occurrence leaves it alone, which is what keeps it from overwriting what somebody edited (docs/decisions.md)
+ * Only call it once `planned`, `planned_entries` and `records` finished their first sync, so we don't overwrite another device's edits
  *
- * @returns How many occurrences it wrote a record for
+ * @returns How many records were written
  */
 export async function materialiseDue(
   tx: LocalTx,
@@ -678,7 +656,7 @@ export async function materialiseDue(
       plannedZone(planned),
     )
     for (const date of dates) {
-      // a record the user deleted counts, so auto-validation never writes back what they took away
+      // a deleted record counts as settled, so we never write back what the user deleted
       if (
         entries.has(occurrenceId(planned.id, date, 'entry')) ||
         stored.has(occurrenceId(planned.id, date, 'records'))
@@ -698,11 +676,9 @@ export async function materialiseDue(
 }
 
 /**
- * Put an existing record on a schedule, which turns it into the first thing a new planned payment produced
+ * Create a planned payment from an existing record, inside the caller's transaction
  *
- * The record keeps its own identifier, which is not the one its occurrence derives, so that occurrence is dismissed rather than left waiting — otherwise the planned payment would offer the user a second record for money that already moved
- *
- * Both halves of a transfer go on the one planned payment, stored from the account the money leaves whichever half the user opened. A half whose counterpart this device does not hold becomes a transfer out of the wallet, the way it already reads everywhere else
+ * The record keeps its id, so we dismiss its occurrence to not offer it twice
  *
  * @returns The new planned payment's id
  */
@@ -718,7 +694,7 @@ export async function makeRecordRecurring(
   }
 
   const pair = await recordPair(tx, record)
-  // the planned payment is stored sender-first, so the user opening either half of a transfer describes the same plan
+  // a transfer is always planned from the outgoing record
   const leaving = pair && moneyToNumber(record.value) > 0 ? pair : record
   const arriving = pair && leaving === record ? pair : record
 
@@ -757,7 +733,7 @@ export async function makeRecordRecurring(
     .select(getTableColumns(schema.planned))
     .from(schema.planned)
     .where(eq(schema.planned.id, plannedId))
-  // a rule can put its first occurrence later than the start date, such as one falling on the first of the month. then the record stands outside the schedule and there is nothing to dismiss
+  // the first occurrence can be after the start date, then there is nothing to dismiss
   const [first] = occurrencesFrom(
     planned!.startDate,
     planned!.recurrenceRule,
@@ -772,9 +748,9 @@ export async function makeRecordRecurring(
 }
 
 /**
- * Overwrite a record and put it on a schedule, inside a transaction the caller owns
+ * Update a record and create a planned payment from it, inside the caller's transaction
  *
- * The schedule is built from the record as stored rather than as the caller handed it over, so an amount, an account or a date the user changed in the same edit is what the planned payment carries, and the occurrence the record stands for is the one its new date falls on
+ * The planned payment uses the updated record
  *
  * @returns The new planned payment's id
  */
@@ -808,9 +784,7 @@ export async function createPlanned(input: PlannedInput) {
 }
 
 /**
- * Store a planned payment, opening the debt it is booked on in the same transaction when the user asked for a new one
- *
- * The debt then holds no record until an occurrence is validated, which is what a debt whose only entry is still to come looks like (docs/decisions.md)
+ * Store a planned payment and its new debt in one transaction. The debt has no record until an occurrence is validated
  *
  * @returns The new planned payment's id
  */
@@ -826,7 +800,7 @@ export async function createPlannedWithDebt(
 }
 
 /**
- * Overwrite a planned payment with what the user filled in
+ * Update a planned payment
  */
 export async function updatePlanned(
   planned: schema.Planned,
@@ -836,7 +810,7 @@ export async function updatePlanned(
 }
 
 /**
- * Change only the schedule of a planned payment
+ * Update only the recurrence and auto-validation of a planned payment
  */
 export async function updatePlannedSchedule(
   planned: schema.Planned,
@@ -853,7 +827,7 @@ export async function deletePlanned(planned: schema.Planned) {
 }
 
 /**
- * Write the record one occurrence stands for, with what the user may have changed on the form
+ * Write the record of an occurrence, with the user's changes from the form
  */
 export async function validatePlannedOccurrence(
   planned: schema.Planned,
@@ -867,7 +841,7 @@ export async function validatePlannedOccurrence(
 }
 
 /**
- * Record that the user does not want one occurrence
+ * Dismiss an occurrence
  */
 export async function dismissPlannedOccurrence(
   planned: schema.Planned,
@@ -877,7 +851,7 @@ export async function dismissPlannedOccurrence(
 }
 
 /**
- * Want a dismissed occurrence after all
+ * Restore a dismissed occurrence
  */
 export async function restorePlannedOccurrence(
   planned: schema.Planned,
@@ -887,7 +861,7 @@ export async function restorePlannedOccurrence(
 }
 
 /**
- * Put an existing record on a schedule
+ * Create a planned payment from an existing record
  *
  * @returns The new planned payment's id
  */
@@ -899,7 +873,7 @@ export async function createPlannedFromRecord(
 }
 
 /**
- * Overwrite a record and put it on a schedule
+ * Update a record and create a planned payment from it
  *
  * @returns The new planned payment's id
  */
@@ -915,7 +889,7 @@ export async function updateRecordAndMakeRecurring(
 }
 
 /**
- * Write the records of every occurrence that has come due, for the planned payments of `walletId` that validate themselves
+ * Write the records of every due occurrence of the auto-validated planned payments of `walletId`
  */
 export async function materialisePlanned(walletId: string, now: Date) {
   return db.transaction((tx) => materialiseDue(tx, walletId, now))

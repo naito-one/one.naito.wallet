@@ -16,7 +16,7 @@ import {
 import { composeSuite, resolveSuite, splitSuite } from './registry'
 
 /**
- * The suites a `users` account derives its keys under, named `PBKDF_KDF_KGenE_KGenS` in its `cipherSuite` column (docs/security-whitepaper.md, Section 4)
+ * Suites of an account, named `PBKDF_KDF_KGenE_KGenS` (docs/security-whitepaper.md, Section 4)
  */
 export interface AccountSuite {
   cipherSuite: string
@@ -42,9 +42,9 @@ export function accountSuite(
 }
 
 /**
- * The account suite a `users` row's `cipherSuite` names. Its PBKDF must be in `pbkdfSuites`, since the server supplies this name before login
+ * Get the account suite of a `cipherSuite` name
  *
- * @throws If the name doesn't have four components, or any of them isn't registered
+ * @throws Error if the name doesn't have four components, or a component isn't supported
  */
 export function resolveAccountSuite(cipherSuite: string): AccountSuite {
   const [pbkdf, kdf, crypt, sign] = splitSuite(cipherSuite, 4)
@@ -57,9 +57,11 @@ export function resolveAccountSuite(cipherSuite: string): AccountSuite {
 }
 
 /**
- * The current user's own account suite, as the server names it before login. Its KEM and signer must be hybrid too, so the server can't have the client derive classical-only keys and forfeit post-quantum confidentiality (docs/security-whitepaper.md, Section 5.3)
+ * Get the account suite the server sent before login (docs/security-whitepaper.md, Section 5.3)
  *
- * @throws If `resolveAccountSuite` would, or the KEM or the signer isn't hybrid
+ * The KEM and the signer must be hybrid, so a malicious server can't make the client derive keys that aren't post-quantum
+ *
+ * @throws Error if the name isn't supported, or the KEM or the signer isn't hybrid
  */
 export function resolveLoginSuite(cipherSuite: string): AccountSuite {
   const suite = resolveAccountSuite(cipherSuite)
@@ -69,7 +71,7 @@ export function resolveLoginSuite(cipherSuite: string): AccountSuite {
 }
 
 /**
- * The suite a new registration derives its keys under. An existing account keeps whatever suite its own `cipherSuite` names — see `resolveAccountSuite`
+ * Account suite of new registrations
  */
 export const CURRENT_ACCOUNT_SUITE = resolveAccountSuite(
   'scrypt_hkdf-sha512_ml-kem1024-p521-qsf_ml-dsa87-p521-concat',
@@ -77,36 +79,36 @@ export const CURRENT_ACCOUNT_SUITE = resolveAccountSuite(
 
 export interface AccountKeys {
   /**
-   * What every key below was derived under, and what signing and encapsulating to this account use
+   * Suites the keys were derived with
    */
   suite: AccountSuite
   /**
-   * What every key below was derived with, beside the password. Not secret
+   * Salt the keys were derived with. Not secret
    */
   salt: Uint8Array
   /**
-   * `MK`. Never sent to the server. Everything else here is derived from it
+   * `MK`. Every other key is derived from it. Never sent to the server
    */
   masterKey: Uint8Array
   /**
-   * `AK`. Sent to the server at registration and login; the server stores only `sHASH` of it (docs/security-whitepaper.md, Section 5.3)
+   * `AK`. Sent to the server at registration and login. The server only stores `sHASH` of it (docs/security-whitepaper.md, Section 5.3)
    */
   authKey: Uint8Array
   crypt: { publicKey: Uint8Array; secretKey: Uint8Array }
   sign: { publicKey: Uint8Array; secretKey: Uint8Array }
   /**
-   * Seals the user's own `known_users` rows (docs/security-whitepaper.md, Section 7.3)
+   * Key of the user's `known_users` rows (docs/security-whitepaper.md, Section 7.3)
    */
   knownUserKey: Uint8Array
 }
 
 /**
- * Derives a user's entire cryptographic identity from their password and salt (docs/security-whitepaper.md, Section 5.1). Nothing returned here is reconstructible without the password
+ * Derive every key of a user from their password (docs/security-whitepaper.md, Section 5.1)
  *
  * @param password UTF-8 encoded
- * @param username Mixed into every salt, so a salt the server hands several accounts still makes each one derive its own keys (Section 5.1)
- * @param salt Unique per account, generated at registration and never secret
- * @param suite `CURRENT_ACCOUNT_SUITE` when registering, the account's own `cipherSuite` resolved with `resolveLoginSuite` when logging in
+ * @param username Mixed into the salt, so a server reusing a salt for several accounts still gets different keys for each
+ * @param salt Random salt of the account. Not secret
+ * @param suite `CURRENT_ACCOUNT_SUITE` when registering, `resolveLoginSuite` of the account when logging in
  */
 export function deriveAccountKeys(
   password: Uint8Array,
@@ -116,7 +118,7 @@ export function deriveAccountKeys(
 ): AccountKeys {
   const { PBKDF } = suite.pbkdf
   const { KDF } = suite.kdf
-  // `s` of Section 5.1. the salt has a fixed length, so the username before it needs no delimiter
+  // `s` of Section 5.1. the salt has a fixed length, so no delimiter is needed
   const s = Buffer.concat([Buffer.from(username), salt])
   const K = PBKDF(password, s, 128)
   const masterKey = K.slice(0, 64)

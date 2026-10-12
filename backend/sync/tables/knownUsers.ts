@@ -3,7 +3,7 @@ import { defineSyncTable } from '../registry'
 import { isOwnDomain } from './access'
 
 /**
- * The domain of known users is the owner's user id: you sync your own known-users list and nobody else's
+ * The domain is the owner's user id, so a user only syncs their own known users
  */
 export const knownUsersSync = defineSyncTable({
   name: 'known_users',

@@ -1,7 +1,7 @@
 /**
- * Sends the user back to the wallet's planned payments, because the planned payment the route names doesn't exist
+ * Tell the user the planned payment in the route doesn't exist, and send them to the wallet's planned payments
  *
- * Used from the global wallet middleware as well as from a component, so it reads the translations through the Nuxt app rather than through `useI18n`
+ * Works outside components, such as in the wallet middleware
  */
 export default function usePlannedNotFound() {
   const { t } = useNuxtApp().$i18n

@@ -3,7 +3,7 @@ import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 
 /**
- * The colour a new label is given before the user picks one, which is also what an imported label with no colour of its own takes
+ * Default colour for new labels and imported labels without a colour
  */
 export const DEFAULT_LABEL_COLOR = '#206270'
 
@@ -33,9 +33,7 @@ export async function updateLabel(id: string, input: LabelInput) {
 }
 
 /**
- * Soft delete a label and every attachment of it, so every device learns it is gone
- *
- * The attachments go with it because a row pointing at a deleted label would keep the label on the records and planned payments that carried it
+ * Soft delete a label and its links to records and planned payments
  */
 export async function deleteLabel(id: string): Promise<void> {
   await db.transaction(async (tx) => {

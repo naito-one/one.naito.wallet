@@ -30,7 +30,7 @@ export const plannedEntriesSync = defineSyncTable({
 
     return {
       ...row,
-      // still allow relocating if we own the planned payment
+      // moving to another planned payment is allowed when it is in this wallet
       plannedId: keepOrRestore(
         canPlanned,
         row.plannedId,

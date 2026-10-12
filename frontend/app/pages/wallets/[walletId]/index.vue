@@ -13,10 +13,10 @@ definePageMeta({
 
 const route = useRoute()
 
-// `<DevOnly>` is stripped from the markup unless the build is the dev server, so the dev deployment gates on the environment it was built for instead
+// `<DevOnly>` only renders under the dev server, so a deployed dev build checks its environment instead
 const showDevTools = import.meta.appEnv !== 'prod'
 
-// the global wallet middleware refuses a route whose walletId isn't a UUID, and the wallet layout sends the user back when no such wallet exists
+// the global wallet middleware already checked that walletId is a UUID, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
 
 const { accounts, categories, labels, labelsByRecord, queries } =
@@ -32,7 +32,7 @@ const loading = useFirstSync(
 )
 
 /**
- * The accounts the page is narrowed to. Empty means every account of the wallet
+ * Ids of the accounts the page is filtered to. Empty means every account
  */
 const shown = ref(new Set<string>())
 </script>

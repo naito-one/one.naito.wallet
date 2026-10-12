@@ -7,22 +7,22 @@ const open = defineModel<boolean>({ required: true })
 const localePath = useLocalePath()
 
 /**
- * The longest edge, in pixels, of the frame the decoder reads. A camera hands out frames far larger than a QR code needs, and every pixel above this costs time on every frame
+ * Longest edge in pixels of the frames we decode. Larger frames are scaled down to save time
  */
 const FRAME_MAX_EDGE = 720
 
 /**
- * Why the camera can't be used. `denied` and `unsupported` need the user to act, `unavailable` covers a device that has no camera to offer
+ * Reason the camera can't be used
  */
 type CameraProblem = 'unsupported' | 'denied' | 'unavailable'
 
 /**
- * What one frame or one photograph turned out to hold
+ * Content found in a frame or photo
  */
 type Read = 'greeting' | 'other' | 'none'
 
 /**
- * What the last read got wrong, so the user is told whether they are holding up the wrong code or no code at all
+ * Why the last read failed
  */
 type Failure = 'wrongCode' | 'noCode'
 
@@ -31,8 +31,9 @@ const canvas = document.createElement('canvas')
 const context = canvas.getContext('2d', { willReadFrequently: true })
 
 /**
- * The camera stream the modal is showing, which we hold ourselves rather than through `useUserMedia`: the modal can be closed while the camera is still starting, and only the code that received a stream can release one that nothing else knows about yet
+ * Camera stream shown in the modal
  */
+// not `useUserMedia`, because we have to release a stream that arrives after the modal closed
 const stream = ref<MediaStream | null>(null)
 const problem = ref<CameraProblem | null>(null)
 const starting = ref(false)
@@ -43,14 +44,14 @@ watch(open, (isOpen) => (isOpen ? scan() : release()))
 onUnmounted(release)
 
 /**
- * Whether the loop reading `camera`'s frames keeps going: the modal is still open and that camera is still the one on screen
+ * Returns true while the modal is open and still shows `camera`
  */
 function scanning(camera: MediaStream): boolean {
   return open.value && stream.value === camera && !problem.value
 }
 
 /**
- * Stop the camera and forget it, which turns its light off
+ * Stop the camera, which turns its light off
  */
 function release(camera: MediaStream | null = stream.value) {
   camera?.getTracks().forEach((track) => track.stop())
@@ -69,7 +70,7 @@ async function scan() {
   starting.value = true
   let camera: MediaStream
   try {
-    // an ideal constraint, so a device with only a front camera still hands one over
+    // ideal, so a device with only a front camera still works
     camera = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'environment' },
     })
@@ -82,13 +83,13 @@ async function scan() {
   } finally {
     starting.value = false
   }
-  // the modal was closed while the camera was starting, or was reopened and a second camera got there first, so this one is nobody's
+  // the modal closed while the camera started, or another camera is already shown
   if (!open.value || stream.value) {
     release(camera)
     return
   }
   stream.value = camera
-  // the modal's body is teleported, so the `<video>` only exists once it has been rendered
+  // the modal is teleported, so the `<video>` only exists after rendering
   await runAfterRedraw()
   if (video.value) {
     video.value.srcObject = camera
@@ -104,7 +105,7 @@ async function scan() {
 }
 
 /**
- * Returns once the camera has painted its next frame, or once the browser has painted anything (`requestVideoFrameCallback` is missing in Firefox)
+ * Wait for the next video frame, or the next paint in Firefox, which lacks `requestVideoFrameCallback`
  */
 function nextFrame(): Promise<unknown> {
   const element = video.value
@@ -116,7 +117,7 @@ function nextFrame(): Promise<unknown> {
 }
 
 /**
- * The pixels of the frame the camera is showing, scaled down to `FRAME_MAX_EDGE`, or null while it has none yet
+ * Get the current frame, scaled down to `FRAME_MAX_EDGE`. Null if there is none yet
  */
 function frame(): ImageData | null {
   const element = video.value
@@ -134,9 +135,9 @@ function frame(): ImageData | null {
 }
 
 /**
- * Read one frame or one photograph, and go to the greeting page when it holds a greeting link
+ * Decode a frame or a photo, and go to the greeting page if it holds a greeting link
  *
- * @param tryHarder Spend longer on a damaged code, which a photograph is worth and a camera frame is not
+ * @param tryHarder Spend longer on damaged codes. Worth it for photos only
  */
 async function read(
   source: Blob | ImageData | null,
@@ -159,7 +160,7 @@ async function read(
 }
 
 /**
- * Read the photograph the user picked. The file is never uploaded: it is decoded here and only its greeting link is used
+ * Decode the photo the user picked, locally
  */
 async function readPhoto(file: File | undefined | null) {
   if (!file || reading.value) {
@@ -190,7 +191,7 @@ async function readPhoto(file: File | undefined | null) {
           v-if="!problem"
           class="bg-elevated relative aspect-square w-full overflow-hidden rounded-md"
         >
-          <!-- `playsinline` keeps Safari from taking the stream fullscreen, where nothing can read frames out of it -->
+          <!-- `playsinline` stops Safari from going fullscreen, where we can't read frames -->
           <video
             ref="video"
             class="size-full object-cover"

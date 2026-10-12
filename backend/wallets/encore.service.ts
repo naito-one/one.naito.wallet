@@ -1,6 +1,6 @@
 import { Service } from 'encore.dev/service'
 
 /**
- * Wallets fetched outside the sync engine, for a wallet a new grant brings into reach, which its stream cannot push
+ * Wallet endpoints outside the sync engine: fetching wallets the stream can't push, and the rotation lock
  */
 export default new Service('wallets')

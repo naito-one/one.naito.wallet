@@ -89,14 +89,14 @@ function resetState() {
 const busy = ref(false)
 const progress = ref('')
 
-// the rotations the password change is followed by are lost with the tab on an untrusted device, so the form is blocked there
+// on an untrusted device, the rotations after a password change are lost with the tab
 const untrusted = computed(() => untrustedSession())
 
-// a rotation running on this device, such as one resumed in the background after a restart, has to complete before the password can change, since the change would wrap its key for the new account keys before its rows are re-encrypted
+// a running rotation must finish first. the change would wrap its key for the new account keys before its rows are re-encrypted
 const rotatingHere = computed(() => $rotation.status.rotating.length > 0)
 
 /**
- * A wallet the user owns, with the grants they issued on it, which the rotation the password change is followed by either reissues or drops
+ * A wallet the user owns, with the grants they issued on it. The rotation after the password change reissues or drops each grant
  */
 interface Owned {
   walletId: string
@@ -111,7 +111,7 @@ const confirming = ref<Owned[] | null>(null)
 
 const open = useTargetModal(confirming)
 
-// the passwords are typed again for the next attempt, whether the confirmation was closed, cancelled or gone through
+// clear the passwords whenever the confirmation closes
 watch(confirming, (value) => {
   if (!value) {
     resetState()
@@ -119,14 +119,14 @@ watch(confirming, (value) => {
 })
 
 /**
- * The wallets of the confirmation whose access the user has to check, which are the ones they share. A wallet shared with nobody is rotated too, but there is nothing to confirm on it
+ * The wallets to confirm that are shared with someone. The others are rotated too, but have nothing to confirm
  */
 const shared = computed(
   () => confirming.value?.filter(({ issued }) => issued.length > 0) ?? [],
 )
 
 /**
- * Every peer the confirmation lists, once each, since one peer can hold a grant on several wallets
+ * Every peer in the confirmation, without duplicates
  */
 const confirmingPeers = computed(() => [
   ...new Map(
@@ -144,7 +144,7 @@ const checks = usePeerChecks(confirmingPeers)
 const keep = reactive<Record<string, boolean>>({})
 
 /**
- * @throws If the change can't start: the session isn't trusted, so the rotations it is followed by would be lost with the tab, or a rotation is running, whose key the change would wrap for the new keys before its rows are re-encrypted
+ * @throws Error if the session isn't trusted or a rotation is running
  */
 function checkCanChange() {
   if (!session.value?.trusted) {
@@ -170,13 +170,13 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     checkPassword(state.password)
     checkCanChange()
     const { userId } = session.value!
-    // the server refuses a change that leaves out a known-users entry, deleted ones included, and a first sync leaves those out
+    // the server refuses a change missing any known-users entry, and a first sync skips the deleted ones
     await $sync.resyncKnownUsers()
     await $sync.settle(REKEYED_TABLES, [], { everyRowOpened: true })
     const { grants, knownUsers } =
       await createLocalStore(db).grantsAndKnownUsers()
     const peers = latestPeers(knownUsers)
-    // every wallet the user owns is rotated, one whose row isn't stored here included
+    // every wallet the user owns is rotated, even those not stored here
     const owned = await db
       .select({
         walletId: walletGrants.walletId,
@@ -194,7 +194,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     confirming.value = owned.map(({ walletId, name }) => ({
       walletId,
       name: name ?? walletId,
-      // a grant held by someone the user forgot is left out, so the rotation drops it. we have no keys left to verify them with, so it could only be reissued to whoever the server says they are
+      // we drop grants of forgotten users. we can't verify their keys anymore, so we would have to trust the server
       issued: grants
         .filter(
           (g) =>
@@ -248,7 +248,7 @@ async function onConfirm() {
   try {
     checkCanChange()
     const next = nextAccountKeys(state.newPassword)
-    // stored before the keys are replaced, so a device that stops right after still rotates every wallet once unlocked with the new password
+    // stored before the keys change, so the rotations resume if the device stops right after
     for (const { walletId, grants } of kept) {
       await $rotation.prepare(walletId, grants, next.sign.publicKey)
     }
@@ -262,7 +262,7 @@ async function onConfirm() {
     try {
       rekeyed = await changePassword(state.password, next, grants, knownUsers)
     } catch (e) {
-      // the server refused, so the rotations will never run. without an answer the change may have gone through, and they run once unlocked with the new password
+      // the server refused, so we cancel the rotations. without an answer the change may have gone through, so we keep them
       if (e instanceof APIError) {
         for (const { walletId } of kept) {
           await $rotation.discard(walletId)
@@ -278,7 +278,7 @@ async function onConfirm() {
     progress.value = ''
     return
   }
-  // the modal stays open through the rotations, so the user sees how far they got and doesn't start something else meanwhile
+  // the modal stays open during the rotations, to show the progress
   try {
     for (const [i, { walletId, name, grants }] of kept.entries()) {
       progress.value = `${t('pages.settings.changePassword.progress', {
@@ -292,7 +292,7 @@ async function onConfirm() {
       color: 'success',
     })
   } catch (e) {
-    // the password already changed. every rotation is stored, and resuming tries them again in the background
+    // the password already changed. the stored rotations are retried in the background
     failed(t('pages.settings.changePassword.rotationFailed'), e)
     void $rotation.resume()
   } finally {
@@ -346,7 +346,7 @@ async function onConfirm() {
           <UInput v-model="state.confirmNewPassword" type="password" />
         </UFormField>
 
-        <!-- hide the checkboxes if we can't change password anyways, for a cleaner UI -->
+        <!-- the checkboxes are useless while the password can't change -->
         <UFormField name="readManual" v-if="!untrusted">
           <UCheckbox required v-model="state.readManual" size="xl" class="mt-2">
             <template #label>
@@ -399,7 +399,7 @@ async function onConfirm() {
   >
     <template #body>
       <div v-if="confirming" class="flex flex-col gap-3">
-        <!-- everyone who keeps access is listed, since this is where the server could replay an old known user, whose keys it knows, as the latest version of a peer who keeps access -->
+        <!-- we list everyone who keeps access, because the server could swap a peer for an old known-users entry whose keys it knows -->
         <i18n-t keypath="pages.settings.changePassword.confirm.verify" tag="p">
           <template v-slot:more>
             <UTooltip arrow :text="$t('general.threatModel')">

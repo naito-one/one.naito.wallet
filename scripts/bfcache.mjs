@@ -1,19 +1,14 @@
-/**
- * Report whether a page can be restored from Chrome's back/forward cache, and why not when it can't
- *
- * DevTools' own "Test back/forward cache" names only the first reason it finds and reports a browser-side eviction as an unactionable "Internal error". This drives a real Chrome over the DevTools protocol instead: it loads the page, navigates away, goes back, and prints `Page.backForwardCacheNotUsed` together with Chrome's internal bfcache histograms, which carry the numeric reason behind that "Internal error"
- *
- * Usage:
- *
- *     node scripts/bfcache.mjs <url> [url to navigate away to]
- *
- * `INIT_SCRIPT` runs in the page before anything else, which is how a suspect is bisected: neutralise one thing, see whether the page is restored. These found the `vue-router` eviction documented in `docs/decisions.md`:
- *
- *     INIT_SCRIPT='window.Worker = function () { throw new Error("blocked") }'   # the local database never opens
- *     INIT_SCRIPT='history.replaceState = function () {}'                       # the router writes no history
- *
- * `SETTLE` is how long the page is given before it is navigated away from, `CHROME` the browser binary, `PORT` its debugging port. Needs Node 22 for its global `WebSocket`
- */
+// report whether Chrome restores a page from the back/forward cache, and why not
+// DevTools' own test shows only the first reason, and shows a browser-side eviction as "Internal error"
+// we load the page, navigate away and back, then print `Page.backForwardCacheNotUsed` and Chrome's bfcache histograms, which hold the reason id behind "Internal error"
+//
+// usage: node scripts/bfcache.mjs <url> [url to navigate away to]
+//
+// `INIT_SCRIPT` runs in the page before anything else. use it to disable one suspect at a time:
+//   INIT_SCRIPT='window.Worker = function () { throw new Error("blocked") }'   # the local database never opens
+//   INIT_SCRIPT='history.replaceState = function () {}'                       # the router writes no history
+//
+// `SETTLE` is how long we wait before navigating away, `CHROME` the browser binary, `PORT` its debugging port. needs Node 22 for its global `WebSocket`
 import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -47,7 +42,7 @@ const SETTLE = Number(process.env.SETTLE ?? 8000)
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-// a profile of its own, so the run starts with an empty local database and no session
+// a fresh profile, so the run starts with an empty local database and no session
 const profile = mkdtempSync(join(tmpdir(), 'bfcache-'))
 const chrome = spawn(
   chromePath,
@@ -116,7 +111,7 @@ ws.onmessage = (message) => {
 }
 
 /**
- * A page whose main thread is wedged answers nothing, so every command gives up rather than hanging the run
+ * Send a DevTools command. Gives up after a timeout, because a page with a stuck main thread never answers
  */
 function send(method, params = {}, sessionId) {
   const id = ++nextId
@@ -149,7 +144,7 @@ console.log(`→ loading ${url}`)
 await send('Page.navigate', { url }, sessionId)
 await sleep(SETTLE)
 
-// the entry to come back to, which a client-side redirect may have moved on from
+// the history entry to go back to. a client-side redirect may have changed it
 const history = await send('Page.getNavigationHistory', {}, sessionId)
 const entry = history.entries[history.currentIndex]
 
@@ -177,7 +172,7 @@ if (notUsed.length === 0) {
       `   ${reason.reason} (${reason.type})${reason.context ? ` — ${reason.context}` : ''}`,
     )
   }
-  // `IgnoreEventAndEvict` is Chrome evicting a frozen page that did something a cached page may not. The reason id behind it is only in this histogram, and maps to Chromium's `DisallowActivationReasonId`
+  // `IgnoreEventAndEvict` means the frozen page did something a cached page may not. the reason id is only in this histogram, and maps to Chromium's `DisallowActivationReasonId`
   const { histograms } = await send('Browser.getHistograms', {
     query: 'BackForwardCache',
   })

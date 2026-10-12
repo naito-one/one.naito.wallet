@@ -19,16 +19,14 @@ const transfer = computed(() =>
 )
 
 /**
- * What the entry is called, which is its description where it has one
- *
- * A one-time planned payment needs no description, so the app names it rather than storing a name the user never wrote
+ * Description of the planned payment, or a default name if it has none
  */
 const name = computed(
   () => props.planned.name || t('components.plannedItem.unnamed'),
 )
 
 /**
- * How often it comes round, which a rule the form did not write is shown as its own text
+ * Recurrence of the planned payment, as text
  */
 const recurrence = computed(() => {
   const rule = props.planned.recurrenceRule

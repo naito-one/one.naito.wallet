@@ -26,7 +26,7 @@ async function copyLink() {
     <template #body>
       <section class="flex flex-col gap-6">
         <p>{{ $t('components.shareGreetingModal.description') }}</p>
-        <!-- the code is black on white in both themes, since that is the contrast a camera expects -->
+        <!-- black on white in both themes, because cameras expect that contrast -->
         <div
           class="w-full overflow-hidden rounded-md bg-white [&>svg]:w-full"
           role="img"

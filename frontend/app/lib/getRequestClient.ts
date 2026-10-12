@@ -1,9 +1,7 @@
 import Client, { Local } from './client'
 
 /**
- * Returns the Encore request client for either the local or the deployed environment
- *
- * A frontend running locally assumes the backend is local too, otherwise requests go to the origin serving the app
+ * Get the Encore request client. Uses the local backend for a local build, otherwise the origin serving the app
  */
 const getRequestClient = () => {
   const isLocal =

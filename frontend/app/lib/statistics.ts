@@ -10,9 +10,9 @@ import {
 import { rangeDays, type Range } from './spans'
 
 /**
- * A record as the statistics queries select it, which is the fields every aggregate reads and nothing more
+ * Record fields queried for statistics
  *
- * The page's query selects these six columns rather than whole rows, because the rows of a year of records are what it holds in memory to answer a filter without reopening the query (docs/decisions.md)
+ * The page keeps a year of records in memory, so it selects only these columns
  */
 export type StatisticsRecord = Pick<
   schema.Record,
@@ -20,27 +20,25 @@ export type StatisticsRecord = Pick<
 >
 
 /**
- * What moved over a period, each side of zero on its own
+ * Income and expense over a period
  */
 export interface CashFlow {
   /**
-   * What came in, which is positive or nothing
+   * Positive or zero
    */
   income: Money
   /**
-   * What went out, which is negative or nothing, so that the two sides add up to the net
+   * Negative or zero
    */
   expense: Money
   /**
-   * The two sides together, which is what the period was worth
+   * Sum of `income` and `expense`
    */
   net: Money
 }
 
 /**
- * What came in and what went out over `records`
- *
- * A record worth nothing is on neither side, the way the sign filter reads one
+ * Get the cash flow of `records`. A record of zero counts on neither side
  */
 export function cashFlow(records: readonly StatisticsRecord[]): CashFlow {
   let income = ZERO_MONEY
@@ -56,9 +54,9 @@ export function cashFlow(records: readonly StatisticsRecord[]): CashFlow {
 }
 
 /**
- * How much more or less money moved than in the period before, as a share of what moved then, or null where no share describes it
+ * Get the change from `previous` to `current` as a ratio of their absolute values
  *
- * The amounts are read by how much money they are and not by which side of zero they are on, so spending 50 after spending 100 is a fall of a half rather than a rise of one. There is no share to give when the period before held nothing to compare against, or when the two periods are on opposite sides of zero: a period that spent 100 and one that earned 50 did not change by a share of anything.
+ * Spending 50 after spending 100 is -0.5. Null if `previous` is zero, or the two have opposite signs
  */
 export function changeRatio(current: Money, previous: Money): number | null {
   const before = moneyToNumber(previous)
@@ -73,9 +71,7 @@ export function changeRatio(current: Money, previous: Money): number | null {
 }
 
 /**
- * Which bucket `date` falls in, as an index into `buckets`, or -1 when it is before the first one
- *
- * A binary search rather than a scan, since every record of the period is placed one by one
+ * Get the index of the bucket of `date` with a binary search. -1 if it is before the first bucket
  */
 export function bucketOf(date: Date, buckets: readonly Date[]): number {
   const at = date.getTime()
@@ -95,9 +91,7 @@ export function bucketOf(date: Date, buckets: readonly Date[]): number {
 }
 
 /**
- * What each bucket of `buckets` is worth, in the same order
- *
- * A record no bucket covers is left out rather than folded into the first one, so a chart of a period never shows money from before it
+ * Sum the records of each bucket. Records before the first bucket are left out
  */
 export function bucketSums(
   records: readonly StatisticsRecord[],
@@ -114,7 +108,7 @@ export function bucketSums(
 }
 
 /**
- * What came in and what went out in each bucket, in the same order as `buckets`
+ * Get the cash flow of each bucket
  */
 export function bucketCashFlow(
   records: readonly StatisticsRecord[],
@@ -141,9 +135,9 @@ export function bucketCashFlow(
 }
 
 /**
- * What the accounts hold at the end of each bucket, in the same order as `buckets`
+ * Get the balance at the end of each bucket
  *
- * @param opening What they held when the first bucket started, which the records of the period do not say: a balance is every record ever written and not only the ones on screen
+ * @param opening Balance at the start of the first bucket
  */
 export function balanceSeries(
   opening: Money,
@@ -161,7 +155,7 @@ export function balanceSeries(
 }
 
 /**
- * What each category is worth over `records`, under the category each record names and nothing above it
+ * Sum `records` by category, without rolling up to parents
  */
 export function totalsByCategory(
   records: readonly StatisticsRecord[],
@@ -177,12 +171,12 @@ export function totalsByCategory(
 }
 
 /**
- * The category under `parentId` that `id` hangs under, or `id` itself where it is one of them, which is what rolls a total up a level
+ * Get the child of `parentId` that `id` is under, or `id` itself if it is a child of `parentId`
  *
- * A category the wallet no longer holds is a branch of its own, so its records are still counted. So is one caught in a cycle another device wrote, which the walk passes once
+ * A missing category, or a category in a cycle, is its own branch, so its records are still counted
  *
- * @param parentId The category whose children the branches are, or null for the roots
- * @returns Null where the line of `id` does not lead to `parentId` at all, which is a category filed somewhere else entirely
+ * @param parentId Null for the roots
+ * @returns Null if `id` isn't under `parentId`
  */
 export function categoryBranch(
   byId: ReadonlyMap<string, schema.Category>,
@@ -199,7 +193,7 @@ export function categoryBranch(
       return branch
     }
     if (!above) {
-      // the line ran out before reaching the category asked for, so this one is not under it
+      // reached a root without passing `parentId`
       return parentId === null ? branch : null
     }
     branch = above
@@ -208,9 +202,9 @@ export function categoryBranch(
 }
 
 /**
- * What each branch under `parentId` is worth, which is every total of a category on its line
+ * Sum the category totals by child of `parentId`
  *
- * @param parentId The category whose children the branches are, or null for the roots, which is what the chart shows before the user opens anything
+ * @param parentId Null for the roots
  */
 export function totalsByBranch(
   totals: ReadonlyMap<string, Money>,
@@ -221,7 +215,6 @@ export function totalsByBranch(
   const branches = new Map<string, Money>()
   for (const [id, total] of totals) {
     const branch = categoryBranch(byId, id, parentId)
-    // the category asked for is not a branch of itself: opening it shows what is under it
     if (!branch || branch === parentId) {
       continue
     }
@@ -231,11 +224,11 @@ export function totalsByBranch(
 }
 
 /**
- * What each label is worth over `records`, with the records carrying none of them on their own
+ * Sum `records` by label, and the records without labels separately
  *
- * A record counts under every label it carries, so the totals add up to more than the records are worth where the user labels a record twice
+ * A record counts for each of its labels, so the totals can exceed the sum of the records
  *
- * @param labelIdsByRecord The labels each record carries, by its id
+ * @param labelIdsByRecord Label ids by record id
  */
 export function totalsByLabel(
   records: readonly StatisticsRecord[],
@@ -257,7 +250,7 @@ export function totalsByLabel(
 }
 
 /**
- * The `count` biggest totals, biggest first, read by how much money moved rather than by which side of zero it is on
+ * Get the `count` biggest totals by absolute value, biggest first
  */
 export function topTotals(
   totals: ReadonlyMap<string, Money>,
@@ -272,7 +265,7 @@ export function topTotals(
 }
 
 /**
- * The `count` biggest outflows of `records`, biggest first
+ * Get the `count` biggest expenses of `records`, biggest first
  */
 export function topExpenses(
   records: readonly StatisticsRecord[],
@@ -285,23 +278,23 @@ export function topExpenses(
 }
 
 /**
- * One column of the cash flow table, which is one side of zero over the period
+ * Column of the cash flow table, for income or expense
  */
 export interface CashFlowColumn {
   /**
-   * How many records are on this side
+   * How many records are in the column
    */
   count: number
   total: Money
   /**
-   * The total over how many days the period covers, which stays a day whatever the period is
+   * Total divided by the days of the period
    */
   dailyAverage: Money
   recordAverage: Money
 }
 
 /**
- * The cash flow table of a period: how many records each side holds, what they are worth, and what that is per day and per record
+ * Get the cash flow table of a period, with counts, totals and averages per day and per record
  */
 export function cashFlowReport(
   records: readonly StatisticsRecord[],
@@ -328,19 +321,19 @@ export function cashFlowReport(
 }
 
 /**
- * What one line of the records book is worth, this period and the one before
+ * Totals of a records book line, this period and the previous one
  */
 export interface BookTotals {
   total: Money
   previous: Money
   /**
-   * How much more or less moved than in the period before, or null where no share describes it
+   * Change from the previous period, from `changeRatio`
    */
   change: number | null
 }
 
 /**
- * One line of the records book: a category, what it and everything under it are worth, and the lines under it
+ * Line of the records book: a category, its totals including children, and the lines of its children
  */
 export interface BookRow extends BookTotals {
   category: schema.Category
@@ -348,7 +341,7 @@ export interface BookRow extends BookTotals {
 }
 
 /**
- * Whether the line up from a category comes back to the category itself, which nothing stops another device from writing since `category_id` is not a foreign key
+ * Returns true if a category is its own ancestor. Possible because `category_id` isn't a foreign key
  */
 function inCycle(
   byId: ReadonlyMap<string, schema.Category>,
@@ -364,9 +357,9 @@ function inCycle(
 }
 
 /**
- * The records book of a period: every category that held something in it or in the period before, by side of zero, with a subtotal for each side and a grand total
+ * Get the records book of a period: every category used in this period or the previous one, split into income and expense, with subtotals and a total
  *
- * The side a line is filed under is the side its own total is on, and the side of the period before where this one is worth nothing, so a category the user stopped using stays where it was rather than moving to the other side. Nothing says a category is for income or for expenses, which is why the sign of the total is what decides
+ * The sign of a category's total decides its side, because categories have no type. A zero total uses the previous period's sign
  */
 export function recordsBook(
   current: ReadonlyMap<string, Money>,
@@ -384,7 +377,7 @@ export function recordsBook(
   const roots: schema.Category[] = []
   for (const category of categories) {
     const parent = category.categoryId
-    // a category caught in a cycle another device wrote is filed as a root, so it is still a line the user can see and move, rather than one no walk down the tree ever reaches
+    // a category in a cycle becomes a root, so the user can still see and move it
     if (!parent || !byId.has(parent) || inCycle(byId, category.id)) {
       roots.push(category)
       continue
@@ -398,7 +391,6 @@ export function recordsBook(
     change: null,
   })
 
-  // a line is worth its own records and everything filed under it, which is what the user opens it to take apart
   const build = (category: schema.Category): BookRow | null => {
     const own = totals(category)
     const rows = (children.get(category.id) ?? [])
@@ -409,7 +401,7 @@ export function recordsBook(
       (sum, row) => addMoney(sum, row.previous),
       own.previous,
     )
-    // a category nothing was filed under in either period is not a line the user has any use for
+    // skip categories unused in both periods
     if (
       rows.length === 0 &&
       moneySign(total) === 0 &&
@@ -428,7 +420,6 @@ export function recordsBook(
 
   const lines = roots.map(build).filter((row): row is BookRow => row !== null)
 
-  // the side of the line's own total, falling back to the period before for a line that is worth nothing this period
   const side = (row: BookRow) =>
     moneySign(row.total) !== 0 ? moneySign(row.total) : moneySign(row.previous)
   const income = lines.filter((row) => side(row) > 0)
@@ -452,9 +443,9 @@ export function recordsBook(
 }
 
 /**
- * What the balance at the end of the next period would be, taking the planned payments that fall in it
+ * Get the balance at the end of the next period, with its planned payments
  *
- * @param starting What the accounts hold now, which is where the projection starts
+ * @param starting Current balance
  */
 export function projectedBalance(
   starting: Money,

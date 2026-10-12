@@ -1,12 +1,12 @@
 /**
- * Joins the components of a composite `cipherSuite`, such as a `users` account's or a `wallet_grants` grant's (docs/security-whitepaper.md, Section 4). No registered suite name may contain it
+ * Separator of the components of a composite `cipherSuite` (docs/security-whitepaper.md, Section 4)
  */
 export const SUITE_SEPARATOR = '_'
 
 /**
- * Every suite in `suites`, by the name it is stored under
+ * Index `suites` by name
  *
- * @throws If a name contains `SUITE_SEPARATOR`, which would make a composite name containing it ambiguous
+ * @throws Error if a name contains `SUITE_SEPARATOR`
  */
 export function registerSuites<T extends { cipherSuite: string }>(
   suites: T[],
@@ -22,7 +22,9 @@ export function registerSuites<T extends { cipherSuite: string }>(
 }
 
 /**
- * Looks up a suite by the name it was stored under and throws if the name isn't registered: either it never was, or it was removed once nothing needed it any more (docs/decisions.md, "Crypto-agility is carried in the data, not just the code")
+ * Get a suite by name
+ *
+ * @throws Error if the suite isn't supported
  */
 export function resolveSuite<T>(
   suites: Record<string, T>,
@@ -43,9 +45,9 @@ export function composeSuite(...components: { cipherSuite: string }[]): string {
 }
 
 /**
- * The component names of a composite `cipherSuite`, in the order they were joined
+ * Split a composite `cipherSuite` into its component names
  *
- * @throws If `name` doesn't have exactly `count` components
+ * @throws Error if `name` doesn't have exactly `count` components
  */
 export function splitSuite(name: string, count: number): string[] {
   const components = name.split(SUITE_SEPARATOR)

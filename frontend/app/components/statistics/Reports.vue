@@ -22,7 +22,7 @@ const book = computed(() =>
 )
 
 /**
- * The categories the user opened, which is what shows the lines filed under them
+ * Ids of the categories the user expanded
  */
 const opened = ref(new Set<string>())
 
@@ -35,7 +35,7 @@ function toggle(id: string) {
 }
 
 /**
- * One line of a side of the book as it is drawn, which is the tree flattened down to the lines the user has opened
+ * Visible line of the report, from the flattened category tree
  */
 interface BookLine {
   row: BookRow

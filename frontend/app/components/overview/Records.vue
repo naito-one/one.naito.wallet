@@ -13,7 +13,7 @@ const props = defineProps<{
   labelsByRecord: Map<string, schema.Label[]>
   debts: schema.Debt[]
   /**
-   * The accounts to show records of. Empty means every account of the wallet
+   * Ids of the accounts to show records of. Empty means every account
    */
   shown: Set<string>
 }>()
@@ -42,7 +42,7 @@ const since = computed(() =>
   DateTime.now().minus(filters[filter.value]!).toJSDate(),
 )
 
-// every account of the wallet, then narrowed in memory, so toggling an account does not reopen the live query
+// every account of the wallet, filtered in memory, so toggling an account runs no query
 const records = liveIncrementalQuery(
   () =>
     db

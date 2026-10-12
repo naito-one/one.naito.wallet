@@ -9,7 +9,7 @@ interface LoginParams {
 }
 
 /**
- * Log in with the authentication key derived from the password and the salt `GET /api/users/:username/salt` returned
+ * Log in with the authentication key. The client derives it from the password and the salt returned by `GET /api/users/:username/salt`
  */
 export const login = api(
   { expose: true, method: 'POST', path: '/api/sessions' },
@@ -38,9 +38,9 @@ interface CurrentSession {
 }
 
 /**
- * The session the request was made with, which fails as unauthenticated once that session has ended
+ * Get the session the request was made with. Fails as unauthenticated once that session has ended
  *
- * Used to probe if an unopened session on the client still exists, for cases where the password was changed from another session
+ * The client uses it to check if an unopened session still exists, such as after the password was changed from another session
  */
 export const getCurrentSession = api(
   { expose: true, auth: true, method: 'GET', path: '/api/sessions/current' },

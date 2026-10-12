@@ -3,14 +3,14 @@ import { loggedOutElsewhere } from '~/lib/session'
 /**
  * Tell the user their session was ended on another device, and send them to the login page
  *
- * Called from `app.vue`, which is mounted whichever page is shown, since the session can end while the user looks at any of them
+ * Called from `app.vue`, so it works on every page
  */
 export default function useRemoteLogout() {
   const localePath = useLocalePath()
   const toast = useToast()
   const { t } = useI18n()
 
-  // immediate, since a probe answered before this is mounted would otherwise leave the user on a page with no session and no explanation
+  // immediate, because the session may have ended before we mounted
   watch(
     loggedOutElsewhere,
     async (ended) => {

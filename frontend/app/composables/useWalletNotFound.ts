@@ -1,7 +1,7 @@
 /**
- * Sends the user back to the wallets overview, because the wallet the route names doesn't exist
+ * Tell the user the wallet in the route doesn't exist, and send them to the wallets overview
  *
- * Used from the global wallet middleware as well as from a component, so it reads the translations through the Nuxt app rather than through `useI18n`
+ * Works outside components, such as in the wallet middleware
  */
 export default function useWalletNotFound() {
   const { t } = useNuxtApp().$i18n

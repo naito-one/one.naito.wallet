@@ -18,12 +18,12 @@ const { $rotation } = useNuxtApp()
 const open = useTargetModal(target)
 
 /**
- * The grants as they stood when the modal opened, so confirming acts on the list the owner was shown rather than on one a sync changed under them
+ * Issued grants, frozen when the modal opens, so we act on what the owner saw
  */
 const issued = ref<schema.WalletGrant[]>([])
 
 /**
- * Whether each issued grant survives the revocation, by grant id
+ * Whether each issued grant is kept, by grant id
  */
 const keep = reactive<Record<string, boolean>>({})
 
@@ -53,7 +53,7 @@ function verifiedAt(userId: string) {
 }
 
 /**
- * Rotate the wallet's key for the grants the owner kept checked, which drops the others first, so what the revoked read from now on is sealed under a key they don't hold (docs/security-whitepaper.md, Section 8.3)
+ * Drop the unchecked grants and rotate the wallet's key for the checked ones (docs/security-whitepaper.md, Section 8.3)
  */
 async function onConfirm() {
   const revoking = target.value
@@ -64,7 +64,7 @@ async function onConfirm() {
   // make sure we draw the confirm button as loading before we start doing the work
   await runAfterRedraw()
   try {
-    // the users and access levels the owner was shown, whatever the grants say by the time the rotation rewraps them
+    // the users and access levels the owner saw, even if the grants changed since
     const kept = issued.value
       .filter((g) => keep[g.id])
       .map(({ id, userId, accessLevel }) => ({ id, userId, accessLevel }))
@@ -79,7 +79,7 @@ async function onConfirm() {
 }
 </script>
 <template>
-  <!-- the whole list is shown rather than the single revoked user, since this is where the server could replay an old known user, whose keys it knows, as the latest version of a peer who keeps access -->
+  <!-- list everyone keeping access, so the owner can spot a replayed known user -->
   <UModal v-model:open="open" :title="$t('components.walletRevokeModal.title')">
     <template #body>
       <div v-if="target" class="flex flex-col gap-3">

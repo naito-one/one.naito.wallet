@@ -16,10 +16,12 @@ import { issuedWalletGrantsSync } from '../sync/tables/walletGrants'
 import { Caller, InvalidRowError, Row, SyncTableConfig } from '../sync/types'
 import { WORDS } from './words'
 
-// binary values are base64. docs/security-whitepaper.md, Section 5.2 describes each one
+/**
+ * Key material of an account, binary values as base64 (docs/security-whitepaper.md, Section 5.2)
+ */
 export interface AccountKeys {
   salt: string
-  authKey: string // AK, stored only as sHASH(AK) of this base64 text, since sHASH only takes UTF-8
+  authKey: string // we store sHASH of the base64 text, because sHASH only takes UTF-8
   encryptionPublicKey: string
   signingPublicKey: string
   encryptionPublicKeySignature: string
@@ -31,25 +33,27 @@ export interface NewUser extends AccountKeys {
 }
 
 /**
- * What any peer needs to encrypt to a user and verify their signatures (docs/security-whitepaper.md, Section 7.1). Binary values are base64
+ * Public keys a peer needs to encrypt for a user and verify their signatures, as base64 (docs/security-whitepaper.md, Section 7.1)
  */
 export interface PublishedKeys {
   encryptionPublicKey: string
   signingPublicKey: string
   encryptionPublicKeySignature: string
   /**
-   * `PBKDF_KDF_KGenE_KGenS`, naming the suites the keys above belong to
+   * Account suite as `PBKDF_KDF_KGenE_KGenS`
    */
   cipherSuite: string
 }
 
 /**
- * A rewritten row was no newer than the stored version, so the `replace_if_newer` trigger kept the one sealed or signed under the old keys
+ * Thrown when a rewritten row isn't newer than the stored row
+ *
+ * The `replace_if_newer` trigger then keeps the stored row, which uses the old keys
  */
 export class StaleRowError extends Error {}
 
 /**
- * The new user's id, or undefined if `username` is taken
+ * Create a user and return their id. Returns undefined if `username` is taken
  */
 export async function createUser(user: NewUser): Promise<string | undefined> {
   const [created] = await db
@@ -69,7 +73,7 @@ export async function createUser(user: NewUser): Promise<string | undefined> {
 }
 
 /**
- * The id of the user `authKey` authenticates, if any
+ * Returns the id of the user if `authKey` is theirs, otherwise undefined
  */
 export async function authenticateUser(
   username: string,
@@ -85,9 +89,6 @@ export async function authenticateUser(
   return user.id
 }
 
-/**
- * The keys `userId` published, if the account exists
- */
 export async function findPublishedKeys(
   userId: string,
 ): Promise<PublishedKeys | undefined> {
@@ -104,11 +105,11 @@ export async function findPublishedKeys(
 }
 
 /**
- * Replace the account's key material, store the grants it issued and its known-users list rewritten under the new keys, and end every other session of the account, all in one transaction so a failure can't leave the account's wallets wrapped for keys it no longer has (docs/security-whitepaper.md, Section 5.4)
+ * Replace the keys of the account, store its grants and known users rewritten with the new keys, and log out every other session (docs/security-whitepaper.md, Section 5.4)
  *
- * The rows go through the registrations of the streams that would otherwise carry them, so they are checked exactly as those would check them
+ * We do it in one transaction, so a failure can't leave wallets wrapped for keys the user no longer has. The rows go through their sync registrations, so they get the same checks as on a stream
  *
- * @param authKey The account's current `AK`
+ * @param authKey The current `authKey` of the account
  * @param grants As `wallet_grants_issued` accepts them. Must include every grant the account issued that isn't dropped
  * @param knownUsers As `known_users` accepts them. Must include every entry of the account's list, deleted ones too
  * @returns False if `authKey` isn't the account's
@@ -126,7 +127,8 @@ export async function replaceKeys(
   const { userId } = caller
 
   return db.transaction(async (tx) => {
-    // locked, so a second change made with the same password waits for this one and then fails its check. both slow hashes run under the lock, which only holds back another change to the same account
+    // lock the user, so a second password change waits for this one and then fails the check
+    // both slow hashes run under the lock, but it only blocks other changes to the same account
     const [user] = await tx
       .select({ authKeyHash: users.authKeyHash })
       .from(users)
@@ -200,7 +202,9 @@ export async function replaceKeys(
 }
 
 /**
- * @throws InvalidRowError if a row `stored` returns is missing from `sent`
+ * Make sure `sent` contains every row of `stored`
+ *
+ * @throws InvalidRowError if a row is missing
  */
 async function assertComplete(
   sent: Row[],
@@ -219,9 +223,6 @@ export interface KeyDerivation {
   cipherSuite: string
 }
 
-/**
- * What the user's keys are derived with, if the account exists
- */
 export async function findKeyDerivation(
   username: string,
 ): Promise<KeyDerivation | undefined> {
@@ -233,31 +234,32 @@ export async function findKeyDerivation(
 }
 
 /**
- * How many candidates one round offers the database at once. A round costs a single query whatever this is, and the odds that every candidate is taken fall off a cliff with each one
+ * Number of usernames checked in one query
  */
+// the odds that every candidate is taken drop sharply with each one, and a round costs one query either way
 const CANDIDATES_PER_ROUND = 8
 
 /**
- * How many rounds to draw before giving up, which only happens once the dictionary is nearly exhausted
+ * Number of rounds before giving up. Only happens when nearly every word pair is taken
  */
 const ROUNDS = 4
 
 /**
- * Two different words joined by a dash, each drawn uniformly from `WORDS`. Not necessarily free
+ * Draw two different random words from `WORDS`, joined by a dash. The username may be taken
  */
 function drawUsername(): string {
   const first = randomInt(WORDS.length)
-  // shift the second draw past the first so the two words always differ, without rejecting and drawing again
+  // skip past the first word, so the two words always differ without drawing again
   const second = (first + 1 + randomInt(WORDS.length - 1)) % WORDS.length
   return `${WORDS[first]}-${WORDS[second]}`
 }
 
 /**
- * A username no account holds, for the client to register with (docs/security-whitepaper.md, Section 5.6)
+ * Get a random username nobody uses yet (docs/security-whitepaper.md, Section 5.6)
  *
- * Nothing reserves it, so two clients asking at the same moment can be handed the same one and the second registration loses the unique constraint on `users.username`. The client asks again in that case
+ * We don't reserve it. Two clients can get the same username, and the second registration then fails on the unique constraint. The client asks again in that case
  *
- * @throws Error if every candidate drawn was taken
+ * @throws Error if every candidate was taken
  */
 export async function getUniqueRandomUsername(): Promise<string> {
   for (let round = 0; round < ROUNDS; round++) {

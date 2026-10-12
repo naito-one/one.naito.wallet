@@ -1,16 +1,16 @@
 <script setup lang="ts">
-// one category and everything under it. recursive, so it renders a hierarchy of any depth the wallet allows
+// a category and its descendants, rendered recursively
 import type { CategoryNode } from '~/lib/categories'
 import { useBlackText } from '~/utils'
 
 const props = defineProps<{
   node: CategoryNode
   /**
-   * How deep this category sits, the first level being 1, which is what the indent is taken from
+   * Depth of the category, starting at 1. Sets the indent
    */
   depth: number
   /**
-   * Whether a category answers a click
+   * Whether categories can be clicked
    */
   selectable?: boolean
 }>()

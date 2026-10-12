@@ -1,13 +1,15 @@
 import { InferSelectModel, SQL } from 'drizzle-orm'
 import { PgColumn, PgSelect, PgTable } from 'drizzle-orm/pg-core'
-// erased at runtime, so the engine still never loads the database module
+// type-only import, so the engine never loads the database module
 import type { Executor } from '../db/database'
 
-// untyped because this module is shared across tables of different shapes, real typing lives in each `sync/tables/*.ts` and the Drizzle schema it wraps
+/**
+ * A row of any sync table. The typed rows are in each `sync/tables/*.ts` file
+ */
 export type Row = Record<string, unknown>
 
 /**
- * Payload of a change notification, as published by the `notify_table_change` trigger
+ * Payload of a change notification sent by the `notify_table_change` trigger
  */
 export interface Changes {
   ids: string[]
@@ -17,17 +19,19 @@ export interface Changes {
 
 export interface InitialSyncFilter {
   /**
-   * Rows with syncedAt >= since, for an incremental sync. Unset means every non-deleted row, for a first-ever sync
+   * Only select rows with `syncedAt >= since`, for an incremental sync
+   *
+   * When unset, we select every row that isn't deleted, for a first sync
    */
   since?: Date
 }
 
 /**
- * Storage the sync engine needs, kept narrow so a table can be backed by real Postgres or by an in-memory fake in tests
+ * Storage used by the sync engine. Tests replace it with an in-memory fake
  */
 export interface SyncStore {
   /**
-   * What the store's queries run on, passed to a table's access checks and `protect` so they read inside the same transaction
+   * The connection or transaction the store's queries run on. Access checks and `protect` use it to read inside the same transaction
    */
   readonly executor: Executor
   /**
@@ -39,23 +43,25 @@ export interface SyncStore {
    */
   selectInitial(domainId: string, filter: InitialSyncFilter): Promise<Row[]>
   /**
-   * Rows among `ids` that are in `domainId`, used both for live-push reads and to validate incoming writes
+   * Rows among `ids` that are in `domainId`. Used for live pushes and to validate incoming writes
    */
   selectByIdsInDomain(domainId: string, ids: string[]): Promise<Row[]>
   /**
-   * Ids among `ids` that exist in a different domain, which must be rejected unless they are in `domainId` too, as a row reached through a many-to-many join can be
+   * Ids among `ids` that exist in another domain than `domainId`
+   *
+   * The engine drops these rows, unless they are also in `domainId`. A row reached through a many-to-many join can be in several domains
    */
   selectIdsOutsideDomain(domainId: string, ids: string[]): Promise<string[]>
   /**
    * Last-write-wins upsert
    *
-   * An implementation must keep the existing row, rather than apply the incoming one, whenever the existing opTime is already >= the incoming one. This mirrors the `replace_if_newer` trigger
+   * An implementation must keep the existing row when its opTime is >= the incoming one, like the `replace_if_newer` trigger
    */
   upsert(rows: Row[]): Promise<void>
 }
 
 /**
- * Change notification the sync engine needs, backed by Postgres LISTEN/NOTIFY in production
+ * Change notifications used by the sync engine. Backed by Postgres LISTEN/NOTIFY in production
  */
 export interface SyncEvents {
   /**
@@ -63,7 +69,7 @@ export interface SyncEvents {
    */
   ensureListening(): Promise<void>
   /**
-   * The handler may be asynchronous. Nothing awaits what it returns: a push that fails ends its own stream
+   * The handler may be async, but we don't await it. A push that fails ends its own stream
    */
   onChange(handler: (payload: Changes) => void | Promise<void>): void
   offChange(handler: (payload: Changes) => void | Promise<void>): void
@@ -75,7 +81,7 @@ export interface SyncEvents {
 export interface Caller {
   userId: string
   /**
-   * A rotation lock names the session holding it, not the user (docs/security-whitepaper.md, Section 8.3)
+   * A rotation lock belongs to a session, not to a user (docs/security-whitepaper.md, Section 8.3)
    */
   sessionId: string
 }
@@ -83,7 +89,7 @@ export interface Caller {
 /**
  * Thrown by `runSyncStream` when the caller is not authorized for a domain
  *
- * A plain Error rather than an Encore `APIError`, because importing `encore.dev/api` pulls in the native runtime that the engine and its tests deliberately avoid. `sync.controller.ts` translates it
+ * This is a plain Error, because importing `encore.dev/api` loads the native runtime, which the engine and its tests must not load. `sync.controller.ts` converts it to an `APIError`
  */
 export class SyncPermissionError extends Error {}
 
@@ -98,27 +104,37 @@ export class ProtectionError extends Error {}
 export class InvalidRowError extends Error {}
 
 /**
- * Thrown by `runSyncStream` when an incoming row's `opTime` is further ahead of the server's clock than `MAX_CLOCK_SKEW` (docs/security-whitepaper.md, Section 6.2). The client keeps the row and sends it again later, since the cause is usually its own clock running ahead
+ * Thrown by `runSyncStream` when the `opTime` of an incoming row is more than `MAX_CLOCK_SKEW` ahead of the server's clock (docs/security-whitepaper.md, Section 6.2)
+ *
+ * The cause is usually the client's clock running ahead. The client keeps the row and sends it again later
  */
 export class FutureRowError extends Error {}
 
 /**
- * Thrown by `runSyncStream` once the session that opened the stream is deleted or expired, such as by logging out or by a password change ending the user's other sessions (docs/security-whitepaper.md, Section 3)
+ * Thrown by `runSyncStream` when the session that opened the stream was deleted or expired (docs/security-whitepaper.md, Section 3)
+ *
+ * For example after logging out, or after a password change ended the user's other sessions
  */
 export class SessionEndedError extends Error {}
 
 /**
- * Thrown when another session holds the wallet's rotation lock (docs/security-whitepaper.md, Section 8.3). The client keeps what was refused and tries again once it holds the new domain key
+ * Thrown when another session holds the rotation lock of the wallet (docs/security-whitepaper.md, Section 8.3)
+ *
+ * The client keeps the refused rows and tries again once it holds the new domain key
  */
 export class WalletLockedError extends Error {}
 
 /**
- * Thrown when the wallet a stream names doesn't exist, such as one hard deleted while a device was offline. The client treats it like revoked access
+ * Thrown when the wallet of a stream doesn't exist, such as a wallet hard deleted while a device was offline
+ *
+ * The client treats it like revoked access
  */
 export class WalletNotFoundError extends Error {}
 
 /**
- * Why the server ended a stream. `code` takes the values of Encore's `ErrCode`, so the client can handle it like any other API error
+ * Why the server ended a stream
+ *
+ * `code` is one of Encore's `ErrCode` values, so the client handles it like any other API error
  */
 export interface SyncError {
   code:
@@ -133,7 +149,7 @@ export interface SyncError {
 }
 
 /**
- * The columns required for syncing. This interface is used to store PgColumns and strings, therefore it is generic
+ * Columns every sync table needs. Holds either the Drizzle columns or their property keys
  */
 export interface SyncColumns<T> {
   id: T
@@ -144,7 +160,7 @@ export interface SyncColumns<T> {
    */
   syncedAt: T
   /**
-   * Can be a column from any table. If it isn't on the table provided in `SyncTableInput`, you need to define `joinDomain` to make it accessible in a query
+   * Can be a column of another table. In that case, `joinDomain` must join that table
    */
   domain: T
 }
@@ -154,15 +170,17 @@ export interface SyncColumns<T> {
  */
 export interface SyncTableInput<T extends PgTable = PgTable> {
   /**
-   * What the client names in its handshake. Unique across registrations, so one table can be registered several times, each with its own domain
+   * Name the client sends in its handshake. Unique across registrations
+   *
+   * One table can be registered several times under different names, each with its own domain
    */
   name: string
   table: T
   columns: SyncColumns<PgColumn>
   /**
-   * Whether `caller` may read and write rows scoped to `domainId`
+   * Returns true if `caller` may read and write rows in `domainId`
    *
-   * @throws WalletLockedError or WalletNotFoundError to end the stream with its own code
+   * @throws WalletLockedError or WalletNotFoundError to end the stream with that error's code
    */
   canAccess: (
     caller: Caller,
@@ -170,13 +188,13 @@ export interface SyncTableInput<T extends PgTable = PgTable> {
     executor: Executor,
   ) => Promise<boolean>
   /**
-   * Whether `caller` may write rows scoped to `domainId`, checked on every incoming batch since an access level can change while a stream is open. Mandatory for the same reason as `protect`, so every table has decided explicitly
+   * Returns true if `caller` may write rows in `domainId`
    *
-   * For a table scoped to a user, the domain says nothing about which wallet a row writes to, so `protect` checks that per row instead
+   * We check it on every incoming batch, because an access level can change while a stream is open. It runs inside the transaction that stores the batch, so the grant can't be dropped before the batch is stored
    *
-   * Called inside the transaction that stores the batch, so the grant it reads can't be dropped before the batch is stored
+   * For a table scoped to a user, the domain doesn't tell which wallet a row writes to. Such a table checks write access per row in `protect`
    *
-   * @throws WalletLockedError to end the stream with its own code
+   * @throws WalletLockedError to end the stream with that error's code
    */
   canWrite: (
     caller: Caller,
@@ -184,29 +202,29 @@ export interface SyncTableInput<T extends PgTable = PgTable> {
     executor: Executor,
   ) => Promise<boolean>
   /**
-   * Adds whatever joins are needed to reach the domain onto a select already scoped to `table`. If no joins are needed, don't provide the function, and the select is used as-is
+   * Add the joins needed to reach the domain column to a select on `table`. Leave it out when the domain column is on `table`
    */
   joinDomain?: (query: PgSelect) => PgSelect
   /**
-   * A condition a row must also meet to be delivered in its domain, such as the joined row reaching the domain not being deleted
+   * Extra condition a row must meet to be sent in its domain, such as the joined row not being deleted
    *
-   * Applied to reads in the domain only, never to the check for rows in other domains, which must see every domain a row is in
+   * Only applies to reads in the domain. The check for rows in other domains ignores it, because that check must see every domain of a row
    */
   visible?: SQL
   /**
-   * Overwrite columns that shouldn't be modified by the user. This prevents (re)assigning to a domain we don't have permissions for.
+   * Overwrite the columns the user must not change, so a row can't move to a domain the user has no access to
    *
-   * If oldRow is provided, prefer silently replacing with old valid values. If the row cannot be fixed, throw an error.
+   * When `oldRow` is given, prefer silently restoring its valid values. Throw when the row can't be fixed
    *
-   * This method musn't handle write access to a wallet domain, `canWrite` has already granted it. However, a table scoped to a user has to check write access here. It must also assume the "id" column is safe. Giving the function is mandatory so protection is explicit, even if there are no fields to overwrite.
+   * `canWrite` already checked write access to a wallet domain. A table scoped to a user checks write access here instead. The id column is always safe. Every table defines this function, even with nothing to overwrite
    *
-   * @param domainId The domain id bound to the stream, that we verified the user can access
-   * @param row The current row to protect
-   * @param oldRow In case the row is being modified, this is the previous valid version of the row
-   * @param caller Who is writing, for a table scoped to a user that checks write access per row
+   * @param domainId Domain of the stream. We already checked the caller can access it
+   * @param row The incoming row, merged onto its stored version
+   * @param oldRow The stored version of the row, when it exists
+   * @param caller Who is writing. A table scoped to a user uses it to check write access per row
    * @param executor The transaction the row is stored in
-   * @returns A new row that contains valid column values only
-   * @throws ProtectionError in case it's a new row and it is attached to invalid ids
+   * @returns The row with only valid column values
+   * @throws ProtectionError when the row can't be fixed
    */
   protect: (
     domainId: string,
@@ -218,27 +236,25 @@ export interface SyncTableInput<T extends PgTable = PgTable> {
 }
 
 /**
- * A registered sync table, with each configured column resolved to its JS property key at registration time, so the engine never guesses property names at runtime
+ * A registered sync table, as returned by `defineSyncTable`
  */
 export interface SyncTableConfig<
   T extends PgTable = PgTable,
 > extends SyncTableInput<T> {
   /**
-   * Postgres NOTIFY channel this table's triggers publish to, as `${sqlTableName}_changes`
-   *
-   * Derived from the table's SQL name, so every registration of one table listens on the same channel
+   * Postgres NOTIFY channel of this table, named `${sqlTableName}_changes`. Every registration of one table shares it
    */
   channel: string
   /**
-   * Pre-fetched column names to avoid additional runtime processing
+   * JS property key of each sync column
    */
   keys: SyncColumns<string>
   /**
-   * Keys of the table's timestamp columns, which arrive as strings over JSON and are parsed back into Dates for Drizzle
+   * Property keys of the timestamp columns. JSON sends them as strings, and we parse them back into Dates for Drizzle
    */
   dateKeys: string[]
   /**
-   * The join step to apply to the base query or a noop
+   * Add the joins that reach the domain column. Does nothing when the domain column is on the table
    */
   joinDomain: (query: PgSelect) => PgSelect
 }

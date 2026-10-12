@@ -4,33 +4,32 @@ import * as schema from '~/db/schema'
 import type { Money } from '~/lib/money'
 
 /**
- * A debt and what it still holds, which is the sum of its records and is never stored
+ * Debt with its balance, computed from its records
  *
  * A positive balance means we borrowed the money, a negative one that we lent it
  */
 export type DebtWithBalance = schema.Debt & {
   balance: Money
   /**
-   * The currency of the accounts the debt's records are on, null while it has no record
-   *
-   * TODO: a debt whose records are on accounts of several currencies is summed as one number, which is wrong. It needs either one currency per debt or a conversion rate
+   * Currency of the accounts of the debt's records. Null if it has no records
    */
+  // TODO: records in several currencies are summed as one number. we need one currency per debt or a conversion rate
   currency: string | null
   /**
-   * When the debt last moved, which is the datetime of its most recent record, null while it has no record
+   * Datetime of the debt's most recent record. Null if it has no records
    */
   updatedAt: Date | null
 }
 
 /**
- * Every debt of a wallet with its live balance
+ * Get every debt of a wallet with its live balance
  *
- * The caller's page has to declare the `debts`, `accounts` and `records` streams in its route meta
+ * The page has to declare the `debts`, `accounts` and `records` streams in its route meta
  */
 export default function useWalletDebts(walletId: MaybeRefOrGetter<string>) {
   const id = () => toValue(walletId)
 
-  // unlike an account's balance, a record dated in the future counts: what a debt holds is everything booked on it, whenever it falls due
+  // unlike account balances, future records count
   const debts = liveIncrementalQuery(
     () =>
       db
@@ -57,7 +56,7 @@ export default function useWalletDebts(walletId: MaybeRefOrGetter<string>) {
   return {
     debts: debtList,
     /**
-     * The live query behind the debts, for the caller to pass to `useFirstSync`
+     * The live query behind the debts, for `useFirstSync`
      */
     query: debts,
   }

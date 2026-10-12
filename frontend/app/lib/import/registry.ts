@@ -8,19 +8,18 @@ import {
 } from './types'
 
 /**
- * Every format the app reads, tried in this order
- *
- * The app's own format comes first, since it is the one a file is most often of and it is the cheapest to rule out
+ * Every supported import format, in the order we try them
  */
+// our own format comes first, because it is the most common and the cheapest to rule out
 export const IMPORT_FORMATS: ImportFormat[] = [
   oneNaitoWalletFormat,
   budgetBakersFormat,
 ]
 
 /**
- * The apps we mean to read a file from and do not yet, named the way they name themselves
+ * Names of the apps we plan to import from, as their vendors write them
  *
- * Shown beside the formats that do work, so a user whose app is on neither list knows to ask for it rather than guessing that the file was the problem
+ * Shown with the supported formats, so a user whose app is missing knows to ask for it
  */
 export const PLANNED_IMPORT_FORMATS = [
   'Actual Budget',
@@ -34,28 +33,27 @@ export const PLANNED_IMPORT_FORMATS = [
 ]
 
 /**
- * The largest file the app reads
- *
- * A file is read into memory whole and parsed in the page's own thread, so a larger one freezes the tab rather than failing. Far above any real export: a wallet of a hundred thousand records is a few megabytes of JSON
+ * Largest file we import, in bytes
  */
+// we parse the whole file on the main thread, so a larger file freezes the tab. a wallet of a hundred thousand records is a few megabytes of JSON
 export const MAX_IMPORT_BYTES = 128 * 1024 * 1024
 
 /**
- * The file, parsed once for every format to read rather than once per format
+ * Parse the file once for every format
  */
 export function readImportSource(text: string): ImportSource {
   try {
     return { text, json: JSON.parse(text) }
   } catch {
-    // a format reading CSV or XML still recognises its own file off the text
+    // formats reading CSV or XML use the text
     return { text, json: undefined }
   }
 }
 
 /**
- * What the first format that recognises the file read off it
+ * Attempt to detect the format of the given text using all registered formats
  *
- * Throws an `ImportError` with `unsupported` when no format recognises it, and whatever a format threw when it recognised the file and could not read it
+ * @throws ImportError with `unsupported` if no format recognises the text, or whatever the detected format threw
  */
 export function detectImport(text: string): ImportDetection {
   const source = readImportSource(text)
@@ -69,7 +67,7 @@ export function detectImport(text: string): ImportDetection {
 }
 
 /**
- * How a format is named on screen, for a detection naming it by identifier
+ * Get the user-facing name of the format with id `name`
  */
 export function importFormatLabel(name: string): string {
   return IMPORT_FORMATS.find((format) => format.name === name)?.label ?? name

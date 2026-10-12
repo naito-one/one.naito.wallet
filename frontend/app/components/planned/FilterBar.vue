@@ -1,21 +1,21 @@
 <script setup lang="ts">
-// placeholder UI: the controls are wired to the list, the design is still to come
+// TODO: placeholder design
 import type { SelectItem } from '@nuxt/ui'
 
 /**
- * Which kinds of planned payment the list shows
+ * Kind of planned payments to show
  */
 const kind = defineModel<'all' | 'income' | 'expense' | 'transfer'>('kind', {
   required: true,
 })
 
 /**
- * What the names and descriptions are searched for
+ * Text to search in names and descriptions
  */
 const text = defineModel<string>('text', { required: true })
 
 /**
- * What the list is ordered by
+ * Sort order of the list
  */
 const sort = defineModel<'name' | 'next'>('sort', { required: true })
 

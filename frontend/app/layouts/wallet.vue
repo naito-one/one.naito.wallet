@@ -5,7 +5,7 @@ import * as schema from '~/db/schema'
 import type { NavigationMenuItem } from '@nuxt/ui'
 import { preferences, setPreferences } from '~/lib/preferences'
 
-// `<DevOnly>` is stripped from the markup unless the build is the dev server, so the dev deployment gates on the environment it was built for instead
+// `<DevOnly>` only renders under the dev server, so a deployed dev build checks its environment instead
 const showDevTools = import.meta.appEnv !== 'prod'
 
 const runtimeConfig = useRuntimeConfig()
@@ -23,7 +23,9 @@ const hideAmounts = computed({
 const openRepl = ref(false)
 
 /**
- * The REPL brings its own editor, which is larger than the whole app, so it is fetched when it is first opened rather than with the page
+ * Show or hide the PGlite REPL
+ *
+ * We load it on first open, because its editor is larger than the whole app
  */
 async function toggleRepl() {
   if (!openRepl.value) {
@@ -33,15 +35,15 @@ async function toggleRepl() {
   openRepl.value = !openRepl.value
 }
 
-// the global wallet middleware turns away a route whose walletId isn't a UUID, so every wallet page is shown one
+// the global wallet middleware already checked that walletId is a UUID
 const walletId = computed(() => route.params.walletId as string)
 const basePath = computed(() => `/wallets/${walletId.value}`)
 
-// no page lists the wallets stream, and without it the layout could never tell a wallet that doesn't exist from one that hasn't arrived yet
+// no page declares the wallets stream, but without it we can't tell a missing wallet from one that hasn't arrived yet
 $sync.setDemand('wallet', ['wallets'])
 onScopeDispose(() => $sync.setDemand('wallet', []))
 
-// every wallet rather than the one the route names, so the query takes no parameter that could be gone while the layout is being torn down
+// we query every wallet, so the query has no parameter. the route's walletId can be gone while the layout is torn down
 const wallets = liveIncrementalQuery(
   db.select().from(schema.wallets).where(not(schema.wallets.deleted)),
   schema.wallets.id,
@@ -49,15 +51,15 @@ const wallets = liveIncrementalQuery(
 const loading = useFirstSync(['wallets'], wallets)
 
 /**
- * The wallet the route names, undefined while its row hasn't arrived and when it doesn't exist
+ * The wallet of the route's walletId. Undefined until its row arrives, and when it doesn't exist
  *
- * A wallet we hold no key for has no row at all, so it reads as one that doesn't exist and the user is sent back to their list of wallets
+ * We store no row for a wallet we hold no key for, so the user is sent back to their wallets
  */
 const wallet = computed(() =>
   (wallets.rows.value ?? []).find((row) => row.id === walletId.value),
 )
 
-// a deleted wallet counts as one that doesn't exist, the same way the overview leaves it out of its list
+// a deleted wallet counts as missing, like on the overview
 watchEffect(() => {
   if (!loading.value && !wallet.value) {
     void notFound()
@@ -67,14 +69,14 @@ watchEffect(() => {
 const routeName = computed(() => route.name?.toString())
 
 /**
- * Where the current page's back button leads, undefined on a page that is shown with the navigation menu instead
+ * Where the current page's back button leads. Undefined on pages showing the navigation menu
  */
 const backTo = computed(() => route.meta.backTo?.(route))
 
 useHead({
-  // the parts are template params rather than reads inside the template, since unhead only tracks the refs it finds in the head input: a name arriving with the wallet's row would otherwise never reach the title
+  // unhead only tracks refs in the head input, so the parts are template params. otherwise the wallet's name would never reach the title
   templateParams: {
-    // the page name follows the common pattern "pages.pageName.pageName", and the overview goes without one
+    // the translated page name, at key "pages.<page>.<page>". the overview has none
     page: computed(() =>
       routeName.value === 'wallets-walletId'
         ? ''
@@ -84,7 +86,7 @@ useHead({
     // not called "site", which Nuxt SEO owns and fills with the whole site config object
     appName: computed(() => t('nuxtSiteConfig.name')),
   },
-  // unhead drops an empty part along with the separator beside it, so a wallet whose name we don't know yet leaves no gap
+  // unhead drops an empty part and its separator, so an unknown wallet name leaves no gap
   titleTemplate: (titleChunk) =>
     titleChunk ? '%page %separator %wallet %separator %appName' : '%appName',
   htmlAttrs: {

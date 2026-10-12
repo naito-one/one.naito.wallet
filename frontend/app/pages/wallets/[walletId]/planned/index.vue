@@ -22,7 +22,7 @@ const route = useRoute()
 const { t } = useI18n()
 const failed = useErrorToast()
 
-// the global wallet middleware refuses a route whose walletId isn't a UUID, and the wallet layout sends the user back when no such wallet exists
+// the global wallet middleware already checked that walletId is a UUID, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
 
 const { accounts, accountsById, categories, categoriesById, labels, queries } =
@@ -49,11 +49,11 @@ const loading = useFirstSync(
 )
 
 /**
- * Write the records of every occurrence that has come due on a planned payment that validates itself
+ * Write the records of every due occurrence of the planned payments that validate themselves
  *
- * Only once the first sync is through: it is the one write the app makes without the user acting, and a device that already holds the row for an occurrence leaves it alone, so it must hold what the others wrote before it decides anything (docs/decisions.md)
+ * We wait for the first sync, so we see the records other devices already wrote for an occurrence
  *
- * TODO: this is the only page declaring the streams it needs, so a payment that validates itself reaches the records page only after a visit here. Lift it into the wallet layout once statistics need the same rows
+ * TODO: this only runs on this page, so the records appear only after a visit here. Move it into the wallet layout once statistics need these rows
  */
 const materialised = ref<string | null>(null)
 watch(
@@ -77,7 +77,7 @@ const text = ref('')
 const sort = ref<'name' | 'next'>('next')
 
 /**
- * Which of the three a planned payment is, decided the way a record's is: its category makes it a transfer, and otherwise the sign of its amount says which way the money goes
+ * Whether a planned payment is a transfer, an income or an expense, decided like a record's
  */
 function kindOf(payment: (typeof planned.value)[number]) {
   if (
@@ -108,7 +108,7 @@ const shown = computed(() => {
     if (sort.value === 'name') {
       return one.name.localeCompare(other.name)
     }
-    // a payment with nothing left to come sits after the ones that still have a date
+    // payments with no next occurrence go last
     return (
       (one.nextDate?.getTime() ?? Infinity) -
       (other.nextDate?.getTime() ?? Infinity)

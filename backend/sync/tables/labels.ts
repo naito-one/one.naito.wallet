@@ -15,7 +15,7 @@ export const labelsSync = defineSyncTable({
   canAccess: canAccessWallet,
   canWrite: canWriteWallet,
   async protect(domainId, row) {
-    // prevent the user from relocating to another wallet
+    // the user can't move the row to another wallet
     return {
       ...row,
       walletId: domainId,

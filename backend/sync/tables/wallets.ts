@@ -5,9 +5,7 @@ import { ProtectionError } from '../types'
 import { canWriteWallet, isOwnDomain, ownsWallet, walletExists } from './access'
 
 /**
- * The domain of wallets is the user id, from the wallet_grants table.
- *
- * To sync wallets, you give the id of the user who's wallets you want to see. In practice, you can only see your own wallets, so domain id = user id.
+ * The domain is the user id of a grant on the wallet, so a user syncs the wallets they hold a grant on
  */
 export const walletsSync = defineSyncTable({
   name: 'wallets',
@@ -26,18 +24,20 @@ export const walletsSync = defineSyncTable({
   },
   visible: and(
     not(walletGrants.deleted),
-    // the owner is the only one told their wallet is deleted. to everyone else it reads as their access being revoked, so the copy on their device stays until they choose to keep it or drop it
+    // only the owner sees that the wallet is deleted. other holders see it as revoked access, so they can still choose to keep their copy
     or(not(wallets.deleted), eq(walletGrants.grantedBy, walletGrants.userId)),
   ),
   async protect(domainId, row, oldRow, caller, executor) {
-    // the rotation flag is the server's. the `replace_wallet_if_newer` trigger restores it on every update, and this covers the row being created, where no update trigger runs
+    // only the server sets `rotating`. the `replace_wallet_if_newer` trigger restores it on update, and this line covers inserts
     row.rotating = oldRow?.rotating ?? false
-    // the owner deleting the wallet is them leaving it, which a rotation lock doesn't stop (docs/security-whitepaper.md, Section 8.3)
+    // the owner deleting the wallet means leaving it, and a rotation lock doesn't stop that (docs/security-whitepaper.md, Section 8.3)
     if (row.deleted && (await ownsWallet(caller.userId, row.id, executor))) {
       return row
     }
-    // wallet has a many-to-many relationship through wallet_grants, so there are no fields the user could overwrite here to relocate the wallet
-    // a wallet not stored yet is one being created, whose claim is uploaded right after it. once stored, only its claim makes it writable, so nobody else can overwrite it before. `oldRow` can't tell, since the stream reaches a wallet through its grants and an unclaimed one has none
+    // a wallet reaches its domain through wallet_grants, so it has no column to protect
+    // a wallet that isn't stored yet is being created, and its claim is uploaded right after it
+    // once stored, only its claim makes it writable, so nobody else can overwrite it before that
+    // `oldRow` can't tell us if the wallet is stored, because the stream reaches a wallet through its grants and an unclaimed wallet has none
     const [canWrite, exists] = await Promise.all([
       canWriteWallet(caller, row.id, executor),
       walletExists(row.id, executor),

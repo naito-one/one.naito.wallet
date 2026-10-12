@@ -13,7 +13,7 @@ export default async function usePing(ws: WebSocket) {
   }
 
   if (ws.readyState === WebSocket.CONNECTING) {
-    // await that the socket is opened
+    // wait for the socket to open
     await new Promise((resolve) => {
       ws.addEventListener('open', resolve, { once: true })
     })

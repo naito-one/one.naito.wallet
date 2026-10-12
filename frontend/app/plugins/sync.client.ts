@@ -44,7 +44,7 @@ export default defineNuxtPlugin(async () => {
 
   const engine = new SyncEngine({
     db: () => db,
-    // read through, since reconnecting to the worker replaces it
+    // a getter, because reconnecting to the worker replaces `pg`
     pg: () => pg,
     leader: () => leaderEpoch.value,
     async open(handshake) {
@@ -88,14 +88,14 @@ export default defineNuxtPlugin(async () => {
   })
   await discardUntrusted()
 
-  // a session that survived a reload holds no keys to open a stream with, so this is the only thing that notices one the server has ended. not awaited, so an offline device still reaches its unlock modal
+  // a locked session has no keys to open a stream, so this is how we notice the server ended it. not awaited, so an offline device still shows the unlock modal
   if (lockedSession.value) {
     checkSession().catch((err) =>
       console.error('Failed to check whether the stored session is valid', err),
     )
   }
 
-  // the server refusing a stream, or any request, is how a session learns its keys were replaced on another device
+  // the server refusing a request means another device replaced the session's keys
   watch(
     () => engine.status.sessionEnded,
     (ended) => {
@@ -108,12 +108,12 @@ export default defineNuxtPlugin(async () => {
   )
 
   async function startSyncing(userId: string) {
-    // nothing is running yet, so the engine can't report this part itself
+    // the engine isn't running yet, so it can't report this itself
     engine.setStarting(true)
     try {
-      // the engine subscribes live queries of its own, which need the connection rather than just the queries `db` defers until it has one
+      // the engine's live queries need the connection itself. `db` only defers plain queries until it is ready
       await whenDatabaseReady()
-      // wallets created without an account hold no key, so they are claimed before the engine has anything to upload
+      // wallets created without an account have no key, so we claim them before uploading anything
       await claimLocalWallets()
       await engine.start(userId)
       await rotation.resume()
@@ -122,18 +122,18 @@ export default defineNuxtPlugin(async () => {
     }
   }
 
-  // the listener is added only while leaving would lose changes, so the browser asks nothing of a user who has nothing to lose. Holding one costs no back/forward cache: a page with a `beforeunload` listener is still restored
+  // we only listen while leaving would lose changes, so the browser warns only then. a `beforeunload` listener doesn't block the back/forward cache
   let warnOnUnload: ((event: BeforeUnloadEvent) => void) | undefined
   watchEffect(() => {
     if (unloadLosesChanges()) {
       if (!warnOnUnload) {
         warnOnUnload = (event) => {
           event.preventDefault()
-          // the dialog is the page's last stretch of time, and the worker goes on writing while it is up, so this is what gets the data down. It also starts a round again where the last one gave up, which is the state the user is warned about most sharply and the one where nothing would otherwise be running
+          // the worker keeps writing while the dialog is up, so this is our last chance to save the data. it also restarts a drain that gave up
           drainDatabase().catch((err) =>
             console.error('Failed to write the local database to disk', err),
           )
-          // the browser's own dialog says nothing about what is at stake, and the page is still here to explain it if the user stays
+          // the browser's dialog doesn't say what is at stake, so we explain it if the user stays
           leavingBlocked.value += 1
         }
         window.addEventListener('beforeunload', warnOnUnload)
@@ -144,7 +144,7 @@ export default defineNuxtPlugin(async () => {
     }
   })
 
-  // the moment a tab is put aside is the last one with time to spare: `pagehide` runs about two milliseconds before the page is frozen, and on a page that is going away it runs before `visibilitychange` as well
+  // hiding the tab is our last chance with time to spare. `pagehide` runs only about two milliseconds before the page is frozen
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       drainDatabase().catch((err) =>
@@ -153,13 +153,13 @@ export default defineNuxtPlugin(async () => {
     }
   })
 
-  // another tab logging out or changing the password rewrites the stored session, which this tab follows in `onStorage`, and the watch on `session` below stops the engine
+  // another tab logging out or changing the password rewrites the stored session. `onStorage` follows it, and the watch on `session` below stops the engine
   window.addEventListener('storage', onStorage)
 
-  // the device's settings are shared by every tab on it, so a change in one is the answer in all of them
+  // device settings are shared by every tab
   window.addEventListener('storage', onPreferencesStorage)
 
-  // the tab holding the database going away leaves the engine's live queries registered in a database that no longer exists, and nothing else would notice: its queries keep working, against the new leader, while the subscriptions it needs to see a write are silently dead. `liveIncrementalQuery` follows `leaderEpoch` by itself
+  // when the leader tab goes away, the engine's live queries silently stop receiving writes, so we restart it. `liveIncrementalQuery` follows `leaderEpoch` by itself
   watch(leaderEpoch, () => {
     const value = session.value
     if (!value) {
@@ -176,13 +176,13 @@ export default defineNuxtPlugin(async () => {
       void logout()
       return
     }
-    // a frozen page must hold neither a socket nor the leader's lock: holding the lock would stall every other tab, and either one keeps this page out of the bfcache
+    // a frozen page must hold no socket and no leader lock. the lock would stall other tabs, and both keep the page out of the bfcache
     void engine.stop()
     void closeDatabase()
   })
 
   window.addEventListener('pageshow', async (event) => {
-    // an ordinary load already opened the database and started the engine below
+    // a normal load already opened the database and started the engine
     if (!event.persisted) {
       return
     }

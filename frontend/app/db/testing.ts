@@ -1,5 +1,5 @@
-// in-memory database for the test suites, with the app's own migrations applied, so the triggers the code relies on are exercised rather than stubbed
-// only ever imported from a `*.test.ts`, never from the app
+// in-memory database for the test suites, with the app's migrations and triggers applied
+// only imported from tests
 
 import { PGlite } from '@electric-sql/pglite'
 import { live, type PGliteWithLive } from '@electric-sql/pglite/live'
@@ -13,15 +13,15 @@ export interface TestDatabase {
   pg: PGliteWithLive
   db: LocalDb
   /**
-   * Every table of the schema, quoted, in no particular order
+   * Quoted names of every table
    */
   tables: string[]
   /**
-   * Empty every table without firing a row trigger, so nothing is left queued in `sync_outbox`
+   * Empty every table without firing row triggers, so `sync_outbox` stays empty
    */
   truncate(): Promise<void>
   /**
-   * Whether every table is empty, which a suite asserts before each test so a write that landed late cannot make the next one pass or fail by accident
+   * Returns true if every table is empty
    */
   empty(): Promise<boolean>
   close(): Promise<void>
@@ -30,7 +30,7 @@ export interface TestDatabase {
 /**
  * A migrated in-memory database
  *
- * Creating one runs `initdb`, which takes about 1.5 seconds, so a suite creates one in `beforeAll` and calls `truncate` between tests rather than creating one per test
+ * Takes about 1.5 seconds. Create one per suite and `truncate` it between tests
  */
 export async function createTestDatabase(): Promise<TestDatabase> {
   const pg = (await PGlite.create({

@@ -51,7 +51,7 @@ export const syncStream = api.streamInOut<
         deps,
       )
     } catch (err) {
-      // the client has already been told and the stream closed, this is for Encore's logs and traces
+      // runSyncStream already told the client and closed the stream. we only rethrow for Encore's logs and traces
       const { code, message } = toSyncError(err)
       throw code === 'internal' ? err : new APIError(code as ErrCode, message)
     }

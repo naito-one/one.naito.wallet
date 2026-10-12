@@ -4,7 +4,7 @@ import { GREETING_NICKNAME_MAX_LENGTH } from '~/lib/crypto/greeting'
 import { greetingLink, lockedSession, session } from '~/lib/session'
 import { runAfterRedraw } from '~/utils'
 
-// the wallets and both grant streams, since forgetting a peer rotates every wallet shared with them and offers to leave the ones they shared
+// forgetting a peer rotates every wallet shared with them, and offers to leave the ones they shared
 definePageMeta({
   sync: ['wallets', 'wallet_grants_issued', 'wallet_grants_held'],
 })
@@ -26,7 +26,7 @@ const { items, peers, queries } = useWalletItems(t('pages.index.sharedWallet'))
 const checks = usePeerChecks(peers)
 
 const loading = useFirstSync(['known_users'], queries.knownUsers)
-// forgetting reads every wallet and grant, so a list still catching up could leave a wallet shared with the peer behind
+// forgetting reads every wallet and grant, so they must be fully synced
 const walletsLoading = useFirstSync(
   ['wallets', 'wallet_grants_issued', 'wallet_grants_held'],
   queries.wallets,

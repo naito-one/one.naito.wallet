@@ -6,15 +6,15 @@ const props = withDefaults(
   defineProps<{
     config: ChartConfiguration
     /**
-     * Which axis carries the amounts, so the hide-amounts setting blurs the right labels. A pie chart has no axis at all
+     * Axis of the amounts, blurred when amounts are hidden. `none` for pie charts
      */
     valueAxis?: 'x' | 'y' | 'none'
     /**
-     * What the chart is, for a reader who only hears the page
+     * Accessible label of the chart
      */
     label: string
     /**
-     * How tall the chart is, as a CSS length, since a canvas has no size of its own to lay out against
+     * Height of the chart as a CSS length
      */
     height?: string
   }>(),
@@ -23,7 +23,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   /**
-   * The user clicked a point of the chart, named by which dataset it belongs to and where in it it is
+   * The user clicked a point of the chart
    */
   pick: [datasetIndex: number, index: number]
 }>()
@@ -35,9 +35,9 @@ let chart: Chart | undefined
 const hidden = computed(() => preferences.value.hideAmounts)
 
 /**
- * The configuration with what every chart of the page shares written in, which is the hide-amounts setting and a tooltip the setting turns off
+ * Chart configuration with the shared options, such as hidden amounts
  *
- * A tooltip names an exact amount, so it is the one part of a chart that cannot be blurred into something unreadable: while the amounts are hidden there is no tooltip at all
+ * Hidden amounts also disable the tooltip, because it can't be blurred
  */
 const resolved = computed<ChartConfiguration>(() => ({
   ...props.config,
@@ -62,7 +62,7 @@ onMounted(() => {
   chart = new Chart(canvas.value!, resolved.value)
 })
 
-// a chart is built once and told its new data, since rebuilding it would animate every bar in from zero each time the user ticks a filter. only a chart of another type has to be built again, which no tab does to one of its own charts
+// update the chart instead of rebuilding it, so bars don't animate from zero. only a type change rebuilds it
 watch(resolved, (next) => {
   if (!chart) {
     return
@@ -83,7 +83,7 @@ onBeforeUnmount(() => {
 })
 
 /**
- * What a configuration says the chart is, which a mixed chart naming a type per dataset leaves out
+ * Get the chart type of a configuration
  */
 function chartType(
   config: ChartConfiguration | Chart['config'],

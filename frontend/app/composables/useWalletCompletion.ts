@@ -4,17 +4,17 @@ import type { WalletItem } from '~/lib/walletItem'
 import { WALLET_TABLES } from '~/sync/registry'
 
 /**
- * Download every row of a wallet this device can still get, for an operation that reads the whole of one
+ * Download every row of a wallet, for forking and exporting
  *
- * Forking and exporting both need a complete local copy, and both carry on without one rather than refusing: a copy or a file holding what this device holds is better than none, as long as the user is told
+ * Both continue with an incomplete copy, after warning the user
  */
 export default function useWalletCompletion() {
   const { $sync } = useNuxtApp()
 
   /**
-   * Whether the server can still complete what this device holds of the wallet
+   * Returns true if the server can still send us the rest of the wallet
    *
-   * Once access is revoked nothing can be downloaded any more, and a wallet we hold no key for was never readable, so in both cases what is stored here is all there will ever be. A wallet whose issuer we have to verify downloads rows we can't open, which is no better. The streams of a wallet another session is rotating are refused until it ends, and so are those of one whose rotation this device left behind in a session that ended
+   * Not if access is revoked, if we have no key or an unverified issuer, or if a rotation blocks the streams
    */
   function canDownload(item: WalletItem): boolean {
     return Boolean(
@@ -30,7 +30,7 @@ export default function useWalletCompletion() {
   }
 
   /**
-   * Settles the tables of the given wallet if it can be downloaded, then returns true if the device now holds every piece of the wallet
+   * Download the rest of the wallet if possible. Returns true if the device now holds all of it
    */
   async function completeWallet(item: WalletItem): Promise<boolean> {
     if (!canDownload(item)) {
@@ -45,7 +45,7 @@ export default function useWalletCompletion() {
       )
       return false
     }
-    // a row the streams delivered that we couldn't open is kept apart from the wallet's contents, so it is missing whatever the streams downloaded
+    // rows we couldn't open are missing from the wallet
     return !(await walletHasUnopenedRows(item.wallet.id))
   }
 

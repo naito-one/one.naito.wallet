@@ -46,9 +46,9 @@ function nickname(peerId: string) {
 }
 
 /**
- * Grant a known user access, replacing the grant they already hold from us, since the server keeps one per user and wallet
+ * Grant a known user access, replacing their existing grant
  *
- * If that known user has changed their password since it was last shared, also rotates the domain key of the wallet. The key of a wallet shared with a user who changes their password or shouldn't have access anymore should always be rotated (docs/security-whitepaper.md, Section 5.4). This function does it autmatically for the case where we want to share it again with them under their new keys
+ * If the user changed their keys since their last grant, we also rotate the wallet's domain key (docs/security-whitepaper.md, Section 5.4)
  */
 async function onSubmit() {
   const shared = item.value
@@ -88,7 +88,7 @@ async function onSubmit() {
     }
     item.value = null
     if (existing && !issuedFor(existing, peer)) {
-      // everyone the owner was shown keeps access, plus the peer that was just added
+      // everyone the owner saw keeps access, plus the new peer
       const kept = [
         ...shared.issued.filter((g) => g.userId !== peer.userId),
         { id, userId: peer.userId, accessLevel: state.accessLevel },

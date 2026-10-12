@@ -3,17 +3,17 @@ import type { KnownUser } from '~/db/schema'
 import { checkPeer, PeerCheck } from '~/lib/session'
 
 /**
- * Where each peer in `peers` stands against the keys the server publishes for them, by known-users entry id
+ * Check each peer's keys against the ones the server publishes. Results are by known-users entry id
  *
- * An entry is missing from the map while its check is on its way. A peer the server couldn't be asked about is checked again once the sync engine's streams are back in step with the server, which is the app's sign that the network is back. A failure the streams never saw, such as a single error answer, waits for the list of peers to change
+ * An entry is missing while its check runs. An unreachable peer is checked again once the sync engine is no longer busy
  *
- * @param peers The peers to check, rechecked whenever the list changes
+ * @param peers Peers to check again whenever the list changes
  */
 export default function usePeerChecks(peers: Ref<KnownUser[]>) {
   const { $sync } = useNuxtApp()
   const checks = ref(new Map<string, PeerCheck>())
 
-  // token guards against stale async writes when peers change mid-flight
+  // ignores the results of checks started before the list changed
   let token = 0
 
   async function check(list: KnownUser[]) {
@@ -41,7 +41,7 @@ export default function usePeerChecks(peers: Ref<KnownUser[]>) {
   watch(
     () => $sync.status.busy,
     (busy) => {
-      // the engine also stops being busy when the session ends, which says nothing about the server
+      // the engine also stops being busy when the session ends, but that doesn't mean the server is reachable
       if (busy || !$sync.status.syncing || $sync.status.sessionEnded) {
         return
       }

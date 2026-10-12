@@ -9,7 +9,7 @@ const props = defineProps<{
 }>()
 
 /**
- * The accounts the rest of the page is narrowed to. Empty means every account, which is how the page starts
+ * Ids of the accounts the page shows. Empty means every account
  */
 const shown = defineModel<Set<string>>('shown', { required: true })
 
@@ -20,7 +20,7 @@ function toggle(accountId: string) {
   if (!next.delete(accountId)) {
     next.add(accountId)
   }
-  // manually selecting every account is the same as showing all of them
+  // selecting every account is the same as selecting none
   if (next.size === props.accounts.length) {
     next.clear()
   }

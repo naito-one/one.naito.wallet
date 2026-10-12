@@ -5,27 +5,26 @@ import { CURRENT_KDF_SUITE, PRG, kdfSuites, type KdfSuite } from './primitives'
 import { resolveSuite } from './registry'
 
 /**
- * `salt_g`, in bytes
+ * Length of `salt_g`, in bytes
  */
 const SALT_G_LENGTH = 32
 /**
- * `h`, in bytes
+ * Length of `h`, in bytes
  */
 const FINGERPRINT_LENGTH = 30
 /**
- * How long a nickname a greeting link introduces someone under may be, in characters
- *
- * The nickname is the only part of a link whose length the user chooses, and the link has to fit the QR code the recipient scans. A QR code holds a few thousand characters at most, and one this long already keeps the code small enough to scan off a screen
+ * Maximum length of a greeting nickname, in characters
  */
+// the nickname is the only part of a greeting link the user chooses, and the link must fit a QR code small enough to scan off a screen
 export const GREETING_NICKNAME_MAX_LENGTH = 64
 
 /**
- * What a greeting link carries in its fragment, which never reaches a server (docs/security-whitepaper.md, Section 7.2)
+ * Content of a greeting link's fragment. A fragment never reaches a server (docs/security-whitepaper.md, Section 7.2)
  */
 export interface Greeting {
   userId: string
   /**
-   * `x`, suggested to the recipient as their label for the sender
+   * `x`. Proposed to the recipient as the sender's nickname
    */
   nickname: string
   /**
@@ -37,13 +36,13 @@ export interface Greeting {
    */
   fingerprint: Uint8Array
   /**
-   * What `h` was derived with, named in the link so it can change without breaking links already sent
+   * KDF of `h`. Included in the link, so the KDF can change without breaking links already sent
    */
   kdf: KdfSuite
 }
 
 /**
- * `h = KDF(user_id || PK_S || x, salt_g, 30)`, binding a signing key to the user and nickname it was introduced under
+ * Compute `h = KDF(user_id || PK_S || x, salt_g, 30)`, binding a signing key to a user and a nickname
  */
 export function fingerprint(
   userId: string,
@@ -60,7 +59,7 @@ export function fingerprint(
 }
 
 /**
- * Whether `greeting` introduces its user under the signing key `PK_S`
+ * Returns true if `PK_S` is the signing key `greeting` was created with
  */
 export function introduces(greeting: Greeting, PK_S: Uint8Array): boolean {
   return equalBytes(
@@ -92,7 +91,7 @@ export function createGreeting(
 }
 
 /**
- * A greeting as a link fragment, without its `#`
+ * Encode a greeting as a link fragment, without the `#`
  */
 export function encodeGreeting(greeting: Greeting): string {
   return new URLSearchParams({
@@ -105,8 +104,10 @@ export function encodeGreeting(greeting: Greeting): string {
 }
 
 /**
- * @param fragment With or without its `#`
- * @throws If a value is missing or malformed, or its KDF isn't registered
+ * Decode a greeting from a link fragment
+ *
+ * @param fragment With or without the `#`
+ * @throws Error if a value is missing or malformed, or the KDF isn't supported
  */
 export function decodeGreeting(fragment: string): Greeting {
   const params = new URLSearchParams(fragment.replace(/^#/, ''))

@@ -7,7 +7,7 @@ import { ownsWallet } from '../sync/tables/access'
 import { walletsSync } from '../sync/tables/wallets'
 import { Caller, Row } from '../sync/types'
 
-// scoped by the wallet sync registration, so this never returns a wallet the stream wouldn't
+// goes through the `wallets` sync registration, so it never returns a wallet the stream wouldn't
 const store = createDrizzleSyncStore(getSyncTable(walletsSync.name))
 
 export function findWallets(userId: string, ids: string[]): Promise<Row[]> {
@@ -15,18 +15,20 @@ export function findWallets(userId: string, ids: string[]): Promise<Row[]> {
 }
 
 /**
- * The rotation lock after setting it: held by the caller's session, including when it already was, held by another session, or refused because only the owner rotates a wallet
+ * Result of `lockWallet`
+ *
+ * - `held`: the caller's session holds the lock
+ * - `held_elsewhere`: another session holds the lock
+ * - `not_owner`: only the owner can rotate a wallet
  */
 export type LockResult = 'held' | 'held_elsewhere' | 'not_owner'
 
 /**
- * Set `walletId`'s `rotating` column to whether a rotation flag exists for it, so every session holding a grant on it learns of the rotation on the `wallets` stream
+ * Copy the `wallet_rotations` row of `walletId` to `wallets.rotating`, so every holder learns of the rotation on the `wallets` stream
  *
- * Derived from `wallet_rotations` rather than tracked, so no order of a lock and an unlock can leave the column saying the opposite of the flag
+ * We read the lock instead of passing a value, so the column always matches the lock whatever the order of a lock and an unlock
  *
- * `nt1.server` lets the `replace_wallet_if_newer` trigger take the new value without a newer `op_time`. Moving `op_time` instead would stop every stored wallet row from opening, since the seal binds it. The setting lasts for the transaction, which both callers end right after, and a rollback discards it
- *
- * @throws If the column didn't take the value, which is what an `Executor` that isn't the transaction holding the setting would silently do
+ * @throws Error if the column didn't change. That happens when `tx` isn't the transaction that set `nt1.server`
  */
 async function publishRotationFlag(tx: Executor, walletId: string) {
   const [lock] = await tx
@@ -34,8 +36,9 @@ async function publishRotationFlag(tx: Executor, walletId: string) {
     .from(walletRotations)
     .where(eq(walletRotations.walletId, walletId))
   const rotating = lock !== undefined
+  // lets the `replace_wallet_if_newer` trigger accept the change without a newer `op_time`, until the transaction ends
   await tx.execute(sql`SELECT set_config('nt1.server', 'on', true)`)
-  // nothing is written when the column already says it, so a lock a second session loses, and an unlock by a session holding none, don't push the wallet row to every holder again
+  // skip the write when the value is unchanged, so the row isn't pushed to every holder again
   await tx
     .update(wallets)
     .set({ rotating })
@@ -50,11 +53,11 @@ async function publishRotationFlag(tx: Executor, walletId: string) {
 }
 
 /**
- * Set the rotation flag of a wallet `caller` owns, naming their session (docs/security-whitepaper.md, Section 8.3)
+ * Lock a wallet `caller` owns for a key rotation by their session (docs/security-whitepaper.md, Section 8.3)
  *
- * Waits for every write to the wallet already past its access check to be stored, so none lands under the old key once the flag is set
+ * We wait for every write that already passed its access check to be stored, so no write with the old key lands after the lock
  *
- * @param takeOver Move the flag to the caller's session when another session of theirs holds it, such as one that expired before the rotation completed
+ * @param takeOver Move the lock to the caller's session when another session holds it, such as an expired one
  */
 export function lockWallet(
   caller: Caller,
@@ -91,7 +94,7 @@ export function lockWallet(
 }
 
 /**
- * Clear the rotation flag of `walletId` if the caller's session holds it
+ * Unlock the rotation lock of `walletId` if the caller's session holds it
  *
  * @returns False if another session holds it
  */
@@ -99,7 +102,7 @@ export function unlockWallet(
   caller: Caller,
   walletId: string,
 ): Promise<boolean> {
-  // one transaction, so the flag row and the column it is published as are never seen disagreeing
+  // one transaction, so `wallet_rotations` and `wallets.rotating` never disagree
   return db.transaction(async (tx) => {
     await tx
       .delete(walletRotations)

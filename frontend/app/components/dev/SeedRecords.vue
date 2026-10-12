@@ -44,7 +44,7 @@ function randomText() {
   ).join(' ')
 }
 
-// filing a record under the wallet's `transfers` category would make it read as a transfer with no second half, which is not what a random record is meant to be
+// excludes the transfers category, which would make records half transfers
 const chosenCategories = computed(() => recordCategories(props.categories))
 
 const busy = ref(false)

@@ -11,9 +11,9 @@ export function delay(ms: number): Promise<void> {
 /**
  * Build the `set` object for Drizzle's `.onConflictDoUpdate({ target, set })`
  *
- * Maps each column to `excluded.<column>`, Postgres's upsert idiom for "use the value from the row that would have been inserted"
+ * Each column is set to `excluded.<column>`. In an upsert, that is the value from the row we tried to insert
  *
- * @param columns Columns to include, defaults to every column on `table`
+ * @param columns Columns to include. Defaults to every column of `table`
  */
 export const buildConflictUpdateColumns = <
   T extends PgTable,
@@ -38,11 +38,13 @@ export const buildConflictUpdateColumns = <
 }
 
 /**
- * In bytes, PRG(32) (docs/security-whitepaper.md, Section 5.2)
+ * Length of a user's salt in bytes (docs/security-whitepaper.md, Section 5.2)
  */
 export const SALT_LENGTH = 32
 
 /**
- * How far ahead of a clock a date a client sends may be, in ms. The server applies it to an incoming `op_time` (docs/security-whitepaper.md, Section 6.2), and both sides apply it to a grant's `granted_at` (docs/security-whitepaper.md, Section 8.1)
+ * How far in the future a date sent by a client may be, in ms
+ *
+ * The server checks it on an incoming `op_time` (docs/security-whitepaper.md, Section 6.2). Both sides check it on a grant's `granted_at` (docs/security-whitepaper.md, Section 8.1)
  */
 export const MAX_CLOCK_SKEW = 5 * 60 * 1000

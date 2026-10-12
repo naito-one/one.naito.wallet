@@ -1,10 +1,7 @@
 import type { PluralizationRule } from 'vue-i18n'
 
-/**
- * Plural rules per locale, following CLDR. vue-i18n's default rule only ever picks between a singular and a plural, which most of these languages do not match.
- *
- * A rule returns the index of the branch to use, so a message carries exactly as many pipe separated branches as its locale's rule can return, in the same order.
- */
+// plural rules per locale, following CLDR. vue-i18n's default only knows singular and plural
+// a rule returns the index of the pipe separated branch to use, so a message has one branch per index its locale's rule returns
 
 /**
  * One form for every count
@@ -22,7 +19,7 @@ const oneSingular: PluralizationRule = (count) => (count === 1 ? 0 : 1)
 const zeroAndOneSingular: PluralizationRule = (count) => (count > 1 ? 1 : 0)
 
 /**
- * one, few, many
+ * Russian plural forms: one, few, many
  */
 const russian: PluralizationRule = (count) => {
   const lastDigit = count % 10
@@ -38,7 +35,7 @@ const russian: PluralizationRule = (count) => {
 }
 
 /**
- * zero, one, two, few, many, other
+ * Arabic plural forms: zero, one, two, few, many, other
  */
 const arabic: PluralizationRule = (count) => {
   if (count === 0) return 0

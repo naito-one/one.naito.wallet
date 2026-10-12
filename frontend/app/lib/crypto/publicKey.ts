@@ -13,16 +13,16 @@ import type { KEM, Signer } from '@noble/post-quantum/utils.js'
 import { registerSuites } from './registry'
 
 /**
- * Key encapsulation: generate a keypair, and turn a public key into a shared secret from both ends (docs/security-whitepaper.md, Section 4's `KGenE`/`Encap`/`Decap`)
+ * Key encapsulation mechanism (docs/security-whitepaper.md, Section 4)
  *
- * Built by `kemSuite` from the `KEM` shape every KEM in `@noble/post-quantum` shares, satisfied identically by a bare post-quantum KEM (`ml_kem1024`), a classical curve wrapped with `ecdhKem`, and a hybrid combiner built from `combineKEMS`/`QSF` — callers never need to know which they were given
+ * Post-quantum, classical and hybrid KEMs all have this shape, so callers don't need to know which one they use
  */
 export interface KemSuite {
   cipherSuite: string
   lengths: { seed: number }
   KGenE(seed: Uint8Array): { publicKey: Uint8Array; secretKey: Uint8Array }
   /**
-   * A fresh shared secret for the holder of `PK_E`, and the ciphertext that transmits it
+   * Generate a shared secret for the holder of `PK_E`, and the ciphertext to send it
    */
   Encap(PK_E: Uint8Array): { secret: Uint8Array; cipher: Uint8Array }
   Decap(SK_E: Uint8Array, cipher: Uint8Array): Uint8Array
@@ -42,9 +42,9 @@ function kemSuite(cipherSuite: string, kem: KEM): KemSuite {
 }
 
 /**
- * Signing: generate a keypair, sign, and verify (docs/security-whitepaper.md, Section 4's `KGenS`/`Sign`/`Verify`)
+ * Digital signature scheme (docs/security-whitepaper.md, Section 4)
  *
- * Built by `signerSuite` from the `Signer` shape every signer in `@noble/post-quantum` shares, satisfied identically by a bare post-quantum signer (`ml_dsa87`), a classical curve wrapped with `ecSigner`, and a hybrid combiner built from `combineSigners`
+ * Post-quantum, classical and hybrid signers all have this shape, so callers don't need to know which one they use
  */
 export interface SignerSuite {
   cipherSuite: string
@@ -68,16 +68,17 @@ const p521Kem = ecdhKem(p521, true)
 const p521Signer = ecSigner(p521, true)
 
 /**
- * Bare ML-KEM-1024, no classical component, named for exactly what it is so a future non-hybrid KEM can be added beside it without either needing to be renamed
+ * ML-KEM-1024 alone, without a classical component
  */
 export const ML_KEM_1024 = kemSuite('ml-kem1024', ml_kem1024)
 /**
- * NIST P-521 ECDH, no post-quantum component
+ * NIST P-521 ECDH alone, without a post-quantum component
  */
 export const P521_ECDH = kemSuite('p521', p521Kem)
 /**
- * ML-KEM-1024 hybridised with P-521 through the QSF combiner (draft-irtf-cfrg-concrete-hybrid-kems). `@noble/post-quantum` ships a QSF preset for ML-KEM-1024, but pairs it with P-384 — see docs/decisions.md, "The classical partner in both hybrids is P-521, not P-384"
+ * ML-KEM-1024 combined with P-521 by the QSF combiner (draft-irtf-cfrg-concrete-hybrid-kems)
  */
+// the QSF preset of `@noble/post-quantum` uses P-384, see docs/decisions.md, "The classical partner in both hybrids is P-521, not P-384"
 export const ML_KEM_1024_P521_QSF = kemSuite(
   'ml-kem1024-p521-qsf',
   QSF(
@@ -90,7 +91,9 @@ export const ML_KEM_1024_P521_QSF = kemSuite(
 )
 
 /**
- * Every key encapsulation suite this client can still use, by the name a `users` account's or a `wallet_grants` grant's `cipherSuite` names it with. Deleting an entry here is what actually retires a suite — anything still tagged with a name no longer listed can no longer be decapsulated
+ * Every supported KEM, by suite name
+ *
+ * Removing a suite here makes every grant encapsulated with it impossible to decrypt
  */
 export const kemSuites = registerSuites([
   ML_KEM_1024,
@@ -99,28 +102,32 @@ export const kemSuites = registerSuites([
 ])
 
 /**
- * The subset of `kemSuites` combining a post-quantum and a classical component, and the only ones a login accepts for the current user's own account (docs/security-whitepaper.md, Section 5.3)
+ * KEMs of `kemSuites` that are both post-quantum and classical. Logging in only accepts these (docs/security-whitepaper.md, Section 5.3)
  */
 export const hybridKemSuites = registerSuites([ML_KEM_1024_P521_QSF])
 
 /**
- * Bare ML-DSA-87, no classical component, precisely named for the same reason as `ML_KEM_1024`
+ * ML-DSA-87 alone, without a classical component
  */
 export const ML_DSA_87 = signerSuite('ml-dsa87', ml_dsa87)
 /**
- * NIST P-521 ECDSA, no post-quantum component. Stored under the same name as `P521_ECDH`, since a KEM name and a signer name never share a registry, and a composite `cipherSuite` tells them apart by position
+ * NIST P-521 ECDSA alone, without a post-quantum component
  */
+// same name as `P521_ECDH`. KEMs and signers have separate registries, and a composite `cipherSuite` tells them apart by position
 export const P521_ECDSA = signerSuite('p521', p521Signer)
 /**
- * ML-DSA-87 hybridised with P-521. `@noble/post-quantum` has no signature equivalent of `QSF`, so this is built directly from its generic `combineSigners`, the same way `ML_KEM_1024_P521_QSF` is built from `combineKEMS` — see docs/decisions.md, "The classical partner in both hybrids is P-521, not P-384". Named for the construction too: `combineSigners` concatenates its components' signatures rather than hashing them together the way `QSF` does, so a future, differently-combined ML-DSA-87/P-521 pairing would get its own name rather than collide with this one
+ * ML-DSA-87 combined with P-521 by concatenating both signatures
  */
+// `concat` is in the name, so a different combination of the same algorithms can get its own name later
 export const ML_DSA_87_P521_CONCAT = signerSuite(
   'ml-dsa87-p521-concat',
   combineSigners(32, expandSeedXof(shake256), ml_dsa87, p521Signer),
 )
 
 /**
- * Every signing suite this client can still use, by the name a `users` account's `cipherSuite` names it with. Deleting an entry here is what actually retires a suite
+ * Every supported signer, by suite name
+ *
+ * Removing a suite here makes every signature made with it impossible to verify
  */
 export const signerSuites = registerSuites([
   ML_DSA_87,
@@ -129,6 +136,6 @@ export const signerSuites = registerSuites([
 ])
 
 /**
- * The subset of `signerSuites` combining a post-quantum and a classical component, and the only ones a login accepts for the current user's own account (docs/security-whitepaper.md, Section 5.3)
+ * Signers of `signerSuites` that are both post-quantum and classical. Logging in only accepts these (docs/security-whitepaper.md, Section 5.3)
  */
 export const hybridSignerSuites = registerSuites([ML_DSA_87_P521_CONCAT])

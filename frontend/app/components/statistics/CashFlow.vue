@@ -19,7 +19,7 @@ const props = defineProps<{ view: StatisticsView }>()
 const { t, locale } = useI18n()
 
 /**
- * Which figure the three periods are compared on, which the user switches between
+ * Figure the comparison chart shows
  */
 type Compared = 'net' | 'income' | 'expense'
 
@@ -44,7 +44,7 @@ const expenseChange = computed(() =>
 )
 
 /**
- * The two sides of the period as one bar each, money going out drawn as how much of it went rather than as a bar reaching the wrong way
+ * Income and expenses of the period as one bar each, both positive
  */
 const sides = computed<ChartConfiguration>(() => ({
   type: 'bar',
@@ -83,7 +83,7 @@ const buckets = computed(() =>
 )
 
 /**
- * What each bucket of the period earned and spent, with what it was worth over the top of them
+ * Income and expenses of each bucket, with the net as a line
  */
 const trend = computed<ChartConfiguration>(() => ({
   type: 'bar',
@@ -124,7 +124,7 @@ const trend = computed<ChartConfiguration>(() => ({
 }))
 
 /**
- * One period's figure per bucket, for the series the user is comparing on
+ * Get the compared figure of each bucket
  */
 function series(records: typeof props.view.current, buckets: Date[]) {
   if (compared.value === 'net') {
@@ -138,9 +138,9 @@ function series(records: typeof props.view.current, buckets: Date[]) {
 }
 
 /**
- * One line of the comparison chart, with one point per bucket of the period on screen
+ * Get one line of the comparison chart, with one point per bucket of the shown period
  *
- * A period of its own holds one bucket more or fewer than the one on screen — February is shorter, a year ago is a day of the week out, a month spans five weeks — so a point the axis has no place for is dropped, and a bucket the shorter period never reached is left as a gap rather than drawn as zero
+ * Periods can have different bucket counts. Extra points are dropped, and missing ones are gaps instead of zero
  */
 function aligned(
   records: typeof props.view.current,
@@ -151,9 +151,9 @@ function aligned(
 }
 
 /**
- * The period, the one before it and the same one a year ago over one axis
+ * Shown period, previous period and same period a year ago on one axis
  *
- * The three are lined up by how far into their own period each bucket is rather than by date, since a month has 28 to 31 of them and a year ago is a day of the week out. The axis is named after the period on screen, which is the one the other two are read against
+ * Buckets are aligned by position in their period, not by date. The axis uses the shown period's dates
  */
 const comparison = computed<ChartConfiguration>(() => ({
   type: 'line',

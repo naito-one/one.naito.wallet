@@ -30,7 +30,7 @@ const { t, locale } = useI18n()
 const failed = useErrorToast()
 const notFound = usePlannedNotFound()
 
-// the global wallet middleware refuses a route whose walletId or plannedId isn't a UUID, and the wallet layout sends the user back when no such wallet exists
+// the global wallet middleware already checked that walletId and plannedId are UUIDs, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
 const plannedId = computed(() => route.params.plannedId as string)
 
@@ -74,7 +74,7 @@ const payment = computed(() =>
   planned.value.find((one) => one.id === plannedId.value),
 )
 
-// a planned payment that is gone, or one of a wallet this device no longer holds, has nothing to show
+// leave when the planned payment is gone
 watchEffect(() => {
   if (!loading.value && !payment.value) {
     void notFound(walletId.value)
@@ -135,7 +135,7 @@ async function onDismiss(occurrence: Occurrence, dismissed: boolean) {
       }}
     </h2>
 
-    <!-- create additional padding to align with the records below -->
+    <!-- padding to align with the records below -->
     <div class="mb-4 w-full px-2">
       <RecordSkeleton v-if="!payment" />
       <PlannedItem
@@ -161,7 +161,7 @@ async function onDismiss(occurrence: Occurrence, dismissed: boolean) {
         :key="occurrence.record?.id ?? occurrence.date.toISOString()"
         class="border-default border-b py-1"
       >
-        <!-- an occurrence that became a record reads as that record, since that is what the money did -->
+        <!-- an occurrence that became a record is shown as that record -->
         <template v-if="occurrence.record">
           <UTooltip arrow :text="$t('general.editRecord')">
             <button

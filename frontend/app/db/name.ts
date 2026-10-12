@@ -1,5 +1,5 @@
+// its own module, so the worker doesn't import the main thread's `database.ts`
 /**
- * The local database, in IndexedDB, and the id the tabs run their leader election under
+ * Name of the local database in IndexedDB. Also the id of the tabs' leader election
  */
-// its own module, so the worker can name the database without importing the main thread's `database.ts`
 export const DB_NAME = 'one.naito.wallet'

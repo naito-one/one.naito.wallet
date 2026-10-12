@@ -30,28 +30,28 @@ const route = useRoute()
 const router = useRouter()
 const { locale } = useI18n()
 
-// the global wallet middleware refuses a route whose walletId isn't a UUID, and the wallet layout sends the user back when no such wallet exists
+// the global wallet middleware already checked that walletId is a UUID, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
 
 const { accounts, categories, labels, labelsByRecord } = useWalletData(walletId)
 const { debts } = useWalletDebts(walletId)
 
 /**
- * What the list is narrowed to, which lives in the URL and nowhere else, so the page is its own permalink
+ * Parsed filters from the route's query params
  */
 const filter = computed(() => parseRecordFilter(route.query))
 
 /**
- * Change some of the filter, which the URL then shows
+ * Update some of the filters in the route's query params
  *
- * `replace` rather than `push`, so narrowing a list does not fill the history with a step for every control the user touched
+ * Replaces the history entry, so each control the user touches doesn't add one
  */
 function setFilter(patch: Partial<RecordFilter>) {
   router.replace({ query: recordFilterQuery({ ...filter.value, ...patch }) })
 }
 
 /**
- * The span and the text the query is built from, which change only when they change themselves, so ticking an account does not reopen it
+ * The date range and the search text of the query. Stable, so changing another filter doesn't rerun it
  */
 const { range, text } = recordQueryInputs(() => filter.value)
 
@@ -76,7 +76,7 @@ const records = liveIncrementalQuery(
 )
 
 /**
- * The ids of the labels each record carries, which is what the label filter reads. The labels themselves are what the list shows, so both shapes are held
+ * Label ids of each record, for the label filter
  */
 const labelIdsByRecord = computed(
   () =>
@@ -89,13 +89,13 @@ const labelIdsByRecord = computed(
 )
 
 /**
- * The categories the filter names and everything under them, so picking a category brings what is filed below it
+ * The filtered categories and all their descendants
  */
 const filteredCategories = computed(() =>
   categorySubtree(categories.value, filter.value.categoryIds),
 )
 
-// the accounts, the categories, the labels and the side of zero narrow what the query returned, so touching one of them reopens nothing
+// these filters apply to the query's result, so changing them doesn't rerun it
 const shownRecords = computed(() =>
   (records.rows.value ?? []).filter((record) =>
     matchesRecordFilter(

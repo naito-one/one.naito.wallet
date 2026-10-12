@@ -10,25 +10,25 @@ import {
 import { type SelectItem } from '@nuxt/ui'
 
 /**
- * Which span the list covers, as an index into `SPANS`
+ * Index of the selected span in `SPANS`
  */
 const index = defineModel<number>('spanIndex', { required: true })
 
 /**
- * How many periods back from the current one the list covers
+ * Number of periods back from the current one
  *
- * The page the user is on belongs to the span they chose, so whoever owns the pair puts it back to the current period when the span changes. This control only ever moves it by one
+ * The owner resets it when the span changes. This control only moves it by one
  */
 const page = defineModel<number>('page', { required: true })
 
 const props = withDefaults(
   defineProps<{
     /**
-     * Drop the bar the pages dock to the bottom of the screen, for a caller showing the control inside a form
+     * Don't dock the page bar to the bottom of the screen, such as inside a form
      */
     inline?: boolean
     /**
-     * Offer the span covering all time. Only the export does: a page reading records out of the database would load the whole wallet to show them
+     * Offer the all-time span. Only for the export, because a page would load the whole wallet
      */
     allTime?: boolean
   }>(),
@@ -44,12 +44,11 @@ function name(span: Span) {
   if (span.type === 'period')
     return t(`components.recordSpanPicker.units.${span.unit}`)
   const { unit, count } = durationParts(span)
-  // the count picks the plural form the language defines
   return t(`components.recordSpanPicker.durations.${unit}`, count)
 }
 
 /**
- * The kinds of span as one list, separated. The value of an item is its index in SPANS, so the groups are numbered as they are concatenated there
+ * Span kinds, separated by group. An item's value is its index in `SPANS`
  */
 const items = computed<SelectItem[]>(() => [
   {
@@ -83,18 +82,18 @@ const items = computed<SelectItem[]>(() => [
     : []),
 ])
 
-// a duration always ends now and all time covers every moment, so neither has periods to page through
+// durations end now and all time covers everything, so only periods have pages
 const pageable = computed(() => span.value.type === 'period')
 
 /**
- * What the chosen span reads as right now, such as "last month" for the month before this one
+ * Label of the selected period, such as "last month"
  */
 const current = computed(() => {
   if (span.value.type !== 'period') return name(span.value)
   const key = `components.recordSpanPicker.relative.${span.value.unit}`
   if (page.value === 0) return t(`${key}.current`)
   if (page.value === 1) return t(`${key}.previous`)
-  // the count picks the plural form the language defines, which the two keys above can't do since how many forms exist differs per language
+  // the count picks the language's plural form
   return t(`${key}.past`, page.value)
 })
 </script>

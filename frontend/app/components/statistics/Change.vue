@@ -1,11 +1,11 @@
 <script setup lang="ts">
 const props = defineProps<{
   /**
-   * How much more or less money moved than in the period before, or null where no share describes it
+   * Ratio of change since the previous period. Null if it can't be computed
    */
   change: number | null
   /**
-   * Whether more money is better news, which it is for income and the opposite of for expenses
+   * Whether an increase is good, such as for income
    */
   up?: boolean
 }>()
@@ -32,7 +32,6 @@ const icon = computed(() => {
     : 'material-symbols:trending-down-rounded'
 })
 
-// a rise is good news for money coming in and bad news for money going out, so the colour follows what the figure is rather than which way it moved
 const color = computed(() => {
   if (props.change === null || props.change === 0) {
     return 'text-muted'
@@ -47,7 +46,7 @@ const color = computed(() => {
 <template>
   <span :class="['inline-flex items-center gap-1 text-sm', color]">
     <UIcon :name="icon" />
-    <!-- the period before held nothing to compare against, so there is no share to show and the dash says as much -->
+    <!-- a dash when there is nothing to compare against -->
     <span>{{ share ?? '—' }}</span>
   </span>
 </template>

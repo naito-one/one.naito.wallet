@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// TODO: placeholder. the icon is typed in by hand, since picking one needs an icon browser and nuxt.config.ts only bundles the icons the defaults use
+// TODO: placeholder design. the icon is typed by hand until we have an icon browser
 import * as z from 'zod'
 import * as schema from '~/db/schema'
 import {
@@ -14,11 +14,11 @@ const props = defineProps<{
   walletId: string
   categories: schema.Category[]
   /**
-   * The category being edited, or null to create one
+   * Category being edited. Null to create one
    */
   category: schema.Category | null
   /**
-   * The category a new one hangs under, which the categories page sets when creating a child
+   * Parent of a new category
    */
   parentId?: string | null
 }>()
@@ -34,10 +34,10 @@ const failed = useErrorToast()
 
 const creating = computed(() => props.category === null)
 
-// a category the wallet recognises by its key keeps that key, and is not the user's to delete
+// a default category can't be deleted
 const keyed = computed(() => Boolean(props.category?.key))
 
-// the record list shows "Transfer" and "Transfer outside" for this category rather than its name, so the name is the app's
+// records show "Transfer" instead of this category's name, so the user can't rename it
 const namedByApp = computed(() => props.category?.key === TRANSFERS)
 
 const formSchema = computed(() =>
@@ -79,7 +79,7 @@ watch(open, () => {
 })
 
 /**
- * The categories a category may hang under, which leaves out itself and everything below it
+ * Possible parents of the category. Excludes itself and its descendants
  */
 const parentItems = computed(() => {
   const below = new Set<string>()

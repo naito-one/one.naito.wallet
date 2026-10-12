@@ -5,7 +5,7 @@ import { forkWallet, keepWalletOffline } from '~/lib/wallet'
 import type { WalletItem } from '~/lib/walletItem'
 import { runAfterRedraw } from '~/utils'
 
-// issued grants too, so sharing again updates the grant the server already holds
+// issued grants too, so sharing again updates the existing grant
 definePageMeta({
   sync: ['wallets', 'wallet_grants_issued', 'wallet_grants_held'],
 })
@@ -18,7 +18,7 @@ const { completeWallet } = useWalletCompletion()
 const { items, latest, peers, keptOffline, queries } = useWalletItems(
   t('pages.index.sharedWallet'),
 )
-// the sync list from definePageMeta plus known users: a shared wallet's row is only listed once its issuer's entry is stored, and its badge names them
+// known users too, because a shared wallet is only listed once its issuer's entry is stored
 const loading = useFirstSync(
   ['wallets', 'wallet_grants_held', 'known_users'],
   queries.wallets,
@@ -46,7 +46,7 @@ function issuerName(item: WalletItem) {
 }
 
 /**
- * Whether the issuer we have to verify is a known user whose keys changed, rather than someone we never verified
+ * Whether the unverified issuer is a known user whose keys changed
  */
 function unverifiedIssuerKnown(item: WalletItem) {
   return latest.value.has(unverifiedIssuer(item.wallet.id) ?? '')
@@ -62,9 +62,9 @@ const revoking = ref<{
 const deleting = ref<WalletItem | null>(null)
 const exporting = ref<WalletItem | null>(null)
 const continuing = ref<WalletItem | null>(null)
-// the wallet being copied, so its button stays disabled until the copy is stored
+// id of the wallet being copied
 const forking = ref<string | null>(null)
-// the wallet this device can't finish downloading, for which forking is offered anyway
+// the wallet we couldn't fully download, whose fork the user has to confirm
 const incomplete = ref<WalletItem | null>(null)
 
 function startRevoke(grant: schema.WalletGrant) {
@@ -74,9 +74,9 @@ function startRevoke(grant: schema.WalletGrant) {
 }
 
 /**
- * Copy a wallet, with every row of it this device can get first
+ * Download every row of a wallet, then copy it
  *
- * A fork holds what the device holds, so rows missing here are missing from the fork. The wallet's streams are held open until each has caught up, which returns at once for a wallet kept available offline. When they can't be, the user is warned and decides
+ * A fork only holds the rows this device has. If we can't download them all, the user is warned and decides
  */
 async function fork(item: WalletItem) {
   if (forking.value) {
@@ -97,7 +97,7 @@ async function fork(item: WalletItem) {
 }
 
 /**
- * Copy the wallet as this device holds it, however complete that is
+ * Copy the wallet with the rows this device has, even if some are missing
  */
 async function copy(item: WalletItem) {
   if (forking.value && forking.value !== item.wallet.id) {

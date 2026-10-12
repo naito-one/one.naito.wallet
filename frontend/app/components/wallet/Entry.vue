@@ -6,23 +6,23 @@ import { canModify, type WalletItem } from '~/lib/walletItem'
 const props = defineProps<{
   item: WalletItem
   /**
-   * The nickname of the user who shared the wallet, or undefined when nobody shared it or we don't know them
+   * Nickname of the user who shared the wallet. Undefined if not shared or unknown
    */
   issuerName: string | undefined
   /**
-   * True when the issuer we have to verify is a known user whose keys changed, rather than someone we never verified
+   * Whether the unverified issuer is a known user whose keys changed
    */
   unverifiedIssuerKnown: boolean
   /**
-   * True when this device keeps every row of the wallet downloaded
+   * Whether this device keeps the wallet fully downloaded
    */
   keptOffline: boolean
   /**
-   * True while this wallet is being copied
+   * Whether this wallet is being forked
    */
   forking: boolean
   /**
-   * True while any wallet is being copied, since only one can be at a time
+   * Whether any wallet is being forked. Only one can be at a time
    */
   busy: boolean
 }>()
@@ -40,28 +40,26 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 /**
- * What the row of a wallet that can't be used as usual shows
+ * Warning shown on a wallet that can't be used as usual
  */
 interface Note {
   text: string
   icon: string
   color: string
   /**
-   * Scroll the stripes, which says something is running rather than waiting
+   * Animate the stripes, to show that something is running
    */
   scroll?: boolean
 }
 
 /**
- * The note to show on the wallet, or none when it can be used as usual
+ * Warning to show on the wallet. Null if it can be used as usual
  *
- * A rotation this session runs wins over the flag the server publishes for it, so the session running it sees its own progress rather than `rotating`
- *
- * Verifying the issuer of a grant, and holding no key at all, win over a rotation someone else is running: both tell the user something they can act on and that stays true once the rotation ends, while the rotation tells them only to wait
+ * Problems the user can act on come before a rotation by another session, which only needs waiting
  */
 const note = computed<Note | null>(() => {
   const { item } = props
-  // nothing is known about a wallet until the session is open and the stored grants are unwrapped, so we show no note meanwhile
+  // no warning until the session is open and the grants are unwrapped
   if (!item.ready) {
     return null
   }
@@ -105,7 +103,7 @@ const note = computed<Note | null>(() => {
       color: 'bg-stale',
     }
   }
-  // checked after rotatingHere, as both will be true if the current session is rotating, and we want the other message in that case
+  // after `rotatingHere`, because both are true while this session rotates
   if (item.rotating) {
     return {
       text: t('components.walletEntry.status.rotating'),
@@ -117,33 +115,33 @@ const note = computed<Note | null>(() => {
   return null
 })
 
-// only a trusted device keeps a wallet available offline, since an untrusted one clears its database when its tab closes
+// an untrusted device clears its database when the tab closes, so only a trusted one keeps wallets offline
 const trusted = computed(() => session.value?.trusted === true)
 
 /**
- * One action on the wallet, which the row shows as a button and the overflow menu as an item
+ * Action on the wallet, shown as a button or in the overflow menu
  */
 interface Action {
   icon: string
   /**
-   * Classes for the icon, where the action draws it differently depending on the state of the wallet
+   * Classes of the icon
    */
   iconClass?: string
   /**
-   * The tooltip of the button, and the label of the item in the overflow menu
+   * Tooltip of the button, and label in the overflow menu
    */
   text: string
   /**
-   * False when there is nothing for this action to do on this wallet, so the row leaves it out
+   * Whether to show the action
    */
   visible?: boolean
   disabled?: boolean
   /**
-   * True while the action is running, which draws its button as a spinner
+   * Whether the action is running
    */
   loading?: boolean
   /**
-   * True when the overflow menu holds this action below the `md` breakpoint, where the row has no room for every button
+   * Whether the action goes in the overflow menu below the `md` breakpoint
    */
   overflow?: boolean
   select: () => void
@@ -160,7 +158,7 @@ const actions = computed<Action[]>(() => {
       disabled: item.unopened || item.revoked || item.rotating,
       select: () => emit('offline', !props.keptOffline),
     },
-    // FIXME: this button isn't what was mocked up. But right now, rotations resume automatically, so it's never shown
+    // FIXME: doesn't match the mockup. never shown, because rotations resume automatically
     {
       icon: 'material-symbols:lock-reset-rounded',
       text: t('components.walletEntry.actions.continueRotation'),
@@ -170,7 +168,7 @@ const actions = computed<Action[]>(() => {
     {
       icon: 'material-symbols:share-outline',
       text: t('general.share'),
-      // the share action is simply not shown when using without account
+      // sharing needs an account
       visible: item.owner && Boolean(session.value),
       disabled: !canModify(item),
       select: () => emit('share'),
@@ -185,7 +183,7 @@ const actions = computed<Action[]>(() => {
     {
       icon: 'material-symbols:download-rounded',
       text: t('components.walletEntry.actions.export'),
-      // nothing of a wallet this device can't open is readable, so there is nothing to write to a file
+      // we can't read an unopened wallet, so there is nothing to export
       disabled: item.unopened,
       overflow: true,
       select: () => emit('export'),
@@ -214,7 +212,7 @@ const menu = computed<DropdownMenuItem[]>(() =>
     .map((action) => ({
       label: action.text,
       icon: action.icon,
-      // the menu has no spinner of its own, so a running action is only closed to further clicks
+      // the menu has no spinner, so a running action is disabled
       disabled: action.disabled || action.loading,
       onSelect: action.select,
     })),
@@ -229,7 +227,7 @@ const menu = computed<DropdownMenuItem[]>(() =>
       v-if="note"
       :class="`stripes ${note.scroll ? 'stripes-scroll' : ''} absolute top-0 left-0 h-full w-full`"
     ></div>
-    <!-- Name and actions -->
+    <!-- name and actions -->
     <div class="relative z-10 flex">
       <UTooltip
         arrow
@@ -290,7 +288,7 @@ const menu = computed<DropdownMenuItem[]>(() =>
         />
       </UDropdownMenu>
     </div>
-    <!-- Notes -->
+    <!-- notes -->
     <div v-if="note" class="relative z-10 p-4 pt-0">
       <UIcon :name="note.icon" class="mr-2" />
       <span> {{ note.text }}</span>

@@ -25,16 +25,16 @@ const { unsettledBetween, queries } = useWalletPlanned(() => props.walletId)
 const loading = useFirstSync(['planned', 'planned_entries'], queries.planned)
 
 /**
- * The categories the filter names and everything under them, so picking a category brings what is filed below it
+ * Categories in the filter, and their descendants
  */
 const filteredCategories = computed(() =>
   categorySubtree(props.view.categories, props.filter.categoryIds),
 )
 
 /**
- * Every occurrence of the period ahead nothing has settled, narrowed the way the records of the period on screen are
+ * Unsettled occurrences of the next period, filtered like the records
  *
- * An occurrence is a projection rather than a row, so it carries the planned payment's account, category and amount and nothing else: there is no payee to search and no label link to read
+ * Occurrences only have the planned payment's account, category and amount, so the text and label filters don't apply
  */
 const occurrences = computed(() =>
   unsettledBetween(props.view.next.from, props.view.next.to)
@@ -62,7 +62,7 @@ const occurrences = computed(() =>
 const buckets = computed(() => bucketsOf(props.view.next, props.view.unit))
 
 /**
- * The categories the period ahead has a payment filed under, each with what it is drawn in
+ * Categories of the next period's payments, with their color
  */
 const categories = computed(() => {
   const ids = [...new Set(occurrences.value.map((one) => one.categoryId))]
@@ -77,9 +77,7 @@ const categories = computed(() => {
 })
 
 /**
- * What the period ahead owes and earns per bucket, stacked by category
- *
- * Money leaving and money arriving are both drawn as how much of it moves, since a planned payment of either kind is one the user wants to see coming
+ * Planned income and expenses per bucket of the next period, stacked by category, both positive
  */
 const payments = computed<ChartConfiguration>(() => ({
   type: 'bar',
@@ -114,7 +112,7 @@ const payments = computed<ChartConfiguration>(() => ({
 }))
 
 /**
- * What the shown accounts would hold at the end of the period ahead, and the two sides that get them there
+ * Projected balance at the end of the next period, with its income and expenses
  */
 const projection = computed(() =>
   projectedBalance(props.view.starting, occurrences.value),
@@ -161,7 +159,7 @@ const balance = computed<ChartConfiguration>(() => ({
 }))
 
 /**
- * What the period ahead owes in total, which is every planned payment of it added up
+ * Total of the next period's planned payments
  */
 const total = computed(() =>
   occurrences.value.reduce((sum, one) => addMoney(sum, one.value), ZERO_MONEY),

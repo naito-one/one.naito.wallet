@@ -12,7 +12,7 @@ const { locale } = useI18n()
 
 const balance = computed(() => moneyToNumber(props.debt.balance))
 
-// a debt with no record yet has no account to name a currency, and the first currency the app offers is as good a guess as any until one is booked
+// a debt without records has no currency yet, so we guess
 const currency = computed(() => props.debt.currency ?? CURRENCIES[0])
 
 const state = computed(() => {
@@ -22,7 +22,6 @@ const state = computed(() => {
   return balance.value > 0 ? 'borrowed' : 'lent'
 })
 
-// a debt with no record yet has no date to show
 const date = computed(() => {
   const updatedAt = props.debt.updatedAt
   if (!updatedAt) {

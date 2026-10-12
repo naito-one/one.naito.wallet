@@ -2,11 +2,11 @@
 interface DockItem {
   icon: string
   /**
-   * i18n translation label
+   * Translation key of the label
    */
   label: string
   /**
-   * Non-localized target path
+   * Target path, before localization
    */
   to: string
 }

@@ -32,16 +32,16 @@ import {
 import type { StatisticsRecord } from '~/lib/statistics'
 
 /**
- * A record of the statistics window, which is the five fields every chart reads plus the key of its category
+ * Record fields queried for statistics, with the key of its category
  *
- * The key tells a transfer and an adjustment apart from money the wallet earned or spent: a balance counts both, while every cash flow figure leaves them out
+ * The key tells transfers and adjustments apart from income and expenses
  */
 export type StatisticsRow = StatisticsRecord & {
   categoryKey: string | null
 }
 
 /**
- * An account with what it holds now, what it held when the shown period started, and what it held when it ended
+ * Account with its current balance, and its balances at the start and end of the shown period
  */
 export type AccountBalances = AccountWithBalance & {
   opening: Money
@@ -49,7 +49,7 @@ export type AccountBalances = AccountWithBalance & {
 }
 
 /**
- * Whether a record is money the wallet earned or spent, rather than money it moved between its own accounts or a correction to an account's balance
+ * Returns true if the record is an income or an expense, not a transfer or an adjustment
  */
 export function isCashFlowRow(row: StatisticsRow): boolean {
   return row.categoryKey !== TRANSFERS && row.categoryKey !== ADJUSTMENTS
@@ -64,13 +64,13 @@ function sumMoney(values: Iterable<Money>): Money {
 }
 
 /**
- * Everything the statistics page reads, narrowed in SQL by the span and the text only
+ * Query the data of the statistics page, filtered in SQL by the span and the text only
  *
- * The window the records query covers is wider than the shown period, since every tab compares it against the period before and against the same period a year ago, and all three are read off the same rows. Everything else — the accounts, the categories, the labels and the side of zero — narrows those rows in memory, so touching one of those controls reopens nothing (docs/decisions.md)
+ * One query covers the shown period, the period before and the same period a year ago. The other filters work in memory, so changing them runs no query
  *
- * The caller's page has to declare the `accounts`, `categories`, `labels`, `records` and `record_labels` streams in its route meta
+ * The page has to declare the `accounts`, `categories`, `labels`, `records` and `record_labels` streams in its route meta
  *
- * @param labelsWanted Whether the label links are read, which only the label filter and the expenses-by-label chart need. They are about as expensive to query as the records themselves, so a tab reading neither asks for none of them
+ * @param labelsWanted Whether to query record labels. They cost about as much as the records
  */
 export default function useWalletStatistics(
   walletId: MaybeRefOrGetter<string>,
@@ -82,7 +82,7 @@ export default function useWalletStatistics(
   const { range, text } = recordQueryInputs(filter)
 
   /**
-   * The span the picker is on, or null for a start and an end no span describes
+   * Selected span. Null for custom dates
    */
   const span = computed(() => SPANS[filter().spanIndex] ?? null)
 
@@ -91,7 +91,7 @@ export default function useWalletStatistics(
   const next = computed(() => nextRange(span.value, range.value))
 
   /**
-   * Everything the three compared periods cover together, which is what one query reads so that switching tab asks the database for nothing
+   * Range covering the three compared periods
    */
   const queryWindow = computed<Range>(() => ({
     from: new Date(
@@ -136,10 +136,10 @@ export default function useWalletStatistics(
       db
         .select({
           ...getTableColumns(schema.accounts),
-          // both ends are exclusive, the way the period's records are cut, so a record dated on either boundary is counted once rather than twice or not at all
+          // exclusive, like the period's records, so a record on the boundary counts once
           opening: balanceBefore(sql`${range.value.from}`),
           closing: balanceBefore(sql`${range.value.to}`),
-          // records dated in the future are left out, so the balance is what the account holds today
+          // leave out future records, so the balance is today's
           balance: balanceAsOf(sql`now()`),
         })
         .from(schema.accounts)
@@ -154,7 +154,7 @@ export default function useWalletStatistics(
     schema.accounts.id,
   )
 
-  // the links of the window's records, which the tabs that read no label never ask for: `false` is a condition the database answers without touching a row
+  // `false` when labels aren't wanted, which the database answers without reading rows
   const recordLabels = liveIncrementalQuery(
     () =>
       db
@@ -185,10 +185,9 @@ export default function useWalletStatistics(
   )
 
   /**
-   * The ids of the records shown in full, which is the highest expenses of the period
-   *
-   * The charts read five columns of every record of the window, and a list of records needs the payee and the description too. Those are the two widest columns of the table, so the handful of rows a list shows are asked for by id rather than widening the query behind every chart
+   * Ids of the records shown in full, the highest expenses of the period
    */
+  // queried by id, so the main query doesn't read the wide payee and description columns
   const detailIds = ref<string[]>([])
 
   const details = liveIncrementalQuery(
@@ -214,7 +213,7 @@ export default function useWalletStatistics(
   )
 
   /**
-   * The ids of the labels each record of the window carries, which is what the label filter and the label totals read
+   * Label ids of each record, by record id
    */
   const labelIdsByRecord = computed(() => {
     const byRecord = new Map<string, Set<string>>()
@@ -230,14 +229,14 @@ export default function useWalletStatistics(
   })
 
   /**
-   * What the accounts the filter names held when the shown period started, which is where the balance trend begins
+   * Get the balance of the given accounts when the shown period started
    */
   function openingOf(accountIds: string[]): Money {
     return sumMoney(shownAccounts(accountIds).map((account) => account.opening))
   }
 
   /**
-   * What the accounts the filter names hold now, which is where a projection of the period ahead starts
+   * Get the current balance of the given accounts
    */
   function currentOf(accountIds: string[]): Money {
     return sumMoney(shownAccounts(accountIds).map((account) => account.balance))
@@ -268,7 +267,7 @@ export default function useWalletStatistics(
     detailIds,
     details: computed(() => details.rows.value ?? []),
     /**
-     * The live queries behind the statistics, for the caller to pass to `useFirstSync`
+     * The live queries behind the statistics, for `useFirstSync`
      */
     queries: { records, accounts, recordLabels },
   }

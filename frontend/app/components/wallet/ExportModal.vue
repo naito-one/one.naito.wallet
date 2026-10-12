@@ -22,7 +22,7 @@ const item = defineModel<WalletItem | null>({ required: true })
 
 const { keptOffline } = defineProps<{
   /**
-   * True when this device keeps every row of the wallet downloaded, so nothing of it is outstanding
+   * Whether this device keeps the wallet fully downloaded
    */
   keptOffline: boolean
 }>()
@@ -34,7 +34,7 @@ const { completeWallet } = useWalletCompletion()
 const open = useTargetModal(item)
 
 /**
- * Whether the file holds the whole wallet or only what the filter below narrows it to
+ * Whether to export the whole wallet or only the filtered records
  */
 const mode = ref<'all' | 'filtered'>('all')
 
@@ -52,16 +52,16 @@ const modeItems = computed(
 const filter = ref<RecordFilter>(defaultRecordFilter())
 const { range } = recordQueryInputs(() => filter.value)
 
-// shallow, since the rows are read whole and never written through
+// shallow, because the rows are never modified
 const contents = shallowRef<Map<ClientSyncTable, Row[]> | null>(null)
 const loading = ref(false)
-// true once we know rows of the wallet are missing here and no waiting will bring them, which the file would be written without
+// true once we know rows are missing and can't be downloaded
 const incomplete = ref(false)
 
 /**
- * Read every row of the wallet once, which both the count on screen and the file are worked out from
+ * Read every row of the wallet, for the counts and the file
  *
- * The wallet's streams are given a chance to catch up first, so a file holds what the server has rather than only what this device had downloaded. When they can't, the export still writes what is stored here, and says so: the user asked for a file, and the one it can write is better than none
+ * We download the rest of the wallet first if we can. Otherwise we export what we have and warn the user
  */
 watch(item, async (target) => {
   mode.value = 'all'
@@ -76,7 +76,7 @@ watch(item, async (target) => {
     const usingOffline = !session.value && !lockedSession.value
     const whole = usingOffline || keptOffline || (await completeWallet(target))
     const read = await walletContents(target.wallet.id)
-    // the user may have closed the modal, or opened it on another wallet, while the streams caught up
+    // the user may have closed the modal or opened another wallet meanwhile
     if (item.value?.wallet.id !== target.wallet.id) {
       return
     }
@@ -137,7 +137,7 @@ async function onDownload() {
     return
   }
   busy.value = true
-  // make sure we draw the download button as loading before we serialise what may be megabytes of rows
+  // draw the download button as loading before serializing possibly many rows
   await runAfterRedraw()
   try {
     downloadWalletExport(target.wallet, written)

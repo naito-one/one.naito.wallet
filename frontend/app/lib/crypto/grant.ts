@@ -12,9 +12,9 @@ import { kemSuites, type KemSuite } from './publicKey'
 import { composeSuite, resolveSuite, splitSuite } from './registry'
 
 /**
- * The suites a `wallet_grants` grant's domain key is wrapped under, named `KGenE_KDF_SymEnc` in its `cipherSuite` column (docs/security-whitepaper.md, Section 4)
+ * Suites of a grant, named `KGenE_KDF_SymEnc` (docs/security-whitepaper.md, Section 4)
  *
- * The grant's signature is not covered: it is verified under the granter's own account suite, since it is their signing key that made it
+ * The signature isn't included. It uses the account suite of the granter
  */
 export interface GrantSuite {
   cipherSuite: string
@@ -24,7 +24,9 @@ export interface GrantSuite {
 }
 
 /**
- * @param crypt The recipient's KEM, from their account's `cipherSuite`: `Encap` only works against a key of the suite it was generated under
+ * Build a grant suite, with the current KDF and AEAD by default
+ *
+ * @param crypt KEM of the grantee's account suite. `Encap` only works with a public key of the same KEM
  */
 export function grantSuite(
   crypt: KemSuite,
@@ -35,7 +37,9 @@ export function grantSuite(
 }
 
 /**
- * @throws If the name doesn't have three components, or any of them isn't registered
+ * Get the grant suite of a `cipherSuite` name
+ *
+ * @throws Error if the name doesn't have three components, or a component isn't supported
  */
 export function resolveGrantSuite(cipherSuite: string): GrantSuite {
   const [crypt, kdf, aead] = splitSuite(cipherSuite, 3)
@@ -47,12 +51,12 @@ export function resolveGrantSuite(cipherSuite: string): GrantSuite {
 }
 
 /**
- * Enforced by the server, not cryptographically (docs/security-whitepaper.md, Section 8.2)
+ * Enforced by the server, not by cryptography (docs/security-whitepaper.md, Section 8.2)
  */
 export type AccessLevel = 'read' | 'write'
 
 /**
- * Who may reach a wallet, and who said so
+ * Access of a user to a wallet, and who granted it
  */
 export interface Grant {
   walletId: string
@@ -63,7 +67,7 @@ export interface Grant {
 }
 
 /**
- * A grant as a `wallet_grants` row holds it: `DOM_KEY_W` wrapped for the grantee, and the granter's signature over it
+ * Grant with `DOM_KEY_W` wrapped for the grantee and signed by the granter, like a `wallet_grants` row
  */
 export interface SignedGrant extends Grant {
   cipherSuite: string
@@ -78,7 +82,7 @@ type WrappedDomainKey = Pick<
 >
 
 /**
- * The key material of a grant wrapping `DOM_KEY_W` for the holder of `PK_E` (docs/security-whitepaper.md, Section 6.1)
+ * Wrap `DOM_KEY_W` for the holder of `PK_E` (docs/security-whitepaper.md, Section 6.1)
  */
 export function wrapDomainKey(
   DOM_KEY_W: Uint8Array,
@@ -96,7 +100,9 @@ export function wrapDomainKey(
 }
 
 /**
- * What a grant's `signature` covers, `PK_S` being the grantee's: every field but the row's `id`, `opTime` and `deleted`, each prefixed with its length (docs/security-whitepaper.md, Section 8.1)
+ * Get the message a grant's `signature` signs (docs/security-whitepaper.md, Section 8.1)
+ *
+ * @param PK_S Signing key of the grantee
  */
 export function grantMessage(
   grant: Omit<SignedGrant, 'signature'>,
@@ -116,9 +122,9 @@ export function grantMessage(
 }
 
 /**
- * `DOM_KEY_W` from a grant held by the owner of `SK_E`, under the suites its `cipherSuite` names
+ * Unwrap `DOM_KEY_W` from a grant with the grantee's `SK_E`
  *
- * @throws If the grant's suite isn't supported, or it wasn't wrapped for `SK_E` and this wallet
+ * @throws Error if the grant's suite isn't supported, or the grant wasn't wrapped for `SK_E` and this wallet
  */
 export function unwrapDomainKey(
   grant: Pick<SignedGrant, 'walletId'> & WrappedDomainKey,

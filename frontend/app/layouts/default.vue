@@ -2,7 +2,7 @@
 import { pg } from '~/db/database'
 import { session } from '~/lib/session'
 
-// `<DevOnly>` is stripped from the markup unless the build is the dev server, so the dev deployment gates on the environment it was built for instead
+// `<DevOnly>` only renders under the dev server, so a deployed dev build checks its environment instead
 const showDevTools = import.meta.appEnv !== 'prod'
 
 const { t, localeProperties } = useI18n()
@@ -11,7 +11,9 @@ const route = useRoute()
 const openRepl = ref(false)
 
 /**
- * The REPL brings its own editor, which is larger than the whole app, so it is fetched when it is first opened rather than with the page
+ * Show or hide the PGlite REPL
+ *
+ * We load it on first open, because its editor is larger than the whole app
  */
 async function toggleRepl() {
   if (!openRepl.value) {
@@ -22,7 +24,7 @@ async function toggleRepl() {
 }
 
 useHead({
-  // use translated page name in title, using the common pattern "pages.pageName.pageName"
+  // the title is the translated page name, at key "pages.<page>.<page>"
   titleTemplate: (titleChunk) => {
     return titleChunk
       ? `${$t(`pages.${route.name?.toString()}.${route.name?.toString()}`)} | ${t('nuxtSiteConfig.name')}`

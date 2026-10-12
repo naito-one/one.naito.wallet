@@ -24,7 +24,7 @@ const { t } = useI18n()
 const failed = useErrorToast()
 const notFound = useDebtNotFound()
 
-// the global wallet middleware refuses a route whose walletId or debtId isn't a UUID, and the wallet layout sends the user back when no such wallet exists
+// the global wallet middleware already checked that walletId and debtId are UUIDs, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
 const debtId = computed(() => route.params.debtId as string)
 
@@ -60,7 +60,7 @@ const debt = computed(() =>
   debts.value.find((debt) => debt.id === debtId.value),
 )
 
-// a debt that is gone, or one of a wallet this device no longer holds, has nothing to show
+// leave when the debt is gone
 watchEffect(() => {
   if (!loading.value && !debt.value) {
     void notFound(walletId.value)
@@ -70,9 +70,7 @@ watchEffect(() => {
 const balance = computed(() => moneyToNumber(debt.value?.balance ?? '0'))
 
 const state = computed(() => {
-  // in theory, adding an entry to a debt that brings the balance to zero closes that debt
-  // and the UI prevents reopening it
-  // for sanity, we also show not closed but with a balance of zero as closed
+  // a debt with a zero balance reads as closed, even if it isn't
   if (debt.value?.closed || balance.value === 0) {
     return 'closed'
   }
@@ -87,7 +85,7 @@ const stateLabel = computed(() =>
 )
 
 /**
- * What closing this debt does to what it still holds: writing off money lent, or letting go of money borrowed
+ * Label of the close button. Closing writes off money lent, or forgives money borrowed
  */
 const closeLabel = computed(() => {
   if (debt.value?.closed) {
@@ -133,8 +131,7 @@ async function onToggleClosed() {
       {{ stateLabel }}
     </h2>
 
-    <!-- create additional padding to align with records -->
-    <!-- records need the padding for background on hover -->
+    <!-- padding to align with the records, which need it for their hover background -->
     <div class="mb-4 w-full px-2">
       <DebtSkeleton v-if="!debt" />
       <DebtItem v-else :debt="debt" />

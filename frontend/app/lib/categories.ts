@@ -6,27 +6,27 @@ import { moneyToNumber, type Money } from './money'
 import { uuidv5 } from './uuid'
 
 /**
- * The category every half of a transfer belongs to
+ * Key of the category of transfers
  */
 export const TRANSFERS = 'transfers'
 
 /**
- * The category an opening balance and a correction against a real-world statement belong to
+ * Key of the category of opening balances and balance corrections
  */
 export const ADJUSTMENTS = 'adjustments'
 
 /**
- * The category money leaving the wallet for a debt belongs to, which is lending money out and repaying what was borrowed
+ * Key of the category of debt records where money leaves the wallet, like lending or repaying
  */
 export const DEBTS_PAID = 'debts_paid'
 
 /**
- * The category money arriving in the wallet for a debt belongs to, which is borrowing money and being repaid what was lent
+ * Key of the category of debt records where money arrives in the wallet, like borrowing or being repaid
  */
 export const DEBTS_RECEIVED = 'debts_received'
 
 /**
- * The keys of the categories every wallet gets, which the user cannot delete and which code recognises a category by. A category's name is user-editable, so nothing ever keys off it
+ * Keys of the categories every wallet has. The user can't delete them, and the code finds them by key because names are editable
  */
 export const PROTECTED_KEYS = [
   TRANSFERS,
@@ -36,11 +36,9 @@ export const PROTECTED_KEYS = [
 ]
 
 /**
- * True if the record is considered a transfer
+ * Returns true if the record is a transfer
  *
- * The category is what makes a record one: both halves of a transfer carry the wallet's `transfers` category, and so does a transfer to or from outside the wallet, which has no second half to pair with. `records.transferId` only pairs two halves, so it says nothing about a half whose counterpart was never stored (docs/decisions.md)
- *
- * A pairing link still counts on its own, so a record paired with another is a transfer whatever category it carries. That is what `updateRecord` and `deleteRecord` already assume of a pair, and it means a record this device holds without its category is read the way it was before
+ * The `transfers` category decides it, because a transfer leaving the wallet has no `transferId`. A paired record is a transfer too, even if we don't hold its category
  */
 export function isTransfer(
   category: schema.Category | undefined,
@@ -50,9 +48,9 @@ export function isTransfer(
 }
 
 /**
- * The categories the user may file a record under
+ * Get the categories the user can pick for a record
  *
- * The wallet's `transfers` category is left out, since filing a record under it would make the record read as a transfer, which is what the transfer actions are for rather than the category picker
+ * The `transfers` category is left out. Transfers are made with the transfer actions
  */
 export function recordCategories(
   categories: schema.Category[],
@@ -61,27 +59,25 @@ export function recordCategories(
 }
 
 /**
- * The category to store a record under, which is not always the one the picker holds
+ * Get the category to store a record under. Undefined if there is none
  *
- * A transfer's category is decided rather than chosen. A transfer already stored keeps the category it carries, since a wallet can hold more than one category with the `transfers` key and moving the record to whichever comes first is a change nobody asked for
- *
- * Undefined when there is no category to store it under at all, which the caller refuses rather than writing a record with none
+ * A transfer ignores the picked category. It keeps its stored category, because a wallet can have several `transfers` categories
  */
 export function recordCategory(options: {
   /**
-   * True if the record is considered a transfer
+   * True if the record is a transfer
    */
   transfer: boolean
   /**
-   * The category the record already carries, or null when it is being created
+   * Stored category of the record. Null for a new record
    */
   stored: string | null
   /**
-   * The wallet's `transfers` category, if it holds one
+   * The wallet's `transfers` category
    */
   transfers: string | undefined
   /**
-   * The category the user picked
+   * Category picked by the user
    */
   chosen: string | null
 }): string | undefined {
@@ -99,7 +95,7 @@ interface CategoryTemplate {
   children?: CategoryTemplate[]
 }
 
-// names are stored in English and the user renames them, since a category is wallet data the server cannot read and every device holding the wallet has to agree on it
+// names are stored in English, because every device must agree on them. the user can rename them
 // TODO: also ship a "business" template (public/assets/businessCategories.json). port it once the create-wallet modal offers a choice of template
 const DEFAULT_CATEGORIES: CategoryTemplate[] = [
   {
@@ -506,7 +502,7 @@ const DEFAULT_CATEGORIES: CategoryTemplate[] = [
 ]
 
 /**
- * One default category, flattened to the path its identifier is derived from
+ * Default category with its path, from which its id is derived
  */
 interface FlatDefault {
   path: string
@@ -514,13 +510,13 @@ interface FlatDefault {
   template: CategoryTemplate
 }
 
-// every default in pre-order, so a parent always comes before the categories it holds and one insert writes them in an order their `categoryId` can be read in
+// pre-order, so a parent is inserted before its children
 const FLAT_DEFAULTS: FlatDefault[] = (() => {
   const flat: FlatDefault[] = []
   const walk = (nodes: CategoryTemplate[], parentPath: string | null) => {
     for (const node of nodes) {
       if (node.name.includes('/')) {
-        // the identifier is derived from the names joined by a slash, so a name carrying one could collide with a category nested somewhere else
+        // the id is derived from the names joined by slashes, so a slash in a name could collide with another path
         throw new Error(
           `Default category "${node.name}" cannot have a slash in its name`,
         )
@@ -535,16 +531,16 @@ const FLAT_DEFAULTS: FlatDefault[] = (() => {
 })()
 
 /**
- * The path of every default category, in the order a wallet stores them
+ * Paths of the default categories, parents first
  *
- * An importer reading a format that names its categories by name rather than by identifier maps each of its own names to one of these, and turns it into the identifier the new wallet holds with `defaultCategoryId`
+ * An importer maps its category names to these paths, then gets the ids with `defaultCategoryId`
  */
 export const DEFAULT_CATEGORY_PATHS: readonly string[] = FLAT_DEFAULTS.map(
   (entry) => entry.path,
 )
 
 /**
- * The path of each default category the app recognises by key, by that key
+ * Paths of the keyed default categories, by key
  */
 export const KEYED_CATEGORY_PATHS: Readonly<Record<string, string>> =
   Object.fromEntries(
@@ -555,11 +551,9 @@ export const KEYED_CATEGORY_PATHS: Readonly<Record<string, string>> =
   )
 
 /**
- * Store the categories a new wallet starts with, parents before their children
+ * Store the default categories of a new wallet, inside the caller's transaction
  *
- * Runs inside the transaction that creates the wallet, so a wallet never exists without the categories a record needs
- *
- * @param names The name to give a keyed category, by its key, for the ones the app names itself. Anything left out takes the template's English name, which the user renames
+ * @param names Translated names of keyed categories, by key. Others keep their English name
  */
 export async function insertDefaultCategories(
   tx: LocalTx,
@@ -572,7 +566,6 @@ export async function insertDefaultCategories(
       walletId,
       categoryId:
         parentPath === null ? null : defaultCategoryId(walletId, parentPath),
-      // the identifier comes from the template name, so a translated name changes nothing about which row this is
       name: (template.key && names[template.key]) || template.name,
       color: template.color,
       icon: template.icon,
@@ -582,36 +575,33 @@ export async function insertDefaultCategories(
 }
 
 /**
- * The identifier a wallet's default category has, derived from the wallet and the category's place in the template
+ * Get the id of a default category, derived from the wallet and the category's path
  *
- * Seeding one wallet twice therefore writes the same rows rather than a second set of them, and two devices that both seed it collide on the primary key and settle by last-write-wins (docs/decisions.md)
+ * Two devices seeding the same wallet write the same rows instead of duplicates
  *
- * Every default is derived, not only the ones carrying a `key`: two of those are nested under parents that carry none, so deriving the leaves alone would still leave their parents duplicated
- *
- * @param path The template names from the root down to the category, joined by a slash
+ * @param path English names from the root down to the category, joined by slashes
  */
 export function defaultCategoryId(walletId: string, path: string): string {
   return uuidv5(walletId, `category:${path}`)
 }
 
 /**
- * How many levels of categories a wallet may have
- *
- * Deep enough to be worth having, shallow enough that a picker stays something you can navigate. The shipped defaults are exactly this deep
+ * Maximum number of category levels
  */
+// keeps the picker easy to navigate. the default categories use all 3 levels
 export const MAX_CATEGORY_DEPTH = 3
 
 /**
- * One category with the categories whose parent it is
+ * Category with its children
  */
 export interface CategoryNode extends schema.Category {
   children: CategoryNode[]
 }
 
 /**
- * `id` and every category above it, nearest first
+ * Get `id` and its ancestors, nearest first
  *
- * Stops at a category it has already passed, so a cycle is walked once instead of for ever. One can arrive from another device however carefully this one refuses to make one: `categoryId` is not a foreign key, nothing validates it on the way in, and the server leaves it unchecked (docs/decisions.md)
+ * Stops when a category repeats. Another device can sync a cycle, because nothing validates `categoryId`
  */
 export function categoryAncestors(
   byId: Map<string, schema.Category>,
@@ -633,9 +623,9 @@ export function categoryAncestors(
 }
 
 /**
- * Whether walking up from `id` leads back to `id`
+ * Returns true if `id` is its own ancestor
  *
- * `categoryAncestors` stops before it repeats itself, so its result never shows the loop: a category on one has to be recognised by walking for it. A cycle that does not pass through `id` is not one of its own, and says nothing about where it sits
+ * False if the ancestors only lead into a cycle that doesn't contain `id`
  */
 export function onCategoryCycle(
   byId: Map<string, schema.Category>,
@@ -657,7 +647,7 @@ export function onCategoryCycle(
 }
 
 /**
- * Which level `id` sits on, a root being the first
+ * Get the level of `id`. A root is level 1
  */
 export function categoryDepth(
   byId: Map<string, schema.Category>,
@@ -667,9 +657,9 @@ export function categoryDepth(
 }
 
 /**
- * How many levels `id` takes up with everything under it, a category with no children taking one
+ * Get how many levels `id` and its descendants take. A category without children takes 1
  *
- * @param path The categories already passed on the way down, which a cycle would otherwise lead through for ever
+ * @param path Categories already visited, to stop on a cycle
  */
 export function categoryHeight(
   categories: schema.Category[],
@@ -691,11 +681,9 @@ export function categoryHeight(
 }
 
 /**
- * The categories as a tree of parents and their children
+ * Get the categories as a tree. Each category appears exactly once
  *
- * A category whose parent is not in `categories` is a root, the way a record whose category we don't hold is shown without one. So is one caught in a cycle, so that a hierarchy another device left in a bad state is on screen where the user can repair it rather than missing
- *
- * Every category given appears exactly once
+ * A category with an unknown parent or on a cycle becomes a root, so the user can still see and fix it
  */
 export function categoryTree(categories: schema.Category[]): CategoryNode[] {
   const byId = new Map(categories.map((category) => [category.id, category]))
@@ -704,7 +692,6 @@ export function categoryTree(categories: schema.Category[]): CategoryNode[] {
 
   for (const category of categories) {
     const parent = category.categoryId
-    // a category whose own line leads back to it has no parent to hang under
     if (!parent || !byId.has(parent) || onCategoryCycle(byId, category.id)) {
       roots.push(category)
       continue
@@ -720,11 +707,9 @@ export function categoryTree(categories: schema.Category[]): CategoryNode[] {
 }
 
 /**
- * The categories `ids` names and every category under them
+ * Get `ids` and all their descendants. Safe on cycles
  *
- * An id no category of the wallet carries is in the result on its own, so narrowing a list to a category this device has since deleted leaves nothing rather than everything
- *
- * Walks with a seen set, so a cycle another device wrote is passed once instead of for ever
+ * Unknown ids are kept, so filtering on a deleted category matches nothing instead of everything
  */
 export function categorySubtree(
   categories: schema.Category[],
@@ -752,7 +737,7 @@ export function categorySubtree(
 }
 
 /**
- * The id of the wallet's category with `key`, or null when the wallet holds no category with it
+ * Get the id of the wallet's category with `key`. Null if there is none
  */
 export async function findKeyedCategory(
   tx: LocalTx,
@@ -773,7 +758,7 @@ export async function findKeyedCategory(
 }
 
 /**
- * The category a record of a debt belongs to, which the direction the money moves decides: money leaving the wallet lends or repays, money arriving borrows or is repaid
+ * Get the category of a debt record: `debts_paid` for money leaving the wallet, `debts_received` for money arriving
  */
 export async function debtCategory(
   tx: LocalTx,
@@ -791,22 +776,22 @@ export async function debtCategory(
 }
 
 /**
- * What the user fills in for one category
+ * Form values of a category
  */
 export interface CategoryInput {
   name: string
   color: string
   icon: string
   /**
-   * The category this one hangs under, or null for a root
+   * Parent category. Null for a root
    */
   categoryId: string | null
 }
 
 /**
- * One category of the wallet, or a refusal naming what is wrong
+ * Get a category, including a deleted one
  *
- * A missing row and a row that is there but unusable are told apart, since `categoryId` is not a foreign key and the database would accept either without a word
+ * @throws Error if this device doesn't hold it
  */
 async function loadCategory(tx: LocalTx, id: string): Promise<schema.Category> {
   const [category] = await tx
@@ -820,7 +805,7 @@ async function loadCategory(tx: LocalTx, id: string): Promise<schema.Category> {
 }
 
 /**
- * Every category of `walletId` this device holds, deleted ones left out
+ * Get the categories of `walletId`, without deleted ones
  */
 async function walletCategories(tx: LocalTx, walletId: string) {
   return tx
@@ -835,7 +820,9 @@ async function walletCategories(tx: LocalTx, walletId: string) {
 }
 
 /**
- * Check that `categoryId` can be the parent of something `height` levels tall
+ * Check that `categoryId` can be the parent of a branch `height` levels tall
+ *
+ * @throws Error if the parent is deleted, in another wallet, or the branch would be too deep
  */
 async function assertParent(
   tx: LocalTx,
@@ -869,7 +856,7 @@ async function assertParent(
 }
 
 /**
- * Store a category inside a transaction the caller owns
+ * Store a category inside the caller's transaction
  *
  * @returns The new category's id
  */
@@ -894,9 +881,9 @@ export async function insertCategory(
 }
 
 /**
- * Overwrite a category with what the user filled in, moving it and everything under it if the parent changed
+ * Update a category inside the caller's transaction. Changing the parent moves its descendants too
  *
- * A category cannot be hung under itself or under anything already below it, which would cut the branch off from every root
+ * @throws Error if the new parent is the category itself or one of its descendants
  */
 export async function moveCategory(
   tx: LocalTx,
@@ -929,7 +916,7 @@ export async function moveCategory(
     .update(schema.categories)
     .set({
       categoryId: input.categoryId,
-      // the record list shows "Transfer" and "Transfer outside" for this category rather than its name, so the name is the app's and stays as the wallet was created with it
+      // the transfers category isn't renamed, because the record list shows its own labels instead
       name: category.key === TRANSFERS ? category.name : input.name,
       color: input.color,
       icon: input.icon,
@@ -938,13 +925,11 @@ export async function moveCategory(
 }
 
 /**
- * Soft delete a category, moving everything filed under it to `destinationId`
+ * Soft delete a category inside the caller's transaction
  *
- * A record and a planned payment must each name a category, so deleting one without saying where its contents go would leave them pointing at a row every query filters out. Deleted records are moved too, so nothing at all is left pointing at it
+ * Its records and planned payments move to `destinationId`, deleted records included. Its child categories move up to its parent, which can't exceed the depth limit
  *
- * The categories directly under it move up to its own parent rather than into the destination: they are categories of their own, not contents, and moving them up can never breach the depth limit since they end up shallower than they were
- *
- * A category carrying a `key` is refused: code recognises those by it, and a wallet without them cannot book a transfer, an opening balance or a debt's record
+ * @throws Error if the category has a `key`, or the destination is invalid
  */
 export async function removeCategory(
   tx: LocalTx,

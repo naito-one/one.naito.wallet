@@ -12,7 +12,6 @@ function getEmojiFlag(locale: string): string {
     zh: 'cn', // Chinese -> China
   }
 
-  // use the language-to-country mapping
   const baseLanguage = locale.split('-')[0]?.toLowerCase() || locale
   const countryCode = languageToCountry[baseLanguage] || locale.slice(0, 2)
 

@@ -10,21 +10,30 @@ import {
 import { useEventListener, useDebounceFn } from '@vueuse/core'
 
 export interface UseAutoFitFontSizeOptions {
-  /** Element whose width constrains the text (usually the input). */
+  /**
+   * Element whose width constrains the text, usually the input
+   */
   target: Ref<HTMLElement | null>
-  /** Reactive text used for measurement (e.g. the current amount as a string). */
+  /**
+   * Text to fit, such as the current amount
+   */
   text: MaybeRefOrGetter<string>
-  /** Maximum font size in px. @default 72 (text-7xl) */
+  /**
+   * Maximum font size in px. Defaults to 72, the size of `text-7xl`
+   */
   max?: number
-  /** Minimum font size in px. @default 20 */
+  /**
+   * Minimum font size in px. Defaults to 20
+   */
   min?: number
-  /** Extra px of breathing room subtracted from available width. @default 4 */
+  /**
+   * Margin in px subtracted from the available width. Defaults to 4
+   */
   padding?: number
 }
 
 /**
- * Returns a reactive font size that keeps `text` fully visible inside `target`,
- * shrinking smoothly as the text grows (or the container narrows).
+ * Get a reactive font size that keeps `text` fully visible inside `target`
  */
 export function useAutoFitFontSize({
   target,
@@ -34,7 +43,8 @@ export function useAutoFitFontSize({
   padding = 4,
 }: UseAutoFitFontSizeOptions) {
   const fontSize = ref(max)
-  const REF_SIZE = 100 // reference px used for canvas measurement
+  // font size in px the text is measured at
+  const REF_SIZE = 100
 
   let ctx: CanvasRenderingContext2D | null = null
   let ro: ResizeObserver | null = null
@@ -61,7 +71,7 @@ export function useAutoFitFontSize({
     const c = getCtx()
     if (!c) return
 
-    // Use the element's actual weight + family so measurement matches rendering.
+    // measure with the element's own font, so it matches the rendering
     c.font = `${cs.fontWeight} ${REF_SIZE}px ${cs.fontFamily}`
     const widthAtRef = c.measureText(str).width
     if (widthAtRef <= 0) return
@@ -78,11 +88,11 @@ export function useAutoFitFontSize({
       ro.observe(target.value)
     }
 
-    // debounce by around 1 frame
+    // debounce by about one frame
     const fitDebounced = useDebounceFn(fit, 16)
     useEventListener(window, 'resize', fitDebounced, { passive: true })
 
-    // Re-measure once webfonts are loaded (canvas measurement depends on them).
+    // measure again once web fonts are loaded
     if (document.fonts?.ready) {
       await document.fonts.ready
       fit()
@@ -94,7 +104,6 @@ export function useAutoFitFontSize({
     ro = null
   })
 
-  // Re-fit when the text or the target element changes.
   watch([() => toValue(text), target], fit, { flush: 'post' })
 
   return { fontSize, fit }

@@ -1,4 +1,4 @@
--- publishes the ids a statement touched on `<table>_changes`, which the sync engine listens to lazily (backend/sync/events.ts)
+-- notify `<table>_changes` with the ids a statement touched. the sync engine listens to it in backend/sync/events.ts
 CREATE FUNCTION notify_table_change()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -19,7 +19,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;--> statement-breakpoint
 
--- stamps a stored row with the server's clock, whatever the client sent, so an incremental sync can compare it
+-- set `synced_at` to the server's clock, so an incremental sync can compare it. the client's value is ignored
 CREATE FUNCTION stamp_synced_at()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -28,7 +28,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;--> statement-breakpoint
 
--- last-write-wins: an update older than the stored row is silently dropped, an accepted one is stamped like an insert
+-- last-write-wins. we silently drop an update older than the stored row, and stamp an accepted one like an insert
 CREATE FUNCTION replace_if_newer()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -40,15 +40,15 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;--> statement-breakpoint
 
--- set for the rest of the transaction by `publishRotationFlag` in backend/wallets/wallets.service.ts, which writes a column the server owns rather than a version of a row
+-- true when `publishRotationFlag` in backend/wallets/wallets.service.ts set `nt1.server` for the transaction
 CREATE FUNCTION is_server()
 RETURNS BOOLEAN AS $$
     SELECT coalesce(current_setting('nt1.server', true), '') = 'on'
 $$ LANGUAGE sql;--> statement-breakpoint
 
--- `wallets.rotating` is the server's, so it is the one column a write may change without a newer `op_time`, and the one column a client may never change
--- a server write keeps every other column as stored, so it can carry nothing else, and last-write-wins is untouched for client writes
--- `op_time` is bound into the seal's associated data, so moving it to publish the flag would stop every stored wallet row from opening
+-- only the server writes `wallets.rotating`, and it does so without a newer `op_time`
+-- `op_time` is in the associated data of the seal, so changing it would make the stored payload impossible to decrypt
+-- a server write keeps every other column as stored. a client write keeps `rotating` as stored, and follows last-write-wins as usual
 CREATE FUNCTION replace_wallet_if_newer()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -103,7 +103,7 @@ BEGIN
              FOR EACH ROW EXECUTE FUNCTION stamp_synced_at()',
             t
         );
-        -- `wallets` carries a column the server owns, so it compares versions under its own rules
+        -- `wallets` uses its own trigger because of the `rotating` column
         EXECUTE format(
             'CREATE TRIGGER replace_if_newer
              BEFORE UPDATE ON %I

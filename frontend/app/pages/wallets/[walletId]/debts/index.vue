@@ -8,7 +8,7 @@ definePageMeta({
 
 const route = useRoute()
 
-// the global wallet middleware refuses a route whose walletId isn't a UUID, and the wallet layout sends the user back when no such wallet exists
+// the global wallet middleware already checked that walletId is a UUID, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
 
 const { accounts, query: accountsQuery } = useWalletAccounts(walletId)
@@ -23,7 +23,6 @@ const loading = useFirstSync(
   labelsQuery,
 )
 
-// a debt holding nothing is settled whether it was closed or not, so it reads as closed
 const open = computed(() =>
   debts.value.filter(
     (debt) => !debt.closed && moneyToNumber(debt.balance) !== 0,
@@ -37,9 +36,7 @@ const borrowed = computed(() =>
 )
 const closed = computed(() =>
   debts.value.filter(
-    // in theory, adding an entry to a debt that brings the balance to zero closes that debt
-    // and the UI prevents reopening it
-    // for sanity, we also show not closed but with a balance of zero as closed
+    // a debt with a zero balance reads as closed, even if it isn't
     (debt) => debt.closed || moneyToNumber(debt.balance) === 0,
   ),
 )

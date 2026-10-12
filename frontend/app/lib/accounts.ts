@@ -13,12 +13,12 @@ import {
 import { insertRecord } from './records'
 
 /**
- * An account and what it holds right now, which is the sum of its records and is never stored
+ * Account with its current balance. The balance is the sum of its records, never stored
  */
 export type AccountWithBalance = schema.Account & { balance: Money }
 
 /**
- * A balance the user states, which the account is made to hold at `datetime`
+ * Balance the user enters for an account at `datetime`
  */
 export interface BalanceInput {
   value: Money
@@ -26,17 +26,17 @@ export interface BalanceInput {
 }
 
 /**
- * The currencies an account can be held in. Nothing in the schema enforces it, so a row synced from elsewhere may name another one
+ * Currencies offered for accounts. Not enforced by the schema, so a synced row may have another one
  */
 export const CURRENCIES = ['CHF', 'EUR', 'GBP', 'USD'] as const
 
 /**
- * The currency a wallet and its accounts start on, before the user picks one
+ * Default currency for new wallets and accounts
  */
 export const DEFAULT_CURRENCY = CURRENCIES[0]
 
 /**
- * The colour a new account is given before the user picks one, which is also what an imported account with no colour of its own takes
+ * Default colour for new accounts and imported accounts without a colour
  */
 export const DEFAULT_ACCOUNT_COLOR = '#bf1e4e'
 
@@ -51,29 +51,25 @@ function balanceWhere(bound: SQL): SQL<Money> {
 }
 
 /**
- * What an account holds at `at`, as a column of a query over `records`, counting a record dated exactly then
+ * Get the balance of an account at `at` included, as a column of a query over `records`
  *
- * The cast keeps the shape the column has even when no record matches, where `coalesce` would otherwise answer the bare `0` literal
- *
- * @param at The moment to sum up to, as SQL, so a caller can pass `now()` as well as a date of its own
+ * @param at SQL, so a caller can pass `now()`
  */
 export function balanceAsOf(at: SQL): SQL<Money> {
   return balanceWhere(sql`${schema.records.datetime} <= ${at}`)
 }
 
 /**
- * What an account held just before `at`, as a column of a query over `records`, leaving out a record dated exactly then
+ * Get the balance of an account just before `at`, as a column of a query over `records`
  *
- * This is the balance a period starts on: a period runs from its first instant up to but not including the next one's, so whoever reads a period's records and this column together counts a record dated on the boundary once
- *
- * @param at The moment to sum up to but not including, as SQL
+ * This is the opening balance of a period starting at `at`, so a record at `at` is counted once
  */
 export function balanceBefore(at: SQL): SQL<Money> {
   return balanceWhere(sql`${schema.records.datetime} < ${at}`)
 }
 
 /**
- * What one account holds at `at`, which is the sum of its live records dated then or earlier
+ * Get the balance of an account at `at` included
  */
 export async function accountBalanceAt(
   tx: LocalTx,
@@ -88,11 +84,9 @@ export async function accountBalanceAt(
 }
 
 /**
- * Make the account hold `target` at `at`, by booking the difference as an adjustment
+ * Set the balance of an account at `at` to `target`, by booking the difference as an adjustment
  *
- * The newest live record dated at or before `at` is raised by the difference when it is already an adjustment, so stating a balance twice corrects one record instead of stacking two. Any other record there means a new adjustment, since raising an older one would move every balance between it and `at`
- *
- * Nothing is written when the account already holds `target`, so stating what the user is already shown is not a change every device has to sync
+ * If the newest record at or before `at` is an adjustment, we update it instead of adding another. Writes nothing if the balance is already `target`
  */
 export async function writeAccountBalance(
   tx: LocalTx,
@@ -127,7 +121,7 @@ export async function writeAccountBalance(
     .from(schema.records)
     .leftJoin(
       schema.categories,
-      // a deleted category counts as one the wallet no longer has, the way `findKeyedCategory` reads it on the path below
+      // ignore a deleted category, like `findKeyedCategory` below
       and(
         eq(schema.categories.id, schema.records.categoryId),
         not(schema.categories.deleted),
@@ -140,7 +134,7 @@ export async function writeAccountBalance(
         lte(schema.records.datetime, at),
       ),
     )
-    // two records can share a datetime, and the record list leaves their order to the database, so this tie-break is only here to make every device pick the same one
+    // tie-break on records with the same datetime, so every device picks the same record
     .orderBy(
       desc(schema.records.datetime),
       desc(schema.records.created),
@@ -174,9 +168,9 @@ export async function writeAccountBalance(
 }
 
 /**
- * Store an account, with its opening balance as a record under the wallet's `adjustments` category
+ * Store an account, with its opening balance as a record in the `adjustments` category
  *
- * There is no opening balance column: setting one and correcting drift against a real statement are the same thing, an ordinary record
+ * There is no opening balance column. It is an ordinary record, like a later correction
  *
  * @returns The new account's id
  */
@@ -208,7 +202,7 @@ export async function createAccount(
 }
 
 /**
- * Overwrite an account's own values inside a transaction the caller owns, and state what it holds at a moment when the user filled that in
+ * Update an account inside the caller's transaction, and its balance if the user entered one
  */
 export async function writeAccount(
   tx: LocalTx,
@@ -226,9 +220,7 @@ export async function writeAccount(
 }
 
 /**
- * Overwrite an account's own values, and state what it holds at a moment when the user filled that in
- *
- * Both land in one transaction, so a balance the user stated is never booked against a name they did not get
+ * Update an account, and its balance if the user entered one, in one transaction
  */
 export async function updateAccount(
   id: string,
@@ -239,9 +231,7 @@ export async function updateAccount(
 }
 
 /**
- * Soft delete an account and everything booked on it, so every device learns it is gone
- *
- * Records go with it because a record whose account is gone has no balance to belong to and nothing to name its currency, and their labels and planned payments follow for the same reason
+ * Soft delete an account with its records, their labels and its planned payments
  */
 export async function deleteAccount(id: string): Promise<void> {
   await db.transaction(async (tx) => {

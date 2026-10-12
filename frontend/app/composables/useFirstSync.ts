@@ -2,14 +2,12 @@ import type { Ref } from 'vue'
 import type { SyncTableName } from '~/sync/registry'
 
 /**
- * Whether a list has nothing to show yet, rather than nothing to show
+ * Returns true while a list may still receive its first rows
  *
- * True while a query hasn't answered once, and while a table the list reads may still deliver rows this device doesn't have. It never hides data already on screen: the list keeps its rows and shows this alongside them, and a table that has caught up once stays caught up while its stream drops and opens again
+ * True until every query answered once, and while a table may still deliver rows this device doesn't have. A table that caught up once stays caught up when its stream reconnects
  *
- * Without an account nothing syncs, so only the queries decide
- *
- * @param tables The synced tables the list reads, whether the page demands their streams or the engine opens them itself
- * @param queries The live queries filling the list, which answer with `undefined` until their first result
+ * @param tables Synced tables the list reads
+ * @param queries Live queries filling the list
  */
 export default function useFirstSync(
   tables: SyncTableName[],

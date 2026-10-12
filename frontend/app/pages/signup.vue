@@ -64,11 +64,10 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
   try {
     await signup(state.username, state.password, state.trusted)
 
-    // asked from the submit handler, since the browser weighs a request made in a click differently from one made on load. not awaited, so a prompt doesn't hold up the redirect
+    // asked in the submit handler, because browsers favour a request made in a click. not awaited, so a prompt doesn't delay the redirect
     void requestPersistence()
 
-    // TODO: store the fact that you have logged in at some point, so if you try to use the app without logging in, you get a warning
-    // (non-paid users can use the app client-only without creating an account, so there is a legitimate use-case to not log in, but once you have, you probably want to log in again to continue syncing)
+    // TODO: store that the user logged in once, so using the app logged out shows a warning. non-paid users can use the app without an account, but someone who had one probably wants to keep syncing
 
     await navigateTo(localePath('/'))
   } catch (e) {

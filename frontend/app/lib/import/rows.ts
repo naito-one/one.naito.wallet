@@ -4,32 +4,33 @@ import type { ClientSyncTable, Row } from '~/sync/registry'
 import { fromBase64, isUuid, toBase64 } from '~/utils'
 import { ImportError } from './types'
 
-// the triggers stamp these on every write, so an exported row carries neither and a file leaving them out is not missing anything
+// set by the triggers on every write, so files don't carry them
 const STAMPED_KEYS = ['opTime', 'deleted']
 
 /**
- * The column naming the wallet a row belongs to, which an export leaves out: every row of a file belongs to the one wallet the envelope names, so writing its id thousands of times over would only make the file bigger
+ * Column of the wallet a row belongs to. Left out of the rows of a file
  */
+// every row belongs to the wallet of the envelope, so repeating its id would only make the file bigger
 const WALLET_KEY = 'walletId'
 
 /**
- * Whether a file carries `key` itself, as against the database or the import answering for it
+ * Returns true if a file carries `key`, instead of the database or the envelope
  */
 function fileCarries(key: string): boolean {
   return key !== WALLET_KEY && !STAMPED_KEYS.includes(key)
 }
 
 /**
- * The keys a row has to carry to be read back, which is every column it cannot be stored without and the file answers for
+ * Get the keys a row of a file must have
  */
 function neededKeys(table: ClientSyncTable): string[] {
   return table.requiredKeys.filter(fileCarries)
 }
 
 /**
- * One row as the export file holds it: the columns the database and the envelope answer for left out, dates as ISO strings and binary as base64
+ * Convert a row to its form in an export file. Dates become ISO strings and binary becomes base64
  *
- * Read off the table's columns rather than written out per table, so a column added to the schema is exported without this being touched
+ * Uses the table's columns, so a new column is exported automatically
  */
 export function serializeRow(
   table: ClientSyncTable,
@@ -86,7 +87,7 @@ function parseValue(
   if (typeof value !== 'string') {
     refuse()
   }
-  // a reference that is not an identifier would be stored as a row nothing can ever reach
+  // a reference that isn't a uuid would point at nothing
   if (column.getSQLType() === 'uuid' && !isUuid(value as string)) {
     refuse()
   }
@@ -94,11 +95,11 @@ function parseValue(
 }
 
 /**
- * One row of an export file as the local database stores it
+ * Convert a row of an export file to its form in the local database
  *
- * A key the file leaves out is left out rather than stored as null, so a column with a default takes it. A key this version does not know is refused rather than dropped, since a file holding more than we store is a file of another shape and losing part of it silently is worse than refusing it
+ * A missing key stays missing, so the column takes its default. An unknown key is refused, so we never silently drop data
  *
- * @param walletId The wallet the file was taken from, which every row is pointed at, since the file names it once in its envelope rather than on every row
+ * @param walletId Set on every row, because the file only has it in the envelope
  */
 export function parseRow(
   table: ClientSyncTable,

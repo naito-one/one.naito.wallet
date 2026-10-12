@@ -25,7 +25,7 @@ const editingOpen = useTargetModal(editing)
 
 <template>
   <ul class="w-full">
-    <!-- a record of an account we don't hold has nothing to name it with, so it is left out -->
+    <!-- skip records of unknown accounts -->
     <template v-for="record of records" :key="record.id">
       <li v-if="accountsById.get(record.accountId)">
         <UTooltip arrow :text="$t('general.editRecord')">

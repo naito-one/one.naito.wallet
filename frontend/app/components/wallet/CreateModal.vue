@@ -39,11 +39,11 @@ const state = reactive<Schema>({
 })
 
 const currencyItems = useCurrencyItems()
-// whether the user chose the currency themselves, so a chosen file doesn't overwrite what they picked
+// whether the user picked the currency, so a file doesn't overwrite it
 const currencyPicked = ref(false)
 
 const file = ref<File | null>(null)
-// shallow, because a detection carries the whole file as rows a `build` closure holds, which nothing on screen reads through
+// shallow, because a detection holds the whole file
 const detection = shallowRef<ImportDetection | null>(null)
 const failure = ref<ImportFailure | null>(null)
 const reading = ref(false)
@@ -64,14 +64,14 @@ function clear() {
 watch(open, reset)
 
 /**
- * Read the file the user chose and work out what it holds, which fills the box the dropzone is replaced by
+ * Read the chosen file and detect its format
  *
- * The name and the currency of the wallet are prefilled from the file, each only while the user hasn't said what they want, so choosing a file never takes away what they typed
+ * Prefills the wallet's name and currency, unless the user already set them
  */
 async function read(chosen: File | null | undefined) {
   detection.value = null
   failure.value = null
-  // a read still running belongs to a file that is no longer chosen, and it leaves the flag to whoever took over
+  // a read still running is for a file no longer chosen
   reading.value = false
   if (!chosen) {
     return
@@ -81,11 +81,11 @@ async function read(chosen: File | null | undefined) {
     return
   }
   reading.value = true
-  // make sure we draw the dropzone as loading before we read a file that may be megabytes of JSON
+  // draw the dropzone as loading before reading a possibly large file
   await runAfterRedraw()
   try {
     const found = detectImport(await chosen.text())
-    // the user may have chosen another file while this one was being read, and a big file finishes after a small one picked after it
+    // the user may have chosen another file meanwhile
     if (file.value !== chosen) {
       return
     }
@@ -120,7 +120,7 @@ async function read(chosen: File | null | undefined) {
 watch(file, read)
 
 /**
- * The detected format, with the version behind it for a format that carries one
+ * Name of the detected format, with its version if it has one
  */
 const formatName = computed(() => {
   const found = detection.value
@@ -137,7 +137,7 @@ const formatName = computed(() => {
 })
 
 /**
- * Every format on one line, the ones we don't read yet marked as such, so a user whose app is on neither list knows to ask for it
+ * Every format on one line, marking those we don't support yet
  */
 const formats = computed(() =>
   [
@@ -158,7 +158,7 @@ async function onSubmit() {
   // make sure we draw the submit button as loading before we start doing the work
   await runAfterRedraw()
   try {
-    // the record list names a transfer itself, so the wallet's transfers category is named the same way rather than in English
+    // name the transfers category in the user's language, like the record list
     const categoryNames = { [TRANSFERS]: t('general.transfer') }
     const found = detection.value
     if (found) {

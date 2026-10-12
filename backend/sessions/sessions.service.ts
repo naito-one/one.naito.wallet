@@ -4,25 +4,31 @@ import { sessions } from '../db/schema'
 import { HASH, PRG } from '../lib/crypto'
 
 /**
- * In ms, measured from the last use
+ * How long a session lives after its last use, in ms
  */
 const SESSION_TTL = 30 * 24 * 60 * 60 * 1000
 
 /**
- * In ms, so an active session is written to at most once per interval
+ * How often we push back the expiry of a session in use, in ms. This way we write to an active session at most once per interval
  */
 const RENEWAL_INTERVAL = 24 * 60 * 60 * 1000
 
 export interface IssuedSession {
-  token: string // Sent as `Authorization: Bearer <token>`. The server cannot give it out again
+  /**
+   * Sent as `Authorization: Bearer <token>`. The server only stores its hash, so it can't return the token again
+   */
+  token: string
   userId: string
 }
 
+/**
+ * Create a session for `userId`, and delete the expired sessions of `userId`
+ */
 export async function createSession(userId: string): Promise<IssuedSession> {
-  // high-entropy, so HASH rather than sHASH is enough for a database dump to yield no usable session
+  // the token is high-entropy, so HASH is enough to make a database dump useless
   const token = PRG(32).toString('base64')
 
-  // expired sessions are only ever cleared here
+  // this is the only place expired sessions are deleted
   await db
     .delete(sessions)
     .where(and(eq(sessions.userId, userId), lt(sessions.expiresAt, new Date())))
@@ -37,7 +43,7 @@ export async function createSession(userId: string): Promise<IssuedSession> {
 }
 
 /**
- * The unexpired session `token` belongs to, whose expiry is pushed back
+ * Find the unexpired session of `token`, and push back its expiry
  */
 export async function findSession(token: string) {
   const [found] = await db
@@ -70,9 +76,9 @@ export async function findSession(token: string) {
 }
 
 /**
- * Whether the session `id` still exists and hasn't expired. Unlike `findSession`, it doesn't push the expiry back, since a stream checks it on every batch and push
+ * Returns true if the session `id` exists and hasn't expired
  *
- * The row is locked until `executor`'s transaction ends, so ending the session waits for a batch checked against it to be stored
+ * Unlike `findSession`, we don't push back the expiry, because a stream calls this on every batch and push. We lock the row until the transaction of `executor` ends, so deleting the session waits for a batch checked against it to be stored
  */
 export async function sessionActive(
   id: string,
@@ -91,9 +97,11 @@ export async function deleteSession(id: string) {
 }
 
 /**
- * End every session of `userId` except `keepId`, such as once the account's keys were replaced and the others hold the old ones
+ * Delete every session of `userId` except `keepId`
  *
- * @param executor The transaction replacing the keys, so neither happens without the other
+ * Used when the account's keys change, because the other sessions hold the old keys
+ *
+ * @param executor The transaction that replaces the keys, so both happen together
  */
 export async function deleteOtherSessions(
   userId: string,

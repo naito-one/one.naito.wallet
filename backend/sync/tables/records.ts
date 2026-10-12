@@ -27,7 +27,7 @@ export const recordsSync = defineSyncTable({
     return query.innerJoin(accounts, eq(accounts.id, records.accountId))
   },
   async protect(domainId, row, oldRow, caller, executor) {
-    // transferId is left unchecked, since the other half of a transfer arrives in the same batch and isn't stored yet (docs/decisions.md)
+    // we don't check transferId, because the other half of a transfer arrives in the same batch and isn't stored yet (docs/decisions.md)
     const [canAccount, canCategory, canDebt, canPlanned] = await Promise.all([
       canAccessAccount(domainId, row.accountId, executor),
       canAccessCategory(domainId, row.categoryId, executor),
@@ -38,7 +38,7 @@ export const recordsSync = defineSyncTable({
 
     return {
       ...row,
-      // still allow relocating if we own the target
+      // moving to another target is allowed when it is in this wallet
       accountId: keepOrRestore(
         canAccount,
         row.accountId,

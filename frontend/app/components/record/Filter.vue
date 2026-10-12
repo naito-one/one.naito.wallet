@@ -10,7 +10,7 @@ import {
   type RecordSign,
 } from '~/lib/recordFilter'
 
-// TODO: placeholder until the records page's interface is designed. The categories are a flat list here, where the design wants the recursive CategoryTree with more than one row selectable
+// TODO: placeholder design. categories should use a multi-select CategoryTree
 const props = withDefaults(
   defineProps<{
     accounts: schema.Account[]
@@ -18,7 +18,7 @@ const props = withDefaults(
     labels: schema.Label[]
     filter: RecordFilter
     /**
-     * The controls to show, for a page where only some of them narrow anything. The clear button is shown whenever the filter narrows something, whatever is on screen, so a narrowing the user cannot see is still one they can undo
+     * Controls to show. The clear button shows whenever any filter is set, even a hidden one
      */
     controls?: RecordFilterControl[]
   }>(),
@@ -27,14 +27,14 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   /**
-   * The fields of the filter the user changed, for the page to write into the URL
+   * Filter fields the user changed
    */
   update: [patch: Partial<RecordFilter>]
 }>()
 
 const { t } = useI18n()
 
-// the box answers every keystroke, while the filter follows once the typing stops, since the URL and the live query behind the list both hang off it
+// the filter follows once the typing stops, because changing it updates the URL and runs the query
 const text = ref(props.filter.text)
 const settled = refDebounced(text, 300)
 
@@ -63,7 +63,7 @@ const categoriesById = computed(
 )
 
 /**
- * Every category, named by its whole line down from the root, since two categories under different parents may carry the same name
+ * Every category, named by its full path, because names aren't unique
  */
 const categoryItems = computed(() =>
   props.categories.map((category) => ({
@@ -76,7 +76,7 @@ const categoryItems = computed(() =>
   })),
 )
 
-// typed, or the select hands its change back as a bare string and the filter would take a side of zero that is neither
+// typed, otherwise the select emits a plain string
 const signItems = computed<{ value: RecordSign | null; label: string }[]>(
   () => [
     { value: null, label: t('components.recordFilter.anySign') },

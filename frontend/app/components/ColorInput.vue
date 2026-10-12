@@ -5,9 +5,8 @@ const text = ref(color.value)
 const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i
 const HEX_FULL = /^#[0-9a-f]{6}$/i
 
-// input -> state (only when valid)
+// input -> picker, only when valid
 watch(text, (value) => {
-  // only set it on change if it's a full hex
   if (value && HEX_FULL.test(value)) {
     color.value = value
   }
@@ -21,10 +20,10 @@ watch(color, (value) => {
 function restore() {
   const validHex = HEX.test(text.value ?? '')
   if (validHex) {
-    // use color if valid hex, even if not full hex, after leaving the field
+    // on blur, accept a valid short hex
     color.value = text.value
   } else {
-    // restore color picker valid color if invalid after leaving the field
+    // on blur, restore the picker's color if the text is invalid
     text.value = color.value
   }
 }

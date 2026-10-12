@@ -24,7 +24,7 @@ definePageMeta({
 })
 
 /**
- * The tabs of the page, in the order they are shown
+ * The page's tabs, in display order
  */
 const TABS = [
   'balance',
@@ -37,9 +37,9 @@ const TABS = [
 type Tab = (typeof TABS)[number]
 
 /**
- * The controls each tab shows, which are the ones its charts read: nothing on screen narrows something the user cannot see, and nothing the user sees narrows nothing
+ * The filters each tab shows. Only those its charts use
  *
- * No tab offers the side of zero, since every chart of the page splits income from expenses itself
+ * No tab filters by sign, because every chart splits income from expenses itself
  */
 const CONTROLS: Record<Tab, RecordFilterControl[]> = {
   balance: ['accounts'],
@@ -53,11 +53,11 @@ const route = useRoute()
 const router = useRouter()
 const { t, locale } = useI18n()
 
-// the global wallet middleware refuses a route whose walletId isn't a UUID, and the wallet layout sends the user back when no such wallet exists
+// the global wallet middleware already checked that walletId is a UUID, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
 
 /**
- * What the page is narrowed to, which lives in the URL and nowhere else, so the page is its own permalink
+ * Parsed filters from the route's query params
  */
 const filter = computed(() => parseRecordFilter(route.query))
 
@@ -67,9 +67,9 @@ const tab = computed<Tab>(() => {
 })
 
 /**
- * Change some of the filter or the tab, which the URL then shows
+ * Update some of the filters or the tab in the route's query params
  *
- * `replace` rather than `push`, so narrowing the page does not fill the history with a step for every control the user touched
+ * Replaces the history entry, so each control the user touches doesn't add one
  */
 function setQuery(patch: Partial<RecordFilter>, next: Tab = tab.value) {
   router.replace({
@@ -78,7 +78,7 @@ function setQuery(patch: Partial<RecordFilter>, next: Tab = tab.value) {
 }
 
 /**
- * Whether the label links are read, which only the label filter and the expenses-by-label chart need and which is a query of its own because it costs about as much as every other narrowing together
+ * Returns true if we need the record labels. Only the label filter and the expenses-by-label chart do, and the query is expensive
  */
 const labelsWanted = computed(
   () =>
@@ -94,7 +94,7 @@ const { view, detailIds } = useStatisticsView(
 const { debts } = useWalletDebts(walletId)
 
 /**
- * The labels each shown record carries, which is what a record in a list shows
+ * Labels of each shown record
  */
 const labelsByRecord = computed(() => {
   const byId = new Map(view.value.labels.map((label) => [label.id, label]))
@@ -110,7 +110,7 @@ const labelsByRecord = computed(() => {
 })
 
 /**
- * The rows read in full, in the order the chart that asked for them named
+ * Get the full rows of the given records, in the same order
  */
 function ordered(records: StatisticsRecord[]) {
   const byId = new Map(view.value.details.map((record) => [record.id, record]))
@@ -166,7 +166,7 @@ const dates = computed(() => {
       @update:model-value="setQuery({}, $event as Tab)"
     />
 
-    <!-- only the tab on screen is mounted, so the planned payments of the projections are read when the user asks for them and not before -->
+    <!-- only the shown tab is mounted, so the projections only read planned payments when opened -->
     <StatisticsBalance v-if="tab === 'balance'" :view="view" />
 
     <StatisticsProjections

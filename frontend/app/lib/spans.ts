@@ -1,7 +1,7 @@
 import { DateTime, Duration, type DateTimeUnit } from 'luxon'
 
 /**
- * A span of time a list is narrowed to: a duration ending now, one calendar period, or every moment a wallet can hold something on
+ * Time span to filter a list: a duration ending now, a calendar period, or all time
  */
 export type Span =
   | { type: 'duration'; duration: Duration }
@@ -9,19 +9,17 @@ export type Span =
   | { type: 'all' }
 
 /**
- * The moments a chart or a list covers, `from` included and `to` excluded
- *
- * A range does not have to be one a `Span` describes: the comparison ranges are shifted copies of one, and the user will later be able to pick a start and an end themselves
+ * Time range, `from` included and `to` excluded. Doesn't have to match a `Span`
  */
 export type Range = { from: Date; to: Date }
 
 /**
- * How a range is cut into the points of a chart
+ * Size of each point of a chart
  */
 export type BucketUnit = 'hour' | 'day' | 'week' | 'month'
 
 /**
- * The duration spans the user chooses from
+ * Duration spans offered to the user
  */
 export const DURATION_SPANS: Span[] = [
   { days: 7 },
@@ -35,14 +33,14 @@ export const DURATION_SPANS: Span[] = [
 }))
 
 /**
- * The calendar period spans the user chooses from
+ * Calendar period spans offered to the user
  */
 export const PERIOD_SPANS: Span[] = (
   ['day', 'week', 'month', 'quarter', 'year'] as DateTimeUnit[]
 ).map((unit): Span => ({ type: 'period', unit }))
 
 /**
- * The unit and how many of it a duration span is made of. Every duration span uses a single unit, so that a language can give the whole phrase one plural form
+ * Get the unit and count of a duration span. Each span uses one unit, so a translation needs one plural form
  */
 export function durationParts(span: Span & { type: 'duration' }): {
   unit: string
@@ -53,35 +51,35 @@ export function durationParts(span: Span & { type: 'duration' }): {
 }
 
 /**
- * The span covering every moment, which only the export offers: a page reading records out of the database would load the whole wallet to show them
+ * Span covering all time. Only offered by the export, because a page would load the whole wallet
  */
 export const ALL_TIME_SPAN: Span = { type: 'all' }
 
 /**
- * Every span the user chooses from, durations first and all time last. An index into this array is what the picker tracks
+ * Every span offered to the user, durations first and all time last. The picker stores an index into this array
  */
 export const SPANS: Span[] = [...DURATION_SPANS, ...PERIOD_SPANS, ALL_TIME_SPAN]
 
 /**
- * Which span covers all time, as an index into `SPANS`
+ * Index of the all-time span in `SPANS`
  */
 export const ALL_TIME = SPANS.indexOf(ALL_TIME_SPAN)
 
 /**
- * The span a list starts on, which is the current calendar year
+ * Index of the default span in `SPANS`, the current calendar year
  */
 export const DEFAULT_SPAN = SPANS.findIndex(
   (span) => span.type === 'period' && span.unit === 'year',
 )
 
-// the ends of the all-time range, far enough out that no record a user can date and no occurrence a schedule can reach falls outside them
+// far enough that no record or occurrence falls outside
 const ALL_TIME_FROM = new Date(Date.UTC(1900, 0, 1))
 const ALL_TIME_TO = new Date(Date.UTC(2200, 0, 1))
 
 /**
- * The moments a span covers, `from` included and `to` excluded
+ * Get the range of a span
  *
- * @param page How many periods back from the current one, for a period span. A duration always ends now, and all time has no periods either, so both ignore this
+ * @param page How many periods back from the current one. Ignored by durations and all time
  */
 export function spanRange(span: Span, page: number): Range {
   const now = DateTime.now()
@@ -94,15 +92,15 @@ export function spanRange(span: Span, page: number): Range {
   const start = now.startOf(span.unit)
   return {
     from: start.minus({ [span.unit]: page }).toJSDate(),
-    // the current period runs up to now rather than to its own end, so a record dated later today is not counted yet
+    // the current period ends now, so a record dated later today isn't counted yet
     to: (page === 0 ? now : start.minus({ [span.unit]: page - 1 })).toJSDate(),
   }
 }
 
 /**
- * A span's name in a URL
+ * Get the key of a span in a URL
  *
- * A duration is named by how long it is and a period by its unit, so no name is ever a position in `SPANS`: reordering that array would otherwise change which span an existing link asks for
+ * Never an index into `SPANS`, so reordering it doesn't break links
  */
 export function spanKey(span: Span): string {
   if (span.type === 'all') {
@@ -116,7 +114,7 @@ export function spanKey(span: Span): string {
 }
 
 /**
- * Which span `key` names, as an index into `SPANS`, or null when no span carries it
+ * Get the index in `SPANS` of the span with `key`. Null if there is none
  */
 export function spanIndexFromKey(key: string): number | null {
   const index = SPANS.findIndex((span) => spanKey(span) === key)
@@ -124,7 +122,7 @@ export function spanIndexFromKey(key: string): number | null {
 }
 
 /**
- * How long `range` is, in calendar units rather than in milliseconds, so shifting a range by its own length crosses a clock change without gaining or losing an hour
+ * Get the length of `range` in calendar units, so shifting it across a clock change keeps whole days
  */
 function rangeLength(range: Range): Duration {
   return DateTime.fromJSDate(range.to)
@@ -133,20 +131,18 @@ function rangeLength(range: Range): Duration {
 }
 
 /**
- * How many days `range` covers, which a daily average divides by
- *
- * Counted in calendar days, so a day across a clock change counts as one rather than as 23 or 25 hours
+ * Count the calendar days of `range`. A day across a clock change counts as one
  */
 export function rangeDays(range: Range): number {
   return rangeLength(range).as('days')
 }
 
 /**
- * The range the current one is compared against: the period before it, or the same length of time before it where no span says what a period is
+ * Get the range to compare `range` against
  *
- * A period span shifts both ends back by one of its own units instead of by however many days the period has, so comparing March against February compares the 1st to the 1st. The end moves with the start, so only as much of the period before as has elapsed of this one is counted.
+ * A period span shifts back by one unit, so March 1st compares with February 1st. Other ranges shift back by their own length
  *
- * @param span The span `range` came from, or null for a range the user chose the ends of themselves
+ * @param span Span of `range`. Null for a custom range
  */
 export function previousRange(span: Span | null, range: Range): Range {
   const shift =
@@ -162,9 +158,7 @@ export function previousRange(span: Span | null, range: Range): Range {
 }
 
 /**
- * The same range one year earlier, whatever span it came from
- *
- * A 29 February lands on 28 February, since the year before has no 29th
+ * Get the same range one year earlier. February 29th becomes February 28th
  */
 export function lastYearRange(range: Range): Range {
   return {
@@ -174,11 +168,9 @@ export function lastYearRange(range: Range): Range {
 }
 
 /**
- * The range a projection covers: all of the period after the one `range` starts in, or the same length of time again for a range no span describes
+ * Get the range of a projection: the whole next period, or the same length after a custom range
  *
- * A period span gives the whole next period rather than the elapsed part of it, since nothing of it has happened yet.
- *
- * @param span The span `range` came from, or null for a range the user chose the ends of themselves
+ * @param span Span of `range`. Null for a custom range
  */
 export function nextRange(span: Span | null, range: Range): Range {
   if (span !== null && span.type === 'period') {
@@ -196,9 +188,7 @@ export function nextRange(span: Span | null, range: Range): Range {
   return { from: start.toJSDate(), to: start.plus(length).toJSDate() }
 }
 
-/**
- * How long a range may be, in days, for each unit to still draw an axis the user can read. The first unit whose limit the range fits in wins, and a longer range than any of them is cut into months
- */
+// longest range for each unit that keeps the axis readable, in days. longer ranges use months
 const BUCKET_LIMITS: { unit: BucketUnit; days: number }[] = [
   { unit: 'hour', days: 2 },
   { unit: 'day', days: 62 },
@@ -206,9 +196,7 @@ const BUCKET_LIMITS: { unit: BucketUnit; days: number }[] = [
 ]
 
 /**
- * Which unit to cut `range` into, so a chart of it has points the axis has room for
- *
- * The answer comes from how long the range is and not from the span it came from, so a range the user chose the ends of themselves is cut the same way as a span of the same length
+ * Pick the bucket unit of `range` from its length, so the axis has room for every point
  */
 export function bucketUnit(range: Range): BucketUnit {
   const days = rangeLength(range).as('days')
@@ -216,9 +204,9 @@ export function bucketUnit(range: Range): BucketUnit {
 }
 
 /**
- * The start of every bucket of `range`, in order
+ * Get the start of every bucket of `range`
  *
- * The first bucket starts on the boundary of its unit before `range.from`, so a range starting mid-month still groups by whole months, and a bucket starting on `range.to` is left out. The steps are calendar steps, so a day across a clock change is 23 or 25 hours long.
+ * The first bucket starts on a unit boundary, so a range starting mid-month still groups by whole months
  */
 export function bucketsOf(range: Range, unit: BucketUnit): Date[] {
   const end = DateTime.fromJSDate(range.to)

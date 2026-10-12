@@ -1,7 +1,7 @@
 import type { WalletGrant } from '~/db/schema'
 
 /**
- * Label of the access level a grant carries, which its column holds as plain text
+ * Get the translated label of a grant's access level
  */
 export default function useAccessLevelLabel() {
   const { t } = useI18n()

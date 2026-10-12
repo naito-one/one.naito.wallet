@@ -21,19 +21,19 @@ import type { StatisticsView } from '~/composables/useStatisticsView'
 const props = defineProps<{ view: StatisticsView }>()
 
 /**
- * The records shown in full under the pie, which the page asks the database for by id
+ * Ids of the records shown in full. The page queries them by id
  */
 const detailIds = defineModel<string[]>('detailIds', { required: true })
 
 const { t, locale } = useI18n()
 
 /**
- * How many rows the two lists of the tab show
+ * Number of rows in each list
  */
 const TOP = 5
 
 /**
- * Whether the pie splits the expenses by category or by label
+ * Whether the pie groups expenses by category or by label
  */
 const grouping = ref<'categories' | 'labels'>('categories')
 
@@ -45,11 +45,11 @@ const groupingItems = computed(() =>
 )
 
 /**
- * The category the pie is opened on, which is the one the user clicked a slice of, or null while it shows the roots
+ * Category the user opened in the pie. Null to show the roots
  */
 const opened = ref<string | null>(null)
 
-// opening a category on a period that no longer holds it would show an empty pie the user cannot read their way out of, so changing anything the page is narrowed to closes it
+// close the category when the filters change, because it may become empty
 watch(
   () => [props.view.range, props.view.current] as const,
   () => {
@@ -62,7 +62,7 @@ const openedCategory = computed(() =>
 )
 
 /**
- * The line down to the opened category, so the user can step back out one level at a time
+ * Path to the opened category, to go back one level at a time
  */
 const trail = computed(() => {
   if (!opened.value) {
@@ -72,7 +72,7 @@ const trail = computed(() => {
 })
 
 /**
- * The money that left the wallet over the period, as positive amounts: a pie cannot draw a negative slice
+ * Expenses of the period as positive amounts, for the pie
  */
 const outgoing = computed(() =>
   props.view.current
@@ -83,7 +83,7 @@ const outgoing = computed(() =>
 const byCategory = computed(() => totalsByCategory(outgoing.value))
 
 /**
- * What each branch under the opened category spent, which is every category on its line added up
+ * Expenses of each child of the opened category, descendants included
  */
 const branches = computed(() =>
   [
@@ -112,7 +112,7 @@ const byLabel = computed(() => {
 })
 
 /**
- * The slices the pie draws, named and coloured by what they stand for
+ * Slices of the pie, with their name and color
  */
 const slices = computed(() => {
   if (grouping.value === 'labels') {
@@ -133,7 +133,7 @@ const slices = computed(() => {
       name: category?.name ?? t('general.unknownCategory'),
       total,
       color: category?.color ?? CHART_COLORS.earlier,
-      // a category with nothing under it has no pie of its own to open
+      // only a category with children can be opened
       openable: props.view.categories.some((child) => child.categoryId === id),
     }
   })
@@ -172,7 +172,7 @@ function openSlice(_datasetIndex: number, index: number) {
 }
 
 /**
- * What each branch spent in each bucket of the period, stacked, so a bar is the whole period's spending and its parts are where it went
+ * Expenses of each branch in each bucket, stacked
  */
 const stacks = computed<ChartConfiguration>(() => ({
   type: 'bar',
@@ -205,14 +205,14 @@ const stacks = computed<ChartConfiguration>(() => ({
 }))
 
 /**
- * Which branch of the opened category a category is filed under, which is what files a record in one of the stacks
+ * Get the child of the opened category containing the given category
  */
 function branchOf(categoryId: string): string | null {
   return categoryBranch(props.view.categoriesById, categoryId, opened.value)
 }
 
 /**
- * The first label of a record, which is the slice a stack files it under. A record carrying two labels is in both pies and in one stack, since a stacked bar can only put it in one
+ * Get the first label of a record. A stack shows each record once
  */
 function labelOf(recordId: string): string {
   const [first] = props.view.labelIdsByRecord.get(recordId) ?? []
@@ -220,11 +220,11 @@ function labelOf(recordId: string): string {
 }
 
 /**
- * The highest expenses of the period, which the page then reads in full
+ * Highest expenses of the period
  */
 const highest = computed(() => topExpenses(props.view.current, TOP))
 
-// the query behind the rows is reopened whenever the ids change by reference, so the same five records in the same order are written once rather than on every recompute
+// only write new ids, because a new array runs the query again
 watchEffect(() => {
   const ids = highest.value.map((record) => record.id)
   if (
@@ -236,7 +236,7 @@ watchEffect(() => {
 })
 
 /**
- * The categories that spent the most, each one on its own rather than with what is filed under it
+ * Categories with the highest expenses, descendants excluded
  */
 const main = computed(() => topTotals(byCategory.value, TOP))
 

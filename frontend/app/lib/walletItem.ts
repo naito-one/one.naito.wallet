@@ -1,93 +1,89 @@
 import type { Wallet, WalletGrant } from '~/db/schema'
 
 /**
- * A wallet as the interface shows it, with what the current user may do with it
+ * Wallet as shown in the interface, with what the current user may do with it
  */
 export interface WalletItem {
   /**
-   * A placeholder named by the caller when `unopened`, otherwise the wallet row
+   * The wallet row, or a placeholder from the caller when `unopened`
    */
   wallet: Wallet
   /**
-   * True when no rows of the wallet are stored, since we never held its key
+   * True if no rows of the wallet are stored, because we never held its key
    *
-   * In this case, the only action possible is leaving the wallet
+   * Then the user can only leave the wallet
    */
   unopened: boolean
   /**
-   * Our own grant on the wallet. A wallet created without an account (offline use) has none, and the next session claims it
+   * Our own grant on the wallet. Undefined for a wallet created without an account (offline use), until the next session claims it
    */
   held?: WalletGrant
   /**
-   * The grants we issued to others on it
+   * Grants we issued to others on the wallet
    *
-   * Will be empty if not `owner`, or if we did not share this wallet
+   * Empty if we aren't `owner`, or didn't share the wallet
    */
   issued: WalletGrant[]
   /**
-   * True if we own this wallet
+   * True if we own the wallet
    *
-   * This either means `held` exists and was `grantedBy` us, or the wallet was created without an account (offline use) and has no grant at all
+   * Either we issued `held` ourselves, or the wallet was created without an account (offline use) and has no grant
    */
   owner: boolean
   /**
-   * True if we may change what is in it
-   *
-   * Read access still opens the wallet, and every change inside it is gated on this as well
+   * True if we may change the content of the wallet
    *
    * Always true for a wallet created without an account (offline use)
    */
   canWrite: boolean
   /**
-   * A session is open and every grant already in the database is unwrapped, so a wallet with no domain key by now is one we can't read
+   * True once a session is open and every stored grant is unwrapped. Then a wallet without a domain key is one we can't read
    *
    * Always true for a wallet created without an account (offline use)
    */
   ready: boolean
   /**
-   * True if a rotation started on this device, whose flag on the server another session holds (in theory an earlier session of this device that ended)
+   * True if a rotation started on this device, but another session holds its flag on the server
    *
-   * It can't continue until this session takes the flag over
+   * Usually an earlier session of this device. The rotation can't continue until this session takes the flag over
    */
   stuck: boolean
   /**
-   * True is this session is rotating this wallet
+   * True if this session is rotating the wallet
    *
-   * If true, `rotating` will also be true
+   * Then `rotating` is true too
    */
   rotatingHere: boolean
   /**
-   * True if any session is rotating this wallet, including the current one. See `rotatingHere` to know if it's the current one or not
+   * True if any session is rotating the wallet, the current one included. `rotatingHere` tells if it is the current one
    *
-   * The server publishes a rotation row for it on the wallets stream, or it closed one of the wallet's streams with `unavailable`, which it does while a rotation runs
+   * We know from the rotation row on the wallets stream, or from a wallet stream closed with `unavailable`
    */
   rotating: boolean
   /**
-   * True if our own grant on it is deleted, so we lost access
+   * True if our own grant on the wallet is deleted, so we lost access
    *
-   * Never true for wallets created without an account (offline use)
+   * Never true for a wallet created without an account (offline use)
    */
   revoked: boolean
   /**
-   * True if the issuer of our grant on it has to be verified before the grant opens
+   * True if the user must verify the issuer of our grant before we can open it
    */
   unverified: boolean
   /**
-   * True if we hold the wallet's domain key, so its rows can be sealed and opened
+   * True if we hold the domain key of the wallet
    *
-   * We can hold a grant and no key. Either the grant's issuer isn't verified yet, which `unverified` says, or our own keys changed since they issued it, so its wrap no longer opens under our encryption key and they have to verify us and share the wallet again. A grant the server tampered with reads the same way
+   * We can hold a grant without its key. Either the issuer isn't verified yet, see `unverified`, or our own keys changed and the issuer must share the wallet again. A grant the server tampered with looks the same
    *
-   * Never true for a wallet created without an account (offline use). The rows are stored in plaintext so it's readable without a key
+   * Never true for a wallet created without an account (offline use). Its rows are stored in plaintext
    */
   hasKey: boolean
 }
 
 /**
- * Whether the interface may offer an action that changes the wallet
+ * Returns true if the interface may offer an action that changes the wallet
  *
- * Nothing is known about a wallet until the session is open and the stored grants are unwrapped, so we refuse to act on one that isn't `ready` yet
- *
- * Leaving or deleting is not one of these actions: the server lets a holder drop their grant, and an owner delete the wallet, while a rotation runs (docs/security-whitepaper.md, Section 8.3)
+ * Doesn't cover leaving or deleting, which the server allows during a rotation (docs/security-whitepaper.md, Section 8.3)
  */
 export function canModify(item: WalletItem): boolean {
   return (

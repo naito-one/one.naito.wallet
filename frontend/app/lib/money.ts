@@ -1,26 +1,24 @@
 /**
- * An amount as the database holds it: an exact decimal string, never a float
- *
- * The `numeric(19, 4)` columns of `records` and `planned` come back as strings, which is what keeps a total exact however many records it sums
+ * Amount as an exact decimal string, never a float. Matches the `numeric(19, 4)` columns
  */
 export type Money = string
 
-// what the user enters and reads. the column keeps 4 so a future currency with more minor units needs no migration
+// the column keeps 4, so a future currency with more minor units needs no migration
 const USER_DECIMALS = 2
 
-// the scale of the `numeric(19, 4)` columns, which is how exact an amount can be
+// the scale of the `numeric(19, 4)` columns
 const MONEY_DECIMALS = 4
 
 /**
- * Zero, with the decimals the amount columns hold
+ * Zero, with the decimals of the amount columns
  */
 export const ZERO_MONEY: Money = '0.0000'
 
-// an optional sign, at least one digit, and at most as many decimals as the column holds. Postgres writes a sum of nothing as a bare `0`, so fewer decimals than the column's scale are acceptable
+// fewer decimals are allowed, because Postgres writes an empty sum as a bare `0`
 const MONEY_PATTERN = /^-?\d+(\.\d{1,4})?$/
 
 /**
- * An amount as the number of hundredths of a cent it is worth, which is what makes arithmetic on it exact
+ * Convert an amount to hundredths of a cent, for exact arithmetic
  */
 function toUnits(value: Money): bigint {
   const text = value.trim()
@@ -46,30 +44,30 @@ function fromUnits(units: bigint): Money {
 }
 
 /**
- * Add two amounts exactly, which float arithmetic on them would not be
+ * Add two amounts exactly
  */
 export function addMoney(a: Money, b: Money): Money {
   return fromUnits(toUnits(a) + toUnits(b))
 }
 
 /**
- * Subtract `b` from `a` exactly, which float arithmetic on them would not be
+ * Subtract `b` from `a` exactly
  */
 export function subtractMoney(a: Money, b: Money): Money {
   return fromUnits(toUnits(a) - toUnits(b))
 }
 
 /**
- * Divide an amount by a count, rounded to the hundredth of a cent the columns hold
+ * Divide an amount by a count, rounded to a hundredth of a cent
  *
- * An average is the one place the app divides money, and the remainder has nowhere to go: a hundred divided over three days is 33.3333 a day three times over, which is a hundredth of a cent short of the total. Dividing by nothing is nothing, since an average of no records is what an empty column shows
+ * Only used for averages, so the remainder is dropped. Dividing by zero returns zero
  */
 export function divideMoney(value: Money, by: number): Money {
   if (!Number.isFinite(by) || by === 0) {
     return ZERO_MONEY
   }
   const units = toUnits(value)
-  // bigint division truncates, so the half-way case is rounded away from zero by hand, the way a reader rounds it
+  // bigint division truncates, so we round half away from zero by hand
   const divisor = BigInt(Math.round(by * 1_000_000))
   const scaled = units * 1_000_000n
   const negative = scaled < 0n !== divisor < 0n
@@ -80,16 +78,14 @@ export function divideMoney(value: Money, by: number): Money {
 }
 
 /**
- * Whether an amount is worth nothing, however many decimals it is written with
+ * Returns true if the amount is zero, however many decimals it has
  */
 export function isZeroMoney(value: Money): boolean {
   return toUnits(value) === 0n
 }
 
 /**
- * Which side of zero an amount is on, as 1, -1 or 0
- *
- * Read off the decimal string rather than off a float it was converted to, so the smallest amount the column can hold still has a side
+ * Get the sign of an amount, as 1, -1 or 0. Exact even for the smallest amount
  */
 export function moneySign(value: Money): -1 | 0 | 1 {
   const units = toUnits(value)
@@ -100,7 +96,7 @@ export function moneySign(value: Money): -1 | 0 | 1 {
 }
 
 /**
- * Round an amount the user entered to the decimals the interface works in, as an exact decimal string
+ * Round an amount the user entered to `USER_DECIMALS`
  */
 export function toMoney(value: number | string): Money {
   const amount = typeof value === 'number' ? value : parseFloat(value)
@@ -111,16 +107,16 @@ export function toMoney(value: number | string): Money {
 }
 
 /**
- * Negate an amount, keeping it an exact decimal string
+ * Negate an amount
  */
 export function negateMoney(value: Money): Money {
   return value.startsWith('-') ? value.slice(1) : `-${value}`
 }
 
 /**
- * An amount as a number, for display and for arithmetic that tolerates float rounding
+ * Convert an amount to a number, for display and for arithmetic that tolerates float rounding
  *
- * Never use this to build an amount to store: round the user's input with `toMoney` instead
+ * Never store the result. Use `toMoney` for that
  */
 export function moneyToNumber(value: Money | null | undefined): number {
   return value ? parseFloat(value) : 0
@@ -129,7 +125,7 @@ export function moneyToNumber(value: Money | null | undefined): number {
 /**
  * Format an amount in its currency, in the user's locale
  *
- * @param locale A BCP 47 tag, which the interface locale is
+ * @param locale BCP 47 tag
  */
 export function formatMoney(
   value: Money | number | null | undefined,
@@ -137,6 +133,6 @@ export function formatMoney(
   locale: string,
 ): string {
   const amount = typeof value === 'number' ? value : moneyToNumber(value)
-  // TODO: let the user pick a number locale of their own, the way wallet-spa did, since the language they read the interface in is not always the one they write numbers in
+  // TODO: let the user pick a number locale separate from the interface language
   return amount.toLocaleString(locale, { style: 'currency', currency })
 }

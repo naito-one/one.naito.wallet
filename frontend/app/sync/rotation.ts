@@ -13,11 +13,11 @@ import {
 import { fromBase64 } from '../utils'
 import { buildConflictUpdateColumns, delay } from '../lib/shared'
 import type { SyncEngine } from './engine'
-import { REKEYED_TABLES, syncTableList, type SyncTableName } from './registry'
+import { REKEYED_TABLES, WALLET_TABLES, type SyncTableName } from './registry'
 import { createLocalStore, type LocalDb, type LocalStore } from './store'
 
 /**
- * How far a rotation got, stored in `key_rotations` so it resumes from there after a restart
+ * Progress of a rotation, stored in `key_rotations` to resume after a restart
  *
  * - `locking`: the rows are still sealed under the old key
  * - `reencrypting`: every row is queued for upload under the new key
@@ -27,7 +27,7 @@ export type RotationStage = 'locking' | 'reencrypting' | 'rewrapping'
 
 export interface RotationDeps {
   /**
-   * Read on each use, since reconnecting to the worker holding the database replaces it and everything built on it
+   * Read on each use, because reconnecting to the database worker replaces the database
    */
   db: () => LocalDb
   engine: SyncEngine
@@ -43,7 +43,7 @@ export interface RotationDeps {
    */
   unlock: (walletId: string) => Promise<void>
   /**
-   * In ms, before a rotation that failed tries again
+   * Delay in ms before retrying a failed rotation
    */
   retryDelay?: number
 }
@@ -54,16 +54,17 @@ export interface RotationDeps {
 export class LockedElsewhereError extends Error {}
 
 /**
- * In ms. Every row of the wallet goes up, so a rotation waits longer than an ordinary settle
+ * Timeout in ms for uploading a rotated wallet
  */
+// longer than an ordinary settle, because every row of the wallet is uploaded
 const SETTLE_TIMEOUT = 10 * 60 * 1000
 /**
- * In ms
+ * Delay in ms before retrying a failed rotation
  */
 const DEFAULT_RETRY_DELAY = 30 * 1000
 
 /**
- * Whether two confirmed lists name the same grants, users and access levels, in any order
+ * Returns true if two lists of kept grants have the same grants, users and access levels, in any order
  */
 function sameGrants(a: schema.KeptGrant[], b: schema.KeptGrant[]): boolean {
   const key = (grant: schema.KeptGrant) =>
@@ -73,17 +74,14 @@ function sameGrants(a: schema.KeptGrant[], b: schema.KeptGrant[]): boolean {
 }
 
 /**
- * `wallets` itself, and every table in a wallet
+ * Tables holding rows sealed under a wallet's domain key
  */
-const WALLET_TABLES = [
-  'wallets',
-  ...syncTableList
-    .filter((t) => t.scope === 'wallet')
-    .map((t) => t.name as SyncTableName),
-] as SyncTableName[]
+const ROTATED_TABLES: SyncTableName[] = ['wallets', ...WALLET_TABLES]
 
 /**
- * Replaces the domain key of wallets the current user owns (docs/security-whitepaper.md, Section 8.3). The re-encrypted rows go up through the ordinary sync streams under the server's rotation flag, and a rotation interrupted by going offline, a restart or the end of its session resumes where it stopped
+ * Replaces the domain key of wallets the current user owns (docs/security-whitepaper.md, Section 8.3)
+ *
+ * The re-encrypted rows are uploaded through the sync streams while the server's rotation flag is set. An interrupted rotation resumes where it stopped
  */
 export class KeyRotation {
   readonly status = reactive({
@@ -92,7 +90,7 @@ export class KeyRotation {
      */
     rotating: [] as string[],
     /**
-     * Among `rotating`, those whose flag another session holds, such as the one that started the rotation on this device before it expired. `takeOver` continues them
+     * Wallets of `rotating` whose flag another session holds, such as an expired session of this device. `takeOver` continues them
      */
     stuck: [] as string[],
   })
@@ -102,7 +100,7 @@ export class KeyRotation {
   constructor(private deps: RotationDeps) {}
 
   /**
-   * Made again when the tab reconnects to the worker, since a store holds the database it was made with
+   * Created on each use, because reconnecting to the database worker replaces the database
    */
   private get store(): LocalStore {
     const db = this.deps.db()
@@ -113,10 +111,12 @@ export class KeyRotation {
   }
 
   /**
-   * Rotate `walletId`, which the current user owns, and resolve once the rotation completed. A rotation already stored for it, such as one `prepare` stored, keeps the list it was stored with
+   * Rotate a wallet the current user owns, and resolve once the rotation completed
    *
-   * @param keep The grants the owner confirmed keep access, besides their own. Every other grant they issued on the wallet is dropped
-   * @throws If the session isn't trusted: an untrusted one clears the local database when its tab closes, which would lose the rotation and lock the wallet for good
+   * An already stored rotation keeps its own `keep` list
+   *
+   * @param keep Grants the owner keeps, besides their own. Every other grant they issued on the wallet is dropped
+   * @throws Error if the session isn't trusted. Its local database is cleared when the tab closes, so the wallet would stay locked
    * @throws LockedElsewhereError if another session is rotating the wallet
    */
   async rotate(walletId: string, keep: schema.KeptGrant[]): Promise<void> {
@@ -134,7 +134,7 @@ export class KeyRotation {
       await this.run(walletId)
     } catch (err) {
       if (err instanceof LockedElsewhereError) {
-        // a rotation this call started never took the flag, so it is dropped without clearing one. one started earlier waits for `takeOver`
+        // a rotation this call started never took the flag, so we discard it. an older one waits for `takeOver`
         if (started) {
           await this.discard(walletId)
           this.track(walletId, 'rotating', false)
@@ -147,15 +147,13 @@ export class KeyRotation {
   }
 
   /**
-   * Store a rotation of `walletId` without running it. It runs once a session holding `signingPublicKey` rotates or resumes it
+   * Store a rotation of `walletId` without running it. A session holding `signingPublicKey` runs it later
    *
-   * A password change stores its rotations under the new keys before replacing them, so a device that stops after the change still rotates every wallet (docs/security-whitepaper.md, Section 5.4)
+   * A password change uses it, so every wallet still rotates if the device stops after the change (docs/security-whitepaper.md, Section 5.4). A stored rotation that hasn't set the flag yet is overwritten
    *
-   * A rotation already stored that hasn't set the flag yet takes `keep` and `signingPublicKey` in place of its own, so a revocation made in the meantime, or a password change tried again, isn't lost
-   *
-   * @param keep The grants the owner confirmed keep access, besides their own
-   * @returns Whether it stored a new one
-   * @throws If a rotation past setting the flag is stored with another list, since its grants may already be rewrapped
+   * @param keep Grants the owner keeps, besides their own
+   * @returns True if a new rotation was stored
+   * @throws Error if a rotation that already set the flag is stored with another `keep` list
    */
   async prepare(
     walletId: string,
@@ -194,7 +192,7 @@ export class KeyRotation {
   }
 
   /**
-   * Forget a rotation `prepare` stored that never ran, such as one for a password change the server refused
+   * Delete a rotation stored by `prepare` that never ran, such as for a refused password change
    */
   async discard(walletId: string) {
     await this.deps
@@ -209,7 +207,7 @@ export class KeyRotation {
   }
 
   /**
-   * Continue every rotation this device started under the current account keys, in the background, trying again until each completes or waits for `takeOver`
+   * Continue in the background every rotation this device started with the current account keys. Retries until each completes or waits for `takeOver`
    */
   async resume() {
     for (const rotation of await this.store.rotations()) {
@@ -222,9 +220,9 @@ export class KeyRotation {
   }
 
   /**
-   * Continue a rotation this device started whose flag another session holds, by moving the flag to the current session
+   * Continue a rotation whose flag another session holds, by moving the flag to the current session
    *
-   * Only safe when that session was this device's own, such as one that expired or whose token was lost. Taken from a session still rotating on another device, the flag would stall that rotation
+   * Only safe if that session was on this device, such as an expired one. Otherwise it stalls the other device's rotation
    */
   async takeOver(walletId: string): Promise<void> {
     this.track(walletId, 'stuck', false)
@@ -255,7 +253,7 @@ export class KeyRotation {
   }
 
   /**
-   * One run per wallet at a time, which `rotate`, `resume` and `takeOver` share
+   * Run the rotation of a wallet, at most once at a time
    */
   private run(walletId: string, takeOver = false): Promise<void> {
     let running = this.running.get(walletId)
@@ -279,7 +277,7 @@ export class KeyRotation {
       this.track(walletId, 'rotating', false)
       return
     }
-    // prepared for account keys this session doesn't hold, such as the new ones of a password change not sent yet. `resume` leaves these out
+    // prepared for account keys this session doesn't hold, such as a password change not sent yet
     if (!holdsSigningKey(rotation.signingPublicKey)) {
       this.track(walletId, 'rotating', false)
       throw new Error(
@@ -302,12 +300,12 @@ export class KeyRotation {
     engine.retryWallet(walletId)
 
     if (stage === 'locking') {
-      // every row has to be held before it can be re-encrypted, deleted ones included, which a first sync leaves out
+      // download every row to re-encrypt it, including deleted ones a first sync leaves out
       await engine.resync(walletId)
-      await engine.settle(WALLET_TABLES, [walletId], {
+      await engine.settle(ROTATED_TABLES, [walletId], {
         timeout: SETTLE_TIMEOUT,
       })
-      // set before the rows are queued, since the engine may upload them as soon as they are
+      // set before queueing, because the engine may upload rows right away
       setRotatingKey(walletId, rotation.domainKey)
       try {
         await this.store.requeueWallet(walletId, (tx) =>
@@ -325,7 +323,7 @@ export class KeyRotation {
     setRotatingKey(walletId, rotation.domainKey)
 
     if (stage === 'reencrypting') {
-      await engine.settle([...WALLET_TABLES, ...REKEYED_TABLES], [walletId], {
+      await engine.settle([...ROTATED_TABLES, ...REKEYED_TABLES], [walletId], {
         timeout: SETTLE_TIMEOUT,
       })
       if (!(await this.owned(walletId))) {
@@ -346,7 +344,7 @@ export class KeyRotation {
             target: schema.walletGrants.id,
             set: buildConflictUpdateColumns(schema.walletGrants),
           })
-        // our own grant, recorded with it so a replay of the one it replaces can't win before it comes back from the server
+        // store the key source with our new grant, so a replay of the old grant can't win before the server echoes it
         const own = rewrapped.find(
           (grant) => grant.userId === grant.grantedBy && !grant.deleted,
         )!
@@ -370,7 +368,7 @@ export class KeyRotation {
   }
 
   /**
-   * Drop every grant the current user issued on `walletId` to someone the owner didn't confirm keeps access, as soon as the rotation starts, so a revocation takes effect before the key changes
+   * Drop the grants the current user issued on `walletId` that aren't in `keep`, so revocations apply before the key changes
    */
   private async dropUnconfirmed(walletId: string, keep: schema.KeptGrant[]) {
     const userId = session.value?.userId
@@ -399,7 +397,7 @@ export class KeyRotation {
   }
 
   /**
-   * Whether the current user's own grant on `walletId` is one they issued themselves
+   * Returns true if the current user owns `walletId`
    */
   private async owned(walletId: string) {
     const userId = session.value?.userId
@@ -421,9 +419,9 @@ export class KeyRotation {
   }
 
   /**
-   * Stop rotating `walletId` for good. Rows already queued under the new key are sealed under the old one again when they are uploaded
+   * Stop rotating `walletId`. Queued rows are sealed under the old key again on upload
    *
-   * The flag is cleared before the rotation is forgotten, since the flag may be ours even though the wallet isn't any more. Forgetting it first would leave the wallet locked for every session of the owner with nothing on this device remembering why
+   * We clear the flag before deleting the rotation. Otherwise a failure would leave the wallet locked with nothing on this device to unlock it
    */
   private async abandon(walletId: string) {
     try {
@@ -446,7 +444,7 @@ export class KeyRotation {
   }
 
   /**
-   * Add `walletId` to one of the `status` lists, or remove it. A wallet no longer rotating isn't stuck either
+   * Add `walletId` to one of the `status` lists, or remove it. Removing it from `rotating` removes it from `stuck` too
    */
   private track(
     walletId: string,
