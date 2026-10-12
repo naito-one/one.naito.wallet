@@ -58,7 +58,16 @@ const resolved = computed<ChartConfiguration>(() => ({
   },
 }))
 
+/**
+ * Serialised configuration on screen, to skip updates that change nothing
+ *
+ * JSON leaves out functions. Our callbacks read the props and the locale when called, so a rebuilt callback works like the old one
+ */
+let shown = ''
+
 onMounted(() => {
+  // serialised first, because Chart.js writes its resolved scales into the options we pass it
+  shown = JSON.stringify(resolved.value)
   chart = new Chart(canvas.value!, resolved.value)
 })
 
@@ -67,6 +76,12 @@ watch(resolved, (next) => {
   if (!chart) {
     return
   }
+  // an update restarts the running animation, even towards the same values
+  const serialised = JSON.stringify(next)
+  if (serialised === shown) {
+    return
+  }
+  shown = serialised
   if (chartType(chart.config) !== chartType(next)) {
     chart.destroy()
     chart = new Chart(canvas.value!, next)

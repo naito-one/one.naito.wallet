@@ -331,7 +331,13 @@ export function liveIncrementalQuery<T extends unknown[]>(
       ? computed(query)
       : shallowRef(query as LiveSelect<T>)
   const rows = shallowRef<T>()
+  /**
+   * True until the current query's first results arrive. Until then, `rows` holds the results of the previous query
+   */
+  const pending = shallowRef(true)
   let held: Subscription | undefined
+  // id of the newest subscription. An older subscription must not write rows or stay subscribed
+  let latest = 0
 
   // nobody awaits the teardown, so we log its errors here
   async function stop() {
@@ -352,13 +358,14 @@ export function liveIncrementalQuery<T extends unknown[]>(
     [current, source, leaderEpoch],
     ([connected, select]) => {
       void stop()
+      latest += 1
+      const run = latest
+      pending.value = true
       if (!connected) {
         return
       }
       const { sql, params } = dialect.sqlToQuery(select.getSQL())
       const fields = orderSelectedFields(select._.config.fields)
-      // captured, so a late answer doesn't unsubscribe a newer subscription
-      const connection = connected
       const epoch = leaderEpoch.value
       void connected.live
         .incrementalQuery<Record<string, unknown>>(
@@ -366,6 +373,9 @@ export function liveIncrementalQuery<T extends unknown[]>(
           params,
           key.name,
           (results) => {
+            if (run !== latest) {
+              return
+            }
             rows.value = results.rows.map((row) =>
               mapResultRow<T[number]>(
                 fields,
@@ -373,24 +383,36 @@ export function liveIncrementalQuery<T extends unknown[]>(
                 undefined,
               ),
             ) as T
+            pending.value = false
           },
         )
         .then((subscription) => {
           const made: Subscription = {
-            connection,
+            connection: connected,
             epoch,
             unsubscribe: () => subscription.unsubscribe(),
           }
-          if (current.value === connection) {
+          // keep the subscription only if no newer run started. A new run starts when the SQL or the connection changes
+          if (run === latest) {
             held = made
           } else {
             void drop(made)
           }
         })
+        .catch((err) => {
+          if (run === latest) {
+            // no results will come, so callers stop waiting and keep the previous rows
+            pending.value = false
+          }
+          console.error('Failed to subscribe a live query', err)
+        })
     },
     { immediate: true },
   )
-  onScopeDispose(() => void stop())
+  onScopeDispose(() => {
+    latest += 1
+    void stop()
+  })
 
-  return { rows }
+  return { rows, pending }
 }

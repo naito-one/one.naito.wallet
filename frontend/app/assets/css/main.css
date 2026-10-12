@@ -130,3 +130,14 @@
   --color-good: #313f31;
   --color-problem: #472f37;
 }
+
+/* reserve the scrollbar's space, so the page keeps its width when the scrollbar appears or disappears */
+html {
+  scrollbar-gutter: stable;
+}
+
+/* stable gutter even when Nuxt UI shows modals */
+body {
+  margin-right: 0 !important;
+  padding-right: 0 !important;
+}

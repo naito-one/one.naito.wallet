@@ -136,11 +136,12 @@ export default function useWalletStatistics(
       db
         .select({
           ...getTableColumns(schema.accounts),
+          // aliased, because the live query's view can't have several columns named `coalesce`
           // exclusive, like the period's records, so a record on the boundary counts once
-          opening: balanceBefore(sql`${range.value.from}`),
-          closing: balanceBefore(sql`${range.value.to}`),
+          opening: balanceBefore(sql`${range.value.from}`).as('opening'),
+          closing: balanceBefore(sql`${range.value.to}`).as('closing'),
           // leave out future records, so the balance is today's
-          balance: balanceAsOf(sql`now()`),
+          balance: balanceAsOf(sql`now()`).as('balance'),
         })
         .from(schema.accounts)
         .leftJoin(
@@ -267,7 +268,7 @@ export default function useWalletStatistics(
     detailIds,
     details: computed(() => details.rows.value ?? []),
     /**
-     * The live queries behind the statistics, for `useFirstSync`
+     * The live queries behind the statistics, to tell when they are loading
      */
     queries: { records, accounts, recordLabels },
   }

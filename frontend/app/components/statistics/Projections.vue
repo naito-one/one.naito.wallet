@@ -22,7 +22,13 @@ const { t, locale } = useI18n()
 
 const { unsettledBetween, queries } = useWalletPlanned(() => props.walletId)
 
-const loading = useFirstSync(['planned', 'planned_entries'], queries.planned)
+// every query `unsettledBetween` reads, so the charts draw once with every payment
+const loading = useFirstSync(
+  ['planned', 'planned_entries', 'records'],
+  queries.planned,
+  queries.entries,
+  queries.records,
+)
 
 /**
  * Categories in the filter, and their descendants
@@ -167,7 +173,8 @@ const total = computed(() =>
 </script>
 
 <template>
-  <div class="flex w-full flex-col gap-8">
+  <USkeleton v-if="loading" class="h-64 w-full" />
+  <div v-else class="flex w-full flex-col gap-8">
     <section class="flex flex-col gap-2">
       <h3 class="text-muted text-sm">
         {{ $t('components.statisticsProjections.payments') }}
@@ -178,14 +185,7 @@ const total = computed(() =>
         :currency="view.currency"
         colored
       />
-      <USkeleton
-        v-if="loading && occurrences.length === 0"
-        class="h-64 w-full"
-      />
-      <p
-        v-else-if="occurrences.length === 0"
-        class="text-muted text-center italic"
-      >
+      <p v-if="occurrences.length === 0" class="text-muted text-center italic">
         {{ $t('components.statisticsProjections.noPayments') }}
       </p>
       <StatisticsChart

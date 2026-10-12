@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { DateTime } from 'luxon'
 import type { StatisticsRecord } from '~/lib/statistics'
+import { runAfterRedraw } from '~/utils'
 import {
   parseRecordFilter,
   recordFilterQuery,
@@ -67,6 +68,16 @@ const tab = computed<Tab>(() => {
 })
 
 /**
+ * Tab the tab bar has painted. Its queries start only then, so they don't freeze the tab bar's transition
+ */
+const paintedTab = ref<Tab>(tab.value)
+
+watch(tab, async () => {
+  await runAfterRedraw()
+  paintedTab.value = tab.value
+})
+
+/**
  * Update some of the filters or the tab in the route's query params
  *
  * Replaces the history entry, so each control the user touches doesn't add one
@@ -82,13 +93,22 @@ function setQuery(patch: Partial<RecordFilter>, next: Tab = tab.value) {
  */
 const labelsWanted = computed(
   () =>
-    CONTROLS[tab.value].includes('labels') || filter.value.labelIds.length > 0,
+    CONTROLS[paintedTab.value].includes('labels') ||
+    filter.value.labelIds.length > 0,
 )
 
-const { view, detailIds } = useStatisticsView(
+const { view, settling, detailIds } = useStatisticsView(
   walletId,
   () => filter.value,
   labelsWanted,
+)
+
+/**
+ * Tab whose content is mounted. Follows `paintedTab` once its queries have answered
+ */
+// switching in the same render as the rebuilt view, so the new tab's charts draw once
+const shownTab = computed<Tab>((previous) =>
+  previous && settling.value ? previous : paintedTab.value,
 )
 
 const { debts } = useWalletDebts(walletId)
@@ -166,20 +186,23 @@ const dates = computed(() => {
       @update:model-value="setQuery({}, $event as Tab)"
     />
 
+    <!-- charts wait for the data, so they draw once instead of drawing empty and then again -->
+    <USkeleton v-if="view.loading" class="h-64 w-full" />
+
     <!-- only the shown tab is mounted, so the projections only read planned payments when opened -->
-    <StatisticsBalance v-if="tab === 'balance'" :view="view" />
+    <StatisticsBalance v-else-if="shownTab === 'balance'" :view="view" />
 
     <StatisticsProjections
-      v-else-if="tab === 'projections'"
+      v-else-if="shownTab === 'projections'"
       :view="view"
       :filter="filter"
       :wallet-id="walletId"
     />
 
-    <StatisticsCashFlow v-else-if="tab === 'cashFlow'" :view="view" />
+    <StatisticsCashFlow v-else-if="shownTab === 'cashFlow'" :view="view" />
 
     <StatisticsExpenses
-      v-else-if="tab === 'expenses'"
+      v-else-if="shownTab === 'expenses'"
       v-model:detail-ids="detailIds"
       :view="view"
     >
