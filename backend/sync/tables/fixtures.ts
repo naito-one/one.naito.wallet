@@ -22,7 +22,7 @@ import { createDrizzleSyncStore } from '../store'
 import { Caller, Row, SyncTableConfig } from '../types'
 
 // fixtures for the `*.db.test.ts` suites
-// nothing here reads key material, so every binary column holds one byte and every cipher suite is a placeholder
+// nothing reads key material, so binary columns hold one byte and cipher suites are placeholders
 
 const MATERIAL = Buffer.from([0]).toString('base64')
 
@@ -32,7 +32,7 @@ const MATERIAL = Buffer.from([0]).toString('base64')
 export const BEFORE = new Date(Date.now() - 60 * 1000)
 
 /**
- * Newer than every fixture, so last-write-wins stores a write dated with it. Not far enough ahead of the server's clock to be refused
+ * Newer than every fixture, so last-write-wins keeps a write with this date. Close enough to the server's clock to be accepted
  */
 export const LATER = new Date()
 
@@ -49,7 +49,7 @@ const sealed = { payload: MATERIAL, cipherSuite: 'suite' }
 /**
  * Store one batch the way a stream does, then roll it back
  *
- * @returns The stored version of each written row, in the order written. A row that last-write-wins kept comes back unchanged
+ * @returns The stored version of each row, in the order written. A row rejected by last-write-wins comes back unchanged
  */
 export async function write(
   config: SyncTableConfig,

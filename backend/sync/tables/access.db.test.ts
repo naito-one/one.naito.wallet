@@ -4,11 +4,8 @@ import { Caller, WalletLockedError, WalletNotFoundError } from '../types'
 import { canAccessWallet } from './access'
 import { createFixtures, type Fixtures } from './fixtures'
 
-/**
- * Runs `access.ts` against Postgres, since every answer it gives comes from a query
- *
- * Each test commits and deletes what it wrote
- */
+// runs `access.ts` against Postgres
+// each test commits and deletes what it wrote
 
 const SESSION = '55555555-5555-4555-8555-555555555555'
 const OTHER_SESSION = '66666666-6666-4666-8666-666666666666'
@@ -23,7 +20,7 @@ afterEach(async () => {
   await fixtures.cleanup()
 })
 
-// the database module opens a listener connection when it is imported, which would hold the process open after the last test
+// importing the database module opens a listener connection. It would keep the process running after the last test
 afterAll(async () => {
   await subscriber.close()
 })

@@ -51,7 +51,7 @@ function filter(overrides: Partial<RecordFilter> = {}): RecordFilter {
 }
 
 describe('parseRecordFilter', () => {
-  it('reads an empty query as the filter the page starts on', () => {
+  it('reads an empty query as the default filter', () => {
     expect(parseRecordFilter({})).toEqual(defaultRecordFilter())
   })
 
@@ -71,7 +71,7 @@ describe('parseRecordFilter', () => {
     expect(parsed.labelIds).toEqual([LABEL, OTHER_LABEL])
   })
 
-  it('names the same id once however many times the query repeats it', () => {
+  it('keeps a repeated id once', () => {
     const parsed = parseRecordFilter({
       accounts: `${ACCOUNT},${ACCOUNT},,${OTHER_ACCOUNT}`,
     })
@@ -79,17 +79,17 @@ describe('parseRecordFilter', () => {
     expect(parsed.accountIds).toEqual([ACCOUNT, OTHER_ACCOUNT])
   })
 
-  it('keeps an id the wallet may no longer hold, so a link narrows to nothing rather than to everything', () => {
+  it('keeps an id the wallet no longer holds, so the link matches nothing instead of everything', () => {
     expect(parseRecordFilter({ accounts: 'not-an-id' }).accountIds).toEqual([
       'not-an-id',
     ])
   })
 
-  it('reads the span by name, so reordering the spans cannot change what a link means', () => {
+  it('reads the span by its key, so reordering the spans keeps links valid', () => {
     expect(parseRecordFilter({ span: 'month' }).spanIndex).toBe(MONTH)
   })
 
-  it('falls back to the default span for a name no span carries', () => {
+  it('falls back to the default span for an unknown key', () => {
     expect(parseRecordFilter({ span: 'fortnight' }).spanIndex).toBe(
       DEFAULT_SPAN,
     )
@@ -99,8 +99,8 @@ describe('parseRecordFilter', () => {
     expect(parseRecordFilter({ span: 'month', page: '3' }).page).toBe(3)
   })
 
-  it('starts on the current period for a page that is not a count of them', () => {
-    // the page is multiplied into a date, and luxon throws on a page that is not a number at all, which would take the whole page down
+  it('starts on the current period when the page is not a whole number', () => {
+    // the page is used to compute a date. Luxon throws on a page that is not a number, and would crash the page
     for (const page of [
       'abc',
       '-1',
@@ -113,16 +113,16 @@ describe('parseRecordFilter', () => {
     }
   })
 
-  it('starts on the current period for a duration span, which has nothing to page through', () => {
+  it('always starts a duration span on the current period', () => {
     expect(parseRecordFilter({ span: '30days', page: '3' }).page).toBe(0)
   })
 
-  it('reads which side of zero the records have to be on', () => {
+  it('reads the sign the records must have', () => {
     expect(parseRecordFilter({ sign: 'income' }).sign).toBe('income')
     expect(parseRecordFilter({ sign: 'expense' }).sign).toBe('expense')
   })
 
-  it('narrows to neither side for a sign that is neither', () => {
+  it('ignores an unknown sign', () => {
     expect(parseRecordFilter({ sign: 'both' }).sign).toBe(null)
   })
 
@@ -131,13 +131,13 @@ describe('parseRecordFilter', () => {
   })
 
   it('reads the first value of a key the query repeats', () => {
-    // the browser allows ?q=a&q=b, which vue-router hands over as an array
+    // vue-router gives ?q=a&q=b as an array
     expect(parseRecordFilter({ q: ['coffee', 'tea'] }).text).toBe('coffee')
   })
 })
 
 describe('recordFilterQuery', () => {
-  it('writes nothing for the filter the page starts on', () => {
+  it('writes nothing for the default filter', () => {
     expect(recordFilterQuery(defaultRecordFilter())).toEqual({})
   })
 
@@ -155,13 +155,13 @@ describe('recordFilterQuery', () => {
     expect(parseRecordFilter(recordFilterQuery(original))).toEqual(original)
   })
 
-  it('leaves out every field the user did not narrow', () => {
+  it('leaves out every field on its default value', () => {
     expect(recordFilterQuery(filter({ text: 'coffee' }))).toEqual({
       q: 'coffee',
     })
   })
 
-  it('writes the keys in one order, so the same view is always the same link', () => {
+  it('writes the keys in a fixed order', () => {
     const query = recordFilterQuery(
       filter({
         accountIds: [ACCOUNT],
@@ -185,7 +185,7 @@ describe('recordFilterQuery', () => {
     ])
   })
 
-  it('leaves out the page of a duration span, which has nothing to page through', () => {
+  it('leaves out the page of a duration span', () => {
     const query = recordFilterQuery(filter({ spanIndex: THIRTY_DAYS, page: 2 }))
 
     expect(query.page).toBe(undefined)
@@ -193,11 +193,11 @@ describe('recordFilterQuery', () => {
 })
 
 describe('recordFilterActive', () => {
-  it('says nothing is narrowed on the filter the page starts on', () => {
+  it('is false for the default filter', () => {
     expect(recordFilterActive(defaultRecordFilter())).toBe(false)
   })
 
-  it('says something is narrowed for each of the fields the clear button clears', () => {
+  it('is true for each field the clear button clears', () => {
     expect(recordFilterActive(filter({ accountIds: [ACCOUNT] }))).toBe(true)
     expect(recordFilterActive(filter({ categoryIds: [CATEGORY] }))).toBe(true)
     expect(recordFilterActive(filter({ labelIds: [LABEL] }))).toBe(true)
@@ -205,12 +205,12 @@ describe('recordFilterActive', () => {
     expect(recordFilterActive(filter({ text: 'coffee' }))).toBe(true)
   })
 
-  it('reads an id the wallet no longer holds as narrowed, so the user can always clear their way back', () => {
-    // the account select labels its values out of the wallet's accounts, so an id it cannot name shows as nothing selected
+  it('is true for an id the wallet no longer holds, so the user can clear it', () => {
+    // the account select shows an unknown id as nothing selected
     expect(recordFilterActive(filter({ accountIds: ['gone'] }))).toBe(true)
   })
 
-  it('says nothing is narrowed by the span, which has its own control', () => {
+  it('ignores the span', () => {
     expect(recordFilterActive(filter({ spanIndex: MONTH, page: 3 }))).toBe(
       false,
     )
@@ -218,7 +218,7 @@ describe('recordFilterActive', () => {
 })
 
 describe('clearedRecordFilter', () => {
-  it('clears every field the filter has but the span, which has its own control', () => {
+  it('clears every field except the span', () => {
     expect(clearedRecordFilter()).toEqual({
       accountIds: [],
       categoryIds: [],
@@ -228,7 +228,7 @@ describe('clearedRecordFilter', () => {
     })
   })
 
-  it('says nothing about the span, so clearing cannot put back a span the user chose', () => {
+  it('leaves the span and the page out, so clearing keeps the span the user chose', () => {
     const cleared = clearedRecordFilter()
 
     expect('spanIndex' in cleared).toBe(false)
@@ -260,7 +260,7 @@ describe('matchesRecordFilter', () => {
     ).toBe(false)
   })
 
-  it('takes a record of a category the set names', () => {
+  it('takes a record of a category in the set', () => {
     const categories = new Set([CATEGORY])
 
     expect(
@@ -281,7 +281,7 @@ describe('matchesRecordFilter', () => {
     ).toBe(false)
   })
 
-  it('takes only what came in when the filter asks for income', () => {
+  it('takes only income when the filter asks for income', () => {
     const income = filter({ sign: 'income' })
 
     expect(
@@ -302,7 +302,7 @@ describe('matchesRecordFilter', () => {
     ).toBe(false)
   })
 
-  it('takes only what went out when the filter asks for expenses', () => {
+  it('takes only expenses when the filter asks for expenses', () => {
     const expense = filter({ sign: 'expense' })
 
     expect(
@@ -323,8 +323,8 @@ describe('matchesRecordFilter', () => {
     ).toBe(false)
   })
 
-  it('leaves a record worth nothing out of both income and expenses', () => {
-    // an adjustment that corrected nothing is on neither side of zero, so naming either side leaves it out
+  it('leaves a zero record out of both income and expenses', () => {
+    // an adjustment of zero is neither income nor expense
     expect(
       matchesRecordFilter(
         record({ value: '0.0000' }),
@@ -343,7 +343,7 @@ describe('matchesRecordFilter', () => {
     ).toBe(false)
   })
 
-  it('takes a record carrying any one of the labels the filter names', () => {
+  it('takes a record carrying any of the filtered labels', () => {
     const narrowed = filter({ labelIds: [LABEL, OTHER_LABEL] })
 
     expect(
@@ -351,7 +351,7 @@ describe('matchesRecordFilter', () => {
     ).toBe(true)
   })
 
-  it('leaves out a record carrying none of the labels the filter names', () => {
+  it('leaves out a record carrying none of the filtered labels', () => {
     const narrowed = filter({ labelIds: [LABEL] })
 
     expect(
@@ -360,7 +360,7 @@ describe('matchesRecordFilter', () => {
     expect(matchesRecordFilter(record(), narrowed, every, noLabels)).toBe(false)
   })
 
-  it('takes a record whatever labels it carries when the filter names none', () => {
+  it('takes a record whatever its labels when no label is filtered', () => {
     expect(
       matchesRecordFilter(
         record(),
@@ -371,7 +371,7 @@ describe('matchesRecordFilter', () => {
     ).toBe(true)
   })
 
-  it('takes a record worth nothing when neither side is asked for', () => {
+  it('takes a zero record when no sign is filtered', () => {
     expect(
       matchesRecordFilter(
         record({ value: '0.0000' }),
@@ -434,7 +434,7 @@ describe('recordFilterConditions', () => {
     expect(await payees('')).toEqual(['first', 'last'])
   })
 
-  it('takes a record whose payee or description holds the text, whatever case either is written in', async () => {
+  it('takes a record whose payee or description contains the text, ignoring case', async () => {
     await store(
       { payee: 'Blue Bottle COFFEE' },
       { payee: 'Rent', description: 'coffee machine' },
@@ -445,18 +445,17 @@ describe('recordFilterConditions', () => {
     expect(await payees('coffee')).toEqual(['Blue Bottle COFFEE', 'Rent'])
   })
 
-  it('searches for the text the user typed rather than reading it as a pattern', async () => {
-    // ilike reads % and _ as wildcards, so "50%" would otherwise take every record
+  it('searches for the text literally, not as a pattern', async () => {
+    // ilike reads % and _ as wildcards
     await store({ payee: 'Tip 50% service' }, { payee: 'Rent' })
 
     expect(await payees('50%')).toEqual(['Tip 50% service'])
-    // the one record holding a literal % comes back, rather than every record a wildcard would take
     expect(await payees('%')).toEqual(['Tip 50% service'])
     expect(await payees('R_nt')).toEqual([])
   })
 
-  it('searches for a backslash the user typed as one character', async () => {
-    // the backslash is ilike's own escape, so escaping it after the wildcards would escape the escapes
+  it('searches for a backslash literally', async () => {
+    // the backslash is ilike's escape character, so it must be escaped before the wildcards
     await store({ payee: 'C:\\Users' }, { payee: 'Rent' })
 
     expect(await payees('\\')).toEqual(['C:\\Users'])
@@ -471,7 +470,7 @@ describe('recordFilterConditions', () => {
 
 describe('recordQueryInputs', () => {
   /**
-   * Counts how often a query built from the inputs would be built again, the way the live query's getter is re-evaluated and resubscribed whenever anything it reads changes
+   * Count how often a computed query reading the inputs is built. Like the live query, which subscribes again on every rebuild
    */
   function countRebuilds(filter: Ref<RecordFilter>) {
     const { range, text } = recordQueryInputs(() => filter.value)
@@ -516,8 +515,9 @@ describe('recordQueryInputs', () => {
     expect(rebuilds.count).toBe(2)
   })
 
-  it('leaves the query alone when what narrows in memory changes', () => {
-    // the whole filter is one object read off the route's query, so it is a new object whenever any part of it changes. a query reading it would be torn down and set up again in the worker holding the database every time the user ticks an account
+  it('keeps the query when a filter applied in memory changes', () => {
+    // any change to the route's query gives a new filter object
+    // a query reading the whole filter would subscribe again on every ticked account
     const filter = ref(defaultRecordFilter())
     const rebuilds = countRebuilds(filter)
 

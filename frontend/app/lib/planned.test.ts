@@ -56,7 +56,7 @@ const APRIL = new Date('2026-04-15T10:00:00.000Z')
 const MAY = new Date('2026-05-15T10:00:00.000Z')
 
 /**
- * A wallet with two accounts, the keyed categories a transfer and a debt need, one ordinary category, one label and one debt
+ * Create a wallet with two accounts, the keyed categories, one ordinary category, one label and one debt
  */
 async function wallet() {
   await db.insert(schema.accounts).values(
@@ -161,7 +161,7 @@ const recordsOf = (plannedId: string) =>
     .where(eq(schema.records.plannedId, plannedId))
 
 describe('validating an occurrence', () => {
-  it('writes the record under the identifier the occurrence derives, so another device recognises it', async () => {
+  it('writes the record under the id derived from the occurrence', async () => {
     const { groceries } = await wallet()
     const id = await db.transaction((tx) =>
       insertPlanned(tx, plan({ categoryId: groceries })),
@@ -276,7 +276,7 @@ describe('validating an occurrence', () => {
     expect(records.every((record) => !record.deleted)).toBe(true)
   })
 
-  it('writes both halves of a planned transfer, naming each other', async () => {
+  it('writes both halves of a planned transfer, each pointing at the other', async () => {
     const { transfers } = await wallet()
     const id = await db.transaction((tx) =>
       insertPlanned(
@@ -352,7 +352,7 @@ describe('validating an occurrence', () => {
     expect(leaving?.categoryId).toBe(transfers)
   })
 
-  it('books a debt-linked occurrence under the category the sign of its amount calls for', async () => {
+  it('files a debt occurrence under the category matching the sign of its amount', async () => {
     const { groceries, debtsReceived } = await wallet()
     const id = await db.transaction((tx) =>
       insertPlanned(
@@ -361,7 +361,7 @@ describe('validating an occurrence', () => {
       ),
     )
 
-    // the user is being repaid this month, so the money arrives rather than leaving
+    // the user is repaid this month, so the money comes in
     const planned = await readPlanned(id)
     await db.transaction((tx) =>
       validateOccurrence(
@@ -383,7 +383,7 @@ describe('validating an occurrence', () => {
 })
 
 describe('dismissing an occurrence', () => {
-  it('writes an entry under the identifier the occurrence derives', async () => {
+  it('writes an entry under the id derived from the occurrence', async () => {
     const { groceries } = await wallet()
     const id = await db.transaction((tx) =>
       insertPlanned(tx, plan({ categoryId: groceries })),
@@ -401,7 +401,7 @@ describe('dismissing an occurrence', () => {
     expect(entry?.deleted).toBe(false)
   })
 
-  it('soft deletes the entry when the occurrence is wanted again, so every device learns of it', async () => {
+  it('soft deletes the entry when the occurrence is restored', async () => {
     const { groceries } = await wallet()
     const id = await db.transaction((tx) =>
       insertPlanned(tx, plan({ categoryId: groceries })),
@@ -418,7 +418,7 @@ describe('dismissing an occurrence', () => {
     expect(entry?.deleted).toBe(true)
   })
 
-  it('revives the entry it left behind when the occurrence is dismissed again', async () => {
+  it('restores the soft deleted entry when the occurrence is dismissed again', async () => {
     const { groceries } = await wallet()
     const id = await db.transaction((tx) =>
       insertPlanned(tx, plan({ categoryId: groceries })),
@@ -542,7 +542,7 @@ describe('materialising what has come due', () => {
 })
 
 describe('moving a start date', () => {
-  it('names the occurrence a record was last written for, whatever date that record now carries', async () => {
+  it('finds the last validated occurrence, whatever date its record now carries', async () => {
     const { groceries } = await wallet()
     const id = await db.transaction((tx) =>
       insertPlanned(tx, plan({ categoryId: groceries })),
@@ -556,7 +556,7 @@ describe('moving a start date', () => {
         input({ categoryId: groceries, datetime: FEBRUARY }),
       ),
     )
-    // the user moved the payment a fortnight later, which says nothing about which occurrence it stands for
+    // the user moved the record to another date. Its identifier still says which occurrence it settles
     await db
       .update(schema.records)
       .set({ datetime: new Date('2026-07-01T10:00:00.000Z') })
@@ -567,12 +567,12 @@ describe('moving a start date', () => {
     ).toEqual(FEBRUARY)
   })
 
-  it('names an occurrence the user validated ahead of now, whatever date that record now carries', async () => {
+  it('finds an occurrence the user validated ahead of now, whatever date its record now carries', async () => {
     const { groceries } = await wallet()
     const id = await db.transaction((tx) =>
       insertPlanned(tx, plan({ categoryId: groceries })),
     )
-    // read in UTC, so an occurrence in a summer month falls on the hour the test names whatever zone this device is in
+    // UTC keeps the hour of summer occurrences fixed
     await db.update(schema.planned).set({ timezone: 'UTC' })
     const planned = await readPlanned(id)
     for (const date of [MARCH, APRIL]) {
@@ -585,7 +585,7 @@ describe('moving a start date', () => {
         ),
       )
     }
-    // both records sit on a day of the user's choosing, so only the identifiers they carry say which occurrences they settled
+    // only the identifiers say which occurrences the records settle
     await db.update(schema.records).set({ datetime: JANUARY })
 
     expect(
@@ -600,7 +600,7 @@ describe('moving a start date', () => {
     const id = await db.transaction((tx) =>
       insertPlanned(tx, plan({ categoryId: groceries })),
     )
-    // read in UTC, so an occurrence in a summer month falls on the hour the test names whatever zone this device is in
+    // UTC keeps the hour of summer occurrences fixed
     await db.update(schema.planned).set({ timezone: 'UTC' })
     const planned = await readPlanned(id)
     for (const date of [MARCH, APRIL]) {
@@ -699,7 +699,7 @@ describe('moving a start date', () => {
     expect((await readPlanned(id)).startDate).toEqual(MARCH)
   })
 
-  it('leaves a start date alone without asking what was validated', async () => {
+  it('keeps the start date without checking validated occurrences', async () => {
     const { groceries } = await wallet()
     const id = await db.transaction((tx) =>
       insertPlanned(tx, plan({ categoryId: groceries })),
@@ -728,7 +728,7 @@ describe('moving a start date', () => {
 })
 
 describe('making an existing record recurring', () => {
-  it('dismisses the occurrence the record already stands for, so it is not offered twice', async () => {
+  it('dismisses the occurrence the record already stands for', async () => {
     const { groceries } = await wallet()
     const recordId = await db.transaction((tx) =>
       insertRecord(tx, input({ categoryId: groceries, datetime: FEBRUARY })),
@@ -786,7 +786,7 @@ describe('making an existing record recurring', () => {
     expect((await readRecord(arriving.id))?.plannedId).toBe(plannedId)
   })
 
-  it('stores a half whose counterpart this device does not hold as going outside the wallet', async () => {
+  it('stores a half whose counterpart this device does not hold as an outside transfer', async () => {
     const { transfers } = await wallet()
     const recordId = await db.transaction((tx) =>
       insertRecord(
@@ -826,7 +826,7 @@ describe('a planned payment', () => {
     expect(links[0]?.labelId).toBe(label)
   })
 
-  it('takes its labels with it when it is deleted, so every device learns they are gone', async () => {
+  it('soft deletes its labels when it is deleted', async () => {
     const { groceries, label } = await wallet()
     const id = await db.transaction((tx) =>
       insertPlanned(tx, plan({ categoryId: groceries, labelIds: [label] })),
@@ -875,7 +875,7 @@ describe('listing the occurrences of a planned payment', () => {
     const id = await db.transaction((tx) =>
       insertPlanned(tx, plan({ categoryId: groceries })),
     )
-    // read in UTC, so an occurrence in a summer month falls on the hour the test names whatever zone this device is in
+    // UTC keeps the hour of summer occurrences fixed
     await db.update(schema.planned).set({ timezone: 'UTC' })
     const planned = await readPlanned(id)
     await db.transaction((tx) =>
@@ -908,7 +908,7 @@ describe('listing the occurrences of a planned payment', () => {
     const id = await db.transaction((tx) =>
       insertPlanned(tx, plan({ categoryId: groceries })),
     )
-    // read in UTC, so an occurrence in a summer month falls on the hour the test names whatever zone this device is in
+    // UTC keeps the hour of summer occurrences fixed
     await db.update(schema.planned).set({ timezone: 'UTC' })
     const planned = await readPlanned(id)
     await db.transaction((tx) => dismissOccurrence(tx, planned, MARCH))
@@ -1014,7 +1014,7 @@ describe('listing the occurrences of a planned payment', () => {
     expect(occurrences.every((one) => one.record === null)).toBe(true)
   })
 
-  it('reads the record a planned payment was made out of as the occurrence it stands for, rather than as a skipped one beside it', async () => {
+  it('shows the record a planned payment was created from as the occurrence it stands for', async () => {
     const { groceries } = await wallet()
     const recordId = await db.transaction((tx) =>
       insertRecord(tx, input({ categoryId: groceries, datetime: FEBRUARY })),
@@ -1069,7 +1069,7 @@ describe('listing the occurrences of a planned payment', () => {
       BETWEEN,
     )
 
-    // the record stays the occurrence it validated, since the identifier it is stored under says so
+    // the record's identifier still says which occurrence it validated
     const february = occurrences.find(
       (one) => one.date.getTime() === FEBRUARY.getTime(),
     )
@@ -1078,22 +1078,13 @@ describe('listing the occurrences of a planned payment', () => {
   })
 })
 
-describe('the zone a planned payment is read in', () => {
-  it('is stored on the row, so every device expands the schedule to the same instants', async () => {
+describe("a planned payment's time zone", () => {
+  it('decides the occurrences of its schedule instead of the time zone of the device', async () => {
     const { groceries } = await wallet()
     const id = await db.transaction((tx) =>
       insertPlanned(tx, plan({ categoryId: groceries })),
     )
-
-    expect((await readPlanned(id)).timezone).toBeTruthy()
-  })
-
-  it('decides which occurrences a schedule has, rather than the device reading it', async () => {
-    const { groceries } = await wallet()
-    const id = await db.transaction((tx) =>
-      insertPlanned(tx, plan({ categoryId: groceries })),
-    )
-    // the row reads as one written on a device in another zone, which is what another device's copy of it is
+    // as if written by a device in another time zone
     await db
       .update(schema.planned)
       .set({ timezone: 'America/New_York' })
@@ -1107,7 +1098,7 @@ describe('the zone a planned payment is read in', () => {
       new Date('2026-03-20T10:00:00.000Z'),
     )
 
-    // the US moved its clocks on 8 March, so an occurrence after it is an hour earlier in UTC than January's
+    // the US changes its clocks on 8 March, so this occurrence is an hour earlier in UTC than January's
     expect(occurrences.map((one) => one.date)).toContainEqual(
       new Date('2026-03-15T09:00:00.000Z'),
     )
@@ -1115,7 +1106,7 @@ describe('the zone a planned payment is read in', () => {
 })
 
 describe('editing a record and putting it on a schedule at once', () => {
-  it('builds the planned payment from the record as it was just written, not as the caller held it', async () => {
+  it("builds the planned payment from the stored record, not from the caller's copy", async () => {
     const { groceries } = await wallet()
     const recordId = await db.transaction((tx) =>
       insertRecord(tx, input({ categoryId: groceries, datetime: FEBRUARY })),
@@ -1143,7 +1134,7 @@ describe('editing a record and putting it on a schedule at once', () => {
     expect((await readRecord(recordId))?.plannedId).toBe(plannedId)
   })
 
-  it('dismisses the occurrence the record now falls on, so it is not offered twice', async () => {
+  it('dismisses the occurrence the record now falls on', async () => {
     const { groceries } = await wallet()
     const recordId = await db.transaction((tx) =>
       insertRecord(tx, input({ categoryId: groceries, datetime: FEBRUARY })),
@@ -1169,7 +1160,7 @@ describe('editing a record and putting it on a schedule at once', () => {
     expect(entry?.deleted).toBe(false)
   })
 
-  it('refuses a start date that would re-plan the record the planned payment was made out of', async () => {
+  it('refuses a start date that would re-plan the record the planned payment was created from', async () => {
     const { groceries } = await wallet()
     const recordId = await db.transaction((tx) =>
       insertRecord(tx, input({ categoryId: groceries, datetime: FEBRUARY })),

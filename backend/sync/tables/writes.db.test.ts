@@ -36,7 +36,7 @@ import { heldWalletGrantsSync, issuedWalletGrantsSync } from './walletGrants'
 import { walletsSync } from './wallets'
 
 /**
- * Whether a connection other than this one is blocked on a lock another connection holds, over a query naming `wallet_grants`, which is what both a write and a rotation lock take
+ * Returns true if another connection is blocked on a lock in a query on `wallet_grants`. Both a write and a rotation lock query that table
  */
 async function blockedOnAGrant(): Promise<boolean> {
   const { rows } = await db.execute<{ waiting: number }>(sql`
@@ -50,9 +50,9 @@ async function blockedOnAGrant(): Promise<boolean> {
 }
 
 /**
- * Wait until a query is blocked on a lock over `wallet_grants`
+ * Wait until another connection is blocked on a lock over `wallet_grants`
  *
- * Postgres pushes no event when a query starts waiting, so this is the one place a test asks the database again rather than waiting for something to happen. What it asks for is a fact that stays true until the lock is released, so seeing it is not a matter of timing. The deadline sits below vitest's, so a test that would hang says what it waited for instead of only which test it was
+ * Postgres pushes no event when a query starts waiting, so we poll. The blocked state lasts until the lock is released, so we can't miss it. The deadline is below vitest's, so a hung test reports what it waited for
  */
 async function untilBlocked(timeoutMs = 3000) {
   const deadline = Date.now() + timeoutMs
@@ -64,13 +64,8 @@ async function untilBlocked(timeoutMs = 3000) {
   }
 }
 
-/**
- * Runs the server's whole write path against Postgres: the access check a batch goes through, the merge onto the stored row, and each table's own `protect`
- *
- * This is what decides whether one user's write can reach another user's data, and every answer it gives comes from a query, so none of it can be covered without a database. `acceptWrites` is the entry point a stream and an endpoint both write through
- *
- * Fixtures are committed and deleted after each test, since the tests of row locks need a second connection to see them. Each write is rolled back
- */
+// runs the server's whole write path against Postgres: the access check, the merge onto the stored row and each table's `protect`
+// fixtures are committed and deleted after each test, because the row lock tests need a second connection to see them
 
 let fixtures: Fixtures
 
@@ -82,7 +77,7 @@ afterEach(async () => {
   await fixtures.cleanup()
 })
 
-// the database module opens a listener connection when it is imported, which would hold the process open after the last test
+// importing the database module opens a listener connection. It would keep the process running after the last test
 afterAll(async () => {
   await subscriber.close()
 })
@@ -121,7 +116,7 @@ function newGrant(fields: Row): Row {
 const AHEAD = new Date(Date.now() + MAX_CLOCK_SKEW + 60 * 1000)
 
 /**
- * A wallet its owner shared with `accessLevel`
+ * Create a wallet its owner shared with one other user at `accessLevel`
  */
 async function shared(accessLevel: 'read' | 'write') {
   const ownerId = await fixtures.user()
@@ -202,7 +197,7 @@ describe('a batch', () => {
         [{ id: account.id, payload: 'AQ==', opTime: LATER }],
       )
       writing.catch(() => {})
-      // the write reads the grant this transaction holds locked, so it waits here rather than seeing the rotation only afterwards
+      // the write waits on the grant this transaction locked. It sees the rotation once we commit
       await untilBlocked()
     })
 
@@ -493,7 +488,7 @@ describe('an issued grant', () => {
     ).rejects.toThrow(ProtectionError)
   })
 
-  it('names the caller as its issuer, whatever issuer the client sent', async () => {
+  it('is stored with the caller as its issuer, whatever issuer the client sent', async () => {
     const { ownerId, walletId } = await shared('write')
     const strangerId = await fixtures.user()
     const someoneElse = await fixtures.user()

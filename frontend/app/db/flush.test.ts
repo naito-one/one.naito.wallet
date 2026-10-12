@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ATTEMPTS, createFlushScheduler, type FlushState } from './flush'
 
 /**
- * A flush whose every call is resolved or rejected by the test, so a round can be held open
+ * Create a flush whose calls the test resolves or rejects by hand
  */
 function controllable() {
   const calls: { resolve: () => void; reject: (err: Error) => void }[] = []
@@ -14,7 +14,7 @@ function controllable() {
 }
 
 /**
- * A scheduler with its reports recorded, and retries that don't wait for a real timer
+ * Create a scheduler that records its reports and retries without a real timer
  */
 function scheduler(flush: () => Promise<void>) {
   const reports: FlushState[] = []
@@ -30,7 +30,7 @@ function scheduler(flush: () => Promise<void>) {
 }
 
 /**
- * Let whatever the scheduler started run to the point where it is waiting again
+ * Let the scheduler run until it waits again
  */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -42,12 +42,12 @@ describe('createFlushScheduler', () => {
     schedule()
     await settle()
 
-    // the flush is still open, and `schedule` returned long ago
+    // the flush is still pending
     expect(calls).toHaveLength(1)
   })
 
-  it('says the database is unflushed before the flush it is about to run starts', async () => {
-    // a tab closing between the write and the first report would lose the write without warning, so the report comes first
+  it('marks the database unflushed before the flush starts', async () => {
+    // a tab closing before the report would lose the write without warning
     const order: string[] = []
     const { schedule } = createFlushScheduler({
       flush: async () => {
@@ -63,7 +63,7 @@ describe('createFlushScheduler', () => {
     expect(order).toContain('flush')
   })
 
-  it('coalesces everything asked for while a flush runs into exactly one more', async () => {
+  it('runs exactly one more flush for every request made during a flush', async () => {
     const { flush, calls } = controllable()
     const { schedule } = scheduler(flush)
 
@@ -80,7 +80,7 @@ describe('createFlushScheduler', () => {
     expect(calls).toHaveLength(2)
   })
 
-  it('runs a flush after a write that landed while one was already running, since that one may not cover it', async () => {
+  it('runs another flush for a write made during a flush', async () => {
     const { flush, calls } = controllable()
     const { schedule, drain } = scheduler(flush)
 
@@ -116,14 +116,14 @@ describe('createFlushScheduler', () => {
     expect(reports.at(-1)).toEqual({ unflushed: false, failures: 0 })
   })
 
-  it('drains at once when nothing was written, saying the database is on disk', async () => {
+  it('drains immediately when nothing was written, and reports the database on disk', async () => {
     const { flush } = controllable()
     const { drain } = scheduler(flush)
 
     await expect(drain()).resolves.toBe(true)
   })
 
-  it('starts another round when draining after one gave up, since nothing is running to wait for', async () => {
+  it('starts a new round when draining after a round gave up', async () => {
     const { flush, calls } = controllable()
     const { schedule, drain, state } = scheduler(flush)
 
@@ -136,7 +136,7 @@ describe('createFlushScheduler', () => {
     expect(state().failures).toBe(1)
     const started = calls.length
 
-    // the dialog that blocks the unload is time the page has to get the data down, and this is what uses it
+    // the page flushes while the dialog blocks the unload
     const draining = drain()
     await settle()
     expect(calls.length).toBe(started + 1)
@@ -147,7 +147,7 @@ describe('createFlushScheduler', () => {
     expect(state()).toEqual({ unflushed: false, failures: 0 })
   })
 
-  it('says the database is not on disk when the round it drained gave up too', async () => {
+  it('reports the database not on disk when the drained round gives up too', async () => {
     const { flush, calls } = controllable()
     const { schedule, drain } = scheduler(flush)
 
@@ -161,7 +161,7 @@ describe('createFlushScheduler', () => {
     await expect(draining).resolves.toBe(false)
   })
 
-  it('tries a failed flush again and recovers', async () => {
+  it('retries a failed flush until it succeeds', async () => {
     const { flush, calls } = controllable()
     const { schedule, state, waited } = scheduler(flush)
 
@@ -179,7 +179,7 @@ describe('createFlushScheduler', () => {
     expect(state()).toEqual({ unflushed: false, failures: 0 })
   })
 
-  it('gives up after a bounded number of attempts rather than retrying for ever', async () => {
+  it('gives up after a limited number of attempts', async () => {
     const { flush, calls } = controllable()
     const { schedule, state, waited } = scheduler(flush)
 
@@ -191,12 +191,12 @@ describe('createFlushScheduler', () => {
     await settle()
 
     expect(calls).toHaveLength(ATTEMPTS)
-    // the delay is doubled on every attempt after the first, and the last failure is not waited on
+    // the delay doubles on every attempt, and we don't wait after the last failure
     expect(waited).toHaveLength(ATTEMPTS - 1)
     expect(waited[1]).toBe(waited[0]! * 2)
   })
 
-  it('keeps the database unflushed when a round gives up, since the writes are not on disk', async () => {
+  it('keeps the database unflushed when a round gives up', async () => {
     const { flush, calls } = controllable()
     const { schedule, state, reports } = scheduler(flush)
 
@@ -211,7 +211,7 @@ describe('createFlushScheduler', () => {
     expect(reports.at(-1)).toEqual({ unflushed: true, failures: 1 })
   })
 
-  it('releases a drain when a round gives up, so nothing waits for a flush that will not come', async () => {
+  it('resolves a drain when a round gives up', async () => {
     const { flush, calls } = controllable()
     const { schedule, drain } = scheduler(flush)
 
@@ -228,7 +228,7 @@ describe('createFlushScheduler', () => {
     expect(drained).toBe(true)
   })
 
-  it('tries again on the next write after a round gave up, and clears the failure when it works', async () => {
+  it('retries on the next write after a round gave up, and clears the failure once that succeeds', async () => {
     const { flush, calls } = controllable()
     const { schedule, state } = scheduler(flush)
 

@@ -20,7 +20,7 @@ import {
 } from './statistics'
 import { bucketsOf, type Range } from './spans'
 
-// the buckets below are named by the day they start on, which only names one instant each if the zone the test runs in is fixed
+// buckets below are written as the day they start on, so we fix the time zone for them to be stable
 Settings.defaultZone = 'Europe/Zurich'
 
 const FOOD = '00000000-0000-4000-8000-0000000000f1'
@@ -100,7 +100,7 @@ describe('cashFlow', () => {
     expect(flow.expense).toBe('0.0000')
   })
 
-  it('reads no records as nothing on either side rather than as no answer', () => {
+  it('gives zero on both sides when there are no records', () => {
     expect(cashFlow([])).toEqual({
       income: '0.0000',
       expense: '0.0000',
@@ -110,25 +110,25 @@ describe('cashFlow', () => {
 })
 
 describe('changeRatio', () => {
-  it('reads a rise as a share of what the period before held', () => {
+  it('gives a rise as a fraction of the previous period', () => {
     expect(changeRatio('150.0000' as Money, '100.0000' as Money)).toBe(0.5)
   })
 
-  it('reads a fall as a negative share', () => {
+  it('gives a fall as a negative fraction', () => {
     expect(changeRatio('50.0000' as Money, '100.0000' as Money)).toBe(-0.5)
   })
 
-  it('measures against how much the period before held and not against its sign, so spending less than before is a fall', () => {
-    // both periods are outflows, and -50 after -100 is half as much money gone
+  it('measures against the size of the previous period, so spending less is a fall', () => {
+    // both periods are outflows. Spending 50 after 100 is half as much
     expect(changeRatio('-50.0000' as Money, '-100.0000' as Money)).toBe(-0.5)
   })
 
-  it('has no share to give when the period before held nothing', () => {
+  it('has no answer when the previous period is zero', () => {
     expect(changeRatio('50.0000' as Money, '0.0000' as Money)).toBe(null)
   })
 
-  it('has no share to give when the two periods are on opposite sides of zero, since no percentage describes that', () => {
-    // a period that spent 100 and one that earned 50 did not change by a share of anything: the chart says which side each is on instead
+  it('has no answer when the two periods have opposite signs', () => {
+    // spending 100 then earning 50 has no meaningful ratio. The chart shows the sign of each period instead
     expect(changeRatio('50.0000' as Money, '-100.0000' as Money)).toBe(null)
   })
 })
@@ -142,7 +142,7 @@ describe('bucketOf', () => {
     ).toBe(2)
   })
 
-  it('finds the bucket a date starting one falls in', () => {
+  it('finds the bucket starting on the date', () => {
     expect(bucketOf(buckets[1]!, buckets)).toBe(1)
   })
 
@@ -153,7 +153,6 @@ describe('bucketOf', () => {
   })
 
   it('finds the last bucket for a date past every one of them', () => {
-    // the range the buckets came from ends where the last one does, so nothing the caller passes is past them
     expect(bucketOf(DateTime.fromISO('2026-03-09').toJSDate(), buckets)).toBe(3)
   })
 
@@ -209,7 +208,7 @@ describe('bucketCashFlow', () => {
 describe('balanceSeries', () => {
   const buckets = bucketsOf(range('2026-03-01', '2026-03-04'), 'day')
 
-  it('reads the balance at the end of each bucket, carrying what came before the first one', () => {
+  it('gives the balance at the end of each bucket, starting from the opening balance', () => {
     const series = balanceSeries(
       '1000.0000' as Money,
       [
@@ -222,7 +221,7 @@ describe('balanceSeries', () => {
     expect(series).toEqual(['900.0000', '900.0000', '890.0000'])
   })
 
-  it('reads the opening balance for every bucket when nothing happened', () => {
+  it('repeats the opening balance when there are no records', () => {
     expect(balanceSeries('250.0000' as Money, [], buckets)).toEqual([
       '250.0000',
       '250.0000',
@@ -230,7 +229,7 @@ describe('balanceSeries', () => {
     ])
   })
 
-  it('counts a record no bucket covers in none of them, since the opening balance already holds it', () => {
+  it('ignores a record no bucket covers', () => {
     const series = balanceSeries(
       '100.0000' as Money,
       [record('-50.0000', '2026-02-01')],
@@ -242,7 +241,7 @@ describe('balanceSeries', () => {
 })
 
 describe('totalsByCategory', () => {
-  it('sums the records of each category under the category they name, and nothing higher', () => {
+  it('sums the records of each category under that category only', () => {
     const totals = totalsByCategory([
       record('-10.0000', '2026-03-01'),
       record('-5.0000', '2026-03-02', { categoryId: GROCERIES }),
@@ -269,17 +268,17 @@ describe('totalsByBranch', () => {
     expect(roots.get(SALARY)).toBe('100.0000')
   })
 
-  it('sums into the children of the category asked for, which is what opening one shows', () => {
+  it('sums into the children of the given category', () => {
     const under = totalsByBranch(totals, CATEGORIES, FOOD)
 
     expect([...under]).toEqual([[GROCERIES, '-7.0000']])
   })
 
-  it('leaves out a category whose own total is all there is, since it has nothing to open', () => {
+  it('is empty for a category without children', () => {
     expect([...totalsByBranch(totals, CATEGORIES, RESTAURANTS)]).toEqual([])
   })
 
-  it('reads a category the wallet no longer holds as a branch of its own, so its records are still counted', () => {
+  it('counts a category the wallet no longer holds as its own branch', () => {
     const gone = new Map<string, Money>([['gone', '-4.0000' as Money]])
 
     expect([...totalsByBranch(gone, CATEGORIES, null)]).toEqual([
@@ -298,7 +297,7 @@ describe('totalsByLabel', () => {
 
     const totals = totalsByLabel(records, labels)
 
-    // the record carries both labels, so the totals add up to more than the records did: the chart says so
+    // the record has both labels, so the label totals add up to more than the record
     expect(totals.byLabel.get(LABEL)).toBe('-10.0000')
     expect(totals.byLabel.get(OTHER_LABEL)).toBe('-10.0000')
     expect(totals.unlabelled).toBe('-4.0000')
@@ -306,7 +305,7 @@ describe('totalsByLabel', () => {
 })
 
 describe('topTotals', () => {
-  it('names the biggest totals first, however many were asked for', () => {
+  it('lists the biggest totals first, up to the count asked for', () => {
     const totals = new Map<string, Money>([
       ['a', '-10.0000' as Money],
       ['b', '-30.0000' as Money],
@@ -319,7 +318,7 @@ describe('topTotals', () => {
     ])
   })
 
-  it('reads the biggest by how much money moved rather than by its sign', () => {
+  it('ranks totals by size, ignoring their sign', () => {
     const totals = new Map<string, Money>([
       ['small', '5.0000' as Money],
       ['big', '-50.0000' as Money],
@@ -330,7 +329,7 @@ describe('topTotals', () => {
 })
 
 describe('topExpenses', () => {
-  it('names the biggest outflows first and leaves what came in out', () => {
+  it('lists the biggest expenses first and leaves out income', () => {
     const records = [
       record('-10.0000', '2026-03-01'),
       record('500.0000', '2026-03-02'),
@@ -343,7 +342,7 @@ describe('topExpenses', () => {
     ])
   })
 
-  it('names no more than the count asked for', () => {
+  it('lists no more than the count asked for', () => {
     const records = [
       record('-10.0000', '2026-03-01'),
       record('-20.0000', '2026-03-02'),
@@ -380,7 +379,7 @@ describe('cashFlowReport', () => {
     expect(report.net).toBe('-40.0000')
   })
 
-  it('averages a side with no records as nothing rather than as no answer', () => {
+  it('gives zero averages for a side with no records', () => {
     const report = cashFlowReport([], range('2026-03-01', '2026-03-11'))
 
     expect(report.income.recordAverage).toBe('0.0000')
@@ -408,7 +407,7 @@ describe('recordsBook', () => {
     [SALARY, '400.0000' as Money],
   ])
 
-  it('files a line under the side of zero its own total is on', () => {
+  it('files a line under income or expenses by the sign of its total', () => {
     const book = recordsBook(current, previous, CATEGORIES)
 
     expect(book.expense.map((row) => row.category.id)).toEqual([FOOD])
@@ -446,7 +445,7 @@ describe('recordsBook', () => {
     expect(book.income.map((row) => row.category.id)).toEqual([SALARY])
   })
 
-  it('keeps a category that held something last period and nothing this one, so a line that stopped is on screen', () => {
+  it('keeps a category that only had records in the previous period', () => {
     const book = recordsBook(
       new Map(),
       new Map([[GROCERIES, '-50.0000' as Money]]),
@@ -473,7 +472,7 @@ describe('recordsBook', () => {
     })
   })
 
-  it('files a line whose total is nothing this period under the side it was on before', () => {
+  it('files a line with a zero total under its side in the previous period', () => {
     const book = recordsBook(
       new Map([[SALARY, '0.0000' as Money]]),
       new Map([[SALARY, '400.0000' as Money]]),

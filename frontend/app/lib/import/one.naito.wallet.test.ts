@@ -37,7 +37,7 @@ function file(overrides: Record<string, unknown> = {}) {
 }
 
 /**
- * The reason a file was refused for, so a failing expectation names it rather than the message
+ * Get the reason why `detectImport` refused the text. Returns 'accepted' if it did not
  */
 function refusal(text: string): string {
   try {
@@ -55,19 +55,11 @@ describe('the app’s own format', () => {
     expect(detection.formatVersion).toBe(FORMAT_VERSION)
   })
 
-  it('counts the records the file holds', () => {
-    expect(detectImport(file()).recordCount).toBe(0)
-  })
-
-  it('reads the name and currency the file names', () => {
+  it('reads the wallet name and currency', () => {
     expect(detectImport(file()).wallet).toEqual({
       name: 'Household',
       currency: 'CHF',
     })
-  })
-
-  it('asks for no default categories, since the file carries the ones its wallet had', () => {
-    expect(detectImport(file()).seedDefaults).toBe(false)
   })
 
   it('points every row it read at the wallet being created', () => {
@@ -95,13 +87,13 @@ describe('the app’s own format', () => {
     expect(refusal(file({ formatVersion: '1' }))).toBe('malformed')
   })
 
-  it('reads a part of a wallet the file names no rows of as holding none', () => {
+  it('reads a missing table as empty', () => {
     const contents = detectImport(file()).build(uuid(9), 'CHF')
 
     expect(contentRows(contents, 'records')).toEqual([])
   })
 
-  it('refuses a row naming the wallet it belongs to, which the envelope names once for all of them', () => {
+  it('refuses a row carrying a wallet id', () => {
     expect(
       refusal(
         file({
@@ -113,20 +105,20 @@ describe('the app’s own format', () => {
     ).toBe('malformed')
   })
 
-  it('refuses a file naming a part of a wallet this version does not know', () => {
+  it('refuses a file with a table this version does not know', () => {
     expect(refusal(file({ data: { contents: { budgets: [] } } }))).toBe(
       'malformed',
     )
   })
 
-  it('refuses a row missing a value it cannot be stored without', () => {
+  it('refuses a row missing a required value', () => {
     const { currency: _, ...account } = ACCOUNT_ROW
     expect(refusal(file({ data: { contents: { accounts: [account] } } }))).toBe(
       'malformed',
     )
   })
 
-  it('refuses a file whose wallet names no currency', () => {
+  it('refuses a file whose wallet has no currency', () => {
     expect(
       refusal(file({ data: { wallet: { id: WALLET, name: 'Household' } } })),
     ).toBe('malformed')

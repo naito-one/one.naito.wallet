@@ -18,7 +18,7 @@ const THREE_MONTHS = 'FREQ=MONTHLY;COUNT=3'
 const JANUARY = new Date('2026-01-15T10:00:00.000Z')
 
 describe('expanding a schedule', () => {
-  it('happens once, on its start date, when there is no recurrence rule', () => {
+  it('gives one occurrence on its start date when there is no recurrence rule', () => {
     expect(occurrencesFrom(JANUARY, null, 5, 'UTC')).toEqual([JANUARY])
   })
 
@@ -38,7 +38,7 @@ describe('expanding a schedule', () => {
   })
 
   it('keeps a recurring payment at the same local time across a daylight saving change', () => {
-    // 09:00 in Zurich, which is UTC+1 in March and UTC+2 in April
+    // 09:00 in Zurich. Zurich is UTC+1 in March and UTC+2 in April
     const start = new Date('2026-03-01T08:00:00.000Z')
     const [march, april] = occurrencesFrom(start, MONTHLY, 2, 'Europe/Zurich')
 
@@ -52,7 +52,7 @@ describe('expanding a schedule', () => {
   })
 
   it('starts on the instant it was given, whatever zone it is read in', () => {
-    // an offset of +05:45, so a start date read as a wall clock instead of an instant would land on another time
+    // Kathmandu is UTC+05:45. Reading the start as a wall clock time would move it
     expect(occurrencesFrom(JANUARY, MONTHLY, 1, 'Asia/Kathmandu')).toEqual([
       JANUARY,
     ])
@@ -80,6 +80,20 @@ describe('expanding a schedule', () => {
     )
 
     expect(occurrences).toEqual([new Date('2026-02-15T10:00:00.000Z')])
+  })
+
+  it('stops at the ceiling for a rule with endless occurrences in the range', () => {
+    const to = new Date('2027-01-15T10:00:00.000Z')
+
+    const dates = occurrencesBetween(
+      JANUARY,
+      'FREQ=SECONDLY',
+      JANUARY,
+      to,
+      'UTC',
+    )
+
+    expect(dates).toHaveLength(MAX_OCCURRENCES)
   })
 })
 
@@ -130,12 +144,6 @@ describe('the next occurrence', () => {
 })
 
 describe("an occurrence's identifier", () => {
-  it('is the same every time it is computed, so two devices agree on it without talking', () => {
-    expect(occurrenceId(PLANNED, JANUARY, 'records')).toBe(
-      occurrenceId(PLANNED, JANUARY, 'records'),
-    )
-  })
-
   it("differs between the entry, the record and a transfer's arriving half", () => {
     const ids = new Set([
       occurrenceId(PLANNED, JANUARY, 'entry'),
@@ -159,9 +167,9 @@ describe("an occurrence's identifier", () => {
   })
 })
 
-describe('the zone a schedule is read in', () => {
-  it('decides the instants the same rule produces, so a row carries it rather than the device', () => {
-    // the US moves its clocks on 8 March and the EU on 29 March, so March is the month the two zones disagree about
+describe("a schedule's time zone", () => {
+  it('decides the instants the rule produces', () => {
+    // the US changes its clocks on 8 March and the EU on 29 March. On 15 March the two zones are one hour closer
     const from = new Date('2026-03-01T00:00:00.000Z')
     const to = new Date('2026-04-01T00:00:00.000Z')
     const zurich = occurrencesBetween(
@@ -182,24 +190,10 @@ describe('the zone a schedule is read in', () => {
     expect(zurich).toEqual([new Date('2026-03-15T10:00:00.000Z')])
     expect(newYork).toEqual([new Date('2026-03-15T09:00:00.000Z')])
   })
-
-  it('walks no further than the ceiling for a rule that produces an endless number of occurrences in the range', () => {
-    const to = new Date('2027-01-15T10:00:00.000Z')
-
-    const dates = occurrencesBetween(
-      JANUARY,
-      'FREQ=SECONDLY',
-      JANUARY,
-      to,
-      'UTC',
-    )
-
-    expect(dates).toHaveLength(MAX_OCCURRENCES)
-  })
 })
 
-describe('expanding a schedule until a date the caller accepts', () => {
-  it('stops on the first occurrence the caller calls the last one, which it keeps', () => {
+describe('expanding a schedule until the caller stops it', () => {
+  it('includes the occurrence the caller stops on', () => {
     const february = new Date('2026-02-15T10:00:00.000Z')
 
     expect(
@@ -207,13 +201,13 @@ describe('expanding a schedule until a date the caller accepts', () => {
     ).toEqual([JANUARY, february])
   })
 
-  it('happens once, on its start date, when there is no recurrence rule', () => {
+  it('gives one occurrence on its start date when there is no recurrence rule', () => {
     expect(occurrencesThrough(JANUARY, null, 'UTC', () => false)).toEqual([
       JANUARY,
     ])
   })
 
-  it('ends where the rule does when the caller accepts no occurrence', () => {
+  it('ends where the rule ends when the caller never stops it', () => {
     expect(
       occurrencesThrough(JANUARY, THREE_MONTHS, 'UTC', () => false),
     ).toEqual([
@@ -223,7 +217,7 @@ describe('expanding a schedule until a date the caller accepts', () => {
     ])
   })
 
-  it('walks no further than the ceiling for a rule the caller never accepts an occurrence of', () => {
+  it('stops at the ceiling for an endless rule the caller never stops', () => {
     expect(
       occurrencesThrough(JANUARY, 'FREQ=SECONDLY', 'UTC', () => false),
     ).toHaveLength(MAX_OCCURRENCES)

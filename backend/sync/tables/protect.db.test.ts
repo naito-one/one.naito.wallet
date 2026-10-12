@@ -14,11 +14,8 @@ import { plannedLabelsSync } from './plannedLabels'
 import { recordLabelsSync } from './recordLabels'
 import { recordsSync } from './records'
 
-/**
- * Runs each wallet table's `protect` through the real write path, since whether a foreign key stays inside the wallet is a query
- *
- * Fixtures are committed and deleted after each test. Each write is rolled back
- */
+// runs each wallet table's `protect` through the real write path, because checking a foreign key's wallet is a query
+// fixtures are committed and deleted after each test. Each write is rolled back
 
 let fixtures: Fixtures
 
@@ -30,7 +27,7 @@ afterEach(async () => {
   await fixtures.cleanup()
 })
 
-// the database module opens a listener connection when it is imported, which would hold the process open after the last test
+// importing the database module opens a listener connection. It would keep the process running after the last test
 afterAll(async () => {
   await subscriber.close()
 })
@@ -43,7 +40,7 @@ const sealedRow = {
 }
 
 /**
- * Two wallets their owner holds with write access, each with an account, a category, a label, a planned payment and a record
+ * Create two wallets with the same owner, each with an account, a category, a label, a planned payment and a record
  */
 async function twoWallets() {
   const ownerId = await fixtures.user()
@@ -105,7 +102,7 @@ describe('a planned payment', () => {
     ).rejects.toThrow(ProtectionError)
   })
 
-  it('keeps its category when an edit names a category of another wallet', async () => {
+  it('keeps its category when an edit points it at a category of another wallet', async () => {
     const { ownerId, own, other } = await twoWallets()
 
     const [stored] = await write(table, caller(ownerId), own.walletId, [
@@ -223,7 +220,7 @@ describe('a record', () => {
     ).rejects.toThrow(ProtectionError)
   })
 
-  it('keeps its category when an edit names a category of another wallet', async () => {
+  it('keeps its category when an edit points it at a category of another wallet', async () => {
     const { ownerId, own, other } = await twoWallets()
 
     const [stored] = await write(table, caller(ownerId), own.walletId, [
@@ -270,7 +267,7 @@ describe.each([
     ).rejects.toThrow(ProtectionError)
   })
 
-  it('keeps its label when an edit names a label of another wallet', async () => {
+  it('keeps its label when an edit points it at a label of another wallet', async () => {
     const { ownerId, own, other } = await twoWallets()
     const link =
       parent === 'record'

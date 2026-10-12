@@ -17,12 +17,13 @@ const PK_S = new Uint8Array(32).fill(7)
 const ORIGIN = 'https://wallet.naito.one'
 
 /**
- * How wide the rendered QR code is in the test, in pixels. A phone screen shows it at about this size, and the decoder needs several pixels per module
+ * Width of the rendered QR code, in pixels. About the size a phone screen shows
  */
 const RENDER_WIDTH = 600
 
 beforeAll(() => {
-  // the app points the decoder at a URL Vite serves, which node can't fetch, so the test hands it the file instead. the overrides of the last call before the first decode are the ones used
+  // the app loads the wasm from a URL Vite serves. Node can't fetch it, so we pass the file instead
+  // only the last call before the first decode counts
   prepareZXingModule({
     overrides: {
       wasmBinary: Uint8Array.from(
@@ -41,7 +42,7 @@ function link(nickname: string): string {
 }
 
 /**
- * The pixels of an SVG, as the `ImageData` a camera frame arrives as
+ * Render an SVG to `ImageData`, the format of a camera frame
  */
 function rasterise(svg: string): ImageData {
   const rendered = new Resvg(svg, {
@@ -74,7 +75,7 @@ describe('decodeQr', () => {
     expect(await decodeQr(rasterise(blank))).toBeNull()
   })
 
-  it('finds nothing in a file that is not an image it can read', async () => {
+  it('finds nothing in a file it cannot read as an image', async () => {
     const file = new Blob([new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])])
     expect(await decodeQr(file, true)).toBeNull()
   })
@@ -111,7 +112,7 @@ describe('greetingFragment', () => {
 })
 
 describe('the route a scanned greeting navigates to', () => {
-  // a nickname with `+`, `/` and `=` in it, which `encodeGreeting` percent-escapes and a route given as one string would unescape back into separators
+  // `encodeGreeting` percent-escapes `+`, `/` and `=`. A route given as one string would unescape them into separators
   const greeting = createGreeting(USER_ID, PK_S, 'Gandalf +/= the Grey')
 
   it('carries the fragment to the greeting page unchanged', () => {

@@ -112,7 +112,7 @@ describe('the balance at a moment', () => {
   })
 })
 
-describe('stating what an account holds', () => {
+describe('setting the balance of an account', () => {
   it('books one adjustment on an account holding no records', async () => {
     await wallet()
     await setBalance('150.0000', MARCH)
@@ -135,7 +135,7 @@ describe('stating what an account holds', () => {
     ])
   })
 
-  it('raises the newest adjustment rather than booking a second one', async () => {
+  it('changes the newest adjustment rather than booking a second one', async () => {
     await wallet()
     const adjustment = await record(ADJUSTMENTS_CATEGORY, '100.0000', JANUARY)
     await setBalance('150.0000', MARCH)
@@ -219,7 +219,7 @@ describe('two records sharing one datetime', () => {
   const read = (id: string) =>
     db.select().from(schema.records).where(eq(schema.records.id, id))
 
-  it('are told apart by which of them was created last', async () => {
+  it('are ordered by which one was created last', async () => {
     await wallet()
     const adjustment = await record(
       ADJUSTMENTS_CATEGORY,
@@ -256,7 +256,7 @@ describe('two records sharing one datetime', () => {
     expect(booked).toMatchObject([{ value: '70.0000', datetime: MARCH }])
   })
 
-  it('are told apart by their identifier when they were created at one moment too', async () => {
+  it('are ordered by id when they were also created at the same moment', async () => {
     await wallet()
     const created = EARLIER
     const adjustment = await record(

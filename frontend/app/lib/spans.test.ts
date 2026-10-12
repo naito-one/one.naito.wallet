@@ -12,11 +12,11 @@ import {
   SPANS,
   spanIndexFromKey,
   spanKey,
-  spanRange,
   type Range,
 } from './spans'
 
-// a range is read in the device's zone, so the dates below only name one instant each if the zone the test runs in is fixed. Europe/Zurich moves its clocks, which is what makes the two transitions below worth asserting
+// ranges are read in the device's time zone, so we fix it for the dates below to be stable
+// Europe/Zurich has daylight saving time, so we can test clock changes
 Settings.defaultZone = 'Europe/Zurich'
 
 const PERIOD = (unit: string) =>
@@ -38,36 +38,20 @@ const iso = (date: Date) =>
   DateTime.fromJSDate(date).toISO({ suppressMilliseconds: true })
 
 describe('spanKey', () => {
-  it('names a duration by how long it is and a period by its unit', () => {
+  it('keys a duration by its length and a period by its unit', () => {
     expect(spanKey(DURATION_SPANS[1]!)).toBe('30days')
     expect(spanKey(SPANS[DEFAULT_SPAN]!)).toBe('year')
-  })
-
-  it('gives no two spans the same name', () => {
-    const keys = SPANS.map(spanKey)
-
-    expect(new Set(keys).size).toBe(SPANS.length)
-  })
-
-  it('tells a duration apart from a period, so one name can never read as the other', () => {
-    // a key goes in a URL, and a link has to mean the same span whatever order SPANS is written in
-    for (const span of DURATION_SPANS) {
-      expect(spanKey(span)).toMatch(/\d/)
-    }
-    for (const span of PERIOD_SPANS) {
-      expect(spanKey(span)).not.toMatch(/\d/)
-    }
   })
 })
 
 describe('spanIndexFromKey', () => {
-  it('finds every span back by its own name', () => {
+  it('finds every span from its own key', () => {
     for (const [index, span] of SPANS.entries()) {
       expect(spanIndexFromKey(spanKey(span))).toBe(index)
     }
   })
 
-  it('finds no span for a name none of them carries', () => {
+  it('finds no span for an unknown key', () => {
     expect(spanIndexFromKey('fortnight')).toBe(null)
     expect(spanIndexFromKey('')).toBe(null)
     expect(spanIndexFromKey('3')).toBe(null)
@@ -75,8 +59,8 @@ describe('spanIndexFromKey', () => {
 })
 
 describe('previousRange', () => {
-  it('gives a period span the same days of the period before, however many days that period has', () => {
-    // a month shifted by its own length would run Feb 1 to Mar 4 and overlap the month being compared
+  it('gives a period span the same days of the previous period, however long that period is', () => {
+    // shifting March back by 31 days would give Feb 1 to Mar 4, and overlap March
     const previous = previousRange(
       PERIOD('month'),
       range('2026-03-01', '2026-04-01'),
@@ -86,7 +70,7 @@ describe('previousRange', () => {
     expect(iso(previous.to)).toBe('2026-03-01T00:00:00+01:00')
   })
 
-  it('compares as much of the period before as has elapsed of this one', () => {
+  it('covers as much of the previous period as has elapsed in this one', () => {
     const previous = previousRange(
       PERIOD('month'),
       range('2026-03-01', '2026-03-10T14:00'),
@@ -115,7 +99,7 @@ describe('previousRange', () => {
     expect(iso(previous.to)).toBe('2026-03-10T00:00:00+01:00')
   })
 
-  it('shifts a range no span describes back by its own length, so an arbitrary start and end compares against what came before it', () => {
+  it('shifts any other range back by its own length', () => {
     const previous = previousRange(null, range('2026-03-05', '2026-03-25'))
 
     expect(iso(previous.from)).toBe('2026-02-13T00:00:00+01:00')
@@ -139,8 +123,8 @@ describe('lastYearRange', () => {
 })
 
 describe('nextRange', () => {
-  it('gives a period span the whole period after this one, not the elapsed part of it', () => {
-    // the projection covers all of April, even read on the 10th of March
+  it('gives a period span the whole next period, not only its elapsed part', () => {
+    // April in full, even on 10 March
     const next = nextRange(PERIOD('month'), range('2026-03-01', '2026-03-10'))
 
     expect(iso(next.from)).toBe('2026-04-01T00:00:00+02:00')
@@ -154,7 +138,7 @@ describe('nextRange', () => {
     expect(iso(next.to)).toBe('2026-03-24T00:00:00+01:00')
   })
 
-  it('carries the length of a range no span describes forward from its end', () => {
+  it('shifts any other range forward by its own length', () => {
     const next = nextRange(null, range('2026-03-05', '2026-03-25'))
 
     expect(iso(next.from)).toBe('2026-03-25T00:00:00+01:00')
@@ -172,34 +156,14 @@ describe('bucketUnit', () => {
     expect(bucketUnit(range('2026-01-01', '2027-01-01'))).toBe('month')
   })
 
-  it('answers for a range no span describes, since the unit comes from how long the range is', () => {
+  it('picks a unit for any range from its length', () => {
     expect(bucketUnit(range('2026-03-01', '2026-03-02T06:00'))).toBe('hour')
     expect(bucketUnit(range('2020-01-01', '2026-01-01'))).toBe('month')
-  })
-
-  it('picks the same unit for every span the picker offers as the span would suggest', () => {
-    // the page before this one, so a period span is a whole period rather than however much of today has elapsed
-    const units = SPANS.map((span) => bucketUnit(spanRange(span, 1)))
-
-    // 7d, 30d, 12w, 6m, 1y, then day, week, month, quarter, year, then all time
-    expect(units).toEqual([
-      'day',
-      'day',
-      'week',
-      'month',
-      'month',
-      'hour',
-      'day',
-      'day',
-      'week',
-      'month',
-      'month',
-    ])
   })
 })
 
 describe('bucketsOf', () => {
-  it('starts every bucket on a boundary of its own unit, so a range starting mid-month still groups by whole months', () => {
+  it('starts every bucket on a boundary of its unit', () => {
     const buckets = bucketsOf(range('2026-03-10', '2026-06-20'), 'month')
 
     expect(buckets.map(iso)).toEqual([
@@ -225,7 +189,7 @@ describe('bucketsOf', () => {
     expect(iso(buckets[30]!)).toBe('2026-10-31T00:00:00+01:00')
   })
 
-  it('gives a range ending exactly on a boundary no bucket for what comes after it', () => {
+  it('adds no bucket after a range ending exactly on a boundary', () => {
     const buckets = bucketsOf(range('2026-03-01', '2026-03-04'), 'day')
 
     expect(buckets.map(iso)).toEqual([

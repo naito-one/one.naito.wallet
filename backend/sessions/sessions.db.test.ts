@@ -7,11 +7,8 @@ import {
   sessionActive,
 } from './sessions.service'
 
-/**
- * Runs the session queries the sync streams and the key replacement rely on against Postgres
- *
- * Each test commits and deletes what it wrote
- */
+// runs the session queries against Postgres
+// each test commits and deletes what it wrote
 
 let fixtures: Fixtures
 
@@ -23,7 +20,7 @@ afterEach(async () => {
   await fixtures.cleanup()
 })
 
-// the database module opens a listener connection when it is imported, which would hold the process open after the last test
+// importing the database module opens a listener connection. It would keep the process running after the last test
 afterAll(async () => {
   await subscriber.close()
 })

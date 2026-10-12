@@ -8,19 +8,16 @@ import { Row } from '../types'
 import { BEFORE, createFixtures } from './fixtures'
 import { walletsSync } from './wallets'
 
-/**
- * Runs the real store of the `wallets` registration against Postgres, since its `visible` condition is SQL that nothing else can answer
- *
- * `encore test` gives the run a database of its own, and every write here goes in a transaction that is rolled back, so no test sees what another one wrote
- */
+// runs the store of the `wallets` registration against Postgres, because its `visible` condition is SQL
+// every write is rolled back, so no test sees another one's rows
 
-// the database module opens a listener connection when it is imported, which would hold the process open after the last test
+// importing the database module opens a listener connection. It would keep the process running after the last test
 afterAll(async () => {
   await subscriber.close()
 })
 
 /**
- * Run `use` against the real database and undo everything it writes, so a test leaves nothing behind
+ * Run `use` in a transaction and roll it back
  */
 async function rollback(use: (tx: Executor) => Promise<void>) {
   const undo = new Error('rollback')
@@ -37,7 +34,7 @@ async function rollback(use: (tx: Executor) => Promise<void>) {
 }
 
 /**
- * A wallet its owner shared with one other user, each holding a grant on it
+ * Create a wallet shared by its owner with one other user. Both hold a grant
  */
 async function shared(tx: Executor) {
   const fixtures = createFixtures(tx)
@@ -51,15 +48,15 @@ async function shared(tx: Executor) {
 }
 
 /**
- * Whether the `wallets` stream of `userId` carries `walletId`, in both reads a stream makes of its own domain
+ * Check whether each read of the `wallets` stream of `userId` includes `walletId`
  */
 async function carries(tx: Executor, userId: string, walletId: string) {
   const store = createDrizzleSyncStore(getSyncTable(walletsSync.name), tx)
   const holds = (rows: Row[]) => rows.some((row) => row.id === walletId)
   return {
-    // what the stream sends when it reconnects
+    // read when the stream reconnects
     incremental: holds(await store.selectInitial(userId, { since: BEFORE })),
-    // what it reads to push a change live
+    // read to push a live change
     push: holds(await store.selectByIdsInDomain(userId, [walletId])),
   }
 }
@@ -73,7 +70,7 @@ describe('the wallets stream', () => {
       const { ownerId, holderId, walletId } = await shared(tx)
       expect(await carries(tx, holderId, walletId)).toEqual(CARRIED)
 
-      // deleting a wallet soft deletes the wallet row before its grants. this is the state in between
+      // deleting a wallet soft deletes the wallet row before its grants. We test the state in between
       await tx
         .update(wallets)
         .set({ deleted: true, opTime: new Date() })
@@ -93,7 +90,6 @@ describe('the wallets stream', () => {
         .set({ deleted: true, opTime: new Date() })
         .where(eq(walletGrants.userId, holderId))
 
-      // the push read is what a live change goes through, so a change made while the grant is deleted reaches the holder on no stream and in no later sync
       expect(await carries(tx, holderId, walletId)).toEqual(LEFT_OUT)
       expect(await carries(tx, ownerId, walletId)).toEqual(CARRIED)
     })

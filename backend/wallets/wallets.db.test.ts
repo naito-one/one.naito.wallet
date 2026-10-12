@@ -15,11 +15,8 @@ import {
 import { walletsSync } from '../sync/tables/wallets'
 import { lockWallet, unlockWallet } from './wallets.service'
 
-/**
- * Runs the rotation flag against Postgres, since what makes it reach other sessions is a trigger and a stream query rather than anything TypeScript decides
- *
- * `lockWallet` and `unlockWallet` write through the module's own connection, so the fixtures are committed and deleted after each test rather than rolled back
- */
+// runs the rotation flag against Postgres, because a trigger and a stream query carry it to other sessions
+// `lockWallet` and `unlockWallet` use the module's own connection, so fixtures are committed and deleted after each test
 
 let fixtures: Fixtures
 
@@ -31,13 +28,13 @@ afterEach(async () => {
   await fixtures.cleanup()
 })
 
-// the database module opens a listener connection when it is imported, which would hold the process open after the last test
+// importing the database module opens a listener connection. It would keep the process running after the last test
 afterAll(async () => {
   await subscriber.close()
 })
 
 /**
- * A wallet its owner shared with one other user, each holding a grant on it
+ * Create a wallet shared by its owner with one other user. Both hold a grant
  */
 async function shared() {
   const ownerId = await fixtures.user()
@@ -50,7 +47,7 @@ async function shared() {
 }
 
 /**
- * The columns a holder's stream compares and seals against, so a test can prove which of them the flag moved
+ * Read the columns of a wallet that the flag must or must not change
  */
 async function stored(walletId: string) {
   const [row] = await db
@@ -102,8 +99,8 @@ describe('the rotation flag on the wallet row', () => {
     expect((await stored(walletId)).rotating).toBe(true)
   })
 
-  // `op_time` and `payload` are bound into the seal's associated data, so a stored row stops opening if either moves
-  it('moves without changing anything the seal covers', async () => {
+  // `op_time` and `payload` are part of the seal's associated data. Changing either breaks the seal
+  it('changes without touching the sealed payload or its op time', async () => {
     const { ownerId, walletId } = await shared()
     const before = await stored(walletId)
 
@@ -139,11 +136,11 @@ describe('the rotation flag on the wallet row', () => {
 
     const after = await stored(walletId)
     expect(after.rotating).toBe(true)
-    // an unchanged row that was stamped again would be pushed to every holder for nothing
+    // stamping the row again would push it to every holder for nothing
     expect(after.syncedAt).toEqual(locked.syncedAt)
   })
 
-  // `protect` replaces the flag before a row reaches the store, so this writes through the store to leave the trigger as the only defence
+  // `protect` would replace the flag, so we write to the store directly to test the trigger alone
   it('survives a write that goes straight to the store with a newer op time', async () => {
     const { ownerId, walletId } = await shared()
     await lockWallet(caller(ownerId), walletId)

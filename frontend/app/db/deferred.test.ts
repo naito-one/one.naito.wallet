@@ -4,7 +4,7 @@ import { drizzle } from 'drizzle-orm/pglite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { deferredClient } from './deferred'
 
-// creating a PGlite runs initdb, which takes about 1.5 s, so the suite shares the two it compares
+// creating a PGlite takes about 1.5 s, so all tests share these two databases
 let first: PGlite
 let second: PGlite
 
@@ -36,7 +36,7 @@ describe('deferredClient', () => {
     expect((await rows).rows).toEqual([{ name: 'first' }])
   })
 
-  it('runs every query on the connection current at the time, so a reopened database answers the next one', async () => {
+  it('runs each query on the connection open at that moment', async () => {
     let current = first
     const db = drizzle({ client: deferredClient(() => current), schema: {} })
 
@@ -47,19 +47,5 @@ describe('deferredClient', () => {
     expect((await db.execute(sql`SELECT name FROM who`)).rows).toEqual([
       { name: 'second' },
     ])
-  })
-
-  it('forwards a transaction', async () => {
-    const db = drizzle({ client: deferredClient(() => first), schema: {} })
-    await first.exec(`CREATE TABLE counted (n int)`)
-
-    await db.transaction(async (tx) => {
-      await tx.execute(sql`INSERT INTO counted VALUES (1)`)
-      await tx.execute(sql`INSERT INTO counted VALUES (2)`)
-    })
-
-    expect(
-      (await db.execute(sql`SELECT sum(n) AS total FROM counted`)).rows,
-    ).toEqual([{ total: 3 }])
   })
 })

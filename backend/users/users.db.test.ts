@@ -14,11 +14,8 @@ import {
 import { InvalidRowError, Row } from '../sync/types'
 import { AccountKeys, replaceKeys, StaleRowError } from './users.service'
 
-/**
- * Runs the password change against Postgres, since what it must refuse and what it must do atomically are both decided by queries
- *
- * Each test commits and deletes what it wrote
- */
+// runs the password change against Postgres
+// each test commits and deletes what it wrote
 
 let fixtures: Fixtures
 
@@ -30,7 +27,7 @@ afterEach(async () => {
   await fixtures.cleanup()
 })
 
-// the database module opens a listener connection when it is imported, which would hold the process open after the last test
+// importing the database module opens a listener connection. It would keep the process running after the last test
 afterAll(async () => {
   await subscriber.close()
 })
@@ -49,7 +46,7 @@ function newKeys(authKey: string): AccountKeys {
 }
 
 /**
- * A user with a wallet they shared with a peer, and two known-users entries
+ * Create a user with a wallet shared with a peer, and two known-users entries
  */
 async function account() {
   const userId = await fixtures.user()
@@ -65,7 +62,7 @@ async function account() {
     walletId,
     grantedBy: userId,
   })
-  // a deleted grant, which a password change doesn't need to send
+  // a password change doesn't need to send a deleted grant
   await fixtures.grant({
     userId: await fixtures.user(),
     walletId,
@@ -78,13 +75,13 @@ async function account() {
 }
 
 /**
- * Grants as the client sends them signed again, dated `opTime`
+ * Grants signed again by the client, dated `opTime`
  */
 const resigned = (rows: Row[], opTime = LATER) =>
   rows.map((row) => ({ ...row, signature: 'AQ==', opTime }))
 
 /**
- * Known-users entries as the client sends them sealed again, dated `opTime`
+ * Known-users entries sealed again by the client, dated `opTime`
  */
 const resealed = (rows: Row[], opTime = LATER) =>
   rows.map((row) => ({ ...row, payload: 'AQ==', opTime }))
@@ -153,7 +150,7 @@ describe('replaceKeys', () => {
         .where(eq(users.id, userId))
     const before = await hash()
 
-    // the known-users entries are older than the stored ones, which fails the change after the keys and grants were written
+    // the known-users entries are older than the stored ones. The change fails after writing the keys and grants
     await expect(
       replaceKeys(
         caller(userId, sessionId),

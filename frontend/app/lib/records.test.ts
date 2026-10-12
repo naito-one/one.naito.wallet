@@ -83,7 +83,7 @@ const read = (id: string) =>
     .then((rows) => rows[0])
 
 /**
- * Two records naming each other, as `createTransfer` writes them
+ * Insert two records pointing at each other, as `createTransfer` does
  */
 async function paired(transfers: string) {
   return db.transaction(async (tx) => {
@@ -118,7 +118,7 @@ describe('an outside transfer', () => {
     expect(await db.select().from(schema.records)).toHaveLength(1)
   })
 
-  it('is edited alone, since there is no second half to follow', async () => {
+  it('is edited alone', async () => {
     const { transfers, groceries } = await wallet()
     const outside = await db.transaction((tx) =>
       insertRecord(tx, input({ categoryId: transfers })),
@@ -158,7 +158,7 @@ describe('an outside transfer', () => {
 })
 
 describe('a transfer between two accounts', () => {
-  it('carries an edit to its other half, taking the opposite value', async () => {
+  it('applies an edit to its other half, with the opposite amount', async () => {
     const { transfers } = await wallet()
     const { from, to } = await paired(transfers)
 
@@ -185,8 +185,8 @@ describe('a transfer between two accounts', () => {
     expect((await read(to))?.deleted).toBe(true)
   })
 
-  it('carries no edit across a link only one side names, which an import can leave', async () => {
-    // the halves have to name each other: a one-sided link is the import that held only one of the two accounts
+  it('does not apply an edit across a one-sided link', async () => {
+    // an import holding only one of the two accounts gives a one-sided link
     const { transfers } = await wallet()
     const one = await db.transaction((tx) =>
       insertRecord(tx, input({ categoryId: transfers })),
@@ -210,7 +210,7 @@ describe('a transfer between two accounts', () => {
   })
 })
 
-describe('changing which side of the wallet a record is on', () => {
+describe('changing whether a record is a transfer', () => {
   it('writes the other half when an ordinary record becomes a transfer', async () => {
     const { transfers, groceries } = await wallet()
     const id = await db.transaction((tx) =>
@@ -247,7 +247,7 @@ describe('changing which side of the wallet a record is on', () => {
     )
 
     const stored = (await read(id))!
-    // the category the user picked while the record was an expense, which it cannot keep as a transfer
+    // the expense's category. A transfer can't keep it
     await db.transaction((tx) =>
       writeRecord(
         tx,
@@ -262,7 +262,7 @@ describe('changing which side of the wallet a record is on', () => {
     expect((await read(from.transferId!))?.categoryId).toBe(transfers)
   })
 
-  it('keeps the transfers category a transfer already carries, rather than moving it to another one', async () => {
+  it('keeps the transfers category a transfer already carries', async () => {
     const { transfers, groceries } = await wallet()
     const second = crypto.randomUUID()
     await db.insert(schema.categories).values({
@@ -289,7 +289,7 @@ describe('changing which side of the wallet a record is on', () => {
     expect(transfers).not.toBe(second)
   })
 
-  it('sends the money to the account the user picked instead when a transfer is moved', async () => {
+  it('sends the money to the newly picked account when a transfer is moved', async () => {
     const { transfers } = await wallet()
     const { from, to } = await paired(transfers)
 
@@ -360,11 +360,11 @@ describe('changing which side of the wallet a record is on', () => {
     const half = (await read(lonely))!
     expect(half.transferId).not.toBe(one)
     expect((await read(half.transferId!))?.transferId).toBe(lonely)
-    // the record the one-sided link pointed at is somebody else's half and is left alone
+    // the record the link pointed at belongs to another transfer, so we leave it alone
     expect((await read(one))?.transferId).toBeNull()
   })
 
-  it('keeps the pairing a record carries when the edit says nothing about it', async () => {
+  it('keeps the pairing of a record when the edit leaves it out', async () => {
     const { transfers } = await wallet()
     const { from, to } = await paired(transfers)
 

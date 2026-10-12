@@ -41,61 +41,59 @@ function category(overrides: Partial<schema.Category> = {}): schema.Category {
 const transfers = () => category({ name: 'Transfers', key: TRANSFERS })
 
 describe('isTransfer', () => {
-  it('reads a half whose counterpart was never stored as a transfer', () => {
-    // the bug: an import that held only one side of the transfer, and a transfer to outside the wallet, both leave the link null
+  it('is true for a half whose counterpart was never stored', () => {
+    // an import holding one side of a transfer, or a transfer outside the wallet, has no link
     expect(isTransfer(transfers(), null)).toBe(true)
   })
 
-  it('reads a paired half as a transfer', () => {
+  it('is true for a paired half', () => {
     expect(isTransfer(transfers(), crypto.randomUUID())).toBe(true)
   })
 
-  it('reads a paired record as a transfer whatever category it carries', () => {
-    // updateRecord and deleteRecord already act on the pair, so the entry saying otherwise would be the one lying
+  it('is true for a paired record whatever category it carries', () => {
+    // updateRecord and deleteRecord act on the pair, so the record must show as a transfer too
     expect(isTransfer(category(), crypto.randomUUID())).toBe(true)
   })
 
-  it('reads a paired record whose category this device does not hold as a transfer', () => {
-    // a stream delivers categories and records separately, so holding the record without its category is ordinary
+  it('is true for a paired record whose category this device does not hold', () => {
+    // categories and records sync separately, so the record can arrive before its category
     expect(isTransfer(undefined, crypto.randomUUID())).toBe(true)
   })
 
-  it('reads an ordinary record as no transfer', () => {
+  it('is false for an ordinary record', () => {
     expect(isTransfer(category(), null)).toBe(false)
   })
 
-  it('reads a record of another protected category as no transfer', () => {
+  it('is false for a record of another protected category', () => {
     expect(isTransfer(category({ key: ADJUSTMENTS }), null)).toBe(false)
   })
 
-  it('cannot tell an unpaired record with no category held', () => {
+  it('is false for an unpaired record whose category this device does not hold', () => {
     expect(isTransfer(undefined, null)).toBe(false)
   })
 })
 
 describe('recordCategories', () => {
-  it('leaves out the transfers category, which the transfer actions own', () => {
+  it('leaves out the transfers category', () => {
     const groceries = category()
     const chosen = recordCategories([groceries, transfers()])
 
     expect(chosen).toEqual([groceries])
   })
 
-  it('keeps every other protected category, which a record may be filed under by hand', () => {
+  it('keeps every other protected category', () => {
     const adjustments = category({ key: ADJUSTMENTS })
 
     expect(recordCategories([adjustments])).toEqual([adjustments])
   })
 
   it('leaves out every duplicate of the transfers category', () => {
-    // nothing stops a wallet holding two, until the keyed defaults get deterministic ids (docs/decisions.md)
+    // the schema doesn't stop a wallet from holding two
     expect(recordCategories([transfers(), transfers()])).toEqual([])
   })
-})
 
-describe('recordCategories', () => {
-  it('keeps a category nested under the transfers category, which is no transfer itself', () => {
-    // only the `transfers` key makes a record a transfer, so a category the user nested under it is an ordinary one. categoryTree then shows it as a root, the way it shows any category whose parent is missing
+  it('keeps a category nested under the transfers category', () => {
+    // only the `transfers` key makes a record a transfer. A category under it is an ordinary one
     const transfersCategory = transfers()
     const nested = category({ categoryId: transfersCategory.id })
 
@@ -105,7 +103,7 @@ describe('recordCategories', () => {
 
 describe('categoryTree', () => {
   it('shows a category caught in a cycle as a root, so the user can repair it', () => {
-    // another device can write a cycle however carefully this one refuses to make one, and a category nobody can reach is one nobody can fix
+    // another device can write a cycle. A category missing from the tree could never be fixed
     const left = category()
     const right = category({ categoryId: left.id })
     left.categoryId = right.id
@@ -136,7 +134,7 @@ describe('categoryTree', () => {
     expect(seen.sort()).toEqual([left.id, right.id, loose.id, child.id].sort())
   })
 
-  it('hangs a category on a real parent even when that parent is in a cycle', () => {
+  it('keeps a category under its parent even when that parent is in a cycle', () => {
     const left = category()
     const right = category({ categoryId: left.id })
     left.categoryId = right.id
@@ -164,8 +162,8 @@ describe('categoryHeight', () => {
     expect(categoryHeight([root, middle, leaf], root.id)).toBe(3)
   })
 
-  it('answers rather than recursing for ever on a category caught in a cycle', () => {
-    // the user moving a looped category somewhere sensible is the way out of it, so this is the repair path rather than a curiosity
+  it('terminates on a category caught in a cycle', () => {
+    // moving a category out of the cycle is how the user repairs it
     const left = category()
     const right = category({ categoryId: left.id })
     left.categoryId = right.id
@@ -179,7 +177,7 @@ describe('recordCategory', () => {
   const PICKED = '00000000-0000-4000-8000-0000000000bb'
   const STORED = '00000000-0000-4000-8000-0000000000cc'
 
-  it('stores an ordinary record under the category the user picked', () => {
+  it('files an ordinary record under the category the user picked', () => {
     expect(
       recordCategory({
         transfer: false,
@@ -190,7 +188,7 @@ describe('recordCategory', () => {
     ).toBe(PICKED)
   })
 
-  it('stores a new transfer under the wallet transfers category, which the user never picks', () => {
+  it('files a new transfer under the transfers category of the wallet', () => {
     expect(
       recordCategory({
         transfer: true,
@@ -201,8 +199,8 @@ describe('recordCategory', () => {
     ).toBe(TRANSFERS_ID)
   })
 
-  it('leaves a stored transfer in the category it already carries', () => {
-    // a wallet can hold two categories with the key, and the one this record carries may not be the one `find` returns
+  it('keeps a stored transfer in the category it already carries', () => {
+    // a wallet can hold two categories with the key. `find` may return the other one
     expect(
       recordCategory({
         transfer: true,
@@ -213,7 +211,7 @@ describe('recordCategory', () => {
     ).toBe(STORED)
   })
 
-  it("ignores what the picker last held on a transfer, whose category is not the user's to choose", () => {
+  it('ignores the picked category on a transfer', () => {
     expect(
       recordCategory({
         transfer: true,
@@ -247,9 +245,7 @@ describe('recordCategory', () => {
   })
 })
 
-// ---------------------------------------------------------------------------
-// Against a real database, for what the queries answer for
-// ---------------------------------------------------------------------------
+// the tests below run against a real database
 
 let database: TestDatabase
 let db: TestDatabase['db']
@@ -271,7 +267,7 @@ const OTHER_WALLET = '00000000-0000-4000-8000-000000000002'
 const ACCOUNT = '00000000-0000-4000-8000-00000000000a'
 
 /**
- * Store a category directly, bypassing every check, which is how a row another device wrote arrives
+ * Store a category without any check, like a row synced from another device
  */
 async function store(overrides: Partial<schema.Category> = {}) {
   const row = category(overrides)
@@ -331,7 +327,7 @@ const read = (id: string) =>
     .then((rows) => rows[0])
 
 describe('insertDefaultCategories', () => {
-  it('derives the same identifiers for one wallet every time it runs', async () => {
+  it('derives the same ids for one wallet every time it runs', async () => {
     await db.transaction((tx) => insertDefaultCategories(tx, WALLET))
     const first = (await db.select().from(schema.categories)).map((c) => c.id)
     await database.truncate()
@@ -342,7 +338,7 @@ describe('insertDefaultCategories', () => {
     expect([...again].sort()).toEqual([...first].sort())
   })
 
-  it('derives different identifiers for another wallet', async () => {
+  it('derives different ids for another wallet', async () => {
     await db.transaction((tx) => insertDefaultCategories(tx, WALLET))
     const mine = new Set(
       (await db.select().from(schema.categories)).map((c) => c.id),
@@ -354,7 +350,7 @@ describe('insertDefaultCategories', () => {
     expect(theirs.some((id) => mine.has(id))).toBe(false)
   })
 
-  it('names a keyed category what the caller asked, leaving the others in English', async () => {
+  it('gives a keyed category the name the caller passed, and the others their English name', async () => {
     await db.transaction((tx) =>
       insertDefaultCategories(tx, WALLET, { [TRANSFERS]: 'Virement' }),
     )
@@ -364,8 +360,8 @@ describe('insertDefaultCategories', () => {
     expect(stored.find((c) => c.key === ADJUSTMENTS)?.name).toBe('Adjustments')
   })
 
-  it('identifies a keyed category by its place in the template, not by the name it was given', async () => {
-    // the name is translated, so deriving the identifier from it would give one wallet different rows per language
+  it('derives the id of a keyed category from its place in the template, not from its name', async () => {
+    // the name is translated, so an identifier derived from it would differ per language
     await db.transaction((tx) =>
       insertDefaultCategories(tx, WALLET, { [TRANSFERS]: 'Virement' }),
     )
@@ -381,8 +377,8 @@ describe('insertDefaultCategories', () => {
     expect(english.id).toBe(named.id)
   })
 
-  it('derives the identifier of a keyed category nested under an unkeyed parent', async () => {
-    // the parents of the two nested keyed defaults must be derived as well, or they are what ends up duplicated
+  it('derives the id of a keyed category nested under an unkeyed parent', async () => {
+    // the parents of the nested keyed defaults must be derived too, or they get duplicated
     await db.transaction((tx) => insertDefaultCategories(tx, WALLET))
     const stored = await db.select().from(schema.categories)
     const paid = stored.find((c) => c.key === DEBTS_PAID)!
@@ -390,15 +386,15 @@ describe('insertDefaultCategories', () => {
     expect(paid.categoryId).not.toBeNull()
     const parent = stored.find((c) => c.id === paid.categoryId)!
     expect(parent.key).toBeNull()
-    // seeding again lands on the same parent, so nothing is left behind
+    // seeding again gives the same parent
     await database.truncate()
     await db.transaction((tx) => insertDefaultCategories(tx, WALLET))
     const after = await db.select().from(schema.categories)
     expect(after.find((c) => c.key === DEBTS_PAID)!.categoryId).toBe(parent.id)
   })
 
-  it('seeds a tree the wallet has room for', async () => {
-    // the shipped defaults go two levels, so a wallet starts with a level of its own to spare
+  it('seeds a tree shallower than the maximum depth', async () => {
+    // the default categories are two levels deep, so the user has one level to spare
     await db.transaction((tx) => insertDefaultCategories(tx, WALLET))
     const stored = await db.select().from(schema.categories)
     const byId = new Map(stored.map((c) => [c.id, c]))
@@ -418,7 +414,7 @@ describe('insertCategory', () => {
     ...overrides,
   })
 
-  it('stores a root category carrying no key, which only the defaults have', async () => {
+  it('stores a root category without a key', async () => {
     const id = await db.transaction((tx) => insertCategory(tx, WALLET, input()))
 
     const stored = await read(id)
@@ -436,7 +432,7 @@ describe('insertCategory', () => {
     expect((await read(id))?.categoryId).toBe(parent.id)
   })
 
-  it('refuses a parent that would put the category past the last level', async () => {
+  it('refuses a parent that would put the category past the maximum depth', async () => {
     const root = await store()
     const second = await store({ categoryId: root.id })
     const third = await store({ categoryId: second.id })
@@ -448,7 +444,7 @@ describe('insertCategory', () => {
     ).rejects.toThrow(/past 3/)
   })
 
-  it('refuses a parent this device does not hold, which the database would accept', async () => {
+  it('refuses a parent this device does not hold', async () => {
     await expect(
       db.transaction((tx) =>
         insertCategory(tx, WALLET, input({ categoryId: crypto.randomUUID() })),
@@ -486,7 +482,7 @@ describe('moveCategory', () => {
     ...overrides,
   })
 
-  it('overwrites what the user filled in', async () => {
+  it('saves the values the user entered', async () => {
     const stored = await store()
     await db.transaction((tx) => moveCategory(tx, stored.id, input()))
 
@@ -513,7 +509,7 @@ describe('moveCategory', () => {
     ).rejects.toThrow(/its own parent/)
   })
 
-  it('refuses hanging a category under something already below it', async () => {
+  it('refuses moving a category under one of its descendants', async () => {
     const root = await store()
     const child = await store({ categoryId: root.id })
 
@@ -524,8 +520,8 @@ describe('moveCategory', () => {
     ).rejects.toThrow(/is below category/)
   })
 
-  it('refuses a move that would push what is under the category past the last level', async () => {
-    // a branch two levels tall cannot hang under a category that is already on the second
+  it('refuses a move that would push its descendants past the maximum depth', async () => {
+    // a branch two levels tall can't go under a category on the second level
     const root = await store()
     const second = await store({ categoryId: root.id })
     const branch = await store()
@@ -538,8 +534,8 @@ describe('moveCategory', () => {
     ).rejects.toThrow(/past 3/)
   })
 
-  it('answers rather than hanging when another device synced a cycle elsewhere in the wallet', async () => {
-    // nothing validates `categoryId` on the way in, so a cycle this device would refuse to make can still arrive
+  it('terminates when another device synced a cycle elsewhere in the wallet', async () => {
+    // we don't validate a synced `categoryId`, so a cycle can arrive from another device
     const left = await store()
     const right = await store({ categoryId: left.id })
     await db
@@ -556,8 +552,8 @@ describe('moveCategory', () => {
     expect((await read(moving.id))?.categoryId).toBe(parent.id)
   })
 
-  it('keeps the name of the transfers category, which the app names rather than the user', async () => {
-    // the record list shows "Transfer" and "Transfer outside" for it, so a name the user typed would never be seen
+  it('keeps the name of the transfers category', async () => {
+    // the record list shows "Transfer" and "Transfer outside" instead of the name
     const stored = await store({ key: TRANSFERS, name: 'Transfer' })
 
     await db.transaction((tx) =>
@@ -567,7 +563,7 @@ describe('moveCategory', () => {
     expect((await read(stored.id))?.name).toBe('Transfer')
   })
 
-  it('takes the name of another protected category, which the user may rename', async () => {
+  it('renames another protected category', async () => {
     const stored = await store({ key: ADJUSTMENTS, name: 'Adjustments' })
 
     await db.transaction((tx) =>
@@ -578,7 +574,7 @@ describe('moveCategory', () => {
   })
 
   it('moves a category caught in a cycle back up to be a root', async () => {
-    // a cycle synced from another device is repaired by moving one of its categories out of it, so this must answer
+    // moving a category out of a synced cycle is how the user repairs it
     const left = await store()
     const right = await store({ categoryId: left.id })
     await db
@@ -641,8 +637,8 @@ describe('removeCategory', () => {
     ).rejects.toThrow(/another wallet/)
   })
 
-  it('refuses merging into the transfers category, which would turn every record into a transfer', async () => {
-    // the record form keeps that category out of the picker for the same reason, but nothing legitimately merges into it, so the refusal belongs here rather than only there
+  it('refuses merging into the transfers category', async () => {
+    // the record form hides this category too, but the refusal must also hold here
     const stored = await store()
     const destination = await store({ key: TRANSFERS })
 
@@ -681,7 +677,7 @@ describe('removeCategory', () => {
     expect((await read(stored.id))?.deleted).toBe(true)
   })
 
-  it('moves a deleted record too, so nothing at all is left pointing at it', async () => {
+  it('moves deleted records too', async () => {
     const stored = await store()
     const destination = await store()
     const record = await storeRecord(stored.id, true)
@@ -695,7 +691,7 @@ describe('removeCategory', () => {
     expect(moved?.categoryId).toBe(destination.id)
   })
 
-  it('moves the categories under it up to its own parent rather than into the destination', async () => {
+  it('moves its children up to its own parent rather than into the destination', async () => {
     const root = await store()
     const merging = await store({ categoryId: root.id })
     const child = await store({ categoryId: merging.id })
@@ -706,7 +702,7 @@ describe('removeCategory', () => {
     expect((await read(child.id))?.categoryId).toBe(root.id)
   })
 
-  it('leaves the categories under a root it deleted as roots', async () => {
+  it('turns the children of a deleted root into roots', async () => {
     const merging = await store()
     const child = await store({ categoryId: merging.id })
     const destination = await store()
@@ -717,7 +713,7 @@ describe('removeCategory', () => {
   })
 
   it('merges a category into one of its own descendants', async () => {
-    // well defined: the records land on the descendant, and the branch moves up to where the category was
+    // the records move to the descendant, and the branch moves up to where the category was
     const merging = await store()
     const destination = await store({ categoryId: merging.id })
     const record = await storeRecord(merging.id)
@@ -735,7 +731,7 @@ describe('removeCategory', () => {
 })
 
 describe('categorySubtree', () => {
-  it('takes nothing when no category was named', () => {
+  it('is empty when no category is given', () => {
     const parent = category()
 
     expect(categorySubtree([parent], [])).toEqual(new Set())
@@ -752,7 +748,7 @@ describe('categorySubtree', () => {
     ).toEqual(new Set([parent.id, child.id, grandchild.id]))
   })
 
-  it('takes everything under each of the categories named', () => {
+  it('takes everything under each given category', () => {
     const food = category({ name: 'Food' })
     const groceries = category({ name: 'Groceries', categoryId: food.id })
     const rent = category({ name: 'Rent' })
@@ -762,13 +758,13 @@ describe('categorySubtree', () => {
     ).toEqual(new Set([food.id, groceries.id, rent.id]))
   })
 
-  it('takes a category the wallet does not hold as itself, so a filter naming it narrows to nothing', () => {
-    // the filter's ids come from a URL, which may name a category this device has since deleted
+  it('keeps a category the wallet does not hold, so a filter on it matches nothing', () => {
+    // the filter's ids come from the URL. A category may have been deleted since
     expect(categorySubtree([category()], ['gone'])).toEqual(new Set(['gone']))
   })
 
-  it('passes a cycle once instead of for ever', () => {
-    // another device can write a cycle however carefully this one refuses to make one
+  it('terminates on a cycle', () => {
+    // another device can write a cycle
     const left = category()
     const right = category({ categoryId: left.id })
     left.categoryId = right.id

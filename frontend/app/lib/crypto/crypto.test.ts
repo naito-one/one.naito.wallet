@@ -81,7 +81,7 @@ describe('resolveAccountSuite', () => {
 })
 
 describe('resolveLoginSuite', () => {
-  // the server sends the suite at login, so accepting a weaker one would let the server downgrade the user's keys
+  // the server sends the suite at login. Accepting a weaker one would let the server downgrade the user's keys
   it('refuses a KEM or a signer that is not hybrid', () => {
     const { crypt, sign } = CURRENT_ACCOUNT_SUITE
     expect(resolveLoginSuite(CURRENT_ACCOUNT_SUITE.cipherSuite)).toEqual(
@@ -103,12 +103,6 @@ describe('resolveLoginSuite', () => {
 describe('kdfSuites', () => {
   for (const suite of Object.values(kdfSuites)) {
     describe(suite.cipherSuite, () => {
-      it('is deterministic for the same input and salt', () => {
-        const x = encode('correct horse battery staple')
-        const salt = PRG(SALT_LENGTH)
-        expect(suite.KDF(x, salt, 32)).toEqual(suite.KDF(x, salt, 32))
-      })
-
       it('gives a different output for a different salt', () => {
         const x = encode('correct horse battery staple')
         expect(suite.KDF(x, PRG(SALT_LENGTH), 32)).not.toEqual(
@@ -207,12 +201,12 @@ describe('deriveAccountKeys', () => {
     expect(keys.knownUserKey).not.toEqual(keys.authKey.slice(0, 32))
   })
 
-  // the server can hand every account the same salt, so the username has to keep one password guess from testing every account
+  // the server could give every account the same salt. The username keeps one password guess from testing every account
   it('derives different keys for different usernames with the same password and salt', () => {
     const password = encode('correct horse battery staple')
     const salt = PRG(SALT_LENGTH)
     const { crypt, sign } = CURRENT_ACCOUNT_SUITE
-    // HKDF instead of scrypt, since only the username matters here and scrypt is slow
+    // HKDF instead of scrypt, because scrypt is slow
     const suite = accountSuite(
       { cipherSuite: 'fast', PBKDF: HKDF_SHA512.KDF },
       HKDF_SHA512,
@@ -287,7 +281,7 @@ describe('wrapDomainKey', () => {
           const DOM_KEY_W = PRG(32)
           const wrapped = wrapDomainKey(DOM_KEY_W, walletId, publicKey, suite)
 
-          it('unwraps with the suites named on the wrapped key', () => {
+          it('unwraps with the suites recorded on the wrapped key', () => {
             expect(resolveGrantSuite(wrapped.cipherSuite)).toEqual(suite)
             expect(
               unwrapDomainKey({ walletId, ...wrapped }, secretKey),

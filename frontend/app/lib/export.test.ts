@@ -38,7 +38,7 @@ afterEach(async () => {
 const uuid = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 
-// the occurrence of the planned payment the fixture dismisses, which is also the day its schedule starts
+// the dismissed occurrence of the fixture's planned payment. Also the start of its schedule
 const DISMISSED_DATE = new Date('2026-01-10T00:00:00.000Z')
 
 const WALLET = uuid(1)
@@ -59,12 +59,12 @@ const JANUARY = new Date('2026-01-01T00:00:00.000Z')
 const FEBRUARY = new Date('2026-02-01T00:00:00.000Z')
 
 /**
- * A span covering January 2026, which holds the record and the planned payment of the fixture
+ * January 2026. Holds the fixture's record and planned payment
  */
 const IN_SPAN: Range = { from: JANUARY, to: FEBRUARY }
 
 /**
- * A span a year before anything the fixture holds
+ * A span a year before every row of the fixture
  */
 const OUT_OF_SPAN: Range = {
   from: new Date('2025-01-01T00:00:00.000Z'),
@@ -98,7 +98,8 @@ function idsOf(
   return contentRows(selection, name).map((row) => row.id as string)
 }
 
-// account and category hold a record, the planned payment is the only row naming the other account, the debt and one of the labels
+// one account and category have a record
+// the planned payment is the only row referencing the other account, the debt and one label
 function fixture(): Map<ClientSyncTable, Row[]> {
   const sync = { opTime: JANUARY, deleted: false }
   return contentsOf({
@@ -289,12 +290,12 @@ describe('selectForExport', () => {
     expect(idsOf(selection, 'categories')).toContain(FOOD)
   })
 
-  it('keeps the protected categories, which every wallet needs whatever the filter', () => {
+  it('keeps the protected categories whatever the filter', () => {
     const selection = selectForExport(fixture(), filterOf(), OUT_OF_SPAN)
     expect(idsOf(selection, 'categories')).toEqual([TRANSFERS_CATEGORY])
   })
 
-  it('keeps a planned payment with an occurrence in the span, though no record of it exists', () => {
+  it('keeps a planned payment with an occurrence in the span, even without a record', () => {
     const selection = selectForExport(fixture(), filterOf(), IN_SPAN)
     expect(idsOf(selection, 'planned')).toEqual([PLANNED])
   })
@@ -313,14 +314,14 @@ describe('selectForExport', () => {
     expect(idsOf(selection, 'planned')).toEqual([])
   })
 
-  it('keeps the account, debt and label a planned payment is the only row naming', () => {
+  it('keeps an account, debt and label that only a planned payment references', () => {
     const selection = selectForExport(fixture(), filterOf(), IN_SPAN)
     expect(idsOf(selection, 'accounts')).toContain(OTHER_ACCOUNT)
     expect(idsOf(selection, 'debts')).toEqual([DEBT])
     expect(idsOf(selection, 'labels')).toContain(PLANNED_LABEL)
   })
 
-  it('leaves out an account, debt and label nothing it exports names', () => {
+  it('leaves out an account, debt and label that no exported row references', () => {
     const selection = selectForExport(
       fixture(),
       filterOf({ accountIds: [ACCOUNT] }),
@@ -331,7 +332,7 @@ describe('selectForExport', () => {
     expect(idsOf(selection, 'labels')).toEqual([LABEL])
   })
 
-  it('keeps a label link only where it exports both ends', () => {
+  it('keeps a record label only when it exports both the record and the label', () => {
     const selection = selectForExport(
       fixture(),
       filterOf({ accountIds: [ACCOUNT] }),
@@ -348,7 +349,7 @@ describe('selectForExport', () => {
 })
 
 describe('selectWholeWallet', () => {
-  it('keeps every row of the wallet, whatever names what', () => {
+  it('keeps every row of the wallet', () => {
     const selection = selectWholeWallet(fixture())
 
     expect(idsOf(selection, 'records').sort()).toEqual(
@@ -367,7 +368,7 @@ describe('selectWholeWallet', () => {
     expect(idsOf(selection, 'planned')).toEqual([PLANNED])
   })
 
-  it('keeps an account, category and label no record names', () => {
+  it('keeps an account, category and label that no record references', () => {
     const bare = contentsOf({
       accounts: contentRows(fixture(), 'accounts'),
       categories: contentRows(fixture(), 'categories'),
@@ -396,8 +397,8 @@ describe('the all-time span', () => {
   })
 })
 
-describe('the file an export writes', () => {
-  it('names no part of the wallet it holds no row of', () => {
+describe('an export file', () => {
+  it('leaves out every table without rows', () => {
     const selection = selectForExport(fixture(), filterOf(), OUT_OF_SPAN)
 
     const written = buildWalletExport(WALLET_ROW, selection, new Date())
@@ -405,7 +406,7 @@ describe('the file an export writes', () => {
     expect(Object.keys(written.data.contents)).toEqual(['categories'])
   })
 
-  it('leaves the wallet off every row, since the envelope names it once', () => {
+  it('leaves the wallet id off every row', () => {
     const selection = selectWholeWallet(fixture())
 
     const written = buildWalletExport(WALLET_ROW, selection, new Date())
@@ -420,7 +421,7 @@ describe('the file an export writes', () => {
 })
 
 describe('exportFileName', () => {
-  // the day the user sees, which is the one their own clock is on rather than UTC
+  // the day in the device's time zone, not UTC
   const DAY = DateTime.fromJSDate(JANUARY).toISODate()
 
   it('names the file after the wallet and the day it was written', () => {
@@ -429,7 +430,7 @@ describe('exportFileName', () => {
     )
   })
 
-  it('falls back to a plain name for a wallet whose name has nothing a file name can carry', () => {
+  it('falls back to a generic name when the wallet name has no usable characters', () => {
     expect(exportFileName('???', JANUARY)).toBe(
       `wallet-${DAY}.one.naito.wallet.json`,
     )
@@ -472,7 +473,7 @@ describe('a wallet exported and imported again', () => {
     expect(records[0]!.id).not.toBe(RECORD)
   })
 
-  it('holds the wallet the file names, with its currency', async () => {
+  it('keeps the wallet name and currency', async () => {
     const selection = selectForExport(fixture(), filterOf(), IN_SPAN)
     const text = JSON.stringify(
       buildWalletExport(WALLET_ROW, selection, new Date()),
@@ -535,7 +536,7 @@ describe('a wallet exported and imported again', () => {
       'Rent',
     ])
     expect(link!.labelId).toBe(labels.find((l) => l.name === 'Rent')!.id)
-    // the dismissal still says which occurrence of the copied payment it dismisses, so that occurrence doesn't come back as waiting
+    // the dismissal must point at the copied payment, or the occurrence would show as waiting again
     expect(entry).toMatchObject({
       id: occurrenceId(planned!.id, DISMISSED_DATE, 'entry'),
       plannedId: planned!.id,

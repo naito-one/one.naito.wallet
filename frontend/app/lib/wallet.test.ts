@@ -101,7 +101,7 @@ function record(over: Partial<Row> = {}): Row {
   }
 }
 
-// the second occurrence of the monthly schedule every fixture here is on
+// second occurrence of the monthly schedule used by every fixture
 const FEBRUARY = occurrencesFrom(JANUARY, 'FREQ=MONTHLY', 2, 'UTC')[1]!
 
 describe('remapWallet', () => {
@@ -117,7 +117,7 @@ describe('remapWallet', () => {
     expect(copiedAccount!.name).toBe('Cash')
   })
 
-  it('leaves the operation time off a copy, so the triggers stamp it as a new local write', () => {
+  it('leaves the op time off a copy, so the triggers stamp it as a new local write', () => {
     const copies = remapWallet(
       contentsOf({ accounts: [account()] }),
       WALLET,
@@ -126,7 +126,7 @@ describe('remapWallet', () => {
     expect(contentRows(copies, 'accounts')[0]).not.toHaveProperty('opTime')
   })
 
-  it('points a reference at the copy of the row it named', () => {
+  it('points each reference at the copy of its target', () => {
     const copies = remapWallet(
       contentsOf({
         accounts: [account()],
@@ -223,7 +223,7 @@ describe('remapWallet', () => {
     )
   })
 
-  it("derives a one-time planned payment's occurrence, which no recurrence rule expands", () => {
+  it('derives the occurrence of a one-time planned payment', () => {
     const copies = remapWallet(
       contentsOf({
         accounts: [account()],

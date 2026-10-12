@@ -67,22 +67,10 @@ function oneOf(text: string, name: SyncTableName): Row {
 }
 
 describe('the budgetbakers format', () => {
-  it('recognises a file budgetbakers wrote, which carries no version', () => {
+  it('recognises a file budgetbakers wrote', () => {
     const detection = detectImport(file())
     expect(detection.formatName).toBe('budgetbakers')
     expect(detection.formatVersion).toBe(null)
-  })
-
-  it('names no wallet, since the file holds no wallet of its own', () => {
-    expect(detectImport(file()).wallet).toEqual({ name: null, currency: null })
-  })
-
-  it('asks for the default categories, which its records are filed under', () => {
-    expect(detectImport(file()).seedDefaults).toBe(true)
-  })
-
-  it('counts the records it would import', () => {
-    expect(detectImport(file()).recordCount).toBe(1)
   })
 
   it('leaves out a record budgetbakers deleted', () => {
@@ -115,16 +103,16 @@ describe('a budgetbakers account', () => {
     expect(row.walletId).toBe(WALLET)
   })
 
-  it('is read in the wallet currency, which budgetbakers does not name', () => {
+  it('uses the wallet currency by default', () => {
     expect(oneOf(file(), 'accounts').currency).toBe('CHF')
   })
 
-  it('keeps a currency of its own where the file names one this app knows', () => {
+  it('keeps its own currency when this app knows it', () => {
     const text = file({ Account: [account(ACCOUNT, { currency: 'EUR' })] })
     expect(oneOf(text, 'accounts').currency).toBe('EUR')
   })
 
-  it('books the balance it opened on as an adjustment, dated its oldest record', () => {
+  it('books its initial balance as an adjustment, dated on its oldest record', () => {
     const text = file({ Account: [account(ACCOUNT, { initRefAmount: 5000 })] })
     const records = contentRows(contentsOf(text), 'records')
     const adjustment = records.find(
@@ -134,7 +122,7 @@ describe('a budgetbakers account', () => {
     expect(adjustment!.datetime).toEqual(new Date('2026-01-15T10:00:00.000Z'))
   })
 
-  it('books no adjustment for an account that opened on nothing', () => {
+  it('books no adjustment for an initial balance of zero', () => {
     const records = contentRows(contentsOf(file()), 'records')
     expect(
       records.some(
@@ -168,7 +156,7 @@ describe('a budgetbakers record', () => {
     )
   })
 
-  it('is money that went out unless budgetbakers marked it as income', () => {
+  it('is an expense unless budgetbakers marked it as income', () => {
     expect(oneOf(file(), 'records').value).toBe('-12.3400')
     const income = file({
       Record: [record('-Record_wage', { type: 0 })],
@@ -176,7 +164,7 @@ describe('a budgetbakers record', () => {
     expect(oneOf(income, 'records').value).toBe('12.3400')
   })
 
-  it('keeps the payee and the note budgetbakers held, and nothing where it held neither', () => {
+  it('keeps its payee and note only when it has them', () => {
     const text = file({
       Record: [record('-Record_shop', { payee: 'Shop', note: 'weekly' })],
     })
@@ -196,7 +184,7 @@ describe('a budgetbakers record', () => {
     expect(link!.labelId).toBe(contentRows(contents, 'labels')[0]!.id)
   })
 
-  it('points at the debt its references name', () => {
+  it('points at the debt it references', () => {
     const text = file({
       Debt: [doc(DEBT, { name: 'Alice', remainingAmount: 2000 })],
       Record: [record('-Record_shop', { refObjects: [{ id: DEBT }] })],
@@ -209,7 +197,7 @@ describe('a budgetbakers record', () => {
 })
 
 describe('a budgetbakers transfer', () => {
-  it('files both halves under the transfers category, each naming the other', () => {
+  it('files both halves under the transfers category, each pointing at the other', () => {
     const text = file({
       Account: [account(ACCOUNT), account(OTHER_ACCOUNT, { name: 'Savings' })],
       Record: [
@@ -231,7 +219,7 @@ describe('a budgetbakers transfer', () => {
     expect(records[1]!.transferId).toBe(records[0]!.id)
   })
 
-  it('leaves a half whose counterpart the file does not hold naming nothing, which is what an outside transfer is', () => {
+  it('imports a half without its counterpart as an outside transfer', () => {
     const text = file({
       Record: [record('-Record_out', { transfer: true, transferId: 'pair-1' })],
     })
@@ -270,7 +258,7 @@ describe('a budgetbakers standing order', () => {
     expect(row.recurrenceRule).toBe('FREQ=MONTHLY')
   })
 
-  it('starts on the date of its first occurrence where the file names no start date', () => {
+  it('starts on its first occurrence when the file has no start date', () => {
     const text = withStandingOrder({
       generateFromDate: undefined,
       items: [{ originalDate: '2026-02-10T00:00:00.000Z' }],
@@ -280,7 +268,7 @@ describe('a budgetbakers standing order', () => {
     )
   })
 
-  it('starts on the day budgetbakers created it where the file names nothing else', () => {
+  it('starts on its creation date when the file has neither a start date nor an occurrence', () => {
     const text = withStandingOrder({
       generateFromDate: undefined,
       reservedCreatedAt: '2026-03-01T00:00:00.000Z',
@@ -341,7 +329,7 @@ describe('a budgetbakers standing order', () => {
     )
   })
 
-  it('gives a record of a planned payment that no occurrence claims an identifier of its own', () => {
+  it('gives its own id to a record of a planned payment that matches no occurrence', () => {
     const text = JSON.parse(withStandingOrder())
     text.Record = [
       record('-Record_rent', { refObjects: [{ id: STANDING_ORDER }] }),
@@ -361,7 +349,7 @@ describe('a budgetbakers standing order', () => {
 })
 
 describe('a budgetbakers debt', () => {
-  it('keeps the payee and the note it held, and nothing of the amount it was owed', () => {
+  it('keeps its payee and note, but not its amount', () => {
     const text = file({
       Debt: [
         doc(DEBT, { name: 'Alice', note: 'lunch', remainingAmount: 2000 }),

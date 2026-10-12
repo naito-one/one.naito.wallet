@@ -28,20 +28,12 @@ import {
   WalletNotFoundError,
 } from './types'
 
-/**
- * Tests the sync engine in isolation from real infrastructure: no Postgres, no LISTEN/NOTIFY, no Encore runtime
- *
- * `runSyncStream` takes its storage and change-notification dependencies as plain interfaces precisely so they can be swapped for the in-memory fakes below. The Postgres-backed implementations are never imported here
- */
-
-// ---------------------------------------------------------------------------
-// Test doubles
-// ---------------------------------------------------------------------------
+// runs the sync engine against in-memory fakes, without Postgres or the Encore runtime
 
 /**
- * An in-memory `SyncStore` mirroring the real one's last-write-wins contract
+ * An in-memory `SyncStore` with the same last-write-wins rule as the real one
  *
- * Takes the same `SyncTableConfig` a registered table produces, and resolves id/domain/opTime/deleted the same way `createDrizzleSyncStore` does — off `config.keys` — rather than duplicating those key names by hand. A row's domain is still read off a plain property, so this only mirrors a table whose `domain` column lives on its own row; a table needing `joinDomain` to reach its domain isn't exercised by this fake
+ * Reads column names from `config.keys`, like `createDrizzleSyncStore`. Doesn't support `joinDomain`
  */
 class FakeSyncStore implements SyncStore {
   // the fake table configs below never read it
@@ -108,7 +100,8 @@ class FakeSyncStore implements SyncStore {
         existing &&
         (existing[this.keys.opTime] as Date) >= (row[this.keys.opTime] as Date)
       ) {
-        continue // mirror the `replace_if_newer` trigger and silently ignore stale writes
+        // mirror the `replace_if_newer` trigger
+        continue
       }
       // mirror the `stamp_synced_at` trigger
       this.rows.set(id, { ...row, [this.keys.syncedAt]: new Date() })
@@ -117,12 +110,12 @@ class FakeSyncStore implements SyncStore {
 }
 
 /**
- * An in-memory `SyncEvents`, where `emit` simulates a NOTIFY arriving with no database involved
+ * An in-memory `SyncEvents`. `emit` simulates a NOTIFY
  */
 class FakeSyncEvents implements SyncEvents {
   private handlers = new Set<(payload: Changes) => void | Promise<void>>()
   /**
-   * Settles once a stream listens for changes, which it does right after replying to the handshake, so it says the stream is up
+   * Settles once a stream listens for changes. A stream listens right after replying to the handshake
    */
   readonly listening: Promise<void>
   private ready!: () => void
@@ -147,7 +140,9 @@ class FakeSyncEvents implements SyncEvents {
   }
 
   /**
-   * Deliver a notification, and settle once every listener has handled it. A listener that fails ends its own stream rather than throwing here
+   * Deliver a notification and wait until every listener handled it
+   *
+   * A failing listener ends its own stream instead of throwing here
    */
   async emit(payload: Changes): Promise<void> {
     await Promise.all([...this.handlers].map((handler) => handler(payload)))
@@ -155,13 +150,13 @@ class FakeSyncEvents implements SyncEvents {
 }
 
 /**
- * A `SyncStream` a test can push incoming messages into and read sent messages from
+ * A `SyncStream` the test pushes messages into and reads sent messages from
  */
 class TestStream implements SyncStream {
   readonly sent: SyncOutMessage[] = []
   closed = false
   private queue: { msg: SyncInMessage; handled: () => void }[] = []
-  // the message the server is working on, which it tells us it is done with by asking for the next one
+  // settles the message the server is handling. The server asks for the next message when done
   private handling?: () => void
   private waiting: ((result: IteratorResult<SyncInMessage>) => void) | null =
     null
@@ -198,7 +193,7 @@ class TestStream implements SyncStream {
   /**
    * Send `msg` to the server
    *
-   * @returns A promise settling once the server has handled it, acknowledgement included. The server asks for the next message only once it is done with this one, so asking is what tells us. A message the stream ends under settles too, so nothing awaits a stream that closed
+   * @returns A promise settling once the server handled `msg`, acknowledgement included. Also settles when the stream ends
    */
   push(msg: SyncInMessage): Promise<void> {
     if (this.ended) {
@@ -223,7 +218,7 @@ class TestStream implements SyncStream {
 
   end(): void {
     this.ended = true
-    // whatever the server was handling it is done with, or never will be
+    // the server will never finish the message it was handling
     this.settle()
     for (const { handled } of this.queue.splice(0)) {
       handled()
@@ -262,9 +257,9 @@ class TestStream implements SyncStream {
 }
 
 /**
- * A standalone registration against the real `accounts` schema, so that column resolution is exercised for real
+ * A registration on the real `accounts` schema, to test the column resolution
  *
- * Registered without importing `sync/tables/accounts.ts`, which would pull in the real database module
+ * We don't import `sync/tables/accounts.ts`, because it imports the real database module
  */
 const testAccountTable = defineSyncTable({
   name: 'account-test',
@@ -276,11 +271,11 @@ const testAccountTable = defineSyncTable({
     syncedAt: accounts.syncedAt,
     domain: accounts.walletId,
   },
-  // no db access for this test, so we just say yes. the access restriction is table specific and not tested here
+  // the access checks are table specific and tested against Postgres
   canAccess: async () => true,
   canWrite: async () => true,
   async protect(domainId, row, oldRow) {
-    // prevent the user from relocating to another wallet
+    // keep the row in the stream's wallet
     return {
       ...row,
       walletId: domainId,
@@ -296,7 +291,7 @@ function makeRow(overrides: Partial<Row> = {}): Row {
   return {
     id: crypto.randomUUID(),
     walletId: DOMAIN,
-    // opaque to the engine, so a readable marker stands in for ciphertext
+    // the engine never reads the payload, so readable text stands in for ciphertext
     payload: 'Groceries',
     cipherSuite: 'test',
     opTime: new Date('2026-01-01T00:00:00.000Z'),
@@ -342,7 +337,7 @@ describe('sync engine', () => {
     return { ...testAccountTable, ...overrides }
   }
 
-  // live pushes only, leaving out the reply to the handshake and acknowledgements
+  // live pushes, without the handshake reply and acknowledgements
   function pushed() {
     return stream.sent.filter((m) => !m.initial && m.ack === undefined)
   }
@@ -384,7 +379,7 @@ describe('sync engine', () => {
 
   it('also sends a row stored shortly before the client was last online', async () => {
     const lastOnline = new Date('2026-02-15T00:00:00.000Z')
-    // stamped just before the client disconnected, but committed just after, so neither sync would see it without the margin
+    // stamped just before the client disconnected, but committed just after. Without the margin, neither sync would see it
     const straddling = makeRow({
       syncedAt: new Date(lastOnline.valueOf() - LAST_ONLINE_MARGIN / 2),
     })
@@ -444,7 +439,6 @@ describe('sync engine', () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
     const row = makeRow()
-    // the server is done with the message, so an acknowledgement it hasn't sent by now is one it never sends
     await stream.push({
       rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
     })
@@ -771,7 +765,8 @@ describe('sync engine', () => {
   it("applies the table's protect function to an incoming row", async () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
-    // the protect function of `testAccountTable` moves every row into the stream's wallet. each real table's protect is tested against Postgres in sync/tables/protect.db.test.ts
+    // `testAccountTable` moves every row into the stream's wallet
+    // protect.db.test.ts tests each real table's protect
     const row = makeRow({ walletId: OTHER_DOMAIN, payload: 'Sneaky' })
     await stream.push({
       rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
