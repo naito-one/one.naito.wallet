@@ -1,11 +1,12 @@
 import { DateTime, Duration, type DateTimeUnit } from 'luxon'
 
 /**
- * A span of time a list is narrowed to: either a duration ending now, or one calendar period
+ * A span of time a list is narrowed to: a duration ending now, one calendar period, or every moment a wallet can hold something on
  */
 export type Span =
   | { type: 'duration'; duration: Duration }
   | { type: 'period'; unit: DateTimeUnit }
+  | { type: 'all' }
 
 /**
  * The moments a chart or a list covers, `from` included and `to` excluded
@@ -52,9 +53,19 @@ export function durationParts(span: Span & { type: 'duration' }): {
 }
 
 /**
- * Every span the user chooses from, durations first. An index into this array is what the picker tracks
+ * The span covering every moment, which only the export offers: a page reading records out of the database would load the whole wallet to show them
  */
-export const SPANS: Span[] = [...DURATION_SPANS, ...PERIOD_SPANS]
+export const ALL_TIME_SPAN: Span = { type: 'all' }
+
+/**
+ * Every span the user chooses from, durations first and all time last. An index into this array is what the picker tracks
+ */
+export const SPANS: Span[] = [...DURATION_SPANS, ...PERIOD_SPANS, ALL_TIME_SPAN]
+
+/**
+ * Which span covers all time, as an index into `SPANS`
+ */
+export const ALL_TIME = SPANS.indexOf(ALL_TIME_SPAN)
 
 /**
  * The span a list starts on, which is the current calendar year
@@ -63,13 +74,20 @@ export const DEFAULT_SPAN = SPANS.findIndex(
   (span) => span.type === 'period' && span.unit === 'year',
 )
 
+// the ends of the all-time range, far enough out that no record a user can date and no occurrence a schedule can reach falls outside them
+const ALL_TIME_FROM = new Date(Date.UTC(1900, 0, 1))
+const ALL_TIME_TO = new Date(Date.UTC(2200, 0, 1))
+
 /**
  * The moments a span covers, `from` included and `to` excluded
  *
- * @param page How many periods back from the current one, for a period span. A duration always ends now, so it ignores this
+ * @param page How many periods back from the current one, for a period span. A duration always ends now, and all time has no periods either, so both ignore this
  */
 export function spanRange(span: Span, page: number): Range {
   const now = DateTime.now()
+  if (span.type === 'all') {
+    return { from: ALL_TIME_FROM, to: ALL_TIME_TO }
+  }
   if (span.type === 'duration') {
     return { from: now.minus(span.duration).toJSDate(), to: now.toJSDate() }
   }
@@ -87,7 +105,10 @@ export function spanRange(span: Span, page: number): Range {
  * A duration is named by how long it is and a period by its unit, so no name is ever a position in `SPANS`: reordering that array would otherwise change which span an existing link asks for
  */
 export function spanKey(span: Span): string {
-  if (span.type !== 'duration') {
+  if (span.type === 'all') {
+    return 'all'
+  }
+  if (span.type === 'period') {
     return span.unit
   }
   const { unit, count } = durationParts(span)
@@ -129,7 +150,7 @@ export function rangeDays(range: Range): number {
  */
 export function previousRange(span: Span | null, range: Range): Range {
   const shift =
-    span === null
+    span === null || span.type === 'all'
       ? rangeLength(range)
       : span.type === 'duration'
         ? span.duration
@@ -169,7 +190,8 @@ export function nextRange(span: Span | null, range: Range): Range {
       to: start.plus({ [span.unit]: 1 }).toJSDate(),
     }
   }
-  const length = span === null ? rangeLength(range) : span.duration
+  const length =
+    span === null || span.type === 'all' ? rangeLength(range) : span.duration
   const start = DateTime.fromJSDate(range.to)
   return { from: start.toJSDate(), to: start.plus(length).toJSDate() }
 }

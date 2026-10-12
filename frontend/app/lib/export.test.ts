@@ -1,0 +1,545 @@
+import { DateTime } from 'luxon'
+import { eq } from 'drizzle-orm'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import * as schema from '~/db/schema'
+import { createTestDatabase, type TestDatabase } from '~/db/testing'
+import {
+  contentRows,
+  syncTables,
+  type ClientSyncTable,
+  type Row,
+  type SyncTableName,
+} from '~/sync/registry'
+import { TRANSFERS } from './categories'
+import { exportFileName, selectForExport, selectWholeWallet } from './export'
+import { buildWalletExport } from './import/one.naito.wallet'
+import { detectImport } from './import/registry'
+import { defaultRecordFilter, type RecordFilter } from './recordFilter'
+import { occurrenceId } from './recurrence'
+import { ALL_TIME, spanRange, SPANS, type Range } from './spans'
+import { writeWallet } from './wallet'
+
+let database: TestDatabase
+let db: TestDatabase['db']
+
+beforeAll(async () => {
+  database = await createTestDatabase()
+  db = database.db
+})
+
+afterAll(async () => {
+  await database.close()
+})
+
+afterEach(async () => {
+  await database.truncate()
+})
+
+const uuid = (n: number) =>
+  `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+
+// the occurrence of the planned payment the fixture dismisses, which is also the day its schedule starts
+const DISMISSED_DATE = new Date('2026-01-10T00:00:00.000Z')
+
+const WALLET = uuid(1)
+const COPY = uuid(2)
+const ACCOUNT = uuid(3)
+const OTHER_ACCOUNT = uuid(4)
+const FOOD = uuid(5)
+const GROCERIES = uuid(6)
+const TRANSFERS_CATEGORY = uuid(7)
+const LABEL = uuid(8)
+const PLANNED_LABEL = uuid(9)
+const DEBT = uuid(10)
+const PLANNED = uuid(11)
+const RECORD = uuid(12)
+const LATE_RECORD = uuid(13)
+
+const JANUARY = new Date('2026-01-01T00:00:00.000Z')
+const FEBRUARY = new Date('2026-02-01T00:00:00.000Z')
+
+/**
+ * A span covering January 2026, which holds the record and the planned payment of the fixture
+ */
+const IN_SPAN: Range = { from: JANUARY, to: FEBRUARY }
+
+/**
+ * A span a year before anything the fixture holds
+ */
+const OUT_OF_SPAN: Range = {
+  from: new Date('2025-01-01T00:00:00.000Z'),
+  to: new Date('2025-02-01T00:00:00.000Z'),
+}
+
+const WALLET_ROW: schema.Wallet = {
+  id: WALLET,
+  name: 'Household',
+  currency: 'CHF',
+  created: JANUARY,
+  opTime: JANUARY,
+  deleted: false,
+}
+
+function contentsOf(
+  rows: Partial<Record<SyncTableName, Row[]>>,
+): Map<ClientSyncTable, Row[]> {
+  return new Map(
+    Object.entries(rows).map(([name, list]) => [
+      syncTables[name as SyncTableName],
+      list!,
+    ]),
+  )
+}
+
+function idsOf(
+  selection: Map<ClientSyncTable, Row[]>,
+  name: SyncTableName,
+): string[] {
+  return contentRows(selection, name).map((row) => row.id as string)
+}
+
+// account and category hold a record, the planned payment is the only row naming the other account, the debt and one of the labels
+function fixture(): Map<ClientSyncTable, Row[]> {
+  const sync = { opTime: JANUARY, deleted: false }
+  return contentsOf({
+    accounts: [
+      {
+        id: ACCOUNT,
+        walletId: WALLET,
+        name: 'Cash',
+        color: '#fff',
+        currency: 'CHF',
+        created: JANUARY,
+        ...sync,
+      },
+      {
+        id: OTHER_ACCOUNT,
+        walletId: WALLET,
+        name: 'Savings',
+        color: '#eee',
+        currency: 'CHF',
+        created: JANUARY,
+        ...sync,
+      },
+    ],
+    categories: [
+      {
+        id: FOOD,
+        walletId: WALLET,
+        categoryId: null,
+        name: 'Food',
+        color: '#fff',
+        icon: 'x',
+        key: null,
+        ...sync,
+      },
+      {
+        id: GROCERIES,
+        walletId: WALLET,
+        categoryId: FOOD,
+        name: 'Groceries',
+        color: '#fff',
+        icon: 'x',
+        key: null,
+        ...sync,
+      },
+      {
+        id: TRANSFERS_CATEGORY,
+        walletId: WALLET,
+        categoryId: null,
+        name: 'Transfers',
+        color: '#fff',
+        icon: 'x',
+        key: TRANSFERS,
+        ...sync,
+      },
+    ],
+    labels: [
+      {
+        id: LABEL,
+        walletId: WALLET,
+        name: 'Holiday',
+        color: '#fff',
+        ...sync,
+      },
+      {
+        id: PLANNED_LABEL,
+        walletId: WALLET,
+        name: 'Rent',
+        color: '#fff',
+        ...sync,
+      },
+    ],
+    debts: [
+      {
+        id: DEBT,
+        walletId: WALLET,
+        payee: 'Alice',
+        description: null,
+        closed: false,
+        created: JANUARY,
+        ...sync,
+      },
+    ],
+    planned: [
+      {
+        id: PLANNED,
+        accountId: OTHER_ACCOUNT,
+        toAccountId: null,
+        categoryId: GROCERIES,
+        debtId: DEBT,
+        name: 'Weekly shop',
+        value: '-40.0000',
+        payee: null,
+        description: null,
+        startDate: DISMISSED_DATE,
+        recurrenceRule: 'FREQ=MONTHLY',
+        timezone: 'UTC',
+        autoValidate: false,
+        created: JANUARY,
+        ...sync,
+      },
+    ],
+    planned_labels: [
+      { id: uuid(20), plannedId: PLANNED, labelId: PLANNED_LABEL, ...sync },
+    ],
+    planned_entries: [
+      {
+        id: occurrenceId(PLANNED, DISMISSED_DATE, 'entry'),
+        plannedId: PLANNED,
+        plannedDate: DISMISSED_DATE,
+        ...sync,
+      },
+    ],
+    records: [
+      {
+        id: RECORD,
+        accountId: ACCOUNT,
+        categoryId: GROCERIES,
+        debtId: null,
+        transferId: null,
+        plannedId: null,
+        value: '-12.3400',
+        payee: 'Shop',
+        description: null,
+        datetime: new Date('2026-01-15T00:00:00.000Z'),
+        created: JANUARY,
+        ...sync,
+      },
+      {
+        id: LATE_RECORD,
+        accountId: OTHER_ACCOUNT,
+        categoryId: FOOD,
+        debtId: null,
+        transferId: null,
+        plannedId: null,
+        value: '-99.0000',
+        payee: null,
+        description: null,
+        datetime: new Date('2026-03-15T00:00:00.000Z'),
+        created: JANUARY,
+        ...sync,
+      },
+    ],
+    record_labels: [
+      { id: uuid(22), recordId: RECORD, labelId: LABEL, ...sync },
+    ],
+  })
+}
+
+function filterOf(over: Partial<RecordFilter> = {}): RecordFilter {
+  return { ...defaultRecordFilter(), ...over }
+}
+
+describe('selectForExport', () => {
+  it('keeps only the records the span covers', () => {
+    const selection = selectForExport(fixture(), filterOf(), IN_SPAN)
+    expect(idsOf(selection, 'records')).toEqual([RECORD])
+  })
+
+  it('keeps only the records the chosen accounts hold', () => {
+    const selection = selectForExport(
+      fixture(),
+      filterOf({ accountIds: [OTHER_ACCOUNT] }),
+      IN_SPAN,
+    )
+    expect(idsOf(selection, 'records')).toEqual([])
+  })
+
+  it('keeps a record filed under a category below the chosen one', () => {
+    const selection = selectForExport(
+      fixture(),
+      filterOf({ categoryIds: [FOOD] }),
+      IN_SPAN,
+    )
+    expect(idsOf(selection, 'records')).toEqual([RECORD])
+  })
+
+  it('keeps only the records carrying one of the chosen labels', () => {
+    const selection = selectForExport(
+      fixture(),
+      filterOf({ labelIds: [PLANNED_LABEL] }),
+      IN_SPAN,
+    )
+    expect(idsOf(selection, 'records')).toEqual([])
+  })
+
+  it('keeps the ancestors of a category it exports', () => {
+    const selection = selectForExport(fixture(), filterOf(), IN_SPAN)
+    expect(idsOf(selection, 'categories')).toContain(FOOD)
+  })
+
+  it('keeps the protected categories, which every wallet needs whatever the filter', () => {
+    const selection = selectForExport(fixture(), filterOf(), OUT_OF_SPAN)
+    expect(idsOf(selection, 'categories')).toEqual([TRANSFERS_CATEGORY])
+  })
+
+  it('keeps a planned payment with an occurrence in the span, though no record of it exists', () => {
+    const selection = selectForExport(fixture(), filterOf(), IN_SPAN)
+    expect(idsOf(selection, 'planned')).toEqual([PLANNED])
+  })
+
+  it('leaves out a planned payment whose occurrences all fall outside the span', () => {
+    const selection = selectForExport(fixture(), filterOf(), OUT_OF_SPAN)
+    expect(idsOf(selection, 'planned')).toEqual([])
+  })
+
+  it('leaves out a planned payment the chosen accounts do not hold', () => {
+    const selection = selectForExport(
+      fixture(),
+      filterOf({ accountIds: [ACCOUNT] }),
+      IN_SPAN,
+    )
+    expect(idsOf(selection, 'planned')).toEqual([])
+  })
+
+  it('keeps the account, debt and label a planned payment is the only row naming', () => {
+    const selection = selectForExport(fixture(), filterOf(), IN_SPAN)
+    expect(idsOf(selection, 'accounts')).toContain(OTHER_ACCOUNT)
+    expect(idsOf(selection, 'debts')).toEqual([DEBT])
+    expect(idsOf(selection, 'labels')).toContain(PLANNED_LABEL)
+  })
+
+  it('leaves out an account, debt and label nothing it exports names', () => {
+    const selection = selectForExport(
+      fixture(),
+      filterOf({ accountIds: [ACCOUNT] }),
+      IN_SPAN,
+    )
+    expect(idsOf(selection, 'accounts')).toEqual([ACCOUNT])
+    expect(idsOf(selection, 'debts')).toEqual([])
+    expect(idsOf(selection, 'labels')).toEqual([LABEL])
+  })
+
+  it('keeps a label link only where it exports both ends', () => {
+    const selection = selectForExport(
+      fixture(),
+      filterOf({ accountIds: [ACCOUNT] }),
+      IN_SPAN,
+    )
+    expect(idsOf(selection, 'record_labels')).toHaveLength(1)
+    expect(idsOf(selection, 'planned_labels')).toEqual([])
+  })
+
+  it('keeps the dismissed occurrences of a planned payment it exports', () => {
+    const selection = selectForExport(fixture(), filterOf(), IN_SPAN)
+    expect(idsOf(selection, 'planned_entries')).toHaveLength(1)
+  })
+})
+
+describe('selectWholeWallet', () => {
+  it('keeps every row of the wallet, whatever names what', () => {
+    const selection = selectWholeWallet(fixture())
+
+    expect(idsOf(selection, 'records').sort()).toEqual(
+      [RECORD, LATE_RECORD].sort(),
+    )
+    expect(idsOf(selection, 'accounts').sort()).toEqual(
+      [ACCOUNT, OTHER_ACCOUNT].sort(),
+    )
+    expect(idsOf(selection, 'categories').sort()).toEqual(
+      [FOOD, GROCERIES, TRANSFERS_CATEGORY].sort(),
+    )
+    expect(idsOf(selection, 'labels').sort()).toEqual(
+      [LABEL, PLANNED_LABEL].sort(),
+    )
+    expect(idsOf(selection, 'debts')).toEqual([DEBT])
+    expect(idsOf(selection, 'planned')).toEqual([PLANNED])
+  })
+
+  it('keeps an account, category and label no record names', () => {
+    const bare = contentsOf({
+      accounts: contentRows(fixture(), 'accounts'),
+      categories: contentRows(fixture(), 'categories'),
+      labels: contentRows(fixture(), 'labels'),
+      debts: contentRows(fixture(), 'debts'),
+    })
+
+    const selection = selectWholeWallet(bare)
+
+    expect(idsOf(selection, 'accounts')).toHaveLength(2)
+    expect(idsOf(selection, 'categories')).toHaveLength(3)
+    expect(idsOf(selection, 'labels')).toHaveLength(2)
+    expect(idsOf(selection, 'debts')).toEqual([DEBT])
+  })
+})
+
+describe('the all-time span', () => {
+  it('covers every record of the wallet, however it is dated', () => {
+    const range = spanRange(SPANS[ALL_TIME]!, 0)
+
+    const selection = selectForExport(fixture(), filterOf(), range)
+
+    expect(idsOf(selection, 'records').sort()).toEqual(
+      [RECORD, LATE_RECORD].sort(),
+    )
+  })
+})
+
+describe('the file an export writes', () => {
+  it('names no part of the wallet it holds no row of', () => {
+    const selection = selectForExport(fixture(), filterOf(), OUT_OF_SPAN)
+
+    const written = buildWalletExport(WALLET_ROW, selection, new Date())
+
+    expect(Object.keys(written.data.contents)).toEqual(['categories'])
+  })
+
+  it('leaves the wallet off every row, since the envelope names it once', () => {
+    const selection = selectWholeWallet(fixture())
+
+    const written = buildWalletExport(WALLET_ROW, selection, new Date())
+
+    expect(written.data.wallet.id).toBe(WALLET)
+    for (const rows of Object.values(written.data.contents)) {
+      for (const row of rows) {
+        expect(row).not.toHaveProperty('walletId')
+      }
+    }
+  })
+})
+
+describe('exportFileName', () => {
+  // the day the user sees, which is the one their own clock is on rather than UTC
+  const DAY = DateTime.fromJSDate(JANUARY).toISODate()
+
+  it('names the file after the wallet and the day it was written', () => {
+    expect(exportFileName('Household budget', JANUARY)).toBe(
+      `household-budget-${DAY}.one.naito.wallet.json`,
+    )
+  })
+
+  it('falls back to a plain name for a wallet whose name has nothing a file name can carry', () => {
+    expect(exportFileName('???', JANUARY)).toBe(
+      `wallet-${DAY}.one.naito.wallet.json`,
+    )
+  })
+})
+
+describe('a wallet exported and imported again', () => {
+  it('holds the records of the span, under the new wallet', async () => {
+    const selection = selectForExport(fixture(), filterOf(), IN_SPAN)
+    const text = JSON.stringify(
+      buildWalletExport(WALLET_ROW, selection, new Date()),
+    )
+    const detection = detectImport(text)
+    const input = {
+      name: detection.wallet.name!,
+      currency: detection.wallet.currency!,
+    }
+    await db.transaction((tx) =>
+      writeWallet(tx, COPY, input, {
+        contents: detection.build(COPY, input.currency),
+        seedDefaults: detection.seedDefaults,
+      }),
+    )
+
+    const accounts = await db
+      .select()
+      .from(schema.accounts)
+      .where(eq(schema.accounts.walletId, COPY))
+    const records = await db.select().from(schema.records)
+    expect(accounts.map((account) => account.name).sort()).toEqual([
+      'Cash',
+      'Savings',
+    ])
+    expect(records).toHaveLength(1)
+    expect(records[0]!.value).toBe('-12.3400')
+    expect(records[0]!.datetime).toEqual(new Date('2026-01-15T00:00:00.000Z'))
+    expect(records[0]!.accountId).toBe(
+      accounts.find((account) => account.name === 'Cash')!.id,
+    )
+    expect(records[0]!.id).not.toBe(RECORD)
+  })
+
+  it('holds the wallet the file names, with its currency', async () => {
+    const selection = selectForExport(fixture(), filterOf(), IN_SPAN)
+    const text = JSON.stringify(
+      buildWalletExport(WALLET_ROW, selection, new Date()),
+    )
+    const detection = detectImport(text)
+    const input = {
+      name: detection.wallet.name!,
+      currency: detection.wallet.currency!,
+    }
+    await db.transaction((tx) =>
+      writeWallet(tx, COPY, input, {
+        contents: detection.build(COPY, input.currency),
+        seedDefaults: detection.seedDefaults,
+      }),
+    )
+    const [wallet] = await db
+      .select()
+      .from(schema.wallets)
+      .where(eq(schema.wallets.id, COPY))
+    expect(wallet!.name).toBe('Household')
+    expect(wallet!.currency).toBe('CHF')
+  })
+
+  it('holds the planned payment with its label, its debt and the occurrence that was dismissed', async () => {
+    const selection = selectForExport(fixture(), filterOf(), IN_SPAN)
+    const text = JSON.stringify(
+      buildWalletExport(WALLET_ROW, selection, new Date()),
+    )
+    const detection = detectImport(text)
+    await db.transaction((tx) =>
+      writeWallet(
+        tx,
+        COPY,
+        { name: 'Copy', currency: 'CHF' },
+        {
+          contents: detection.build(COPY, 'CHF'),
+          seedDefaults: detection.seedDefaults,
+        },
+      ),
+    )
+
+    const [planned] = await db.select().from(schema.planned)
+    const [debt] = await db.select().from(schema.debts)
+    const [link] = await db.select().from(schema.plannedLabels)
+    const [entry] = await db.select().from(schema.plannedEntries)
+    const labels = await db.select().from(schema.labels)
+    expect(planned).toMatchObject({
+      name: 'Weekly shop',
+      value: '-40.0000',
+      recurrenceRule: 'FREQ=MONTHLY',
+      timezone: 'UTC',
+      startDate: DISMISSED_DATE,
+      debtId: debt!.id,
+    })
+    expect(planned!.id).not.toBe(PLANNED)
+    expect(debt).toMatchObject({ payee: 'Alice', closed: false })
+    expect(link!.plannedId).toBe(planned!.id)
+    expect(labels.map((label) => label.name).sort()).toEqual([
+      'Holiday',
+      'Rent',
+    ])
+    expect(link!.labelId).toBe(labels.find((l) => l.name === 'Rent')!.id)
+    // the dismissal still says which occurrence of the copied payment it dismisses, so that occurrence doesn't come back as waiting
+    expect(entry).toMatchObject({
+      id: occurrenceId(planned!.id, DISMISSED_DATE, 'entry'),
+      plannedId: planned!.id,
+      plannedDate: DISMISSED_DATE,
+    })
+  })
+})

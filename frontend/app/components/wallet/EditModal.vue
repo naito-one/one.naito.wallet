@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm'
 import * as z from 'zod'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
+import { DEFAULT_CURRENCY } from '~/lib/accounts'
 import { coercedString, runAfterRedraw } from '~/utils'
 
 const wallet = defineModel<schema.Wallet | null>({ required: true })
@@ -17,6 +18,7 @@ const formSchema = computed(() =>
     name: coercedString.pipe(
       z.string().nonempty({ error: t('validation.nonempty') }),
     ),
+    currency: z.string(),
   }),
 )
 
@@ -24,11 +26,15 @@ type Schema = z.output<typeof formSchema.value>
 
 const state = reactive<Schema>({
   name: '',
+  currency: DEFAULT_CURRENCY,
 })
 
 watch(wallet, (edited) => {
   state.name = edited?.name ?? ''
+  state.currency = edited?.currency ?? DEFAULT_CURRENCY
 })
+
+const currencyItems = useCurrencyItems()
 
 const busy = ref(false)
 
@@ -43,7 +49,7 @@ async function onSubmit() {
   try {
     await db
       .update(schema.wallets)
-      .set({ name: state.name })
+      .set({ name: state.name, currency: state.currency })
       .where(eq(schema.wallets.id, edited.id))
     wallet.value = null
   } catch (e) {
@@ -59,6 +65,15 @@ async function onSubmit() {
       <UForm :schema="formSchema" :state="state" @submit="onSubmit">
         <UFormField required :label="$t('general.name')" name="name">
           <UInput v-model="state.name" autofocus />
+        </UFormField>
+
+        <UFormField
+          required
+          :label="$t('general.currency')"
+          name="currency"
+          class="mt-2"
+        >
+          <USelect v-model="state.currency" :items="currencyItems" />
         </UFormField>
 
         <div class="mt-6 flex gap-2">

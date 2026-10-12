@@ -29,7 +29,7 @@ afterAll(async () => {
 })
 
 describe('sessionActive', () => {
-  it('is true for a session that exists and hasn’t expired', async () => {
+  it("is true for a session that exists and hasn't expired", async () => {
     const sessionId = await fixtures.session(await fixtures.user())
 
     expect(await sessionActive(sessionId)).toBe(true)
@@ -53,7 +53,7 @@ describe('sessionActive', () => {
 })
 
 describe('deleteOtherSessions', () => {
-  it('leaves the caller’s session alone and ends every other one of that user', async () => {
+  it("leaves the caller's session alone and ends every other one of that user", async () => {
     const userId = await fixtures.user()
     const caller = await fixtures.session(userId)
     const otherDevice = await fixtures.session(userId)

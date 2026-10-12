@@ -30,6 +30,16 @@ export interface BalanceInput {
  */
 export const CURRENCIES = ['CHF', 'EUR', 'GBP', 'USD'] as const
 
+/**
+ * The currency a wallet and its accounts start on, before the user picks one
+ */
+export const DEFAULT_CURRENCY = CURRENCIES[0]
+
+/**
+ * The colour a new account is given before the user picks one, which is also what an imported account with no colour of its own takes
+ */
+export const DEFAULT_ACCOUNT_COLOR = '#bf1e4e'
+
 export interface AccountInput {
   name: string
   color: string

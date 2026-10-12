@@ -74,7 +74,7 @@ export interface StatisticsView {
    */
   detailIds: string[]
   details: schema.Record[]
-  // TODO: one currency for the whole wallet, which is what every total on screen assumes. a wallet holding accounts in several currencies needs a rate before its accounts can be added up at all
+  // the wallet's own currency, which every total on screen assumes its accounts are in. a wallet holding accounts in several currencies needs a rate before those accounts can be added up at all
   currency: string
   loading: boolean
 }
@@ -94,6 +94,7 @@ export default function useStatisticsView(
   const statistics = useWalletStatistics(walletId, filter, labelsWanted)
   const { categories, categoriesById } = useWalletCategories(walletId)
   const { labels } = useWalletLabels(walletId)
+  const currency = useWalletCurrency(walletId)
 
   const loading = useFirstSync(
     ['accounts', 'categories', 'records'],
@@ -148,7 +149,7 @@ export default function useStatisticsView(
     labelIdsByRecord: statistics.labelIdsByRecord.value,
     detailIds: statistics.detailIds.value,
     details: statistics.details.value,
-    currency: 'CHF',
+    currency: currency.value,
     loading: loading.value,
   }))
 

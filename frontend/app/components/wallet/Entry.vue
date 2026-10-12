@@ -33,6 +33,7 @@ const emit = defineEmits<{
   share: []
   rename: []
   fork: []
+  export: []
   delete: []
 }>()
 
@@ -180,6 +181,14 @@ const actions = computed<Action[]>(() => {
       disabled: !item.canWrite || item.unopened || !canModify(item),
       overflow: true,
       select: () => emit('rename'),
+    },
+    {
+      icon: 'material-symbols:download-rounded',
+      text: t('components.walletEntry.actions.export'),
+      // nothing of a wallet this device can't open is readable, so there is nothing to write to a file
+      disabled: item.unopened,
+      overflow: true,
+      select: () => emit('export'),
     },
     {
       icon: 'material-symbols:content-copy-outline-rounded',

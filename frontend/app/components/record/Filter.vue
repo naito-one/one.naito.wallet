@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { AccountWithBalance } from '~/lib/accounts'
 import * as schema from '~/db/schema'
 import { categoryAncestors } from '~/lib/categories'
 import {
@@ -14,7 +13,7 @@ import {
 // TODO: placeholder until the records page's interface is designed. The categories are a flat list here, where the design wants the recursive CategoryTree with more than one row selectable
 const props = withDefaults(
   defineProps<{
-    accounts: AccountWithBalance[]
+    accounts: schema.Account[]
     categories: schema.Category[]
     labels: schema.Label[]
     filter: RecordFilter

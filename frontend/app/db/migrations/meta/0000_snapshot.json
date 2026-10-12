@@ -1,5 +1,5 @@
 {
-  "id": "c70aa321-8c75-4b3d-a39e-bc00c1eb43f5",
+  "id": "a98964d8-46e9-4f87-89d4-86b32075c949",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1084,6 +1084,12 @@
         },
         "name": {
           "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
           "type": "text",
           "primaryKey": false,
           "notNull": true

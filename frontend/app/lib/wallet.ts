@@ -1,10 +1,24 @@
 import { and, eq, getTableColumns, isNull } from 'drizzle-orm'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
-import type { ClientSyncTable, Row } from '~/sync/registry'
+import { contentRows, type ClientSyncTable, type Row } from '~/sync/registry'
 import { createLocalStore, type LocalTx } from '~/sync/store'
 import { insertDefaultCategories } from './categories'
+import type { ImportDetection } from './import/types'
+import { plannedZone } from './planned'
+import { occurrenceId, occurrencesThrough } from './recurrence'
 import { claimWallet, forgetDomainKey, ownKeySource, session } from './session'
+
+/**
+ * What the user chooses when they create or rename a wallet
+ */
+export interface WalletInput {
+  name: string
+  /**
+   * The currency the wallet reports in, and what an account of it starts on. One of `CURRENCIES`
+   */
+  currency: string
+}
 
 /**
  * Store a grant to ourselves on each of `walletIds` under a fresh domain key, which claims it on the server, and record it as the key's source (docs/security-whitepaper.md, Section 8.1)
@@ -25,10 +39,59 @@ async function claim(tx: LocalTx, walletIds: string[]) {
  *
  * Without an account we hold no keys to wrap a domain key with, so the wallet is stored without a grant and stays on this device until `claimLocalWallets` claims it. A session with no connection claims it here like any other, and its grant waits in the outbox
  */
-async function insertWallet(tx: LocalTx, id: string, name: string) {
-  await tx.insert(schema.wallets).values({ id, name, created: new Date() })
+async function insertWallet(tx: LocalTx, id: string, input: WalletInput) {
+  await tx.insert(schema.wallets).values({
+    id,
+    name: input.name,
+    currency: input.currency,
+    created: new Date(),
+  })
   if (session.value) {
     await claim(tx, [id])
+  }
+}
+
+/**
+ * Store the rows of a wallet, parents before the rows that name them
+ *
+ * The rows are stored as they were handed over, so the caller is the one that points them at the wallet and gives them their ids
+ */
+export async function writeContents(
+  tx: LocalTx,
+  contents: Map<ClientSyncTable, Row[]>,
+) {
+  const tables = [...contents.keys()].sort((a, b) => a.level - b.level)
+  for (const table of tables) {
+    const rows = contents.get(table)!
+    if (rows.length > 0) {
+      await tx.insert(table.table).values(rows)
+    }
+  }
+}
+
+/**
+ * Store a wallet and whatever it starts with: the default categories, rows a file or another wallet gave it, or both
+ *
+ * @param options.contents Rows already pointed at `walletId` and already given their ids
+ * @param options.seedDefaults Whether to give the wallet the default categories. A fork and an import of our own format bring their own categories, so they ask for none
+ * @param categoryNames The name to give a keyed default category, by its key, for the ones the app names itself rather than the user. The caller translates them, since this is not a component
+ */
+export async function writeWallet(
+  tx: LocalTx,
+  walletId: string,
+  input: WalletInput,
+  options: {
+    contents?: Map<ClientSyncTable, Row[]>
+    seedDefaults: boolean
+  },
+  categoryNames: Partial<Record<string, string>> = {},
+) {
+  await insertWallet(tx, walletId, input)
+  if (options.seedDefaults) {
+    await insertDefaultCategories(tx, walletId, categoryNames)
+  }
+  if (options.contents) {
+    await writeContents(tx, options.contents)
   }
 }
 
@@ -39,16 +102,48 @@ async function insertWallet(tx: LocalTx, id: string, name: string) {
  * @returns The new wallet's id
  */
 export async function createWallet(
-  name: string,
+  input: WalletInput,
   categoryNames: Partial<Record<string, string>> = {},
 ) {
   const walletId = crypto.randomUUID()
-  await db.transaction(async (tx) => {
-    await insertWallet(tx, walletId, name)
-    // a fork copies the categories of the wallet it came from instead, so only a wallet created from nothing gets the defaults
-    await insertDefaultCategories(tx, walletId, categoryNames)
-  })
+  await db.transaction((tx) =>
+    writeWallet(tx, walletId, input, { seedDefaults: true }, categoryNames),
+  )
   return walletId
+}
+
+/**
+ * Create a wallet from a file the user chose, holding what that file carried
+ *
+ * The rows are built here rather than when the file was read, since every row has to name the wallet that only exists now, and an account the file gave no currency falls back to the one the user picked
+ *
+ * @param categoryNames The name to give a keyed default category, by its key, for a file that brings no categories of its own
+ * @returns The new wallet's id
+ */
+export async function importWallet(
+  detection: ImportDetection,
+  input: WalletInput,
+  categoryNames: Partial<Record<string, string>> = {},
+) {
+  const walletId = crypto.randomUUID()
+  const contents = detection.build(walletId, input.currency)
+  await db.transaction((tx) =>
+    writeWallet(
+      tx,
+      walletId,
+      input,
+      { contents, seedDefaults: detection.seedDefaults },
+      categoryNames,
+    ),
+  )
+  return walletId
+}
+
+/**
+ * Every row of `walletId` this device holds, deleted rows left out, which is what an export writes and a fork copies
+ */
+export async function walletContents(walletId: string) {
+  return createLocalStore(db).walletContents(walletId)
 }
 
 /**
@@ -150,41 +245,125 @@ export async function walletHasUnopenedRows(walletId: string) {
 /**
  * Copy a wallet this device holds into a new one, under new ids and a new domain key, shared with no one. It holds what this device held, deleted rows left out
  *
- * TODO: planned occurrences will derive their ids from the planned payment's with uuidv5, so a fork will have to derive them again from the copy's
- *
  * @returns The new wallet's id
  */
 export async function forkWallet(walletId: string, name: string) {
-  const contents = await createLocalStore(db).walletContents(walletId)
+  const [wallet] = await db
+    .select({ currency: schema.wallets.currency })
+    .from(schema.wallets)
+    .where(eq(schema.wallets.id, walletId))
+  if (!wallet) {
+    throw new Error(`No wallet ${walletId} to fork`)
+  }
+  const contents = await walletContents(walletId)
   const forkId = crypto.randomUUID()
+  await db.transaction((tx) =>
+    writeWallet(
+      tx,
+      forkId,
+      { name, currency: wallet.currency },
+      {
+        contents: remapWallet(contents, walletId, forkId),
+        seedDefaults: false,
+      },
+    ),
+  )
+  return forkId
+}
+
+/**
+ * The rows of one wallet as the rows of another: every row under an id of its own, every reference pointed at the copy of the row it named
+ *
+ * A row whose required reference has no copy is left out, and so is everything that required it in turn, since a fork of a wallet this device only partly holds would otherwise store a row pointing at nothing
+ *
+ * An occurrence of a planned payment carries an id derived from that payment's, so the copies derive theirs from the copy of the payment. A record or an entry the schedule does not account for keeps the fresh id it was given, which is what a record the user moved off its occurrence is
+ *
+ * Total: every map of rows produces a map of rows, and nothing is written, so a caller can count what a file would store before storing any of it
+ */
+export function remapWallet(
+  contents: Map<ClientSyncTable, Row[]>,
+  sourceWalletId: string,
+  targetWalletId: string,
+): Map<ClientSyncTable, Row[]> {
   // every old id to its copy's
-  const idMatcher = new Map<string, string>([[walletId, forkId]])
+  const idMatcher = new Map<string, string>([[sourceWalletId, targetWalletId]])
   for (const rows of contents.values()) {
     for (const row of rows) {
       idMatcher.set(row.id as string, crypto.randomUUID())
     }
   }
+  deriveOccurrenceIds(contents, idMatcher)
 
-  await db.transaction(async (tx) => {
-    await insertWallet(tx, forkId, name)
-    // parents first, so a row whose parent was left out is left out too
-    const tables = [...contents.keys()].sort((a, b) => a.level - b.level)
-    for (const table of tables) {
-      const copies: Row[] = []
-      for (const row of contents.get(table)!) {
-        const copy = copyWithIds(table, row, idMatcher)
-        if (copy) {
-          copies.push(copy)
-        } else {
-          idMatcher.delete(row.id as string)
-        }
-      }
-      if (copies.length > 0) {
-        await tx.insert(table.table).values(copies)
+  const copies = new Map<ClientSyncTable, Row[]>()
+  // parents first, so a row whose parent was left out is left out too
+  const tables = [...contents.keys()].sort((a, b) => a.level - b.level)
+  for (const table of tables) {
+    const kept: Row[] = []
+    for (const row of contents.get(table)!) {
+      const copy = copyWithIds(table, row, idMatcher)
+      if (copy) {
+        kept.push(copy)
+      } else {
+        idMatcher.delete(row.id as string)
       }
     }
-  })
-  return forkId
+    copies.set(table, kept)
+  }
+  return copies
+}
+
+/**
+ * Point the copy of every occurrence at the id its planned payment's copy derives, in place in `idMatcher`
+ *
+ * A dismissed occurrence says which date it stands for, so its id is derived from that date alone. A validated one does not: the record carries the date the user gave it, which may be any day. So the schedule is walked instead, and a record is recognised as an occurrence when its id is the one some date of that schedule derives. The walk stops once every record of the payment is accounted for
+ */
+function deriveOccurrenceIds(
+  contents: Map<ClientSyncTable, Row[]>,
+  idMatcher: Map<string, string>,
+) {
+  const entries = contentRows(contents, 'planned_entries')
+  const records = contentRows(contents, 'records')
+  for (const row of contentRows(contents, 'planned')) {
+    const oldId = row.id as string
+    const newId = idMatcher.get(oldId)!
+    const zone = plannedZone(row as unknown as schema.Planned)
+
+    for (const entry of entries) {
+      if (entry.plannedId !== oldId) {
+        continue
+      }
+      const date = entry.plannedDate as Date
+      if (entry.id === occurrenceId(oldId, date, 'entry')) {
+        idMatcher.set(entry.id as string, occurrenceId(newId, date, 'entry'))
+      }
+    }
+
+    const pending = new Set(
+      records
+        .filter((record) => record.plannedId === oldId)
+        .map((record) => record.id as string),
+    )
+    const claim = (date: Date) => {
+      // the two halves of a validated planned transfer, which derive from the same date under different domains
+      for (const domain of ['records', 'records:in'] as const) {
+        const derived = occurrenceId(oldId, date, domain)
+        if (pending.delete(derived)) {
+          idMatcher.set(derived, occurrenceId(newId, date, domain))
+        }
+      }
+      return pending.size === 0
+    }
+    if (pending.size === 0) {
+      continue
+    }
+    const rule = row.recurrenceRule as string | null
+    if (rule) {
+      occurrencesThrough(row.startDate as Date, rule, zone, claim)
+    } else {
+      // a payment that happens once is its own only occurrence, and `occurrencesThrough` answers it without walking anything
+      claim(row.startDate as Date)
+    }
+  }
 }
 
 /**

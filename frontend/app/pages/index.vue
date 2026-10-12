@@ -1,12 +1,7 @@
 <script setup lang="ts">
 import * as schema from '~/db/schema'
-import { session, unverifiedIssuer } from '~/lib/session'
-import {
-  forkWallet,
-  keepWalletOffline,
-  walletHasUnopenedRows,
-} from '~/lib/wallet'
-import { WALLET_TABLES } from '~/sync/registry'
+import { unverifiedIssuer } from '~/lib/session'
+import { forkWallet, keepWalletOffline } from '~/lib/wallet'
 import type { WalletItem } from '~/lib/walletItem'
 import { runAfterRedraw } from '~/utils'
 
@@ -17,8 +12,8 @@ definePageMeta({
 
 const { t } = useI18n()
 const failed = useErrorToast()
-const { $sync } = useNuxtApp()
 const toast = useToast()
+const { completeWallet } = useWalletCompletion()
 
 const { items, latest, peers, keptOffline, queries } = useWalletItems(
   t('pages.index.sharedWallet'),
@@ -65,6 +60,7 @@ const revoking = ref<{
   grant: schema.WalletGrant
 } | null>(null)
 const deleting = ref<WalletItem | null>(null)
+const exporting = ref<WalletItem | null>(null)
 const continuing = ref<WalletItem | null>(null)
 // the wallet being copied, so its button stays disabled until the copy is stored
 const forking = ref<string | null>(null)
@@ -75,24 +71,6 @@ function startRevoke(grant: schema.WalletGrant) {
   if (sharing.value) {
     revoking.value = { item: sharing.value, grant }
   }
-}
-
-/**
- * Whether the server can still complete what this device holds of the wallet, which forking needs it to do unless the wallet is already kept available offline
- *
- * Once access is revoked nothing can be downloaded any more, and a wallet we hold no key for was never readable, so in both cases what is stored here is all there will ever be. A wallet whose issuer we have to verify downloads rows we can't open, which is no better. The streams of a wallet another session is rotating are refused until it ends, and so are those of one whose rotation this device left behind in a session that ended
- */
-function canDownload(item: WalletItem): boolean {
-  return Boolean(
-    session.value &&
-    $sync.status.online &&
-    !item.revoked &&
-    !item.unopened &&
-    item.hasKey &&
-    !item.unverified &&
-    !item.stuck &&
-    (!item.rotating || item.rotatingHere),
-  )
 }
 
 /**
@@ -108,26 +86,9 @@ async function fork(item: WalletItem) {
   // make sure we draw the fork button as loading before we start doing the work
   await runAfterRedraw()
   try {
-    if (!keptOffline.value.has(item.wallet.id)) {
-      if (!canDownload(item)) {
-        incomplete.value = item
-        return
-      }
-      try {
-        await $sync.settle(WALLET_TABLES, [item.wallet.id])
-      } catch (e) {
-        console.warn(
-          `Could not download the whole of wallet ${item.wallet.id} before forking it`,
-          e,
-        )
-        incomplete.value = item
-        return
-      }
-      // a row the streams delivered that we couldn't open is kept apart from the wallet's tables, so the fork would miss it whatever the streams downloaded
-      if (await walletHasUnopenedRows(item.wallet.id)) {
-        incomplete.value = item
-        return
-      }
+    if (!(await completeWallet(item, keptOffline.value.has(item.wallet.id)))) {
+      incomplete.value = item
+      return
     }
     await copy(item)
   } finally {
@@ -213,6 +174,7 @@ async function copy(item: WalletItem) {
         @share="sharing = item"
         @rename="editing = item.wallet"
         @fork="fork(item)"
+        @export="exporting = item"
         @delete="deleting = item"
       />
     </ul>
@@ -233,6 +195,10 @@ async function copy(item: WalletItem) {
     @revoked="sharing = null"
   />
   <WalletDeleteModal v-model="deleting" />
+  <WalletExportModal
+    v-model="exporting"
+    :kept-offline="exporting ? keptOffline.has(exporting.wallet.id) : false"
+  />
   <WalletForkModal
     v-model="incomplete"
     :busy="forking !== null"

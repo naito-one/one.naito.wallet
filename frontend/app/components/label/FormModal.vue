@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import * as z from 'zod'
 import * as schema from '~/db/schema'
-import { createLabel, updateLabel } from '~/lib/labels'
+import { createLabel, DEFAULT_LABEL_COLOR, updateLabel } from '~/lib/labels'
 import { coercedString, runAfterRedraw } from '~/utils'
 
 const props = defineProps<{
@@ -35,7 +35,7 @@ type Schema = z.output<typeof formSchema.value>
 const state = reactive<Schema>(blank())
 
 function blank(): Schema {
-  return { name: '', color: '#206270' }
+  return { name: '', color: DEFAULT_LABEL_COLOR }
 }
 
 watch(open, () => {

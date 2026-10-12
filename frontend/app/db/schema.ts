@@ -92,6 +92,12 @@ export const knownUsers = p.pgTable('known_users', {
 export const wallets = p.pgTable('wallets', {
   id: p.uuid().primaryKey().default(defaultUuid),
   name: p.text().notNull(),
+  /**
+   * The currency every total covering the whole wallet is read in, and the one a new account starts on
+   *
+   * Restricted to CHF/EUR/GBP/USD at the application layer, not by a constraint. An account may still name another one, which no total converts: a wallet holding several currencies needs a rate before its accounts can be added up at all
+   */
+  currency: p.text().notNull(),
   created: p.timestamp({ withTimezone: true }).notNull(),
   ...syncColumns,
 })

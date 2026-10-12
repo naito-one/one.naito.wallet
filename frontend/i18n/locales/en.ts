@@ -258,6 +258,10 @@ export default {
      */
     name: 'Name',
     /**
+     * Label of the currency field of every form that has one: the wallet and account forms
+     */
+    currency: 'Currency',
+    /**
      * Label of the colour field of every form that has one: the account and label forms
      */
     color: 'Color',
@@ -804,10 +808,6 @@ export default {
        */
       namePlaceholder: 'Cash',
       /**
-       * Label of the account currency field
-       */
-      currency: 'Currency',
-      /**
        * Label of the field holding what the account held when the user started tracking it
        */
       openingBalance: 'Opening balance',
@@ -1270,6 +1270,10 @@ export default {
          */
         rename: 'Rename',
         /**
+         * Tooltip of the button that writes a wallet to a file the user downloads, and the label of that action in the overflow menu
+         */
+        export: 'Export',
+        /**
          * Tooltip of the button that copies a wallet into a new one, shared with no one, and the label of that action in the overflow menu
          */
         fork: 'Fork',
@@ -1294,9 +1298,126 @@ export default {
        */
       create: 'Create',
       /**
+       * Label of the button that submits the wallet creation form once a file was chosen, which fills the new wallet with what that file holds
+       */
+      import: 'Import',
+      /**
        * Title of the error notification shown when the wallet could not be created
        */
       failed: 'Creating the wallet failed',
+      /**
+       * Title of the error notification shown when the wallet could not be filled with what the chosen file holds
+       */
+      importFailed: 'Importing the file failed',
+      /**
+       * Heading of the section of the wallet creation form where a file fills the new wallet
+       */
+      importTitle: 'Import',
+      /**
+       * Description under the import heading, saying what choosing a file is for
+       */
+      importDescription:
+        'Migrate from another personal finances app or restore a backup',
+      /**
+       * Label of the box a file is dropped on or chosen through
+       */
+      dropzone: 'Drop or browse file',
+      /**
+       * Shown under the box while the chosen file is being read, which takes a moment for a file holding years of records
+       */
+      reading: 'Reading the file...',
+      /**
+       * Shown under the box, listing every app a file can be read from. The list is interpolated as {formats}, each app named the way it names itself
+       */
+      formats: 'Supported formats: {formats}',
+      /**
+       * How an app we don't read a file from yet is named in the list of formats, where its name is interpolated as {format}
+       */
+      plannedFormat: '{format} (soon)',
+      /**
+       * Name of the detected format of the chosen file, where the format is interpolated as {format} and the version of it the file was written in as {version}
+       */
+      formatVersion: '{format} (version {version})',
+      /**
+       * Shown in the box of a chosen file, saying how many records it would add to the wallet. The number is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      records: '{count} record | {count} records',
+      /**
+       * Tooltip of the button that forgets the chosen file, so another one can be chosen
+       */
+      clear: 'Choose another file',
+      /**
+       * Label of the link to the support page, shown after the message about a file no format recognises
+       */
+      support: 'Ask us to support it',
+      failures: {
+        /**
+         * Shown when no format recognises the chosen file at all, followed by the link to the support page
+         */
+        unsupported: 'This file is of no format we can read yet.',
+        /**
+         * Shown when the chosen file is one of our own backups, written by a newer version of the app than this one
+         */
+        newerVersion:
+          'This backup was written by a newer version of the app. Update the app to import it',
+        /**
+         * Shown when the chosen file is of a format we read and is damaged, so there is nothing we can take out of it
+         */
+        malformed: 'This file is damaged and cannot be read',
+        /**
+         * Shown when the chosen file is too large for the app to read at all
+         */
+        tooLarge: 'This file is too large to read',
+      },
+    },
+    walletExportModal: {
+      /**
+       * Title of the modal that writes a wallet to a file the user downloads
+       */
+      title: 'Export wallet',
+      modes: {
+        /**
+         * Label of the tab that exports everything in the wallet, beside the one that exports a filtered part of it
+         */
+        all: 'Export all',
+        /**
+         * Label of the tab that exports only what the filter below it narrows the wallet to, beside the one that exports everything
+         */
+        filtered: 'Filtered export',
+      },
+      descriptions: {
+        /**
+         * Paragraph under the tabs, saying what a file of the whole wallet holds
+         */
+        all: 'The file holds everything in the wallet: every record, planned payment, account, category, label and debt.',
+        /**
+         * Paragraph under the tabs, saying what a file narrowed by the controls below holds
+         */
+        filtered:
+          'The file holds the records you choose here, and everything they name.',
+      },
+      /**
+       * Warning at the top of the export modal, shown when this device doesn't hold the whole wallet, whose name is interpolated as {name}, and cannot download the rest, so the file will be incomplete
+       */
+      incomplete:
+        'This device doesn\'t hold all of "{name}", and cannot download the rest, so the file will be incomplete. There is nothing you can do about this.',
+      /**
+       * Shown in place of the number of records while the wallet is still being read
+       */
+      counting: 'Counting records...',
+      /**
+       * Says how many records the file would hold. The number is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      records:
+        '{count} record will be exported | {count} records will be exported',
+      /**
+       * Label of the button that downloads the file
+       */
+      download: 'Download',
+      /**
+       * Title of the error notification shown when the wallet could not be written to a file
+       */
+      failed: 'Exporting the wallet failed',
     },
     walletEditModal: {
       /**
@@ -1708,6 +1829,10 @@ export default {
          */
         periods: 'Periods',
       },
+      /**
+       * Name of the span covering every moment, which only the export offers
+       */
+      allTime: 'All time',
       /**
        * Tooltip and accessible name of the button moving to the period before the one shown
        */

@@ -50,7 +50,7 @@ export default {
       /**
        * Title of the toast shown when the browser asked the user to confirm leaving, because changes are not on this device's disk yet
        */
-      title: 'Tes modifications sont en cours d’enregistrement',
+      title: "Tes modifications sont en cours d'enregistrement",
       /**
        * Description of the toast shown when the browser asked the user to confirm leaving, because changes are not on this device's disk yet
        */
@@ -60,7 +60,7 @@ export default {
        * Description used instead when writing to this device has failed round after round, so waiting will not help on its own
        */
       failing:
-        'L’enregistrement sur cet appareil échoue de façon répétée. Tes modifications les plus récentes n’existent que dans cet onglet et seraient perdues en le fermant.',
+        "L'enregistrement sur cet appareil échoue de façon répétée. Tes modifications les plus récentes n'existent que dans cet onglet et seraient perdues en le fermant.",
     },
     loggedOutElsewhere: {
       /**
@@ -770,7 +770,7 @@ export default {
        * Explanation in the delete modal, telling the user that a record must belong to a category so the ones in this category have to move to another
        */
       explanation:
-        'Chaque opération et chaque paiement planifié qui s’y trouve doit être déplacé vers une autre catégorie. Choisissez laquelle.',
+        "Chaque opération et chaque paiement planifié qui s'y trouve doit être déplacé vers une autre catégorie. Choisissez laquelle.",
       /**
        * Label of the field choosing which category the records move to
        */

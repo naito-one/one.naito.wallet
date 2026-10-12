@@ -162,3 +162,17 @@ export function isUuid(value: string): boolean {
     value,
   )
 }
+
+/**
+ * Hand `text` to the browser as a file the user downloads
+ *
+ * The object URL is released on the next tick rather than straight away: Safari reads the URL after the click returns, and a released one downloads nothing
+ */
+export function downloadFile(text: string, type: string, name: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url))
+}

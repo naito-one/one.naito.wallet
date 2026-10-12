@@ -506,6 +506,55 @@ const DEFAULT_CATEGORIES: CategoryTemplate[] = [
 ]
 
 /**
+ * One default category, flattened to the path its identifier is derived from
+ */
+interface FlatDefault {
+  path: string
+  parentPath: string | null
+  template: CategoryTemplate
+}
+
+// every default in pre-order, so a parent always comes before the categories it holds and one insert writes them in an order their `categoryId` can be read in
+const FLAT_DEFAULTS: FlatDefault[] = (() => {
+  const flat: FlatDefault[] = []
+  const walk = (nodes: CategoryTemplate[], parentPath: string | null) => {
+    for (const node of nodes) {
+      if (node.name.includes('/')) {
+        // the identifier is derived from the names joined by a slash, so a name carrying one could collide with a category nested somewhere else
+        throw new Error(
+          `Default category "${node.name}" cannot have a slash in its name`,
+        )
+      }
+      const path = parentPath ? `${parentPath}/${node.name}` : node.name
+      flat.push({ path, parentPath, template: node })
+      walk(node.children ?? [], path)
+    }
+  }
+  walk(DEFAULT_CATEGORIES, null)
+  return flat
+})()
+
+/**
+ * The path of every default category, in the order a wallet stores them
+ *
+ * An importer reading a format that names its categories by name rather than by identifier maps each of its own names to one of these, and turns it into the identifier the new wallet holds with `defaultCategoryId`
+ */
+export const DEFAULT_CATEGORY_PATHS: readonly string[] = FLAT_DEFAULTS.map(
+  (entry) => entry.path,
+)
+
+/**
+ * The path of each default category the app recognises by key, by that key
+ */
+export const KEYED_CATEGORY_PATHS: Readonly<Record<string, string>> =
+  Object.fromEntries(
+    FLAT_DEFAULTS.filter((entry) => entry.template.key).map((entry) => [
+      entry.template.key,
+      entry.path,
+    ]),
+  )
+
+/**
  * Store the categories a new wallet starts with, parents before their children
  *
  * Runs inside the transaction that creates the wallet, so a wallet never exists without the categories a record needs
@@ -517,36 +566,19 @@ export async function insertDefaultCategories(
   walletId: string,
   names: Partial<Record<string, string>> = {},
 ) {
-  const rows: (typeof schema.categories.$inferInsert)[] = []
-  const flatten = (
-    nodes: CategoryTemplate[],
-    categoryId: string | null,
-    path: string,
-  ) => {
-    for (const node of nodes) {
-      if (node.name.includes('/')) {
-        // the identifier is derived from the names joined by a slash, so a name carrying one could collide with a category nested somewhere else
-        throw new Error(
-          `Default category "${node.name}" cannot have a slash in its name`,
-        )
-      }
-      const here = path ? `${path}/${node.name}` : node.name
-      const id = defaultCategoryId(walletId, here)
-      rows.push({
-        id,
-        walletId,
-        categoryId,
-        // the identifier comes from the template name, so a translated name changes nothing about which row this is
-        name: (node.key && names[node.key]) || node.name,
-        color: node.color,
-        icon: node.icon,
-        key: node.key ?? null,
-      })
-      flatten(node.children ?? [], id, here)
-    }
-  }
-  flatten(DEFAULT_CATEGORIES, null, '')
-  await tx.insert(schema.categories).values(rows)
+  await tx.insert(schema.categories).values(
+    FLAT_DEFAULTS.map(({ path, parentPath, template }) => ({
+      id: defaultCategoryId(walletId, path),
+      walletId,
+      categoryId:
+        parentPath === null ? null : defaultCategoryId(walletId, parentPath),
+      // the identifier comes from the template name, so a translated name changes nothing about which row this is
+      name: (template.key && names[template.key]) || template.name,
+      color: template.color,
+      icon: template.icon,
+      key: template.key ?? null,
+    })),
+  )
 }
 
 /**
@@ -558,7 +590,7 @@ export async function insertDefaultCategories(
  *
  * @param path The template names from the root down to the category, joined by a slash
  */
-function defaultCategoryId(walletId: string, path: string): string {
+export function defaultCategoryId(walletId: string, path: string): string {
   return uuidv5(walletId, `category:${path}`)
 }
 

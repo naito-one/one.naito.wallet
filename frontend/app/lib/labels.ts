@@ -2,6 +2,11 @@ import { eq } from 'drizzle-orm'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 
+/**
+ * The colour a new label is given before the user picks one, which is also what an imported label with no colour of its own takes
+ */
+export const DEFAULT_LABEL_COLOR = '#206270'
+
 export interface LabelInput {
   name: string
   color: string

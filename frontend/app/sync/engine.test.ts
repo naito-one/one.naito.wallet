@@ -622,6 +622,7 @@ describe('local database', () => {
     const row = {
       id: WALLET,
       name: 'Home',
+      currency: 'CHF',
       created: JANUARY,
       opTime: JANUARY,
       deleted: false,
@@ -945,7 +946,12 @@ describe('sync engine', () => {
     await db.transaction(async (tx) => {
       await tx
         .insert(schema.wallets)
-        .values({ id: WALLET, name: 'Home', created: new Date() })
+        .values({
+          id: WALLET,
+          name: 'Home',
+          currency: 'CHF',
+          created: new Date(),
+        })
       await tx
         .insert(schema.walletGrants)
         .values({ ...grant(), opTime: undefined })
@@ -1103,6 +1109,7 @@ describe('sync engine', () => {
       await wire(syncTables.wallets, {
         id: WALLET,
         name: 'Shared',
+        currency: 'CHF',
         created: JANUARY,
         opTime: JANUARY,
         deleted: false,
@@ -1130,6 +1137,7 @@ describe('sync engine', () => {
       await wire(syncTables.wallets, {
         id: SHARED_WALLET,
         name: 'From Bob',
+        currency: 'CHF',
         created: JANUARY,
         opTime: JANUARY,
         deleted: false,
@@ -1217,6 +1225,7 @@ describe('sync engine', () => {
         ...(await wire(syncTables.wallets, {
           id: WALLET,
           name: 'Home',
+          currency: 'CHF',
           created: JANUARY,
           opTime: JANUARY,
           deleted: false,
@@ -1281,6 +1290,7 @@ describe('sync engine', () => {
           {
             id: SHARED_WALLET,
             name: 'From Bob',
+            currency: 'CHF',
             created: JANUARY,
             opTime: JANUARY,
             deleted: false,
@@ -1484,6 +1494,7 @@ describe('sync engine', () => {
     const shared = () => ({
       id: SHARED_WALLET,
       name: 'Shared',
+      currency: 'CHF',
       created: JANUARY,
       opTime: JANUARY,
       deleted: false,
@@ -1545,6 +1556,7 @@ describe('sync engine', () => {
         {
           id: SHARED_WALLET,
           name: 'From Bob',
+          currency: 'CHF',
           created: JANUARY,
           opTime: JANUARY,
           deleted: false,
@@ -1775,6 +1787,7 @@ describe('sync engine', () => {
       {
         id: WALLET,
         name: 'Home',
+        currency: 'CHF',
         created: JANUARY,
         opTime: JANUARY,
         deleted: false,
@@ -1805,6 +1818,7 @@ describe('sync engine', () => {
     const home = {
       id: WALLET,
       name: 'Home',
+      currency: 'CHF',
       created: JANUARY,
       opTime: JANUARY,
       deleted: false,
@@ -1863,6 +1877,7 @@ describe('sync engine', () => {
         {
           id: SHARED_WALLET,
           name: 'From Bob',
+          currency: 'CHF',
           created: JANUARY,
           opTime: JANUARY,
           deleted: false,
@@ -2256,6 +2271,7 @@ describe('key rotation', () => {
   const home = {
     id: WALLET,
     name: 'Home',
+    currency: 'CHF',
     created: JANUARY,
     opTime: JANUARY,
     deleted: false,
@@ -2617,6 +2633,16 @@ describe('key rotation', () => {
 describe('forking', () => {
   it('copies a wallet under new ids and a new key, with references pointing at the copies', async () => {
     const store = createLocalStore(db)
+    await store.applyRemote(syncTables.wallets, [
+      {
+        id: WALLET,
+        name: 'Home',
+        currency: 'EUR',
+        created: JANUARY,
+        opTime: JANUARY,
+        deleted: false,
+      },
+    ])
     const cash = account()
     const food: schema.Category = {
       id: crypto.randomUUID(),
@@ -2666,11 +2692,32 @@ describe('forking', () => {
       .where(eq(schema.walletGrants.walletId, forkId))
     expect(claimed).toMatchObject({ userId: USER, grantedBy: USER })
   })
+
+  it('copies a wallet under the currency of the wallet it was copied from', async () => {
+    await createLocalStore(db).applyRemote(syncTables.wallets, [
+      {
+        id: WALLET,
+        name: 'Home',
+        currency: 'EUR',
+        created: JANUARY,
+        opTime: JANUARY,
+        deleted: false,
+      },
+    ])
+
+    const forkId = await forkWallet(WALLET, 'Copy')
+
+    const [copy] = await db
+      .select()
+      .from(schema.wallets)
+      .where(eq(schema.wallets.id, forkId))
+    expect(copy).toMatchObject({ name: 'Copy', currency: 'EUR' })
+  })
 })
 
 describe('creating a wallet', () => {
   it('records the grant claiming a new wallet as its key source in the same write', async () => {
-    const walletId = await createWallet('Travel')
+    const walletId = await createWallet({ name: 'Travel', currency: 'CHF' })
 
     const [grant] = await db
       .select()
@@ -2689,10 +2736,10 @@ describe('a wallet created while logged out', () => {
     await db.insert(schema.walletGrants).values(grant())
     await db
       .insert(schema.wallets)
-      .values({ id: WALLET, name: 'Home', created: JANUARY })
+      .values({ id: WALLET, name: 'Home', currency: 'CHF', created: JANUARY })
     await endSession()
 
-    const offline = await createWallet('Offline')
+    const offline = await createWallet({ name: 'Offline', currency: 'CHF' })
 
     expect(
       await db
@@ -2725,7 +2772,7 @@ describe('a wallet created while logged out', () => {
 
   it('is hard deleted, since nobody else knows about it', async () => {
     await endSession()
-    const offline = await createWallet('Offline')
+    const offline = await createWallet({ name: 'Offline', currency: 'CHF' })
 
     await deleteWallet(offline)
 

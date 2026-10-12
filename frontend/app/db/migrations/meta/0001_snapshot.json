@@ -1,6 +1,6 @@
 {
-  "id": "b156991b-fad7-447e-8a68-e378eb93b717",
-  "prevId": "c70aa321-8c75-4b3d-a39e-bc00c1eb43f5",
+  "id": "7aa3ab64-5e58-4acd-bc8f-b8e8104dc412",
+  "prevId": "a98964d8-46e9-4f87-89d4-86b32075c949",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1084,6 +1084,12 @@
         },
         "name": {
           "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
           "type": "text",
           "primaryKey": false,
           "notNull": true

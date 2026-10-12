@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  ALL_TIME,
   durationParts,
   DURATION_SPANS,
   PERIOD_SPANS,
@@ -20,12 +21,27 @@ const index = defineModel<number>('spanIndex', { required: true })
  */
 const page = defineModel<number>('page', { required: true })
 
+const props = withDefaults(
+  defineProps<{
+    /**
+     * Drop the bar the pages dock to the bottom of the screen, for a caller showing the control inside a form
+     */
+    inline?: boolean
+    /**
+     * Offer the span covering all time. Only the export does: a page reading records out of the database would load the whole wallet to show them
+     */
+    allTime?: boolean
+  }>(),
+  { inline: false, allTime: false },
+)
+
 const { t } = useI18n()
 
 const span = computed(() => SPANS[index.value]!)
 
 function name(span: Span) {
-  if (span.type !== 'duration')
+  if (span.type === 'all') return t('components.recordSpanPicker.allTime')
+  if (span.type === 'period')
     return t(`components.recordSpanPicker.units.${span.unit}`)
   const { unit, count } = durationParts(span)
   // the count picks the plural form the language defines
@@ -33,7 +49,7 @@ function name(span: Span) {
 }
 
 /**
- * The two kinds of span as one list, separated. The value of an item is its index in SPANS, so the two groups are numbered as they are concatenated there
+ * The kinds of span as one list, separated. The value of an item is its index in SPANS, so the groups are numbered as they are concatenated there
  */
 const items = computed<SelectItem[]>(() => [
   {
@@ -55,9 +71,19 @@ const items = computed<SelectItem[]>(() => [
     value: DURATION_SPANS.length + index,
     label: name(span),
   })),
+  ...(props.allTime
+    ? [
+        { type: 'separator' as const },
+        {
+          type: 'item' as const,
+          value: ALL_TIME,
+          label: name(SPANS[ALL_TIME]!),
+        },
+      ]
+    : []),
 ])
 
-// a duration always ends now, so there is nothing to page through
+// a duration always ends now and all time covers every moment, so neither has periods to page through
 const pageable = computed(() => span.value.type === 'period')
 
 /**
@@ -74,8 +100,14 @@ const current = computed(() => {
 </script>
 
 <template>
-  <div class="bg-elevated w-stretch fixed bottom-0 flex justify-center">
-    <div class="flex w-full items-center lg:w-2/3 xl:w-1/2 2xl:w-1/3">
+  <div
+    class="flex justify-center"
+    :class="props.inline ? '' : 'bg-elevated w-stretch fixed bottom-0'"
+  >
+    <div
+      class="flex w-full items-center"
+      :class="props.inline ? '' : 'lg:w-2/3 xl:w-1/2 2xl:w-1/3'"
+    >
       <IconButton
         :label="$t('components.recordSpanPicker.older')"
         color="neutral"

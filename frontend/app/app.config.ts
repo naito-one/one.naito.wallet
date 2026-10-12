@@ -188,7 +188,8 @@ export default defineAppConfig({
           color: 'primary',
           variant: 'pill',
           class: {
-            trigger: 'text-emerald-50! hover:text-white',
+            trigger:
+              'data-[state=active]:text-emerald-50! data-[state=active]:hover:text-white',
             indicator: 'wallet-primary hover:wallet-primary-hover',
           },
         },
@@ -196,7 +197,8 @@ export default defineAppConfig({
           color: 'secondary',
           variant: 'pill',
           class: {
-            trigger: 'text-wallet-secondary-950! hover:text-black',
+            trigger:
+              'data-[state=active]:text-wallet-secondary-950! data-[state=active]:hover:text-black',
             indicator: 'wallet-secondary hover:wallet-secondary-hover',
           },
         },

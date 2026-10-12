@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { DateTime } from 'luxon'
+import { DateTime, Duration } from 'luxon'
 import type { AccountWithBalance } from '~/lib/accounts'
 import * as schema from '~/db/schema'
 import { recordCategories } from '~/lib/categories'
 import { toMoney } from '~/lib/money'
-import { createRecord } from '~/lib/records'
+import { insertRecord } from '~/lib/records'
+import { db } from '~/db/database'
+import { runAfterRedraw } from '~/utils'
 
 const props = defineProps<{
   accounts: AccountWithBalance[]
@@ -49,28 +51,33 @@ const busy = ref(false)
 
 async function seed() {
   busy.value = true
-  try {
-    const start = DateTime.fromObject({ year: 2022, month: 1, day: 1 })
-    const span = DateTime.now().diff(start).toMillis()
-    for (let i = 0; i < COUNT; i++) {
-      await createRecord({
-        accountId: choose(props.accounts).id,
-        categoryId: choose(chosenCategories.value).id,
-        labelIds: chooseMany(
-          props.labels,
-          Math.round(Math.random() * props.labels.length),
-        ).map((label) => label.id),
-        value: toMoney(Math.random() * 1000 - 500),
-        payee: null,
-        description: randomText(),
-        datetime: start.plus(Math.random() * span).toJSDate(),
-      })
+  await runAfterRedraw()
+  db.transaction(async (tx) => {
+    try {
+      const span = Duration.fromObject({ years: 3 })
+      const start = DateTime.now().minus(span)
+      const spanMillis = span.toMillis()
+      for (let i = 0; i < COUNT; i++) {
+        await insertRecord(tx, {
+          accountId: choose(props.accounts).id,
+          categoryId: choose(chosenCategories.value).id,
+          labelIds: chooseMany(
+            props.labels,
+            Math.round(Math.random() * props.labels.length),
+          ).map((label) => label.id),
+          value: toMoney(Math.random() * 1000 - 500),
+          payee: null,
+          description: randomText(),
+          datetime: start.plus(Math.random() * spanMillis).toJSDate(),
+        })
+      }
+    } catch (e) {
+      tx.rollback()
+      failed('Failed to add test data', e)
+    } finally {
+      busy.value = false
     }
-  } catch (e) {
-    failed('Failed to add test data', e)
-  } finally {
-    busy.value = false
-  }
+  })
 }
 </script>
 
@@ -83,6 +90,6 @@ async function seed() {
     :disabled="accounts.length === 0 || categories.length === 0"
     @click="seed"
   >
-    Add test data
+    Add {{ COUNT }} test records
   </UButton>
 </template>

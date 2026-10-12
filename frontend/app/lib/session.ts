@@ -147,7 +147,6 @@ function persist(value: Session | null) {
 const stored = ref<Session | null>(read())
 
 // in memory only, so a reload requires the password again
-// TODO: think about storing in local storage, maybe only if the session is trusted
 const accountKeys = shallowRef<AccountKeys | null>(null)
 
 /**

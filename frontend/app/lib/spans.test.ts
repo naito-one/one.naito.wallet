@@ -181,7 +181,7 @@ describe('bucketUnit', () => {
     // the page before this one, so a period span is a whole period rather than however much of today has elapsed
     const units = SPANS.map((span) => bucketUnit(spanRange(span, 1)))
 
-    // 7d, 30d, 12w, 6m, 1y, then day, week, month, quarter, year
+    // 7d, 30d, 12w, 6m, 1y, then day, week, month, quarter, year, then all time
     expect(units).toEqual([
       'day',
       'day',
@@ -192,6 +192,7 @@ describe('bucketUnit', () => {
       'day',
       'day',
       'week',
+      'month',
       'month',
     ])
   })

@@ -5,6 +5,10 @@ import { moneyToNumber } from '~/lib/money'
 const props = defineProps<{
   loading: boolean
   accounts: AccountWithBalance[]
+  /**
+   * The wallet's own currency, which the total is shown in
+   */
+  currency: string
 }>()
 
 // TODO: handle the fact that there can be many currencies
@@ -26,7 +30,7 @@ const total = computed(() =>
       v-else
       :colored="false"
       :amount="total"
-      currency="CHF"
+      :currency="currency"
       class="text-highlighted text-3xl font-bold"
     />
   </div>

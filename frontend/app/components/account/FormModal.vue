@@ -5,7 +5,7 @@ import * as schema from '~/db/schema'
 import {
   createAccount,
   updateAccount,
-  CURRENCIES,
+  DEFAULT_ACCOUNT_COLOR,
   type BalanceInput,
 } from '~/lib/accounts'
 import { toMoney } from '~/lib/money'
@@ -25,6 +25,9 @@ const { t } = useI18n()
 const failed = useErrorToast()
 
 const creating = computed(() => props.account === null)
+
+// a wallet reports in one currency, so a new account starts on it rather than on whichever the list of currencies holds first
+const walletCurrency = useWalletCurrency(() => props.walletId)
 
 const formSchema = computed(() =>
   z.object({
@@ -59,8 +62,8 @@ const state = reactive<Schema>(blank())
 function blank(): Schema {
   return {
     name: '',
-    color: '#bf1e4e',
-    currency: CURRENCIES[0],
+    color: DEFAULT_ACCOUNT_COLOR,
+    currency: walletCurrency.value,
     balance: '',
     balanceDate: localInput(DateTime.now()),
   }
@@ -84,12 +87,7 @@ watch(open, () => {
   }
 })
 
-const currencyItems = computed(() =>
-  CURRENCIES.map<{ value: string; label: string }>((currency) => ({
-    value: currency,
-    label: `${t(`general.currencies.${currency}`)} (${currency})`,
-  })),
-)
+const currencyItems = useCurrencyItems()
 
 const busy = ref(false)
 
@@ -153,7 +151,7 @@ async function onSubmit() {
 
         <UFormField
           required
-          :label="$t('components.accountFormModal.currency')"
+          :label="$t('general.currency')"
           name="currency"
           class="mt-2"
         >

@@ -115,6 +115,8 @@ export default function useWalletItems(placeholderName: string) {
           {
             id: held.walletId,
             name: placeholderName,
+            // the currency is sealed under the key we don't hold, and nothing the entry of an unopened wallet shows reads one
+            currency: '',
             created: held.grantedAt,
             opTime: held.opTime,
             deleted: false,

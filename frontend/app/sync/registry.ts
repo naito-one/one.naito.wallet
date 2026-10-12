@@ -289,6 +289,16 @@ export const WALLET_TABLES = (
 ).filter((name) => syncTables[name].scope === 'wallet')
 
 /**
+ * The rows `walletContents` read of one table, which is none for a wallet holding none
+ */
+export function contentRows(
+  contents: Map<ClientSyncTable, Row[]>,
+  name: SyncTableName,
+): Row[] {
+  return contents.get(syncTables[name]) ?? []
+}
+
+/**
  * Always open while a user is logged in, since together they decide which domain keys are held: the grants, and the known users vouching for whoever issued them
  */
 export const KEY_TABLES = [

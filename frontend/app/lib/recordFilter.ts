@@ -120,12 +120,25 @@ function page(value: string): number {
 }
 
 /**
+ * Which span a URL asks for, as an index into `SPANS`
+ *
+ * All time is read as the span a page starts on: only the export offers it, since a page reading records out of the database would load the whole wallet to show them
+ */
+function spanIndexOf(key: string): number {
+  const index = spanIndexFromKey(key)
+  if (index === null || SPANS[index]!.type === 'all') {
+    return DEFAULT_SPAN
+  }
+  return index
+}
+
+/**
  * The filter a URL asks for
  *
  * Total: every query string produces a filter, and a value this cannot read falls back to what that field starts on rather than refusing the route
  */
 export function parseRecordFilter(query: LocationQuery): RecordFilter {
-  const spanIndex = spanIndexFromKey(single(query, 'span')) ?? DEFAULT_SPAN
+  const spanIndex = spanIndexOf(single(query, 'span'))
   const sign = single(query, 'sign')
   return {
     accountIds: ids(single(query, 'accounts')),
