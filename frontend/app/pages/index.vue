@@ -86,7 +86,10 @@ async function fork(item: WalletItem) {
   // make sure we draw the fork button as loading before we start doing the work
   await runAfterRedraw()
   try {
-    if (!(await completeWallet(item, keptOffline.value.has(item.wallet.id)))) {
+    if (
+      !keptOffline.value.has(item.wallet.id) &&
+      !(await completeWallet(item))
+    ) {
       incomplete.value = item
       return
     }
