@@ -1,6 +1,13 @@
 import { getTableColumns, getTableName } from 'drizzle-orm'
 import { PgColumn, PgTable } from 'drizzle-orm/pg-core'
-import { InvalidRowError, SyncTableConfig, SyncTableInput } from './types'
+import type { Executor } from '../db/database'
+import {
+  Caller,
+  InvalidRowError,
+  SyncTableConfig,
+  SyncTableInput,
+  Write,
+} from './types'
 
 const registry = new Map<string, SyncTableConfig>()
 
@@ -17,6 +24,33 @@ function keyOf(column: PgColumn): string {
     )
   }
   return entry[0]
+}
+
+/**
+ * Adapt a function protecting one row to `SyncTableInput.protect`, which takes a whole batch
+ *
+ * For a table whose checks depend on each row, so reading them for the whole batch at once would save nothing
+ */
+export function eachRow<R>(
+  protectRow: (
+    domainId: string,
+    row: R,
+    oldRow: R | undefined,
+    caller: Caller,
+    executor: Executor,
+  ) => Promise<R>,
+) {
+  return (
+    domainId: string,
+    writes: Write<R>[],
+    caller: Caller,
+    executor: Executor,
+  ): Promise<R[]> =>
+    Promise.all(
+      writes.map(({ row, oldRow }) =>
+        protectRow(domainId, row, oldRow, caller, executor),
+      ),
+    )
 }
 
 /**

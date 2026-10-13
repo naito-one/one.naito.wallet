@@ -31,6 +31,10 @@ export interface SyncHandshake {
    * The latest `syncedAt` the client received on this stream. Unset on the first connection
    */
   lastOnline?: Date
+  /**
+   * Also send every deleted row, whenever it was synced. A client resyncing a domain asks for them, because it may hold rows a first sync would leave out
+   */
+  withDeleted?: boolean
 }
 
 /**
@@ -61,6 +65,12 @@ export interface SyncOutMessage {
    * The `batch` of an incoming message whose rows have all been stored, or dropped for belonging to another domain
    */
   ack?: string
+  /**
+   * When the newest row of the batch was stored. Sent with `ack`. The client moves its cursor to it, because we never push its own writes back to it
+   *
+   * Unset when last-write-wins kept every stored row
+   */
+  syncedAt?: Date
   /**
    * Set on the last message before the server closes the stream, which it does on any error
    */
@@ -195,27 +205,44 @@ async function prepareWrites(
   const invalidIdSet = new Set(invalidIds)
 
   // merge onto the existing row so the store receives a complete one to upsert
-  return Promise.all(
-    rows
-      // a row reached through a many-to-many join, like a wallet held by several users, can be in several domains
-      // we only drop it when none of its domains is this one
-      .filter(
-        (r) =>
-          !invalidIdSet.has(r[keys.id] as string) ||
-          byId.has(r[keys.id] as string),
-      )
-      .map((r) => {
-        const existing = byId.get(r[keys.id] as string)
-        const merged: Row = existing ? { ...existing, ...r } : { ...r }
-        return config.protect(
-          domainId,
-          merged,
-          existing,
-          caller,
-          store.executor,
-        )
-      }),
-  )
+  const writes = rows
+    // a row reached through a many-to-many join, like a wallet held by several users, can be in several domains
+    // we only drop it when none of its domains is this one
+    .filter(
+      (r) =>
+        !invalidIdSet.has(r[keys.id] as string) ||
+        byId.has(r[keys.id] as string),
+    )
+    .map((r) => {
+      const oldRow = byId.get(r[keys.id] as string)
+      return { row: oldRow ? { ...oldRow, ...r } : { ...r }, oldRow }
+    })
+  if (writes.length === 0) {
+    return []
+  }
+  return config.protect(domainId, writes, caller, store.executor)
+}
+
+export interface AcceptOptions {
+  /**
+   * For a stream, checks that its session is still active. It runs in the same transaction, so a batch can't be stored after its session ended. When not given, the caller must check the session in the store's transaction
+   */
+  sessionActive?: SyncDeps['sessionActive']
+  /**
+   * Id of the stream writing. Its listener skips the notifications of these rows
+   */
+  origin?: string
+}
+
+export interface Accepted {
+  /**
+   * The rows stored, including the ones last-write-wins ignored
+   */
+  rows: Row[]
+  /**
+   * When the newest row was stored. Unset when last-write-wins kept every stored row
+   */
+  syncedAt: Date | undefined
 }
 
 /**
@@ -223,9 +250,7 @@ async function prepareWrites(
  *
  * Endpoints that write synced rows outside a stream use it too, so they accept exactly what a stream accepts
  *
- * @param sessionActive For a stream, checks that its session is still active. It runs in the same transaction, so a batch can't be stored after its session ended. When not given, the caller must check the session in the store's transaction
- * @throws SessionEndedError when `sessionActive` returns false
- * @returns The rows stored, including the ones last-write-wins ignored
+ * @throws SessionEndedError when `options.sessionActive` returns false
  * @throws SyncPermissionError when `caller` may only read `domainId`
  * @throws ProtectionError when a row can't be fixed
  * @throws InvalidRowError when a row can't be read
@@ -237,16 +262,17 @@ export function acceptWrites(
   domainId: string,
   incoming: Row[],
   store: SyncStore,
-  sessionActive?: SyncDeps['sessionActive'],
-): Promise<Row[]> {
+  options: AcceptOptions = {},
+): Promise<Accepted> {
+  const { sessionActive, origin } = options
   return store
     .transaction(async (tx) => {
       if (sessionActive && !(await sessionActive(tx.executor))) {
         throw new SessionEndedError('This session has ended')
       }
       const rows = await prepareWrites(config, caller, domainId, incoming, tx)
-      await tx.upsert(rows)
-      return rows
+      const syncedAt = await tx.upsert(rows, origin)
+      return { rows, syncedAt }
     })
     .catch((err) => {
       if (isRefusedValue(err)) {
@@ -261,7 +287,7 @@ export function acceptWrites(
 /**
  * Run the sync protocol for one client connection on one registered table
  *
- * On connect, we send every row changed since `lastOnline`, or every row that isn't deleted on the first connection. Then we push live changes, including the client's own writes. We store incoming writes, drop rows of other domains, and acknowledge each batch that has an id
+ * On connect, we send every row changed since `lastOnline`, or every row that isn't deleted on the first connection, plus every deleted row when the client asks for them. Then we push live changes, except the rows this stream stored itself. We store incoming writes, drop rows of other domains, and acknowledge each batch that has an id
  *
  * Any error ends the stream, including a failed live push. We send the client the reason and close the stream ourselves, because Encore does neither when a stream handler throws
  */
@@ -273,10 +299,13 @@ export async function runSyncStream(
   deps: SyncDeps,
 ) {
   const { store, events } = deps
+  // identifies this stream in the notifications of the rows it stores. Its listener skips those notifications
+  // the client already holds them, and the acknowledgement moves its cursor instead
+  const origin = crypto.randomUUID()
 
-  const acknowledge = async (batch?: string) => {
+  const acknowledge = async (batch: string | undefined, syncedAt?: Date) => {
     if (batch !== undefined) {
-      await stream.send({ rows: [], ack: batch })
+      await stream.send({ rows: [], ack: batch, syncedAt })
     }
   }
 
@@ -297,6 +326,9 @@ export async function runSyncStream(
   }
 
   const listener = async (payload: Changes) => {
+    if (payload.origin === origin) {
+      return
+    }
     try {
       const rows = await store.selectByIdsInDomain(
         handshake.domainId,
@@ -330,16 +362,12 @@ export async function runSyncStream(
       )
     }
 
-    const initialRows = await store.selectInitial(
-      handshake.domainId,
-      handshake.lastOnline
-        ? {
-            since: new Date(
-              handshake.lastOnline.valueOf() - LAST_ONLINE_MARGIN,
-            ),
-          }
-        : {},
-    )
+    const initialRows = await store.selectInitial(handshake.domainId, {
+      since: handshake.lastOnline
+        ? new Date(handshake.lastOnline.valueOf() - LAST_ONLINE_MARGIN)
+        : undefined,
+      withDeleted: handshake.withDeleted,
+    })
 
     // sent even without rows, so the client knows the initial sync is done
     await stream.send({ rows: initialRows, initial: true })
@@ -348,15 +376,15 @@ export async function runSyncStream(
     events.onChange(listener)
 
     for await (const incoming of stream) {
-      await acceptWrites(
+      const { syncedAt } = await acceptWrites(
         config,
         caller,
         handshake.domainId,
         incoming.rows,
         store,
-        deps.sessionActive,
+        { sessionActive: deps.sessionActive, origin },
       )
-      await acknowledge(incoming.batch)
+      await acknowledge(incoming.batch, syncedAt)
     }
   } catch (err) {
     await fail(err)

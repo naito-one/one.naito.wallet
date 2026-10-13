@@ -96,7 +96,7 @@ export interface ClientOptions {
 /**
  * Identifies the caller of every authenticated endpoint
  * 
- * The server is assumed curious and only ever holds ciphertext, so this decides whose data is routed to whom rather than guarding any secret
+ * The server only holds ciphertext. Authentication decides which user receives which data, but it doesn't protect any secret
  */
 export namespace auth {
     export interface AuthParams {
@@ -105,9 +105,9 @@ export namespace auth {
 }
 
 /**
- * Logging in and out, through session tokens a client presents as `Authorization: Bearer <token>`
+ * Logging in and out with session tokens. A client sends its token as `Authorization: Bearer <token>`
  * 
- * A token is stored only as its hash, and expires once it goes unused for long enough
+ * We only store the hash of a token. A token expires when it goes unused for too long
  */
 export namespace sessions {
     export interface CurrentSession {
@@ -115,7 +115,11 @@ export namespace sessions {
     }
 
     export interface IssuedSession {
+        /**
+         * Sent as `Authorization: Bearer <token>`. The server only stores its hash, so it can't return the token again
+         */
         token: string
+
         userId: string
     }
 
@@ -135,9 +139,9 @@ export namespace sessions {
         }
 
         /**
-         * The session the request was made with, which fails as unauthenticated once that session has ended
+         * Get the session the request was made with. Fails as unauthenticated once that session has ended
          * 
-         * A client asks to find out whether the keys it holds are still the account's: replacing them ends every other session in the same transaction, so a token the server refuses means the keys were replaced. The question needs no keys of its own, so a client that has not derived them yet can ask too
+         * The client uses it to check if an unopened session still exists, such as after the password was changed from another session
          */
         public async getCurrentSession(): Promise<CurrentSession> {
             // Now make the actual call to the API
@@ -146,7 +150,7 @@ export namespace sessions {
         }
 
         /**
-         * Log in with the authentication key derived from the password and the salt `GET /api/users/:username/salt` returned
+         * Log in with the authentication key. The client derives it from the password and the salt returned by `GET /api/users/:username/salt`
          */
         public async login(params: LoginParams): Promise<IssuedSession> {
             // Now make the actual call to the API
@@ -173,7 +177,15 @@ export namespace spa {
 
         constructor(baseClient: BaseClient) {
             this.baseClient = baseClient
+            this.assets = this.assets.bind(this)
             this.spa = this.spa.bind(this)
+        }
+
+        /**
+         * Nuxt's built assets. a missing hashed file is not a client-side route, so we answer 404 instead of the app's HTML
+         */
+        public async assets(path: string[]): Promise<void> {
+            await this.baseClient.callTypedAPI("HEAD", `/_nuxt/${path.map(encodeURIComponent).join("/")}`)
         }
 
         /**
@@ -190,12 +202,14 @@ export namespace spa {
  */
 export namespace sync {
     /**
-     * untyped because this module is shared across tables of different shapes, real typing lives in each `sync/tables/*.ts` and the Drizzle schema it wraps
+     * A row of any sync table. The typed rows are in each `sync/tables/*.ts` file
      */
     export type Row = { [key: string]: any }
 
     /**
-     * Why the server ended a stream. `code` takes the values of Encore's `ErrCode`, so the client can handle it like any other API error
+     * Why the server ended a stream
+     * 
+     * `code` is one of Encore's `ErrCode` values, so the client handles it like any other API error
      */
     export interface SyncError {
         code: "permission_denied" | "invalid_argument" | "unavailable" | "not_found" | "out_of_range" | "unauthenticated" | "internal"
@@ -204,7 +218,7 @@ export namespace sync {
 
     export interface SyncHandshake {
         /**
-         * Which registered table to sync. Registered names are defined in the database schema
+         * Name of the registered sync table
          */
         table: string
 
@@ -214,14 +228,19 @@ export namespace sync {
         domainId: string
 
         /**
-         * The latest `syncedAt` the client has received on this stream. Unset on a first-ever connection
+         * The latest `syncedAt` the client received on this stream. Unset on the first connection
          */
         lastOnline?: string
+
+        /**
+         * Also send every deleted row, whenever it was synced. A client resyncing a domain asks for them, because it may hold rows a first sync would leave out
+         */
+        withDeleted?: boolean
     }
 
     export interface SyncInMessage {
         /**
-         * Chosen by the client for a bulk upload, and echoed back in `SyncOutMessage.ack` once this batch is stored. Without it, no acknowledgement is sent
+         * Id chosen by the client. We send it back in `SyncOutMessage.ack` once the batch is stored. Without it, we send no acknowledgement
          */
         batch?: string
 
@@ -231,7 +250,9 @@ export namespace sync {
     export interface SyncOutMessage {
         rows: Row[]
         /**
-         * Set on the reply to the handshake, which is sent even when empty so the client knows its initial sync is complete for this table. This allows safely opening streams in the correct order to not break foreign key constraints on new data
+         * Set on the reply to the handshake. We send that reply even when empty, so the client knows the initial sync of this table is done
+         * 
+         * The client waits for it before opening the streams of tables that reference this one, so new rows never break a foreign key
          */
         initial?: boolean
 
@@ -239,6 +260,13 @@ export namespace sync {
          * The `batch` of an incoming message whose rows have all been stored, or dropped for belonging to another domain
          */
         ack?: string
+
+        /**
+         * Set with `ack`: when the newest row of the batch was stored. The client moves its cursor to it, since we don't push a client its own writes back
+         * 
+         * Unset when last-write-wins kept every stored row
+         */
+        syncedAt?: string
 
         /**
          * Set on the last message before the server closes the stream, which it does on any error
@@ -257,9 +285,10 @@ export namespace sync {
         public async syncStream(params: SyncHandshake): Promise<StreamInOut<SyncInMessage, SyncOutMessage>> {
             // Convert our params into the objects we need for the request
             const query = makeRecord<string, string | string[]>({
-                domainId:   params.domainId,
-                lastOnline: params.lastOnline === undefined ? undefined : String(params.lastOnline),
-                table:      params.table,
+                domainId:    params.domainId,
+                lastOnline:  params.lastOnline === undefined ? undefined : String(params.lastOnline),
+                table:       params.table,
+                withDeleted: params.withDeleted === undefined ? undefined : String(params.withDeleted),
             })
 
             return await this.baseClient.createStreamInOut(`/api/sync`, {query})
@@ -272,7 +301,7 @@ export namespace sync {
  */
 export namespace users {
     /**
-     * binary values are base64. docs/security-whitepaper.md, Section 5.2 describes each one
+     * Key material of an account, binary values as base64 (docs/security-whitepaper.md, Section 5.2)
      */
     export interface AccountKeys {
         salt: string
@@ -298,21 +327,21 @@ export namespace users {
     }
 
     /**
-     * What any peer needs to encrypt to a user and verify their signatures (docs/security-whitepaper.md, Section 7.1). Binary values are base64
+     * Public keys a peer needs to encrypt for a user and verify their signatures, as base64 (docs/security-whitepaper.md, Section 7.1)
      */
     export interface PublishedKeys {
         encryptionPublicKey: string
         signingPublicKey: string
         encryptionPublicKeySignature: string
         /**
-         * `PBKDF_KDF_KGenE_KGenS`, naming the suites the keys above belong to
+         * Account suite as `PBKDF_KDF_KGenE_KGenS`
          */
         cipherSuite: string
     }
 
     export interface ReplaceKeysParams {
         /**
-         * The current AK, base64, so a session token alone can't replace what logs the account in
+         * The current `authKey` as base64. A session token alone isn't enough to change the password
          */
         authKey: string
 
@@ -322,24 +351,24 @@ export namespace users {
         keys: AccountKeys
 
         /**
-         * Every grant the account issued, rewritten under `keys`, as `wallet_grants_issued` accepts them
+         * Every grant the user issued, signed again with `keys`. Same shape as `wallet_grants_issued` rows
          */
         grants: sync.Row[]
 
         /**
-         * The account's known-users list, sealed under `keys`, as `known_users` accepts it
+         * Every known user of the user, sealed again with `keys`. Same shape as `known_users` rows
          */
         knownUsers: sync.Row[]
     }
 
     export interface SaltResponse {
         /**
-         * As base64
+         * Salt of the account, as base64
          */
         salt: string
 
         /**
-         * The account's `PBKDF_KDF_KGenE_KGenS` (docs/security-whitepaper.md, Section 4)
+         * Account suite as `PBKDF_KDF_KGenE_KGenS` (docs/security-whitepaper.md, Section 4)
          */
         cipherSuite: string
     }
@@ -357,7 +386,7 @@ export namespace users {
         }
 
         /**
-         * A free username to register with. The user doesn't choose their own (docs/security-whitepaper.md, Section 5.6)
+         * Get a random free username to register with. Users don't choose their own (docs/security-whitepaper.md, Section 5.6)
          */
         public async generateUsername(): Promise<GeneratedUsername> {
             // Now make the actual call to the API
@@ -366,7 +395,7 @@ export namespace users {
         }
 
         /**
-         * The salt and cipher suite to derive the authentication key with before logging in (docs/security-whitepaper.md, Section 5.3)
+         * Get the salt and cipher suite a client needs to derive `authKey` before logging in (docs/security-whitepaper.md, Section 5.3)
          */
         public async getKeyDerivation(username: string): Promise<SaltResponse> {
             // Now make the actual call to the API
@@ -375,7 +404,9 @@ export namespace users {
         }
 
         /**
-         * A user's published keys (docs/security-whitepaper.md, Section 7.1). Only the server's word until checked against a greeting link or a known-users entry
+         * Get the public keys of a user (docs/security-whitepaper.md, Section 7.1)
+         * 
+         * Clients can't trust them until they are verified with a greeting link or a known user
          */
         public async getPublishedKeys(id: string): Promise<PublishedKeys> {
             // Now make the actual call to the API
@@ -384,7 +415,9 @@ export namespace users {
         }
 
         /**
-         * Replace the account's salt, authentication key and published keys after a password change, along with the grants and known users sealed or signed under them, then end every other session (docs/security-whitepaper.md, Section 5.4)
+         * Change the password by replacing every key of the account (docs/security-whitepaper.md, Section 5.4)
+         * 
+         * The grants and known users signed or sealed with the old keys are replaced too. Every other session is logged out
          */
         public async replaceKeys(params: ReplaceKeysParams): Promise<void> {
             await this.baseClient.callTypedAPI("PUT", `/api/users/current/keys`, JSON.stringify(params))
@@ -402,7 +435,7 @@ export namespace users {
 }
 
 /**
- * Wallets fetched outside the sync engine, for a wallet a new grant brings into reach, which its stream cannot push
+ * Wallet endpoints outside the sync engine: fetching wallets the stream can't push, and the rotation lock
  */
 export namespace wallets {
     export interface FindParams {
@@ -415,7 +448,9 @@ export namespace wallets {
 
     export interface LockParams {
         /**
-         * Take the flag over from another session of the owner, which lost its token or expired while the rotation it started on this device was unfinished
+         * Take the lock over from another session of the owner
+         * 
+         * Used when the session that started the rotation on this device expired or lost its token
          */
         takeOver?: boolean
     }
@@ -431,7 +466,9 @@ export namespace wallets {
         }
 
         /**
-         * Wallets among `ids` the caller holds a grant for, which the wallet stream cannot push: it carries a row only when the wallets table itself changes, so it delivers nothing for a wallet a new grant brings into reach, and it drops the rows of a wallet while the caller's grant on it is deleted
+         * Get the wallets among `ids` the caller holds a grant on
+         * 
+         * The `wallets` stream only pushes a wallet when its row changes. So a client fetches the wallet here when a new grant gives it access
          */
         public async find(params: FindParams): Promise<FindResponse> {
             // Convert our params into the objects we need for the request
@@ -445,16 +482,16 @@ export namespace wallets {
         }
 
         /**
-         * Set the rotation flag of a wallet the caller owns, naming their session. Every other session looses access to the wallet until the same session clears it (docs/security-whitepaper.md, Section 8.3)
+         * Lock a wallet the caller owns for a key rotation by their session (docs/security-whitepaper.md, Section 8.3)
          * 
-         * Setting it again from the same session succeeds, so a rotation can resume. With `takeOver`, it succeeds even when another session holds it, so a rotation outlives the session that started it
+         * Every other session loses access to the wallet until this session unlocks it. Locking again from the same session succeeds, so a rotation can resume. With `takeOver`, it also succeeds when another session holds the lock
          */
         public async lockRotation(id: string, params: LockParams): Promise<void> {
             await this.baseClient.callTypedAPI("POST", `/api/wallets/${encodeURIComponent(id)}/rotation`, JSON.stringify(params))
         }
 
         /**
-         * Clear the rotation flag the caller's session set. Clearing a flag nobody holds succeeds, so a rotation can resume
+         * Unlock the rotation lock of the caller's session. Succeeds when nobody holds the lock, so a rotation can resume
          */
         public async unlockRotation(id: string): Promise<void> {
             await this.baseClient.callTypedAPI("DELETE", `/api/wallets/${encodeURIComponent(id)}/rotation`)

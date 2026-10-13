@@ -176,7 +176,13 @@ export async function replaceKeys(
     ]
     for (const [config, rows] of writes) {
       const store = createDrizzleSyncStore(config, tx)
-      const written = await acceptWrites(config, caller, userId, rows, store)
+      const { rows: written } = await acceptWrites(
+        config,
+        caller,
+        userId,
+        rows,
+        store,
+      )
 
       const stored = new Map(
         (

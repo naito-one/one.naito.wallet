@@ -229,6 +229,60 @@ describe('a record', () => {
 
     expect(stored).toMatchObject({ categoryId: own.category.id })
   })
+
+  it('cannot be created without an account', async () => {
+    const { ownerId, own } = await twoWallets()
+
+    await expect(
+      write(table, caller(ownerId), own.walletId, [
+        newRecord({ accountId: null, categoryId: own.category.id }),
+      ]),
+    ).rejects.toThrow(ProtectionError)
+  })
+
+  it('keeps its category when an edit clears it', async () => {
+    const { ownerId, own } = await twoWallets()
+
+    const [stored] = await write(table, caller(ownerId), own.walletId, [
+      { id: own.record.id, categoryId: null, opTime: LATER },
+    ])
+
+    expect(stored).toMatchObject({ categoryId: own.category.id })
+  })
+})
+
+describe('a batch of records', () => {
+  it('checks each row against its own links', async () => {
+    const { ownerId, own, other } = await twoWallets()
+    const debt = await fixtures.debt(own.walletId)
+    const created = {
+      id: crypto.randomUUID(),
+      accountId: own.account.id,
+      categoryId: own.category.id,
+      debtId: debt.id,
+      plannedId: own.planned.id,
+      transferId: null,
+      ...sealedRow,
+    }
+
+    const [edited, stored] = await write(
+      getSyncTable(recordsSync.name),
+      caller(ownerId),
+      own.walletId,
+      [
+        // the other wallet's category is restored, while the row below keeps the same category column
+        { id: own.record.id, categoryId: other.category.id, opTime: LATER },
+        created,
+      ],
+    )
+
+    expect(edited).toMatchObject({ categoryId: own.category.id })
+    expect(stored).toMatchObject({
+      categoryId: own.category.id,
+      debtId: debt.id,
+      plannedId: own.planned.id,
+    })
+  })
 })
 
 describe.each([

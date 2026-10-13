@@ -12,7 +12,7 @@ import {
   SyncStream,
   toSyncError,
 } from './engine'
-import { defineSyncTable, getSyncTable } from './registry'
+import { defineSyncTable, eachRow, getSyncTable } from './registry'
 import {
   Caller,
   Changes,
@@ -41,7 +41,13 @@ class FakeSyncStore implements SyncStore {
   private rows = new Map<string, Row>()
   private keys: SyncTableConfig['keys']
 
-  constructor(config: SyncTableConfig) {
+  /**
+   * @param events Notified of every upsert that stored rows, like the `notify_table_change` trigger
+   */
+  constructor(
+    config: SyncTableConfig,
+    private events?: FakeSyncEvents,
+  ) {
     this.keys = config.keys
   }
 
@@ -63,6 +69,7 @@ class FakeSyncStore implements SyncStore {
   ): Promise<Row[]> {
     return [...this.rows.values()].filter((r) => {
       if (r[this.keys.domain] !== domainId) return false
+      if (filter.withDeleted && r[this.keys.deleted]) return true
       return filter.since
         ? (r[this.keys.syncedAt] as Date) >= filter.since
         : !r[this.keys.deleted]
@@ -92,7 +99,9 @@ class FakeSyncStore implements SyncStore {
       .map((r) => r[this.keys.id] as string)
   }
 
-  async upsert(rows: Row[]): Promise<void> {
+  async upsert(rows: Row[], origin?: string): Promise<Date | undefined> {
+    const stored: string[] = []
+    let syncedAt: Date | undefined
     for (const row of rows) {
       const id = row[this.keys.id] as string
       const existing = this.rows.get(id)
@@ -104,8 +113,19 @@ class FakeSyncStore implements SyncStore {
         continue
       }
       // mirror the `stamp_synced_at` trigger
-      this.rows.set(id, { ...row, [this.keys.syncedAt]: new Date() })
+      syncedAt = new Date()
+      this.rows.set(id, { ...row, [this.keys.syncedAt]: syncedAt })
+      stored.push(id)
     }
+    if (stored.length > 0) {
+      await this.events?.emit({
+        ids: stored,
+        action: 'INSERT',
+        timestamp: new Date().toISOString(),
+        origin,
+      })
+    }
+    return syncedAt
   }
 }
 
@@ -274,13 +294,13 @@ const testAccountTable = defineSyncTable({
   // the access checks are table specific and tested against Postgres
   canAccess: async () => true,
   canWrite: async () => true,
-  async protect(domainId, row, oldRow) {
+  protect: eachRow(async (domainId, row) => {
     // keep the row in the stream's wallet
     return {
       ...row,
       walletId: domainId,
     }
-  },
+  }),
 }) as unknown as SyncTableConfig
 
 const DOMAIN = '11111111-1111-1111-1111-111111111111'
@@ -323,8 +343,8 @@ describe('sync engine', () => {
   let sessionActive: boolean
 
   beforeEach(() => {
-    store = new FakeSyncStore(testAccountTable)
     events = new FakeSyncEvents()
+    store = new FakeSyncStore(testAccountTable, events)
     sessionActive = true
     deps = { store, events, sessionActive: async () => sessionActive }
     stream = new TestStream()
@@ -377,6 +397,33 @@ describe('sync engine', () => {
     await run
   })
 
+  it('sends every deleted row along with the changes since the client was last online, when the client asks for them', async () => {
+    const lastOnline = new Date('2026-02-15T00:00:00.000Z')
+    const deleted = makeRow({
+      deleted: true,
+      syncedAt: new Date('2026-01-01T00:00:00.000Z'),
+    })
+    const changed = makeRow({ syncedAt: new Date('2026-03-01T00:00:00.000Z') })
+    const unchanged = makeRow({
+      syncedAt: new Date('2026-01-01T00:00:00.000Z'),
+    })
+    store.seed(deleted)
+    store.seed(changed)
+    store.seed(unchanged)
+    handshake.lastOnline = lastOnline
+    handshake.withDeleted = true
+
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+
+    const initial = await stream.until((m) => m.initial === true)
+    expect(initial.rows.map((r) => r.id).sort()).toEqual(
+      [deleted.id, changed.id].sort(),
+    )
+
+    stream.end()
+    await run
+  })
+
   it('also sends a row stored shortly before the client was last online', async () => {
     const lastOnline = new Date('2026-02-15T00:00:00.000Z')
     // stamped just before the client disconnected, but committed just after. Without the margin, neither sync would see it
@@ -410,6 +457,39 @@ describe('sync engine', () => {
 
     expect(stream.sent.some((m) => m.ack === 'batch-2')).toBe(true)
     expect(store.get(row.id as string)).toBeDefined()
+
+    stream.end()
+    await run
+  })
+
+  it('acknowledges a batch with the time its newest row was stored', async () => {
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+
+    const row = makeRow()
+    await stream.push({
+      batch: 'batch-3',
+      rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
+    })
+
+    const ack = await stream.until((m) => m.ack === 'batch-3')
+    expect(ack.syncedAt).toEqual(store.get(row.id as string)!.syncedAt)
+
+    stream.end()
+    await run
+  })
+
+  it('acknowledges a batch without a sync time when last-write-wins kept every stored row', async () => {
+    const stored = makeRow({ opTime: new Date('2026-02-01T00:00:00.000Z') })
+    store.seed(stored)
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+
+    await stream.push({
+      batch: 'batch-4',
+      rows: [{ ...stored, opTime: '2026-01-01T00:00:00.000Z' }],
+    })
+
+    const ack = await stream.until((m) => m.ack === 'batch-4')
+    expect(ack.syncedAt).toBeUndefined()
 
     stream.end()
     await run
@@ -742,24 +822,33 @@ describe('sync engine', () => {
     expect(stream.sent.at(-1)?.error?.code).toBe('unauthenticated')
   })
 
-  it("pushes the client's own write back to the client", async () => {
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
-    await events.listening
+  it('pushes an uploaded row to the other clients of its domain, but not back to its uploader', async () => {
+    const other = new TestStream()
+    const runs = [
+      runSyncStream(configWith(), CALLER, handshake, stream, deps),
+      runSyncStream(configWith(), CALLER, handshake, other, deps),
+    ]
+    await Promise.all([
+      stream.until((m) => m.initial === true),
+      other.until((m) => m.initial === true),
+    ])
 
     const row = makeRow()
     await stream.push({
+      batch: 'batch-own',
       rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
     })
-    await events.emit({
-      ids: [row.id as string],
-      action: 'INSERT',
-      timestamp: new Date().toISOString(),
-    })
 
-    expect(pushed()[0]!.rows.map((r) => r.id)).toEqual([row.id])
+    expect(
+      other.sent
+        .filter((m) => !m.initial)
+        .flatMap((m) => m.rows.map((r) => r.id)),
+    ).toEqual([row.id])
+    expect(pushed()).toEqual([])
 
     stream.end()
-    await run
+    other.end()
+    await Promise.all(runs)
   })
 
   it("applies the table's protect function to an incoming row", async () => {

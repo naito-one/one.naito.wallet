@@ -1,4 +1,4 @@
-import { and, eq, not } from 'drizzle-orm'
+import { and, eq, inArray, not } from 'drizzle-orm'
 import { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import type { Executor } from '../../db/database'
 import {
@@ -20,42 +20,56 @@ import {
 } from '../types'
 
 /**
- * Returns true if the `wallet_id` column of row `id` is `walletId`. False when the row doesn't exist
+ * Remove null, undefined and duplicate ids
+ */
+function wanted(ids: (string | null | undefined)[]): string[] {
+  // a column a client left out of a new row is undefined
+  return [...new Set(ids.filter((id) => id != null))]
+}
+
+/**
+ * Get the ids among `ids` whose `wallet_id` column is `walletId`. A missing row and a null id are left out
  */
 async function inWallet(
   walletId: string,
   table: PgTable,
   idColumn: PgColumn,
   walletIdColumn: PgColumn,
-  id: string,
+  ids: (string | null | undefined)[],
   executor: Executor,
-): Promise<boolean> {
+): Promise<Set<string>> {
+  const targets = wanted(ids)
+  if (targets.length === 0) {
+    return new Set()
+  }
   const rows = await executor
-    .select({ walletId: walletIdColumn })
+    .select({ id: idColumn })
     .from(table)
-    .where(eq(idColumn, id))
-    .limit(1)
-  return (rows[0]?.walletId as string | undefined) === walletId
+    .where(and(inArray(idColumn, targets), eq(walletIdColumn, walletId)))
+  return new Set(rows.map((row) => row.id as string))
 }
 
 /**
- * Returns true if the account of row `id` is in `walletId`. False when the row doesn't exist
+ * Get the ids among `ids` whose account is in `walletId`. A missing row and a null id are left out
  */
 async function inWalletThroughAccount(
   walletId: string,
   table: PgTable,
   idColumn: PgColumn,
   accountIdColumn: PgColumn,
-  id: string,
+  ids: (string | null | undefined)[],
   executor: Executor,
-): Promise<boolean> {
+): Promise<Set<string>> {
+  const targets = wanted(ids)
+  if (targets.length === 0) {
+    return new Set()
+  }
   const rows = await executor
-    .select({ walletId: accounts.walletId })
+    .select({ id: idColumn })
     .from(table)
     .innerJoin(accounts, eq(accounts.id, accountIdColumn))
-    .where(eq(idColumn, id))
-    .limit(1)
-  return rows[0]?.walletId === walletId
+    .where(and(inArray(idColumn, targets), eq(accounts.walletId, walletId)))
+  return new Set(rows.map((row) => row.id as string))
 }
 
 /**
@@ -221,102 +235,95 @@ export async function canClaimWallet(
 }
 
 /**
- * Returns true if the account `accountId` exists in `walletId`
+ * Get the accounts among `ids` that exist in `walletId`. Null ids are skipped
  */
-export function canAccessAccount(
+export function accessibleAccounts(
   walletId: string,
-  accountId: string,
+  ids: (string | null | undefined)[],
   executor: Executor,
-): Promise<boolean> {
+): Promise<Set<string>> {
   return inWallet(
     walletId,
     accounts,
     accounts.id,
     accounts.walletId,
-    accountId,
+    ids,
     executor,
   )
 }
 
 /**
- * Returns true if the category `categoryId` exists in `walletId`
+ * Get the categories among `ids` that exist in `walletId`. Null ids are skipped
  */
-export function canAccessCategory(
+export function accessibleCategories(
   walletId: string,
-  categoryId: string,
+  ids: (string | null | undefined)[],
   executor: Executor,
-): Promise<boolean> {
+): Promise<Set<string>> {
   return inWallet(
     walletId,
     categories,
     categories.id,
     categories.walletId,
-    categoryId,
+    ids,
     executor,
   )
 }
 
 /**
- * Returns true if the label `labelId` exists in `walletId`
+ * Get the labels among `ids` that exist in `walletId`. Null ids are skipped
  */
-export function canAccessLabel(
+export function accessibleLabels(
   walletId: string,
-  labelId: string,
+  ids: (string | null | undefined)[],
   executor: Executor,
-): Promise<boolean> {
-  return inWallet(
-    walletId,
-    labels,
-    labels.id,
-    labels.walletId,
-    labelId,
-    executor,
-  )
+): Promise<Set<string>> {
+  return inWallet(walletId, labels, labels.id, labels.walletId, ids, executor)
 }
 
 /**
- * Returns true if the debt `debtId` exists in `walletId`
+ * Get the debts among `ids` that exist in `walletId`. Null ids are skipped
  */
-export function canAccessDebt(
+export function accessibleDebts(
   walletId: string,
-  debtId: string,
+  ids: (string | null | undefined)[],
   executor: Executor,
-): Promise<boolean> {
-  return inWallet(walletId, debts, debts.id, debts.walletId, debtId, executor)
+): Promise<Set<string>> {
+  return inWallet(walletId, debts, debts.id, debts.walletId, ids, executor)
 }
 
 /**
- * Returns true if the planned payment `plannedId` exists and its account is in `walletId`
+ * Get the planned payments among `ids` that exist and have their account in `walletId`. Null ids are skipped
  */
-export function canAccessPlanned(
+export function accessiblePlanned(
   walletId: string,
-  plannedId: string,
+  ids: (string | null | undefined)[],
   executor: Executor,
-): Promise<boolean> {
+): Promise<Set<string>> {
   return inWalletThroughAccount(
     walletId,
     planned,
     planned.id,
     planned.accountId,
-    plannedId,
+    ids,
     executor,
   )
 }
 
 /**
- * Returns true if the record `recordId` exists and its account is in `walletId`
+ * Get the records among `ids` that exist and have their account in `walletId`. Null ids are skipped
  */
-export function canAccessRecord(
+export function accessibleRecords(
   walletId: string,
-  recordId: string,
+  ids: (string | null | undefined)[],
   executor: Executor,
-): Promise<boolean> {
+): Promise<Set<string>> {
   return inWalletThroughAccount(
     walletId,
     records,
     records.id,
     records.accountId,
-    recordId,
+    ids,
     executor,
   )
 }
@@ -326,23 +333,35 @@ export function canAccessRecord(
  *
  * We keep the value the client sent when its target is in the domain. Otherwise we silently restore the previous value
  *
- * @param canAccess True if the target of `id` is in the domain
+ * @param accessible The targets in the domain, from one of the `accessible` functions
  * @param id The value the client sent
  * @param oldId The previous value. Undefined when the row is new
  * @param message Error message when the row can't be fixed
  * @throws ProtectionError when a new row points outside the domain
  */
 export function keepOrRestore<T extends string | null>(
-  canAccess: boolean,
+  accessible: Set<string>,
   id: T,
   oldId: T | undefined,
   message: string,
 ): T {
-  if (canAccess) {
+  if (id !== null && accessible.has(id)) {
     return id
   }
   if (oldId === undefined) {
     throw new ProtectionError(message)
   }
   return oldId
+}
+
+/**
+ * `keepOrRestore` for a column that may be null. We keep null
+ */
+export function keepOrRestoreOptional(
+  accessible: Set<string>,
+  id: string | null,
+  oldId: string | null | undefined,
+  message: string,
+): string | null {
+  return id === null ? null : keepOrRestore(accessible, id, oldId, message)
 }

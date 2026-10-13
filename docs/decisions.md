@@ -136,7 +136,7 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Foreign keys on `records.transfer_id` and `categories.category_id`.** The two halves of a transfer name each other, so neither can be stored first. A category tree could be ordered by uploading each depth in its own batch, but that burdens the client for nothing. **Writing one half then linking with a second write** needs two round-trips and leaves a window where other devices see a half-linked transfer. **Protecting a batch as one unit**, accepting a reference to a sibling in it, makes `protect` depend on the batch around a row and the order rows are applied in, to guard a link that protects nothing confidential.
 
-**An echo map on the server**, so a stream isn't pushed the change it caused. A write dropped by last-write-wins never fires a notification, so its entry stayed for the life of the stream, and two writes at the same `op_time` from different connections suppressed the wrong one. An echo costs one message and changes nothing.
+**An echo map**, kept per stream, of the rows it stored, removed when their notification arrived. A write dropped by last-write-wins never fires a notification, so its entry stayed for the life of the stream and leaked, and two writes at the same `op_time` from different connections suppressed the wrong one. **Pushing every echo back** was the fix that replaced it, and doubled the traffic of every upload: a rotation sent the whole wallet up and received it all back. The notification now names the stream that wrote it as `origin`, set per transaction through `nt1.origin`, so the writer skips it with no state to leak. The writer then has no row to move its cursor with, so the `ack` carries the newest `syncedAt` the batch stored.
 
 **A last-upload timestamp per stream** instead of the `sync_outbox` trigger. Received rows carry other devices' clocks, so rows just downloaded look like local changes and need an in-memory echo map a reload loses; a row from a clock running ahead looks new until the local clock passes it; a write landing between the query and the timestamp moving is never sent; and moving it back after a failure re-uploads everything.
 
@@ -150,7 +150,7 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Gotcha.** Two batches that each read a grant `FOR SHARE` and then update it can deadlock. Postgres aborts one, and the client reconnects and sends it again.
 
-**Splitting the notification inside the trigger**, looping over identifiers and calling `pg_notify` per slice. It would cover writers outside the sync engine, but the store is the only writer to synced tables, and it leaves a single unbounded statement. **Notifying without identifiers**, with listeners re-querying by `op_time`, costs every listener a query per notification to rediscover what the writer already knew. Chunking the insert into statements of at most 100 rows solves both, and the client chunks its uploads into batches of 200.
+**Splitting the notification inside the trigger**, looping over identifiers and calling `pg_notify` per slice. It would cover writers outside the sync engine, but the store is the only writer to synced tables, and it leaves a single unbounded statement. **Notifying without identifiers**, with listeners re-querying by `op_time`, costs every listener a query per notification to rediscover what the writer already knew. Chunking the insert into statements of at most 100 rows solves both, so the client may send a batch of any size. Its batches of 200 only bound the size of one WebSocket message.
 
 **Gotcha.** A `NOTIFY` payload is capped at 8000 bytes and each UUID costs 39 of them, so a statement over roughly 200 rows failed outright. Postgres also caps bind parameters per statement at 65535.
 
@@ -398,9 +398,11 @@ Things the design does not defend against, or pays for, on purpose. None of thes
 
 ### Rotation cost on large wallets
 
-**Measured on the client**, with PGlite in Node on an Intel i7-9750H: queueing every record again, reading them back in batches and sealing them takes about 2 seconds for 10,000 records and 11 seconds for 50,000, making 5.5 and 28 MiB to upload. The rotating client downloads the whole wallet again first, so the transfer is about twice that. There is no more echo cancelation on the server, so all that data then comes back once more. The client's own work is small next to it.
+**Measured on the client**, with PGlite in Node on an Intel i7-9750H: queueing every record again, reading them back in batches and sealing them takes about 2 seconds for 10,000 records and 11 seconds for 50,000, making 5.5 and 28 MiB to upload. The rotating client downloads only the deleted rows and what changed since its cursor before that, and receives none of its upload back.
 
-Open: the server's share, which isn't measured. `protect` checks each foreign key of an incoming record with its own query, up to four per record, so the server likely dominates for a large wallet. Checking a batch's references in one query per table would fix it — see the TODO in `backend/sync/tables/access.ts`. Also open: what other users should see during the lock, beyond the home page saying its owner is rotating it.
+On the server, `protect` checks a batch's foreign keys with one query per referenced table rather than one per row and column. Neither side has been measured end to end since.
+
+Open: what other users should see during the lock, beyond the home page saying its owner is rotating it.
 
 ### A debt whose records span currencies
 

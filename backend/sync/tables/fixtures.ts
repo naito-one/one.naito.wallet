@@ -60,7 +60,7 @@ export async function write(
   let stored: Row[] = []
   try {
     await db.transaction(async (tx) => {
-      const written = await acceptWrites(
+      const { rows: written } = await acceptWrites(
         config,
         who,
         domainId,

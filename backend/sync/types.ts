@@ -15,6 +15,10 @@ export interface Changes {
   ids: string[]
   action: 'INSERT' | 'UPDATE' | 'DELETE'
   timestamp: string
+  /**
+   * The stream that wrote the rows, as passed to `SyncStore.upsert`. Null for a write outside a stream
+   */
+  origin?: string | null
 }
 
 export interface InitialSyncFilter {
@@ -24,6 +28,10 @@ export interface InitialSyncFilter {
    * When unset, we select every row that isn't deleted, for a first sync
    */
   since?: Date
+  /**
+   * Also select every deleted row, whenever it was synced
+   */
+  withDeleted?: boolean
 }
 
 /**
@@ -56,8 +64,11 @@ export interface SyncStore {
    * Last-write-wins upsert
    *
    * An implementation must keep the existing row when its opTime is >= the incoming one, like the `replace_if_newer` trigger
+   *
+   * @param origin Id of the stream writing. The change notification carries it, so that stream skips its own rows
+   * @returns The `syncedAt` of the newest row stored. Undefined when last-write-wins kept every stored row
    */
-  upsert(rows: Row[]): Promise<void>
+  upsert(rows: Row[], origin?: string): Promise<Date | undefined>
 }
 
 /**
@@ -214,25 +225,33 @@ export interface SyncTableInput<T extends PgTable = PgTable> {
   /**
    * Overwrite the columns the user must not change, so a row can't move to a domain the user has no access to
    *
-   * When `oldRow` is given, prefer silently restoring its valid values. Throw when the row can't be fixed
+   * When a write has an `oldRow`, prefer silently restoring its valid values. Throw when a row can't be fixed
    *
    * `canWrite` already checked write access to a wallet domain. A table scoped to a user checks write access here instead. The id column is always safe. Every table defines this function, even with nothing to overwrite
    *
+   * It takes a whole batch, so a table checking foreign keys reads each column's targets in one query. `eachRow` adapts a function protecting one row
+   *
    * @param domainId Domain of the stream. We already checked the caller can access it
-   * @param row The incoming row, merged onto its stored version
-   * @param oldRow The stored version of the row, when it exists
+   * @param writes Each incoming row merged onto its stored version, with that stored version when it exists
    * @param caller Who is writing. A table scoped to a user uses it to check write access per row
-   * @param executor The transaction the row is stored in
-   * @returns The row with only valid column values
-   * @throws ProtectionError when the row can't be fixed
+   * @param executor The transaction the rows are stored in
+   * @returns The rows with only valid column values, in the order of `writes`
+   * @throws ProtectionError when a row can't be fixed
    */
   protect: (
     domainId: string,
-    row: InferSelectModel<T>,
-    oldRow: InferSelectModel<T> | undefined,
+    writes: Write<InferSelectModel<T>>[],
     caller: Caller,
     executor: Executor,
-  ) => Promise<InferSelectModel<T>>
+  ) => Promise<InferSelectModel<T>[]>
+}
+
+/**
+ * An incoming row, merged onto its stored version, and that stored version when it exists
+ */
+export interface Write<R> {
+  row: R
+  oldRow: R | undefined
 }
 
 /**

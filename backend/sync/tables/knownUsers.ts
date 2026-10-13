@@ -1,5 +1,5 @@
 import { knownUsers } from '../../db/schema'
-import { defineSyncTable } from '../registry'
+import { defineSyncTable, eachRow } from '../registry'
 import { isOwnDomain } from './access'
 
 /**
@@ -17,11 +17,11 @@ export const knownUsersSync = defineSyncTable({
   },
   canAccess: isOwnDomain,
   canWrite: isOwnDomain,
-  async protect(domainId, row) {
+  protect: eachRow(async (domainId, row) => {
     // prevent the user from writing an entry into someone else's list
     return {
       ...row,
       ownerId: domainId,
     }
-  },
+  }),
 })

@@ -1,6 +1,6 @@
 import { walletGrants } from '../../db/schema'
 import { MAX_CLOCK_SKEW } from '../../lib/shared'
-import { defineSyncTable } from '../registry'
+import { defineSyncTable, eachRow } from '../registry'
 import { FutureRowError, ProtectionError, type Row } from '../types'
 import {
   assertUnlocked,
@@ -55,7 +55,7 @@ export const heldWalletGrantsSync = defineSyncTable({
   canAccess: isOwnDomain,
   // dropping a grant is allowed whatever its access level
   canWrite: isOwnDomain,
-  async protect(domainId, row, oldRow, caller, executor) {
+  protect: eachRow(async (domainId, row, oldRow, caller, executor) => {
     if (oldRow) {
       // dropping a grant means leaving the wallet. that needs no write access, and a rotation lock doesn't stop it
       if (row.deleted === true && !oldRow.deleted) {
@@ -91,7 +91,7 @@ export const heldWalletGrantsSync = defineSyncTable({
       userId: domainId,
       grantedBy: domainId,
     })
-  },
+  }),
 })
 
 /**
@@ -111,7 +111,7 @@ export const issuedWalletGrantsSync = defineSyncTable({
   },
   canAccess: isOwnDomain,
   canWrite: isOwnDomain,
-  async protect(domainId, row, oldRow, caller, executor) {
+  protect: eachRow(async (domainId, row, oldRow, caller, executor) => {
     // dropping needs no ownership check. an owner leaving a wallet drops their own grant first, so they no longer own it when dropping the others
     if (oldRow && row.deleted) {
       return {
@@ -138,5 +138,5 @@ export const issuedWalletGrantsSync = defineSyncTable({
       userId,
       grantedBy: domainId,
     })
-  },
+  }),
 })

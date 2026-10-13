@@ -223,6 +223,10 @@ class FakeServer {
   // in ms
   ackDelay = 0
   acknowledge = true
+  // stream keys whose batches are never acknowledged
+  unacknowledged = new Set<string>()
+  // the `syncedAt` sent with each acknowledgement. Defaults to when the batch was stored
+  ackSyncedAt?: Date
   refuse?: (rows: Row[]) => boolean
   // error code for the batches `refuse` selects
   refuseCode: sync.SyncError['code'] = 'permission_denied'
@@ -253,10 +257,11 @@ class FakeServer {
       if (failure) {
         stream.fail(failure)
       } else {
-        // like the real server, a first sync leaves deleted rows out
+        // like the real server, a first sync leaves deleted rows out unless asked for them
         stream.sendInitial(
           (this.initial.get(stream.key) ?? []).filter(
-            (row) => handshake.lastOnline || !row.deleted,
+            (row) =>
+              handshake.lastOnline || handshake.withDeleted || !row.deleted,
           ),
         )
       }
@@ -271,14 +276,17 @@ class FakeServer {
       setTimeout(() => stream.fail(this.refuseCode))
       return
     }
-    if (!this.acknowledge) {
+    if (!this.acknowledge || this.unacknowledged.has(stream.key)) {
       return
     }
     setTimeout(() => {
       this.stored.push(...msg.rows)
       this.log.push(`ack ${stream.key}`)
       this.changed()
-      void stream.reply({ ack: msg.batch })
+      void stream.reply({
+        ack: msg.batch,
+        syncedAt: (this.ackSyncedAt ?? new Date()).toISOString(),
+      })
     }, this.ackDelay)
   }
 
@@ -902,7 +910,7 @@ describe('sync engine', () => {
     expect(stored!.name).toBe('Remote')
   })
 
-  it('keeps a newer local edit queued when the server echoes an older upload', async () => {
+  it('keeps a newer local edit queued when an older version of the row arrives', async () => {
     const row = account()
     await engine.start(USER)
     engine.setDemand('test', ['accounts'], [WALLET])
@@ -927,6 +935,91 @@ describe('sync engine', () => {
     const [stored] = await db.select().from(schema.accounts)
     expect(stored!.name).toBe('Newer')
     expect(await outbox()).toHaveLength(1)
+  })
+
+  it("moves a stream's cursor to when the server stored the batch it acknowledged", async () => {
+    server.ackSyncedAt = FEBRUARY
+    await engine.start(USER)
+    await db.insert(schema.accounts).values(account())
+
+    await server.until(() => server.stored.length === 1)
+    await engine.idle()
+
+    expect(await createLocalStore(db).getCursor(`accounts:${WALLET}`)).toEqual(
+      FEBRUARY,
+    )
+  })
+
+  it('uploads to one wallet while the upload of another waits for its acknowledgement', async () => {
+    claimWallet(SHARED_WALLET)
+    server.unacknowledged.add(`accounts:${WALLET}`)
+    await engine.start(USER)
+    await db.insert(schema.accounts).values(account())
+    await server.until(() => server.log.includes(`send accounts:${WALLET}`))
+
+    await db
+      .insert(schema.accounts)
+      .values(account({ walletId: SHARED_WALLET }))
+
+    await server.until(() =>
+      server.log.includes(`ack accounts:${SHARED_WALLET}`),
+    )
+  })
+
+  it('holds back a row whose parent is queued in the same transaction while its batch is being picked', async () => {
+    await engine.start(USER)
+    engine.setDemand('test', ['accounts', 'records'], [WALLET])
+    await synced(`records:${WALLET}`)
+    const parent = account()
+    const child = record({ accountId: parent.id })
+    const store = engine['store']
+    const queuedDomains = store.queuedDomains
+    let armed = true
+    store.queuedDomains = async (table) => {
+      const domains = await queuedDomains(table)
+      if (armed && table === syncTables.accounts) {
+        armed = false
+        await db.transaction(async (tx) => {
+          await tx.insert(schema.accounts).values(parent)
+          await tx.insert(schema.records).values(child)
+        })
+      }
+      return domains
+    }
+
+    await db.insert(schema.records).values(record({ accountId: parent.id }))
+    await server.until(() => server.stored.some((r) => r.id === child.id))
+    await engine.idle()
+
+    const at = (id: string) => server.stored.findIndex((r) => r.id === id)
+    expect(at(parent.id)).toBeGreaterThanOrEqual(0)
+    expect(at(parent.id)).toBeLessThan(at(child.id))
+  })
+
+  it("forgets the key of a deleted wallet it owns once the server stores the wallet's deleted grant", async () => {
+    const own = grant()
+    const store = createLocalStore(db)
+    await store.applyRemote(syncTables.wallets, [
+      {
+        id: WALLET,
+        name: 'Home',
+        currency: 'CHF',
+        created: JANUARY,
+        opTime: JANUARY,
+        deleted: false,
+      },
+    ])
+    await store.applyRemote(syncTables.wallet_grants_held, [own])
+    loginAgain()
+    await engine.start(USER)
+    await synced(`wallet_grants_held:${USER}`)
+    expect(getDomainKey(WALLET)).toBeDefined()
+
+    await deleteWallet(WALLET, own)
+    await until(() => engine.status.pending === 0)
+    await engine.idle()
+
+    expect(getDomainKey(WALLET)).toBeUndefined()
   })
 
   it('uploads a new wallet before its grant, and its grant before its contents', async () => {
@@ -1668,6 +1761,35 @@ describe('sync engine', () => {
     expect(stored.map((peer) => peer.id).sort()).toEqual(
       [current.id, forgotten.id].sort(),
     )
+  })
+
+  it('downloads the known-users list again while a wallet waits for an upload to be acknowledged', async () => {
+    await engine.start(USER)
+    await synced(`known_users:${USER}`)
+    server.unacknowledged.add(`accounts:${WALLET}`)
+    await db.insert(schema.accounts).values(account())
+    await server.until(() => server.log.includes(`send accounts:${WALLET}`))
+
+    await engine.resyncKnownUsers()
+
+    await engine.settle(['known_users'])
+  })
+
+  it('downloads a wallet again from where its streams left off, asking for its deleted rows', async () => {
+    server.initial.set(`accounts:${WALLET}`, [
+      await wire(syncTables.accounts, account(), FEBRUARY),
+    ])
+    await engine.start(USER)
+    engine.setDemand('test', ['accounts'], [WALLET])
+    await synced(`accounts:${WALLET}`)
+
+    await engine.resync(WALLET)
+    const stream = await synced(`accounts:${WALLET}`)
+
+    expect(stream.handshake).toMatchObject({
+      lastOnline: FEBRUARY.toISOString(),
+      withDeleted: true,
+    })
   })
 
   it('settles a table holding a row it could not open, unless the caller needs every row opened', async () => {
@@ -2508,7 +2630,7 @@ describe('key rotation', () => {
 
     const [source] = await db.select().from(schema.keySources)
     expect(source!.grantedAt > own.grantedAt).toBe(true)
-    // the server withholds the rewrapped grant's echo and sends the old grant again
+    // the server sends the grant the rotation replaced, as a delayed replay would
     await server.current(`wallet_grants_held:${USER}`)!.reply({
       rows: [
         await wire(syncTables.wallet_grants_held, {

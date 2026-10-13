@@ -1,4 +1,14 @@
-import { and, eq, getTableColumns, gte, inArray, ne, not } from 'drizzle-orm'
+import {
+  and,
+  eq,
+  getTableColumns,
+  gte,
+  inArray,
+  ne,
+  not,
+  or,
+  sql,
+} from 'drizzle-orm'
 import { db, type Executor } from '../db/database'
 import { buildConflictUpdateColumns } from '../lib/shared'
 import { InitialSyncFilter, Row, SyncStore, SyncTableConfig } from './types'
@@ -37,11 +47,13 @@ export function createDrizzleSyncStore(
     },
 
     async selectInitial(domainId, filter: InitialSyncFilter) {
-      const rows = filter.since
-        ? await baseQuery().where(
-            and(inDomain(domainId), gte(columns.syncedAt, filter.since)),
-          )
-        : await baseQuery().where(and(inDomain(domainId), not(columns.deleted)))
+      const deleted = filter.withDeleted ? columns.deleted : undefined
+      const since = filter.since
+        ? or(gte(columns.syncedAt, filter.since), deleted)
+        : filter.withDeleted
+          ? undefined
+          : not(columns.deleted)
+      const rows = await baseQuery().where(and(inDomain(domainId), since))
       return rows as Row[]
     },
 
@@ -65,22 +77,35 @@ export function createDrizzleSyncStore(
       return (rows as { id: unknown }[]).map((r) => r.id as string)
     },
 
-    async upsert(rows) {
+    async upsert(rows, origin) {
       if (rows.length === 0) {
-        return
+        return undefined
       }
       // the `replace_if_newer` trigger enforces last-write-wins, not this query
       // one transaction stores the batch as a whole. Postgres sends the notifications on commit
-      await executor.transaction(async (tx) => {
+      return executor.transaction(async (tx) => {
+        // `notify_table_change` reads it into the notification. Local to the transaction
+        await tx.execute(
+          sql`SELECT set_config('nt1.origin', ${origin ?? ''}, true)`,
+        )
+        let newest: Date | undefined
         for (let i = 0; i < rows.length; i += UPSERT_CHUNK_SIZE) {
-          await tx
+          // a row last-write-wins kept isn't returned
+          const stored = await tx
             .insert(table)
             .values(rows.slice(i, i + UPSERT_CHUNK_SIZE))
             .onConflictDoUpdate({
               target: columns.id,
               set: buildConflictUpdateColumns(table),
             })
+            .returning({ syncedAt: columns.syncedAt })
+          for (const { syncedAt } of stored as { syncedAt: Date }[]) {
+            if (!newest || syncedAt > newest) {
+              newest = syncedAt
+            }
+          }
         }
+        return newest
       })
     },
   }

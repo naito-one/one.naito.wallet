@@ -2,13 +2,14 @@ import { eq } from 'drizzle-orm'
 import { accounts, records } from '../../db/schema'
 import { defineSyncTable } from '../registry'
 import {
-  canAccessAccount,
-  canAccessCategory,
-  canAccessDebt,
-  canAccessPlanned,
+  accessibleAccounts,
+  accessibleCategories,
+  accessibleDebts,
+  accessiblePlanned,
   canAccessWallet,
   canWriteWallet,
   keepOrRestore,
+  keepOrRestoreOptional,
 } from './access'
 
 export const recordsSync = defineSyncTable({
@@ -26,43 +27,63 @@ export const recordsSync = defineSyncTable({
   joinDomain(query) {
     return query.innerJoin(accounts, eq(accounts.id, records.accountId))
   },
-  async protect(domainId, row, oldRow, caller, executor) {
+  async protect(domainId, writes, caller, executor) {
     // we don't check transferId, because the other half of a transfer arrives in the same batch and isn't stored yet (docs/decisions.md)
-    const [canAccount, canCategory, canDebt, canPlanned] = await Promise.all([
-      canAccessAccount(domainId, row.accountId, executor),
-      canAccessCategory(domainId, row.categoryId, executor),
-      row.debtId === null || canAccessDebt(domainId, row.debtId, executor),
-      row.plannedId === null ||
-        canAccessPlanned(domainId, row.plannedId, executor),
+    const rows = writes.map(({ row }) => ({
+      ...row,
+      debtId: row.debtId ?? null,
+      plannedId: row.plannedId ?? null,
+    }))
+    const [accountIds, categoryIds, debtIds, plannedIds] = await Promise.all([
+      accessibleAccounts(
+        domainId,
+        rows.map((r) => r.accountId),
+        executor,
+      ),
+      accessibleCategories(
+        domainId,
+        rows.map((r) => r.categoryId),
+        executor,
+      ),
+      accessibleDebts(
+        domainId,
+        rows.map((r) => r.debtId),
+        executor,
+      ),
+      accessiblePlanned(
+        domainId,
+        rows.map((r) => r.plannedId),
+        executor,
+      ),
     ])
 
-    return {
+    return rows.map((row, i) => ({
       ...row,
       // moving to another target is allowed when it is in this wallet
       accountId: keepOrRestore(
-        canAccount,
+        accountIds,
         row.accountId,
-        oldRow?.accountId,
+        writes[i]!.oldRow?.accountId,
         'Tried to create record in invalid account',
       ),
       categoryId: keepOrRestore(
-        canCategory,
+        categoryIds,
         row.categoryId,
-        oldRow?.categoryId,
+        writes[i]!.oldRow?.categoryId,
         'Tried to create record in invalid category',
       ),
-      debtId: keepOrRestore(
-        canDebt,
+      debtId: keepOrRestoreOptional(
+        debtIds,
         row.debtId,
-        oldRow?.debtId,
+        writes[i]!.oldRow?.debtId,
         'Tried to create record on invalid debt',
       ),
-      plannedId: keepOrRestore(
-        canPlanned,
+      plannedId: keepOrRestoreOptional(
+        plannedIds,
         row.plannedId,
-        oldRow?.plannedId,
+        writes[i]!.oldRow?.plannedId,
         'Tried to create record from invalid planned payment',
       ),
-    }
+    }))
   },
 })

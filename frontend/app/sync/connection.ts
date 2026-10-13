@@ -38,6 +38,10 @@ interface ConnectionDeps {
    * Called when the connection starts or stops working, so the engine knows whether it is idle
    */
   onChange: () => void
+  /**
+   * Ask the server for every deleted row too, for a stream downloading its domain again
+   */
+  withDeleted?: boolean
 }
 
 /**
@@ -75,7 +79,7 @@ export class Connection {
   private opened: Promise<WireStream>
   private acks = new Map<
     string,
-    { resolve: () => void; reject: (err: Error) => void }
+    { rows: Row[]; resolve: () => void; reject: (err: Error) => void }
   >()
   private resolveReady!: () => void
   private rejectReady!: (err: Error) => void
@@ -108,6 +112,7 @@ export class Connection {
       table: this.table.name,
       domainId: this.domainId,
       lastOnline: lastOnline?.toISOString(),
+      withDeleted: this.deps.withDeleted || undefined,
     })
   }
 
@@ -138,8 +143,7 @@ export class Connection {
             this.deps.onLive(this)
           }
           if (message.ack) {
-            this.acks.get(message.ack)?.resolve()
-            this.acks.delete(message.ack)
+            await this.acknowledged(message.ack, message.syncedAt)
           }
         } finally {
           this.applying = false
@@ -190,6 +194,27 @@ export class Connection {
   }
 
   /**
+   * Handle the server storing a batch. The server never pushes our own writes back, so we move the cursor and run `onApplied` as if the rows had arrived
+   *
+   * @param syncedAt When the newest row of the batch was stored. Unset if last-write-wins kept every row the server had
+   */
+  private async acknowledged(batch: string, syncedAt?: string) {
+    const ack = this.acks.get(batch)
+    if (!ack) {
+      return
+    }
+    if (syncedAt) {
+      await this.deps.store.moveCursor({
+        stream: this.key,
+        syncedAt: new Date(syncedAt),
+      })
+    }
+    await this.deps.onApplied(this, ack.rows)
+    this.acks.delete(batch)
+    ack.resolve()
+  }
+
+  /**
    * Upload a batch once the initial sync is done. Resolves when the server stored it
    *
    * @throws StreamClosedError if the stream ends first, with the server's error if there is one
@@ -205,7 +230,7 @@ export class Connection {
     }
     const batch = crypto.randomUUID()
     const acked = new Promise<void>((resolve, reject) =>
-      this.acks.set(batch, { resolve, reject }),
+      this.acks.set(batch, { rows, resolve, reject }),
     )
     // Encore's send never settles if the socket dies before opening, so we await the acknowledgement instead
     stream.send({ batch, rows: wire }).catch(() => {})

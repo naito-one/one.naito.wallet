@@ -50,6 +50,19 @@ export function createLocalStore(db: LocalDb) {
   // joins a table onto its own outbox entries
   const queued = (table: ClientSyncTable) =>
     and(eq(syncOutbox.tableName, table.sqlName), eq(syncOutbox.rowId, table.id))
+  const moveCursor = (
+    executor: LocalDb | LocalTx,
+    cursor: { stream: string; syncedAt: Date },
+  ) =>
+    executor
+      .insert(syncCursors)
+      .values(cursor)
+      .onConflictDoUpdate({
+        target: syncCursors.stream,
+        set: {
+          syncedAt: sql`greatest(${syncCursors.syncedAt}, excluded.synced_at)`,
+        },
+      })
 
   return {
     /**
@@ -129,17 +142,16 @@ export function createLocalStore(db: LocalDb) {
             })
         }
         if (cursor) {
-          await tx
-            .insert(syncCursors)
-            .values(cursor)
-            .onConflictDoUpdate({
-              target: syncCursors.stream,
-              set: {
-                syncedAt: sql`greatest(${syncCursors.syncedAt}, excluded.synced_at)`,
-              },
-            })
+          await moveCursor(tx, cursor)
         }
       })
+    },
+
+    /**
+     * Move a stream's cursor forward to `syncedAt`. A cursor never moves back
+     */
+    async moveCursor(cursor: { stream: string; syncedAt: Date }) {
+      await moveCursor(db, cursor)
     },
 
     /**
@@ -371,22 +383,6 @@ export function createLocalStore(db: LocalDb) {
      */
     async rotations(): Promise<schema.KeyRotation[]> {
       return db.select().from(schema.keyRotations)
-    },
-
-    /**
-     * Rewind the cursors of `streams`, so they download every row again, deleted ones included
-     *
-     * @param streams Stream keys, as `${table}:${domainId}`
-     */
-    async rewindCursors(streams: string[]) {
-      const origin = new Date(0)
-      await db
-        .insert(syncCursors)
-        .values(streams.map((stream) => ({ stream, syncedAt: origin })))
-        .onConflictDoUpdate({
-          target: syncCursors.stream,
-          set: { syncedAt: origin },
-        })
     },
 
     /**

@@ -1,4 +1,5 @@
 -- notify `<table>_changes` with the ids a statement touched. the sync engine listens to it in backend/sync/events.ts
+-- `origin` is the id of the stream that wrote the rows. The store's upsert sets it in `nt1.origin`. Null for any other write
 CREATE FUNCTION notify_table_change()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -12,7 +13,12 @@ BEGIN
 
     PERFORM pg_notify(
         TG_TABLE_NAME || '_changes',
-        json_build_object('ids', ids, 'action', TG_OP, 'timestamp', NOW())::text
+        json_build_object(
+            'ids', ids,
+            'action', TG_OP,
+            'timestamp', NOW(),
+            'origin', nullif(current_setting('nt1.origin', true), '')
+        )::text
     );
 
     RETURN NULL;

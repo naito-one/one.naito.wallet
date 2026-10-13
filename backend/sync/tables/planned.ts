@@ -2,12 +2,13 @@ import { eq } from 'drizzle-orm'
 import { accounts, planned } from '../../db/schema'
 import { defineSyncTable } from '../registry'
 import {
-  canAccessAccount,
-  canAccessCategory,
-  canAccessDebt,
+  accessibleAccounts,
+  accessibleCategories,
+  accessibleDebts,
   canAccessWallet,
   canWriteWallet,
   keepOrRestore,
+  keepOrRestoreOptional,
 } from './access'
 
 export const plannedSync = defineSyncTable({
@@ -25,44 +26,61 @@ export const plannedSync = defineSyncTable({
   joinDomain(query) {
     return query.innerJoin(accounts, eq(accounts.id, planned.accountId))
   },
-  async protect(domainId, row, oldRow, caller, executor) {
+  async protect(domainId, writes, caller, executor) {
     // a column the client left out means null. checking access to `undefined` would refuse the row instead of accepting it without a link
-    const toAccountId = row.toAccountId ?? null
-    const debtId = row.debtId ?? null
-    const [canAccount, canToAccount, canCategory, canDebt] = await Promise.all([
-      canAccessAccount(domainId, row.accountId, executor),
-      toAccountId === null || canAccessAccount(domainId, toAccountId, executor),
-      canAccessCategory(domainId, row.categoryId, executor),
-      debtId === null || canAccessDebt(domainId, debtId, executor),
+    const rows = writes.map(({ row }) => ({
+      ...row,
+      toAccountId: row.toAccountId ?? null,
+      debtId: row.debtId ?? null,
+    }))
+    const [accountIds, categoryIds, debtIds] = await Promise.all([
+      accessibleAccounts(
+        domainId,
+        rows.flatMap((r) => [r.accountId, r.toAccountId]),
+        executor,
+      ),
+      accessibleCategories(
+        domainId,
+        rows.map((r) => r.categoryId),
+        executor,
+      ),
+      accessibleDebts(
+        domainId,
+        rows.map((r) => r.debtId),
+        executor,
+      ),
     ])
 
-    return {
-      ...row,
-      // moving to another target is allowed when it is in this wallet
-      accountId: keepOrRestore(
-        canAccount,
-        row.accountId,
-        oldRow?.accountId,
-        'Tried to create planned payment in invalid account',
-      ),
-      toAccountId: keepOrRestore(
-        canToAccount,
-        toAccountId,
-        oldRow?.toAccountId,
-        'Tried to point planned transfer at invalid account',
-      ),
-      categoryId: keepOrRestore(
-        canCategory,
-        row.categoryId,
-        oldRow?.categoryId,
-        'Tried to create planned payment in invalid category',
-      ),
-      debtId: keepOrRestore(
-        canDebt,
-        debtId,
-        oldRow?.debtId,
-        'Tried to create planned payment on invalid debt',
-      ),
-    }
+    return rows.map((row, i) => {
+      const oldRow = writes[i]!.oldRow
+      return {
+        ...row,
+        // moving to another target is allowed when it is in this wallet
+        accountId: keepOrRestore(
+          accountIds,
+          row.accountId,
+          oldRow?.accountId,
+          'Tried to create planned payment in invalid account',
+        ),
+        toAccountId: keepOrRestoreOptional(
+          accountIds,
+          row.toAccountId,
+          oldRow?.toAccountId,
+          'Tried to point planned transfer at invalid account',
+        ),
+        categoryId: keepOrRestore(
+          categoryIds,
+          row.categoryId,
+          oldRow?.categoryId,
+          'Tried to create planned payment in invalid category',
+        ),
+        debtId: keepOrRestoreOptional(
+          debtIds,
+          row.debtId,
+          oldRow?.debtId,
+          'Tried to create planned payment on invalid debt',
+        ),
+      }
+    })
   },
 })

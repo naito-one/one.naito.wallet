@@ -1,6 +1,6 @@
 import { and, eq, not, or } from 'drizzle-orm'
 import { wallets, walletGrants } from '../../db/schema'
-import { defineSyncTable } from '../registry'
+import { defineSyncTable, eachRow } from '../registry'
 import { ProtectionError } from '../types'
 import { canWriteWallet, isOwnDomain, ownsWallet, walletExists } from './access'
 
@@ -27,7 +27,7 @@ export const walletsSync = defineSyncTable({
     // only the owner sees that the wallet is deleted. other holders see it as revoked access, so they can still choose to keep their copy
     or(not(wallets.deleted), eq(walletGrants.grantedBy, walletGrants.userId)),
   ),
-  async protect(domainId, row, oldRow, caller, executor) {
+  protect: eachRow(async (domainId, row, oldRow, caller, executor) => {
     // only the server sets `rotating`. the `replace_wallet_if_newer` trigger restores it on update, and this line covers inserts
     row.rotating = oldRow?.rotating ?? false
     // the owner deleting the wallet means leaving it, and a rotation lock doesn't stop that (docs/security-whitepaper.md, Section 8.3)
@@ -46,5 +46,5 @@ export const walletsSync = defineSyncTable({
       throw new ProtectionError('Tried to write to a wallet you can only read')
     }
     return row
-  },
+  }),
 })
