@@ -15,6 +15,10 @@ export interface UseAutoFitFontSizeOptions {
    */
   target: Ref<HTMLInputElement | null>
   /**
+   * Text to fit, such as the current amount
+   */
+  text: MaybeRefOrGetter<string>
+  /**
    * Maximum font size in px. Defaults to 72, the size of `text-7xl`
    */
   max?: number
@@ -33,6 +37,7 @@ export interface UseAutoFitFontSizeOptions {
  */
 export function useAutoFitFontSize({
   target,
+  text,
   max = 72,
   min = 20,
   padding = 4,
@@ -41,18 +46,16 @@ export function useAutoFitFontSize({
   // font size in px the text is measured at
   const REF_SIZE = 100
 
-  let ctx: CanvasRenderingContext2D | null = null
   let ro: ResizeObserver | null = null
   let probe: HTMLSpanElement | null = null
 
-  function measure(str: string, el: HTMLElement): number {
+  function measure(str: string, cs: CSSStyleDeclaration): number {
     if (!probe) {
       probe = document.createElement('span')
       probe.style.cssText =
         'position:absolute;left:-9999px;top:-9999px;white-space:pre;visibility:hidden;'
       document.body.appendChild(probe)
     }
-    const cs = getComputedStyle(el)
     probe.style.fontFamily = cs.fontFamily
     probe.style.fontWeight = cs.fontWeight
     probe.style.fontStyle = cs.fontStyle
@@ -63,39 +66,32 @@ export function useAutoFitFontSize({
     return probe.getBoundingClientRect().width
   }
 
-  function fit() {
+  async function fit() {
     const el = target.value
     if (!el) return
 
     const cs = getComputedStyle(el)
-    // input clientWidth is not stable. calculate from bounding box  instead
-    const rect = el.getBoundingClientRect()
+    // layout width, ignores css animations
+    const width = el.offsetWidth
     const border =
       (parseFloat(cs.borderLeftWidth) || 0) +
       (parseFloat(cs.borderRightWidth) || 0)
     const pad =
       (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0)
-    const available = rect.width - border - pad - padding
+    const available = width - border - pad - padding
     if (available <= 0) return
 
     const str = el.value || '0'
 
     // measure with a span and not a canvas. more robust
-    const widthAtRef = measure(str, el)
+    const widthAtRef = measure(str, cs)
     if (widthAtRef <= 0) return
 
     const ideal = (available / widthAtRef) * REF_SIZE
     fontSize.value = Math.max(min, Math.min(max, ideal))
   }
 
-  onMounted(async () => {
-    fit()
-
-    if (target.value) {
-      ro = new ResizeObserver(fit)
-      ro.observe(target.value)
-    }
-
+  onMounted(() => {
     // debounce by about one frame
     const fitDebounced = useDebounceFn(fit, 16)
     useEventListener(window, 'resize', fitDebounced, { passive: true })
@@ -108,7 +104,7 @@ export function useAutoFitFontSize({
     probe = null
   })
 
-  useEventListener(target, 'input', fit)
+  watch(() => toValue(text), fit, { flush: 'post' })
 
   return { fontSize, fit }
 }

@@ -960,6 +960,7 @@ const amountInput = useTemplateRef('amountInput')
 
 const { fontSize } = useAutoFitFontSize({
   target: amountInput,
+  text: computed(() => String(state.amount ?? 0)),
   max: 80,
   min: 20,
 })
@@ -1036,9 +1037,12 @@ watch(
           </ul>
 
           <div class="my-12 flex h-24 w-full items-center gap-2 px-8 font-bold">
-            <label for="amount" :style="{ fontSize: `${fontSize}px` }">{{
-              state.kind === 'income' ? '+' : '-'
-            }}</label>
+            <label
+              for="amount"
+              :style="{ fontSize: `${fontSize}px` }"
+              class="w-10 shrink-0 text-right"
+              >{{ state.kind === 'income' ? '+' : '-' }}</label
+            >
             <input
               ref="amountInput"
               class="min-w-0 grow [appearance:textfield] border-0 border-b-2 border-transparent pr-[15%] pl-2 text-right focus:border-current/50 focus:ring-0 focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
