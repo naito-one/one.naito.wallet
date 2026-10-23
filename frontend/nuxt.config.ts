@@ -204,7 +204,7 @@ export default defineNuxtConfig({
         'material-symbols:account-balance-outline-rounded',
         'material-symbols:receipt-long-outline-rounded',
         'material-symbols:analytics-outline-rounded',
-        'material-symbols:inbox-outline-rounded',
+        'material-symbols:date-range-outline-rounded',
         'material-symbols:handshake-outline-rounded',
         'material-symbols:category-outline-rounded',
         'material-symbols:label-outline-rounded',
@@ -220,6 +220,9 @@ export default defineNuxtConfig({
         'material-symbols:no-photography-outline-rounded',
         'material-symbols:photo-camera-outline-rounded',
         'material-symbols:undo-rounded',
+        'material-symbols:filter-alt-off-outline-rounded',
+        'material-symbols:sort-by-alpha-rounded',
+        'material-symbols:swap-horiz-rounded',
         // dev UI icons
         'material-symbols:data-object-rounded',
         // category icons

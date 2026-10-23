@@ -1,4 +1,5 @@
 import { and, eq, getTableColumns, inArray, not } from 'drizzle-orm'
+import { DateTime } from 'luxon'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import type { LocalTx } from '~/sync/store'
@@ -26,6 +27,8 @@ import {
   occurrencesBetween,
   occurrencesFrom,
   occurrencesThrough,
+  parseRecurrence,
+  recurrenceRule,
 } from './recurrence'
 
 /**
@@ -225,6 +228,66 @@ export async function writeSchedule(
     .set({
       recurrenceRule: input.recurrenceRule,
       autoValidate: input.autoValidate,
+    })
+    .where(eq(schema.planned.id, planned.id))
+}
+
+/**
+ * Get the recurrence of a planned payment as the record form edits it. Null for a one-time payment, or a rule the form can't read
+ */
+export function plannedRecurrence(planned: schema.Planned) {
+  return planned.recurrenceRule
+    ? parseRecurrence(
+        planned.recurrenceRule,
+        planned.startDate,
+        plannedZone(planned),
+      )
+    : null
+}
+
+/**
+ * Returns true if the recurrence of a planned payment ends on or before the day of `now`, in the zone of the payment
+ */
+export function isPlannedArchived(planned: schema.Planned, now: Date): boolean {
+  const recurrence = plannedRecurrence(planned)
+  const today = DateTime.fromJSDate(now, { zone: plannedZone(planned) })
+  return (
+    recurrence?.ending === 'until' && recurrence.until! <= today.toISODate()!
+  )
+}
+
+/**
+ * Archive or unarchive a planned payment, inside the caller's transaction
+ *
+ * Archiving ends the recurrence on the day of `now`. Unarchiving makes the recurrence never end
+ *
+ * @throws Error if the payment has no recurrence, or the form can't read its rule
+ */
+export async function writeArchived(
+  tx: LocalTx,
+  planned: schema.Planned,
+  archived: boolean,
+  now: Date,
+): Promise<void> {
+  const recurrence = plannedRecurrence(planned)
+  if (!recurrence) {
+    throw new Error(
+      `Planned payment ${planned.id} has no recurrence we can end: ${planned.recurrenceRule}`,
+    )
+  }
+  const zone = plannedZone(planned)
+  if (archived) {
+    recurrence.ending = 'until'
+    recurrence.until = DateTime.fromJSDate(now, { zone }).toISODate()!
+  } else {
+    recurrence.ending = 'never'
+    recurrence.until = null
+  }
+  recurrence.count = null
+  await tx
+    .update(schema.planned)
+    .set({
+      recurrenceRule: recurrenceRule(recurrence, planned.startDate, zone),
     })
     .where(eq(schema.planned.id, planned.id))
 }
@@ -864,6 +927,16 @@ export async function updatePlannedSchedule(
   input: RecurringInput,
 ) {
   await db.transaction((tx) => writeSchedule(tx, planned, input))
+}
+
+/**
+ * Archive or unarchive a planned payment
+ */
+export async function setPlannedArchived(
+  planned: schema.Planned,
+  archived: boolean,
+) {
+  await db.transaction((tx) => writeArchived(tx, planned, archived, new Date()))
 }
 
 /**

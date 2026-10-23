@@ -7,6 +7,7 @@ import {
   type Recurrence,
   type WeekdayCode,
 } from '~/lib/recurrence'
+import { plannedZone } from '~/lib/planned'
 
 /**
  * Translation key of each week that `weekOfMonth` returns
@@ -90,5 +91,23 @@ export default function useRecurrenceText() {
     return recurrence ? describeRecurrence(recurrence, start, zone) : rule
   }
 
-  return { describeRecurrence, describeRule, weekdayName }
+  /**
+   * Describe how often a planned payment repeats, or say that it happens once
+   */
+  function describePlanned(planned: {
+    recurrenceRule: string | null
+    startDate: Date
+    timezone: string | null
+  }): string {
+    if (!planned.recurrenceRule) {
+      return t('general.recurrences.once')
+    }
+    return describeRule(
+      planned.recurrenceRule,
+      planned.startDate,
+      plannedZone(planned),
+    )
+  }
+
+  return { describeRecurrence, describeRule, describePlanned, weekdayName }
 }

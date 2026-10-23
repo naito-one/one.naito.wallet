@@ -924,8 +924,14 @@ const title = computed(() => {
   if (props.record) {
     return t('general.saveRecord')
   }
+  if (onNewDebt.value && planning.value) {
+    return t('components.recordFormModal.createDebtAndPlanned')
+  }
   if (onNewDebt.value) {
     return t('general.createDebt')
+  }
+  if (planning.value) {
+    return t('general.createPlanned')
   }
   return t('general.createRecord')
 })

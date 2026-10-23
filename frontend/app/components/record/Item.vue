@@ -55,15 +55,33 @@ const date = computed(() =>
 
 <template>
   <div class="flex w-full gap-4">
-    <div
-      class="flex size-10 shrink-0 items-center justify-center rounded-full"
-      :style="{ backgroundColor: color }"
+    <UChip
+      :show="record.plannedId !== null"
+      size="3xl"
+      inset
+      class="shrink-0 self-start"
+      color="neutral"
+      :ui="{ base: 'size-5 translate-x-1 -translate-y-1' }"
     >
-      <UIcon
-        :name="icon"
-        :class="useBlackText(color) ? 'text-black' : 'text-white'"
-      />
-    </div>
+      <div
+        class="flex size-10 items-center justify-center rounded-full"
+        :style="{ backgroundColor: color }"
+      >
+        <UIcon
+          :name="icon"
+          :class="useBlackText(color) ? 'text-black' : 'text-white'"
+        />
+      </div>
+      <template #content>
+        <UIcon
+          name="material-symbols:date-range-outline-rounded"
+          class="size-3.5"
+        />
+      </template>
+      <span v-if="record.plannedId !== null" class="sr-only">
+        {{ $t('components.recordItem.planned') }}
+      </span>
+    </UChip>
     <div class="flex grow flex-col text-left">
       <span class="font-medium">{{ title }}</span>
       <span>{{ account.name }}</span>

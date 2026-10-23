@@ -3,17 +3,20 @@ import { DateTime } from 'luxon'
 import type { PlannedWithSchedule } from '~/composables/useWalletPlanned'
 import * as schema from '~/db/schema'
 import { isTransfer } from '~/lib/categories'
-import { plannedZone } from '~/lib/planned'
 import { useBlackText } from '~/utils'
 
 const props = defineProps<{
   planned: PlannedWithSchedule
   category: schema.Category | undefined
   currency: string
+  /**
+   * True once every record that settles an occurrence is loaded and written. We hide the pending count until then
+   */
+  pendingKnown: boolean
 }>()
 
 const { t, locale } = useI18n()
-const { describeRule } = useRecurrenceText()
+const { describePlanned } = useRecurrenceText()
 
 const transfer = computed(() =>
   isTransfer(props.category, props.planned.toAccountId),
@@ -26,16 +29,7 @@ const name = computed(
   () => props.planned.name || t('components.plannedItem.unnamed'),
 )
 
-/**
- * Recurrence of the planned payment, as text
- */
-const recurrence = computed(() => {
-  const rule = props.planned.recurrenceRule
-  if (!rule) {
-    return t('components.plannedItem.once')
-  }
-  return describeRule(rule, props.planned.startDate, plannedZone(props.planned))
-})
+const recurrence = computed(() => describePlanned(props.planned))
 
 const title = computed(() => {
   if (transfer.value) {
@@ -70,19 +64,34 @@ const date = computed(() => {
 
 <template>
   <div class="flex w-full gap-4">
-    <div
-      class="flex size-10 shrink-0 items-center justify-center rounded-full"
-      :style="{ backgroundColor: color }"
+    <UChip
+      :text="planned.pending.length"
+      :show="pendingKnown && planned.pending.length > 0"
+      size="3xl"
+      inset
+      class="shrink-0 self-start"
+      :ui="{ base: 'size-5 translate-x-1 -translate-y-1' }"
     >
-      <UIcon
-        :name="icon"
-        :class="useBlackText(color) ? 'text-black' : 'text-white'"
-      />
-    </div>
+      <div
+        class="flex size-10 items-center justify-center rounded-full"
+        :style="{ backgroundColor: color }"
+      >
+        <UIcon
+          :name="icon"
+          :class="useBlackText(color) ? 'text-black' : 'text-white'"
+        />
+      </div>
+      <span v-if="pendingKnown && planned.pending.length > 0" class="sr-only">
+        {{ $t('components.plannedItem.waiting', planned.pending.length) }}
+      </span>
+    </UChip>
     <div class="flex grow flex-col text-left">
       <span class="font-medium">{{ name }}</span>
-      <span class="text-muted text-sm">{{ recurrence }} · {{ title }}</span>
-      <ul class="flex flex-wrap gap-2">
+      <span class="text-muted"
+        >{{ date ? recurrence : $t('components.plannedItem.ended') }} ·
+        {{ title }}</span
+      >
+      <ul v-if="planned.labels.length" class="mt-2 flex flex-wrap gap-2">
         <LabelBadge
           v-for="label of planned.labels"
           :key="label.id"
@@ -90,7 +99,7 @@ const date = computed(() => {
         />
       </ul>
     </div>
-    <div class="flex shrink-0 flex-col text-right">
+    <div class="flex shrink-0 flex-col justify-center text-right">
       <Money
         :colored="false"
         :amount="planned.value"
@@ -98,15 +107,6 @@ const date = computed(() => {
         class="font-medium"
       />
       <span v-if="date" class="text-muted text-sm">{{ date }}</span>
-      <UBadge
-        v-if="planned.pending.length > 0"
-        color="warning"
-        variant="subtle"
-        size="sm"
-        class="mt-1"
-      >
-        {{ $t('components.plannedItem.waiting', planned.pending.length) }}
-      </UBadge>
     </div>
   </div>
 </template>

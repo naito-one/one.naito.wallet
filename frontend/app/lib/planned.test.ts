@@ -7,6 +7,7 @@ import { moneyToNumber } from './money'
 import {
   dismissOccurrence,
   insertPlanned,
+  isPlannedArchived,
   lastValidatedOccurrence,
   makeRecordRecurring,
   materialiseDue,
@@ -14,6 +15,7 @@ import {
   removePlanned,
   restoreOccurrence,
   validateOccurrence,
+  writeArchived,
   writeRecordAndMakeRecurring,
   writePlanned,
   type PlannedInput,
@@ -1196,6 +1198,48 @@ describe('listing the occurrences of a planned payment', () => {
     )
     expect(february?.record?.datetime).toEqual(moved)
     expect(occurrences).toHaveLength(3)
+  })
+})
+
+describe('archiving a planned payment', () => {
+  const BETWEEN = new Date('2026-02-20T10:00:00.000Z')
+
+  it('offers no occurrence after the day it was archived on', async () => {
+    const { groceries } = await wallet()
+    const id = await db.transaction((tx) =>
+      insertPlanned(
+        tx,
+        plan({
+          categoryId: groceries,
+          recurrenceRule: 'FREQ=MONTHLY;COUNT=12',
+        }),
+      ),
+    )
+    const active = await readPlanned(id)
+    await db.transaction((tx) => writeArchived(tx, active, true, BETWEEN))
+    const planned = await readPlanned(id)
+
+    expect(isPlannedArchived(planned, BETWEEN)).toBe(true)
+    expect(
+      occurrenceList(planned, [], [], BETWEEN).map((one) => one.date),
+    ).toEqual([FEBRUARY, JANUARY])
+  })
+
+  it('offers the next occurrence again once it is unarchived', async () => {
+    const { groceries } = await wallet()
+    const id = await db.transaction((tx) =>
+      insertPlanned(tx, plan({ categoryId: groceries })),
+    )
+    const active = await readPlanned(id)
+    await db.transaction((tx) => writeArchived(tx, active, true, BETWEEN))
+    const archived = await readPlanned(id)
+    await db.transaction((tx) => writeArchived(tx, archived, false, BETWEEN))
+    const planned = await readPlanned(id)
+
+    expect(isPlannedArchived(planned, BETWEEN)).toBe(false)
+    expect(
+      occurrenceList(planned, [], [], BETWEEN).map((one) => one.date),
+    ).toEqual([MARCH, FEBRUARY, JANUARY])
   })
 })
 

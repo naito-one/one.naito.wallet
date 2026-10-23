@@ -4,7 +4,10 @@ import { CURRENCIES } from '~/lib/accounts'
 import type { Occurrence } from '~/lib/planned'
 import {
   dismissPlannedOccurrence,
+  isPlannedArchived,
+  plannedRecurrence,
   restorePlannedOccurrence,
+  setPlannedArchived,
 } from '~/lib/planned'
 import * as schema from '~/db/schema'
 import { runAfterRedraw } from '~/utils'
@@ -87,7 +90,17 @@ const currency = computed(
     CURRENCIES[0],
 )
 
-const occurrences = computed(() => occurrencesOf(plannedId.value))
+// occurrences are built from several queries. We wait for all of them, otherwise an occurrence shows as pending before its record loads
+const occurrences = computed(() =>
+  [
+    plannedQueries.planned,
+    plannedQueries.entries,
+    plannedQueries.records,
+    queries.accounts,
+  ].some((query) => query.rows.value === undefined)
+    ? []
+    : occurrencesOf(plannedId.value),
+)
 
 function dateLabel(date: Date) {
   return DateTime.fromJSDate(date)
@@ -121,6 +134,41 @@ async function onDismiss(occurrence: Occurrence, dismissed: boolean) {
     busy.value = false
   }
 }
+
+// a one-time payment has no recurrence to end. We can't rewrite a rule the form can't read
+const archivable = computed(
+  () =>
+    payment.value !== undefined && plannedRecurrence(payment.value) !== null,
+)
+const archived = computed(
+  () =>
+    payment.value !== undefined && isPlannedArchived(payment.value, new Date()),
+)
+const archiveLabel = computed(() =>
+  archived.value
+    ? t('pages.wallets-walletId-planned-plannedId.unarchive')
+    : t('pages.wallets-walletId-planned-plannedId.archive'),
+)
+const confirmingArchive = ref(false)
+const archiving = ref(false)
+
+async function onToggleArchived() {
+  const current = payment.value
+  if (archiving.value || !current) {
+    return
+  }
+  archiving.value = true
+  // make sure we draw the confirm button as loading before we start doing the work
+  await runAfterRedraw()
+  try {
+    await setPlannedArchived(current, !archived.value)
+    confirmingArchive.value = false
+  } catch (e) {
+    failed(t('pages.wallets-walletId-planned-plannedId.archiveFailed'), e)
+  } finally {
+    archiving.value = false
+  }
+}
 </script>
 
 <template>
@@ -137,16 +185,32 @@ async function onDismiss(occurrence: Occurrence, dismissed: boolean) {
 
     <!-- padding to align with the records below -->
     <div class="mb-4 w-full px-2">
-      <RecordSkeleton v-if="!payment" />
+      <PlannedSkeleton v-if="!payment" />
       <PlannedItem
         v-else
         :planned="payment"
         :category="categoriesById.get(payment.categoryId)"
         :currency="currency"
+        :pending-known="!loading"
       />
     </div>
 
     <ul v-if="loading && occurrences.length === 0" class="w-full">
+      <li class="p-2">
+        <div class="w-full">
+          <div class="flex w-full gap-4">
+            <div class="flex grow flex-col items-start">
+              <USkeleton class="my-1 h-4 w-48" />
+              <USkeleton class="my-1 h-4 w-24" />
+            </div>
+            <div class="flex shrink-0 items-center justify-end gap-2">
+              <USkeleton class="my-1 h-4 w-20" />
+              <USkeleton class="size-9 shrink-0 rounded-md" />
+              <USkeleton class="size-9 shrink-0 rounded-md" />
+            </div>
+          </div>
+        </div>
+      </li>
       <li class="p-2">
         <RecordSkeleton />
       </li>
@@ -159,7 +223,6 @@ async function onDismiss(occurrence: Occurrence, dismissed: boolean) {
       <li
         v-for="occurrence of occurrences"
         :key="occurrence.record?.id ?? occurrence.date.toISOString()"
-        class="border-default border-b py-1"
       >
         <!-- an occurrence that became a record is shown as that record -->
         <template v-if="occurrence.record">
@@ -179,14 +242,17 @@ async function onDismiss(occurrence: Occurrence, dismissed: boolean) {
           </UTooltip>
         </template>
 
-        <div v-else class="flex w-full items-center gap-2 p-2">
+        <div
+          v-else
+          class="hover:bg-elevated flex w-full items-center gap-2 rounded-md p-2"
+        >
           <div class="flex grow flex-col text-left">
             <span
               :class="occurrence.dismissed ? 'text-muted line-through' : ''"
             >
               {{ dateLabel(occurrence.date) }}
             </span>
-            <span class="text-muted text-sm">
+            <span class="text-muted">
               {{
                 occurrence.dismissed
                   ? $t('pages.wallets-walletId-planned-plannedId.dismissed')
@@ -196,41 +262,35 @@ async function onDismiss(occurrence: Occurrence, dismissed: boolean) {
               }}
             </span>
           </div>
-          <Money
-            :colored="false"
-            :amount="payment?.value ?? '0'"
-            :currency="currency"
-            class="shrink-0"
-          />
-          <UButton
-            v-if="!occurrence.dismissed"
-            size="sm"
-            :disabled="!payment"
-            @click="validating = occurrence"
-          >
-            {{ $t('pages.wallets-walletId-planned-plannedId.validate') }}
-          </UButton>
           <IconButton
-            :label="
-              occurrence.dismissed
-                ? $t('pages.wallets-walletId-planned-plannedId.restore')
-                : $t('pages.wallets-walletId-planned-plannedId.dismiss')
-            "
-            size="sm"
+            v-if="occurrence.dismissed"
+            :label="$t('pages.wallets-walletId-planned-plannedId.restore')"
             color="neutral"
-            variant="ghost"
+            variant="soft"
             square
             :loading="busy"
-            @click="onDismiss(occurrence, !occurrence.dismissed)"
-          >
-            <UIcon
-              :name="
-                occurrence.dismissed
-                  ? 'material-symbols:undo-rounded'
-                  : 'material-symbols:close-rounded'
-              "
+            icon="material-symbols:undo-rounded"
+            @click="onDismiss(occurrence, false)"
+          />
+          <template v-else>
+            <IconButton
+              :label="$t('pages.wallets-walletId-planned-plannedId.validate')"
+              square
+              variant="soft"
+              :disabled="!payment"
+              icon="material-symbols:check-rounded"
+              @click="validating = occurrence"
             />
-          </IconButton>
+            <IconButton
+              :label="$t('pages.wallets-walletId-planned-plannedId.dismiss')"
+              color="neutral"
+              variant="soft"
+              square
+              :loading="busy"
+              icon="material-symbols:close-rounded"
+              @click="onDismiss(occurrence, true)"
+            />
+          </template>
         </div>
       </li>
     </ul>
@@ -256,10 +316,55 @@ async function onDismiss(occurrence: Occurrence, dismissed: boolean) {
           <UIcon class="text-lg" name="material-symbols:edit-outline-rounded" />
         </IconButton>
       </li>
+      <li>
+        <IconButton
+          :label="archiveLabel"
+          :tooltip="{ content: { side: 'top' } }"
+          square
+          color="secondary"
+          class="rounded-full p-5 shadow-lg"
+          :disabled="!archivable"
+          @click="confirmingArchive = true"
+        >
+          <UIcon
+            class="text-lg"
+            :name="
+              archived
+                ? 'material-symbols:folder-open-outline-rounded'
+                : 'material-symbols:folder-zip-outline-rounded'
+            "
+          />
+        </IconButton>
+      </li>
     </ul>
   </div>
 
   <template v-if="payment">
+    <UModal v-model:open="confirmingArchive" :title="archiveLabel">
+      <template #body>
+        <p>
+          {{
+            archived
+              ? $t('pages.wallets-walletId-planned-plannedId.unarchiveWarning')
+              : $t('pages.wallets-walletId-planned-plannedId.archiveWarning')
+          }}
+        </p>
+        <div class="mt-6 flex gap-2">
+          <UButton
+            color="neutral"
+            block
+            variant="soft"
+            @click="confirmingArchive = false"
+          >
+            {{ $t('general.cancel') }}
+          </UButton>
+          <UButton block :loading="archiving" @click="onToggleArchived">
+            {{ $t('general.confirm') }}
+          </UButton>
+        </div>
+      </template>
+    </UModal>
+
     <RecordFormModal
       v-model:open="editing"
       :wallet-id="walletId"

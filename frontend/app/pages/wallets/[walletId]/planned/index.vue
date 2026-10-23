@@ -20,6 +20,7 @@ definePageMeta({
 
 const route = useRoute()
 const { t } = useI18n()
+const { describePlanned } = useRecurrenceText()
 const failed = useErrorToast()
 
 // the global wallet middleware already checked that walletId is a UUID, and the wallet layout that the wallet exists
@@ -56,6 +57,10 @@ const loading = useFirstSync(
  * TODO: this only runs on this page, so the records appear only after a visit here. Move it into the wallet layout once statistics need these rows
  */
 const materialised = ref<string | null>(null)
+/**
+ * Id of the wallet whose due occurrences we finished writing. Until then, the pending counts include occurrences that validate themselves
+ */
+const materialisedDone = ref<string | null>(null)
 watch(
   [loading, walletId],
   async ([busy, id]) => {
@@ -67,6 +72,8 @@ watch(
       await materialisePlanned(id, new Date())
     } catch (e) {
       failed(t('pages.wallets-walletId-planned.materialiseFailed'), e)
+    } finally {
+      materialisedDone.value = id
     }
   },
   { immediate: true },
@@ -100,7 +107,14 @@ const shown = computed(() => {
     if (!needle) {
       return true
     }
-    return [payment.name, payment.description, payment.payee]
+    return [
+      payment.name,
+      payment.description,
+      payment.payee,
+      categoriesById.value.get(payment.categoryId)?.name,
+      describePlanned(payment),
+      ...payment.labels.map((label) => label.name),
+    ]
       .filter(Boolean)
       .some((field) => field!.toLowerCase().includes(needle))
   })
@@ -129,10 +143,10 @@ const creating = ref(false)
 
     <ul v-if="loading && planned.length === 0" class="w-full">
       <li class="p-2">
-        <RecordSkeleton />
+        <PlannedSkeleton />
       </li>
       <li class="p-2">
-        <RecordSkeleton />
+        <PlannedSkeleton />
       </li>
     </ul>
 
@@ -156,6 +170,7 @@ const creating = ref(false)
             :currency="
               accountsById.get(payment.accountId)?.currency ?? CURRENCIES[0]
             "
+            :pending-known="materialisedDone === walletId"
           />
         </NuxtLink>
       </li>
@@ -164,7 +179,7 @@ const creating = ref(false)
     <ul class="fixed right-8 bottom-20 flex items-end gap-4 print:hidden">
       <li>
         <IconButton
-          :label="$t('general.createRecord')"
+          :label="$t('general.createPlanned')"
           :tooltip="{ content: { side: 'left' } }"
           square
           class="rounded-full p-5 shadow-lg"

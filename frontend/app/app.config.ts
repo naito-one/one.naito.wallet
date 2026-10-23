@@ -86,6 +86,9 @@ export default defineAppConfig({
       ],
     },
     input: {
+      defaultVariants: {
+        fixed: true,
+      },
       slots: {
         root: 'flex',
       },

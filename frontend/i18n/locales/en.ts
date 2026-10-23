@@ -91,6 +91,10 @@ export default {
        * A recurrence that ends after a number of payments. {schedule} is a text like "Every month on day 15", {n} the number of payments
        */
       count: '{schedule}, once | {schedule}, {n} times',
+      /**
+       * Shown in place of the recurrence of a planned payment that happens only once
+       */
+      once: 'Once',
     },
     /**
      * Shown in place of the category of a record or a planned payment whose category this device does not hold
@@ -310,6 +314,10 @@ export default {
      * Label of every button that creates a record: the tooltip of the entry in the create menu, and the title and submit button of the modal it opens
      */
     createRecord: 'Create record',
+    /**
+     * Label of every button that creates a planned payment: the floating button of the planned payments page, and the title and submit button of the modal it opens
+     */
+    createPlanned: 'Create planned payment',
     /**
      * Shown in the record list in place of the category of a transfer between two of the wallet's accounts, and used as the name of the wallet's transfers category when a wallet is created
      */
@@ -803,11 +811,33 @@ export default {
       /**
        * Shown under the date of a payment that has come due and is waiting for the user to confirm it
        */
-      waiting: 'Waiting for you',
+      waiting: 'Pending your approval',
       /**
        * Title of the error notification shown when skipping a payment, or wanting it again, could not be stored
        */
       dismissFailed: 'Could not change this payment',
+      /**
+       * Tooltip of the button that ends the recurrence of a planned payment today, so it plans nothing more
+       */
+      archive: 'Archive',
+      /**
+       * Tooltip of the button on an archived planned payment that makes its recurrence never end again
+       */
+      unarchive: 'Unarchive',
+      /**
+       * Title of the error notification shown when archiving or unarchiving a planned payment could not be stored
+       */
+      archiveFailed: 'Could not archive this planned payment',
+      /**
+       * Body of the modal confirming that a planned payment is archived
+       */
+      archiveWarning:
+        'The recurrence will end today. No payment will be planned after today, the payments already recorded are kept and any pending payments can still be approved.',
+      /**
+       * Body of the modal confirming that an archived planned payment is unarchived
+       */
+      unarchiveWarning:
+        'The recurrence will no longer have an end date, so payments are planned again. Could create many new payments pending approval.',
     },
     'wallets-walletId-debts': {
       /**
@@ -1069,6 +1099,10 @@ export default {
     },
     recordFormModal: {
       /**
+       * Title and submit button of the form when the new entry creates a debt and is a planned payment at the same time
+       */
+      createDebtAndPlanned: 'Create debt and planned payment',
+      /**
        * Label of the account a transfer takes money from
        */
       fromAccount: 'From account',
@@ -1164,7 +1198,7 @@ export default {
        * Description under the start date field while a planned payment is being edited, where leaving the field empty keeps the date it has
        */
       startDateHelp:
-        'Leave this empty to keep the current start date. A new one has to come after every payment already recorded.',
+        'A new start date has to come after every payment already recorded',
       /**
        * Message shown under the start date field of a planned payment when the new start date would fall on or before a payment that was already recorded
        */
@@ -1220,6 +1254,12 @@ export default {
        */
       deletePlannedWarning:
         'This planned payment will be deleted on every device holding this wallet. The entries it already recorded are kept.',
+    },
+    recordItem: {
+      /**
+       * Screen reader text on a record created by a planned payment. Sighted users only see an icon
+       */
+      planned: 'From a planned payment',
     },
     recordRecurrenceModal: {
       /**
@@ -1319,15 +1359,19 @@ export default {
        */
       unnamed: 'Planned payment',
       /**
-       * How a planned payment that happens only once is described where the others name how often they come round
+       * Shown in place of the recurrence of a planned payment that has no payment left to come
        */
-      once: 'Once',
+      ended: 'Ended',
       /**
        * Badge counting the payments of one planned payment that have come due and are waiting for the user to confirm them
        */
       waiting: '{n} waiting | {n} waiting | {n} waiting',
     },
     plannedFilterBar: {
+      /**
+       * Tooltip of the button that opens the sort options for planned payments
+       */
+      sort: 'Sort',
       kinds: {
         /**
          * Option of the filter that leaves every planned payment in the list

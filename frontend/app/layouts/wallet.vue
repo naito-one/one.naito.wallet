@@ -6,7 +6,7 @@ import type { NavigationMenuItem } from '@nuxt/ui'
 import { preferences, setPreferences } from '~/lib/preferences'
 
 // `<DevOnly>` only renders under the dev server, so a deployed dev build checks its environment instead
-const showDevTools = import.meta.appEnv !== 'prod'
+const showDevTools = import.meta.appEnv !== 'prod' && false
 
 const runtimeConfig = useRuntimeConfig()
 const { t, localeProperties } = useI18n()
@@ -120,7 +120,7 @@ const base = computed(() => [
   },
   {
     rel: 'planned',
-    icon: 'material-symbols:inbox-outline-rounded',
+    icon: 'material-symbols:date-range-outline-rounded',
   },
   {
     rel: 'debts',
