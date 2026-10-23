@@ -54,20 +54,16 @@ export function cashFlow(records: readonly StatisticsRecord[]): CashFlow {
 }
 
 /**
- * Get the change from `previous` to `current` as a ratio of their absolute values
+ * Get the change from `previous` to `current` as a ratio of the size of `previous`
  *
- * Spending 50 after spending 100 is -0.5. Null if `previous` is zero, or the two have opposite signs
+ * A rise is positive and a fall is negative, whatever the signs. A net of -150 after -100 is -0.5. Null if `previous` is zero
  */
 export function changeRatio(current: Money, previous: Money): number | null {
   const before = moneyToNumber(previous)
-  const now = moneyToNumber(current)
   if (before === 0) {
     return null
   }
-  if (now !== 0 && Math.sign(now) !== Math.sign(before)) {
-    return null
-  }
-  return Math.abs(now) / Math.abs(before) - 1
+  return (moneyToNumber(current) - before) / Math.abs(before)
 }
 
 /**
@@ -326,10 +322,6 @@ export function cashFlowReport(
 export interface BookTotals {
   total: Money
   previous: Money
-  /**
-   * Change from the previous period, from `changeRatio`
-   */
-  change: number | null
 }
 
 /**
@@ -388,7 +380,6 @@ export function recordsBook(
   const totals = (category: schema.Category): BookTotals => ({
     total: current.get(category.id) ?? ZERO_MONEY,
     previous: previous.get(category.id) ?? ZERO_MONEY,
-    change: null,
   })
 
   const build = (category: schema.Category): BookRow | null => {
@@ -413,7 +404,6 @@ export function recordsBook(
       category,
       total,
       previous: before,
-      change: changeRatio(total, before),
       children: rows,
     }
   }
@@ -434,7 +424,7 @@ export function recordsBook(
       (held, row) => addMoney(held, row.previous),
       ZERO_MONEY,
     )
-    return { total, previous: before, change: changeRatio(total, before) }
+    return { total, previous: before }
   }
   const incomeTotal = sum(income)
   const expenseTotal = sum(expense)

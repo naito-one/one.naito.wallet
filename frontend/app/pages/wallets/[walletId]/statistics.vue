@@ -46,7 +46,8 @@ const CONTROLS: Record<Tab, RecordFilterControl[]> = {
   balance: ['accounts'],
   projections: ['accounts', 'categories'],
   cashFlow: ['text', 'accounts', 'categories', 'labels'],
-  expenses: ['text', 'accounts', 'categories', 'labels'],
+  // the pie picks a category or a label instead
+  expenses: ['text', 'accounts'],
   reports: ['text', 'accounts', 'categories', 'labels'],
 }
 
@@ -89,17 +90,33 @@ function setQuery(patch: Partial<RecordFilter>, next: Tab = tab.value) {
 }
 
 /**
+ * Filters the painted tab shows. The route still keeps the filters of the other tabs
+ */
+const applied = computed<RecordFilter>(() => {
+  const controls = CONTROLS[paintedTab.value]
+  return {
+    ...filter.value,
+    text: controls.includes('text') ? filter.value.text : '',
+    accountIds: controls.includes('accounts') ? filter.value.accountIds : [],
+    categoryIds: controls.includes('categories')
+      ? filter.value.categoryIds
+      : [],
+    labelIds: controls.includes('labels') ? filter.value.labelIds : [],
+  }
+})
+
+/**
  * Returns true if we need the record labels. Only the label filter and the expenses-by-label chart do, and the query is expensive
  */
 const labelsWanted = computed(
   () =>
     CONTROLS[paintedTab.value].includes('labels') ||
-    filter.value.labelIds.length > 0,
+    paintedTab.value === 'expenses',
 )
 
 const { view, settling, detailIds } = useStatisticsView(
   walletId,
-  () => filter.value,
+  () => applied.value,
   labelsWanted,
 )
 
@@ -195,7 +212,7 @@ const dates = computed(() => {
     <StatisticsProjections
       v-else-if="shownTab === 'projections'"
       :view="view"
-      :filter="filter"
+      :filter="applied"
       :wallet-id="walletId"
     />
 

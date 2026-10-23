@@ -6,12 +6,7 @@ import {
   type ChartConfiguration,
 } from '~/lib/chart'
 import { moneyToNumber, negateMoney } from '~/lib/money'
-import {
-  bucketCashFlow,
-  bucketSums,
-  cashFlow,
-  changeRatio,
-} from '~/lib/statistics'
+import { bucketCashFlow, bucketSums, cashFlow } from '~/lib/statistics'
 import type { StatisticsView } from '~/composables/useStatisticsView'
 
 const props = defineProps<{ view: StatisticsView }>()
@@ -34,14 +29,6 @@ const comparedItems = computed(() =>
 
 const now = computed(() => cashFlow(props.view.current))
 const before = computed(() => cashFlow(props.view.earlier))
-
-const netChange = computed(() => changeRatio(now.value.net, before.value.net))
-const incomeChange = computed(() =>
-  changeRatio(now.value.income, before.value.income),
-)
-const expenseChange = computed(() =>
-  changeRatio(now.value.expense, before.value.expense),
-)
 
 /**
  * Income and expenses of the period as one bar each, both positive
@@ -201,21 +188,21 @@ const comparison = computed<ChartConfiguration>(() => ({
           :title="$t('components.statisticsCashFlow.title')"
           :amount="now.net"
           :currency="view.currency"
-          :change="netChange"
+          :previous="before.net"
           colored
         />
         <StatisticsFigure
           :title="$t('components.statisticsCashFlow.income')"
           :amount="now.income"
           :currency="view.currency"
-          :change="incomeChange"
+          :previous="before.income"
         />
         <StatisticsFigure
           :title="$t('components.statisticsCashFlow.expense')"
           :amount="now.expense"
           :currency="view.currency"
-          :change="expenseChange"
-          :up="false"
+          :previous="before.expense"
+          spending
         />
       </div>
       <StatisticsChart

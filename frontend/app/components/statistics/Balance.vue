@@ -6,7 +6,7 @@ import {
   type ChartConfiguration,
 } from '~/lib/chart'
 import { moneyToNumber } from '~/lib/money'
-import { balanceSeries, changeRatio } from '~/lib/statistics'
+import { balanceSeries } from '~/lib/statistics'
 import type { StatisticsView } from '~/composables/useStatisticsView'
 
 const props = defineProps<{ view: StatisticsView }>()
@@ -26,8 +26,6 @@ const series = computed(() =>
 const closing = computed(
   () => series.value[series.value.length - 1] ?? props.view.opening,
 )
-
-const change = computed(() => changeRatio(closing.value, props.view.opening))
 
 const trend = computed<ChartConfiguration>(() => ({
   type: 'line',
@@ -104,7 +102,7 @@ const perAccount = computed<ChartConfiguration>(() => ({
         :title="$t('components.statisticsBalance.trend')"
         :amount="closing"
         :currency="view.currency"
-        :change="change"
+        :previous="view.opening"
       />
       <StatisticsChart
         :config="trend"

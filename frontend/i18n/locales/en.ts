@@ -2273,6 +2273,10 @@ export default {
        */
       everyCategory: 'All categories',
       /**
+       * Step of the trail back to the whole period, shown before the label the user picked in the expenses chart split by label
+       */
+      everyLabel: 'All labels',
+      /**
        * Title of the chart drawing what each category spent over the buckets of the period
        */
       stacks: 'Over the period',

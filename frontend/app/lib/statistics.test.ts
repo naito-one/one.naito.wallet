@@ -118,18 +118,20 @@ describe('changeRatio', () => {
     expect(changeRatio('50.0000' as Money, '100.0000' as Money)).toBe(-0.5)
   })
 
-  it('measures against the size of the previous period, so spending less is a fall', () => {
-    // both periods are outflows. Spending 50 after 100 is half as much
-    expect(changeRatio('-50.0000' as Money, '-100.0000' as Money)).toBe(-0.5)
+  it('gives a fall below a negative previous period as a negative fraction of its size', () => {
+    expect(changeRatio('-150.0000' as Money, '-100.0000' as Money)).toBe(-0.5)
+  })
+
+  it('gives a rise towards zero from a negative previous period as a positive fraction', () => {
+    expect(changeRatio('-50.0000' as Money, '-100.0000' as Money)).toBe(0.5)
   })
 
   it('has no answer when the previous period is zero', () => {
     expect(changeRatio('50.0000' as Money, '0.0000' as Money)).toBe(null)
   })
 
-  it('has no answer when the two periods have opposite signs', () => {
-    // spending 100 then earning 50 has no meaningful ratio. The chart shows the sign of each period instead
-    expect(changeRatio('50.0000' as Money, '-100.0000' as Money)).toBe(null)
+  it('gives a rise across zero as a positive fraction', () => {
+    expect(changeRatio('50.0000' as Money, '-100.0000' as Money)).toBe(1.5)
   })
 })
 
@@ -420,7 +422,6 @@ describe('recordsBook', () => {
 
     expect(food.total).toBe('-100.0000')
     expect(food.previous).toBe('-50.0000')
-    expect(food.change).toBe(1)
   })
 
   it('keeps the categories under a line, so the user can open it', () => {
@@ -462,13 +463,11 @@ describe('recordsBook', () => {
     expect(book.expenseTotal).toEqual({
       total: '-100.0000',
       previous: '-50.0000',
-      change: 1,
     })
     expect(book.incomeTotal.total).toBe('500.0000')
     expect(book.grandTotal).toEqual({
       total: '400.0000',
       previous: '350.0000',
-      change: 400 / 350 - 1,
     })
   })
 

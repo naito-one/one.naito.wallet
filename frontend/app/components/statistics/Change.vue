@@ -1,42 +1,49 @@
 <script setup lang="ts">
+import { negateMoney, type Money } from '~/lib/money'
+import { changeRatio } from '~/lib/statistics'
+
 const props = defineProps<{
+  current: Money
+  previous: Money
   /**
-   * Ratio of change since the previous period. Null if it can't be computed
+   * Whether the amounts are expenses. We then compare the amounts spent, and a rise is bad
    */
-  change: number | null
-  /**
-   * Whether an increase is good, such as for income
-   */
-  up?: boolean
+  spending?: boolean
 }>()
 
 const { locale } = useI18n()
 
+const change = computed(() =>
+  props.spending
+    ? changeRatio(negateMoney(props.current), negateMoney(props.previous))
+    : changeRatio(props.current, props.previous),
+)
+
 const share = computed(() => {
-  if (props.change === null) {
+  if (change.value === null) {
     return null
   }
   return new Intl.NumberFormat(locale.value, {
     style: 'percent',
     maximumFractionDigits: 1,
     signDisplay: 'exceptZero',
-  }).format(props.change)
+  }).format(change.value)
 })
 
 const icon = computed(() => {
-  if (props.change === null || props.change === 0) {
+  if (change.value === null || change.value === 0) {
     return 'material-symbols:trending-flat-rounded'
   }
-  return props.change > 0
+  return change.value > 0
     ? 'material-symbols:trending-up-rounded'
     : 'material-symbols:trending-down-rounded'
 })
 
 const color = computed(() => {
-  if (props.change === null || props.change === 0) {
+  if (change.value === null || change.value === 0) {
     return 'text-muted'
   }
-  const good = props.up !== false ? props.change > 0 : props.change < 0
+  const good = props.spending ? change.value < 0 : change.value > 0
   return good
     ? 'text-green-700 dark:text-green-400'
     : 'text-red-700 dark:text-red-400'

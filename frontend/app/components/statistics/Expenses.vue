@@ -15,6 +15,7 @@ import {
   totalsByBranch,
   totalsByCategory,
   totalsByLabel,
+  type StatisticsRecord,
 } from '~/lib/statistics'
 import type { StatisticsView } from '~/composables/useStatisticsView'
 
@@ -49,13 +50,23 @@ const groupingItems = computed(() =>
  */
 const opened = ref<string | null>(null)
 
-// close the category when the filters change, because it may become empty
+/**
+ * Slice the user picked in the pie: a category without children, or a label. Null if none
+ *
+ * The id is empty for the slice of records without a label
+ */
+const picked = ref<string | null>(null)
+
 watch(
-  () => [props.view.range, props.view.current] as const,
+  () => props.view.range,
   () => {
     opened.value = null
   },
 )
+
+watch([opened, grouping], () => {
+  picked.value = null
+})
 
 const openedCategory = computed(() =>
   opened.value ? props.view.categoriesById.get(opened.value) : undefined,
@@ -148,6 +159,10 @@ const pie = computed<ChartConfiguration>(() => ({
         label: t('components.statisticsExpenses.perCategory'),
         data: slices.value.map((slice) => moneyToNumber(slice.total)),
         backgroundColor: slices.value.map((slice) => slice.color),
+        // Chart.js draws a 2px outline by default
+        borderWidth: slices.value.map((slice) =>
+          slice.id === picked.value ? 6 : 2,
+        ),
       },
     ],
   },
@@ -164,11 +179,46 @@ const pie = computed<ChartConfiguration>(() => ({
   },
 }))
 
+const pickedSlice = computed(() =>
+  slices.value.find((slice) => slice.id === picked.value),
+)
+
+// the view rebuilds whenever a query answers, so we only close what the filters emptied
+watch(slices, () => {
+  if (opened.value !== null && slices.value.length === 0) {
+    opened.value = null
+  }
+  if (picked.value !== null && !pickedSlice.value) {
+    picked.value = null
+  }
+})
+
+/**
+ * Open the slice if it has children, otherwise pick it, or unpick it if it was picked
+ */
 function openSlice(_datasetIndex: number, index: number) {
   const slice = slices.value[index]
-  if (grouping.value === 'categories' && slice?.openable) {
-    opened.value = slice.id
+  if (!slice) {
+    return
   }
+  if (slice.openable) {
+    opened.value = slice.id
+    return
+  }
+  picked.value = picked.value === slice.id ? null : slice.id
+}
+
+function unpickAll() {
+  opened.value = null
+  picked.value = null
+}
+
+/**
+ * Open a category of the trail and unpick the picked slice. We unpick it even when the category was already open
+ */
+function openStep(id: string) {
+  opened.value = id
+  picked.value = null
 }
 
 /**
@@ -220,9 +270,30 @@ function labelOf(recordId: string): string {
 }
 
 /**
- * Highest expenses of the period
+ * Returns true if a record is in the picked slice, or in the opened category if none is picked
  */
-const highest = computed(() => topExpenses(props.view.current, TOP))
+function inSelection(record: StatisticsRecord): boolean {
+  if (grouping.value === 'labels') {
+    if (picked.value === null) {
+      return true
+    }
+    const labelIds = props.view.labelIdsByRecord.get(record.id)
+    return picked.value === ''
+      ? !labelIds || labelIds.size === 0
+      : (labelIds?.has(picked.value) ?? false)
+  }
+  if (picked.value !== null) {
+    return branchOf(record.categoryId) === picked.value
+  }
+  return opened.value === null || branchOf(record.categoryId) !== null
+}
+
+/**
+ * Highest expenses of the period, in the picked slice or the opened category
+ */
+const highest = computed(() =>
+  topExpenses(props.view.current.filter(inSelection), TOP),
+)
 
 // only write new ids, because a new array runs the query again
 watchEffect(() => {
@@ -291,14 +362,16 @@ const mainChart = computed<ChartConfiguration>(() => ({
         />
       </div>
 
-      <div v-if="openedCategory" class="flex flex-wrap items-center gap-1">
-        <UButton
-          color="neutral"
-          variant="link"
-          size="xs"
-          @click="opened = null"
-        >
-          {{ $t('components.statisticsExpenses.everyCategory') }}
+      <div
+        v-if="openedCategory || pickedSlice"
+        class="flex flex-wrap items-center gap-1"
+      >
+        <UButton color="neutral" variant="link" size="xs" @click="unpickAll">
+          {{
+            grouping === 'labels'
+              ? $t('components.statisticsExpenses.everyLabel')
+              : $t('components.statisticsExpenses.everyCategory')
+          }}
         </UButton>
         <template v-for="step of trail" :key="step.id">
           <UIcon name="material-symbols:chevron-right-rounded" />
@@ -306,10 +379,16 @@ const mainChart = computed<ChartConfiguration>(() => ({
             color="neutral"
             variant="link"
             size="xs"
-            :disabled="step.id === opened"
-            @click="opened = step.id"
+            :disabled="step.id === opened && !pickedSlice"
+            @click="openStep(step.id)"
           >
             {{ step.name }}
+          </UButton>
+        </template>
+        <template v-if="pickedSlice">
+          <UIcon name="material-symbols:chevron-right-rounded" />
+          <UButton color="neutral" variant="link" size="xs" disabled>
+            {{ pickedSlice.name }}
           </UButton>
         </template>
       </div>

@@ -3,13 +3,13 @@ import type { Money } from '~/lib/money'
 
 defineProps<{
   title: string
-  amount: Money | number
+  amount: Money
   currency: string
   /**
-   * Ratio of change since the previous period. Undefined if not compared
+   * Amount of the previous period, to show the change since. Undefined if not compared
    */
-  change?: number | null
-  up?: boolean
+  previous?: Money
+  spending?: boolean
   colored?: boolean
 }>()
 </script>
@@ -24,7 +24,12 @@ defineProps<{
         :colored="colored ?? false"
         class="text-highlighted text-2xl font-bold"
       />
-      <StatisticsChange v-if="change !== undefined" :change="change" :up="up" />
+      <StatisticsChange
+        v-if="previous !== undefined"
+        :current="amount"
+        :previous="previous"
+        :spending="spending"
+      />
     </div>
   </div>
 </template>

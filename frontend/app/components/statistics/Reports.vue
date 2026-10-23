@@ -147,7 +147,10 @@ const expenseLines = computed(() => flatten(book.value.expense))
         <span>{{ $t('components.statisticsReports.grandTotal') }}</span>
         <div class="flex items-center gap-2">
           <Money :amount="book.grandTotal.total" :currency="view.currency" />
-          <StatisticsChange :change="book.grandTotal.change" />
+          <StatisticsChange
+            :current="book.grandTotal.total"
+            :previous="book.grandTotal.previous"
+          />
         </div>
       </div>
 
@@ -167,12 +170,17 @@ const expenseLines = computed(() => flatten(book.value.expense))
                 :currency="view.currency"
               />
               <StatisticsChange
-                :change="
+                :current="
                   side === 'income'
-                    ? book.incomeTotal.change
-                    : book.expenseTotal.change
+                    ? book.incomeTotal.total
+                    : book.expenseTotal.total
                 "
-                :up="side === 'income'"
+                :previous="
+                  side === 'income'
+                    ? book.incomeTotal.previous
+                    : book.expenseTotal.previous
+                "
+                :spending="side === 'expense'"
               />
             </div>
           </div>
@@ -210,8 +218,9 @@ const expenseLines = computed(() => flatten(book.value.expense))
             <div class="flex shrink-0 items-center gap-2">
               <Money :amount="line.row.total" :currency="view.currency" />
               <StatisticsChange
-                :change="line.row.change"
-                :up="side === 'income'"
+                :current="line.row.total"
+                :previous="line.row.previous"
+                :spending="side === 'expense'"
               />
             </div>
           </div>
