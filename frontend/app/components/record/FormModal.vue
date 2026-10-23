@@ -211,10 +211,12 @@ const recurringItems = computed(
       {
         value: 'off',
         label: t('components.recordFormModal.oneTime'),
+        disabled: lockedRecurring.value && state.recurring,
       },
       {
         value: 'on',
         label: t('components.recordFormModal.recurring'),
+        disabled: lockedRecurring.value && !state.recurring,
       },
     ] satisfies TabsItem[],
 )
@@ -347,6 +349,7 @@ function localInput(moment: DateTime) {
 }
 
 function blank(): FormState {
+  const debt = props.debts.find((one) => one.id === props.debtId)
   return {
     kind: props.createTransfer ? 'transfer' : 'expense',
     amount: null,
@@ -357,8 +360,8 @@ function blank(): FormState {
     recurrence: null,
     keptRule: null,
     autoValidate: false,
-    payee: '',
-    description: '',
+    payee: debt?.payee ?? '',
+    description: debt?.description ?? '',
     datetime: localInput(DateTime.now()),
     labelIds: [],
     debtId: props.newDebt ? NEW_DEBT : (props.debtId ?? null),
@@ -476,9 +479,11 @@ function fillRecord(record: schema.Record, pair: schema.Record | null) {
 }
 
 /**
- * Whether the record belongs to a planned payment, so it can't become one-time again
+ * Whether the user can't switch between one-time and recurring, because the form edits a planned payment or one of its records
  */
-const lockedRecurring = computed(() => Boolean(props.record?.plannedId))
+const lockedRecurring = computed(
+  () => editingPlanned.value || Boolean(props.record?.plannedId),
+)
 
 /**
  * Fill the recurrence from a planned payment's rule. A rule the picker can't edit is kept as it is
@@ -595,6 +600,12 @@ const errorTooltipUi = {
 function chooseDebt(id: string) {
   state.debtId = id
   pickingDebt.value = false
+  const debt = props.debts.find((one) => one.id === id)
+  if (debt) {
+    // the debt sets the payee. a description the user typed stays
+    state.payee = debt.payee
+    state.description ||= debt.description ?? ''
+  }
 }
 
 /**
@@ -1206,13 +1217,12 @@ watch(
 
         <!-- elements that have standard padding -->
         <div class="flex grow flex-col p-4 sm:p-6">
-          <!-- a recurring payment can't become one-time again, because its records belong to it -->
+          <!-- UTabs has no disabled prop, so lockedRecurring disables the other tab in recurringItems -->
           <UTabs
             color="secondary"
             :content="false"
             v-model="isRecurring"
             :items="recurringItems"
-            :disabled="lockedRecurring"
             class="w-full"
           />
 
@@ -1222,8 +1232,10 @@ watch(
             name="description"
             class="mt-2"
           >
+            <!-- the planned payment sets the description of its records -->
             <UInput
               v-model="state.description"
+              :disabled="Boolean(record?.plannedId) || validating"
               :placeholder="
                 $t('components.recordFormModal.descriptionPlaceholder')
               "
@@ -1232,7 +1244,7 @@ watch(
 
           <UFormField
             :label="$t('general.payee')"
-            :required="onNewDebt"
+            :required="onDebt"
             name="payee"
             class="mt-2"
           >
@@ -1247,7 +1259,7 @@ watch(
           <UFormField
             :required="!editingPlanned"
             :label="
-              planning
+              planning && !recordOfPlanned
                 ? $t('components.recordFormModal.startDate')
                 : $t('components.recordFormModal.datetime')
             "
