@@ -1186,6 +1186,18 @@ export default {
        * Shown in the recurrence field of a recurring entry before the user has chosen how often it repeats. Opens the recurrence picker
        */
       chooseRecurrence: 'Choose recurrence',
+      recurrenceFromPlanned: {
+        /**
+         * Description under the recurrence field when editing a record created from a planned payment, whose recurrence and auto-validation can't be changed from the record
+         *
+         * A link to the planned payment's page is interpolated as {page}
+         */
+        base: 'This record comes from a planned payment. Change its recurrence and auto-validation on {page}',
+        /**
+         * Name of the link to the page of the planned payment a record was created from, interpolated in the description under the recurrence field
+         */
+        page: "the planned payment's page",
+      },
       /**
        * Label of the switch that lets each occurrence of a recurring payment become a record on its own once its date has passed
        */

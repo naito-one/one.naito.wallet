@@ -495,10 +495,17 @@ function keepRule(planned: schema.Planned) {
 }
 
 /**
- * Whether the form stores a recurrence. A record of a planned payment is opened without it, so it can't change the schedule
+ * Whether the form edits a record created from a planned payment. The schedule isn't meant to be changed from this form
+ */
+const recordOfPlanned = computed(
+  () => Boolean(props.record?.plannedId) && !schedule.value,
+)
+
+/**
+ * Whether the form stores a recurrence
  */
 const choosingRecurrence = computed(
-  () => state.recurring && !(props.record?.plannedId && !schedule.value),
+  () => state.recurring && !recordOfPlanned.value,
 )
 
 /**
@@ -542,9 +549,6 @@ function recurrenceText() {
   }
   if (state.keptRule) {
     return state.keptRule
-  }
-  if (!choosingRecurrence.value) {
-    return t('components.recordFormModal.recurring')
   }
   return t('components.recordFormModal.chooseRecurrence')
 }
@@ -1259,12 +1263,31 @@ watch(
           </UFormField>
 
           <UFormField
-            :required="state.recurring"
+            :required="choosingRecurrence"
             :label="$t('components.recordFormModal.recurrence')"
             name="recurrence"
             class="mt-2"
           >
-            <div class="flex items-center gap-4">
+            <template v-if="recordOfPlanned" #description>
+              <i18n-t
+                keypath="components.recordFormModal.recurrenceFromPlanned.base"
+                tag="span"
+              >
+                <template v-slot:page>
+                  <ULink
+                    :to="`/wallets/${walletId}/planned/${record!.plannedId}`"
+                    class="text-primary underline"
+                    @click="open = false"
+                    >{{
+                      $t(
+                        'components.recordFormModal.recurrenceFromPlanned.page',
+                      )
+                    }}</ULink
+                  >
+                </template>
+              </i18n-t>
+            </template>
+            <div v-if="!recordOfPlanned" class="flex items-center gap-4">
               <!-- no colour transition: the disabled opacity switches at once, so a fading colour would flash -->
               <UButton
                 type="button"
@@ -1272,7 +1295,6 @@ watch(
                 variant="outline"
                 trailing-icon="i-material-symbols-keyboard-arrow-down-rounded"
                 :disabled="!choosingRecurrence"
-                :class="{ 'text-dimmed': state.recurring && !rule }"
                 class="min-w-0 flex-1 transition-none"
                 :ui="{ label: 'truncate', trailingIcon: 'ms-auto' }"
                 @click="pickingRecurrence = true"
