@@ -12,6 +12,8 @@
     "test": "vitest",
     "typecheck": "nuxt typecheck",
     "db:client:migration:export": "tsx app/db/scripts/exportLocalDbMigrations.ts",
+    "translations:extract": "tsx i18n/scripts/translations.ts extract",
+    "translations:apply": "tsx i18n/scripts/translations.ts apply",
     "db:migration:generate": "drizzle-kit generate && pnpm run db:client:migration:export"
   },
   "dependencies": {

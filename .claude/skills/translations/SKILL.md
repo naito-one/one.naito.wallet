@@ -1,61 +1,65 @@
 ---
 name: translations
-description: Fill in missing UI translations in frontend/i18n/locales/. Use when asked to "complete the translation", "write missing translations", "translate the locale files", or to add a language, with or without a named target language.
+description: Fill in missing UI translations in frontend/i18n/locales/, or regenerate a locale from scratch. Use when asked to "complete the translation", "write missing translations", "translate the locale files", "regenerate a translation", or to add a language, with or without a named target language.
 ---
 
 # Missing translations
 
-Add the strings a locale file is missing, from the reference locale, without touching what is already translated.
+`frontend/i18n/scripts/translations.ts` finds the work and edits the locale files. The translating is done by one Sonnet subagent per locale. Your job is to run the script, hand each subagent its file, and apply the result. Don't read the locale files, the README or any page yourself.
 
-## Scope
+The reference is `en.ts`, the `defaultLocale` in `frontend/nuxt.config.ts`. A target language named by the user limits the run to that locale. Otherwise the run covers every other locale file.
 
-- A target language was named: only that locale file.
-- No target language was named: every locale file in `frontend/i18n/locales/` except the reference one.
-- The reference is the English version in `en.ts`, which is `defaultLocale` in `frontend/nuxt.config.ts`, unless the user names another source.
+When the user asks to regenerate or retranslate a locale, pass `--all` to the first extract and the first apply. The script then ignores the existing translations, sends every key, and apply writes the whole file again in en.ts order.
 
 ## Steps
 
-1. Compare the reference against each target file directly.
-2. Read the reference file and each target file. Read nothing else — each string carries a JSDoc comment with the context you need, and opening pages or components for it is wasted work.
-3. Read the project's `README.md` to get context about what kind of application you are working on. If the README mentions other documentation pertinent to choosing accurate contextualized translations, read those too.
-4. Write the missing keys into each target file, in the same order and nesting as the reference.
-5. Typecheck with `pnpm typecheck` from `frontend/`, to catch a broken object literal. Do not run tests, do not run formatting.
-6. Do not report the keys you added. Report any wording choice that was a judgement call, with the alternative you rejected.
+All commands run from `frontend/`. `<dir>` is a `translations` folder in your scratchpad, given as an absolute path.
+
+1. Run `pnpm translations:extract <dir> [locale...]`. It prints how many keys each locale is missing, holds stale or holds but en.ts no longer has, and writes `<dir>/<locale>.json` for each locale with work to do. A stale key is one whose value or comment in en.ts changed since its translation was last edited, which the script finds with git blame.
+2. Spawn one subagent per locale that has a file, all in the same message, with `model: "sonnet"`, `effort: "low"` and the prompt below.
+3. Run `pnpm translations:apply <dir> [locale...]`. It inserts missing keys in en.ts order, replaces stale values, copies each key's comment from en.ts and removes keys en.ts no longer has. It rejects a translation whose `{placeholders}` or plural branch count differ from what the key needs, and lists every key still waiting.
+4. If apply listed problems, send each affected subagent its lines of the apply output and ask for a corrected `<locale>.out.json`. The corrected file only needs the rejected keys. Then run apply again, without `--all`, so the keys already written stay.
+5. Report the judgement calls the subagents raised, with the alternative they rejected. Don't list the keys that were added. Report any key a subagent retranslated although only its comment changed.
+
+## Subagent prompt
+
+Fill in `<locale>`, the language name and `<dir>`:
+
+> Translate UI strings of Naito Wallet into <language> (`<locale>`). Naito Wallet is a local-first, end-to-end encrypted personal finance app. Read `<dir>/<locale>.json` and nothing else. Write `<dir>/<locale>.out.json` as one JSON object mapping each item's `key` to its translation. Don't edit any other file.
+>
+> Each item has the English text `en` and a `comment` saying where the string is shown. The top-level `siblings` maps the key of each object holding an item, such as `pages.signup` for `pages.signup.title`, to the current translations of its other keys. Reuse their terms, so one concept keeps one term across the app. An item with `previous` already has a translation, `previous.translation`:
+>
+> - `previous.changed` is `value`: the English changed from `previous.en`. Translate the new text, keeping the existing translation's terms.
+> - `previous.changed` is `comment`: only the comment changed, from `previous.comment`. Return `previous.translation` unchanged, unless the new comment shows the string means something else.
+>
+> Rules for the text:
+>
+> - Address the user formally: `vous` in French, `Sie` in German, `usted` in Spanish, です/ます in Japanese, and the polite register of any other language that has one. Keep an existing translation's informal address only when its item is `comment`-only.
+> - Keep the tone of the English. It is light, friendly and informative, so stay warm within the formal register rather than turning into stiff officialese. Keep punctuation that carries tone, such as a closing `:(`.
+> - Aim for roughly the English character count, since the string fits the same button or label. Pick the natural sentence over a cramped one when the two conflict.
+> - Keep every `{placeholder}` exactly as written.
+> - A comment that says not to translate a string means you return the English unchanged.
+> - Use the neutral form where the language has one. Prefer wording that isn't gendered at all, such as an infinitive or a role noun covering everyone. Only when nothing neutral fits, use the language's most common inclusive form, the one the siblings already use: point médian in French (`utilisateur·rice`), Doppelpunkt in German (`Nutzer:innen`).
+> - An English value containing `|` is a plural message. Write exactly `pluralBranches` branches separated by `|`, in the order of the CLDR plural categories for the language, whatever the number of English branches.
+>
+> Don't overthink it. Reply with only the wording choices that were a real judgement call, each with the alternative you rejected, and any `comment` item you retranslated.
 
 ## A new language
 
-Name the file after the language's ISO 639-1 code: `fr.ts`, `it.ts`. Copy the reference file's whole structure, translate every value, then register the locale in `frontend/nuxt.config.ts` under `i18n.locales`:
+Before running the script:
 
-```ts
-{
-  code: 'fr',
-  language: 'fr-CH',
-  file: 'fr.ts',
-  name: 'Français'
-}
-```
+- Add the language's CLDR plural rule to `frontend/i18n/i18n.config.ts` under `pluralRules`, reusing a rule already defined there if it fits. The script reads the branch count from it. Without an entry, vue-i18n falls back to a rule that only picks between a singular and a plural.
+- Register the locale in `frontend/nuxt.config.ts` under `i18n.locales`. Name the file after the language's ISO 639-1 code, and give `language` the region where the language is most commonly spoken, unless the user named one:
 
-The `language` tag carries a region. Match the region to the most common region for that language, unless the user specified a region.
+  ```ts
+  {
+    code: 'fr',
+    language: 'fr-CH',
+    file: 'fr.ts',
+    name: 'Français'
+  }
+  ```
 
-Also add a new entry in the component `frontend/app/components/settings/LanguageSelector.vue` under `languageToCountry` if it's missing for the new language. This country code is used to derive the Unicode for the corresponding flag.
+- Add the language to `languageToCountry` in `frontend/app/components/settings/LanguageSelector.vue` if it's missing. We derive the flag from that country code.
 
-Also add the language's CLDR plural rule to `frontend/i18n/i18n.config.ts` under `pluralRules`, reusing one of the rules already defined there if it fits. Without an entry, vue-i18n falls back to a rule that only picks between a singular and a plural.
-
-## Rules for the file
-
-- Reproduce each JSDoc comment from the reference verbatim. Never translate a comment.
-- The file ends with `as const`, like the reference.
-- A key whose comment says to not translate it keeps the reference value.
-- Never edit an existing translation. The one exception is a key whose reference value or comment changed meaning: retranslate that one, and say so in the report.
-- If the JSDoc was updated in the reference, reflect that change in the file you're editing
-
-## Rules for the text
-
-- Keep the vibe of the reference string. Here that is light, friendly and informative, so avoid stiff officialese where the English is casual.
-- Keep punctuation that carries tone, such as the `:(` at the end of a string.
-- Aim for roughly the same character count as the reference, since the string has to fit the same button or label. Readability wins whenever the two conflict: a longer natural sentence beats a cramped one.
-- Use the neutral form in languages that have one.
-- Prefer wording that is simply not gendered, such as an infinitive or a role noun that covers everyone.
-- Only when no neutral wording fits, use the inclusive form that is most common in the target language and already used in that file: `point médian` in French (`utilisateur·rice`), `Doppelpunkt` in German (`Nutzer:innen`).
-- Keep one term per concept across the file, and reuse the term the file already uses for it.
-- For plural branches, produce as many branches as the locale's rule in `frontend/i18n/i18n.config.ts` can return, in the order that rule returns them, no matter the amount in the reference.
+Then run the steps with the new locale named. Apply creates the file.
