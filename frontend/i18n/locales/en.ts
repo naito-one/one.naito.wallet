@@ -1901,6 +1901,10 @@ export default {
        */
       noCode: 'No QR code was found in that photo.',
       /**
+       * Status line shown under the camera preview while it watches for a QR code to read
+       */
+      scanning: 'Looking for a QR code…',
+      /**
        * Label of the button that picks a photo of a QR code to scan
        */
       photo: 'Pick a photo',

@@ -220,6 +220,9 @@ async function readPhoto(file: File | undefined | null) {
         <p v-else-if="failure" class="text-error text-center">
           {{ $t(`components.shareScanModal.${failure}`) }}
         </p>
+        <p v-else class="text-center">
+          {{ $t('components.shareScanModal.scanning') }}
+        </p>
 
         <UFileUpload
           accept="image/*"
