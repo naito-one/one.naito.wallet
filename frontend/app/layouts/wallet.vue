@@ -174,7 +174,7 @@ const items = computed<NavigationMenuItem[]>(() =>
       <!-- TODO: placeholder, to be designed with the rest of the wallet menu -->
       <UCheckbox
         v-model="hideAmounts"
-        class="mt-4 px-6"
+        class="mt-4 px-5"
         :label="$t('general.hideAmounts')"
       />
 
