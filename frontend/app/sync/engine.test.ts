@@ -537,6 +537,8 @@ let db: LocalDb
 let server: FakeServer
 let engine: SyncEngine
 let claim: SignedGrant
+// while true, every read of the local database fails, like while the PGlite worker reconnects
+let databaseDown: boolean
 
 // creating a PGlite takes about 1.5 s, so all tests share one and empty it afterwards
 beforeAll(async () => {
@@ -554,8 +556,14 @@ beforeEach(async () => {
   expect(await database.empty()).toBe(true)
 
   server = new FakeServer()
+  databaseDown = false
   engine = new SyncEngine({
-    db: () => db,
+    db: () => {
+      if (databaseDown) {
+        throw new Error('The local database is unreachable')
+      }
+      return db
+    },
     pg: () => pg,
     open: server.open,
     findWallets: async (ids) => {
@@ -1340,22 +1348,59 @@ describe('sync engine', () => {
       error.mockRestore()
     })
 
-    it('forgets the flag and retries the wallet once the rotation ends', async () => {
+    it('forgets the flag and resumes uploads once another session abandons its rotation', async () => {
       server.failures.set(`accounts:${WALLET}`, 'unavailable')
       server.initial.set(`wallets:${USER}`, [await walletWire(true)])
+      const key = getDomainKey(WALLET)
       await engine.start(USER)
       engine.setDemand('test', ['wallets', 'accounts'], [WALLET])
+      await synced(`wallets:${USER}`)
       await until(() => engine.status.locked.includes(WALLET))
+      await db.insert(schema.accounts).values(account())
+      // the row waits in the outbox until the stream is accepted
+      await until(() => engine.status.pending === 1)
+      await engine.idle()
+      expect(await outbox()).toHaveLength(1)
 
+      // the other session abandoned its rotation, so the key never changed
       server.failures.clear()
       await server.current(`wallets:${USER}`)!.reply({
         rows: [await walletWire(false)],
       })
 
-      await engine.idle()
-
+      await until(() => engine.status.pending === 0)
+      expect(await outbox()).toEqual([])
       expect(await db.select().from(schema.walletRotations)).toEqual([])
-      expect(engine.status.locked).not.toContain(WALLET)
+      expect(engine.status.locked).toEqual([])
+      expect(getDomainKey(WALLET)).toEqual(key)
+    })
+
+    it('keeps a batch queued whole while another session rotates the wallet', async () => {
+      let rotating = true
+      server.refuse = () => rotating
+      server.refuseCode = 'unavailable'
+      server.initial.set(`wallets:${USER}`, [await walletWire(true)])
+      await engine.start(USER)
+      engine.setDemand('test', ['wallets'])
+      await synced(`wallets:${USER}`)
+      await db.insert(schema.accounts).values([account(), account()])
+
+      await until(() => engine.status.locked.includes(WALLET))
+      await until(() => engine.status.pending === 2)
+      await engine.idle()
+      expect(await outbox()).toHaveLength(2)
+      rotating = false
+      await server.current(`wallets:${USER}`)!.reply({
+        rows: [await walletWire(false)],
+      })
+
+      await until(() => engine.status.pending === 0)
+      expect(await outbox()).toEqual([])
+      const batches = server
+        .opened(`accounts:${WALLET}`)
+        .flatMap((stream) => stream.sent)
+      expect(batches.every((batch) => batch.rows.length === 2)).toBe(true)
+      expect(engine.status.locked).toEqual([])
     })
 
     /**
@@ -1817,27 +1862,6 @@ describe('sync engine', () => {
     ).rejects.toThrow(/cannot open/)
   })
 
-  it('resumes uploads once another session abandons its rotation', async () => {
-    server.failures.set(`accounts:${WALLET}`, 'unavailable')
-    const key = getDomainKey(WALLET)
-    await engine.start(USER)
-    engine.setDemand('test', ['accounts'], [WALLET])
-    await until(() => engine.status.locked.includes(WALLET))
-    await db.insert(schema.accounts).values(account())
-    // the row waits in the outbox until the stream is accepted
-    await until(() => engine.status.pending === 1)
-    await engine.idle()
-    expect(await outbox()).toHaveLength(1)
-
-    // the other session's rotation lock expired, and the key never changed
-    server.failures.clear()
-
-    await until(() => engine.status.pending === 0)
-    expect(await outbox()).toEqual([])
-    expect(engine.status.locked).toEqual([])
-    expect(getDomainKey(WALLET)).toEqual(key)
-  })
-
   it('stops reporting a wallet as rotating elsewhere once its stream is refused for lack of access', async () => {
     server.failures.set(`accounts:${WALLET}`, 'unavailable')
     await engine.start(USER)
@@ -1848,28 +1872,6 @@ describe('sync engine', () => {
     server.failures.set(`accounts:${WALLET}`, 'permission_denied')
 
     await until(() => !engine.status.locked.includes(WALLET))
-  })
-
-  it('keeps a batch queued whole while another session rotates the wallet', async () => {
-    let rotating = true
-    server.refuse = () => rotating
-    server.refuseCode = 'unavailable'
-    await engine.start(USER)
-    await db.insert(schema.accounts).values([account(), account()])
-
-    await until(() => engine.status.locked.includes(WALLET))
-    await until(() => engine.status.pending === 2)
-    await engine.idle()
-    expect(await outbox()).toHaveLength(2)
-    rotating = false
-
-    await until(() => engine.status.pending === 0)
-    expect(await outbox()).toEqual([])
-    const batches = server
-      .opened(`accounts:${WALLET}`)
-      .flatMap((stream) => stream.sent)
-    expect(batches.every((batch) => batch.rows.length === 2)).toBe(true)
-    expect(engine.status.locked).toEqual([])
   })
 
   it('deletes the local grant of a wallet the server reports as not found', async () => {
@@ -2355,6 +2357,26 @@ describe('status', () => {
     server.failures.delete(key)
     await synced(key)
     expect(engine.status.busy).toBe(false)
+  })
+
+  it('opens the streams it needs once a failed pass can read the local database again', async () => {
+    await engine.start(USER)
+    await synced(`known_users:${USER}`)
+    let onFailed!: () => void
+    const failed = new Promise<void>((resolve) => (onFailed = resolve))
+    const error = vi.spyOn(console, 'error').mockImplementation((message) => {
+      if (message === 'Sync failed') {
+        onFailed()
+      }
+    })
+
+    databaseDown = true
+    engine.setDemand('test', ['accounts'], [WALLET])
+    await failed
+    databaseDown = false
+
+    await synced(`accounts:${WALLET}`)
+    error.mockRestore()
   })
 
   it('is busy while the app opens a session, before the engine runs', async () => {

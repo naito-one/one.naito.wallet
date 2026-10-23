@@ -48,7 +48,7 @@ export interface SyncEngineDeps {
    */
   probeSession: () => Promise<boolean>
   /**
-   * First reconnection delay in ms, doubled on every failure
+   * First delay in ms before reconnecting a stream or running a failed pass again, doubled on every failure
    */
   retryDelay?: number
 }
@@ -90,6 +90,21 @@ const UPLOAD_BATCH_SIZE = 200
  * Default timeout in ms of `settle`
  */
 const SETTLE_TIMEOUT = 30 * 1000
+
+/**
+ * Get the delay in ms before retrying after `attempts` failures in a row
+ *
+ * @param base First delay in ms, doubled on every failure
+ */
+function backoff(attempts: number, base: number): number {
+  if (attempts === 0) {
+    return 0
+  }
+  return (
+    Math.min(MAX_RETRY_DELAY, base * 2 ** (attempts - 1)) *
+    (0.5 + Math.random() / 2)
+  )
+}
 
 /**
  * Returns true if the rows of `table` are sealed under a wallet's domain key
@@ -234,6 +249,10 @@ export class SyncEngine {
   private rekeying: Promise<void> = Promise.resolve()
   private running?: Promise<void>
   private again = false
+  /**
+   * How many passes failed in a row. Used to compute the delay before the next pass
+   */
+  private passFailures = 0
   private timer?: ReturnType<typeof setTimeout>
   private timerAt = 0
   /**
@@ -291,6 +310,7 @@ export class SyncEngine {
     }
     await this.stop()
     this.userId = userId
+    this.passFailures = 0
     this.status.syncing = userId
     // a new session downloads everything again
     this.status.caughtUp = []
@@ -628,10 +648,20 @@ export class SyncEngine {
           this.again = false
           await this.pass()
         } while (this.again)
+        this.passFailures = 0
       } catch (err) {
         console.error('Sync failed', err)
-        // retry on a backoff, like a reconnection
-        this.schedule(MAX_RETRY_DELAY, true)
+        // no user once `stop` ran, so there is nothing to retry
+        if (this.userId) {
+          this.passFailures++
+          this.schedule(
+            backoff(
+              this.passFailures,
+              this.deps.retryDelay ?? DEFAULT_RETRY_DELAY,
+            ),
+            true,
+          )
+        }
       } finally {
         this.running = undefined
         this.updateBusy()
@@ -980,12 +1010,10 @@ export class SyncEngine {
         Date.now() - openedAt > STABLE_AFTER
           ? 0
           : (this.retries.get(key)?.attempts ?? 0) + 1
-      const base = this.deps.retryDelay ?? DEFAULT_RETRY_DELAY
-      const delay =
-        attempts === 0
-          ? 0
-          : Math.min(MAX_RETRY_DELAY, base * 2 ** (attempts - 1)) *
-            (0.5 + Math.random() / 2)
+      const delay = backoff(
+        attempts,
+        this.deps.retryDelay ?? DEFAULT_RETRY_DELAY,
+      )
       this.retries.set(key, { attempts, at: Date.now() + delay })
     }
     this.schedule()
