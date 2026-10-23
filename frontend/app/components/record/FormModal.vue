@@ -988,7 +988,13 @@ watch(
     :ui="{ body: 'p-0!' }"
   >
     <template #body>
-      <UForm ref="form" :schema="formSchema" :state="state" @submit="onSubmit">
+      <UForm
+        ref="form"
+        :schema="formSchema"
+        :state="state"
+        class="flex min-h-full flex-col"
+        @submit="onSubmit"
+      >
         <div
           class="transition"
           :class="[
@@ -1180,7 +1186,7 @@ watch(
         </div>
 
         <!-- elements that have standard padding -->
-        <div class="p-4 sm:p-6">
+        <div class="flex grow flex-col p-4 sm:p-6">
           <!-- a recurring payment can't become one-time again, because its records belong to it -->
           <UTabs
             color="secondary"
@@ -1338,7 +1344,7 @@ watch(
           </div>
 
           <!-- modal actions -->
-          <div class="mt-6 flex justify-between gap-2">
+          <div class="mt-auto flex justify-between gap-2 pt-6">
             <IconButton
               type="button"
               :label="$t('general.cancel')"
