@@ -161,8 +161,19 @@ export default defineAppConfig({
       },
     },
     select: {
+      defaultVariants: {
+        fixed: true,
+      },
       slots: {
-        base: 'w-full',
+        base: 'w-full text-base',
+      },
+      variants: {
+        size: {
+          md: {
+            item: 'text-base',
+            empty: 'text-base',
+          },
+        },
       },
     },
     drawer: {
