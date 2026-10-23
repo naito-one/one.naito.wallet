@@ -33,7 +33,7 @@ const HIDE_BLUR = 6
  */
 export interface HideAmountsOptions {
   /**
-   * True if the amounts are hidden. Follows the `hideAmounts` preference
+   * True if the amounts are hidden. Follows `useAmountsHidden`
    */
   hidden: boolean
   /**

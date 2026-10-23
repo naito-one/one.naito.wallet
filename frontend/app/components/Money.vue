@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { formatMoney, moneyToNumber, type Money } from '~/lib/money'
-import { preferences } from '~/lib/preferences'
 
 const props = withDefaults(
   defineProps<{
@@ -13,7 +12,7 @@ const props = withDefaults(
 
 const { locale } = useI18n()
 
-const hidden = computed(() => preferences.value.hideAmounts)
+const hidden = useAmountsHidden()
 
 const negative = computed(
   () =>

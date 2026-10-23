@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { Chart, type ChartConfiguration } from '~/lib/chart'
-import { preferences } from '~/lib/preferences'
 
 const props = withDefaults(
   defineProps<{
@@ -32,7 +31,7 @@ const canvas = useTemplateRef<HTMLCanvasElement>('canvas')
 
 let chart: Chart | undefined
 
-const hidden = computed(() => preferences.value.hideAmounts)
+const hidden = useAmountsHidden()
 
 /**
  * Chart configuration with the shared options, such as hidden amounts

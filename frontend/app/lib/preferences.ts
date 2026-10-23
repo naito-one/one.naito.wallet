@@ -64,6 +64,18 @@ export function setPreferences(patch: Partial<Preferences>) {
 }
 
 /**
+ * Go back to the defaults and forget the stored settings. Called when the session ends, so the next user of the device starts on the defaults
+ */
+export function resetPreferences() {
+  current.value = defaults()
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // the defaults still apply until a reload
+  }
+}
+
+/**
  * Follow changes another tab made to the stored settings
  */
 export function onStorage(event: Pick<StorageEvent, 'key' | 'newValue'>) {

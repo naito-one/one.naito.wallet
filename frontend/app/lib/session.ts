@@ -30,6 +30,7 @@ import { PRG } from './crypto/primitives'
 import { MAX_CLOCK_SKEW, SALT_LENGTH } from './shared'
 import type { SignerSuite } from './crypto/publicKey'
 import getRequestClient from './getRequestClient'
+import { resetPreferences } from './preferences'
 import { fromBase64, toBase64 } from '../utils'
 
 export interface Session {
@@ -299,7 +300,7 @@ export async function startSession(
 }
 
 /**
- * Forget every key, the local database and the session, without telling the server
+ * Forget every key, the local database, the preferences and the session, without telling the server
  *
  * We forget the session last. If clearing the database fails, the session stays, so the next logout or login clears the database again
  */
@@ -307,6 +308,7 @@ export async function endSession() {
   accountKeys.value = null
   clearDomainKeys()
   await localData?.clear()
+  resetPreferences()
   stored.value = null
   persist(null)
 }
