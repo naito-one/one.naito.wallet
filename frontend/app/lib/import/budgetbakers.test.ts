@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { Settings } from 'luxon'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   contentRows,
   type ClientSyncTable,
@@ -271,6 +272,14 @@ describe('a budgetbakers transfer', () => {
 })
 
 describe('a budgetbakers standing order', () => {
+  beforeEach(() => {
+    Settings.defaultZone = 'Europe/Zurich'
+  })
+
+  afterEach(() => {
+    Settings.defaultZone = 'system'
+  })
+
   function withStandingOrder(over: Record<string, unknown> = {}) {
     return file({
       StandingOrder: [
