@@ -5,8 +5,16 @@ import {
   type Row,
   type SyncTableName,
 } from '~/sync/registry'
-import { defaultCategoryId } from '../categories'
+import {
+  DEBTS_PAID,
+  DEBTS_RECEIVED,
+  DEFAULT_CATEGORY_PATHS,
+  defaultCategoryId,
+  KEYED_CATEGORY_PATHS,
+  MAX_CATEGORY_DEPTH,
+} from '../categories'
 import { occurrenceId } from '../recurrence'
+import { ENVELOPE_PATHS } from './budgetbakers'
 import { detectImport } from './registry'
 import { ImportError } from './types'
 
@@ -14,8 +22,9 @@ const WALLET = '00000000-0000-4000-8000-000000000001'
 
 const ACCOUNT = '-Account_cash'
 const OTHER_ACCOUNT = '-Account_savings'
-const GROCERIES = '-Category_alimentation'
-const UNKNOWN_CATEGORY = '-Category_mystery'
+const GROCERIES = '-Category_groceries'
+// a business category. our template has nothing for it
+const UNKNOWN_CATEGORY = '-Category_products'
 const LABEL = '-HashTag_holiday'
 const STANDING_ORDER = '-StandingOrder_rent'
 const DEBT = '-Debt_alice'
@@ -46,8 +55,8 @@ function file(over: Record<string, unknown> = {}) {
     Account: [account(ACCOUNT)],
     HashTag: [doc(LABEL, { name: 'Holiday', color: '#112233' })],
     Category: [
-      doc(GROCERIES, { name: 'Alimentation' }),
-      doc(UNKNOWN_CATEGORY, { name: 'Something budgetbakers added later' }),
+      doc(GROCERIES, { name: 'Épicerie', envelopeId: 1000 }),
+      doc(UNKNOWN_CATEGORY, { name: 'Ventes', envelopeId: 30000 }),
     ],
     StandingOrder: [],
     Debt: [],
@@ -56,8 +65,11 @@ function file(over: Record<string, unknown> = {}) {
   })
 }
 
-function contentsOf(text: string): Map<ClientSyncTable, Row[]> {
-  return detectImport(text).build(WALLET, 'CHF')
+function contentsOf(
+  text: string,
+  categoryNames: Partial<Record<string, string>> = {},
+): Map<ClientSyncTable, Row[]> {
+  return detectImport(text).build(WALLET, 'CHF', categoryNames)
 }
 
 function oneOf(text: string, name: SyncTableName): Row {
@@ -147,6 +159,18 @@ describe('a budgetbakers record', () => {
     )
   })
 
+  it('is filed under a category of the default template for every budgetbakers envelope we know', () => {
+    for (const path of Object.values(ENVELOPE_PATHS)) {
+      expect(DEFAULT_CATEGORY_PATHS).toContain(path)
+    }
+  })
+
+  it('maps every budgetbakers envelope at most two levels deep, so a category the user created still fits under it', () => {
+    for (const path of Object.values(ENVELOPE_PATHS)) {
+      expect(path.split('/').length).toBeLessThan(MAX_CATEGORY_DEPTH)
+    }
+  })
+
   it('is filed under Others where this app does not know its category', () => {
     const text = file({
       Record: [record('-Record_shop', { categoryId: UNKNOWN_CATEGORY })],
@@ -194,6 +218,23 @@ describe('a budgetbakers record', () => {
       contentRows(contents, 'debts')[0]!.id,
     )
   })
+
+  it('files a debt record under the debt category of the way its money goes', () => {
+    const text = file({
+      Debt: [doc(DEBT, { name: 'Alice' })],
+      Record: [
+        record('-Record_lent', { refObjects: [{ id: DEBT }] }),
+        record('-Record_repaid', { refObjects: [{ id: DEBT }], type: 0 }),
+      ],
+    })
+    const [lent, repaid] = contentRows(contentsOf(text), 'records')
+    expect(lent!.categoryId).toBe(
+      defaultCategoryId(WALLET, KEYED_CATEGORY_PATHS[DEBTS_PAID]!),
+    )
+    expect(repaid!.categoryId).toBe(
+      defaultCategoryId(WALLET, KEYED_CATEGORY_PATHS[DEBTS_RECEIVED]!),
+    )
+  })
 })
 
 describe('a budgetbakers transfer', () => {
@@ -238,7 +279,8 @@ describe('a budgetbakers standing order', () => {
           categoryId: GROCERIES,
           labels: [LABEL],
           name: 'Rent',
-          amount: -150000,
+          amount: 150000,
+          type: 1,
           note: 'landlord',
           generateFromDate: JANUARY,
           recurrenceRule: 'FREQ=MONTHLY',
@@ -249,13 +291,20 @@ describe('a budgetbakers standing order', () => {
     })
   }
 
-  it('becomes a planned payment with its schedule and its amount', () => {
+  it('becomes a planned payment with its amount, and its schedule in the zone of this device', () => {
     const row = oneOf(withStandingOrder(), 'planned')
+    expect(row.timezone).toBe('Europe/Zurich')
     expect(row.name).toBe('Rent')
     expect(row.value).toBe('-1500.0000')
     expect(row.description).toBe('landlord')
     expect(row.startDate).toEqual(new Date(JANUARY))
     expect(row.recurrenceRule).toBe('FREQ=MONTHLY')
+  })
+
+  it('is income when budgetbakers types it as income', () => {
+    expect(oneOf(withStandingOrder({ type: 0 }), 'planned').value).toBe(
+      '1500.0000',
+    )
   })
 
   it('starts on its first occurrence when the file has no start date', () => {
@@ -365,5 +414,241 @@ describe('a budgetbakers debt', () => {
   it('is left out when budgetbakers deleted it', () => {
     const text = file({ Debt: [doc(DEBT, { name: 'Alice', _deleted: true })] })
     expect(contentRows(contentsOf(text), 'debts')).toEqual([])
+  })
+})
+
+describe('the categories of a budgetbakers import', () => {
+  const SHOPPING = defaultCategoryId(WALLET, 'Shopping')
+  const WELLNESS = defaultCategoryId(
+    WALLET,
+    'Life, entertainement/Wellness, beauty',
+  )
+
+  function categoriesOf(categories: object[], records: object[] = []) {
+    return contentRows(
+      contentsOf(file({ Category: categories, Record: records })),
+      'categories',
+    )
+  }
+
+  function byId(rows: Row[], id: string): Row {
+    const row = rows.find((category) => category.id === id)
+    expect(row).toBeDefined()
+    return row!
+  }
+
+  it('are the default template when the user changed nothing in budgetbakers', () => {
+    const rows = categoriesOf([
+      doc(GROCERIES, { name: 'Épicerie', envelopeId: 1000 }),
+    ])
+    expect(rows.map((row) => row.id).sort()).toEqual(
+      DEFAULT_CATEGORY_PATHS.map((path) =>
+        defaultCategoryId(WALLET, path),
+      ).sort(),
+    )
+    expect(
+      byId(rows, defaultCategoryId(WALLET, 'Food, drinks/Groceries')).name,
+    ).toBe('Groceries')
+  })
+
+  it('keep the translated names of the keyed categories', () => {
+    const contents = contentsOf(file(), { [DEBTS_PAID]: 'Prêts, intérêts' })
+    const rows = contentRows(contents, 'categories')
+    const debts = byId(
+      rows,
+      defaultCategoryId(WALLET, KEYED_CATEGORY_PATHS[DEBTS_PAID]!),
+    )
+    expect(debts.name).toBe('Prêts, intérêts')
+    expect(debts.key).toBe(DEBTS_PAID)
+  })
+
+  it('take the name and colour the user gave a budgetbakers category', () => {
+    const rows = categoriesOf([
+      doc(GROCERIES, {
+        name: 'Courses',
+        envelopeId: 1000,
+        customName: true,
+        color: '#26C6DA',
+        customColor: true,
+      }),
+    ])
+    const groceries = byId(
+      rows,
+      defaultCategoryId(WALLET, 'Food, drinks/Groceries'),
+    )
+    expect(groceries.name).toBe('Courses')
+    expect(groceries.color).toBe('#26c6da')
+  })
+
+  it('keep their key when the user renamed the budgetbakers category', () => {
+    const rows = categoriesOf([
+      doc('-Category_loans', {
+        name: 'Emprunts',
+        envelopeId: 8002,
+        customName: true,
+      }),
+    ])
+    const debts = byId(
+      rows,
+      defaultCategoryId(WALLET, KEYED_CATEGORY_PATHS[DEBTS_PAID]!),
+    )
+    expect(debts.name).toBe('Emprunts')
+    expect(debts.key).toBe(DEBTS_PAID)
+  })
+
+  it('keep the translated name of a keyed category the user only recoloured', () => {
+    const contents = contentsOf(
+      file({
+        Category: [
+          doc('-Category_loans', {
+            name: 'Prêts, intérêts',
+            envelopeId: 8002,
+            color: '#123456',
+            customColor: true,
+          }),
+        ],
+      }),
+      { [DEBTS_PAID]: 'Prêts' },
+    )
+    const debts = byId(
+      contentRows(contents, 'categories'),
+      defaultCategoryId(WALLET, KEYED_CATEGORY_PATHS[DEBTS_PAID]!),
+    )
+    expect(debts.name).toBe('Prêts')
+    expect(debts.color).toBe('#123456')
+  })
+
+  it('keep the template colour when budgetbakers has a colour we cannot read', () => {
+    const template = byId(
+      categoriesOf([]),
+      defaultCategoryId(WALLET, 'Food, drinks/Groceries'),
+    )
+    const rows = categoriesOf([
+      doc(GROCERIES, {
+        name: 'Épicerie',
+        envelopeId: 1000,
+        color: 'teal',
+        customColor: true,
+      }),
+    ])
+    expect(byId(rows, template.id as string).color).toBe(template.color)
+  })
+
+  it('ignore the changes to a budgetbakers category we do not map', () => {
+    const rows = categoriesOf([
+      doc('-Category_unknown', {
+        name: 'Mystère',
+        envelopeId: 20003,
+        customName: true,
+      }),
+    ])
+    expect(byId(rows, defaultCategoryId(WALLET, 'Others')).name).toBe('Others')
+  })
+
+  it('gain a subcategory for each category the user created in budgetbakers, holding its records', () => {
+    const contents = contentsOf(
+      file({
+        Category: [
+          doc('-Category_custom', {
+            name: 'Test custom',
+            envelopeId: 1002,
+            customCategory: true,
+            color: '#26C6DA',
+          }),
+        ],
+        Record: [record('-Record_drink', { categoryId: '-Category_custom' })],
+      }),
+    )
+    const rows = contentRows(contents, 'categories')
+    const bar = byId(rows, defaultCategoryId(WALLET, 'Food, drinks/Bar, cafe'))
+    const custom = rows.find((row) => row.name === 'Test custom')!
+    expect(custom.categoryId).toBe(bar.id)
+    expect(custom.color).toBe('#26c6da')
+    expect(custom.icon).toBe(bar.icon)
+    expect(custom.key).toBe(null)
+    expect(contentRows(contents, 'records')[0]!.categoryId).toBe(custom.id)
+  })
+
+  it('file a category the user created under Others when we do not map its budgetbakers category', () => {
+    const rows = categoriesOf([
+      doc('-Category_custom', {
+        name: 'Ventes',
+        envelopeId: 30000,
+        customCategory: true,
+      }),
+    ])
+    const custom = rows.find((row) => row.name === 'Ventes')!
+    expect(custom.categoryId).toBe(defaultCategoryId(WALLET, 'Others'))
+  })
+
+  it('gain a subcategory for a changed budgetbakers category that only resembles one of ours, holding its records', () => {
+    const contents = contentsOf(
+      file({
+        Category: [
+          doc('-Category_kids', {
+            name: 'Enfants',
+            envelopeId: 2003,
+            customName: true,
+          }),
+        ],
+        Record: [record('-Record_toy', { categoryId: '-Category_kids' })],
+      }),
+    )
+    const rows = contentRows(contents, 'categories')
+    const kids = rows.find((row) => row.name === 'Enfants')!
+    expect(kids.categoryId).toBe(SHOPPING)
+    expect(byId(rows, SHOPPING).name).toBe('Shopping')
+    expect(contentRows(contents, 'records')[0]!.categoryId).toBe(kids.id)
+  })
+
+  it('give a subcategory the colour its parent ends up with, wherever the parent comes in the file', () => {
+    const rows = categoriesOf([
+      doc('-Category_kids', {
+        name: 'Enfants',
+        envelopeId: 2003,
+        customName: true,
+      }),
+      doc('-Category_shopping', {
+        name: 'Achats',
+        envelopeId: 2010,
+        color: '#654321',
+        customColor: true,
+      }),
+    ])
+    expect(rows.find((row) => row.name === 'Enfants')!.color).toBe('#654321')
+  })
+
+  it('hang a created category under the subcategory of a changed budgetbakers category', () => {
+    const rows = categoriesOf([
+      doc('-Category_kids', {
+        name: 'Enfants',
+        envelopeId: 2003,
+        customName: true,
+      }),
+      doc('-Category_toys', {
+        name: 'Jouets',
+        envelopeId: 2003,
+        customCategory: true,
+      }),
+    ])
+    const kids = rows.find((row) => row.name === 'Enfants')!
+    expect(rows.find((row) => row.name === 'Jouets')!.categoryId).toBe(kids.id)
+  })
+
+  it('hang a created category one level higher when the subcategory of a changed budgetbakers category is already at the deepest level', () => {
+    const rows = categoriesOf([
+      doc('-Category_beauty', {
+        name: 'Beauté',
+        envelopeId: 2002,
+        customName: true,
+      }),
+      doc('-Category_nails', {
+        name: 'Ongles',
+        envelopeId: 2002,
+        customCategory: true,
+      }),
+    ])
+    expect(rows.find((row) => row.name === 'Beauté')!.categoryId).toBe(WELLNESS)
+    expect(rows.find((row) => row.name === 'Ongles')!.categoryId).toBe(WELLNESS)
   })
 })

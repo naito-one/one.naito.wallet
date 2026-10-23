@@ -65,8 +65,13 @@ export interface ImportDetection {
    * Build the rows to store for the new wallet
    *
    * @param currency Used for accounts without a currency in the file
+   * @param categoryNames Translated names of the keyed default categories, by key. Used by a format that brings the default categories itself
    */
-  build(walletId: string, currency: string): Map<ClientSyncTable, Row[]>
+  build(
+    walletId: string,
+    currency: string,
+    categoryNames?: Partial<Record<string, string>>,
+  ): Map<ClientSyncTable, Row[]>
 }
 
 /**

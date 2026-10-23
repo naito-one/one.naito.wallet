@@ -113,7 +113,7 @@ export async function createWallet(
 /**
  * Create a wallet from an imported file
  *
- * @param categoryNames Translated names of the keyed default categories, by key. Used when the file has no categories
+ * @param categoryNames Translated names of the keyed default categories, by key. Used when the file has no categories of its own
  * @returns The new wallet's id
  */
 export async function importWallet(
@@ -122,7 +122,7 @@ export async function importWallet(
   categoryNames: Partial<Record<string, string>> = {},
 ) {
   const walletId = crypto.randomUUID()
-  const contents = detection.build(walletId, input.currency)
+  const contents = detection.build(walletId, input.currency, categoryNames)
   await db.transaction((tx) =>
     writeWallet(
       tx,

@@ -1,13 +1,17 @@
 import { CURRENCIES, DEFAULT_ACCOUNT_COLOR } from '../accounts'
 import {
   ADJUSTMENTS,
+  DEBTS_PAID,
+  DEBTS_RECEIVED,
   defaultCategoryId,
+  defaultCategoryRows,
   KEYED_CATEGORY_PATHS,
+  MAX_CATEGORY_DEPTH,
   TRANSFERS,
 } from '../categories'
 import { DEFAULT_LABEL_COLOR } from '../labels'
 import type { Money } from '../money'
-import { occurrenceId } from '../recurrence'
+import { deviceZone, occurrenceId } from '../recurrence'
 import {
   syncTables,
   type ClientSyncTable,
@@ -17,91 +21,107 @@ import {
 import type { ImportDetection, ImportFormat, ImportSource } from './types'
 
 /**
- * Path of the default category for each budgetbakers category name
+ * Path of the default category for each budgetbakers `envelopeId`
  *
- * Names from one real English export. Business categories are missing, because we only ship the personal template
+ * budgetbakers names a category in the account's language and renames it between versions, but its `envelopeId` stays the same. Business and system envelopes are missing, because we only ship the personal template
  */
-const CATEGORY_PATHS: Record<string, string> = {
-  '': 'Others',
-  Achats: 'Shopping',
-  Alimentation: 'Food, drinks/Groceries',
-  'Allocations familiales': 'Income/Dues, grants',
-  Amendes: 'Financial expenses/Fines',
-  'Animaux de compagnie': 'Shopping/Pets, animals',
-  'Assurance des véhicules': 'Vehicle/Vehicle insurance',
-  'Automatic bank statements reading': 'Others',
-  Autres: 'Others',
-  'Bar, café': 'Food, drinks/Bar, cafe',
-  'Bien-être, beauté': 'Life, entertainement/Wellness, beauty',
-  'Bijoux, accessoires': 'Shopping',
-  'Cadeaux in': 'Income/Gifts',
-  'Cadeaux out': 'Life, entertainement/Charity, gifts',
-  Carburant: 'Vehicle/Fuel, electricity',
-  'Charges, Fees': 'Financial expenses/Charges, Fees',
-  'Cotisations & subventions': 'Income/Dues, grants',
-  'Crédit-bail': 'Vehicle/Leasing',
-  'Culture, sport events': 'Life, entertainement/Culture, sport events',
-  Dette: 'Financial expenses/Loan, interests',
-  Dons: 'Income/Gifts',
-  'Drug-store, chemist': 'Life, entertainement/Health care, doctor',
-  'Education, development': 'Life, entertainement/Education, development',
-  Electricity: 'Housing/Energy, utilities',
-  'Entretien du véhicule': 'Vehicle/Vehicle maintenance',
-  'Frais financiers': 'Financial expenses',
-  'Health and beauty': 'Life, entertainement/Wellness, beauty',
-  'Hobbies, passions': 'Life, entertainement/Hobbies',
-  'Inconnu(e)': 'Others',
-  Insurances: 'Financial expenses/Insurances',
-  Internet: 'Communication, PC/Internet',
-  'Intérêts, dividendes': 'Income/Interests, dividends',
-  Investissements: 'Investments',
-  'Jeux vidéos': 'Communication, PC/Software, apps, games',
-  'Liste de courses': 'Food, drinks/Groceries',
-  'Livres, audio, abonnements':
-    'Life, entertainement/Books, audio, subscriptions',
-  Logement: 'Housing',
-  'Logiciels, applications, jeux': 'Communication, PC/Software, apps, games',
-  Loisirs: 'Life, entertainement',
-  'Longue distance': 'Transportation/Long distance',
-  'Maison, Jardin': 'Shopping/Home, garden',
-  'Multimédia, PC': 'Communication, PC',
-  'Nourritures & Boissons': 'Food, drinks',
-  OneClick: 'Others',
-  Outils: 'Shopping/Stationery, tools',
-  Papeterie: 'Shopping/Stationery, tools',
-  Parking: 'Vehicle/Parking',
-  Pièces: 'Vehicle/Vehicle maintenance',
-  'Prêt, intérêts': 'Financial expenses/Loan, interests',
-  'Prêt, location': 'Income/Lending, renting',
-  'Remboursements (impôt, achat)': 'Income/Refunds (tax, purchase)',
-  Rentals: 'Vehicle/Rentals',
-  'Restaurant, fast food': 'Food, drinks/Restaurant, fast-food',
-  Revenu: 'Income',
-  'Salaires, factures': 'Income/Wage, invoices',
-  Services: 'Housing/Services',
-  'Soins de santé, médecin': 'Life, entertainement/Health care, doctor',
-  'Sport, remise en forme': 'Life, entertainement/Active sport, fitness',
-  Taxes: 'Financial expenses/Taxes',
-  'Taxes - VAT, income, other': 'Financial expenses/Taxes',
-  Transférer: 'Others',
-  Transports: 'Transportation',
-  'Transports en commun': 'Transportation/Public transport',
-  'Téléphone, téléphone portable': 'Communication, PC/Phone, cell phone',
-  'Unknown Expense': 'Others',
-  'Unknown Income': 'Others',
-  'Vacances, voyages, hôtels': 'Life, entertainement/Holiday, trips, hotels',
-  Vente: 'Income/Sale',
-  Véhicule: 'Vehicle',
-  'Véhicules, biens personnels': 'Investments/Vehicles, chattels',
-  'Vêtements & Chaussures': 'Shopping/Clothes, shoes',
-  Économies: 'Investments/Savings',
-  'Électroniques, accessoires': 'Shopping/Electronics, accessories',
-  'Énergie, services publics': 'Housing/Energy, utilities',
-  'Événements de la vie': 'Life, entertainement/Life events',
+// read from the web app's bundle. the comments are budgetbakers' English names
+export const ENVELOPE_PATHS: Readonly<Record<number, string>> = {
+  1000: 'Food, drinks/Groceries', // Groceries
+  1001: 'Food, drinks/Restaurant, fast-food', // Restaurant, fast-food
+  1002: 'Food, drinks/Bar, cafe', // Bar, cafe
+  1003: 'Food, drinks', // Food & Drinks
+  2000: 'Shopping/Clothes, shoes', // Clothes & Footwear
+  2001: 'Shopping', // Jewels, accessories
+  2002: 'Life, entertainement/Wellness, beauty', // Health and beauty
+  2003: 'Shopping', // Kids
+  2004: 'Shopping/Home, garden', // Home, garden
+  2005: 'Shopping/Pets, animals', // Pets, animals
+  2006: 'Shopping/Electronics, accessories', // Electronics, accessories
+  2007: 'Life, entertainement/Charity, gifts', // Gifts, joy
+  2008: 'Shopping/Stationery, tools', // Stationery, tools
+  2009: 'Life, entertainement', // Leisure time
+  2010: 'Shopping', // Shopping
+  2011: 'Life, entertainement/Health care, doctor', // Drug-store, chemist
+  3000: 'Housing/Rent', // Rent
+  3001: 'Housing/Mortgage', // Mortgage
+  3002: 'Housing/Energy, utilities', // Energy, utilities
+  3003: 'Housing/Services', // Services
+  3004: 'Housing/Maintenance, repairs', // Maintenance, repairs
+  3005: 'Housing', // Housing
+  3010: 'Housing/Property insurance', // Property insurance
+  4000: 'Transportation/Public transport', // Public transport
+  4001: 'Transportation/Taxi', // Taxi
+  4002: 'Transportation/Long distance', // Long distance
+  4003: 'Transportation/Business trips', // Business trips
+  4004: 'Transportation', // Transportation
+  5000: 'Vehicle/Fuel, electricity', // Fuel
+  5001: 'Vehicle/Parking', // Parking
+  5002: 'Vehicle/Vehicle maintenance', // Vehicle maintenance
+  5003: 'Vehicle/Rentals', // Rentals
+  5004: 'Vehicle', // Vehicle
+  5010: 'Vehicle/Vehicle insurance', // Vehicle insurance
+  6000: 'Life, entertainement/Health care, doctor', // Health care, doctor
+  6001: 'Life, entertainement/Wellness, beauty', // Wellness, beauty
+  6002: 'Life, entertainement/Active sport, fitness', // Active sport, fitness
+  6003: 'Life, entertainement/Culture, sport events', // Culture, sport events
+  6004: 'Life, entertainement/Life events', // Life events
+  6005: 'Life, entertainement/Hobbies', // Hobbies
+  6006: 'Life, entertainement/Education, development', // Education, development
+  6007: 'Life, entertainement/Books, audio, subscriptions', // Books, audio, subscriptions
+  6008: 'Life, entertainement/TV, streaming', // TV, Streaming
+  6009: 'Life, entertainement/Holiday, trips, hotels', // Holiday, trips, hotels
+  6010: 'Life, entertainement/Charity, gifts', // Charity, gifts
+  6011: 'Life, entertainement', // Alcohol, tobacco
+  6012: 'Life, entertainement/Lottery, gambling', // Lottery, gambling
+  6013: 'Life, entertainement', // Life & Entertainment
+  7001: 'Communication, PC/Phone, cell phone', // Telephony, mobile phone
+  7002: 'Communication, PC/Internet', // Internet
+  7003: 'Communication, PC/Software, apps, games', // Software, apps, games
+  7004: 'Communication, PC/Postal services', // Postal services
+  7005: 'Communication, PC', // Communication, PC
+  8000: 'Financial expenses/Taxes', // Taxes
+  8001: 'Financial expenses/Insurances', // Insurances
+  8002: 'Financial expenses/Loan, interests', // Loans, interests
+  8003: 'Financial expenses/Fines', // Fines
+  8004: 'Financial expenses/Advisory', // Advisory
+  8005: 'Financial expenses/Charges, Fees', // Charges, Fees
+  8006: 'Vehicle/Leasing', // Leasing
+  8007: 'Financial expenses', // Child Support
+  8008: 'Financial expenses', // Financial expenses
+  9000: 'Investments/Realty', // Realty
+  9001: 'Investments/Vehicles, chattels', // Vehicles, chattels
+  9002: 'Investments/Financial investments', // Financial investments
+  9003: 'Investments/Savings', // Savings
+  9004: 'Investments/Collections', // Collections
+  9005: 'Investments', // Investments
+  10000: 'Income/Wage, invoices', // Wage, invoices
+  10001: 'Income/Interests, dividends', // Interests, dividends
+  10002: 'Income/Sale', // Sale
+  10003: 'Income/Rental income', // Rental income
+  10004: 'Income/Dues, grants', // Dues & grants
+  10005: 'Income/Lending, renting', // Lending, renting
+  10006: 'Income/Checks, coupons', // Checks, coupons
+  10007: 'Income/Lottery, gambling', // Lottery, gambling
+  10008: 'Income/Refunds (tax, purchase)', // Refunds (tax, purchase)
+  10009: 'Income', // Child Support
+  10010: 'Income/Gifts', // Gifts
+  10011: 'Income', // Income
+  11000: 'Others', // Others
+  11001: 'Others/Missing', // Missing
 }
 
-// for every category name missing from `CATEGORY_PATHS`, so we never drop a record
+// for every envelope missing from `ENVELOPE_PATHS`, so we never drop a record
 const FALLBACK_PATH = 'Others'
+
+/**
+ * Envelopes of `ENVELOPE_PATHS` mapped to the nearest category we have. Other envelopes map to the same category
+ *
+ * When the user renamed or recoloured a budgetbakers category of these envelopes, it becomes a subcategory. The shared category keeps its name
+ */
+const RESEMBLING_ENVELOPES: ReadonlySet<number> = new Set([
+  2001, 2002, 2003, 2007, 2009, 2011, 6011, 8007, 10009,
+])
 
 /**
  * Document of a budgetbakers export, a CouchDB dump. Deleted documents are still in the file
@@ -126,6 +146,22 @@ function removed(doc: Doc): boolean {
 
 function text(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null
+}
+
+/**
+ * Get a budgetbakers colour as we store it. Null if it isn't a `#rrggbb` colour
+ */
+function colorOf(value: unknown): string | null {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
+    ? value.toLowerCase()
+    : null
+}
+
+/**
+ * Get the colour the user picked for a budgetbakers category. Null if they kept the default one
+ */
+function customColorOf(category: Doc): string | null {
+  return category.customColor === true ? colorOf(category.color) : null
 }
 
 function moment(value: unknown): Date | null {
@@ -154,6 +190,13 @@ function centsToMoney(cents: unknown, sign: 1 | -1 = 1): Money {
 }
 
 /**
+ * Get the sign of a record or a planned payment from its budgetbakers type. 0 is income, 1 is an expense
+ */
+function signOf(type: unknown): 1 | -1 {
+  return type === 0 ? 1 : -1
+}
+
+/**
  * Get the currency of an imported account. Falls back to the wallet's currency
  *
  * budgetbakers references a currency document instead of a code, so the fallback is the usual case
@@ -171,10 +214,14 @@ interface BudgetBakersImport {
   recordCount: number
 }
 
+/**
+ * @param categoryNames Translated names of the keyed default categories, by key
+ */
 function buildBudgetBakers(
   json: Record<string, unknown>,
   walletId: string,
   currency: string,
+  categoryNames: Partial<Record<string, string>> = {},
 ): BudgetBakersImport {
   const created = new Date()
   const rows: Partial<Record<SyncTableName, Row[]>> = {}
@@ -186,6 +233,10 @@ function buildBudgetBakers(
   const fallbackCategory = categoryOf(FALLBACK_PATH)
   const transfersCategory = categoryOf(KEYED_CATEGORY_PATHS[TRANSFERS]!)
   const adjustmentsCategory = categoryOf(KEYED_CATEGORY_PATHS[ADJUSTMENTS]!)
+  const debtsPaidCategory = categoryOf(KEYED_CATEGORY_PATHS[DEBTS_PAID]!)
+  const debtsReceivedCategory = categoryOf(
+    KEYED_CATEGORY_PATHS[DEBTS_RECEIVED]!,
+  )
 
   // the opening balance is dated at the oldest record of the account
   const openingBalance = new Map<string, unknown>()
@@ -228,15 +279,88 @@ function buildBudgetBakers(
     })
   }
 
-  // we map budgetbakers categories to the default categories instead of storing them
+  // we map budgetbakers categories to the default categories, and keep what the user changed in them
+  const categories = new Map(
+    defaultCategoryRows(walletId, categoryNames).map((row) => [row.id, row]),
+  )
+  type CategoryRow = ReturnType<typeof defaultCategoryRows>[number]
+  const subcategory = (
+    parent: CategoryRow,
+    name: string,
+    color: string | null,
+  ): CategoryRow => {
+    const row = {
+      id: crypto.randomUUID(),
+      walletId,
+      categoryId: parent.id,
+      name,
+      color: color ?? parent.color,
+      icon: parent.icon,
+      key: null,
+    }
+    categories.set(row.id, row)
+    return row
+  }
   const categoryIds = new Map<string, string>()
+  // subcategory of a changed category of `RESEMBLING_ENVELOPES`, by envelope
+  const resembling = new Map<number, CategoryRow>()
+  // subcategories are made once every default holds its final colour, so they copy it
+  const resemblingCategories: { id: string; category: Doc }[] = []
+  const userCategories: { id: string; category: Doc }[] = []
   for (const category of docs(json.Category)) {
     const id = docId(category)
     if (!id || removed(category)) {
       continue
     }
-    const name = typeof category.name === 'string' ? category.name : ''
-    categoryIds.set(id, categoryOf(CATEGORY_PATHS[name] ?? FALLBACK_PATH))
+    const envelope = Number(category.envelopeId)
+    const mapped = categories.get(
+      categoryOf(ENVELOPE_PATHS[envelope] ?? FALLBACK_PATH),
+    )!
+    categoryIds.set(id, mapped.id)
+    if (category.customCategory === true) {
+      userCategories.push({ id, category })
+      continue
+    }
+    const renamed = category.customName === true
+    const color = customColorOf(category)
+    if (!ENVELOPE_PATHS[envelope] || (!renamed && !color)) {
+      continue
+    }
+    if (RESEMBLING_ENVELOPES.has(envelope)) {
+      resemblingCategories.push({ id, category })
+    } else {
+      mapped.name = (renamed && text(category.name)) || mapped.name
+      mapped.color = color ?? mapped.color
+    }
+  }
+  for (const { id, category } of resemblingCategories) {
+    const envelope = Number(category.envelopeId)
+    const mapped = categories.get(categoryIds.get(id)!)!
+    const row = subcategory(
+      mapped,
+      text(category.name) ?? mapped.name,
+      customColorOf(category),
+    )
+    resembling.set(envelope, resembling.get(envelope) ?? row)
+    categoryIds.set(id, row.id)
+  }
+  for (const { id, category } of userCategories) {
+    const envelope = Number(category.envelopeId)
+    const path = ENVELOPE_PATHS[envelope] ?? FALLBACK_PATH
+    // the subcategory of the envelope sits one level below its mapped category
+    const deepEnough = path.split('/').length + 2 <= MAX_CATEGORY_DEPTH
+    const parent =
+      (deepEnough && resembling.get(envelope)) ||
+      categories.get(categoryOf(path))!
+    const row = subcategory(
+      parent,
+      text(category.name) ?? 'Category',
+      colorOf(category.color),
+    )
+    categoryIds.set(id, row.id)
+  }
+  for (const row of categories.values()) {
+    push('categories', row)
   }
 
   const plannedIds = new Map<string, string>()
@@ -268,12 +392,12 @@ function buildBudgetBakers(
         categoryIds.get(String(planned.categoryId)) ?? fallbackCategory,
       debtId: null,
       name: text(planned.name) ?? 'Planned payment',
-      value: centsToMoney(planned.amount),
+      value: centsToMoney(planned.amount, signOf(planned.type)),
       payee: null,
       description: text(planned.note),
       startDate,
       recurrenceRule: text(planned.recurrenceRule),
-      timezone: null,
+      timezone: deviceZone(),
       autoValidate: false,
       created,
     })
@@ -354,18 +478,25 @@ function buildBudgetBakers(
     const pairedWith = transfer
       ? transferHalves.get(String(record.transferId))
       : undefined
+    const sign = signOf(record.type)
+    let categoryId =
+      categoryIds.get(String(record.categoryId)) ?? fallbackCategory
+    if (transfer) {
+      categoryId = transfersCategory
+    } else if (debtId) {
+      // same category as a debt record created in the app
+      categoryId = sign < 0 ? debtsPaidCategory : debtsReceivedCategory
+    }
     const row: Row = {
       id: occurrence
         ? occurrenceId(occurrence.plannedId, occurrence.date, 'records')
         : crypto.randomUUID(),
       accountId,
-      categoryId: transfer
-        ? transfersCategory
-        : (categoryIds.get(String(record.categoryId)) ?? fallbackCategory),
+      categoryId,
       debtId,
       transferId: (pairedWith?.id as string | undefined) ?? null,
       plannedId,
-      value: centsToMoney(record.refAmount, record.type === 0 ? 1 : -1),
+      value: centsToMoney(record.refAmount, sign),
       payee: text(record.payee),
       description: text(record.note),
       datetime,
@@ -443,9 +574,10 @@ export const budgetBakersFormat: ImportFormat = {
       recordCount: counted.recordCount,
       // the file holds every wallet of an account, without naming any
       wallet: { name: null, currency: null },
-      seedDefaults: true,
-      build: (walletId, currency) =>
-        buildBudgetBakers(file, walletId, currency).contents,
+      // the file changes the default categories, so we write them ourselves
+      seedDefaults: false,
+      build: (walletId, currency, categoryNames) =>
+        buildBudgetBakers(file, walletId, currency, categoryNames).contents,
     }
   },
 }

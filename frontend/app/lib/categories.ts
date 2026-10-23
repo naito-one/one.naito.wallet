@@ -551,6 +551,27 @@ export const KEYED_CATEGORY_PATHS: Readonly<Record<string, string>> =
   )
 
 /**
+ * Get the rows of the default categories of a new wallet, parents first
+ *
+ * @param names Translated names of keyed categories, by key. Others keep their English name
+ */
+export function defaultCategoryRows(
+  walletId: string,
+  names: Partial<Record<string, string>> = {},
+) {
+  return FLAT_DEFAULTS.map(({ path, parentPath, template }) => ({
+    id: defaultCategoryId(walletId, path),
+    walletId,
+    categoryId:
+      parentPath === null ? null : defaultCategoryId(walletId, parentPath),
+    name: (template.key && names[template.key]) || template.name,
+    color: template.color,
+    icon: template.icon,
+    key: template.key ?? null,
+  }))
+}
+
+/**
  * Store the default categories of a new wallet, inside the caller's transaction
  *
  * @param names Translated names of keyed categories, by key. Others keep their English name
@@ -560,18 +581,9 @@ export async function insertDefaultCategories(
   walletId: string,
   names: Partial<Record<string, string>> = {},
 ) {
-  await tx.insert(schema.categories).values(
-    FLAT_DEFAULTS.map(({ path, parentPath, template }) => ({
-      id: defaultCategoryId(walletId, path),
-      walletId,
-      categoryId:
-        parentPath === null ? null : defaultCategoryId(walletId, parentPath),
-      name: (template.key && names[template.key]) || template.name,
-      color: template.color,
-      icon: template.icon,
-      key: template.key ?? null,
-    })),
-  )
+  await tx
+    .insert(schema.categories)
+    .values(defaultCategoryRows(walletId, names))
 }
 
 /**
