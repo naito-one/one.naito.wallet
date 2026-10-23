@@ -7,6 +7,10 @@ import {
   occurrencesBetween,
   occurrencesFrom,
   occurrencesThrough,
+  parseRecurrence,
+  recurrenceRule,
+  startingRecurrence,
+  type Recurrence,
 } from './recurrence'
 
 const PLANNED = '00000000-0000-4000-8000-000000000001'
@@ -221,5 +225,232 @@ describe('expanding a schedule until the caller stops it', () => {
     expect(
       occurrencesThrough(JANUARY, 'FREQ=SECONDLY', 'UTC', () => false),
     ).toHaveLength(MAX_OCCURRENCES)
+  })
+})
+
+/**
+ * A monthly recurrence that never ends, to override in each test
+ */
+function recurrence(fields: Partial<Recurrence>): Recurrence {
+  return {
+    frequency: 'monthly',
+    interval: 1,
+    weekdays: [],
+    monthlyBy: 'day',
+    ending: 'never',
+    until: null,
+    count: null,
+    ...fields,
+  }
+}
+
+/**
+ * Format occurrences as wall clock dates in `zone`, to compare them with a calendar
+ */
+function days(dates: Date[], zone: string): string[] {
+  return dates.map((date) => DateTime.fromJSDate(date, { zone }).toISODate()!)
+}
+
+describe('building a recurrence rule', () => {
+  it('leaves out an interval of one', () => {
+    expect(
+      recurrenceRule(recurrence({ frequency: 'daily' }), JANUARY, 'UTC'),
+    ).toBe('FREQ=DAILY')
+  })
+
+  it('repeats every few periods with an interval', () => {
+    const rule = recurrenceRule(
+      recurrence({ frequency: 'yearly', interval: 2 }),
+      JANUARY,
+      'UTC',
+    )
+
+    expect(days(occurrencesFrom(JANUARY, rule, 3, 'UTC'), 'UTC')).toEqual([
+      '2026-01-15',
+      '2028-01-15',
+      '2030-01-15',
+    ])
+  })
+
+  it('pays on the chosen weekdays of a weekly recurrence', () => {
+    // a Thursday
+    const rule = recurrenceRule(
+      recurrence({ frequency: 'weekly', weekdays: ['WE', 'MO'] }),
+      JANUARY,
+      'UTC',
+    )
+
+    expect(days(occurrencesFrom(JANUARY, rule, 3, 'UTC'), 'UTC')).toEqual([
+      '2026-01-19',
+      '2026-01-21',
+      '2026-01-26',
+    ])
+  })
+
+  it('pays on the same day of every month for a start before the 29th', () => {
+    expect(recurrenceRule(recurrence({}), JANUARY, 'UTC')).toBe('FREQ=MONTHLY')
+  })
+
+  it('pays on the last day of a month too short for the start day', () => {
+    const start = new Date('2026-01-31T10:00:00.000Z')
+    const rule = recurrenceRule(recurrence({}), start, 'UTC')
+
+    expect(days(occurrencesFrom(start, rule, 4, 'UTC'), 'UTC')).toEqual([
+      '2026-01-31',
+      '2026-02-28',
+      '2026-03-31',
+      '2026-04-30',
+    ])
+  })
+
+  it('keeps the start day in the months that have it', () => {
+    const start = new Date('2027-11-30T10:00:00.000Z')
+    const rule = recurrenceRule(recurrence({ interval: 3 }), start, 'UTC')
+
+    // 2028 is a leap year
+    expect(days(occurrencesFrom(start, rule, 3, 'UTC'), 'UTC')).toEqual([
+      '2027-11-30',
+      '2028-02-29',
+      '2028-05-30',
+    ])
+  })
+
+  it('pays on February 28th in the years without a 29th', () => {
+    const start = new Date('2028-02-29T10:00:00.000Z')
+    const rule = recurrenceRule(
+      recurrence({ frequency: 'yearly' }),
+      start,
+      'UTC',
+    )
+
+    expect(days(occurrencesFrom(start, rule, 2, 'UTC'), 'UTC')).toEqual([
+      '2028-02-29',
+      '2029-02-28',
+    ])
+  })
+
+  it('reads the start day in the time zone of the payment', () => {
+    // the 31st in Zurich, the 30th in UTC
+    const start = new Date('2026-01-30T23:30:00.000Z')
+    const rule = recurrenceRule(recurrence({}), start, 'Europe/Zurich')
+
+    expect(
+      days(occurrencesFrom(start, rule, 2, 'Europe/Zurich'), 'Europe/Zurich'),
+    ).toEqual(['2026-01-31', '2026-02-28'])
+  })
+
+  it('pays on the same weekday of the same week of every month', () => {
+    // the third Thursday
+    const rule = recurrenceRule(
+      recurrence({ monthlyBy: 'weekday' }),
+      JANUARY,
+      'UTC',
+    )
+
+    expect(days(occurrencesFrom(JANUARY, rule, 3, 'UTC'), 'UTC')).toEqual([
+      '2026-01-15',
+      '2026-02-19',
+      '2026-03-19',
+    ])
+  })
+
+  it('pays on the last weekday of every month for a start in the fifth week', () => {
+    // the fifth and last Thursday of January
+    const start = new Date('2026-01-29T10:00:00.000Z')
+    const rule = recurrenceRule(
+      recurrence({ monthlyBy: 'weekday' }),
+      start,
+      'UTC',
+    )
+
+    expect(days(occurrencesFrom(start, rule, 3, 'UTC'), 'UTC')).toEqual([
+      '2026-01-29',
+      '2026-02-26',
+      '2026-03-26',
+    ])
+  })
+
+  it('follows the start date of a monthly recurrence', () => {
+    const monthly = recurrence({ monthlyBy: 'weekday' })
+    const later = new Date('2026-01-22T10:00:00.000Z')
+
+    expect(recurrenceRule(monthly, later, 'UTC')).not.toBe(
+      recurrenceRule(monthly, JANUARY, 'UTC'),
+    )
+  })
+
+  it('pays on the until date, but not after it', () => {
+    // 09:00 in Zurich on the 1st of every month
+    const start = new Date('2026-01-01T08:00:00.000Z')
+    const rule = recurrenceRule(
+      recurrence({ ending: 'until', until: '2026-03-01' }),
+      start,
+      'Europe/Zurich',
+    )
+
+    expect(
+      days(occurrencesFrom(start, rule, 5, 'Europe/Zurich'), 'Europe/Zurich'),
+    ).toEqual(['2026-01-01', '2026-02-01', '2026-03-01'])
+  })
+
+  it('pays as many times as the count', () => {
+    const rule = recurrenceRule(
+      recurrence({ ending: 'count', count: 2 }),
+      JANUARY,
+      'UTC',
+    )
+
+    expect(occurrencesFrom(JANUARY, rule, 5, 'UTC')).toHaveLength(2)
+  })
+})
+
+describe('reading a recurrence rule', () => {
+  it.each([
+    ['FREQ=DAILY', 'UTC'],
+    ['FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TH', 'UTC'],
+    ['FREQ=MONTHLY;COUNT=12', 'UTC'],
+    ['FREQ=MONTHLY;BYDAY=3TH', 'UTC'],
+    ['FREQ=YEARLY;UNTIL=20300115T225959Z', 'Europe/Zurich'],
+    ['FREQ=MONTHLY;UNTIL=20300116T181459Z', 'Asia/Kathmandu'],
+  ])('builds %s again from what it reads', (rule, zone) => {
+    const read = parseRecurrence(rule, JANUARY, zone)
+
+    expect(read).not.toBeNull()
+    expect(recurrenceRule(read!, JANUARY, zone)).toBe(rule)
+  })
+
+  it('reads the until date in the time zone of the payment', () => {
+    expect(
+      parseRecurrence(
+        'FREQ=YEARLY;UNTIL=20300115T225959Z',
+        JANUARY,
+        'Europe/Zurich',
+      )?.until,
+    ).toBe('2030-01-15')
+  })
+
+  it.each([
+    // the form never writes these
+    'FREQ=HOURLY',
+    'FREQ=MONTHLY;BYMONTHDAY=1,15',
+    'FREQ=WEEKLY;BYDAY=WE,MO',
+    'FREQ=YEARLY;UNTIL=20300115',
+    'FREQ=MONTHLY;COUNT=2;UNTIL=20300115T225959Z',
+    'FREQ=DAILY;INTERVAL=0',
+    'FREQ=DAILY;COUNT=0',
+    // these would pay on other days, starting on the 31st
+    'FREQ=MONTHLY',
+    'FREQ=MONTHLY;BYDAY=3TH',
+  ])('refuses %s, which the form would write differently', (rule) => {
+    const start = new Date('2026-01-31T10:00:00.000Z')
+
+    expect(parseRecurrence(rule, start, 'UTC')).toBeNull()
+  })
+})
+
+describe('a new recurrence', () => {
+  it('pays on the weekday of the start date once it is made weekly', () => {
+    // a Thursday
+    expect(startingRecurrence(JANUARY, 'UTC').weekdays).toEqual(['TH'])
   })
 })

@@ -23,25 +23,6 @@ export function occurrenceId(
 }
 
 /**
- * Recurrences offered in the form, with their translation keys
- *
- * A planned payment accepts any RFC 5545 rule. Other rules, like imported ones, are shown as text
- */
-export const RECURRENCES = [
-  { key: 'daily', rule: 'FREQ=DAILY' },
-  { key: 'weekly', rule: 'FREQ=WEEKLY' },
-  { key: 'monthly', rule: 'FREQ=MONTHLY' },
-  { key: 'yearly', rule: 'FREQ=YEARLY' },
-] as const
-
-/**
- * Get the translation key of a recurrence rule. Null if the form doesn't offer the rule
- */
-export function recurrenceKey(rule: string): string | null {
-  return RECURRENCES.find((one) => one.rule === rule)?.key ?? null
-}
-
-/**
  * Most occurrences we expand for one rule, because a rule may never end
  */
 // a daily payment takes thirty years to reach it
@@ -177,4 +158,185 @@ function zoned(date: Date, zone: string): TemporalZonedDateTimeInput {
     timeZoneId: zone,
     toString: () => `${date.toISOString()}[${zone}]`,
   }
+}
+
+/**
+ * RFC 5545 weekday codes, in the order of luxon's `weekday` from 1 to 7
+ */
+export const WEEKDAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const
+
+export type WeekdayCode = (typeof WEEKDAYS)[number]
+
+/**
+ * Recurrence edited in the record form. `recurrenceRule` turns it into a rule for a given start date
+ */
+export interface Recurrence {
+  frequency: 'daily' | 'weekly' | 'monthly' | 'yearly'
+  /**
+   * Number of days, weeks, months or years between two payments
+   */
+  interval: number
+  /**
+   * Days of a weekly recurrence
+   */
+  weekdays: WeekdayCode[]
+  /**
+   * Whether a monthly recurrence pays on the day of the month of the start date, or on its weekday in the same week of the month
+   */
+  monthlyBy: 'day' | 'weekday'
+  ending: 'never' | 'until' | 'count'
+  /**
+   * Last day that can have a payment, as an ISO date in the zone of the payment, or null when the recurrence doesn't end on a date
+   */
+  until: string | null
+  /**
+   * Number of payments, the first included, or null when the recurrence doesn't end after a number of payments
+   */
+  count: number | null
+}
+
+/**
+ * Get a recurrence for a payment starting on `start`, before the user changes it
+ */
+export function startingRecurrence(start: Date, zone: string): Recurrence {
+  return {
+    frequency: 'monthly',
+    interval: 1,
+    weekdays: [weekdayOf(start, zone)],
+    monthlyBy: 'day',
+    ending: 'never',
+    until: null,
+    count: null,
+  }
+}
+
+export function weekdayOf(start: Date, zone: string): WeekdayCode {
+  return WEEKDAYS[DateTime.fromJSDate(start, { zone }).weekday - 1]!
+}
+
+/**
+ * Get the week of the month `start` falls in, for a monthly recurrence by weekday. -1 means the last week
+ */
+// the fifth week isn't in every month, so it becomes the last one
+export function weekOfMonth(start: Date, zone: string): 1 | 2 | 3 | 4 | -1 {
+  const week = Math.ceil(DateTime.fromJSDate(start, { zone }).day / 7)
+  return week === 5 ? -1 : (week as 1 | 2 | 3 | 4)
+}
+
+/**
+ * Get the RFC 5545 rule of a recurrence starting on `start`
+ *
+ * @param zone Time zone the rule is expanded in. We read the start date's day and the until date in it
+ */
+export function recurrenceRule(
+  recurrence: Recurrence,
+  start: Date,
+  zone: string,
+): string {
+  const parts = [`FREQ=${recurrence.frequency.toUpperCase()}`]
+  if (recurrence.interval !== 1) {
+    parts.push(`INTERVAL=${recurrence.interval}`)
+  }
+  if (recurrence.frequency === 'weekly' && recurrence.weekdays.length > 0) {
+    const days = WEEKDAYS.filter((day) => recurrence.weekdays.includes(day))
+    parts.push(`BYDAY=${days.join(',')}`)
+  }
+  if (recurrence.frequency === 'monthly') {
+    if (recurrence.monthlyBy === 'weekday') {
+      parts.push(`BYDAY=${weekOfMonth(start, zone)}${weekdayOf(start, zone)}`)
+    } else {
+      const day = DateTime.fromJSDate(start, { zone }).day
+      // the month's last day among these. A payment on the 31st falls on the 30th in April
+      if (day > 28) {
+        const days = Array.from({ length: day - 27 }, (_, i) => 28 + i)
+        parts.push(`BYMONTHDAY=${days.join(',')}`, 'BYSETPOS=-1')
+      }
+    }
+  }
+  if (recurrence.frequency === 'yearly') {
+    const local = DateTime.fromJSDate(start, { zone })
+    // a payment on February 29th falls on the 28th in other years
+    if (local.month === 2 && local.day === 29) {
+      parts.push('BYMONTH=2', 'BYMONTHDAY=28,29', 'BYSETPOS=-1')
+    }
+  }
+  if (recurrence.ending === 'until') {
+    const until = DateTime.fromISO(recurrence.until!, { zone })
+      .endOf('day')
+      .toUTC()
+      .toFormat(UNTIL_FORMAT)
+    parts.push(`UNTIL=${until}`)
+  }
+  if (recurrence.ending === 'count') {
+    parts.push(`COUNT=${recurrence.count}`)
+  }
+  return parts.join(';')
+}
+
+const UNTIL_FORMAT = "yyyyMMdd'T'HHmmss'Z'"
+
+/**
+ * Read a rule back into the recurrence the form edits. Null if `recurrenceRule` wouldn't write exactly this rule for this start date
+ */
+export function parseRecurrence(
+  rule: string,
+  start: Date,
+  zone: string,
+): Recurrence | null {
+  const fields = new Map<string, string>()
+  for (const part of rule.split(';')) {
+    const [key, value] = part.split('=')
+    if (!key || value === undefined || fields.has(key)) {
+      return null
+    }
+    fields.set(key, value)
+  }
+
+  const recurrence = startingRecurrence(start, zone)
+  const frequency = fields.get('FREQ')?.toLowerCase()
+  if (
+    frequency !== 'daily' &&
+    frequency !== 'weekly' &&
+    frequency !== 'monthly' &&
+    frequency !== 'yearly'
+  ) {
+    return null
+  }
+  recurrence.frequency = frequency
+  recurrence.interval = Number(fields.get('INTERVAL') ?? 1)
+
+  const byDay = fields.get('BYDAY')
+  if (frequency === 'weekly' && byDay) {
+    recurrence.weekdays = byDay.split(',') as WeekdayCode[]
+  }
+  if (frequency === 'monthly' && byDay) {
+    recurrence.monthlyBy = 'weekday'
+  }
+
+  const until = fields.get('UNTIL')
+  const count = fields.get('COUNT')
+  if (until) {
+    const date = DateTime.fromFormat(until, UNTIL_FORMAT, { zone: 'UTC' })
+    if (!date.isValid) {
+      return null
+    }
+    recurrence.ending = 'until'
+    recurrence.until = date.setZone(zone).toISODate()!
+  } else if (count) {
+    recurrence.ending = 'count'
+    recurrence.count = Number(count)
+  }
+
+  if (
+    !isCount(recurrence.interval) ||
+    (recurrence.ending === 'count' && !isCount(recurrence.count))
+  ) {
+    return null
+  }
+  // a rule with anything else, or written another way, is not one the form wrote
+  return recurrenceRule(recurrence, start, zone) === rule ? recurrence : null
+}
+
+function isCount(value: number | null): boolean {
+  return value !== null && Number.isInteger(value) && value >= 1
 }

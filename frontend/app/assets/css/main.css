@@ -34,6 +34,8 @@
   --color-stale: #f0e5c2;
   --color-good: #cfedce;
   --color-problem: #e9c8d3;
+
+  --animate-small-ping: small-ping 1s cubic-bezier(0, 0, 0.2, 1) forwards;
 }
 @utility wallet-primary {
   @apply bg-linear-to-r from-emerald-600 via-green-500 to-teal-400 bg-size-[200%] bg-top-left font-medium text-emerald-50! transition-[background-position,color] duration-300;
@@ -140,4 +142,12 @@ html {
 body {
   margin-right: 0 !important;
   padding-right: 0 !important;
+}
+
+@keyframes small-ping {
+  75%,
+  100% {
+    transform: scale(1.3);
+    opacity: 0;
+  }
 }

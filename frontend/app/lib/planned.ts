@@ -39,7 +39,10 @@ export interface PlannedInput {
    * Receiving account of a transfer. Null if the money leaves the wallet
    */
   toAccountId: string | null
-  categoryId: string
+  /**
+   * Category picked by the user. A planned payment on a debt ignores it, so it may be null
+   */
+  categoryId: string | null
   /**
    * Debt of every record of the planned payment
    */
@@ -119,6 +122,28 @@ async function setLabels(tx: LocalTx, plannedId: string, labelIds: string[]) {
 }
 
 /**
+ * Get the category to store a planned payment under
+ *
+ * A planned payment on a debt gets the category matching its sign, like the records of the debt
+ */
+async function plannedCategory(
+  tx: LocalTx,
+  input: PlannedInput,
+): Promise<string> {
+  if (input.debtId) {
+    return debtCategory(
+      tx,
+      await accountWallet(tx, input.accountId),
+      input.value,
+    )
+  }
+  if (!input.categoryId) {
+    throw new Error('A planned payment off a debt needs a category')
+  }
+  return input.categoryId
+}
+
+/**
  * Store a planned payment inside the caller's transaction
  *
  * @returns The new planned payment's id
@@ -132,7 +157,7 @@ export async function insertPlanned(
     id,
     accountId: input.accountId,
     toAccountId: input.toAccountId,
-    categoryId: input.categoryId,
+    categoryId: await plannedCategory(tx, input),
     debtId: input.debtId,
     name: input.name,
     value: input.value,
@@ -173,7 +198,7 @@ export async function writePlanned(
     .set({
       accountId: input.accountId,
       toAccountId: input.toAccountId,
-      categoryId: input.categoryId,
+      categoryId: await plannedCategory(tx, input),
       debtId: input.debtId,
       name: input.name,
       value: input.value,
@@ -239,19 +264,27 @@ export async function isPlannedTransfer(
 
 /**
  * Get the category of a record of this planned payment, like `editCategory` for records
+ *
+ * @param paired True if the record is half of a transfer within the wallet
  */
 async function occurrenceCategory(
   tx: LocalTx,
   planned: schema.Planned,
   input: RecordInput,
+  debtId: string | null,
+  paired: boolean,
 ): Promise<string> {
   const walletId = await accountWallet(tx, planned.accountId)
-  if (planned.debtId) {
+  if (debtId) {
     return debtCategory(tx, walletId, input.value)
   }
+  if (!paired) {
+    return input.categoryId
+  }
   const categoryId = recordCategory({
-    transfer: await isPlannedTransfer(tx, planned),
-    stored: null,
+    transfer: true,
+    // a transfer keeps the planned payment's category, because a wallet can have several categories with the `transfers` key
+    stored: (await isPlannedTransfer(tx, planned)) ? planned.categoryId : null,
     transfers: (await findKeyedCategory(tx, walletId, TRANSFERS)) ?? undefined,
     chosen: input.categoryId,
   })
@@ -264,24 +297,38 @@ async function occurrenceCategory(
 }
 
 /**
- * Write the record of an occurrence, inside the caller's transaction. A transfer writes both records
+ * Write the record of an occurrence, inside the caller's transaction. A transfer within the wallet writes both records
  *
  * The record id derives from the occurrence, so two devices validating it write the same row. An existing record is kept unchanged
  *
- * @param toAccountId Receiving account for this occurrence. Defaults to the planned payment's. Null if the money leaves the wallet
+ * @param links Debt and receiving account of this occurrence. A field left undefined takes the planned payment's value
  */
 export async function validateOccurrence(
   tx: LocalTx,
   planned: schema.Planned,
   date: Date,
   input: RecordInput,
-  toAccountId: string | null = planned.toAccountId,
+  links: RecordEdit = {},
 ): Promise<void> {
+  const debtId = links.debtId === undefined ? planned.debtId : links.debtId
+  const toAccountId =
+    links.toAccountId === undefined ? planned.toAccountId : links.toAccountId
+  if (debtId && toAccountId) {
+    throw new Error(
+      `An occurrence of planned payment ${planned.id} cannot be on debt ${debtId} and a transfer at once`,
+    )
+  }
   const fields = {
     ...input,
-    categoryId: await occurrenceCategory(tx, planned, input),
+    categoryId: await occurrenceCategory(
+      tx,
+      planned,
+      input,
+      debtId,
+      Boolean(toAccountId),
+    ),
   }
-  if (toAccountId && (await isPlannedTransfer(tx, planned))) {
+  if (toAccountId) {
     await insertTransfer(tx, fields, toAccountId, {
       fromId: occurrenceId(planned.id, date, 'records'),
       toId: occurrenceId(planned.id, date, 'records:in'),
@@ -293,7 +340,7 @@ export async function validateOccurrence(
   await insertRecord(tx, fields, {
     id: occurrenceId(planned.id, date, 'records'),
     plannedId: planned.id,
-    debtId: planned.debtId,
+    debtId,
     ifAbsent: true,
   })
 }
@@ -833,11 +880,30 @@ export async function validatePlannedOccurrence(
   planned: schema.Planned,
   date: Date,
   input: RecordInput,
-  toAccountId: string | null = planned.toAccountId,
+  links: RecordEdit = {},
 ) {
   await db.transaction((tx) =>
-    validateOccurrence(tx, planned, date, input, toAccountId),
+    validateOccurrence(tx, planned, date, input, links),
   )
+}
+
+/**
+ * Create a debt and write the record of an occurrence on it, in one transaction
+ */
+export async function validatePlannedOccurrenceWithDebt(
+  walletId: string,
+  planned: schema.Planned,
+  date: Date,
+  input: RecordInput,
+  debt: DebtInput,
+) {
+  await db.transaction(async (tx) => {
+    const debtId = await insertDebt(tx, walletId, debt)
+    await validateOccurrence(tx, planned, date, input, {
+      debtId,
+      toAccountId: null,
+    })
+  })
 }
 
 /**

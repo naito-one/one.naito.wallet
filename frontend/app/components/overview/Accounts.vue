@@ -6,6 +6,7 @@ const props = defineProps<{
   loading: boolean
   walletId: string
   accounts: AccountWithBalance[]
+  highlightCreate: boolean
 }>()
 
 /**
@@ -102,7 +103,15 @@ const elementBaseClass = 'w-1/2 p-1 sm:w-1/3'
           </button>
         </UTooltip>
       </li>
-      <li :class="`${elementBaseClass} print:hidden`">
+      <li :class="`${elementBaseClass} relative print:hidden`">
+        <div
+          class="bg-primary/50 pointer-events-none absolute top-0 left-0 -z-10 h-full w-full rounded-md transition-opacity"
+          :class="[
+            highlightCreate
+              ? 'motion-safe:animate-small-ping motion-safe:opacity-100'
+              : 'opacity-0',
+          ]"
+        ></div>
         <UButton
           color="neutral"
           variant="outline"

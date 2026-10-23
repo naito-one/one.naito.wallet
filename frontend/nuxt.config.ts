@@ -219,6 +219,7 @@ export default defineNuxtConfig({
         'material-symbols:image-outline-rounded',
         'material-symbols:no-photography-outline-rounded',
         'material-symbols:photo-camera-outline-rounded',
+        'material-symbols:undo-rounded',
         // dev UI icons
         'material-symbols:data-object-rounded',
         // category icons
@@ -285,7 +286,6 @@ export default defineNuxtConfig({
         'material-symbols:travel-rounded',
         'material-symbols:tune-rounded',
         'material-symbols:tv-gen-outline-rounded',
-        'material-symbols:undo-rounded',
         'material-symbols:unknown-document-outline-rounded',
         'material-symbols:verified-outline-rounded',
         'material-symbols:wifi-rounded',

@@ -3,7 +3,7 @@ import { DateTime } from 'luxon'
 import type { PlannedWithSchedule } from '~/composables/useWalletPlanned'
 import * as schema from '~/db/schema'
 import { isTransfer } from '~/lib/categories'
-import { recurrenceKey } from '~/lib/recurrence'
+import { plannedZone } from '~/lib/planned'
 import { useBlackText } from '~/utils'
 
 const props = defineProps<{
@@ -13,6 +13,7 @@ const props = defineProps<{
 }>()
 
 const { t, locale } = useI18n()
+const { describeRule } = useRecurrenceText()
 
 const transfer = computed(() =>
   isTransfer(props.category, props.planned.toAccountId),
@@ -33,8 +34,7 @@ const recurrence = computed(() => {
   if (!rule) {
     return t('components.plannedItem.once')
   }
-  const key = recurrenceKey(rule)
-  return key ? t(`components.recordFormModal.recurrences.${key}`) : rule
+  return describeRule(rule, props.planned.startDate, plannedZone(props.planned))
 })
 
 const title = computed(() => {

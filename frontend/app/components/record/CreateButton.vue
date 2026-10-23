@@ -11,22 +11,26 @@ defineProps<{
 }>()
 
 const openForm = ref(false)
+
+defineEmits<{ requiresAccount: [] }>()
 </script>
 
 <template>
-  <ul class="fixed right-8 bottom-16 flex items-end gap-4 print:hidden">
-    <li>
-      <IconButton
-        :label="$t('components.recordCreateButton.open')"
-        :tooltip="{ content: { side: 'left' } }"
-        square
-        class="rounded-full p-5 shadow-lg"
-        @click="openForm = true"
-      >
-        <UIcon class="text-lg" name="material-symbols:add-rounded" />
-      </IconButton>
-    </li>
-  </ul>
+  <IconButton
+    :label="
+      $t(
+        `components.recordCreateButton.${accounts.length === 0 ? 'requiresAccount' : 'open'}`,
+      )
+    "
+    :tooltip="{ content: { side: 'left' } }"
+    square
+    class="fixed right-8 bottom-16 rounded-full p-5 shadow-lg print:hidden"
+    :disabled="accounts.length === 0"
+    @click="openForm = true"
+    @pointerup="accounts.length === 0 ? $emit('requiresAccount') : undefined"
+  >
+    <UIcon class="text-lg" name="material-symbols:add-rounded" />
+  </IconButton>
 
   <RecordFormModal
     v-model:open="openForm"

@@ -139,7 +139,9 @@ const active = computed(() => recordFilterActive(props.filter))
       :placeholder="$t('components.recordFilter.labels')"
       :aria-label="$t('components.recordFilter.labels')"
       @update:model-value="emit('update', { labelIds: $event })"
-    />
+    >
+      <template #empty>{{ $t('general.noLabels') }}</template>
+    </USelectMenu>
 
     <USelect
       v-if="shown.has('sign')"

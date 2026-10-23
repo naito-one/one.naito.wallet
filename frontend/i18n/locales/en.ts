@@ -22,8 +22,76 @@ export default {
      * Generic message for validating a field that has to be a number
      */
     number: 'Must be a number',
+    /**
+     * Generic message for validating a field that counts something, so it has to be a whole number of at least 1
+     */
+    count: 'Must be a whole number of at least 1',
   },
   general: {
+    recurrences: {
+      /**
+       * How often a planned payment repeats, in the recurrence field of the record form and in the list of planned payments. {n} is the number of days between two payments
+       */
+      daily: 'Every day | Every {n} days',
+      /**
+       * How often a planned payment repeats. {n} is the number of weeks between two payments
+       */
+      weekly: 'Every week | Every {n} weeks',
+      /**
+       * How often a planned payment repeats. {n} is the number of months between two payments
+       */
+      monthly: 'Every month | Every {n} months',
+      /**
+       * How often a planned payment repeats. {n} is the number of years between two payments
+       */
+      yearly: 'Every year | Every {n} years',
+      /**
+       * A weekly recurrence and its days. {every} is a text like "Every 2 weeks", {days} a list of weekday names like "Monday and Wednesday"
+       */
+      onWeekdays: '{every} on {days}',
+      /**
+       * A monthly recurrence and the day of the month it pays on. {every} is a text like "Every 2 months"
+       */
+      onDay: '{every} on day {day}',
+      /**
+       * A monthly recurrence starting on the 29th or 30th. It pays on the last day of the months too short to have that day. {every} is a text like "Every 2 months"
+       */
+      onDayOrLast: '{every} on day {day}, or the last day of shorter months',
+      /**
+       * A monthly recurrence starting on the 31st. It pays on the last day of every month. {every} is a text like "Every 2 months"
+       */
+      onLastDay: '{every} on the last day',
+      onWeekOfMonth: {
+        /**
+         * A monthly recurrence paying on the first given weekday of the month. {every} is a text like "Every 2 months", {weekday} a weekday name like "Monday"
+         */
+        first: '{every} on the first {weekday}',
+        /**
+         * A monthly recurrence paying on the second given weekday of the month. {every} is a text like "Every 2 months", {weekday} a weekday name like "Monday"
+         */
+        second: '{every} on the second {weekday}',
+        /**
+         * A monthly recurrence paying on the third given weekday of the month. {every} is a text like "Every 2 months", {weekday} a weekday name like "Monday"
+         */
+        third: '{every} on the third {weekday}',
+        /**
+         * A monthly recurrence paying on the fourth given weekday of the month. {every} is a text like "Every 2 months", {weekday} a weekday name like "Monday"
+         */
+        fourth: '{every} on the fourth {weekday}',
+        /**
+         * A monthly recurrence paying on the last given weekday of the month. {every} is a text like "Every 2 months", {weekday} a weekday name like "Monday"
+         */
+        last: '{every} on the last {weekday}',
+      },
+      /**
+       * A recurrence that ends on a date. {schedule} is a text like "Every month on day 15", {date} the last date that can have a payment
+       */
+      until: '{schedule}, until {date}',
+      /**
+       * A recurrence that ends after a number of payments. {schedule} is a text like "Every month on day 15", {n} the number of payments
+       */
+      count: '{schedule}, once | {schedule}, {n} times',
+    },
     /**
      * Shown in place of the category of a record or a planned payment whose category this device does not hold
      */
@@ -61,7 +129,7 @@ export default {
       description:
         'The last changes you made are not stored on this device yet. Wait a moment, then leave again.',
       /**
-       * Description used instead when writing to this device has failed round after round, so waiting will not help on its own
+       * Description of the toast shown when the browser asked the user to confirm leaving, because changes are not on this device's disk yet and writing to this device has failed round after round, so waiting will not help on its own
        */
       failing:
         'Saving your changes to this device keeps failing. Your most recent changes exist only in this tab, and closing it would lose them.',
@@ -118,13 +186,22 @@ export default {
      * Label of the button that closes a modal without doing anything
      */
     cancel: 'Cancel',
-    /**
-     * Names of the currencies an account can be held in, shown beside the currency code in the account form
-     */
     currencies: {
+      /**
+       * Name of the CHF currency, shown beside the currency code in the account form
+       */
       CHF: 'Swiss franc',
+      /**
+       * Name of the EUR currency, shown beside the currency code in the account form
+       */
       EUR: 'Euro',
+      /**
+       * Name of the GBP currency, shown beside the currency code in the account form
+       */
       GBP: 'Pound sterling',
+      /**
+       * Name of the USD currency, shown beside the currency code in the account form
+       */
       USD: 'US dollar',
     },
     /**
@@ -246,9 +323,13 @@ export default {
      */
     outside: 'Outside',
     /**
-     * Label of every button that edits a record: the tooltip of a record row, and the title and submit button of the modal it opens
+     * Label of every button that edits a record: the tooltip of a record row, and the title of the modal it opens
      */
     editRecord: 'Edit record',
+    /**
+     * Label of the button that saves changes to an existing record
+     */
+    saveRecord: 'Save record',
     /**
      * Label of every button that adds a record to a debt, such as a repayment: the one on the page of one debt, and the title and submit button of the modal it opens
      */
@@ -289,6 +370,10 @@ export default {
      * Label of the field attaching labels to a record or a debt
      */
     labels: 'Labels',
+    /**
+     * Shown in the dropdown of a labels field when it has no label to list. The wallet may have no labels, or the search may match no label
+     */
+    noLabels: 'No labels',
     /**
      * Shown in place of the value of a field the user has not picked anything for yet
      */
@@ -349,13 +434,11 @@ export default {
           /**
            * Label of the checkbox to confirm the user read the Naito Wallet user manual in the signup form
            *
-           * Base text in which the content below is interpolated as a link
+           * The link to the manual, named "the manual", is interpolated as {manual}
            */
           base: 'I read {manual} and I understand the implications of forgetting my password',
           /**
-           * Name of the link to the Naito Wallet user manual in the signup form
-           *
-           * Content interpolated in the string above as a link
+           * Name of the link to the Naito Wallet user manual, interpolated in the label of the signup form checkbox that reads "I read the manual and I understand the implications of forgetting my password"
            */
           manual: 'the manual',
           /**
@@ -367,13 +450,11 @@ export default {
           /**
            * Label of the checkbox to confirm the user takes responsability to stay informed in the signup form
            *
-           * Base text in which the content below is interpolated as a link
+           * The link to the page listing the public channels of Naito Wallet, named "public channels", is interpolated as {channels}
            */
           base: 'I understand Naito One cannot contact me through my account for legal updates, and I take full responsability to stay informed through one of the {channels}',
           /**
-           * Name of the link to the page listing public channels of Naito Wallet in the signup form
-           *
-           * Content interpolated in the string above as a link
+           * Name of the link to the page listing public channels of Naito Wallet, interpolated at the end of the label of the signup form checkbox that reads "I take full responsability to stay informed through one of the public channels"
            */
           channels: 'public channels',
           /**
@@ -488,20 +569,20 @@ export default {
        */
       greeting: 'Greeting',
       /**
-       * Shown under the title when the greeting link introduces the keys the current user already verified, so there is nothing left to do
+       * Shown under the title of the greeting page when the greeting link introduces the keys the current user already verified, so there is nothing left to do
        */
       alreadyKnown: 'You already verified this user',
       /**
-       * Shown under the title when the greeting link introduces someone the current user has never verified, where the nickname the link carries is interpolated as {nickname}
+       * Shown under the title of the greeting page when the greeting link introduces someone the current user has never verified, where the nickname the link carries is interpolated as {nickname}
        */
       introducing: 'A user is introducing themselves as: "{nickname}"',
       /**
-       * Shown under the title when the greeting link introduces new keys of someone the current user already verified, where the nickname the link carries is interpolated as {nickname}
+       * Shown under the title of the greeting page when the greeting link introduces new keys of someone the current user already verified, where the nickname the link carries is interpolated as {nickname}
        */
       introducingKnown:
         'A user you previously verified is introducing themselves as: "{nickname}"',
       /**
-       * Shown under the title when the greeting link cannot be read
+       * Shown under the title of the greeting page when the greeting link cannot be read
        */
       damaged: 'This greeting link is incomplete or damaged',
       /**
@@ -653,28 +734,25 @@ export default {
        * Title of the statistics page of a wallet, also shown as label in the sidebar
        */
       'wallets-walletId-statistics': 'Statistics',
-      /**
-       * Names of the tabs of the statistics page
-       */
       tabs: {
         /**
-         * Tab showing what the wallet holds and how that moved over the period
+         * Label of the tab of the statistics page showing what the wallet holds and how that moved over the period
          */
         balance: 'Balance',
         /**
-         * Tab showing what the planned payments of the period ahead come to
+         * Label of the tab of the statistics page showing what the planned payments of the period ahead come to
          */
         projections: 'Projections',
         /**
-         * Tab showing what came in and what went out over the period
+         * Label of the tab of the statistics page showing what came in and what went out over the period
          */
         cashFlow: 'Cash flow',
         /**
-         * Tab showing where the money of the period went
+         * Label of the tab of the statistics page showing where the money of the period went
          */
         expenses: 'Expenses',
         /**
-         * Tab showing the figures of the period as tables
+         * Label of the tab of the statistics page showing the figures of the period as tables
          */
         reports: 'Reports',
       },
@@ -859,7 +937,7 @@ export default {
        */
       parent: 'Inside',
       /**
-       * Option of the "Inside" field that puts the category at the top level, under no other
+       * Option of the category form field choosing the parent category, which puts the category at the top level, under no other
        */
       noParent: 'No category',
       /**
@@ -945,6 +1023,11 @@ export default {
        * Tooltip and accessible name of the button that opens the menu offering to create a record or a transfer
        */
       open: 'New record',
+      /**
+       * Tooltip and accessible name of the button that opens the menu offering to create a record or a transfer, shown while it is disabled because the wallet has no account yet
+       */
+      requiresAccount:
+        'You must create your first account before adding records',
     },
     recordFilter: {
       /**
@@ -968,19 +1051,19 @@ export default {
        */
       sign: 'Income or expenses',
       /**
-       * Option of that control that narrows to neither side, which is how the records page starts
+       * Option of the records page filter narrowing to money coming in or going out, which narrows to neither side. The records page starts on it
        */
       anySign: 'Both',
       /**
-       * Option of that control that keeps only the records bringing money in
+       * Option of the records page filter narrowing to money coming in or going out, which keeps only the records bringing money in
        */
       income: 'Income',
       /**
-       * Option of that control that keeps only the records taking money out
+       * Option of the records page filter narrowing to money coming in or going out, which keeps only the records taking money out
        */
       expense: 'Expenses',
       /**
-       * Button putting every part of the filter but the span back to showing everything
+       * Button of the records page filter putting every part of it but the span back to showing everything
        */
       clear: 'Clear',
     },
@@ -1002,11 +1085,11 @@ export default {
        */
       category: 'Category',
       /**
-       * Placeholder of the payee field
+       * Placeholder of the payee field of the record form
        */
       payeePlaceholder: 'Groceries Ltd.',
       /**
-       * Placeholder of the description field
+       * Placeholder of the description field of the record form
        */
       descriptionPlaceholder: 'Monthly groceries',
       /**
@@ -1041,15 +1124,15 @@ export default {
       kind: 'Switch the kind of record',
       kinds: {
         /**
-         * Option of the kind field for money coming into the wallet
+         * Option of the record form field choosing the kind of record, for money coming into the wallet
          */
         income: 'Income',
         /**
-         * Option of the kind field for money going out of the wallet
+         * Option of the record form field choosing the kind of record, for money going out of the wallet
          */
         expense: 'Expense',
         /**
-         * Option of the kind field for money moving between two accounts, or in or out of the wallet without being earned or spent
+         * Option of the record form field choosing the kind of record, for money moving between two accounts, or in or out of the wallet without being earned or spent
          */
         transfer: 'Transfer',
       },
@@ -1065,28 +1148,14 @@ export default {
        * Label of the field choosing the interval of a recurring entry
        */
       recurrence: 'Recurrence',
-      recurrences: {
-        /**
-         * Option of the recurrence field, and how a planned payment due every day is described in a list
-         */
-        daily: 'Every day',
-        /**
-         * Option of the recurrence field, and how a planned payment due every week is described in a list
-         */
-        weekly: 'Every week',
-        /**
-         * Option of the recurrence field, and how a planned payment due every month is described in a list
-         */
-        monthly: 'Every month',
-        /**
-         * Option of the recurrence field, and how a planned payment due every year is described in a list
-         */
-        yearly: 'Every year',
-      },
+      /**
+       * Shown in the recurrence field of a recurring entry before the user has chosen how often it repeats. Opens the recurrence picker
+       */
+      chooseRecurrence: 'Choose recurrence',
       /**
        * Label of the switch that lets each occurrence of a recurring payment become a record on its own once its date has passed
        */
-      autoValidate: 'Record it for me',
+      autoValidate: 'Auto validate',
       /**
        * Label of the field holding when a planned payment starts, which replaces the date of a one-off entry
        */
@@ -1097,7 +1166,7 @@ export default {
       startDateHelp:
         'Leave this empty to keep the current start date. A new one has to come after every payment already recorded.',
       /**
-       * Message shown under the start date field when the new one would fall on or before a payment that was already recorded
+       * Message shown under the start date field of a planned payment when the new start date would fall on or before a payment that was already recorded
        */
       badStartDate: 'Invalid date and time',
       /**
@@ -1114,9 +1183,17 @@ export default {
        */
       linkDebt: 'Link to a debt',
       /**
+       * Tooltip of the disabled button that books the entry on a debt, shown when the entry is a transfer, which can't be booked on a debt
+       */
+      linkDebtTransfer: 'Cannot link a transfer to a debt',
+      /**
        * Label of the option opening a debt the wallet does not have yet, in the list of debts to pick from
        */
       newDebt: 'New debt',
+      /**
+       * Label of the button that links the record to a debt when it is already linked to a debt. The name of the debt's payee is interpolated as {name}
+       */
+      linkedTo: 'Debt with: {name}',
       /**
        * Label of the button that takes the entry off the debt it is booked on, leaving the entry as it is
        */
@@ -1143,6 +1220,98 @@ export default {
        */
       deletePlannedWarning:
         'This planned payment will be deleted on every device holding this wallet. The entries it already recorded are kept.',
+    },
+    recordRecurrenceModal: {
+      /**
+       * Title of the modal where the user chooses how often a planned payment repeats
+       */
+      title: 'Recurrence',
+      /**
+       * Label of the row choosing how many days, weeks, months or years separate two payments, as in "Every 2 months"
+       */
+      every: 'Every',
+      periods: {
+        /**
+         * Option of the recurrence modal, after the number of periods between two payments, making a recurrence that repeats every few days, as in "Every 2 days"
+         */
+        daily: 'day | days',
+        /**
+         * Option of the recurrence modal, after the number of periods between two payments, making a recurrence that repeats every few weeks, as in "Every 2 weeks"
+         */
+        weekly: 'week | weeks',
+        /**
+         * Option of the recurrence modal, after the number of periods between two payments, making a recurrence that repeats every few months, as in "Every 2 months"
+         */
+        monthly: 'month | months',
+        /**
+         * Option of the recurrence modal, after the number of periods between two payments, making a recurrence that repeats every few years, as in "Every 2 years"
+         */
+        yearly: 'year | years',
+      },
+      /**
+       * Label of the select choosing the weekdays of a weekly recurrence
+       */
+      weekdays: 'On',
+      /**
+       * Option of a monthly recurrence paying on the day of the month of the start date. {day} is that day, like 15
+       */
+      sameDay: 'Same day each month, the {day}',
+      sameWeekday: {
+        /**
+         * Option of the recurrence modal for a monthly recurrence paying on the first given weekday of the month, which is the weekday of the start date. {weekday} is a weekday name like "Monday"
+         */
+        first: 'Every first {weekday}',
+        /**
+         * Option of the recurrence modal for a monthly recurrence paying on the second given weekday of the month, which is the weekday of the start date. {weekday} is a weekday name like "Monday"
+         */
+        second: 'Every second {weekday}',
+        /**
+         * Option of the recurrence modal for a monthly recurrence paying on the third given weekday of the month, which is the weekday of the start date. {weekday} is a weekday name like "Monday"
+         */
+        third: 'Every third {weekday}',
+        /**
+         * Option of the recurrence modal for a monthly recurrence paying on the fourth given weekday of the month, which is the weekday of the start date. {weekday} is a weekday name like "Monday"
+         */
+        fourth: 'Every fourth {weekday}',
+        /**
+         * Option of the recurrence modal for a monthly recurrence paying on the last given weekday of the month, which is the weekday of the start date. {weekday} is a weekday name like "Monday"
+         */
+        last: 'Every last {weekday}',
+      },
+      /**
+       * Label of the select choosing when the recurrence stops
+       */
+      ending: 'Ends',
+      endings: {
+        /**
+         * Option of the recurrence modal select choosing when a planned payment stops repeating, which never stops
+         */
+        never: 'Never',
+        /**
+         * Option of the recurrence modal select choosing when a planned payment stops repeating, which stops on a date the user picks
+         */
+        until: 'On a date',
+        /**
+         * Option of the recurrence modal select choosing when a planned payment stops repeating, which stops after a number of payments the user picks
+         */
+        count: 'After a number of payments',
+      },
+      /**
+       * Accessible name of the input beside the recurrence modal's ending select, choosing the date of the last payment of a planned payment, included
+       */
+      until: 'Last payment on or before',
+      /**
+       * Accessible name of the input beside the recurrence modal's ending select, choosing the number of payments of a planned payment, the first one included
+       */
+      count: 'Number of payments',
+      /**
+       * Error shown in the recurrence modal when the date of the last payment of a planned payment comes before its start date
+       */
+      untilBeforeStart: 'Pick a date after the start date',
+      /**
+       * Button closing the recurrence modal and putting the chosen recurrence in the record form
+       */
+      done: 'Done',
     },
     plannedItem: {
       /**
@@ -1314,20 +1483,20 @@ export default {
        */
       importTitle: 'Import',
       /**
-       * Description under the import heading, saying what choosing a file is for
+       * Description under the heading of the import section of the wallet creation form, saying what choosing a file is for
        */
       importDescription:
         'Migrate from another personal finances app or restore a backup',
       /**
-       * Label of the box a file is dropped on or chosen through
+       * Label of the box of the wallet creation form a file to import is dropped on or chosen through
        */
       dropzone: 'Drop or browse file',
       /**
-       * Shown under the box while the chosen file is being read, which takes a moment for a file holding years of records
+       * Shown under the import box of the wallet creation form while the chosen file is being read, which takes a moment for a file holding years of records
        */
       reading: 'Reading the file...',
       /**
-       * Shown under the box, listing every app a file can be read from. The list is interpolated as {formats}, each app named the way it names itself
+       * Shown under the import box of the wallet creation form, listing every app a file can be read from. The list is interpolated as {formats}, each app named the way it names itself
        */
       formats: 'Supported formats: {formats}',
       /**
@@ -1339,7 +1508,7 @@ export default {
        */
       formatVersion: '{format} (version {version})',
       /**
-       * Shown in the box of a chosen file, saying how many records it would add to the wallet. The number is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       * Shown in the import box of the wallet creation form once a file is chosen, saying how many records it would add to the wallet. The number is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
        */
       records: '{count} record | {count} records',
       /**
@@ -1347,25 +1516,25 @@ export default {
        */
       clear: 'Choose another file',
       /**
-       * Label of the link to the support page, shown after the message about a file no format recognises
+       * Label of the link to the support page, shown in the wallet creation form after the message saying the chosen file is of no format the app can read
        */
       support: 'Ask us to support it',
       failures: {
         /**
-         * Shown when no format recognises the chosen file at all, followed by the link to the support page
+         * Shown in the wallet creation form when no format recognises the file chosen for import, followed by a link to the support page
          */
         unsupported: 'This file is of no format we can read yet.',
         /**
-         * Shown when the chosen file is one of our own backups, written by a newer version of the app than this one
+         * Shown in the wallet creation form when the file chosen for import is one of our own backups, written by a newer version of the app than this one
          */
         newerVersion:
           'This backup was written by a newer version of the app. Update the app to import it',
         /**
-         * Shown when the chosen file is of a format we read and is damaged, so there is nothing we can take out of it
+         * Shown in the wallet creation form when the file chosen for import is of a format we read and is damaged, so there is nothing we can take out of it
          */
         malformed: 'This file is damaged and cannot be read',
         /**
-         * Shown when the chosen file is too large for the app to read at all
+         * Shown in the wallet creation form when the file chosen for import is too large for the app to read at all
          */
         tooLarge: 'This file is too large to read',
       },
@@ -1377,21 +1546,21 @@ export default {
       title: 'Export wallet',
       modes: {
         /**
-         * Label of the tab that exports everything in the wallet, beside the one that exports a filtered part of it
+         * Label of the tab of the export modal that exports everything in the wallet
          */
         all: 'Export all',
         /**
-         * Label of the tab that exports only what the filter below it narrows the wallet to, beside the one that exports everything
+         * Label of the tab of the export modal that exports only the records a filter narrows the wallet to
          */
         filtered: 'Filtered export',
       },
       descriptions: {
         /**
-         * Paragraph under the tabs, saying what a file of the whole wallet holds
+         * Paragraph of the export modal, shown when exporting the whole wallet, saying what the file holds
          */
         all: 'The file holds everything in the wallet: every record, planned payment, account, category, label and debt.',
         /**
-         * Paragraph under the tabs, saying what a file narrowed by the controls below holds
+         * Paragraph of the export modal, shown when exporting the records a filter narrows the wallet to, saying what the file holds
          */
         filtered:
           'The file holds the records you choose here, and everything they name.',
@@ -1402,11 +1571,11 @@ export default {
       incomplete:
         'This device doesn\'t hold all of "{name}", and cannot download the rest, so the file will be incomplete. There is nothing you can do about this.',
       /**
-       * Shown in place of the number of records while the wallet is still being read
+       * Shown in the export modal in place of the number of records to export while the wallet is still being read
        */
       counting: 'Counting records...',
       /**
-       * Says how many records the file would hold. The number is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       * Shown in the export modal, saying how many records the file would hold. The number is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
        */
       records:
         '{count} record will be exported | {count} records will be exported',
@@ -1658,7 +1827,7 @@ export default {
        */
       forgetting: 'Forgetting "{nickname}"',
       /**
-       * Shown beside the progress, where the number of local changes still to upload is interpolated as {count}
+       * Shown in the forget modal beside the progress of forgetting a known user, where the number of local changes still to upload is interpolated as {count}
        */
       pending: '{count} changes waiting to upload',
       /**
@@ -1758,7 +1927,7 @@ export default {
       /**
        * Body of the notice shown on the greeting page
        *
-       * Base text in which the content below is interpolated as a link
+       * A link to the Naito Wallet documentation about secure channels, named "Learn more", is interpolated as {more}
        */
       base: 'Only accept greetings from people you know, transmitted through secure channels. {more}',
       /**
@@ -1772,7 +1941,7 @@ export default {
       /**
        * Body of the notice shown on the settings page when the session does not trust the device, which cannot see the key rotations the password change is followed by through
        *
-       * Base text in which the label of the login page's trust checkbox is interpolated as {trust}, and the content below as a link
+       * The label of the login page's trust checkbox, "Trust this device", is interpolated as {trust}, and a link to the Naito Wallet documentation about trusted devices, named "Learn more", as {more}
        */
       base: 'In order to prevent data loss, you may only change your password from a trusted device. Please sign in again and check "{trust}". {more}',
       /**
@@ -1788,15 +1957,13 @@ export default {
        */
       title: 'Free offline version notice',
       /**
-       * Body of the offline notice
+       * Body of the notice shown on the home page when the app is used without an account
        *
-       * Base text in which the two contents below are interpolated as links
+       * A link to the page explaining Naito Wallet's commitments, named "free and open source", is interpolated as {source}, and a link to the signup page, named "creating an account", as {account}
        */
       base: 'You are using the offline version of Naito Wallet, which is and will forever stay {source}. There are zero missing or limited features, except for the inability to sync and share your wallets. If you would like to enable real-time end-to-end encrypted syncing as well as support the people behind Naito Wallet, consider {account}!',
       /**
-       * Name of the link to the page explaining Naito Wallet's commitments
-       *
-       * Content interpolated in the string above as a link
+       * Name of the link to the page explaining Naito Wallet's commitments, interpolated in the notice shown on the home page when the app is used without an account, which reads "You are using the offline version of Naito Wallet, which is and will forever stay free and open source"
        */
       source: 'free and open source',
       /**
@@ -1804,9 +1971,7 @@ export default {
        */
       sourceTooltip: 'Read Naito Wallet Commitments',
       /**
-       * Name of the link to the signup page
-       *
-       * Content interpolated in the base string as a link
+       * Name of the link to the signup page, interpolated in the notice shown on the home page when the app is used without an account, which ends with "If you would like to enable real-time end-to-end encrypted syncing as well as support the people behind Naito Wallet, consider creating an account!"
        */
       account: 'creating an account',
       /**
@@ -1964,7 +2129,7 @@ export default {
        */
       perAccount: 'Balance per account',
       /**
-       * Shown in place of that chart when the filter leaves no account to draw
+       * Shown in place of the chart drawing what each account held at the end of the period, when the filter leaves no account to draw
        */
       noAccounts: 'No account to show',
     },
@@ -1993,33 +2158,30 @@ export default {
        * Accessible name of the control choosing which figure the three periods are compared on
        */
       comparedOn: 'Compared on',
-      /**
-       * Options of that control
-       */
       compared: {
         /**
-         * Compares what the periods were left with, which is what came in less what went out
+         * Option of the control choosing which figure the cash flow comparison chart compares the periods on, which compares what the periods were left with: what came in less what went out
          */
         net: 'Cash flow',
         /**
-         * Compares what came in over the periods
+         * Option of the control choosing which figure the cash flow comparison chart compares the periods on, which compares what came in over the periods
          */
         income: 'Income',
         /**
-         * Compares what went out over the periods
+         * Option of the control choosing which figure the cash flow comparison chart compares the periods on, which compares what went out over the periods
          */
         expense: 'Expenses',
       },
       /**
-       * Name of the line drawing the period on screen
+       * Name of the line of the cash flow comparison chart drawing the period on screen
        */
       thisPeriod: 'This period',
       /**
-       * Name of the line drawing the period before the one on screen
+       * Name of the line of the cash flow comparison chart drawing the period before the one on screen
        */
       lastPeriod: 'Last period',
       /**
-       * Name of the line drawing the same period a year ago
+       * Name of the line of the cash flow comparison chart drawing the period on screen, a year earlier
        */
       lastYear: 'Last year',
     },
@@ -2032,21 +2194,18 @@ export default {
        * Accessible name of the control choosing whether the expenses are split by category or by label
        */
       groupedBy: 'Grouped by',
-      /**
-       * Options of that control
-       */
       grouping: {
         /**
-         * Splits the expenses by the category each record is filed under
+         * Option of the control choosing how the expenses chart splits the expenses of the period, which splits them by the category each record is filed under
          */
         categories: 'Categories',
         /**
-         * Splits the expenses by the labels each record carries
+         * Option of the control choosing how the expenses chart splits the expenses of the period, which splits them by the labels each record carries
          */
         labels: 'Labels',
       },
       /**
-       * Slice holding the expenses of records that carry no label
+       * Slice of the expenses chart split by label, holding the expenses of records that carry no label
        */
       unlabelled: 'No label',
       /**
@@ -2080,7 +2239,7 @@ export default {
        */
       plannedTotal: 'Planned',
       /**
-       * Shown in place of that chart when nothing is planned for the period ahead
+       * Shown in place of the chart drawing what the planned payments of the period ahead come to, when nothing is planned for the period ahead
        */
       noPayments: 'Nothing planned for the next period',
       /**
@@ -2088,19 +2247,19 @@ export default {
        */
       balance: 'Balance end of next period',
       /**
-       * Bar holding what the accounts hold now, which is where the projection starts
+       * Bar of the chart drawing what the accounts would hold at the end of the period ahead, holding what the accounts hold now, which is where the projection starts
        */
       starting: 'Now',
       /**
-       * Bar holding what the planned payments of the period ahead bring in
+       * Bar of the chart drawing what the accounts would hold at the end of the period ahead, holding what the planned payments of the period ahead bring in
        */
       income: 'Planned income',
       /**
-       * Bar holding what the planned payments of the period ahead take out
+       * Bar of the chart drawing what the accounts would hold at the end of the period ahead, holding what the planned payments of the period ahead take out
        */
       expense: 'Planned expenses',
       /**
-       * Bar holding what the accounts would hold once the period ahead is over
+       * Bar of the chart drawing what the accounts would hold at the end of the period ahead, holding what the accounts would hold once the period ahead is over
        */
       final: 'End of period',
     },
@@ -2110,27 +2269,27 @@ export default {
        */
       cashFlow: 'Cash flow',
       /**
-       * Column of the records that brought money in
+       * Column of the cash flow table of the reports, holding the records that brought money in
        */
       income: 'Income',
       /**
-       * Column of the records that took money out
+       * Column of the cash flow table of the reports, holding the records that took money out
        */
       expense: 'Expenses',
       /**
-       * Row holding how many records each column counts
+       * Row of the cash flow table of the reports, holding how many records brought money in and how many took it out
        */
       count: 'Records',
       /**
-       * Row holding what each column comes to per day of the period, which stays a day whatever the period is
+       * Row of the cash flow table of the reports, holding what came in and what went out per day of the period, which stays a day whatever the period is
        */
       dailyAverage: 'Daily average',
       /**
-       * Row holding what one record of the column is worth on average
+       * Row of the cash flow table of the reports, holding what one record bringing money in, and one taking it out, is worth on average
        */
       recordAverage: 'Per record',
       /**
-       * Row holding what the whole column comes to
+       * Row of the cash flow table of the reports, holding what came in and what went out in total
        */
       total: 'Total',
       /**
@@ -2142,7 +2301,7 @@ export default {
        */
       book: 'Records book',
       /**
-       * Line holding what every category of the table comes to
+       * Line of the records book table of the reports, holding what every category comes to
        */
       grandTotal: 'Total',
       /**
@@ -2150,7 +2309,7 @@ export default {
        */
       open: 'Show the categories below',
       /**
-       * Shown in place of a side of the table when no category holds anything on it
+       * Shown in the records book table of the reports in place of the income or the expenses side when no category holds anything on it
        */
       noCategories: 'Nothing on this side',
     },
