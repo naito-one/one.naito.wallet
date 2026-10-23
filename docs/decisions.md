@@ -388,6 +388,10 @@ Things the design does not defend against, or pays for, on purpose. None of thes
 
 **A budgetbakers debt arrives without the remainder the file carries.** A debt here is worth what its records come to, so storing the file's own figure beside them would be a second answer to the same question. A debt whose records the file does not hold therefore arrives empty.
 
+**wallet-spa's planned payments take the importing device's time zone.** wallet-spa computed occurrences in the browser's local time, so a payment due at noon in Zurich is due at 10:00 UTC in summer and 11:00 in winter. Expanded in UTC, 70 of the 184 occurrences in the one real export fall off the schedule, and in Europe/Zurich 5 do. The only user of wallet-spa imports from the zone it ran in, so the device's zone is the right one; anyone else gets occurrences shifted by their offset.
+
+**wallet-spa's lost signs and links are guessed.** Its own budgetbakers import dropped the sign of every planned payment, so a planned payment takes the sign of its latest record, and without one it is income under `Income` and an expense elsewhere. The same import stored the first half of a transfer in the second half's `plannedId`, so a `plannedId` naming a record is read as the transfer's counterpart. wallet-spa never stored which occurrence a record validated, so each validated occurrence takes the record nearest its date; pairing in date order shifts every later pair as soon as one occurrence was validated without a record. An occurrence validated without a record shows as due again.
+
 ---
 
 ## Open questions

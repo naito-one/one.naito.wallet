@@ -1,5 +1,6 @@
 import { budgetBakersFormat } from './budgetbakers'
 import { oneNaitoWalletFormat } from './one.naito.wallet'
+import { walletSpaFormat } from './wallet-spa'
 import {
   ImportError,
   type ImportDetection,
@@ -14,6 +15,7 @@ import {
 export const IMPORT_FORMATS: ImportFormat[] = [
   oneNaitoWalletFormat,
   budgetBakersFormat,
+  walletSpaFormat,
 ]
 
 /**
