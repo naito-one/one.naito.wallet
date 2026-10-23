@@ -276,13 +276,9 @@ export function recurrenceRule(
 const UNTIL_FORMAT = "yyyyMMdd'T'HHmmss'Z'"
 
 /**
- * Read a rule back into the recurrence the form edits. Null if `recurrenceRule` wouldn't write exactly this rule for this start date
+ * Split a rule into its fields. Null if a part has no value or a field appears twice
  */
-export function parseRecurrence(
-  rule: string,
-  start: Date,
-  zone: string,
-): Recurrence | null {
+function ruleFields(rule: string): Map<string, string> | null {
   const fields = new Map<string, string>()
   for (const part of rule.split(';')) {
     const [key, value] = part.split('=')
@@ -290,6 +286,115 @@ export function parseRecurrence(
       return null
     }
     fields.set(key, value)
+  }
+  return fields
+}
+
+/**
+ * Order of the fields in a normalised rule. Matches the order `recurrenceRule` writes. Other fields follow in alphabetical order
+ */
+const FIELD_ORDER = [
+  'FREQ',
+  'INTERVAL',
+  'BYDAY',
+  'BYMONTH',
+  'BYMONTHDAY',
+  'BYSETPOS',
+  'UNTIL',
+  'COUNT',
+]
+
+/**
+ * Get a rule with the same occurrences from `start`, without the fields that change nothing, and with its fields in a fixed order. So the form can read rules from other apps, and every device shows the same rule
+ *
+ * A malformed rule is returned unchanged. So is a rule with lowercase fields or an `RRULE:` prefix
+ *
+ * @param zone Time zone the rule is expanded in. We read the start date's day in it
+ */
+export function normaliseRule(rule: string, start: Date, zone: string): string {
+  const fields = ruleFields(rule)
+  // the library reads lowercase fields and an `RRULE:` prefix too. Reordering those would give a rule it refuses
+  if (
+    !fields?.has('FREQ') ||
+    [...fields.keys()].some((key) => !/^[A-Z]+$/.test(key))
+  ) {
+    return rule
+  }
+  const local = DateTime.fromJSDate(start, { zone })
+  const frequency = fields.get('FREQ')
+
+  if (fields.get('INTERVAL') === '1') {
+    fields.delete('INTERVAL')
+  }
+  // the week start only matters for BYWEEKNO, and for weekly rules that skip weeks
+  const weekStartMatters =
+    fields.has('BYWEEKNO') ||
+    (frequency === 'WEEKLY' && Number(fields.get('INTERVAL') ?? 1) > 1)
+  if (fields.get('WKST') === 'MO' || !weekStartMatters) {
+    fields.delete('WKST')
+  }
+
+  if (frequency === 'WEEKLY') {
+    const days = fields.get('BYDAY')?.split(',')
+    // a weekly rule without BY fields pays on the start date's weekday. Adding BYDAY next to another BY field would change which days pay
+    if (![...fields.keys()].some((key) => key.startsWith('BY'))) {
+      fields.set('BYDAY', weekdayOf(start, zone))
+    } else if (
+      days &&
+      days.every((day) => WEEKDAYS.includes(day as WeekdayCode)) &&
+      new Set(days).size === days.length
+    ) {
+      const sorted = WEEKDAYS.filter((day) => days.includes(day))
+      fields.set('BYDAY', sorted.join(','))
+    }
+  }
+
+  // without these fields, the rule pays on the start date's day
+  const plainDays = !['BYDAY', 'BYSETPOS', 'BYYEARDAY', 'BYWEEKNO'].some(
+    (key) => fields.has(key),
+  )
+  const onStartDay = fields.get('BYMONTHDAY') === String(local.day)
+  if (plainDays && frequency === 'MONTHLY' && onStartDay) {
+    fields.delete('BYMONTHDAY')
+  }
+  if (plainDays && frequency === 'YEARLY') {
+    // a yearly rule with only BYMONTHDAY pays every month
+    if (fields.has('BYMONTH') && onStartDay) {
+      fields.delete('BYMONTHDAY')
+    }
+    if (
+      !fields.has('BYMONTHDAY') &&
+      fields.get('BYMONTH') === String(local.month)
+    ) {
+      fields.delete('BYMONTH')
+    }
+  }
+
+  const rank = (key: string) => {
+    const index = FIELD_ORDER.indexOf(key)
+    return index === -1 ? FIELD_ORDER.length : index
+  }
+  return (
+    [...fields.keys()]
+      // not `localeCompare`, whose order depends on the device
+      .sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0))
+      .map((key) => `${key}=${fields.get(key)}`)
+      .join(';')
+  )
+}
+
+/**
+ * Read a rule back into the recurrence the form edits. Null if `recurrenceRule` wouldn't write the normalised rule for this start date
+ */
+export function parseRecurrence(
+  rule: string,
+  start: Date,
+  zone: string,
+): Recurrence | null {
+  const normalised = normaliseRule(rule, start, zone)
+  const fields = ruleFields(normalised)
+  if (!fields) {
+    return null
   }
 
   const recurrence = startingRecurrence(start, zone)
@@ -334,7 +439,9 @@ export function parseRecurrence(
     return null
   }
   // a rule with anything else, or written another way, is not one the form wrote
-  return recurrenceRule(recurrence, start, zone) === rule ? recurrence : null
+  return recurrenceRule(recurrence, start, zone) === normalised
+    ? recurrence
+    : null
 }
 
 function isCount(value: number | null): boolean {

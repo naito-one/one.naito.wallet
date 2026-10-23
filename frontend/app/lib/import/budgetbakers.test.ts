@@ -292,7 +292,7 @@ describe('a budgetbakers standing order', () => {
           type: 1,
           note: 'landlord',
           generateFromDate: JANUARY,
-          recurrenceRule: 'FREQ=MONTHLY',
+          recurrenceRule: 'FREQ=MONTHLY;WKST=MO',
           ...over,
         }),
       ],
@@ -300,7 +300,7 @@ describe('a budgetbakers standing order', () => {
     })
   }
 
-  it('becomes a planned payment with its amount, and its schedule in the zone of this device', () => {
+  it('becomes a planned payment with its amount, and its schedule in the zone of this device and in the form the record form writes', () => {
     const row = oneOf(withStandingOrder(), 'planned')
     expect(row.timezone).toBe('Europe/Zurich')
     expect(row.name).toBe('Rent')

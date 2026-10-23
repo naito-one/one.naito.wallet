@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   MAX_OCCURRENCES,
   nextOccurrence,
+  normaliseRule,
   occurrenceId,
   occurrencesBetween,
   occurrencesFrom,
@@ -433,7 +434,6 @@ describe('reading a recurrence rule', () => {
     // the form never writes these
     'FREQ=HOURLY',
     'FREQ=MONTHLY;BYMONTHDAY=1,15',
-    'FREQ=WEEKLY;BYDAY=WE,MO',
     'FREQ=YEARLY;UNTIL=20300115',
     'FREQ=MONTHLY;COUNT=2;UNTIL=20300115T225959Z',
     'FREQ=DAILY;INTERVAL=0',
@@ -445,6 +445,116 @@ describe('reading a recurrence rule', () => {
     const start = new Date('2026-01-31T10:00:00.000Z')
 
     expect(parseRecurrence(rule, start, 'UTC')).toBeNull()
+  })
+})
+
+describe('normalising a recurrence rule', () => {
+  // 00:30 on January 15th in Zurich, still the 14th in UTC
+  const ZURICH_15TH = new Date('2026-01-14T23:30:00.000Z')
+
+  const rules: [string, Date, string][] = [
+    ['FREQ=MONTHLY;WKST=MO', JANUARY, 'UTC'],
+    ['FREQ=YEARLY;WKST=MO', JANUARY, 'UTC'],
+    ['FREQ=MONTHLY;COUNT=8;WKST=MO', JANUARY, 'UTC'],
+    ['FREQ=MONTHLY;INTERVAL=3;WKST=MO', JANUARY, 'UTC'],
+    ['COUNT=3;INTERVAL=1;FREQ=DAILY', JANUARY, 'UTC'],
+    ['FREQ=WEEKLY', JANUARY, 'UTC'],
+    ['FREQ=WEEKLY;WKST=SU;BYDAY=SU,TH', JANUARY, 'UTC'],
+    ['FREQ=WEEKLY;INTERVAL=2;BYDAY=TH,SU;WKST=SU', JANUARY, 'UTC'],
+    ['FREQ=WEEKLY;BYMONTHDAY=15,22,1', JANUARY, 'UTC'],
+    ['FREQ=WEEKLY;BYDAY=TH,1MO,TH', JANUARY, 'UTC'],
+    ['FREQ=YEARLY;BYWEEKNO=5,6;BYDAY=MO;WKST=SU', JANUARY, 'UTC'],
+    ['FREQ=MONTHLY;BYMONTHDAY=15', JANUARY, 'UTC'],
+    ['FREQ=MONTHLY;BYMONTHDAY=15', ZURICH_15TH, 'Europe/Zurich'],
+    ['FREQ=MONTHLY;BYMONTHDAY=015', JANUARY, 'UTC'],
+    ['FREQ=MONTHLY;BYMONTHDAY=15;BYDAY=TH', JANUARY, 'UTC'],
+    ['FREQ=MONTHLY;BYMONTHDAY=31', new Date('2026-01-31T10:00:00.000Z'), 'UTC'],
+    ['FREQ=YEARLY;BYMONTH=1;BYMONTHDAY=15', JANUARY, 'UTC'],
+    ['FREQ=YEARLY;BYMONTH=6;BYMONTHDAY=15', JANUARY, 'UTC'],
+    ['FREQ=YEARLY;BYMONTH=1,6', JANUARY, 'UTC'],
+    ['FREQ=YEARLY;BYMONTHDAY=15', JANUARY, 'UTC'],
+    ['FREQ=YEARLY;BYMONTH=1;BYMONTHDAY=15,20', JANUARY, 'UTC'],
+    [
+      'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29',
+      new Date('2028-02-29T10:00:00.000Z'),
+      'UTC',
+    ],
+    ['FREQ=MONTHLY', new Date('2026-01-30T10:00:00.000Z'), 'UTC'],
+    ['FREQ=WEEKLY;INTERVAL=2;WKST=SU', JANUARY, 'UTC'],
+    ['RRULE:FREQ=WEEKLY;COUNT=3;INTERVAL=1', JANUARY, 'UTC'],
+    ['FREQ=WEEKLY;byday=MO', JANUARY, 'UTC'],
+  ]
+
+  it.each(rules)('keeps every occurrence of %s', (rule, start, zone) => {
+    expect(
+      occurrencesFrom(start, normaliseRule(rule, start, zone), 60, zone),
+    ).toEqual(occurrencesFrom(start, rule, 60, zone))
+  })
+
+  it.each(rules)(
+    'gives the same rule again when normalising %s twice',
+    (rule, start, zone) => {
+      const once = normaliseRule(rule, start, zone)
+
+      expect(normaliseRule(once, start, zone)).toBe(once)
+    },
+  )
+
+  it.each<[string, Date, string, Partial<Recurrence>]>([
+    ['FREQ=MONTHLY;WKST=MO', JANUARY, 'UTC', { frequency: 'monthly' }],
+    ['FREQ=YEARLY;WKST=MO', JANUARY, 'UTC', { frequency: 'yearly' }],
+    [
+      'FREQ=MONTHLY;COUNT=8;WKST=MO',
+      JANUARY,
+      'UTC',
+      { frequency: 'monthly', ending: 'count', count: 8 },
+    ],
+    [
+      'FREQ=MONTHLY;INTERVAL=3;WKST=MO',
+      JANUARY,
+      'UTC',
+      { frequency: 'monthly', interval: 3 },
+    ],
+    [
+      'COUNT=3;INTERVAL=1;FREQ=DAILY',
+      JANUARY,
+      'UTC',
+      { frequency: 'daily', interval: 1, ending: 'count', count: 3 },
+    ],
+    ['FREQ=WEEKLY', JANUARY, 'UTC', { frequency: 'weekly', weekdays: ['TH'] }],
+    [
+      'FREQ=WEEKLY;WKST=SU;BYDAY=SU,TH',
+      JANUARY,
+      'UTC',
+      { frequency: 'weekly', weekdays: ['TH', 'SU'] },
+    ],
+    [
+      'FREQ=MONTHLY;BYMONTHDAY=15',
+      ZURICH_15TH,
+      'Europe/Zurich',
+      { frequency: 'monthly', monthlyBy: 'day' },
+    ],
+    [
+      'FREQ=YEARLY;BYMONTH=1;BYMONTHDAY=15',
+      JANUARY,
+      'UTC',
+      { frequency: 'yearly' },
+    ],
+  ])(
+    'reads %s as the recurrence the form edits',
+    (rule, start, zone, expected) => {
+      expect(parseRecurrence(rule, start, zone)).toMatchObject(expected)
+    },
+  )
+
+  it.each([
+    // the week starts on Sunday, which moves the weeks paid every other week
+    'FREQ=WEEKLY;INTERVAL=2;BYDAY=TH,SU;WKST=SU',
+    'FREQ=MONTHLY;BYMONTHDAY=015',
+    'FREQ=YEARLY;BYMONTH=6;BYMONTHDAY=15',
+    'FREQ=YEARLY;BYMONTHDAY=15',
+  ])('refuses %s, because the form cannot write it', (rule) => {
+    expect(parseRecurrence(rule, JANUARY, 'UTC')).toBeNull()
   })
 })
 

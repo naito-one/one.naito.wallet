@@ -34,6 +34,7 @@ import {
 } from '~/lib/records'
 import {
   deviceZone,
+  normaliseRule,
   parseRecurrence,
   type Recurrence,
   recurrenceRule,
@@ -884,10 +885,18 @@ async function syncSchedule() {
     return
   }
   const stored = state.recurring ? rule.value : planned.recurrenceRule
-  if (
-    stored === planned.recurrenceRule &&
-    state.autoValidate === planned.autoValidate
-  ) {
+  // a rule imported before we normalised rules reads back normalised. That is not a change
+  const sameRule =
+    stored === planned.recurrenceRule ||
+    (stored !== null &&
+      planned.recurrenceRule !== null &&
+      stored ===
+        normaliseRule(
+          planned.recurrenceRule,
+          planned.startDate,
+          plannedZone(planned),
+        ))
+  if (sameRule && state.autoValidate === planned.autoValidate) {
     return
   }
   await updatePlannedSchedule(planned, {

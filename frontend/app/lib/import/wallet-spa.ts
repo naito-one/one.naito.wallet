@@ -10,7 +10,12 @@ import {
 } from '../categories'
 import { DEFAULT_LABEL_COLOR } from '../labels'
 import { toMoney } from '../money'
-import { deviceZone, occurrenceId, occurrencesBetween } from '../recurrence'
+import {
+  deviceZone,
+  normaliseRule,
+  occurrenceId,
+  occurrencesBetween,
+} from '../recurrence'
 import {
   syncTables,
   type ClientSyncTable,
@@ -325,9 +330,10 @@ function buildWalletSpa(
       : (categoryPaths.get(String(planned.categoryId)) ?? '').split('/')[0] ===
         'Income'
     const magnitude = Math.abs(amount(planned.value))
-    const recurrenceRule = text(planned.recurrenceRule)
     // wallet-spa computed occurrences in the browser's time zone. its only user imports from that same zone
     const timezone = deviceZone()
+    const rule = text(planned.recurrenceRule)
+    const recurrenceRule = rule && normaliseRule(rule, startDate, timezone)
     push('planned', {
       id: copy,
       accountId,

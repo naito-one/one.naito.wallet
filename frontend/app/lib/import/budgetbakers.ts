@@ -11,7 +11,7 @@ import {
 } from '../categories'
 import { DEFAULT_LABEL_COLOR } from '../labels'
 import type { Money } from '../money'
-import { deviceZone, occurrenceId } from '../recurrence'
+import { deviceZone, normaliseRule, occurrenceId } from '../recurrence'
 import {
   syncTables,
   type ClientSyncTable,
@@ -384,6 +384,8 @@ function buildBudgetBakers(
     }
     const copy = crypto.randomUUID()
     plannedIds.set(id, copy)
+    const timezone = deviceZone()
+    const rule = text(planned.recurrenceRule)
     push('planned', {
       id: copy,
       accountId,
@@ -396,8 +398,8 @@ function buildBudgetBakers(
       payee: null,
       description: text(planned.note),
       startDate,
-      recurrenceRule: text(planned.recurrenceRule),
-      timezone: deviceZone(),
+      recurrenceRule: rule && normaliseRule(rule, startDate, timezone),
+      timezone,
       autoValidate: false,
       created,
     })
