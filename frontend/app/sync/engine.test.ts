@@ -49,7 +49,7 @@ import {
 } from '../lib/wallet'
 import { decode, encode } from './codec'
 import type { WireStream } from './connection'
-import { SyncEngine } from './engine'
+import { SyncEngine, type SyncEngineDeps } from './engine'
 import {
   syncTables,
   WALLET_TABLES,
@@ -564,7 +564,17 @@ beforeEach(async () => {
 
   server = new FakeServer()
   databaseDown = false
-  engine = new SyncEngine({
+  engine = new SyncEngine(engineDeps())
+  // codec.ts needs a key to seal and open rows, so we simulate login and creating the wallet
+  loginAgain()
+  claim = claimWallet(WALLET)
+})
+
+/**
+ * Dependencies of an engine backed by the test database and the fake server
+ */
+function engineDeps(): SyncEngineDeps {
+  return {
     db: () => {
       if (databaseDown) {
         throw new Error('The local database is unreachable')
@@ -587,11 +597,8 @@ beforeEach(async () => {
       return server.sessionValid
     },
     retryDelay: 10,
-  })
-  // codec.ts needs a key to seal and open rows, so we simulate login and creating the wallet
-  loginAgain()
-  claim = claimWallet(WALLET)
-})
+  }
+}
 
 afterEach(async () => {
   await engine.stop()
@@ -1382,6 +1389,26 @@ describe('sync engine', () => {
       expect(getDomainKey(WALLET)).toEqual(key)
     })
 
+    it('opens a wallet stream again at once when its refusal arrives after the rotation ended', async () => {
+      const key = `accounts:${WALLET}`
+      server.withheld.add(key)
+      server.initial.set(`wallets:${USER}`, [await walletWire(true)])
+      await engine.start(USER)
+      engine.setDemand('test', ['wallets', 'accounts'], [WALLET])
+      await synced(`wallets:${USER}`)
+      await server.until(() => server.current(key) !== undefined)
+
+      // the server refused the stream during the rotation, and the refusal arrives after the flag cleared
+      await server.current(`wallets:${USER}`)!.reply({
+        rows: [await walletWire(false)],
+      })
+      server.withheld.delete(key)
+      server.current(key)!.fail('unavailable')
+
+      await synced(key)
+      expect(engine.status.locked).toEqual([])
+    })
+
     it('keeps a batch queued whole while another session rotates the wallet', async () => {
       let rotating = true
       server.refuse = () => rotating
@@ -1869,6 +1896,20 @@ describe('sync engine', () => {
     ).rejects.toThrow(/cannot open/)
   })
 
+  it('tries the streams of a wallet another session rotates again once they are asked for again', async () => {
+    server.failures.set(`accounts:${WALLET}`, 'unavailable')
+    await engine.start(USER)
+    engine.setDemand('test', ['accounts'], [WALLET])
+    await until(() => engine.status.locked.includes(WALLET))
+    engine.setDemand('test', [])
+    await engine.idle()
+
+    server.failures.clear()
+    engine.setDemand('test', ['accounts'], [WALLET])
+
+    await synced(`accounts:${WALLET}`)
+  })
+
   it('stops reporting a wallet as rotating elsewhere once its stream is refused for lack of access', async () => {
     server.failures.set(`accounts:${WALLET}`, 'unavailable')
     await engine.start(USER)
@@ -1877,6 +1918,14 @@ describe('sync engine', () => {
 
     // the owner's rotation ended with our access revoked
     server.failures.set(`accounts:${WALLET}`, 'permission_denied')
+    await server.current(`wallet_grants_held:${USER}`)!.reply({
+      rows: [
+        await wire(
+          syncTables.wallet_grants_held,
+          grant({ deleted: true, opTime: new Date() }),
+        ),
+      ],
+    })
 
     await until(() => !engine.status.locked.includes(WALLET))
   })
@@ -2300,6 +2349,44 @@ describe('status', () => {
       engine.status.refused.includes(`accounts:${SHARED_WALLET}`),
     )
     expect(engine.catchingUp(['accounts'], [SHARED_WALLET])).toBe(false)
+  })
+
+  it('says a wallet another session rotates is neither offline nor catching up', async () => {
+    // a backoff longer than the test, so a stream waiting out its backoff would read as offline
+    engine = new SyncEngine({ ...engineDeps(), retryDelay: 60 * 1000 })
+    server.failures.set(`accounts:${WALLET}`, 'unavailable')
+    await engine.start(USER)
+    engine.setDemand('test', ['accounts'], [WALLET])
+
+    await until(() => engine.status.locked.includes(WALLET))
+    await engine.idle()
+    expect(engine.status.offline).toBe(false)
+    expect(engine.catchingUp(['accounts'], [WALLET])).toBe(false)
+  })
+
+  it('says the app is not offline while a wallet row waits for another session to end its rotation', async () => {
+    // a backoff longer than the test, so a stream waiting out its backoff would read as offline
+    engine = new SyncEngine({ ...engineDeps(), retryDelay: 60 * 1000 })
+    server.refuse = () => true
+    server.refuseCode = 'unavailable'
+    await createLocalStore(db).applyRemote(syncTables.wallet_grants_held, [
+      grant(),
+    ])
+    await engine.start(USER)
+    engine.setDemand('test', ['wallets'])
+    await synced(`wallets:${USER}`)
+
+    await db.insert(schema.wallets).values({
+      id: WALLET,
+      name: 'Home',
+      currency: 'CHF',
+      created: JANUARY,
+      opTime: JANUARY,
+      deleted: false,
+    })
+    await until(() => engine.status.locked.includes(WALLET))
+    await engine.idle()
+    expect(engine.status.offline).toBe(false)
   })
 
   it('says everything is catching up while the app opens the session, before the engine runs', async () => {

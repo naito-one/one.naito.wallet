@@ -78,6 +78,10 @@ const DEFAULT_RETRY_DELAY = 1000
  */
 const MAX_RETRY_DELAY = 30 * 1000
 /**
+ * Delay in ms before we try the streams of a locked wallet again. Covers a rotation whose end we missed
+ */
+const LOCKED_RETRY_DELAY = 5 * 60 * 1000
+/**
  * Duration in ms after which a stream reconnects without delay when it drops
  */
 const STABLE_AFTER = 30 * 1000
@@ -230,7 +234,25 @@ export class SyncEngine {
   /**
    * Reconnection backoff per stream. Going live keeps it, so a stream whose uploads are refused after every reconnection still backs off. It resets once a stream stays open for `STABLE_AFTER`
    */
-  private retries = new Map<string, { attempts: number; at: number }>()
+  private retries = new Map<
+    string,
+    {
+      attempts: number
+      at: number
+      // the server refused the stream because another session rotates a wallet, so the server is reachable
+      locked: boolean
+    }
+  >()
+  /**
+   * When we try the streams of each locked wallet again, in case the end of the rotation never reaches us
+   *
+   * `retryWallet` and a change of the wallet's grants end the wait sooner
+   */
+  private lockedUntil = new Map<string, number>()
+  /**
+   * How many times `retryWallet` ran, per wallet
+   */
+  private walletRetries = new Map<string, number>()
   /**
    * Rows of a batch the server refused, as `${table}:${id}`. They are resent one at a time
    */
@@ -278,6 +300,7 @@ export class SyncEngine {
       window.addEventListener('online', () => {
         this.status.online = true
         this.retries.clear()
+        this.lockedUntil.clear()
         this.schedule()
       })
       window.addEventListener('offline', () => {
@@ -409,6 +432,8 @@ export class SyncEngine {
     this.connections.clear()
     this.status.refused = []
     this.retries.clear()
+    this.lockedUntil.clear()
+    this.walletRetries.clear()
     this.suspects.clear()
     this.withDeleted.clear()
     this.uploadRequests.clear()
@@ -514,7 +539,7 @@ export class SyncEngine {
   /**
    * Returns true if `tables` may still deliver missing rows, to show a loading indicator
    *
-   * Stays false after one initial sync, even if a stream reconnects. Refused streams count as caught up. Also false while offline or not syncing
+   * Stays false after one initial sync, even if a stream reconnects. Refused streams and the streams of a wallet another session rotates count as caught up. Also false while offline or not syncing
    *
    * @param walletIds Wallets to check for wallet tables
    */
@@ -533,7 +558,8 @@ export class SyncEngine {
         const key = `${name}:${domainId}`
         return (
           !this.status.caughtUp.includes(key) &&
-          !this.status.refused.includes(key)
+          !this.status.refused.includes(key) &&
+          !this.status.locked.includes(domainId)
         )
       })
     })
@@ -715,7 +741,7 @@ export class SyncEngine {
     this.status.offline =
       expectsServer &&
       (!this.status.online ||
-        [...this.retries.values()].some((r) => r.at > Date.now()))
+        [...this.retries.values()].some((r) => !r.locked && r.at > Date.now()))
     if (working) {
       return
     }
@@ -768,6 +794,16 @@ export class SyncEngine {
     for (const key of this.retries.keys()) {
       if (!wanted.has(key)) {
         this.retries.delete(key)
+      }
+    }
+    // we forget the wait of a wallet nothing asks for. asking for the wallet again tries its streams again
+    for (const walletId of this.lockedUntil.keys()) {
+      if (
+        ![...wanted.values()].some(
+          (t) => t.table.scope === 'wallet' && t.domainId === walletId,
+        )
+      ) {
+        this.lockedUntil.delete(walletId)
       }
     }
 
@@ -865,7 +901,9 @@ export class SyncEngine {
       this.status.sessionEnded ||
       this.connections.has(key) ||
       this.status.refused.includes(key) ||
-      (this.retries.get(key)?.at ?? 0) > Date.now()
+      (this.retries.get(key)?.at ?? 0) > Date.now() ||
+      (target.table.scope === 'wallet' &&
+        (this.lockedUntil.get(target.domainId) ?? 0) > Date.now())
     ) {
       return
     }
@@ -889,8 +927,11 @@ export class SyncEngine {
       onChange: () => this.updateBusy(),
     })
     const openedAt = Date.now()
+    const walletRetries = this.walletRetries.get(target.domainId) ?? 0
     this.connections.set(key, connection)
-    void connection.closed.then(() => this.onClosed(connection, openedAt))
+    void connection.closed.then(() =>
+      this.onClosed(connection, openedAt, walletRetries),
+    )
   }
 
   /**
@@ -914,6 +955,9 @@ export class SyncEngine {
   }
 
   private unmarkLocked(walletIds: string[]) {
+    for (const walletId of walletIds) {
+      this.lockedUntil.delete(walletId)
+    }
     if (walletIds.some((id) => this.status.locked.includes(id))) {
       this.status.locked = this.status.locked.filter(
         (id) => !walletIds.includes(id),
@@ -922,10 +966,14 @@ export class SyncEngine {
   }
 
   /**
-   * Reconnect the streams of `walletId` now instead of after their backoff
+   * Reconnect the streams of `walletId` now, without waiting out their backoff or the end of a rotation
    */
   retryWallet(walletId: string) {
     this.unmarkLocked([walletId])
+    this.walletRetries.set(
+      walletId,
+      (this.walletRetries.get(walletId) ?? 0) + 1,
+    )
     for (const key of this.retries.keys()) {
       if (key.endsWith(`:${walletId}`)) {
         this.retries.delete(key)
@@ -984,16 +1032,27 @@ export class SyncEngine {
     return [...wallets]
   }
 
-  private onClosed(connection: Connection, openedAt: number) {
+  /**
+   * @param walletRetries How many times `retryWallet` had run on the stream's domain when the stream opened
+   */
+  private onClosed(
+    connection: Connection,
+    openedAt: number,
+    walletRetries: number,
+  ) {
     try {
-      this.handleClosed(connection, openedAt)
+      this.handleClosed(connection, openedAt, walletRetries)
     } finally {
       // busy until `handleClosed` is done, because not every path schedules a pass
       this.updateBusy()
     }
   }
 
-  private handleClosed(connection: Connection, openedAt: number) {
+  private handleClosed(
+    connection: Connection,
+    openedAt: number,
+    walletRetries: number,
+  ) {
     const { key } = connection
     if (this.connections.get(key) === connection) {
       this.connections.delete(key)
@@ -1011,15 +1070,26 @@ export class SyncEngine {
       // closed without an error, like a refused WebSocket upgrade. only HTTP tells an ended session from a network failure
       void this.track(this.probeSession())
     }
-    if (connection.table.scope === 'wallet') {
-      if (code === 'unavailable') {
+    const locked = connection.table.scope === 'wallet' && code === 'unavailable'
+    if (locked) {
+      // the rotation may have ended after the server refused this stream. if `retryWallet` ran since the stream opened, we open it again at once instead of waiting
+      if (
+        (this.walletRetries.get(connection.domainId) ?? 0) === walletRetries
+      ) {
         this.markLocked([connection.domainId])
-      } else if (code === 'permission_denied' || code === 'not_found') {
-        // access or the wallet is gone, so no rotation is pending. the stream never goes live, so we clear the mark here
-        this.unmarkLocked([connection.domainId])
-        if (code === 'not_found') {
-          void this.track(this.walletGone(connection.domainId))
-        }
+        this.lockedUntil.set(
+          connection.domainId,
+          Date.now() + LOCKED_RETRY_DELAY,
+        )
+      }
+    } else if (
+      connection.table.scope === 'wallet' &&
+      (code === 'permission_denied' || code === 'not_found')
+    ) {
+      // access or the wallet is gone, so no rotation is pending. the stream never goes live, so we clear the mark here
+      this.unmarkLocked([connection.domainId])
+      if (code === 'not_found') {
+        void this.track(this.walletGone(connection.domainId))
       }
     }
     if (
@@ -1028,7 +1098,7 @@ export class SyncEngine {
     ) {
       // retried once grants change, see onApplied
       this.status.refused = [...this.status.refused, key]
-    } else {
+    } else if (!locked) {
       const attempts =
         Date.now() - openedAt > STABLE_AFTER
           ? 0
@@ -1037,7 +1107,11 @@ export class SyncEngine {
         attempts,
         this.deps.retryDelay ?? DEFAULT_RETRY_DELAY,
       )
-      this.retries.set(key, { attempts, at: Date.now() + delay })
+      this.retries.set(key, {
+        attempts,
+        at: Date.now() + delay,
+        locked: code === 'unavailable',
+      })
     }
     this.schedule()
   }
@@ -1147,7 +1221,7 @@ export class SyncEngine {
           ? err.reason?.code
           : undefined
       if (code === 'unavailable') {
-        // refused until the rotation ends. the batch stays queued and the stream reconnects with backoff
+        // refused until the rotation ends. the batch stays queued until the stream opens again
         this.markLocked(this.walletsOf(connection, rows))
         return false
       }
@@ -1251,6 +1325,10 @@ export class SyncEngine {
     }
     // a new key may open a refused stream, an unopened row, or a missing wallet
     this.status.refused = []
+    // a changed grant may end a rotation's lock, or the access to the wallet
+    for (const walletId of touched) {
+      this.lockedUntil.delete(walletId)
+    }
     await this.retryUndecoded()
     void this.track(this.fetchWallets(touched))
     this.schedule()
@@ -1388,9 +1466,10 @@ export class SyncEngine {
   // schedule a pass for the next reconnection retry
   private wakeForNextChange() {
     const now = Date.now()
-    const wakes = [...this.retries.values()]
-      .map((r) => r.at)
-      .filter((at) => at > now)
+    const wakes = [
+      ...[...this.retries.values()].map((r) => r.at),
+      ...this.lockedUntil.values(),
+    ].filter((at) => at > now)
     if (wakes.length > 0) {
       this.schedule(Math.min(...wakes) - now + 1, true)
     }

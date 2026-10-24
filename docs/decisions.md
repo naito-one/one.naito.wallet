@@ -168,6 +168,8 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Filtering a rotating wallet's row per session** on the `wallets` stream. A session whose stream stays connected through the rotation would never be sent the re-encrypted row again, since its cursor moves on with the other wallets' rows.
 
+**Reconnecting a wallet stream refused as `unavailable` with the usual backoff.** A rotation lasts minutes, so the stream spent all of it in backoff. The app read as offline while the server answered every other stream, and a wallet that never synced showed as loading for the whole rotation. The end of a rotation reaches the device as the wallet's flag clearing or a grant on it changing, so the stream waits for those instead. A retry every five minutes covers a device that misses both, such as one without the `wallets` stream open when another session abandons its rotation.
+
 ### Client
 
 **Synchronising the device's settings.** Whether amounts are masked is a choice about the screen in front of you, not about the data, so carrying it to another device would be answering a question nobody asked there. It lives in local storage instead.
