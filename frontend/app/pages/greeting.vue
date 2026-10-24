@@ -7,7 +7,12 @@ import {
   GREETING_NICKNAME_MAX_LENGTH,
   introduces,
 } from '~/lib/crypto/greeting'
-import { acceptGreeting, latestPeers } from '~/lib/session'
+import {
+  acceptGreeting,
+  latestPeers,
+  lockedSession,
+  session,
+} from '~/lib/session'
 import { runAfterRedraw } from '~/utils'
 
 const route = useRoute()
@@ -16,6 +21,14 @@ const toast = useToast()
 const failed = useErrorToast()
 const { $sync } = useNuxtApp()
 const { t, localeProperties } = useI18n()
+
+// a locked session is unlocked by UnlockModal. after login, we come back to this page with the same link
+if (!session.value && !lockedSession.value) {
+  await navigateTo(
+    { path: localePath('/login'), query: { redirect: route.fullPath } },
+    { replace: true },
+  )
+}
 
 const greeting = computed(() => {
   try {

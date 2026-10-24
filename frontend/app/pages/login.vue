@@ -9,12 +9,13 @@ definePageMeta({
   layout: 'logged-out',
 })
 
-const localePath = useLocalePath()
 const { t } = useI18n()
 const failed = useErrorToast()
+const route = useRoute()
+const afterLogin = useAfterLogin()
 
 if (session.value) {
-  await navigateTo(localePath('/'), {
+  await navigateTo(afterLogin.value, {
     replace: true,
   })
 }
@@ -61,7 +62,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
 
     // TODO: store the fact that you have logged in at some point, so if you try to use the app without logging in, you get a warning (non-paid users can use the app client-only without creating an account)
 
-    await navigateTo(localePath('/'))
+    await navigateTo(afterLogin.value)
   } catch (e) {
     // TODO: i18n error title
     failed('Login failed', e)
@@ -131,9 +132,11 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     }}</UButton>
 
     <div class="mt-6 flex gap-2 text-center">
-      <ULink class="text-primary underline" to="/signup">{{
-        $t('pages.login.createAccount')
-      }}</ULink>
+      <ULink
+        class="text-primary underline"
+        :to="{ path: '/signup', query: route.query }"
+        >{{ $t('pages.login.createAccount') }}</ULink
+      >
       <ULink class="text-primary underline" to="/">{{
         $t('pages.login.noAccount')
       }}</ULink>

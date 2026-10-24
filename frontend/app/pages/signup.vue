@@ -10,12 +10,13 @@ definePageMeta({
   layout: 'logged-out',
 })
 
-const localePath = useLocalePath()
 const { t } = useI18n()
 const failed = useErrorToast()
+const route = useRoute()
+const afterLogin = useAfterLogin()
 
 if (session.value) {
-  await navigateTo(localePath('/'), {
+  await navigateTo(afterLogin.value, {
     replace: true,
   })
 }
@@ -69,7 +70,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
 
     // TODO: store that the user logged in once, so using the app logged out shows a warning. non-paid users can use the app without an account, but someone who had one probably wants to keep syncing
 
-    await navigateTo(localePath('/'))
+    await navigateTo(afterLogin.value)
   } catch (e) {
     // TODO: i18n error title
     failed('Signup failed', e)
@@ -217,9 +218,11 @@ onMounted(() => {
     </UForm>
 
     <div class="mt-6 flex gap-2 text-center">
-      <ULink class="text-primary underline" to="/login">{{
-        $t('pages.signup.withAccount')
-      }}</ULink>
+      <ULink
+        class="text-primary underline"
+        :to="{ path: '/login', query: route.query }"
+        >{{ $t('pages.signup.withAccount') }}</ULink
+      >
       <ULink class="text-primary underline" to="/">{{
         $t('pages.login.noAccount')
       }}</ULink>
