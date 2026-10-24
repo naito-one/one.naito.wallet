@@ -60,8 +60,6 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     // asked in the submit handler, because browsers favour a request made in a click. not awaited, so a prompt doesn't delay the redirect
     void requestPersistence()
 
-    // TODO: store the fact that you have logged in at some point, so if you try to use the app without logging in, you get a warning (non-paid users can use the app client-only without creating an account)
-
     await navigateTo(afterLogin.value)
   } catch (e) {
     // TODO: i18n error title

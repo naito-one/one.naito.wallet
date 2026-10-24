@@ -28,7 +28,6 @@ export default function useWalletData(walletId: MaybeRefOrGetter<string>) {
     query: labels,
   } = useWalletLabels(walletId)
 
-  // TODO: only query the labels of the records on screen once the record list paginates
   const recordLabels = liveIncrementalQuery(
     () =>
       db
