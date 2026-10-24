@@ -21,6 +21,8 @@ if (session.value) {
   })
 }
 
+const isDev = useIsDev()
+
 const client = getRequestClient()
 
 const schema = computed(() =>
@@ -122,11 +124,12 @@ onMounted(() => {
         name="username"
         class="mt-6"
       >
-        <!-- TODO: make input disabled for prod -->
+        <!-- allow arbitrary usernames on dev -->
         <UInput
           variant="subtle"
           v-model="state.username"
           :placeholder="$t('pages.signup.form.generating')"
+          :disabled="!isDev"
         >
           <template #trailing>
             <IconButton

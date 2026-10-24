@@ -6,7 +6,7 @@ import type { NavigationMenuItem } from '@nuxt/ui'
 import { preferences, setPreferences } from '~/lib/preferences'
 
 // `<DevOnly>` only renders under the dev server, so a deployed dev build checks its environment instead
-const showDevTools = import.meta.appEnv !== 'prod' && false
+const showDevTools = useIsDev()
 
 const runtimeConfig = useRuntimeConfig()
 const { t, localeProperties } = useI18n()

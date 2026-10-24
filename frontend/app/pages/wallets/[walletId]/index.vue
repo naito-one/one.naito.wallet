@@ -16,7 +16,7 @@ definePageMeta({
 const route = useRoute()
 
 // `<DevOnly>` only renders under the dev server, so a deployed dev build checks its environment instead
-const showDevTools = import.meta.appEnv !== 'prod'
+const showDevTools = useIsDev()
 
 // the global wallet middleware already checked that walletId is a UUID, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)

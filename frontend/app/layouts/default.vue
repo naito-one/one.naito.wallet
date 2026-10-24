@@ -3,7 +3,7 @@ import { pg } from '~/db/database'
 import { session } from '~/lib/session'
 
 // `<DevOnly>` only renders under the dev server, so a deployed dev build checks its environment instead
-const showDevTools = import.meta.appEnv !== 'prod'
+const showDevTools = useIsDev()
 
 const { t, localeProperties } = useI18n()
 const route = useRoute()
