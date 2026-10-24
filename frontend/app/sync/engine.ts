@@ -439,13 +439,22 @@ export class SyncEngine {
    * Wait until `tables` completed their initial sync and uploaded their queued rows, for work that needs a complete local copy
    *
    * @param walletIds Wallets whose wallet tables to sync
-   * @param options `timeout` in ms. `everyRowOpened` also waits until every row could be opened
+   * @param options `timeout` in ms. `everyRowOpened` also waits until every row could be opened. `signal` stops waiting
    * @throws Error if the engine isn't running, or on timeout
+   * @throws The reason of `signal` once it aborts
    */
   async settle(
     tables: SyncTableName[],
     walletIds: string[] = [],
-    { timeout = SETTLE_TIMEOUT, everyRowOpened = false } = {},
+    {
+      timeout = SETTLE_TIMEOUT,
+      everyRowOpened = false,
+      signal,
+    }: {
+      timeout?: number
+      everyRowOpened?: boolean
+      signal?: AbortSignal
+    } = {},
   ) {
     const source = `settle:${crypto.randomUUID()}`
     this.setDemand(source, tables, walletIds)
@@ -461,11 +470,14 @@ export class SyncEngine {
       },
       { deep: true },
     )
+    const onAbort = () => wake?.()
+    signal?.addEventListener('abort', onAbort)
     try {
       const deadline = Date.now() + timeout
       // reported on timeout
       let reason: string | undefined = 'nothing was checked yet'
       while (reason) {
+        signal?.throwIfAborted()
         if (Date.now() > deadline) {
           throw new Error(
             `Timed out syncing ${tables.join(', ')}, since ${reason}`,
@@ -488,6 +500,7 @@ export class SyncEngine {
       }
     } finally {
       stop()
+      signal?.removeEventListener('abort', onAbort)
       this.setDemand(source, [])
     }
   }

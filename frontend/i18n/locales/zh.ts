@@ -932,10 +932,6 @@ export default {
          */
         openUnopened: '此钱包无法打开',
         /**
-         * Tooltip of the button that continues a key rotation an ended session left behind
-         */
-        continueRotation: '继续更换密钥',
-        /**
          * Tooltip of the button that opens the modal to rename a wallet
          */
         rename: '重命名',
@@ -1093,29 +1089,6 @@ export default {
        * Title of the error notification shown when the access could not be taken away
        */
       failed: '撤销失败',
-    },
-    walletContinueRotationModal: {
-      /**
-       * Title of the modal asking the user to confirm continuing a key rotation an ended session left behind
-       */
-      title: '继续更换密钥？',
-      /**
-       * Paragraph of the continue rotation modal explaining what continuing here does, where the name of the wallet is interpolated as {name}
-       */
-      warning:
-        '「{name}」的密钥更换是在此设备上由一个已结束的会话开始的，其数据还留在这里。只有当你是在此设备上开始它时才继续。如果另一台设备正在更换，在此继续会使那次更换停滞。',
-      /**
-       * Label of the button that confirms continuing the key rotation
-       */
-      continue: '继续',
-      /**
-       * Tooltip of the button that confirms continuing the key rotation
-       */
-      continueTooltip: '在此设备上继续更换密钥',
-      /**
-       * Title of the error notification shown when the key rotation could not be continued
-       */
-      failed: '继续更换密钥失败',
     },
     shareKnownUser: {
       /**

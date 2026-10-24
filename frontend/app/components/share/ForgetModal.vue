@@ -200,12 +200,7 @@ async function onConfirm() {
           userId,
           accessLevel,
         }))
-      // a rotation left by an ended session has to be taken over first
-      if ($rotation.status.stuck.includes(walletId)) {
-        await $rotation.takeOver(walletId)
-      } else {
-        await $rotation.rotate(walletId, kept)
-      }
+      await $rotation.rotate(walletId, kept)
       done.rotated.push(walletId)
     }
     for (const item of received.value) {

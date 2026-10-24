@@ -262,7 +262,7 @@ export namespace sync {
         ack?: string
 
         /**
-         * Set with `ack`: when the newest row of the batch was stored. The client moves its cursor to it, since we don't push a client its own writes back
+         * When the newest row of the batch was stored. Sent with `ack`. The client moves its cursor to it, because we never push its own writes back to it
          * 
          * Unset when last-write-wins kept every stored row
          */
@@ -450,9 +450,18 @@ export namespace wallets {
         /**
          * Take the lock over from another session of the owner
          * 
-         * Used when the session that started the rotation on this device expired or lost its token
+         * Used to start a rotation over from another device when the device that started it is lost (docs/security-whitepaper.md, Section 8.3)
          */
         takeOver?: boolean
+    }
+
+    export interface LockResponse {
+        /**
+         * True if the caller's session took the lock with this call, false if it already held it
+         * 
+         * A rotation past its first stage that takes the lock again learns that another session took it over and released it
+         */
+        acquired: boolean
     }
 
     export class ServiceClient {
@@ -486,8 +495,10 @@ export namespace wallets {
          * 
          * Every other session loses access to the wallet until this session unlocks it. Locking again from the same session succeeds, so a rotation can resume. With `takeOver`, it also succeeds when another session holds the lock
          */
-        public async lockRotation(id: string, params: LockParams): Promise<void> {
-            await this.baseClient.callTypedAPI("POST", `/api/wallets/${encodeURIComponent(id)}/rotation`, JSON.stringify(params))
+        public async lockRotation(id: string, params: LockParams): Promise<LockResponse> {
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI("POST", `/api/wallets/${encodeURIComponent(id)}/rotation`, JSON.stringify(params))
+            return await resp.json() as LockResponse
         }
 
         /**

@@ -16,11 +16,20 @@ interface RotationParams {
   id: string
 }
 
+interface LockResponse {
+  /**
+   * True if the caller's session took the lock with this call, false if it already held it
+   *
+   * A rotation past its first stage that takes the lock again learns that another session took it over and released it
+   */
+  acquired: boolean
+}
+
 interface LockParams extends RotationParams {
   /**
    * Take the lock over from another session of the owner
    *
-   * Used when the session that started the rotation on this device expired or lost its token
+   * Used to start a rotation over from another device when the device that started it is lost (docs/security-whitepaper.md, Section 8.3)
    */
   takeOver?: boolean
 }
@@ -57,7 +66,7 @@ export const lockRotation = api(
     method: 'POST',
     path: '/api/wallets/:id/rotation',
   },
-  async ({ id, takeOver }: LockParams): Promise<void> => {
+  async ({ id, takeOver }: LockParams): Promise<LockResponse> => {
     const result = await orBadRequest(lockWallet(caller(), id, takeOver))
     if (result === 'not_owner') {
       throw APIError.permissionDenied(
@@ -69,6 +78,7 @@ export const lockRotation = api(
         'another session is rotating this wallet',
       )
     }
+    return { acquired: result === 'acquired' }
   },
 )
 

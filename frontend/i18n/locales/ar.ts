@@ -946,10 +946,6 @@ export default {
          */
         openUnopened: 'لا يمكن فتح هذه المحفظة',
         /**
-         * Tooltip of the button that continues a key rotation an ended session left behind
-         */
-        continueRotation: 'متابعة تبديل المفتاح',
-        /**
          * Tooltip of the button that opens the modal to rename a wallet
          */
         rename: 'إعادة التسمية',
@@ -1109,29 +1105,6 @@ export default {
        * Title of the error notification shown when the access could not be taken away
        */
       failed: 'فشل سحب الوصول',
-    },
-    walletContinueRotationModal: {
-      /**
-       * Title of the modal asking the user to confirm continuing a key rotation an ended session left behind
-       */
-      title: 'متابعة تبديل المفتاح؟',
-      /**
-       * Paragraph of the continue rotation modal explaining what continuing here does, where the name of the wallet is interpolated as {name}
-       */
-      warning:
-        'بدأ تبديل مفتاح "{name}" على هذا الجهاز في جلسة انتهت منذ ذلك الحين، وبياناته تنتظر هنا. لا تتابع إلا إذا كنت قد بدأته على هذا الجهاز. وإذا كان جهاز آخر يبدّل المفتاح الآن، فإن المتابعة هنا تُعطّل ذلك التبديل.',
-      /**
-       * Label of the button that confirms continuing the key rotation
-       */
-      continue: 'متابعة',
-      /**
-       * Tooltip of the button that confirms continuing the key rotation
-       */
-      continueTooltip: 'متابعة تبديل المفتاح على هذا الجهاز',
-      /**
-       * Title of the error notification shown when the key rotation could not be continued
-       */
-      failed: 'فشلت متابعة تبديل المفتاح',
     },
     shareKnownUser: {
       /**

@@ -18,6 +18,7 @@ import { createLocalStore } from '~/sync/store'
 import { coercedString, runAfterRedraw } from '~/utils'
 import {
   walletGrants,
+  walletRotations,
   wallets,
   type KnownUser,
   type WalletGrant,
@@ -27,7 +28,6 @@ const localePath = useLocalePath()
 const toast = useToast()
 const { t } = useI18n()
 const failed = useErrorToast()
-const accessLevelLabel = useAccessLevelLabel()
 const { $sync, $rotation } = useNuxtApp()
 
 // a locked session is unlocked in place, see layouts/default.vue
@@ -92,8 +92,17 @@ const progress = ref('')
 // on an untrusted device, the rotations after a password change are lost with the tab
 const untrusted = computed(() => untrustedSession())
 
+/**
+ * Wallets this device is rotating, whose lock no other session holds
+ */
+function runningHere() {
+  return $rotation.status.rotating.filter(
+    (id) => !$rotation.status.stuck.includes(id),
+  )
+}
+
 // a running rotation must finish first. the change would wrap its key for the new account keys before its rows are re-encrypted
-const rotatingHere = computed(() => $rotation.status.rotating.length > 0)
+const rotatingHere = computed(() => runningHere().length > 0)
 
 /**
  * A wallet the user owns, with the grants they issued on it. The rotation after the password change reissues or drops each grant
@@ -102,6 +111,10 @@ interface Owned {
   walletId: string
   name: string
   issued: { grant: WalletGrant; peer: KnownUser }[]
+  /**
+   * True if another session holds the wallet's rotation lock. We take the rotation over from this device's copy before changing the password (docs/security-whitepaper.md, Section 8.3)
+   */
+  takeOver: boolean
 }
 
 /**
@@ -124,6 +137,20 @@ watch(confirming, (value) => {
 const shared = computed(
   () => confirming.value?.filter(({ issued }) => issued.length > 0) ?? [],
 )
+
+/**
+ * The wallets whose rotation is taken over from another session
+ */
+const takingOver = computed(
+  () => confirming.value?.filter(({ takeOver }) => takeOver) ?? [],
+)
+
+/**
+ * Ids of the wallets another session is rotating that this device doesn't store. We can't take their rotation over, so they stay locked
+ */
+const leftRotating = ref<string[]>([])
+
+const understoodTakeOver = ref(false)
 
 /**
  * Every peer in the confirmation, without duplicates
@@ -150,7 +177,7 @@ function checkCanChange() {
   if (!session.value?.trusted) {
     throw new Error(t('pages.settings.changePassword.blockedUntrusted'))
   }
-  if ($rotation.status.rotating.length > 0) {
+  if (runningHere().length > 0) {
     throw new Error(t('pages.settings.changePassword.blockedRotating'))
   }
 }
@@ -173,9 +200,16 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     // the server refuses a change missing any known-users entry, and a first sync skips the deleted ones
     await $sync.resyncKnownUsers()
     await $sync.settle(REKEYED_TABLES, [], { everyRowOpened: true })
+    // their rows carry the rotation flags we take over. a wallet shared by someone unverified never opens, so we don't wait for every row
+    await $sync.settle(['wallets'])
     const { grants, knownUsers } =
       await createLocalStore(db).grantsAndKnownUsers()
     const peers = latestPeers(knownUsers)
+    // the server's flag, or a stream locked before the flag arrived
+    const flagged = new Set([
+      ...(await db.select().from(walletRotations)).map((r) => r.walletId),
+      ...$sync.status.locked,
+    ])
     // every wallet the user owns is rotated, even those not stored here
     const owned = await db
       .select({
@@ -191,9 +225,18 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
           not(walletGrants.deleted),
         ),
       )
-    confirming.value = owned.map(({ walletId, name }) => ({
+    // taking a rotation over deletes what this device doesn't store, so the wallet's own row has to be here
+    leftRotating.value = owned
+      .filter(({ walletId, name }) => flagged.has(walletId) && name === null)
+      .map(({ walletId }) => walletId)
+    understoodTakeOver.value = false
+    const rotatable = owned.filter(
+      ({ walletId, name }) => !flagged.has(walletId) || name !== null,
+    )
+    confirming.value = rotatable.map(({ walletId, name }) => ({
       walletId,
       name: name ?? walletId,
+      takeOver: flagged.has(walletId),
       // we drop grants of forgotten users. we can't verify their keys anymore, so we would have to trust the server
       issued: grants
         .filter(
@@ -228,16 +271,19 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
  */
 async function onConfirm() {
   const owned = confirming.value
-  if (!owned || busy.value) {
+  if (
+    !owned ||
+    busy.value ||
+    (takingOver.value.length > 0 && !understoodTakeOver.value)
+  ) {
     return
   }
   busy.value = true
   // make sure we draw the confirm button as loading before we start doing the work
   await runAfterRedraw()
-  const kept = owned.map(({ walletId, name, issued }) => ({
-    walletId,
-    name,
-    grants: issued
+  const kept = owned.map((wallet) => ({
+    wallet,
+    grants: wallet.issued
       .filter(({ grant }) => keep[grant.id])
       .map(({ grant: { id, userId, accessLevel } }) => ({
         id,
@@ -245,17 +291,35 @@ async function onConfirm() {
         accessLevel,
       })),
   }))
+  const takeOvers = kept.filter(({ wallet }) => wallet.takeOver)
+  const total = takeOvers.length + 1 + kept.length
+  const showStep = (current: number, text: string) => {
+    progress.value = `${t('pages.settings.changePassword.progress', { current, total })} ${text}`
+  }
   try {
     checkCanChange()
+    // the server refuses the password change while another session holds a wallet's flag, since the change rewrites our grant on it
+    for (const [i, { wallet, grants }] of takeOvers.entries()) {
+      showStep(
+        i + 1,
+        t('pages.settings.changePassword.takingOver', { name: wallet.name }),
+      )
+      try {
+        await $rotation.takeOver(wallet.walletId, grants)
+      } catch (e) {
+        // the stored takeover is retried in the background
+        void $rotation.resume()
+        throw e
+      }
+      // confirming again after a failure doesn't take this wallet over twice
+      wallet.takeOver = false
+    }
     const next = nextAccountKeys(state.newPassword)
     // stored before the keys change, so the rotations resume if the device stops right after
-    for (const { walletId, grants } of kept) {
-      await $rotation.prepare(walletId, grants, next.sign.publicKey)
+    for (const { wallet, grants } of kept) {
+      await $rotation.prepare(wallet.walletId, grants, next.sign.publicKey)
     }
-    progress.value = `${t('pages.settings.changePassword.progress', {
-      current: 1,
-      total: kept.length + 1,
-    })} ${t('pages.settings.changePassword.replacing')}`
+    showStep(takeOvers.length + 1, t('pages.settings.changePassword.replacing'))
     const { grants, knownUsers } =
       await createLocalStore(db).grantsAndKnownUsers()
     let rekeyed
@@ -264,8 +328,8 @@ async function onConfirm() {
     } catch (e) {
       // the server refused, so we cancel the rotations. without an answer the change may have gone through, so we keep them
       if (e instanceof APIError) {
-        for (const { walletId } of kept) {
-          await $rotation.discard(walletId)
+        for (const { wallet } of kept) {
+          await $rotation.discard(wallet.walletId)
         }
       }
       throw e
@@ -280,12 +344,12 @@ async function onConfirm() {
   }
   // the modal stays open during the rotations, to show the progress
   try {
-    for (const [i, { walletId, name, grants }] of kept.entries()) {
-      progress.value = `${t('pages.settings.changePassword.progress', {
-        current: i + 2,
-        total: kept.length + 1,
-      })} ${t('pages.settings.changePassword.rotating', { name })}`
-      await $rotation.rotate(walletId, grants)
+    for (const [i, { wallet, grants }] of kept.entries()) {
+      showStep(
+        takeOvers.length + 2 + i,
+        t('pages.settings.changePassword.rotating', { name: wallet.name }),
+      )
+      await $rotation.rotate(wallet.walletId, grants)
     }
     toast.add({
       title: t('pages.settings.changePassword.succeeded'),
@@ -400,7 +464,11 @@ async function onConfirm() {
     <template #body>
       <div v-if="confirming" class="flex flex-col gap-3">
         <!-- we list everyone who keeps access, because the server could swap a peer for an old known-users entry whose keys it knows -->
-        <i18n-t keypath="pages.settings.changePassword.confirm.verify" tag="p">
+        <i18n-t
+          v-if="shared.length > 0"
+          keypath="pages.settings.changePassword.confirm.verify"
+          tag="p"
+        >
           <template v-slot:more>
             <UTooltip arrow :text="$t('general.threatModel')">
               <ULink
@@ -415,23 +483,47 @@ async function onConfirm() {
           <h3 class="mb-2 font-semibold">
             {{ $t('general.walletHeading', { name: wallet.name }) }}
           </h3>
-          <ul class="flex flex-col gap-2">
-            <li
-              v-for="{ grant, peer } of wallet.issued"
-              :key="grant.id"
-              class="flex items-center gap-2"
-            >
-              <ShareKnownUser
-                :peer="peer"
-                :check="checks.get(peer.id)"
-                :can-forget="false"
-                class="grow"
-              />
-              <span>{{ accessLevelLabel(grant) }}</span>
-              <UCheckbox v-model="keep[grant.id]" size="xl" :disabled="busy" />
-            </li>
-          </ul>
+          <WalletKeepAccess
+            v-model:keep="keep"
+            :issued="wallet.issued"
+            :checks="checks"
+            :disabled="busy"
+          />
         </div>
+
+        <template v-if="takingOver.length > 0">
+          <UAlert
+            color="warning"
+            variant="subtle"
+            icon="material-symbols:warning-outline-rounded"
+          >
+            <template #description>
+              <p>
+                {{
+                  $t('pages.settings.changePassword.confirm.takeOver', {
+                    names: takingOver.map(({ name }) => `"${name}"`).join(', '),
+                  })
+                }}
+              </p>
+              <p class="mt-2 font-semibold">
+                {{ $t('general.takeOverWarning') }}
+              </p>
+            </template>
+          </UAlert>
+          <UCheckbox
+            v-model="understoodTakeOver"
+            size="xl"
+            :disabled="busy"
+            :label="$t('general.takeOverUnderstand')"
+          />
+        </template>
+        <p v-if="leftRotating.length > 0">
+          {{
+            $t('pages.settings.changePassword.confirm.leftRotating', {
+              ids: leftRotating.join(', '),
+            })
+          }}
+        </p>
 
         <div v-if="!progress" class="mt-3 flex gap-2">
           <UButton
@@ -443,7 +535,12 @@ async function onConfirm() {
           >
             {{ $t('general.cancel') }}
           </UButton>
-          <UButton block :loading="busy" @click="onConfirm">
+          <UButton
+            block
+            :loading="busy"
+            :disabled="takingOver.length > 0 && !understoodTakeOver"
+            @click="onConfirm"
+          >
             {{ $t('general.confirm') }}
           </UButton>
         </div>

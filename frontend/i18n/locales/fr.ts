@@ -956,10 +956,6 @@ export default {
          */
         openUnopened: 'Ce portefeuille ne peut pas être ouvert',
         /**
-         * Tooltip of the button that continues a key rotation an ended session left behind
-         */
-        continueRotation: 'Continuer la rotation',
-        /**
          * Tooltip of the button that opens the modal to rename a wallet
          */
         rename: 'Renommer',
@@ -1122,29 +1118,6 @@ export default {
        * Title of the error notification shown when the access could not be taken away
        */
       failed: 'Échec de la révocation',
-    },
-    walletContinueRotationModal: {
-      /**
-       * Title of the modal asking the user to confirm continuing a key rotation an ended session left behind
-       */
-      title: 'Continuer la rotation de clé ?',
-      /**
-       * Paragraph of the continue rotation modal explaining what continuing here does, where the name of the wallet is interpolated as {name}
-       */
-      warning:
-        "La rotation de clé de « {name} » a été lancée sur cet appareil par une session qui s'est terminée depuis, et ses données attendent ici. Ne continuez que si vous l'avez lancée sur cet appareil. Si un autre appareil est en train de la faire, continuer ici bloquera cette rotation.",
-      /**
-       * Label of the button that confirms continuing the key rotation
-       */
-      continue: 'Continuer',
-      /**
-       * Tooltip of the button that confirms continuing the key rotation
-       */
-      continueTooltip: 'Continuer la rotation de clé sur cet appareil',
-      /**
-       * Title of the error notification shown when the key rotation could not be continued
-       */
-      failed: 'Échec de la reprise de la rotation',
     },
     shareKnownUser: {
       /**

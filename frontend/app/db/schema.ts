@@ -304,6 +304,14 @@ export const keyRotations = p.pgTable('key_rotations', {
    * Grants the owner keeps, besides their own. The new key is rewrapped for exactly these
    */
   keep: p.jsonb().$type<KeptGrant[]>().notNull(),
+  /**
+   * True if the rotation takes over a rotation another device started and never completed. This device's copy of the wallet replaces whatever the server holds
+   */
+  fromLocalCopy: p.boolean('from_local_copy').notNull().default(false),
+  /**
+   * True once this rotation set the flag on the server. If the flag is free again later, another session took the rotation over and completed it
+   */
+  flagTaken: p.boolean('flag_taken').notNull().default(false),
   // `PK_S` of the account running the rotation. a session with other keys doesn't run it
   signingPublicKey: bytea('signing_public_key').notNull(),
   startedAt: p

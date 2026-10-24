@@ -61,7 +61,7 @@ const revoking = ref<{
 } | null>(null)
 const deleting = ref<WalletItem | null>(null)
 const exporting = ref<WalletItem | null>(null)
-const continuing = ref<WalletItem | null>(null)
+const takingOver = ref<WalletItem | null>(null)
 // id of the wallet being copied
 const forking = ref<string | null>(null)
 // the wallet we couldn't fully download, whose fork the user has to confirm
@@ -173,7 +173,7 @@ async function copy(item: WalletItem) {
         :forking="forking === item.wallet.id"
         :busy="forking !== null"
         @offline="setOffline(item, $event)"
-        @continue-rotation="continuing = item"
+        @take-over-rotation="takingOver = item"
         @share="sharing = item"
         @rename="editing = item.wallet"
         @fork="fork(item)"
@@ -207,5 +207,5 @@ async function copy(item: WalletItem) {
     :busy="forking !== null"
     @confirm="copy"
   />
-  <WalletContinueRotationModal v-model="continuing" />
+  <WalletTakeOverRotationModal v-model="takingOver" :peers="peers" />
 </template>

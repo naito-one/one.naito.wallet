@@ -1,5 +1,5 @@
 {
-  "id": "a98964d8-46e9-4f87-89d4-86b32075c949",
+  "id": "b7ef188e-d0ff-4970-9eac-495cf1f4dc02",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -230,6 +230,20 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
+        },
+        "from_local_copy": {
+          "name": "from_local_copy",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "flag_taken": {
+          "name": "flag_taken",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "signing_public_key": {
           "name": "signing_public_key",

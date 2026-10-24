@@ -29,7 +29,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   offline: [keep: boolean]
-  continueRotation: []
+  takeOverRotation: []
   share: []
   rename: []
   fork: []
@@ -158,12 +158,17 @@ const actions = computed<Action[]>(() => {
       disabled: item.unopened || item.revoked || item.rotating,
       select: () => emit('offline', !props.keptOffline),
     },
-    // FIXME: doesn't match the mockup. never shown, because rotations resume automatically
+    // a rotation this session runs needs no takeover, unless another session holds its lock. an untrusted device would lose the rotation with the tab
     {
       icon: 'material-symbols:lock-reset-rounded',
-      text: t('components.walletEntry.actions.continueRotation'),
-      visible: item.stuck,
-      select: () => emit('continueRotation'),
+      text: t('components.walletEntry.actions.takeOverRotation'),
+      visible:
+        trusted.value &&
+        item.owner &&
+        item.rotating &&
+        (!item.rotatingHere || item.stuck) &&
+        !item.unopened,
+      select: () => emit('takeOverRotation'),
     },
     {
       icon: 'material-symbols:share-outline',

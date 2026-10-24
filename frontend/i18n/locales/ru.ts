@@ -956,10 +956,6 @@ export default {
          */
         openUnopened: 'Этот кошелёк нельзя открыть',
         /**
-         * Tooltip of the button that continues a key rotation an ended session left behind
-         */
-        continueRotation: 'Продолжить смену ключа',
-        /**
          * Tooltip of the button that opens the modal to rename a wallet
          */
         rename: 'Переименовать',
@@ -1120,29 +1116,6 @@ export default {
        * Title of the error notification shown when the access could not be taken away
        */
       failed: 'Не удалось отозвать доступ',
-    },
-    walletContinueRotationModal: {
-      /**
-       * Title of the modal asking the user to confirm continuing a key rotation an ended session left behind
-       */
-      title: 'Продолжить смену ключа?',
-      /**
-       * Paragraph of the continue rotation modal explaining what continuing here does, where the name of the wallet is interpolated as {name}
-       */
-      warning:
-        'Смена ключа для «{name}» была начата на этом устройстве сеансом, который уже закончился, и её данные ждут здесь. Продолжайте только если вы начали её на этом устройстве. Если ключ прямо сейчас меняет другое устройство, продолжение здесь остановит ту смену.',
-      /**
-       * Label of the button that confirms continuing the key rotation
-       */
-      continue: 'Продолжить',
-      /**
-       * Tooltip of the button that confirms continuing the key rotation
-       */
-      continueTooltip: 'Продолжить смену ключа на этом устройстве',
-      /**
-       * Title of the error notification shown when the key rotation could not be continued
-       */
-      failed: 'Не удалось продолжить смену ключа',
     },
     shareKnownUser: {
       /**

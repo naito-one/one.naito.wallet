@@ -167,7 +167,7 @@ describe('a batch', () => {
       expect(settled).toBe(false)
     })
 
-    expect(await locking).toBe('held')
+    expect(await locking).toBe('acquired')
     const [stored] = await db
       .select({ payload: accounts.payload })
       .from(accounts)

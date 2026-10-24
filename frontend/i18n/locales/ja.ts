@@ -952,10 +952,6 @@ export default {
          */
         openUnopened: 'このウォレットは開けません',
         /**
-         * Tooltip of the button that continues a key rotation an ended session left behind
-         */
-        continueRotation: '鍵の更新を続ける',
-        /**
          * Tooltip of the button that opens the modal to rename a wallet
          */
         rename: '名前を変更',
@@ -1116,29 +1112,6 @@ export default {
        * Title of the error notification shown when the access could not be taken away
        */
       failed: '取り消しに失敗しました',
-    },
-    walletContinueRotationModal: {
-      /**
-       * Title of the modal asking the user to confirm continuing a key rotation an ended session left behind
-       */
-      title: '鍵の更新を続けますか？',
-      /**
-       * Paragraph of the continue rotation modal explaining what continuing here does, where the name of the wallet is interpolated as {name}
-       */
-      warning:
-        '「{name}」の鍵の更新は、このデバイスで、すでに終了したセッションによって始められ、そのデータがここに残っています。このデバイスで始めた場合にかぎり続けてください。いま別のデバイスが更新している場合、ここで続けるとその更新が止まります。',
-      /**
-       * Label of the button that confirms continuing the key rotation
-       */
-      continue: '続ける',
-      /**
-       * Tooltip of the button that confirms continuing the key rotation
-       */
-      continueTooltip: 'このデバイスで鍵の更新を続けます',
-      /**
-       * Title of the error notification shown when the key rotation could not be continued
-       */
-      failed: '鍵の更新の再開に失敗しました',
     },
     shareKnownUser: {
       /**

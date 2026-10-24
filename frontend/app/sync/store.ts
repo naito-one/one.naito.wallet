@@ -12,6 +12,7 @@ import {
 import type { PgliteDatabase } from 'drizzle-orm/pglite'
 import * as schema from '../db/schema'
 import { buildConflictUpdateColumns } from '../lib/shared'
+import { tombstone } from './codec'
 import {
   syncTableList,
   syncTables,
@@ -47,6 +48,15 @@ class ForeignRowsError extends Error {
 export function createLocalStore(db: LocalDb) {
   const { syncCursors, syncOutbox, syncUndecoded } = schema
 
+  // the unopened rows of a wallet: those of its wallet tables, and its own row on the `wallets` stream
+  const undecodedOf = (walletId: string) =>
+    or(
+      eq(syncUndecoded.domain, walletId),
+      and(
+        eq(syncUndecoded.table, syncTables.wallets.name),
+        eq(syncUndecoded.rowId, walletId),
+      ),
+    )
   // joins a table onto its own outbox entries
   const queued = (table: ClientSyncTable) =>
     and(eq(syncOutbox.tableName, table.sqlName), eq(syncOutbox.rowId, table.id))
@@ -388,16 +398,34 @@ export function createLocalStore(db: LocalDb) {
     /**
      * Queue every sealed row of `walletId` for upload again, deleted ones included
      *
-     * Each row's opTime moves 1ms later, so the server takes it over its own version
+     * Each row's opTime moves 1ms past its newest version we received, opened or not, so the server takes it over its own version
      *
      * @param alongside More writes for the same transaction
+     * @param options `deleteUnopened` also uploads a deleted version of every row of the wallet we received but couldn't open, then forgets the unopened versions. A takeover uses it (docs/security-whitepaper.md, Section 8.3)
      */
     async requeueWallet(
       walletId: string,
       alongside?: (tx: LocalTx) => Promise<unknown>,
+      { deleteUnopened = false } = {},
     ) {
       const tables = syncTableList.filter((t) => t.wallet && t.plaintext)
       await db.transaction(async (tx) => {
+        if (deleteUnopened) {
+          // before the queries below, which find a child row's wallet through its parent, possibly one of these
+          await tx.execute(sql`SELECT set_config('nt1.remote', 'on', true)`)
+          for (const entry of await tx
+            .select()
+            .from(syncUndecoded)
+            .where(eq(syncUndecoded.domain, walletId))) {
+            const table = syncTables[entry.table as keyof typeof syncTables]
+            // a row we hold is requeued with the others
+            await tx
+              .insert(table.table)
+              .values(tombstone(table, entry.wire))
+              .onConflictDoNothing({ target: table.id })
+          }
+          await tx.execute(sql`SELECT set_config('nt1.remote', 'off', true)`)
+        }
         for (const table of tables) {
           const ids = table
             .joinDomain(
@@ -405,11 +433,22 @@ export function createLocalStore(db: LocalDb) {
             )
             .where(eq(table.wallet!, walletId))
           const opTime = getTableColumns(table.table).opTime!
+          const unopened = tx
+            .select({ opTime: syncUndecoded.opTime })
+            .from(syncUndecoded)
+            .where(
+              and(
+                eq(syncUndecoded.table, table.name),
+                eq(syncUndecoded.rowId, table.id),
+              ),
+            )
           // the triggers keep our opTime and queue nothing. we fill the outbox below
           await tx.execute(sql`SELECT set_config('nt1.remote', 'on', true)`)
           await tx
             .update(table.table)
-            .set({ opTime: sql`${opTime} + interval '1 millisecond'` })
+            .set({
+              opTime: sql`greatest(${opTime}, (${unopened})) + interval '1 millisecond'`,
+            })
             .where(inArray(table.id, ids))
           await tx.execute(sql`SELECT set_config('nt1.remote', 'off', true)`)
           await tx
@@ -430,6 +469,9 @@ export function createLocalStore(db: LocalDb) {
               target: [syncOutbox.tableName, syncOutbox.rowId],
               set: { opTime: sql`excluded.op_time` },
             })
+        }
+        if (deleteUnopened) {
+          await tx.delete(syncUndecoded).where(undecodedOf(walletId))
         }
         await alongside?.(tx)
       })
@@ -479,15 +521,7 @@ export function createLocalStore(db: LocalDb) {
       const rows = await db
         .select({ rowId: syncUndecoded.rowId })
         .from(syncUndecoded)
-        .where(
-          or(
-            eq(syncUndecoded.domain, walletId),
-            and(
-              eq(syncUndecoded.table, syncTables.wallets.name),
-              eq(syncUndecoded.rowId, walletId),
-            ),
-          ),
-        )
+        .where(undecodedOf(walletId))
         .limit(1)
       return rows.length > 0
     },
@@ -589,17 +623,7 @@ export function createLocalStore(db: LocalDb) {
             tables.map((t) => `${t.name}:${walletId}`),
           ),
         )
-        await tx
-          .delete(syncUndecoded)
-          .where(
-            or(
-              eq(syncUndecoded.domain, walletId),
-              and(
-                eq(syncUndecoded.table, syncTables.wallets.name),
-                eq(syncUndecoded.rowId, walletId),
-              ),
-            ),
-          )
+        await tx.delete(syncUndecoded).where(undecodedOf(walletId))
         await tx
           .delete(schema.walletRotations)
           .where(eq(schema.walletRotations.walletId, walletId))

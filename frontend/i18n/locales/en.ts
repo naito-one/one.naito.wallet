@@ -190,6 +190,16 @@ export default {
      * Label of the button that closes a modal without doing anything
      */
     cancel: 'Cancel',
+    /**
+     * Warning shown before taking over a key rotation another device started and never finished, in the take over modal and in the password change confirmation
+     */
+    takeOverWarning:
+      'Only take over if the other device is lost. If it is still rotating, wait for it instead. Taking over keeps only what this device holds, plus what it can still open on the server. Changes only the other device holds are lost for good.',
+    /**
+     * Label of the checkbox confirming the user understands the warning before taking over a key rotation another device started
+     */
+    takeOverUnderstand:
+      "I understand that changes only the other device holds and rows already rotated that this device doesn't hold are lost for good",
     currencies: {
       /**
        * Name of the CHF currency, shown beside the currency code in the account form
@@ -700,6 +710,10 @@ export default {
          */
         rotating: 'Giving "{name}" a new key...',
         /**
+         * Progress shown while the rotation of a wallet another device started is taken over, before the password changes, where the name of the wallet is interpolated as {name}
+         */
+        takingOver: 'Taking over the key rotation of "{name}"...',
+        /**
          * Title of the success notification shown once the password is changed
          */
         succeeded: 'Password changed',
@@ -713,14 +727,24 @@ export default {
         rotationFailed: 'Giving your wallets new keys failed, trying again',
         confirm: {
           /**
-           * Title of the modal asking the user to confirm who keeps access to the wallets they own
+           * Title of the modal shown before the password changes, asking the user to confirm everything the key rotations need, such as who keeps access to the wallets they own
            */
-          title: 'Who keeps access?',
+          title: 'Confirm the password change',
           /**
            * Paragraph of the confirmation modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
            */
           verify:
             "Everyone you keep checked gets access to your wallets again under your new keys. Check the version and the verification date of each one. If one of them isn't the version you verified, uncheck them: they lose access, and you can verify them again with a greeting link and share the wallet with them again afterwards. {more}",
+          /**
+           * Paragraph of the confirmation modal naming the wallets another device started giving a new key and never finished, whose rotation the password change takes over. The quoted names of the wallets are interpolated as {names}
+           */
+          takeOver:
+            'Another device started giving {names} a new key and has not finished. Changing your password takes that rotation over first.',
+          /**
+           * Paragraph of the confirmation modal naming the wallets another device is giving a new key that this device doesn't store, so the password change can't take their rotation over. Their ids are interpolated as {ids}
+           */
+          leftRotating:
+            "Another device is giving the wallets {ids} a new key, and this device doesn't store them. They stay locked until that device finishes.",
         },
       },
     },
@@ -1496,9 +1520,9 @@ export default {
          */
         openUnopened: 'This wallet cannot be opened',
         /**
-         * Tooltip of the button that continues a key rotation an ended session left behind
+         * Tooltip of the button that opens the modal to take over a key rotation another device started and never finished
          */
-        continueRotation: 'Continue the rotation',
+        takeOverRotation: 'Take over the key rotation',
         /**
          * Tooltip of the button that opens the modal to rename a wallet
          */
@@ -1782,28 +1806,33 @@ export default {
        */
       failed: 'Revoking failed',
     },
-    walletContinueRotationModal: {
+    walletTakeOverRotationModal: {
       /**
-       * Title of the modal asking the user to confirm continuing a key rotation an ended session left behind
+       * Title of the modal asking the owner to confirm taking over a key rotation another device started and never finished
        */
-      title: 'Continue the key rotation?',
+      title: 'Take over the key rotation?',
       /**
-       * Paragraph of the continue rotation modal explaining what continuing here does, where the name of the wallet is interpolated as {name}
+       * Paragraph of the take over modal saying which wallet it is about, where the name of the wallet is interpolated as {name}
        */
-      warning:
-        'The key rotation of "{name}" was started on this device by a session that has since ended, and its data waits here. Only continue if you started it on this device. If another device is rotating it right now, continuing here stalls that rotation.',
+      intro:
+        'Another device started giving "{name}" a new key and has not finished.',
       /**
-       * Label of the button that confirms continuing the key rotation
+       * Paragraph of the take over modal asking the owner to check the version of everyone who keeps access, since taking over rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
        */
-      continue: 'Continue',
+      verify:
+        "Everyone you keep checked gets the new key. Check the version and the verification date of each one. If one of them isn't the version you verified, uncheck them: they lose access, and you can share the wallet with them again afterwards.",
       /**
-       * Tooltip of the button that confirms continuing the key rotation
+       * Label of the button that confirms taking over the key rotation
        */
-      continueTooltip: 'Continue the key rotation on this device',
+      takeOver: 'Take over',
       /**
-       * Title of the error notification shown when the key rotation could not be continued
+       * Tooltip of the button that confirms taking over the key rotation
        */
-      failed: 'Continuing the rotation failed',
+      takeOverTooltip: 'Give the wallet a new key from what this device holds',
+      /**
+       * Title of the error notification shown when the key rotation could not be taken over
+       */
+      failed: 'Taking over the rotation failed',
     },
     shareKnownUser: {
       /**

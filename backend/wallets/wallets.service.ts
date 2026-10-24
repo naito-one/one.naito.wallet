@@ -17,11 +17,12 @@ export function findWallets(userId: string, ids: string[]): Promise<Row[]> {
 /**
  * Result of `lockWallet`
  *
- * - `held`: the caller's session holds the lock
+ * - `acquired`: the caller's session took the lock, from nobody or by taking it over
+ * - `held`: the caller's session already held the lock
  * - `held_elsewhere`: another session holds the lock
  * - `not_owner`: only the owner can rotate a wallet
  */
-export type LockResult = 'held' | 'held_elsewhere' | 'not_owner'
+export type LockResult = 'acquired' | 'held' | 'held_elsewhere' | 'not_owner'
 
 /**
  * Copy the `wallet_rotations` row of `walletId` to `wallets.rotating`, so every holder learns of the rotation on the `wallets` stream
@@ -75,6 +76,10 @@ export function lockWallet(
     if (!(await ownsWallet(caller.userId, walletId, tx))) {
       return 'not_owner'
     }
+    const [before] = await tx
+      .select({ sessionId: walletRotations.sessionId })
+      .from(walletRotations)
+      .where(eq(walletRotations.walletId, walletId))
     const insert = tx
       .insert(walletRotations)
       .values({ walletId, sessionId: caller.sessionId })
@@ -89,7 +94,10 @@ export function lockWallet(
       .from(walletRotations)
       .where(eq(walletRotations.walletId, walletId))
     await publishRotationFlag(tx, walletId)
-    return lock?.sessionId === caller.sessionId ? 'held' : 'held_elsewhere'
+    if (lock?.sessionId !== caller.sessionId) {
+      return 'held_elsewhere'
+    }
+    return before?.sessionId === caller.sessionId ? 'held' : 'acquired'
   })
 }
 

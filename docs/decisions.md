@@ -108,6 +108,10 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Linking a new known-users entry to the one it replaces**, instead of a version number. The server may one day hard delete soft deleted rows, leaving the link pointing at nothing, and the user still has to remember something to notice a replay. **A hash chain over the whole list** only reduces what they remember to one number, and a new device still can't tell. **Asking the peer for a fresh signature before sharing** fails because the attacker holds the peer's old signing key. **Key transparency or gossip between peers** needs an authority this architecture doesn't have. **Changing the user's password on every re-verification** is sound — a new password derives a new known-user key, so older entries stop opening even on new devices — but costs a password change, every peer verifying the user again, and a rotation of every wallet they own, per re-verification.
 
+**Escrowing the new domain key on the server**, sealed for the owner's account keys, so another device of theirs could finish a rotation a lost device started, with the lost device's edits included. It puts a second path to the wallet's content on the server for every rotation, for a case any device that stores the wallet already covers. Taking over from the local copy loses only what the lost device held alone, and the owner is told so before.
+
+**Detecting a takeover from the owner's own grant**, by noticing it wraps another key than the rotation's. The lost device's rewrapped grant can arrive in the middle of a takeover and stop it for nothing. The lock endpoint's answer says it directly. **Stopping a rotation at the first refused stream** was rejected for the same kind of reason: a refusal sent before the flag moved back to this session is stale, so the rotation asks for the flag again before giving up.
+
 **A lock per user rather than per session** during a rotation. The owner's other devices could keep writing under the superseded key.
 
 **A foreign key from the rotation flag to its session**, cascading on deletion. An expired session would clear the flag of a half-re-encrypted wallet and let every other session write under the old key again.
@@ -332,7 +336,9 @@ Things the design does not defend against, or pays for, on purpose. None of thes
 
 **A planned payment that validates itself can be written twice over a conflicting edit.** Auto-validation waits for the device's first sync to complete, so a device that has just started does not write over what another device validated while it was away. What it does not cover is two devices online at once: one writes the occurrence's record, the other has not been delivered it yet and writes its own, and last-write-wins settles them. Both wrote the same values from the same planned payment, so the row they agree on is the right one — the cost is that an edit made to the first record in the seconds before the second arrives can be lost, as an ordinary concurrent edit.
 
-**A forgotten password is unrecoverable**, and so is a wallet whose rotating device lost its local database. Anyone else who holds that wallet can fork it; the owner on another device can too.
+**A forgotten password is unrecoverable.**
+
+**Taking over a rotation loses what only the lost device held.** Another device of the owner starts the rotation over from its own copy, so edits the lost device made and rows only its key opens are gone. A wallet no other device of the owner stores stays locked; anyone else who holds it can fork it.
 
 **An observer with database access** can count a user's accounts and records, see their distribution across accounts and categories, and watch it change over time. No content, no amounts, no dates.
 

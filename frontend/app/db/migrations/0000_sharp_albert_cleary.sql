@@ -37,6 +37,8 @@ CREATE TABLE "key_rotations" (
 	"domain_key" "bytea" NOT NULL,
 	"stage" text NOT NULL,
 	"keep" jsonb NOT NULL,
+	"from_local_copy" boolean DEFAULT false NOT NULL,
+	"flag_taken" boolean DEFAULT false NOT NULL,
 	"signing_public_key" "bytea" NOT NULL,
 	"started_at" timestamp with time zone DEFAULT now() NOT NULL
 );

@@ -954,10 +954,6 @@ export default {
          */
         openUnopened: 'यह वॉलेट खोला नहीं जा सकता',
         /**
-         * Tooltip of the button that continues a key rotation an ended session left behind
-         */
-        continueRotation: 'कुंजी बदलना जारी रखें',
-        /**
          * Tooltip of the button that opens the modal to rename a wallet
          */
         rename: 'नाम बदलें',
@@ -1119,29 +1115,6 @@ export default {
        * Title of the error notification shown when the access could not be taken away
        */
       failed: 'पहुँच नहीं हटाई जा सकी',
-    },
-    walletContinueRotationModal: {
-      /**
-       * Title of the modal asking the user to confirm continuing a key rotation an ended session left behind
-       */
-      title: 'कुंजी बदलना जारी रखें?',
-      /**
-       * Paragraph of the continue rotation modal explaining what continuing here does, where the name of the wallet is interpolated as {name}
-       */
-      warning:
-        '"{name}" की कुंजी बदलना इस डिवाइस पर एक ऐसे सेशन ने शुरू किया था जो अब ख़त्म हो चुका है, और उसका डेटा यहीं इंतज़ार कर रहा है। जारी सिर्फ़ तभी रखें जब आपने इसे इस डिवाइस पर शुरू किया था। अगर कोई दूसरा डिवाइस अभी कुंजी बदल रहा है, तो यहाँ जारी रखने से वह काम अटक जाएगा।',
-      /**
-       * Label of the button that confirms continuing the key rotation
-       */
-      continue: 'जारी रखें',
-      /**
-       * Tooltip of the button that confirms continuing the key rotation
-       */
-      continueTooltip: 'इस डिवाइस पर कुंजी बदलना जारी रखें',
-      /**
-       * Title of the error notification shown when the key rotation could not be continued
-       */
-      failed: 'कुंजी बदलना जारी नहीं रखा जा सका',
     },
     shareKnownUser: {
       /**

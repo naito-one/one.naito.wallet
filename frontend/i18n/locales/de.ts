@@ -956,10 +956,6 @@ export default {
          */
         openUnopened: 'Dieses Wallet kann nicht geöffnet werden',
         /**
-         * Tooltip of the button that continues a key rotation an ended session left behind
-         */
-        continueRotation: 'Den Schlüsselwechsel fortsetzen',
-        /**
          * Tooltip of the button that opens the modal to rename a wallet
          */
         rename: 'Umbenennen',
@@ -1120,29 +1116,6 @@ export default {
        * Title of the error notification shown when the access could not be taken away
        */
       failed: 'Entziehen fehlgeschlagen',
-    },
-    walletContinueRotationModal: {
-      /**
-       * Title of the modal asking the user to confirm continuing a key rotation an ended session left behind
-       */
-      title: 'Den Schlüsselwechsel fortsetzen?',
-      /**
-       * Paragraph of the continue rotation modal explaining what continuing here does, where the name of the wallet is interpolated as {name}
-       */
-      warning:
-        'Der Schlüsselwechsel von „{name}“ wurde auf diesem Gerät von einer inzwischen beendeten Sitzung gestartet, und seine Daten warten hier. Setzen Sie ihn nur fort, wenn Sie ihn auf diesem Gerät gestartet haben. Wechselt gerade ein anderes Gerät den Schlüssel, blockiert ein Fortsetzen hier diesen Wechsel.',
-      /**
-       * Label of the button that confirms continuing the key rotation
-       */
-      continue: 'Fortsetzen',
-      /**
-       * Tooltip of the button that confirms continuing the key rotation
-       */
-      continueTooltip: 'Den Schlüsselwechsel auf diesem Gerät fortsetzen',
-      /**
-       * Title of the error notification shown when the key rotation could not be continued
-       */
-      failed: 'Fortsetzen des Schlüsselwechsels fehlgeschlagen',
     },
     shareKnownUser: {
       /**

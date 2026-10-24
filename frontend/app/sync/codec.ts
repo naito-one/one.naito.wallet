@@ -1,4 +1,5 @@
 import { Buffer } from 'buffer'
+import { getTableColumns } from 'drizzle-orm'
 import type { SyncUndecoded } from '../db/schema'
 import { CURRENT_AEAD_SUITE, aeadSuites } from '../lib/crypto/primitives'
 import { resolveSuite } from '../lib/crypto/registry'
@@ -155,6 +156,42 @@ export async function decode(
   if (missing.length > 0) {
     throw new Error(`Missing ${missing.join(', ')}`)
   }
+  return row
+}
+
+/**
+ * Placeholder for a required sealed column of a deleted row, by Drizzle column type
+ */
+const PLACEHOLDERS: { [columnType: string]: unknown } = {
+  PgUUID: '00000000-0000-0000-0000-000000000000',
+  PgText: '',
+  PgNumeric: '0',
+  PgInteger: 0,
+  PgBoolean: false,
+  PgTimestamp: new Date(0),
+}
+
+/**
+ * Build a deleted row to replace a received row we can't open (docs/security-whitepaper.md, Section 8.3)
+ *
+ * We keep the plaintext columns of `wire`, so the row stays in its wallet, and fill every required sealed column with a placeholder, so a holder of the key can open it
+ *
+ * @throws Error if a required column has a type without a placeholder
+ */
+export function tombstone(table: ClientSyncTable, wire: Row): Row {
+  const columns = getTableColumns(table.table)
+  const row: Row = {}
+  for (const key of table.requiredKeys) {
+    const { columnType } = columns[key]!
+    if (!(columnType in PLACEHOLDERS)) {
+      throw new Error(`No placeholder for ${table.name}.${key} (${columnType})`)
+    }
+    row[key] = PLACEHOLDERS[columnType]
+  }
+  for (const key of ['id', 'opTime', ...(table.plaintext ?? [])]) {
+    row[key] = fromJson(table, key, wire[key])
+  }
+  row.deleted = true
   return row
 }
 

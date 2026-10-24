@@ -69,7 +69,7 @@ describe('the rotation flag on the wallet row', () => {
     const { ownerId, walletId } = await shared()
     const before = await stored(walletId)
 
-    expect(await lockWallet(caller(ownerId), walletId)).toBe('held')
+    expect(await lockWallet(caller(ownerId), walletId)).toBe('acquired')
 
     const after = await stored(walletId)
     expect(after.rotating).toBe(true)
@@ -123,10 +123,24 @@ describe('the rotation flag on the wallet row', () => {
     expect(rows.find((row) => row.id === walletId)?.rotating).toBe(true)
   })
 
+  it('tells a lock taken from nobody or another session apart from one the session already held', async () => {
+    const { ownerId, walletId } = await shared()
+
+    expect(await lockWallet(caller(ownerId, OTHER_SESSION), walletId)).toBe(
+      'acquired',
+    )
+    expect(await lockWallet(caller(ownerId, OTHER_SESSION), walletId)).toBe(
+      'held',
+    )
+    expect(await lockWallet(caller(ownerId, SESSION), walletId, true)).toBe(
+      'acquired',
+    )
+  })
+
   it('is not written again by a second session failing to take the lock', async () => {
     const { ownerId, walletId } = await shared()
     expect(await lockWallet(caller(ownerId, OTHER_SESSION), walletId)).toBe(
-      'held',
+      'acquired',
     )
     const locked = await stored(walletId)
 
