@@ -84,6 +84,11 @@ export interface SyncEvents {
    */
   onChange(handler: (payload: Changes) => void | Promise<void>): void
   offChange(handler: (payload: Changes) => void | Promise<void>): void
+  /**
+   * Call `handler` when notifications may have been missed, such as while the connection to Postgres was down
+   */
+  onLost(handler: () => void): void
+  offLost(handler: () => void): void
 }
 
 /**
@@ -122,7 +127,7 @@ export class InvalidRowError extends Error {}
 export class FutureRowError extends Error {}
 
 /**
- * Thrown by `runSyncStream` when the session that opened the stream was deleted or expired (docs/security-whitepaper.md, Section 3)
+ * Thrown by `runSyncStream` when the session that opened the stream was deleted or expired
  *
  * For example after logging out, or after a password change ended the user's other sessions
  */

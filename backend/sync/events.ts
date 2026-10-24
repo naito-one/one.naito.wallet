@@ -1,4 +1,8 @@
-import { ensureListening, subscriber } from '../db/database'
+import {
+  ensureListening,
+  lostNotificationHandlers,
+  subscriber,
+} from '../db/database'
 import { SyncEvents } from './types'
 
 /**
@@ -12,6 +16,12 @@ export function createPgSyncEvents(channel: string): SyncEvents {
     },
     offChange(handler) {
       subscriber.notifications.removeListener(channel, handler)
+    },
+    onLost(handler) {
+      lostNotificationHandlers.add(handler)
+    },
+    offLost(handler) {
+      lostNotificationHandlers.delete(handler)
     },
   }
 }

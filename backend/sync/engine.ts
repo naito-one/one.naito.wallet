@@ -41,7 +41,7 @@ export interface SyncHandshake {
  * How far before `lastOnline` an incremental sync starts, in ms
  */
 // a row gets its `syncedAt` when written, but is only visible once its transaction commits
-// the live listener only starts after the initial sync, so both could miss a row committed around a disconnection
+// a row committed after the client's last row can still carry an older `syncedAt`, so it would fall before `lastOnline`
 // sending a row twice is harmless
 export const LAST_ONLINE_MARGIN = 60 * 1000
 
@@ -64,7 +64,7 @@ export interface SyncOutMessage {
   /**
    * Set on the reply to the handshake. We send that reply even when empty, so the client knows the initial sync of this table is done
    *
-   * The client waits for it before opening the streams of tables that reference this one, so new rows never break a foreign key
+   * Live changes are only sent after it
    */
   initial?: boolean
   /**
@@ -352,8 +352,8 @@ export async function runSyncStream(
     stream.close()
   }
 
-  const listener = async (payload: Changes) => {
-    if (payload.origin === origin) {
+  const push = async (payload: Changes) => {
+    if (payload.origin === origin || failure) {
       return
     }
     try {
@@ -382,12 +382,31 @@ export async function runSyncStream(
     }
   }
 
+  // notifications wait until the initial rows are sent, then push one at a time in the order they arrived
+  let initialSent!: () => void
+  let pushes = new Promise<void>((resolve) => (initialSent = resolve))
+  const listener = (payload: Changes) => {
+    pushes = pushes.then(() => push(payload))
+    return pushes
+  }
+
+  // the client reconnects from its cursor, and its incremental sync sends the rows we missed
+  const lost = () =>
+    void fail(
+      new Error('Missed change notifications, the client must reconnect'),
+    )
+
   try {
     if (!(await config.canAccess(caller, handshake.domainId, store.executor))) {
       throw new SyncPermissionError(
         `You do not have permission to access this "${config.name}" domain`,
       )
     }
+
+    // listening before the select, so a row committed in between is queued instead of lost
+    events.onLost(lost)
+    events.onChange(listener)
+    await events.ensureListening()
 
     const initialRows = await store.selectInitial(handshake.domainId, {
       since: handshake.lastOnline
@@ -398,9 +417,7 @@ export async function runSyncStream(
 
     // sent even without rows, so the client knows the initial sync is done
     await stream.send({ rows: initialRows, initial: true })
-
-    await events.ensureListening()
-    events.onChange(listener)
+    initialSent()
 
     for await (const incoming of stream) {
       const { syncedAt } = await acceptWrites(
@@ -422,6 +439,9 @@ export async function runSyncStream(
     await fail(err)
   } finally {
     events.offChange(listener)
+    events.offLost(lost)
+    // if we failed before sending the initial rows, the queued notifications still need to finish. they skip their push once the stream failed
+    initialSent()
   }
 
   if (failure) {

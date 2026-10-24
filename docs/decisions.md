@@ -148,7 +148,9 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Comparing `op_time` for the incremental sync**, rather than the server's `synced_at`. An edit made offline in the morning and uploaded in the afternoon is dated before a noon cursor but arrives after it, so an `op_time` comparison never sends it. **A server-side sequence** has the same gap between numbering and commit, so it needs the same margin in a unit that is harder to reason about.
 
-**Gotcha.** The incremental sync starts a minute before `lastOnline`, because a row is stamped when written but visible only on commit, and the live listener starts only after the initial sync. Rows sent twice are discarded by last-write-wins.
+**Gotcha.** The incremental sync starts a minute before `lastOnline`, because a row is stamped when written but visible only on commit, so a row committed after the client's newest one can carry an older `synced_at`. Rows sent twice are discarded by last-write-wins.
+
+**Listening only after the initial sync**, and counting on that minute for a row committed in between. Every live row and every ack moves the client's cursor forward, so the missed row soon falls more than a minute behind it and no reconnection sends it again. The stream listens before it selects, and holds notifications back until `initial` is sent. For the same reason, a dropped listening connection ends every open stream rather than only listening again.
 
 **One transaction without row locks** for an incoming batch. Under read committed a grant dropped after the check still commits before the rows do, so the transaction alone narrows the window without closing it, and a write landing under the old key after a rotation started loses data.
 
@@ -268,7 +270,7 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Keeping grants and known users out of the local database**, in memory for the session. It avoids persisting rows the client only uses online, but it rebuilds the conflict resolution and lookups the database already provides as hand-maintained maps, for data that changes live.
 
-**Every stream open all the time, for every wallet.** Thirteen registrations per wallet held is a lot of idle WebSockets and `LISTEN` subscriptions for a user who looks at one wallet at a time, and a stream opened later catches up from its own cursor. See "Pages declare the streams they need" in `architecture.md`. A wallet the user marks as kept available offline does hold all of its streams open, because nothing less guarantees the device holds the whole of it, and nothing is marked by default.
+**Every stream open all the time, for every wallet.** Nine registrations per wallet held is a lot of idle WebSockets for a user who looks at one wallet at a time, and a stream opened later catches up from its own cursor. See "Pages declare the streams they need" in `architecture.md`. A wallet the user marks as kept available offline does hold all of its streams open, because nothing less guarantees the device holds the whole of it, and nothing is marked by default.
 
 **A "go offline" button, which syncs everything once before the device disconnects.** It would leave the device complete at the moment it is pressed and behind again by the time it matters, and the user has to remember to press it. Keeping a wallet available offline is a standing choice instead: its streams stay open, so it is complete whenever the network goes away, and the user says once which wallets are worth that. A user who wants the button's effect for one wallet marks it, waits, and unmarks it.
 
