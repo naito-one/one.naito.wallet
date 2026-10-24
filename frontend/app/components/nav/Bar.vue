@@ -35,8 +35,10 @@ const dockItems: DockItem[] = [
 ]
 </script>
 <template>
-  <nav class="bg-default fixed bottom-0 left-0 w-full">
-    <ul class="border-accented flex border-t">
+  <nav class="fixed bottom-0 left-0 flex w-full justify-center">
+    <ul
+      class="bg-default border-accented flex grow border-t sm:max-w-md sm:rounded-t-lg sm:border-x"
+    >
       <li class="grow basis-0" v-for="item in dockItems">
         <IconLink
           :label="$t(item.label)"
