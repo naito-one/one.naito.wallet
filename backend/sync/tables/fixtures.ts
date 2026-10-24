@@ -18,6 +18,7 @@ import {
   wallets,
 } from '../../db/schema'
 import { acceptWrites } from '../engine'
+import { holdsRotations } from './access'
 import { createDrizzleSyncStore } from '../store'
 import { Caller, Row, SyncTableConfig } from '../types'
 
@@ -49,6 +50,7 @@ const sealed = { payload: MATERIAL, cipherSuite: 'suite' }
 /**
  * Store one batch the way a stream does, then roll it back
  *
+ * @param rotating Wallets the batch claims to be rotating, see `SyncInMessage.rotating`
  * @returns The stored version of each row, in the order written. A row rejected by last-write-wins comes back unchanged
  */
 export async function write(
@@ -56,6 +58,7 @@ export async function write(
   who: Caller,
   domainId: string,
   rows: Row[],
+  rotating?: string[],
 ): Promise<Row[]> {
   let stored: Row[] = []
   try {
@@ -66,6 +69,11 @@ export async function write(
         domainId,
         rows,
         createDrizzleSyncStore(config, tx),
+        {
+          rotating,
+          holdsRotations: (walletIds, executor) =>
+            holdsRotations(who, walletIds, executor),
+        },
       )
       const ids = written.map((row) => row[config.keys.id] as string)
       if (ids.length > 0) {

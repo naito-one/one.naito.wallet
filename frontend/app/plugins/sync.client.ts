@@ -77,6 +77,9 @@ export default defineNuxtPlugin(async () => {
         throw err
       }
     },
+    async checkLock(walletId) {
+      return (await client.wallets.getRotationLock(walletId)).state
+    },
     async unlock(walletId) {
       await client.wallets.unlockRotation(walletId)
     },

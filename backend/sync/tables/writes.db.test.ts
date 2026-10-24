@@ -203,6 +203,37 @@ describe('a batch', () => {
 
     await expect(writing).rejects.toThrow(WalletLockedError)
   })
+
+  it("sealed under a rotation's new key is stored while the session holds the wallet's rotation lock", async () => {
+    const { ownerId, walletId } = await shared('write')
+    const account = await fixtures.account(walletId)
+    await fixtures.lockRow(walletId, SESSION)
+
+    const [stored] = await write(
+      getSyncTable(accountsSync.name),
+      caller(ownerId),
+      walletId,
+      [{ id: account.id, payload: 'AQ==', opTime: LATER }],
+      [walletId],
+    )
+
+    expect(stored!.payload).toBe('AQ==')
+  })
+
+  it("sealed under a rotation's new key is refused once the session no longer holds the wallet's rotation lock", async () => {
+    const { ownerId, walletId } = await shared('write')
+    const account = await fixtures.account(walletId)
+
+    await expect(
+      write(
+        getSyncTable(accountsSync.name),
+        caller(ownerId),
+        walletId,
+        [{ id: account.id, payload: 'AQ==', opTime: LATER }],
+        [walletId],
+      ),
+    ).rejects.toThrow(WalletLockedError)
+  })
 })
 
 describe("an owner's own grant", () => {

@@ -13,6 +13,7 @@ import { createDrizzleSyncStore } from './store'
 import { createPgSyncEvents } from './events'
 import { sessionActive } from '../sessions/sessions.service'
 import { SyncTableConfig } from './types'
+import { holdsRotations } from './tables/access'
 import type { Executor } from '../db/database'
 // registers every sync table as an import side effect
 import './tables'
@@ -41,6 +42,8 @@ export const syncStream = api.streamInOut<
       store: createDrizzleSyncStore(config),
       events: createPgSyncEvents(config.channel),
       sessionActive: (executor: Executor) => sessionActive(sessionId, executor),
+      holdsRotations: (walletIds: string[], executor: Executor) =>
+        holdsRotations({ userId: userID, sessionId }, walletIds, executor),
     }
     try {
       await runSyncStream(

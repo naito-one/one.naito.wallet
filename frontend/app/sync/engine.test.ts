@@ -227,6 +227,8 @@ class FakeServer {
   unacknowledged = new Set<string>()
   // the `syncedAt` sent with each acknowledgement. Defaults to when the batch was stored
   ackSyncedAt?: Date
+  // wallets whose rotation lock this session doesn't hold. Like the real server, we refuse a batch claiming to rotate one
+  releasedLocks = new Set<string>()
   refuse?: (rows: Row[]) => boolean
   // error code for the batches `refuse` selects
   refuseCode: sync.SyncError['code'] = 'permission_denied'
@@ -272,6 +274,11 @@ class FakeServer {
   received(stream: FakeStream, msg: sync.SyncInMessage) {
     this.log.push(`send ${stream.key}`)
     this.changed()
+    if (msg.rotating?.some((walletId) => this.releasedLocks.has(walletId))) {
+      this.log.push(`refuse ${stream.key}`)
+      setTimeout(() => stream.fail('unavailable'))
+      return
+    }
     if (this.refuse?.(msg.rows)) {
       setTimeout(() => stream.fail(this.refuseCode))
       return
@@ -2439,6 +2446,10 @@ describe('key rotation', () => {
         log.push(`unlock ${walletId}`)
       },
       retryDelay: 10,
+      checkLock: async (walletId) => {
+        log.push(`check ${walletId}`)
+        return 'held'
+      },
     })
   }
 
@@ -2529,18 +2540,22 @@ describe('key rotation', () => {
         log.push(`unlock ${walletId}`)
       },
       retryDelay: 10,
+      checkLock: async (walletId) => {
+        log.push(`check ${walletId}`)
+        return 'held_elsewhere'
+      },
     })
 
     await rotation.resume()
     // the rotation gives up once another session holds the lock
     await until(() => rotation.status.stuck.includes(WALLET))
-    expect(log).toEqual([`lock ${WALLET}`])
+    expect(log).toEqual([`check ${WALLET}`])
     expect(await db.select().from(schema.keyRotations)).toHaveLength(1)
 
     await rotation.takeOver(WALLET, [])
 
     expect(log).toEqual([
-      `lock ${WALLET}`,
+      `check ${WALLET}`,
       `lock ${WALLET} taking over`,
       `unlock ${WALLET}`,
     ])
@@ -2602,6 +2617,10 @@ describe('key rotation', () => {
           log.push(`unlock ${walletId}`)
         },
         retryDelay: 10,
+        checkLock: async (walletId) => {
+          log.push(`check ${walletId}`)
+          return 'held'
+        },
       })
 
       await rotation.takeOver(WALLET, [])
@@ -2659,6 +2678,10 @@ describe('key rotation', () => {
           log.push(`unlock ${walletId}`)
         },
         retryDelay: 10,
+        checkLock: async (walletId) => {
+          log.push(`check ${walletId}`)
+          return 'held'
+        },
       })
 
       await rotation.resume()
@@ -2692,6 +2715,10 @@ describe('key rotation', () => {
           log.push(`unlock ${walletId}`)
         },
         retryDelay: 10,
+        checkLock: async (walletId) => {
+          log.push(`check ${walletId}`)
+          return 'held_elsewhere'
+        },
       })
       await rotation.resume()
       await until(() => rotation.status.stuck.includes(WALLET))
@@ -2699,7 +2726,7 @@ describe('key rotation', () => {
       await rotation.takeOver(WALLET, [])
 
       expect(log).toEqual([
-        `lock ${WALLET}`,
+        `check ${WALLET}`,
         `lock ${WALLET} taking over`,
         `unlock ${WALLET}`,
       ])
@@ -2719,12 +2746,16 @@ describe('key rotation', () => {
       engine,
       lock: async (walletId) => {
         log.push(`lock ${walletId}`)
-        return log.length === 1 ? 'acquired' : 'held_elsewhere'
+        return 'acquired'
       },
       unlock: async (walletId) => {
         log.push(`unlock ${walletId}`)
       },
       retryDelay: 10,
+      checkLock: async (walletId) => {
+        log.push(`check ${walletId}`)
+        return 'held_elsewhere'
+      },
     })
 
     const rotating = rotation.rotate(WALLET, [])
@@ -2736,7 +2767,7 @@ describe('key rotation', () => {
     server.current(key)!.fail('unavailable')
 
     await expect(rotating).rejects.toThrow(/took over/)
-    expect(log).toEqual([`lock ${WALLET}`, `lock ${WALLET}`])
+    expect(log).toEqual([`lock ${WALLET}`, `check ${WALLET}`])
     expect(rotation.status).toEqual({ rotating: [], stuck: [] })
     expect(await db.select().from(schema.keyRotations)).toEqual([])
   })
@@ -2765,12 +2796,16 @@ describe('key rotation', () => {
         log.push(`unlock ${walletId}`)
       },
       retryDelay: 10,
+      checkLock: async (walletId) => {
+        log.push(`check ${walletId}`)
+        return 'free'
+      },
     })
 
     await rotation.resume()
 
     await until(() => rotation.status.rotating.length === 0)
-    expect(log).toEqual([`lock ${WALLET}`, `unlock ${WALLET}`])
+    expect(log).toEqual([`check ${WALLET}`])
     expect(await db.select().from(schema.keyRotations)).toEqual([])
     expect(getDomainKey(WALLET)).toEqual(key)
   })
@@ -2800,14 +2835,126 @@ describe('key rotation', () => {
         log.push(`unlock ${walletId}`)
       },
       retryDelay: 10,
+      checkLock: async (walletId) => {
+        log.push(`check ${walletId}`)
+        return 'free'
+      },
     })
 
     await rotation.resume()
 
     await until(() => rotation.status.rotating.length === 0)
-    expect(log).toEqual([`lock ${WALLET}`, `unlock ${WALLET}`])
+    expect(log).toEqual([`check ${WALLET}`])
     expect(await db.select().from(schema.keyRotations)).toEqual([])
     expect(getDomainKey(WALLET)).toEqual(key)
+  })
+
+  it('uploads what a rotation queued under the key of its grants, once another session took it over and released its lock', async () => {
+    const { kept } = await seed()
+    await db.insert(schema.keyRotations).values({
+      walletId: WALLET,
+      // only this device ever held it
+      domainKey: PRG(32),
+      stage: 'reencrypting',
+      keep: [],
+      signingPublicKey: KEYS.sign.publicKey,
+    })
+    await createLocalStore(db).requeueWallet(WALLET)
+    // edited after the requeue, so last-write-wins keeps it over what the other session uploaded
+    await db
+      .update(schema.accounts)
+      .set({ name: 'Edited' })
+      .where(eq(schema.accounts.id, kept.id))
+    server.releasedLocks.add(WALLET)
+    loginAgain()
+    await engine.start(USER)
+    const log: string[] = []
+    const rotation = new KeyRotation({
+      db: () => db,
+      engine,
+      lock: async (walletId) => {
+        log.push(`lock ${walletId}`)
+        return 'acquired'
+      },
+      checkLock: async (walletId) => {
+        log.push(`check ${walletId}`)
+        return 'free'
+      },
+      unlock: async (walletId) => {
+        log.push(`unlock ${walletId}`)
+      },
+      retryDelay: 10,
+    })
+    // the engine resumes sealing under the rotation's key before the rotation checks its lock
+    await server.until(() => server.log.includes(`refuse wallets:${USER}`))
+
+    await rotation.resume()
+
+    await server.until(() => server.stored.some((r) => r.id === kept.id))
+    const sent = server.stored.filter((r) => r.id === kept.id).at(-1)!
+    expect(await decode(syncTables.accounts, sent, WALLET)).toMatchObject({
+      name: 'Edited',
+    })
+    expect(log).toEqual([`check ${WALLET}`])
+  })
+
+  it('seals under the new key, without claiming the rotation, a row written while the rotation releases its lock', async () => {
+    const { kept } = await seed()
+    loginAgain()
+    await engine.start(USER)
+    const storedKept = () => server.stored.filter((r) => r.id === kept.id)
+    const rotation = new KeyRotation({
+      db: () => db,
+      engine,
+      lock: async () => 'acquired',
+      checkLock: async () => 'held',
+      unlock: async () => {
+        server.releasedLocks.add(WALLET)
+        const before = storedKept().length
+        await db
+          .update(schema.accounts)
+          .set({ name: 'While unlocking' })
+          .where(eq(schema.accounts.id, kept.id))
+        await server.until(() => storedKept().length > before)
+      },
+      retryDelay: 10,
+    })
+
+    await rotation.rotate(WALLET, [])
+
+    expect(
+      await decode(syncTables.accounts, storedKept().at(-1)!, WALLET),
+    ).toMatchObject({ name: 'While unlocking' })
+  })
+
+  it('keeps claiming the rotation for rows written after clearing its flag failed', async () => {
+    const { kept } = await seed()
+    loginAgain()
+    await engine.start(USER)
+    const rotation = new KeyRotation({
+      db: () => db,
+      engine,
+      lock: async () => 'acquired',
+      checkLock: async () => 'held',
+      unlock: async () => {
+        // the flag stays ours, until another session takes the rotation over and releases it
+        server.releasedLocks.add(WALLET)
+        throw new Error('offline')
+      },
+      retryDelay: 10,
+    })
+    await expect(rotation.rotate(WALLET, [])).rejects.toThrow('offline')
+    const sends = () =>
+      server.log.filter((entry) => entry === `send accounts:${WALLET}`).length
+    const before = sends()
+
+    await db
+      .update(schema.accounts)
+      .set({ name: 'After unlocking failed' })
+      .where(eq(schema.accounts.id, kept.id))
+
+    await server.until(() => sends() > before)
+    expect(server.log.at(-1)).toBe(`refuse accounts:${WALLET}`)
   })
 
   it('deletes every grant the owner did not confirm before taking the lock, and uploads it deleted', async () => {
@@ -2832,6 +2979,7 @@ describe('key rotation', () => {
       },
       unlock: async () => {},
       retryDelay: 10,
+      checkLock: async () => 'held',
     })
 
     await rotation.rotate(WALLET, [])
@@ -3015,6 +3163,7 @@ describe('key rotation', () => {
         throw new Error('another session is rotating this wallet')
       },
       retryDelay: 10,
+      checkLock: async () => 'held',
     })
 
     await rotation.resume()

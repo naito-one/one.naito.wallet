@@ -1,5 +1,5 @@
 import type { sync } from '../lib/client'
-import { decodeAll, encode } from './codec'
+import { decodeAll, encode, rotatingWallets } from './codec'
 import type { ClientSyncTable, Row } from './registry'
 import type { LocalStore } from './store'
 
@@ -221,6 +221,8 @@ export class Connection {
    */
   async upload(rows: Row[]) {
     await this.ready
+    // computed in the same tick as `encode`, so the claim lists the same wallets that `encode` sealed under a rotation's key
+    const rotating = rotatingWallets(this.table, rows, this.domainId)
     const [stream, wire] = await Promise.all([
       this.opened,
       Promise.all(rows.map((row) => encode(this.table, row, this.domainId))),
@@ -233,7 +235,13 @@ export class Connection {
       this.acks.set(batch, { rows, resolve, reject }),
     )
     // Encore's send never settles if the socket dies before opening, so we await the acknowledgement instead
-    stream.send({ batch, rows: wire }).catch(() => {})
+    stream
+      .send({
+        batch,
+        rows: wire,
+        ...(rotating.length > 0 ? { rotating } : {}),
+      })
+      .catch(() => {})
     await acked
   }
 

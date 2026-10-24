@@ -582,6 +582,13 @@ export function forgetDomainKey(walletId: string) {
 }
 
 /**
+ * Returns true if we seal the rows of `walletId` under the new key of a rotation this device runs
+ */
+export function hasRotatingKey(walletId: string): boolean {
+  return rotatingKeys.has(walletId)
+}
+
+/**
  * Use `key` for the rows of `walletId` while this device rotates it. Without `key`, go back to the key of its grants
  */
 export function setRotatingKey(walletId: string, key?: Uint8Array) {

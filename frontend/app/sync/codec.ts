@@ -3,7 +3,7 @@ import { getTableColumns } from 'drizzle-orm'
 import type { SyncUndecoded } from '../db/schema'
 import { CURRENT_AEAD_SUITE, aeadSuites } from '../lib/crypto/primitives'
 import { resolveSuite } from '../lib/crypto/registry'
-import { getDomainKey, getKnownUserKey } from '../lib/session'
+import { getDomainKey, getKnownUserKey, hasRotatingKey } from '../lib/session'
 import { fromBase64, toBase64 } from '../utils'
 import type { ClientSyncTable, Row } from './registry'
 
@@ -52,6 +52,40 @@ function associatedData(table: ClientSyncTable, wire: Row): Uint8Array {
 }
 
 /**
+ * Get the wallet whose domain key seals `row` of the wallet table `table`
+ *
+ * @param walletId Wallet of the connection. Not needed for `wallets`, which uses the row's id
+ */
+function sealingWallet(
+  table: ClientSyncTable,
+  row: Row,
+  walletId?: string,
+): string | undefined {
+  return table.scope === 'user' ? (row.id as string) : walletId
+}
+
+/**
+ * Get the wallets whose rows among `rows` we would seal under the new key of a rotation this device runs
+ *
+ * The server stores such a batch only while the session holds the rotation lock of each (docs/security-whitepaper.md, Section 8.3)
+ *
+ * @param walletId Wallet of the connection uploading the rows
+ */
+export function rotatingWallets(
+  table: ClientSyncTable,
+  rows: Row[],
+  walletId?: string,
+): string[] {
+  if (!table.wallet || !table.plaintext) {
+    return []
+  }
+  const ids = rows.map((row) => sealingWallet(table, row, walletId))
+  return [...new Set(ids)].filter(
+    (id): id is string => id !== undefined && hasRotatingKey(id),
+  )
+}
+
+/**
  * Get the key sealing the rows of `table` (docs/security-whitepaper.md, Sections 6.1 and 7.3)
  *
  * That is the wallet's domain key, or the user's known-user key for a table outside wallets
@@ -67,7 +101,7 @@ function sealingKey(table: ClientSyncTable, wire: Row, walletId?: string) {
     }
     return key
   }
-  const id = table.scope === 'user' ? (wire.id as string) : walletId
+  const id = sealingWallet(table, wire, walletId)
   const key = id ? getDomainKey(id) : undefined
   if (!key) {
     throw new Error(`No domain key for wallet ${id ?? '(unknown)'}`)

@@ -51,6 +51,12 @@ export interface SyncInMessage {
    */
   batch?: string
   rows: Row[]
+  /**
+   * Wallets whose rows in this batch are sealed under the new key of a rotation the client runs (docs/security-whitepaper.md, Section 8.3)
+   *
+   * We refuse the batch unless the session still holds the rotation lock of each wallet. Once another session took the rotation over, nobody else will ever hold that key
+   */
+  rotating?: string[]
 }
 
 export interface SyncOutMessage {
@@ -96,6 +102,10 @@ export interface SyncDeps {
    * Returns true if the session that opened the stream still exists and hasn't expired. Reads through `executor`
    */
   sessionActive: (executor: Executor) => Promise<boolean>
+  /**
+   * Returns true if the session that opened the stream holds the rotation lock of every wallet of `walletIds`. Reads through `executor`
+   */
+  holdsRotations: (walletIds: string[], executor: Executor) => Promise<boolean>
 }
 
 /**
@@ -232,6 +242,14 @@ export interface AcceptOptions {
    * Id of the stream writing. Its listener skips the notifications of these rows
    */
   origin?: string
+  /**
+   * Wallets the batch claims to be rotating, see `SyncInMessage.rotating`
+   */
+  rotating?: string[]
+  /**
+   * Check the claim in `rotating`. We refuse every claim when this is missing
+   */
+  holdsRotations?: SyncDeps['holdsRotations']
 }
 
 export interface Accepted {
@@ -254,7 +272,7 @@ export interface Accepted {
  * @throws SyncPermissionError when `caller` may only read `domainId`
  * @throws ProtectionError when a row can't be fixed
  * @throws InvalidRowError when a row can't be read
- * @throws WalletLockedError when another session is rotating a wallet a row writes to
+ * @throws WalletLockedError when another session is rotating a wallet a row writes to, or the session no longer holds the rotation lock of a wallet in `options.rotating`
  */
 export function acceptWrites(
   config: SyncTableConfig,
@@ -264,13 +282,22 @@ export function acceptWrites(
   store: SyncStore,
   options: AcceptOptions = {},
 ): Promise<Accepted> {
-  const { sessionActive, origin } = options
+  const { sessionActive, origin, rotating = [], holdsRotations } = options
   return store
     .transaction(async (tx) => {
       if (sessionActive && !(await sessionActive(tx.executor))) {
         throw new SessionEndedError('This session has ended')
       }
       const rows = await prepareWrites(config, caller, domainId, incoming, tx)
+      // after `prepareWrites`, which holds the grants a takeover of the lock waits on
+      if (
+        rotating.length > 0 &&
+        !(holdsRotations && (await holdsRotations(rotating, tx.executor)))
+      ) {
+        throw new WalletLockedError(
+          'This session no longer holds the rotation lock of this wallet',
+        )
+      }
       const syncedAt = await tx.upsert(rows, origin)
       return { rows, syncedAt }
     })
@@ -382,7 +409,12 @@ export async function runSyncStream(
         handshake.domainId,
         incoming.rows,
         store,
-        { sessionActive: deps.sessionActive, origin },
+        {
+          sessionActive: deps.sessionActive,
+          origin,
+          rotating: incoming.rotating,
+          holdsRotations: deps.holdsRotations,
+        },
       )
       await acknowledge(incoming.batch, syncedAt)
     }

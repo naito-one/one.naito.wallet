@@ -245,6 +245,12 @@ export namespace sync {
         batch?: string
 
         rows: Row[]
+        /**
+         * Wallets whose rows in this batch are sealed under the new key of a rotation the client runs (docs/security-whitepaper.md, Section 8.3)
+         * 
+         * We refuse the batch unless the session still holds the rotation lock of each, because once another session took the rotation over, nobody else holds that key
+         */
+        rotating?: string[]
     }
 
     export interface SyncOutMessage {
@@ -464,12 +470,20 @@ export namespace wallets {
         acquired: boolean
     }
 
+    export interface LockStateResponse {
+        /**
+         * Who holds the lock: the caller's session, another session, or nobody
+         */
+        state: "held" | "held_elsewhere" | "free"
+    }
+
     export class ServiceClient {
         private baseClient: BaseClient
 
         constructor(baseClient: BaseClient) {
             this.baseClient = baseClient
             this.find = this.find.bind(this)
+            this.getRotationLock = this.getRotationLock.bind(this)
             this.lockRotation = this.lockRotation.bind(this)
             this.unlockRotation = this.unlockRotation.bind(this)
         }
@@ -488,6 +502,17 @@ export namespace wallets {
             // Now make the actual call to the API
             const resp = await this.baseClient.callTypedAPI("GET", `/api/wallets`, undefined, {query})
             return await resp.json() as FindResponse
+        }
+
+        /**
+         * Read who holds the rotation lock of a wallet the caller owns, without taking it
+         * 
+         * A rotation that took the lock before checks it here, because taking it again once another session released it would let this session upload under a key that rotation replaced
+         */
+        public async getRotationLock(id: string): Promise<LockStateResponse> {
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI("GET", `/api/wallets/${encodeURIComponent(id)}/rotation`)
+            return await resp.json() as LockStateResponse
         }
 
         /**

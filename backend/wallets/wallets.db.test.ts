@@ -13,7 +13,7 @@ import {
   type Fixtures,
 } from '../sync/tables/fixtures'
 import { walletsSync } from '../sync/tables/wallets'
-import { lockWallet, unlockWallet } from './wallets.service'
+import { lockWallet, rotationLock, unlockWallet } from './wallets.service'
 
 // runs the rotation flag against Postgres, because a trigger and a stream query carry it to other sessions
 // `lockWallet` and `unlockWallet` use the module's own connection, so fixtures are committed and deleted after each test
@@ -134,6 +134,21 @@ describe('the rotation flag on the wallet row', () => {
     )
     expect(await lockWallet(caller(ownerId, SESSION), walletId, true)).toBe(
       'acquired',
+    )
+  })
+
+  it('is read without taking it, as held by the session, by another session or by nobody', async () => {
+    const { ownerId, walletId } = await shared()
+
+    expect(await rotationLock(caller(ownerId, SESSION), walletId)).toBe('free')
+    expect(await stored(walletId)).toMatchObject({ rotating: false })
+
+    await lockWallet(caller(ownerId, OTHER_SESSION), walletId)
+    expect(await rotationLock(caller(ownerId, SESSION), walletId)).toBe(
+      'held_elsewhere',
+    )
+    expect(await rotationLock(caller(ownerId, OTHER_SESSION), walletId)).toBe(
+      'held',
     )
   })
 

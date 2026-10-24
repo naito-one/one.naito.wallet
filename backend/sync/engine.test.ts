@@ -346,7 +346,12 @@ describe('sync engine', () => {
     events = new FakeSyncEvents()
     store = new FakeSyncStore(testAccountTable, events)
     sessionActive = true
-    deps = { store, events, sessionActive: async () => sessionActive }
+    deps = {
+      store,
+      events,
+      sessionActive: async () => sessionActive,
+      holdsRotations: async () => false,
+    }
     stream = new TestStream()
     handshake = { table: 'account-test', domainId: DOMAIN }
   })
@@ -636,6 +641,22 @@ describe('sync engine', () => {
     expect(stream.sent.some((m) => m.ack === 'batch-5')).toBe(false)
     expect(stream.sent.at(-1)?.error?.code).toBe('permission_denied')
     expect(stream.closed).toBe(true)
+  })
+
+  it('ends the stream as unavailable on a batch sealed for a rotation the session no longer holds', async () => {
+    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+
+    const row = makeRow()
+    await stream.push({
+      batch: 'batch-7',
+      rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
+      rotating: [DOMAIN],
+    })
+
+    await expect(run).rejects.toThrow(WalletLockedError)
+    expect(store.get(row.id as string)).toBeUndefined()
+    expect(stream.sent.some((m) => m.ack === 'batch-7')).toBe(false)
+    expect(stream.sent.at(-1)?.error?.code).toBe('unavailable')
   })
 
   it('refuses a batch from a read-only user even when no row has an id', async () => {

@@ -110,7 +110,9 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Escrowing the new domain key on the server**, sealed for the owner's account keys, so another device of theirs could finish a rotation a lost device started, with the lost device's edits included. It puts a second path to the wallet's content on the server for every rotation, for a case any device that stores the wallet already covers. Taking over from the local copy loses only what the lost device held alone, and the owner is told so before.
 
-**Detecting a takeover from the owner's own grant**, by noticing it wraps another key than the rotation's. The lost device's rewrapped grant can arrive in the middle of a takeover and stop it for nothing. The lock endpoint's answer says it directly. **Stopping a rotation at the first refused stream** was rejected for the same kind of reason: a refusal sent before the flag moved back to this session is stale, so the rotation asks for the flag again before giving up.
+**Detecting a takeover from the owner's own grant**, by noticing it wraps another key than the rotation's. The lost device's rewrapped grant can arrive in the middle of a takeover and stop it for nothing. Reading the flag says it directly. **Stopping a rotation at the first refused stream** was rejected for the same kind of reason: a refusal sent before the flag moved back to this session is stale, so the rotation reads the flag before giving up.
+
+**Holding back uploads on the client** until a resumed rotation has confirmed it still holds the flag, instead of the server refusing a batch that names a rotation the session doesn't hold. The flag can move between the check and the upload, so a row sealed under a dead key can still be stored. **Taking the flag again to confirm a resumed rotation** was rejected too: a flag nobody holds would be taken by a rotation that is about to abandon, opening a window where its rows are stored under its key before it releases the flag.
 
 **A lock per user rather than per session** during a rotation. The owner's other devices could keep writing under the superseded key.
 

@@ -102,6 +102,38 @@ export function lockWallet(
 }
 
 /**
+ * Result of `rotationLock`
+ *
+ * - `held`: the caller's session holds the lock
+ * - `held_elsewhere`: another session holds the lock
+ * - `free`: nobody holds the lock
+ * - `not_owner`: only the owner can rotate a wallet
+ */
+export type LockState = 'held' | 'held_elsewhere' | 'free' | 'not_owner'
+
+/**
+ * Read who holds the rotation lock of a wallet `caller` owns, without taking it
+ *
+ * A resumed rotation checks the lock this way instead of taking it again. Another session may have taken the rotation over and released the lock, and the resumed rotation's key is then dead
+ */
+export async function rotationLock(
+  caller: Caller,
+  walletId: string,
+): Promise<LockState> {
+  if (!(await ownsWallet(caller.userId, walletId, db))) {
+    return 'not_owner'
+  }
+  const [lock] = await db
+    .select({ sessionId: walletRotations.sessionId })
+    .from(walletRotations)
+    .where(eq(walletRotations.walletId, walletId))
+  if (!lock) {
+    return 'free'
+  }
+  return lock.sessionId === caller.sessionId ? 'held' : 'held_elsewhere'
+}
+
+/**
  * Unlock the rotation lock of `walletId` if the caller's session holds it
  *
  * @returns False if another session holds it

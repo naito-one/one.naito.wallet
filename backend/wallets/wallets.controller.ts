@@ -2,7 +2,12 @@ import { api, APIError, Query } from 'encore.dev/api'
 import { getAuthData } from '~encore/auth'
 import { orBadRequest } from '../lib/errors'
 import { Caller, Row } from '../sync/types'
-import { findWallets, lockWallet, unlockWallet } from './wallets.service'
+import {
+  findWallets,
+  lockWallet,
+  rotationLock,
+  unlockWallet,
+} from './wallets.service'
 
 interface FindParams {
   ids: Query<string[]>
@@ -19,10 +24,15 @@ interface RotationParams {
 interface LockResponse {
   /**
    * True if the caller's session took the lock with this call, false if it already held it
-   *
-   * A rotation past its first stage that takes the lock again learns that another session took it over and released it
    */
   acquired: boolean
+}
+
+interface LockStateResponse {
+  /**
+   * Who holds the lock: the caller's session, another session, or nobody
+   */
+  state: 'held' | 'held_elsewhere' | 'free'
 }
 
 interface LockParams extends RotationParams {
@@ -79,6 +89,29 @@ export const lockRotation = api(
       )
     }
     return { acquired: result === 'acquired' }
+  },
+)
+
+/**
+ * Read who holds the rotation lock of a wallet the caller owns, without taking it
+ *
+ * A resumed rotation checks the lock here instead of taking it again. Another session may have taken the rotation over and released the lock, and the resumed rotation's key is then dead
+ */
+export const getRotationLock = api(
+  {
+    expose: true,
+    auth: true,
+    method: 'GET',
+    path: '/api/wallets/:id/rotation',
+  },
+  async ({ id }: RotationParams): Promise<LockStateResponse> => {
+    const state = await orBadRequest(rotationLock(caller(), id))
+    if (state === 'not_owner') {
+      throw APIError.permissionDenied(
+        'only the owner of a wallet can rotate it',
+      )
+    }
+    return { state }
   },
 )
 
