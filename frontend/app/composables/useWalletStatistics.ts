@@ -77,7 +77,7 @@ export default function useWalletStatistics(
   filter: () => RecordFilter,
   labelsWanted: MaybeRefOrGetter<boolean>,
 ) {
-  const id = () => toValue(walletId)
+  const id = toRef(walletId)
 
   const { range, text } = recordQueryInputs(filter)
 
@@ -122,7 +122,7 @@ export default function useWalletStatistics(
         )
         .where(
           and(
-            eq(schema.accounts.walletId, id()),
+            eq(schema.accounts.walletId, id.value),
             not(schema.accounts.deleted),
             not(schema.records.deleted),
             recordFilterConditions(queryWindow.value, text.value),
@@ -149,7 +149,10 @@ export default function useWalletStatistics(
           eq(schema.records.accountId, schema.accounts.id),
         )
         .where(
-          and(eq(schema.accounts.walletId, id()), not(schema.accounts.deleted)),
+          and(
+            eq(schema.accounts.walletId, id.value),
+            not(schema.accounts.deleted),
+          ),
         )
         .groupBy(schema.accounts.id),
     schema.accounts.id,
@@ -175,7 +178,7 @@ export default function useWalletStatistics(
         )
         .where(
           and(
-            eq(schema.accounts.walletId, id()),
+            eq(schema.accounts.walletId, id.value),
             not(schema.recordLabels.deleted),
             gte(schema.records.datetime, queryWindow.value.from),
             lt(schema.records.datetime, queryWindow.value.to),

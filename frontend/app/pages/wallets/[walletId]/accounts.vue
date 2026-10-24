@@ -3,13 +3,15 @@ import type { AccountWithBalance } from '~/lib/accounts'
 
 definePageMeta({
   layout: 'wallet',
-  sync: ['accounts', 'records'],
+  sync: ['accounts', 'records', 'planned', 'planned_labels', 'planned_entries'],
 })
 
 const route = useRoute()
 
 // the global wallet middleware already checked that walletId is a UUID, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
+
+useMaterialisePlanned(walletId)
 
 const { accounts, query } = useWalletAccounts(walletId)
 

@@ -35,6 +35,8 @@ const notFound = usePlannedNotFound()
 
 // the global wallet middleware already checked that walletId and plannedId are UUIDs, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
+
+const materialised = useMaterialisePlanned(walletId)
 const plannedId = computed(() => route.params.plannedId as string)
 
 const {
@@ -191,7 +193,7 @@ async function onToggleArchived() {
         :planned="payment"
         :category="categoriesById.get(payment.categoryId)"
         :currency="currency"
-        :pending-known="!loading"
+        :pending-known="!loading && materialised"
       />
     </div>
 

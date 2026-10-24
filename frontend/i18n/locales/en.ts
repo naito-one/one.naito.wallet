@@ -405,6 +405,10 @@ export default {
      * Shown in place of the value of a field the user has not picked anything for yet
      */
     choose: 'Choose…',
+    /**
+     * Title of the error notification shown when the payments that have come due could not be recorded
+     */
+    materialiseFailed: 'Could not record the payments that are due',
   },
   pages: {
     login: {
@@ -811,10 +815,6 @@ export default {
        * Shown in place of the list when the wallet has planned payments but none matches the filter and the search
        */
       noMatch: 'No planned payment matches.',
-      /**
-       * Title of the error notification shown when the payments that have come due could not be recorded
-       */
-      materialiseFailed: 'Could not record the payments that are due',
     },
     'wallets-walletId-planned-plannedId': {
       /**

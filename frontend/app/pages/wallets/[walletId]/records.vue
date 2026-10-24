@@ -23,6 +23,9 @@ definePageMeta({
     'debts',
     'records',
     'record_labels',
+    'planned',
+    'planned_labels',
+    'planned_entries',
   ],
 })
 
@@ -32,6 +35,8 @@ const { locale } = useI18n()
 
 // the global wallet middleware already checked that walletId is a UUID, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
+
+useMaterialisePlanned(walletId)
 
 const { accounts, categories, labels, labelsByRecord } = useWalletData(walletId)
 const { debts } = useWalletDebts(walletId)

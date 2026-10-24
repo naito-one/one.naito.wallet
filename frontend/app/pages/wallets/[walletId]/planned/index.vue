@@ -2,7 +2,6 @@
 import { CURRENCIES } from '~/lib/accounts'
 import { isTransfer } from '~/lib/categories'
 import { moneyToNumber } from '~/lib/money'
-import { materialisePlanned } from '~/lib/planned'
 
 definePageMeta({
   layout: 'wallet',
@@ -19,9 +18,7 @@ definePageMeta({
 })
 
 const route = useRoute()
-const { t } = useI18n()
 const { describePlanned } = useRecurrenceText()
-const failed = useErrorToast()
 
 // the global wallet middleware already checked that walletId is a UUID, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
@@ -49,35 +46,7 @@ const loading = useFirstSync(
   debtsQuery,
 )
 
-/**
- * Write the records of every due occurrence of the planned payments that validate themselves
- *
- * We wait for the first sync, so we see the records other devices already wrote for an occurrence
- *
- * TODO: this only runs on this page, so the records appear only after a visit here. Move it into the wallet layout once statistics need these rows
- */
-const materialised = ref<string | null>(null)
-/**
- * Id of the wallet whose due occurrences we finished writing. Until then, the pending counts include occurrences that validate themselves
- */
-const materialisedDone = ref<string | null>(null)
-watch(
-  [loading, walletId],
-  async ([busy, id]) => {
-    if (busy || materialised.value === id) {
-      return
-    }
-    materialised.value = id
-    try {
-      await materialisePlanned(id, new Date())
-    } catch (e) {
-      failed(t('pages.wallets-walletId-planned.materialiseFailed'), e)
-    } finally {
-      materialisedDone.value = id
-    }
-  },
-  { immediate: true },
-)
+const materialised = useMaterialisePlanned(walletId)
 
 const kind = ref<'all' | 'income' | 'expense' | 'transfer'>('all')
 const text = ref('')
@@ -170,7 +139,7 @@ const creating = ref(false)
             :currency="
               accountsById.get(payment.accountId)?.currency ?? CURRENCIES[0]
             "
-            :pending-known="materialisedDone === walletId"
+            :pending-known="materialised"
           />
         </NuxtLink>
       </li>

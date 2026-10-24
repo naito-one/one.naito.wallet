@@ -45,7 +45,7 @@ function useClock() {
  * The page has to declare the `accounts`, `labels`, `planned`, `planned_labels`, `planned_entries` and `records` streams in its route meta
  */
 export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
-  const id = () => toValue(walletId)
+  const id = toRef(walletId)
 
   const { labelsById, query: labelsQuery } = useWalletLabels(walletId)
 
@@ -60,7 +60,10 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
           eq(schema.accounts.id, schema.planned.accountId),
         )
         .where(
-          and(eq(schema.accounts.walletId, id()), not(schema.planned.deleted)),
+          and(
+            eq(schema.accounts.walletId, id.value),
+            not(schema.planned.deleted),
+          ),
         )
         .orderBy(asc(schema.planned.startDate)),
     schema.planned.id,
@@ -81,7 +84,7 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
         )
         .where(
           and(
-            eq(schema.accounts.walletId, id()),
+            eq(schema.accounts.walletId, id.value),
             not(schema.plannedLabels.deleted),
           ),
         ),
@@ -103,7 +106,7 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
         )
         .where(
           and(
-            eq(schema.accounts.walletId, id()),
+            eq(schema.accounts.walletId, id.value),
             not(schema.plannedEntries.deleted),
           ),
         ),
@@ -122,7 +125,7 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
         )
         .where(
           and(
-            eq(schema.accounts.walletId, id()),
+            eq(schema.accounts.walletId, id.value),
             isNotNull(schema.records.plannedId),
             not(schema.records.deleted),
           ),

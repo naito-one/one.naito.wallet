@@ -16,6 +16,9 @@ definePageMeta({
     'debts',
     'records',
     'record_labels',
+    'planned',
+    'planned_labels',
+    'planned_entries',
   ],
 })
 
@@ -26,6 +29,8 @@ const notFound = useDebtNotFound()
 
 // the global wallet middleware already checked that walletId and debtId are UUIDs, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
+
+useMaterialisePlanned(walletId)
 const debtId = computed(() => route.params.debtId as string)
 
 const { accounts, categories, labels, labelsByRecord, queries } =

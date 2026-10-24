@@ -10,7 +10,7 @@ import * as schema from '~/db/schema'
 export default function useWalletCategories(
   walletId: MaybeRefOrGetter<string>,
 ) {
-  const id = () => toValue(walletId)
+  const id = toRef(walletId)
 
   const categories = liveIncrementalQuery(
     () =>
@@ -19,7 +19,7 @@ export default function useWalletCategories(
         .from(schema.categories)
         .where(
           and(
-            eq(schema.categories.walletId, id()),
+            eq(schema.categories.walletId, id.value),
             not(schema.categories.deleted),
           ),
         )

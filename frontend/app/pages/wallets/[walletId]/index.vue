@@ -10,6 +10,9 @@ definePageMeta({
     'debts',
     'records',
     'record_labels',
+    'planned',
+    'planned_labels',
+    'planned_entries',
   ],
 })
 
@@ -20,6 +23,8 @@ const showDevTools = useIsDev()
 
 // the global wallet middleware already checked that walletId is a UUID, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
+
+useMaterialisePlanned(walletId)
 
 const { accounts, categories, labels, labelsByRecord, queries } =
   useWalletData(walletId)

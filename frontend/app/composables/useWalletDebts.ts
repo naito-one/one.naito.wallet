@@ -27,7 +27,7 @@ export type DebtWithBalance = schema.Debt & {
  * The page has to declare the `debts`, `accounts` and `records` streams in its route meta
  */
 export default function useWalletDebts(walletId: MaybeRefOrGetter<string>) {
-  const id = () => toValue(walletId)
+  const id = toRef(walletId)
 
   // unlike account balances, future records count
   const debts = liveIncrementalQuery(
@@ -45,7 +45,9 @@ export default function useWalletDebts(walletId: MaybeRefOrGetter<string>) {
           schema.accounts,
           eq(schema.accounts.id, schema.records.accountId),
         )
-        .where(and(eq(schema.debts.walletId, id()), not(schema.debts.deleted)))
+        .where(
+          and(eq(schema.debts.walletId, id.value), not(schema.debts.deleted)),
+        )
         .groupBy(schema.debts.id)
         .orderBy(asc(schema.debts.created)),
     schema.debts.id,

@@ -9,14 +9,14 @@ import { DEFAULT_CURRENCY } from '~/lib/accounts'
  * The wallet layout declares the `wallets` stream, so pages don't have to
  */
 export default function useWalletCurrency(walletId: MaybeRefOrGetter<string>) {
-  const id = () => toValue(walletId)
+  const id = toRef(walletId)
 
   const wallets = liveIncrementalQuery(
     () =>
       db
         .select({ id: schema.wallets.id, currency: schema.wallets.currency })
         .from(schema.wallets)
-        .where(eq(schema.wallets.id, id())),
+        .where(eq(schema.wallets.id, id.value)),
     schema.wallets.id,
   )
 

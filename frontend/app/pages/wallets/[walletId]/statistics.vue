@@ -58,6 +58,8 @@ const { t, locale } = useI18n()
 // the global wallet middleware already checked that walletId is a UUID, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
 
+useMaterialisePlanned(walletId)
+
 /**
  * Parsed filters from the route's query params
  */

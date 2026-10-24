@@ -3,13 +3,24 @@ import { moneyToNumber } from '~/lib/money'
 
 definePageMeta({
   layout: 'wallet',
-  sync: ['accounts', 'categories', 'labels', 'debts', 'records'],
+  sync: [
+    'accounts',
+    'categories',
+    'labels',
+    'debts',
+    'records',
+    'planned',
+    'planned_labels',
+    'planned_entries',
+  ],
 })
 
 const route = useRoute()
 
 // the global wallet middleware already checked that walletId is a UUID, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
+
+useMaterialisePlanned(walletId)
 
 const { accounts, query: accountsQuery } = useWalletAccounts(walletId)
 const { categories } = useWalletCategories(walletId)

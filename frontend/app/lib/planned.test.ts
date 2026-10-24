@@ -11,6 +11,7 @@ import {
   lastValidatedOccurrence,
   makeRecordRecurring,
   materialiseDue,
+  nextDue,
   occurrenceList,
   removePlanned,
   restoreOccurrence,
@@ -640,6 +641,38 @@ describe('materialising what has come due', () => {
     )
 
     expect(await recordsOf(id)).toHaveLength(0)
+  })
+})
+
+describe('the next occurrence to come due', () => {
+  const schedule = (startDate: Date, recurrenceRule: string | null) => ({
+    startDate,
+    recurrenceRule,
+    timezone: 'UTC',
+  })
+
+  it('is the earliest occurrence still to come across every planned payment', () => {
+    const payments = [
+      schedule(JANUARY, MONTHLY),
+      schedule(new Date('2026-03-01T08:00:00.000Z'), null),
+    ]
+
+    expect(nextDue(payments, new Date('2026-02-20T00:00:00.000Z'))).toEqual(
+      new Date('2026-03-01T08:00:00.000Z'),
+    )
+  })
+
+  it('is after now when an occurrence falls exactly now', () => {
+    expect(nextDue([schedule(JANUARY, MONTHLY)], FEBRUARY)).toEqual(MARCH)
+  })
+
+  it('is null once every schedule has ended', () => {
+    const payments = [
+      schedule(JANUARY, 'FREQ=MONTHLY;COUNT=2'),
+      schedule(JANUARY, null),
+    ]
+
+    expect(nextDue(payments, MARCH)).toBeNull()
   })
 })
 

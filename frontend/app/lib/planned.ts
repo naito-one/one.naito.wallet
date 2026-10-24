@@ -27,6 +27,7 @@ import {
   occurrencesBetween,
   occurrencesFrom,
   occurrencesThrough,
+  nextOccurrence,
   parseRecurrence,
   recurrenceRule,
 } from './recurrence'
@@ -728,6 +729,42 @@ export function occurrenceList(
 }
 
 /**
+ * Condition matching the planned payments of `walletId` that validate themselves. The query has to join `accounts` on the planned payment's account
+ */
+export function validatesItself(walletId: string) {
+  return and(
+    eq(schema.accounts.walletId, walletId),
+    not(schema.planned.deleted),
+    eq(schema.planned.autoValidate, true),
+  )
+}
+
+/**
+ * Get the first occurrence after `now` across the schedules of `planned`, whether or not it was validated or dismissed. Null if every schedule has ended
+ */
+export function nextDue(
+  planned: readonly Pick<
+    schema.Planned,
+    'startDate' | 'recurrenceRule' | 'timezone'
+  >[],
+  now: Date,
+): Date | null {
+  let next: Date | null = null
+  for (const payment of planned) {
+    const date = nextOccurrence(
+      payment.startDate,
+      payment.recurrenceRule,
+      now,
+      plannedZone(payment),
+    )
+    if (date && (!next || date < next)) {
+      next = date
+    }
+  }
+  return next
+}
+
+/**
  * Write the records of every due occurrence of the auto-validated planned payments of `walletId`, inside the caller's transaction
  *
  * Only call it once `planned`, `planned_entries` and `records` finished their first sync, so we don't overwrite another device's edits
@@ -746,13 +783,7 @@ export async function materialiseDue(
       schema.accounts,
       eq(schema.accounts.id, schema.planned.accountId),
     )
-    .where(
-      and(
-        eq(schema.accounts.walletId, walletId),
-        not(schema.planned.deleted),
-        eq(schema.planned.autoValidate, true),
-      ),
-    )
+    .where(validatesItself(walletId))
 
   let written = 0
   for (const planned of due) {

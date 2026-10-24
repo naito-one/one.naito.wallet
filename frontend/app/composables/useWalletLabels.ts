@@ -8,7 +8,7 @@ import * as schema from '~/db/schema'
  * The page has to declare the `labels` stream in its route meta
  */
 export default function useWalletLabels(walletId: MaybeRefOrGetter<string>) {
-  const id = () => toValue(walletId)
+  const id = toRef(walletId)
 
   const labels = liveIncrementalQuery(
     () =>
@@ -16,7 +16,7 @@ export default function useWalletLabels(walletId: MaybeRefOrGetter<string>) {
         .select()
         .from(schema.labels)
         .where(
-          and(eq(schema.labels.walletId, id()), not(schema.labels.deleted)),
+          and(eq(schema.labels.walletId, id.value), not(schema.labels.deleted)),
         )
         .orderBy(asc(schema.labels.name)),
     schema.labels.id,

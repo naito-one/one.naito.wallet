@@ -9,7 +9,7 @@ import { balanceAsOf, type AccountWithBalance } from '~/lib/accounts'
  * The page has to declare the `accounts` and `records` streams in its route meta
  */
 export default function useWalletAccounts(walletId: MaybeRefOrGetter<string>) {
-  const id = () => toValue(walletId)
+  const id = toRef(walletId)
 
   const accounts = liveIncrementalQuery(
     () =>
@@ -25,7 +25,10 @@ export default function useWalletAccounts(walletId: MaybeRefOrGetter<string>) {
           eq(schema.records.accountId, schema.accounts.id),
         )
         .where(
-          and(eq(schema.accounts.walletId, id()), not(schema.accounts.deleted)),
+          and(
+            eq(schema.accounts.walletId, id.value),
+            not(schema.accounts.deleted),
+          ),
         )
         .groupBy(schema.accounts.id)
         .orderBy(asc(schema.accounts.name)),
