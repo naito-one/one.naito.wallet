@@ -291,6 +291,17 @@ export const WALLET_TABLES = (
 ).filter((name) => syncTables[name].scope === 'wallet')
 
 /**
+ * Wallet tables that `joinDomain` uses to find the wallet of a child row
+ *
+ * A row whose parent hasn't arrived yet can't be traced to its wallet
+ */
+export const PARENT_TABLES = [
+  'accounts',
+  'planned',
+  'records',
+] as const satisfies SyncTableName[]
+
+/**
  * Get the rows of one table from the result of `walletContents`
  */
 export function contentRows(

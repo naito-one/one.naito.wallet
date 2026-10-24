@@ -185,6 +185,8 @@ export async function claimLocalWallets() {
  *
  * When the owner leaves, we delete the wallet and every grant on it for everyone (docs/security-whitepaper.md, Section 8.2). Anyone else only drops their own grant
  *
+ * The caller downloads `PARENT_TABLES` first, while we still hold the grant. A row whose parent hasn't arrived can't be traced to the wallet, so it would stay on this device
+ *
  * @param grant The current user's own grant on the wallet. Undefined for a wallet created without an account
  */
 export async function deleteWallet(
@@ -224,7 +226,6 @@ export async function deleteWallet(
     })
     forgetDomainKey(walletId)
   }
-  // TODO: to prevent orphan data, we need to sync every intermediary table first, even if downloading to delete seems silly
   await createLocalStore(db).forgetWalletContents(walletId)
 }
 

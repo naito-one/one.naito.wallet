@@ -1737,6 +1737,15 @@ export default {
        */
       leaveTooltip: 'Remove your own access to this wallet',
       /**
+       * Warning in the delete modal, shown when this device cannot download what it needs to find every row of the wallet, whose name is interpolated as {name}. Some rows then stay hidden on this device after deleting or leaving
+       */
+      incomplete:
+        'Cannot confirm if the entire "{name}" wallet is on this device right now. This could prevent us from cleanly deleting everything. Try again once online, or accept some data might be left behind.',
+      /**
+       * Label of the button that deletes or leaves the wallet despite the warning that some of its data may stay on this device
+       */
+      anyway: 'Continue anyway',
+      /**
        * Title of the error notification shown when the wallet could not be deleted or left
        */
       failed: 'Deleting failed',

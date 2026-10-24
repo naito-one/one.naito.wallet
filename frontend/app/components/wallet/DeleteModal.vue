@@ -2,16 +2,24 @@
 import { session } from '~/lib/session'
 import { deleteWallet } from '~/lib/wallet'
 import type { WalletItem } from '~/lib/walletItem'
+import { PARENT_TABLES } from '~/sync/registry'
 import { runAfterRedraw } from '~/utils'
 
 const item = defineModel<WalletItem | null>({ required: true })
 
 const { t } = useI18n()
 const failed = useErrorToast()
+const { completeWallet } = useWalletCompletion()
 
 const open = useTargetModal(item)
 
 const busy = ref(false)
+// true once we know some rows may stay on this device. the next click deletes anyway
+const incomplete = ref(false)
+
+watch(item, () => {
+  incomplete.value = false
+})
 
 async function onConfirm() {
   const deleted = item.value
@@ -22,6 +30,15 @@ async function onConfirm() {
   // make sure we draw the confirm button as loading before we start doing the work
   await runAfterRedraw()
   try {
+    // a wallet created without an account has no rows still to arrive
+    if (
+      deleted.held &&
+      !incomplete.value &&
+      !(await completeWallet(deleted, PARENT_TABLES))
+    ) {
+      incomplete.value = true
+      return
+    }
     await deleteWallet(deleted.wallet.id, deleted.held)
     item.value = null
   } catch (e) {
@@ -61,6 +78,17 @@ async function onConfirm() {
             })
           }}
         </p>
+        <UAlert
+          v-if="incomplete"
+          color="warning"
+          variant="subtle"
+          icon="material-symbols:warning-outline-rounded"
+          :description="
+            $t('components.walletDeleteModal.incomplete', {
+              name: item.wallet.name,
+            })
+          "
+        />
         <div class="mt-3 flex gap-2">
           <UButton color="neutral" block variant="soft" @click="item = null">
             {{ $t('general.cancel') }}
@@ -74,7 +102,13 @@ async function onConfirm() {
             "
           >
             <UButton color="error" block :loading="busy" @click="onConfirm">
-              {{ item.owner ? $t('general.delete') : $t('general.leave') }}
+              {{
+                incomplete
+                  ? $t('components.walletDeleteModal.anyway')
+                  : item.owner
+                    ? $t('general.delete')
+                    : $t('general.leave')
+              }}
             </UButton>
           </UTooltip>
         </div>

@@ -1,12 +1,12 @@
 import { session } from '~/lib/session'
 import { walletHasUnopenedRows } from '~/lib/wallet'
 import type { WalletItem } from '~/lib/walletItem'
-import { WALLET_TABLES } from '~/sync/registry'
+import { WALLET_TABLES, type SyncTableName } from '~/sync/registry'
 
 /**
- * Download every row of a wallet, for forking and exporting
+ * Download the rows of a wallet, for forking, exporting and deleting
  *
- * Both continue with an incomplete copy, after warning the user
+ * When some rows can't be downloaded, each of them warns the user and lets them continue
  */
 export default function useWalletCompletion() {
   const { $sync } = useNuxtApp()
@@ -31,13 +31,18 @@ export default function useWalletCompletion() {
 
   /**
    * Download the rest of the wallet if possible. Returns true if the device now holds all of it
+   *
+   * @param tables Tables to download. Defaults to every wallet table
    */
-  async function completeWallet(item: WalletItem): Promise<boolean> {
+  async function completeWallet(
+    item: WalletItem,
+    tables: SyncTableName[] = WALLET_TABLES,
+  ): Promise<boolean> {
     if (!canDownload(item)) {
       return false
     }
     try {
-      await $sync.settle(WALLET_TABLES, [item.wallet.id])
+      await $sync.settle(tables, [item.wallet.id])
     } catch (e) {
       console.warn(
         `Could not download the whole of wallet ${item.wallet.id}`,
