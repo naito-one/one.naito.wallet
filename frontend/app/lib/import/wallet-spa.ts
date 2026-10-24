@@ -28,6 +28,11 @@ import type { ImportDetection, ImportFormat, ImportSource } from './types'
 const FALLBACK_PATH = 'Others'
 
 /**
+ * Label the wallet-spa user put on outside transfers, because wallet-spa had none. The typo is in the data
+ */
+const OUTSIDE_TRANSFER_LABEL = 'Outside Tranfer'
+
+/**
  * Fields of a wallet-spa document, without the PouchDB metadata
  */
 type Fields = Record<string, unknown>
@@ -227,7 +232,13 @@ function buildWalletSpa(
   }
 
   const labelIds = new Map<string, string>()
+  const outsideTransferLabels = new Set<string>()
   for (const [id, label] of ofType(documents, 'label')) {
+    // the transfers category carries the meaning of this label, so we drop it
+    if (label.name === OUTSIDE_TRANSFER_LABEL) {
+      outsideTransferLabels.add(id)
+      continue
+    }
     const copy = crypto.randomUUID()
     labelIds.set(id, copy)
     push('labels', {
@@ -260,6 +271,9 @@ function buildWalletSpa(
   }
   const mappedCategory = (id: unknown) =>
     categoryOf(categoryPaths.get(String(id)) ?? FALLBACK_PATH)
+  // an outside transfer keeps its sign. A negative value leaves the wallet, a positive one enters it
+  const isOutsideTransfer = (document: Fields) =>
+    ids(document.labelIds).some((id) => outsideTransferLabels.has(id))
 
   const debtIds = new Map<string, string>()
   for (const [id, debt] of ofType(documents, 'debt')) {
@@ -338,7 +352,9 @@ function buildWalletSpa(
       id: copy,
       accountId,
       toAccountId: null,
-      categoryId: mappedCategory(planned.categoryId),
+      categoryId: isOutsideTransfer(planned)
+        ? transfersCategory
+        : mappedCategory(planned.categoryId),
       debtId: null,
       name: text(planned.name) ?? 'Planned payment',
       value: toMoney(income ? magnitude : -magnitude),
@@ -433,7 +449,7 @@ function buildWalletSpa(
     const debtId = debtIds.get(String(record.debtId)) ?? null
     const partner = partners.get(id)
     let categoryId = mappedCategory(record.categoryId)
-    if (isTransfer(record)) {
+    if (isTransfer(record) || isOutsideTransfer(record)) {
       categoryId = transfersCategory
     } else if (debtId) {
       // the category `debtCategory` picks

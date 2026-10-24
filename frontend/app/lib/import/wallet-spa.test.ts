@@ -407,6 +407,42 @@ describe('a wallet-spa transfer', () => {
     expect(row.categoryId).toBe(defaultCategoryId(WALLET, 'Transfers'))
     expect(row.transferId).toBe(null)
   })
+
+  it('imports a record or planned payment labelled Outside Tranfer as an outside transfer, and drops the label', () => {
+    const text = file([
+      {
+        type: 'label',
+        id: 'L-OUTSIDE',
+        data: { walletId: SPA_WALLET, name: 'Outside Tranfer', color: '#000' },
+      },
+      record('R-SENT', { value: -50, labelIds: ['L-OUTSIDE', LABEL] }),
+      record('R-RECEIVED', { value: 80, labelIds: ['L-OUTSIDE'] }),
+      planned({ labelIds: ['L-OUTSIDE'] }),
+    ])
+    const contents = contentsOf(text)
+    const transfers = defaultCategoryId(WALLET, 'Transfers')
+    const [sent, received] = contentRows(contents, 'records')
+    expect(sent).toMatchObject({
+      categoryId: transfers,
+      transferId: null,
+      value: '-50.00',
+    })
+    expect(received).toMatchObject({
+      categoryId: transfers,
+      transferId: null,
+      value: '80.00',
+    })
+    expect(oneOf(text, 'planned')).toMatchObject({
+      categoryId: transfers,
+      toAccountId: null,
+    })
+    const labels = contentRows(contents, 'labels')
+    expect(labels.map((label) => label.name)).toEqual(['Holiday'])
+    expect(contentRows(contents, 'record_labels')).toEqual([
+      expect.objectContaining({ recordId: sent!.id, labelId: labels[0]!.id }),
+    ])
+    expect(contentRows(contents, 'planned_labels')).toEqual([])
+  })
 })
 
 describe('a wallet-spa planned payment', () => {
