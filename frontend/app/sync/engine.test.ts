@@ -2351,19 +2351,21 @@ describe('status', () => {
     expect(engine.status.busy).toBe(false)
   })
 
-  it('is busy while a stream waits out its backoff, with nothing left of its own to do', async () => {
+  it('is offline and not busy while a stream waits out its backoff, with nothing left of its own to do', async () => {
     await engine.start(USER)
     const key = `known_users:${USER}`
     await synced(key)
+    expect(engine.status.offline).toBe(false)
 
     // a refused stream closes without going live, so it waits out a backoff before reopening
     server.failures.set(key, 'internal')
     server.current(key)!.close()
-    await until(() => !engine.status.working && engine.status.busy)
+    await until(() => !engine.status.working && engine.status.offline)
+    expect(engine.status.busy).toBe(false)
 
     server.failures.delete(key)
     await synced(key)
-    expect(engine.status.busy).toBe(false)
+    expect(engine.status.offline).toBe(false)
   })
 
   it('opens the streams it needs once a failed pass can read the local database again', async () => {
@@ -2394,13 +2396,15 @@ describe('status', () => {
     expect(engine.status.busy).toBe(false)
   })
 
-  it('is not busy while no session is syncing', async () => {
+  it('is neither busy nor offline while no session is syncing', async () => {
     expect(engine.status.busy).toBe(false)
+    expect(engine.status.offline).toBe(false)
 
     await engine.start(USER)
     await synced(`known_users:${USER}`)
     await engine.stop()
     expect(engine.status.busy).toBe(false)
+    expect(engine.status.offline).toBe(false)
   })
 })
 

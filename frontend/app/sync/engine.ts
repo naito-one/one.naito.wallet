@@ -181,11 +181,17 @@ export class SyncEngine {
      */
     working: false,
     /**
-     * True while the shown data may be out of date: the engine is working, a stream isn't live, or the device is offline
+     * True while the engine works or waits for the server to answer: the app opens a session, the engine is working, or a stream waits for its initial sync
      *
-     * False while no session is syncing
+     * False while no session is syncing, after the server ended the session, and while the device is offline
      */
     busy: false,
+    /**
+     * True while the engine can't reach the server: the device has no network, or a stream waits out its reconnection backoff
+     *
+     * False while no session is syncing and after the server ended the session. Can be true together with `busy`
+     */
+    offline: false,
     /**
      * User the engine syncs as. Null if not syncing
      */
@@ -685,7 +691,7 @@ export class SyncEngine {
   }
 
   /**
-   * Update `status.working` and `status.busy`, and resolve `idle` when there is no work left
+   * Update `status.working`, `status.busy` and `status.offline`, and resolve `idle` when there is no work left
    */
   private updateBusy() {
     const working =
@@ -697,15 +703,19 @@ export class SyncEngine {
         (c) => c.opening || c.applying || c.status === 'closed',
       )
     this.status.working = working
-    // streams waiting for the server or a backoff mean the data may be out of date
+    const expectsServer =
+      this.status.syncing !== null && !this.status.sessionEnded
+    // a stream in backoff has no connection, so a connection that isn't live waits for its initial sync
     this.status.busy =
       this.status.starting ||
-      (this.status.syncing !== null &&
-        !this.status.sessionEnded &&
+      (expectsServer &&
+        this.status.online &&
         (working ||
-          !this.status.online ||
-          [...this.retries.values()].some((r) => r.at > Date.now()) ||
           [...this.connections.values()].some((c) => c.status !== 'live')))
+    this.status.offline =
+      expectsServer &&
+      (!this.status.online ||
+        [...this.retries.values()].some((r) => r.at > Date.now()))
     if (working) {
       return
     }

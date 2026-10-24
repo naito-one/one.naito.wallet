@@ -223,6 +223,7 @@ export default defineNuxtConfig({
         'material-symbols:filter-alt-off-outline-rounded',
         'material-symbols:sort-by-alpha-rounded',
         'material-symbols:swap-horiz-rounded',
+        'material-symbols:cloud-done-outline-rounded',
         // dev UI icons
         'material-symbols:data-object-rounded',
         // category icons

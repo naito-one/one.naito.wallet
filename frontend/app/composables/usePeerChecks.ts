@@ -5,7 +5,7 @@ import { checkPeer, PeerCheck } from '~/lib/session'
 /**
  * Check each peer's keys against the ones the server publishes. Results are by known-users entry id
  *
- * An entry is missing while its check runs. An unreachable peer is checked again once the sync engine is no longer busy
+ * An entry is missing while its check runs. An unreachable peer is checked again once the sync engine is neither busy nor offline
  *
  * @param peers Peers to check again whenever the list changes
  */
@@ -39,10 +39,10 @@ export default function usePeerChecks(peers: Ref<KnownUser[]>) {
   )
 
   watch(
-    () => $sync.status.busy,
-    (busy) => {
+    () => $sync.status.busy || $sync.status.offline,
+    (waiting) => {
       // the engine also stops being busy when the session ends, but that doesn't mean the server is reachable
-      if (busy || !$sync.status.syncing || $sync.status.sessionEnded) {
+      if (waiting || !$sync.status.syncing || $sync.status.sessionEnded) {
         return
       }
       const unreachable = peers.value.filter(

@@ -219,6 +219,7 @@ const items = computed<NavigationMenuItem[]>(() =>
           @click="open = !open"
         />
 
+        <BusyIndicator class="ml-auto" />
         <IconButton
           :label="$t('pages.index.index')"
           icon="material-symbols:home-outline-rounded"

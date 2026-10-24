@@ -979,6 +979,20 @@ export default {
        */
       failed: 'Could not save the account',
     },
+    busyIndicator: {
+      /**
+       * Tooltip of the sync indicator in the header while the app is syncing data with the server
+       */
+      busy: 'Syncing',
+      /**
+       * Tooltip of the sync indicator in the header while the app can't reach the server, so changes stay on this device until it can
+       */
+      offline: 'Offline',
+      /**
+       * Tooltip of the sync indicator in the header once everything is synced with the server
+       */
+      online: 'Up to date',
+    },
     categoryPicker: {
       /**
        * Label of the category button while no category is picked yet, and title of the modal listing the categories to pick from
