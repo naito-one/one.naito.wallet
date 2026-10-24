@@ -33,9 +33,7 @@ const dismissed = ref(false)
             arrow
             :text="$t('components.alertUsingOffline.accountTooltip')"
           >
-            <ULink
-              class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
-              ><UIcon name="material-symbols:open-in-new-rounded" />
+            <ULink to="/signup" class="text-primary underline">
               {{ $t('components.alertUsingOffline.account') }}</ULink
             >
           </UTooltip>
