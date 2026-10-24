@@ -258,6 +258,8 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Dynamically importing `@electric-sql/pglite` on the main thread**, to keep its WebAssembly loader out of the eager chunk. `drizzle-orm/pglite`'s driver imports `PGlite` as a value, since it constructs one when given a connection string, so the module stays in the eager graph whatever `database.ts` does. Splitting it out means not using that driver.
 
+**Debouncing the controls that change a live query**, such as the statistics page's period arrows. The worker builds subscriptions one at a time and drops a stale one only once it is built, so ten quick clicks queued ten full builds before the last one answered. A debounce delays every single click and has to be repeated on every control. `liveIncrementalQuery` instead waits for the build in progress and then subscribes only to the newest query, so any number of changes costs at most two builds per query, with no delay on a single change.
+
 **`@electric-sql/pglite-vue`'s `useLiveIncrementalQuery`.** It resolves the database once, at component setup, so every live query in a restored tab would stay bound to the connection that tab closed.
 
 **`@electric-sql/pglite-prepopulatedfs`.** It ships a 4.3 MB data directory to skip `initdb`, saving about 620 ms — once per browser, since `initdb` only runs when IndexedDB is empty. Downloading 4.3 MB costs more on a slow connection, `loadDataDir` refuses a directory that already holds a database rather than ignoring it, and the package pins one exact PGlite version.

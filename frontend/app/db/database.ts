@@ -336,82 +336,135 @@ export function liveIncrementalQuery<T extends unknown[]>(
    */
   const pending = shallowRef(true)
   let held: Subscription | undefined
-  // id of the newest subscription. An older subscription must not write rows or stay subscribed
+  /**
+   * Subscription still being built, with the connection and the leader it is built against
+   */
+  let building: { connection: LocalPg; epoch: number } | undefined
+  // id of the newest run. An older run must not write rows or stay subscribed
   let latest = 0
+  let disposed = false
 
   // nobody awaits the teardown, so we log its errors here
-  async function stop() {
-    const previous = held
-    held = undefined
-    if (!previous) {
-      return
-    }
+  async function release(subscription: Subscription) {
     try {
-      await drop(previous)
+      await drop(subscription)
     } catch (err) {
       // at worst some unused views stay behind
       console.warn('Failed to unsubscribe a live query', err)
     }
   }
 
+  function stop() {
+    if (held) {
+      void release(held)
+      held = undefined
+    }
+  }
+
+  /**
+   * Returns true if a subscription is being built against the current connection and leader
+   */
+  function buildingOnCurrent(): boolean {
+    return (
+      building !== undefined &&
+      building.connection === current.value &&
+      building.epoch === leaderEpoch.value
+    )
+  }
+
+  /**
+   * Subscribe to the newest select on the current connection
+   */
+  function subscribe() {
+    const connected = current.value
+    if (disposed || !connected) {
+      return
+    }
+    const run = latest
+    const epoch = leaderEpoch.value
+    let compiled
+    try {
+      compiled = {
+        ...dialect.sqlToQuery(source.value.getSQL()),
+        fields: orderSelectedFields(source.value._.config.fields),
+      }
+    } catch (err) {
+      pending.value = false
+      console.error('Failed to subscribe a live query', err)
+      return
+    }
+    const { sql, params, fields } = compiled
+    const attempt = { connection: connected, epoch }
+    building = attempt
+    void connected.live
+      .incrementalQuery<Record<string, unknown>>(
+        sql,
+        params,
+        key.name,
+        (results) => {
+          if (run !== latest) {
+            return
+          }
+          rows.value = results.rows.map((row) =>
+            mapResultRow<T[number]>(
+              fields,
+              results.fields.map(({ name }) => row[name]),
+              undefined,
+            ),
+          ) as T
+          pending.value = false
+        },
+      )
+      .then((subscription) => {
+        const made: Subscription = {
+          connection: connected,
+          epoch,
+          unsubscribe: () => subscription.unsubscribe(),
+        }
+        // keep the subscription only if no newer run started. A new run starts when the SQL, the connection or the leader changes
+        if (run === latest) {
+          held = made
+        } else {
+          void release(made)
+        }
+      })
+      .catch((err) => {
+        if (run === latest) {
+          // no results will come, so callers stop waiting and keep the previous rows
+          pending.value = false
+        }
+        console.error('Failed to subscribe a live query', err)
+      })
+      .finally(() => {
+        // a reconnection or a new leader started a newer subscription. That one subscribes to the newest select
+        if (building !== attempt) {
+          return
+        }
+        building = undefined
+        if (run !== latest) {
+          subscribe()
+        }
+      })
+  }
+
+  // the worker builds subscriptions one at a time, so we wait for the one being built rather than queueing one per change
+  // a subscription on a closed connection or a replaced leader may never settle, so a reconnection doesn't wait for it
   watch(
     [current, source, leaderEpoch],
-    ([connected, select]) => {
-      void stop()
+    () => {
+      stop()
       latest += 1
-      const run = latest
       pending.value = true
-      if (!connected) {
-        return
+      if (!buildingOnCurrent()) {
+        subscribe()
       }
-      const { sql, params } = dialect.sqlToQuery(select.getSQL())
-      const fields = orderSelectedFields(select._.config.fields)
-      const epoch = leaderEpoch.value
-      void connected.live
-        .incrementalQuery<Record<string, unknown>>(
-          sql,
-          params,
-          key.name,
-          (results) => {
-            if (run !== latest) {
-              return
-            }
-            rows.value = results.rows.map((row) =>
-              mapResultRow<T[number]>(
-                fields,
-                results.fields.map(({ name }) => row[name]),
-                undefined,
-              ),
-            ) as T
-            pending.value = false
-          },
-        )
-        .then((subscription) => {
-          const made: Subscription = {
-            connection: connected,
-            epoch,
-            unsubscribe: () => subscription.unsubscribe(),
-          }
-          // keep the subscription only if no newer run started. A new run starts when the SQL or the connection changes
-          if (run === latest) {
-            held = made
-          } else {
-            void drop(made)
-          }
-        })
-        .catch((err) => {
-          if (run === latest) {
-            // no results will come, so callers stop waiting and keep the previous rows
-            pending.value = false
-          }
-          console.error('Failed to subscribe a live query', err)
-        })
     },
     { immediate: true },
   )
   onScopeDispose(() => {
+    disposed = true
     latest += 1
-    void stop()
+    stop()
   })
 
   return { rows, pending }
