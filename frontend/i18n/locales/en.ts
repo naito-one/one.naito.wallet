@@ -232,6 +232,15 @@ export default {
      * Label of every button that removes a known user: the tooltip of the share page button and the confirmation button of the forget modal
      */
     forget: 'Forget',
+    /**
+     * Label of the confirmation button of the delete modal and of the forget modal, once they warn that some data of a wallet may stay hidden on this device
+     */
+    anyway: 'Continue anyway',
+    /**
+     * Warning in the delete modal and the forget modal, shown when this device cannot download what it needs to find every row of one or more wallets, whose quoted names are interpolated as {names}, separated by commas. Some rows then stay hidden on this device after deleting or leaving. Singular form for one wallet, plural form for several
+     */
+    walletIncomplete:
+      'Cannot confirm if the entire {names} wallet is on this device right now. This could prevent us from cleanly deleting everything. Try again once online, or accept some data might be left behind. | Cannot confirm if the entire {names} wallets are on this device right now. This could prevent us from cleanly deleting everything. Try again once online, or accept some data might be left behind.',
     accessLevel: {
       /**
        * Access level that lets a known user read a wallet without changing it, shown in the list of people a wallet is shared with and as an option of the access level selector
@@ -1737,15 +1746,6 @@ export default {
        */
       leaveTooltip: 'Remove your own access to this wallet',
       /**
-       * Warning in the delete modal, shown when this device cannot download what it needs to find every row of the wallet, whose name is interpolated as {name}. Some rows then stay hidden on this device after deleting or leaving
-       */
-      incomplete:
-        'Cannot confirm if the entire "{name}" wallet is on this device right now. This could prevent us from cleanly deleting everything. Try again once online, or accept some data might be left behind.',
-      /**
-       * Label of the button that deletes or leaves the wallet despite the warning that some of its data may stay on this device
-       */
-      anyway: 'Continue anyway',
-      /**
        * Title of the error notification shown when the wallet could not be deleted or left
        */
       failed: 'Deleting failed',
@@ -1854,7 +1854,7 @@ export default {
        * Paragraph of the forget modal explaining what happens to the wallets the known user shared with the current user, whose keys are theirs and cannot be replaced, where the name the current user gave them is interpolated as {nickname}
        */
       received:
-        'The wallets "{nickname}" shared with you stay on this device and stop being usable, until you verify them again with a new greeting link. Their keys are theirs, so forgetting them cannot take their access away. Check the ones you want removed from this device instead.',
+        'The wallets "{nickname}" shared with you stay on this device and stop being usable, until you verify them again with a new greeting link. Check the ones you want removed from this device. If you keep a wallet with no access, you can still fork or delete it later.',
       /**
        * Shown under the name of each wallet the known user shared, as the description of the checkbox that removes it from this device
        */
@@ -1887,6 +1887,10 @@ export default {
        * Progress shown while a wallet the known user shared is removed from this device, where the name of the wallet is interpolated as {name}
        */
       leaving: 'Removing "{name}" from this device',
+      /**
+       * Progress shown while the rest of a wallet the known user shared is downloaded, before removing it from this device, where the name of the wallet is interpolated as {name}
+       */
+      downloading: 'Downloading "{name}" before removing it',
       /**
        * Progress shown while the known user is removed from the known users, where the name the current user gave them is interpolated as {nickname}
        */

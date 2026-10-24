@@ -3,7 +3,7 @@ import { session } from '~/lib/session'
 import { deleteWallet } from '~/lib/wallet'
 import type { WalletItem } from '~/lib/walletItem'
 import { PARENT_TABLES } from '~/sync/registry'
-import { runAfterRedraw } from '~/utils'
+import { quotedList, runAfterRedraw } from '~/utils'
 
 const item = defineModel<WalletItem | null>({ required: true })
 
@@ -84,9 +84,11 @@ async function onConfirm() {
           variant="subtle"
           icon="material-symbols:warning-outline-rounded"
           :description="
-            $t('components.walletDeleteModal.incomplete', {
-              name: item.wallet.name,
-            })
+            $t(
+              'general.walletIncomplete',
+              { names: quotedList([item.wallet.name]) },
+              1,
+            )
           "
         />
         <div class="mt-3 flex gap-2">
@@ -104,7 +106,7 @@ async function onConfirm() {
             <UButton color="error" block :loading="busy" @click="onConfirm">
               {{
                 incomplete
-                  ? $t('components.walletDeleteModal.anyway')
+                  ? $t('general.anyway')
                   : item.owner
                     ? $t('general.delete')
                     : $t('general.leave')

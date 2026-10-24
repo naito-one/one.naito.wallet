@@ -5,7 +5,8 @@ import * as schema from '~/db/schema'
 import { session } from '~/lib/session'
 import { deleteWallet } from '~/lib/wallet'
 import { canModify, type WalletItem } from '~/lib/walletItem'
-import { runAfterRedraw } from '~/utils'
+import { PARENT_TABLES } from '~/sync/registry'
+import { quotedList, runAfterRedraw } from '~/utils'
 
 const props = defineProps<{
   items: WalletItem[]
@@ -21,6 +22,7 @@ const { t } = useI18n()
 const accessLevelLabel = useAccessLevelLabel()
 const failed = useErrorToast()
 const { $sync, $rotation } = useNuxtApp()
+const { completeWallet } = useWalletCompletion()
 
 const open = useTargetModal(peer)
 
@@ -68,6 +70,16 @@ const leave = reactive<Record<string, boolean>>({})
  */
 const done = reactive({ rotated: [] as string[], left: [] as string[] })
 
+/**
+ * Names of the checked wallets we couldn't fully download. Once set, confirming again leaves them anyway
+ */
+const incomplete = ref<string[]>([])
+
+// a wallet checked after the warning is downloaded first too
+watch(leave, () => {
+  incomplete.value = []
+})
+
 const busy = ref(false)
 const progress = ref('')
 
@@ -80,6 +92,7 @@ watch(peer, (forgotten) => {
   }
   done.rotated = []
   done.left = []
+  incomplete.value = []
   if (!forgotten) {
     shared.value = []
     received.value = []
@@ -150,6 +163,25 @@ async function onConfirm() {
   // make sure we draw the confirm button as loading before we start doing the work
   await runAfterRedraw()
   try {
+    // we download before changing anything, so the user decides on the warning first
+    if (incomplete.value.length === 0) {
+      const missing: string[] = []
+      for (const item of received.value) {
+        if (!leave[item.wallet.id] || done.left.includes(item.wallet.id)) {
+          continue
+        }
+        progress.value = t('components.shareForgetModal.downloading', {
+          name: item.wallet.name,
+        })
+        if (!(await completeWallet(item, PARENT_TABLES))) {
+          missing.push(item.wallet.name)
+        }
+      }
+      if (missing.length > 0) {
+        incomplete.value = missing
+        return
+      }
+    }
     for (const [i, { item, issued }] of shared.value.entries()) {
       const walletId = item.wallet.id
       if (done.rotated.includes(walletId)) {
@@ -288,6 +320,20 @@ async function onConfirm() {
           </ul>
         </template>
 
+        <UAlert
+          v-if="incomplete.length"
+          color="warning"
+          variant="subtle"
+          icon="material-symbols:warning-outline-rounded"
+          :description="
+            $t(
+              'general.walletIncomplete',
+              { names: quotedList(incomplete) },
+              incomplete.length,
+            )
+          "
+        />
+
         <p v-if="blocked" class="text-warning">{{ blocked }}</p>
 
         <div v-if="!progress" class="mt-3 flex gap-2">
@@ -311,7 +357,9 @@ async function onConfirm() {
               :disabled="Boolean(blocked)"
               @click="onConfirm"
             >
-              {{ $t('general.forget') }}
+              {{
+                incomplete.length ? $t('general.anyway') : $t('general.forget')
+              }}
             </UButton>
           </UTooltip>
         </div>
