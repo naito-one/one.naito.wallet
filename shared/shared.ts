@@ -48,3 +48,13 @@ export const SALT_LENGTH = 32
  * The server checks it on an incoming `op_time` (docs/security-whitepaper.md, Section 6.2). Both sides check it on a grant's `granted_at` (docs/security-whitepaper.md, Section 8.1)
  */
 export const MAX_CLOCK_SKEW = 5 * 60 * 1000
+
+/**
+ * Codes the server refuses a row with when it will never accept that version of the row
+ *
+ * The client deletes the row and the server sends its own version back. A row refused with another code, such as `unavailable` or `out_of_range`, stays queued
+ */
+export const FINAL_REFUSALS: ReadonlyArray<string> = [
+  'permission_denied',
+  'invalid_argument',
+]

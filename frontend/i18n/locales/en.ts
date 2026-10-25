@@ -149,6 +149,28 @@ export default {
       description:
         'This session was ended by another device, or it expired. Log in again to carry on.',
     },
+    changesRefused: {
+      /**
+       * Title of the toast shown when the server refused some of the user's changes for good, such as an edit to a wallet they may only read. The changes were discarded and will not be retried
+       */
+      title: 'Some changes were not saved',
+      /**
+       * Description of the toast shown when the server refused some of the user's changes for good. {n} is how many changes were discarded
+       */
+      description:
+        'The server refused one of your changes, so it was discarded. | The server refused {n} of your changes, so they were discarded.',
+    },
+    clockAhead: {
+      /**
+       * Title of the toast shown while the server refuses the user's changes because the date and time of their device are ahead of the server's. It stays until the clock is correct
+       */
+      title: "Your device's clock is ahead",
+      /**
+       * Description of the toast shown while the device's clock is ahead of the server's. The changes stay on the device and are saved once the clock is correct
+       */
+      description:
+        "Changes made on this device can't be saved until its date and time are correct.",
+    },
     walletNotFound: {
       /**
        * Title of the toast shown when the wallet a link names doesn't exist on this device. The user is sent to the wallets overview at the same time

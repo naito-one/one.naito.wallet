@@ -170,6 +170,26 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Reconnecting a wallet stream refused as `unavailable` with the usual backoff.** A rotation lasts minutes, so the stream spent all of it in backoff. The app read as offline while the server answered every other stream, and a wallet that never synced showed as loading for the whole rotation. The end of a rotation reaches the device as the wallet's flag clearing or a grant on it changing, so the stream waits for those instead. A retry every five minutes covers a device that misses both, such as one without the `wallets` stream open when another session abandons its rotation.
 
+**Closing the stream over a refused row**, with the client finding the row by sending the batch again one row at a time and dropping the row refused alone. Every refused batch cost a reconnection, and up to one round-trip per row to find the culprit. A lost rotation claim refused the rows of every other wallet in the batch too. **Naming the row in the error that closes the stream** removes the search but keeps a reconnection per refused row. The ack lists the refused rows instead, and the stream closes only over the session or the whole domain.
+
+**One savepoint per row.** A batch of 200 clean rows would pay 200 savepoints, when almost no batch holds a refused row. Halving the rows on a refusal costs a clean batch one savepoint, and each refused row about two tries per halving. **Retrying the whole transaction without the refused row**, rather than splitting under savepoints, checks the session and the access again on every try, since Postgres can't carry on a transaction after an error.
+
+**A rotation claim naming only wallets.** The server would have to know which wallet each row is sealed for, which is the row's id for `wallets` and the stream's domain for a wallet table, so the generic engine would need a rule per table. The claim lists the row ids for each wallet instead, and a row it doesn't list isn't checked.
+
+**Holding each refused row on its own** rather than the stream that sent it. The other rows would keep uploading, but every held row would cycle back through the server once its wait ended. With a clock ten minutes ahead and 50,000 rows queued, that is about eight round trips a second for as long as the clock stays wrong. The stream waits instead, and the outbox goes oldest first, so the rows behind one refused as dated ahead are dated later and would be refused too.
+
+**Holding the `unavailable` rows of a user-scoped stream per wallet**, through the wallet's `lockedUntil`. A pass forgets the `lockedUntil` of a wallet whose wallet-scoped streams nobody wants, and a queued `wallets` row doesn't make them wanted, so the hold would be forgotten on every pass and the row retried in a tight loop. Fixing that adds a rule to the lock state, which step 5 of `engine-review.md` replaces. Until then, during another session's rotation, edits to the user's other wallets on the same stream wait with it (see Known gaps).
+
+**Deleting a row refused for good whatever its `op_time`, or fetching the server's version of it apart from the stream.** Either can remove or overwrite a newer version that arrived from another device meanwhile. The delete matches the `op_time` that was sent, and the server's version comes through the stream's push queue, after the `ack` and in order with every other change.
+
+**Naming the table in each refused row.** Each stream carries one table, so the client already knows it. Step 4 of `engine-review.md` rewrites the wire and adds it then.
+
+**Dating a row again with an `UPDATE`.** `replace_if_newer` dates a local update after the version it replaces, so the row would stay ahead. A trigger setting such as `nt1.restamp` could tell it to stamp the current time, but changing the triggers migration means regenerating the client migrations, which forces every client to clear its IndexedDB. Deleting and inserting the row again in one transaction gets the current time from the triggers as they are. **An index on the outbox's `op_time`**, for the oldest-first order, is a schema change and costs the same.
+
+**Finding a row dated ahead through `table.dateKeys`.** It lists every date column, user dates included, such as a planned entry's date, which may lie in the future on purpose. The engine checks `opTime` and `grantedAt` by name.
+
+**Failing `settle` for the whole app while the clock is ahead.** A page settling tables whose streams upload nothing doesn't need the clock. Only a stream whose wait carries `clockAhead` fails.
+
 ### Client
 
 **Synchronising the device's settings.** Whether amounts are masked is a choice about the screen in front of you, not about the data, so carrying it to another device would be answering a question nobody asked there. It lives in local storage instead.
@@ -345,6 +365,12 @@ Things the design does not defend against, or pays for, on purpose. None of thes
 **A planned payment that validates itself can be written twice over a conflicting edit.** Auto-validation waits for the device's first sync to complete, so a device that has just started does not write over what another device validated while it was away. What it does not cover is two devices online at once: one writes the occurrence's record, the other has not been delivered it yet and writes its own, and last-write-wins settles them. Both wrote the same values from the same planned payment, so the row they agree on is the right one — the cost is that an edit made to the first record in the seconds before the second arrives can be lost, as an ordinary concurrent edit.
 
 **A forgotten password is unrecoverable.**
+
+**A batch full of refused rows costs a few hundred savepoints.** `storeOrSplit` halves the rows on each refusal, so each refused row costs about two tries per halving, and a broken client sending 200 bad rows pays a few hundred. The cheap fix is for `readRows` to check the UUID shape, so Postgres never raises `22P02`, and for `protect` to collect the rows it can't fix into one error naming them, so halving only runs for database errors. Not now: step 4 of `engine-review.md` rewrites how a batch is applied and step 6 moves the wallet rules, so this would be rewritten twice.
+
+**An edit dated after a version from a clock ahead can lose to it once dated again.** A local edit is dated a millisecond after the version it replaces, so editing a row another device stamped ahead of our clock gives a row dated ahead of our clock too. If the server refuses the edit as `out_of_range`, which it does only within about a millisecond of accepting the version it replaces, the engine dates the edit again with our clock, before that version. The server keeps its version under last-write-wins and the device keeps the edit, until either changes again.
+
+**Rows of a user-scoped stream wait for another session's rotation.** A row refused as `unavailable` holds its whole stream, so during another session's rotation, edits to the user's other wallets on the same stream wait up to 30 seconds per retry. Step 5 of `engine-review.md` replaces the lock state this would need.
 
 **Taking over a rotation loses what only the lost device held.** Another device of the owner starts the rotation over from its own copy, so edits the lost device made and rows only its key opens are gone. A wallet no other device of the owner stores stays locked; anyone else who holds it can fork it.
 

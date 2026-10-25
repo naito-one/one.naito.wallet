@@ -206,7 +206,7 @@ export interface SyncTableInput<T extends PgTable = PgTable> {
   /**
    * Returns true if `caller` may write rows in `domainId`
    *
-   * We check it on every incoming batch, because an access level can change while a stream is open. It runs inside the transaction that stores the batch, so the grant can't be dropped before the batch is stored
+   * We check it on every incoming batch, because an access level can change while a stream is open. It runs inside the transaction that stores the batch, so the grant can't be dropped before the batch is stored. When it returns false, we refuse every row of the batch if `canAccess` still returns true, and end the stream if not
    *
    * For a table scoped to a user, the domain doesn't tell which wallet a row writes to. Such a table checks write access per row in `protect`
    *
@@ -241,7 +241,7 @@ export interface SyncTableInput<T extends PgTable = PgTable> {
    * @param caller Who is writing. A table scoped to a user uses it to check write access per row
    * @param executor The transaction the rows are stored in
    * @returns The rows with only valid column values, in the order of `writes`
-   * @throws ProtectionError when a row can't be fixed
+   * @throws ProtectionError when a row can't be fixed. We refuse that row and store the others. A FutureRowError or WalletLockedError refuses it too, with its own code
    */
   protect: (
     domainId: string,

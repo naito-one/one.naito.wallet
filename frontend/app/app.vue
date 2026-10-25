@@ -1,6 +1,8 @@
 <script setup lang="ts">
 useRemoteLogout()
 useLeavingBlocked()
+useChangesRefused()
+useClockAhead()
 </script>
 <template>
   <UApp>

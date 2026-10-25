@@ -1,5 +1,6 @@
 import type { sync } from '../lib/client'
-import { decodeAll, encode, rotatingWallets } from './codec'
+import { FINAL_REFUSALS } from '../lib/shared'
+import { decodeAll, encode, rotationClaims } from './codec'
 import type { ClientSyncTable, Row } from './registry'
 import type { LocalStore } from './store'
 
@@ -29,6 +30,16 @@ interface ConnectionDeps {
   open: OpenStream
   store: LocalStore
   onApplied: (connection: Connection, rows: Row[]) => Promise<void>
+  /**
+   * Called with the rows of an acknowledged batch the server refused for good, once we deleted them
+   *
+   * @param refused Every row of the batch the server refused, with the reason
+   */
+  onDiscarded: (
+    connection: Connection,
+    rows: Row[],
+    refused: sync.RefusedRow[],
+  ) => Promise<void>
   onLive: (connection: Connection) => void
   /**
    * Called with wallets that stopped rotating, so their streams can retry without waiting for the backoff
@@ -52,7 +63,7 @@ interface ConnectionDeps {
 export class Connection {
   status: 'connecting' | 'live' | 'closed' = 'connecting'
   /**
-   * True once the initial sync completed. Tells a refused handshake from a refused batch
+   * True once the initial sync completed. A stream that closes without a reason before going live may have been refused for an ended session
    */
   wasLive = false
   /**
@@ -79,7 +90,11 @@ export class Connection {
   private opened: Promise<WireStream>
   private acks = new Map<
     string,
-    { rows: Row[]; resolve: () => void; reject: (err: Error) => void }
+    {
+      rows: Row[]
+      resolve: (refused: sync.RefusedRow[]) => void
+      reject: (err: Error) => void
+    }
   >()
   private resolveReady!: () => void
   private rejectReady!: (err: Error) => void
@@ -143,7 +158,11 @@ export class Connection {
             this.deps.onLive(this)
           }
           if (message.ack) {
-            await this.acknowledged(message.ack, message.syncedAt)
+            await this.acknowledged(
+              message.ack,
+              message.syncedAt,
+              message.refused,
+            )
           }
         } finally {
           this.applying = false
@@ -196,9 +215,16 @@ export class Connection {
   /**
    * Handle the server storing a batch. The server never pushes our own writes back, so we move the cursor and run `onApplied` as if the rows had arrived
    *
-   * @param syncedAt When the newest row of the batch was stored. Unset if last-write-wins kept every row the server had
+   * We delete the rows refused for good before the next message, because the server pushes its version of them right after
+   *
+   * @param syncedAt When the newest row of the batch was stored. Unset if last-write-wins kept every row the server had, or if the server stored none
+   * @param refused Rows of the batch the server refused
    */
-  private async acknowledged(batch: string, syncedAt?: string) {
+  private async acknowledged(
+    batch: string,
+    syncedAt?: string,
+    refused: sync.RefusedRow[] = [],
+  ) {
     const ack = this.acks.get(batch)
     if (!ack) {
       return
@@ -209,20 +235,34 @@ export class Connection {
         syncedAt: new Date(syncedAt),
       })
     }
-    await this.deps.onApplied(this, ack.rows)
+    const codeOf = (row: Row) =>
+      refused.find((r) => r.id === row.id)?.error.code
+    await this.deps.onApplied(
+      this,
+      ack.rows.filter((row) => !codeOf(row)),
+    )
+    // a row edited since it was sent is kept, and the server's version loses to it
+    const discarded = await this.deps.store.discard(
+      this.table,
+      ack.rows.filter((row) => FINAL_REFUSALS.includes(codeOf(row) ?? '')),
+    )
+    if (discarded.length > 0) {
+      await this.deps.onDiscarded(this, discarded, refused)
+    }
     this.acks.delete(batch)
-    ack.resolve()
+    ack.resolve(refused)
   }
 
   /**
-   * Upload a batch once the initial sync is done. Resolves when the server stored it
+   * Upload a batch once the initial sync is done. Resolves when the server handled it
    *
+   * @returns The rows the server refused. It stored the others
    * @throws StreamClosedError if the stream ends first, with the server's error if there is one
    */
-  async upload(rows: Row[]) {
+  async upload(rows: Row[]): Promise<sync.RefusedRow[]> {
     await this.ready
-    // computed in the same tick as `encode`, so the claim lists the same wallets that `encode` sealed under a rotation's key
-    const rotating = rotatingWallets(this.table, rows, this.domainId)
+    // computed in the same tick as `encode`, so the claim lists the same rows that `encode` sealed under a rotation's key
+    const rotating = rotationClaims(this.table, rows, this.domainId)
     const [stream, wire] = await Promise.all([
       this.opened,
       Promise.all(rows.map((row) => encode(this.table, row, this.domainId))),
@@ -231,7 +271,7 @@ export class Connection {
       throw new StreamClosedError(this.error)
     }
     const batch = crypto.randomUUID()
-    const acked = new Promise<void>((resolve, reject) =>
+    const acked = new Promise<sync.RefusedRow[]>((resolve, reject) =>
       this.acks.set(batch, { rows, resolve, reject }),
     )
     // Encore's send never settles if the socket dies before opening, so we await the acknowledgement instead
@@ -242,7 +282,7 @@ export class Connection {
         ...(rotating.length > 0 ? { rotating } : {}),
       })
       .catch(() => {})
-    await acked
+    return acked
   }
 
   close() {

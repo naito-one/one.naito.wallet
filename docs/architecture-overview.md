@@ -70,8 +70,8 @@ Say you add a record on your laptop, and your phone is online.
 
 1. **The page writes the record to the local database.** It doesn't talk to the sync engine. A database trigger stamps the row's `op_time` and adds it to an outbox of changes waiting to upload.
 2. **The sync engine uploads the outbox.** It encrypts each row with its wallet's key and sends rows in batches, parents before children, so the server never receives a record before the account it belongs to.
-3. **The server checks and stores the batch,** in one transaction. It checks that your session is still valid and that your grant lets you write to the wallet. It refuses a row dated far in the future, and it puts back any field you aren't allowed to change, such as which wallet the row belongs to. It then stores each row unless it already holds a newer version, and stamps `synced_at`.
-4. **The server acknowledges the batch.** Your laptop removes those rows from its outbox.
+3. **The server checks and stores the batch,** in one transaction. It checks that your session is still valid and that your grant lets you write to the wallet. It puts back any field you aren't allowed to change, such as which wallet the row belongs to. It refuses a row it can't read, a row dated far in the future, and every row if you may only read the wallet. It then stores each other row unless it already holds a newer version, and stamps `synced_at`.
+4. **The server acknowledges the batch,** listing the rows it refused and why. Your laptop removes the stored rows from its outbox.
 5. **Postgres notifies the server that the rows changed.** The server pushes them to every other device connected to that wallet, after checking again that each one still has access.
 6. **Your phone opens and stores the record.** It decrypts the row, checks that it belongs to the wallet it arrived for, and stores it unless it already holds a newer version. The page showing your records updates by itself, because pages read the local database through live queries.
 
@@ -89,16 +89,16 @@ The sync engine talks to the server over WebSockets at `/api/sync`. Each WebSock
 
 A device always keeps the connections for its own grants and known users open, because they decide which wallet keys it holds. It opens a wallet's connections when a page needs them, when the wallet has changes waiting to upload, or when you asked to keep that wallet available offline.
 
-When something goes wrong, the server sends the reason and closes the connection, and the client decides what to do from the reason:
+When something goes wrong with the whole connection, the server sends the reason and closes it. When only some rows of a batch are wrong, the server stores the others and lists those rows with the reason in its acknowledgement. Either way, the client decides what to do from the reason:
 
-| Reason                  | What the client does                                          |
-| ----------------------- | ------------------------------------------------------------- |
-| Session ended           | Stops syncing and asks you to log in again                    |
-| No access               | Stops trying that wallet until your grants change             |
-| Wallet being rekeyed    | Waits until the rotation is over, keeping your changes        |
-| Row dated in the future | Keeps the row and sends it again later, once the clocks agree |
-| Row refused             | Finds the refused row, drops it, and sends the rest           |
-| Anything else           | Tries again later, waiting longer each time                   |
+| Reason                  | What the client does                                                                                                                    |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Session ended           | Stops syncing and asks you to log in again                                                                                              |
+| No access               | Stops trying that wallet until your grants change                                                                                       |
+| Wallet being rekeyed    | Waits until the rotation is over, keeping your changes                                                                                  |
+| Row dated in the future | Dates the row again if your clock has gone back since. Otherwise keeps it, warns you that your clock is ahead, and sends it again later |
+| Row refused for good    | Goes back to the server's version of the row, or removes the row if the server never had it, and tells you it wasn't saved              |
+| Anything else           | Tries again later, waiting longer each time                                                                                             |
 
 ## Encryption and keys
 

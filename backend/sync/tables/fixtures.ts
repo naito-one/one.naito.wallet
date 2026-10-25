@@ -17,8 +17,8 @@ import {
   walletRotations,
   wallets,
 } from '../../db/schema'
-import { acceptWrites } from '../engine'
-import { holdsRotations } from './access'
+import { acceptWrites, Refusal, RotationClaim } from '../engine'
+import { heldRotations } from './access'
 import { createDrizzleSyncStore } from '../store'
 import { Caller, Row, SyncTableConfig } from '../types'
 
@@ -50,20 +50,21 @@ const sealed = { payload: MATERIAL, cipherSuite: 'suite' }
 /**
  * Store one batch the way a stream does, then roll it back
  *
- * @param rotating Wallets the batch claims to be rotating, see `SyncInMessage.rotating`
- * @returns The stored version of each row, in the order written. A row rejected by last-write-wins comes back unchanged
+ * @param rotating Rows the client sealed under the new key of a rotation it runs, per wallet
+ * @returns The stored version of each row, in the order written, and the rows refused. A row rejected by last-write-wins comes back unchanged
  */
-export async function write(
+export async function attempt(
   config: SyncTableConfig,
   who: Caller,
   domainId: string,
   rows: Row[],
-  rotating?: string[],
-): Promise<Row[]> {
+  rotating?: RotationClaim[],
+): Promise<{ stored: Row[]; refused: Refusal[] }> {
   let stored: Row[] = []
+  let refused: Refusal[] = []
   try {
     await db.transaction(async (tx) => {
-      const { rows: written } = await acceptWrites(
+      const accepted = await acceptWrites(
         config,
         who,
         domainId,
@@ -71,11 +72,12 @@ export async function write(
         createDrizzleSyncStore(config, tx),
         {
           rotating,
-          holdsRotations: (walletIds, executor) =>
-            holdsRotations(who, walletIds, executor),
+          heldRotations: (walletIds, executor) =>
+            heldRotations(who, walletIds, executor),
         },
       )
-      const ids = written.map((row) => row[config.keys.id] as string)
+      refused = accepted.refused
+      const ids = accepted.rows.map((row) => row[config.keys.id] as string)
       if (ids.length > 0) {
         const found = (await tx
           .select()
@@ -90,6 +92,32 @@ export async function write(
     if (!(err instanceof TransactionRollbackError)) {
       throw err
     }
+  }
+  return { stored, refused }
+}
+
+/**
+ * Store one batch the way a stream does, then roll it back. Every row of the batch is expected to be stored
+ *
+ * @returns The stored version of each row, in the order written
+ * @throws The error of the first row refused
+ */
+export async function write(
+  config: SyncTableConfig,
+  who: Caller,
+  domainId: string,
+  rows: Row[],
+  rotating?: RotationClaim[],
+): Promise<Row[]> {
+  const { stored, refused } = await attempt(
+    config,
+    who,
+    domainId,
+    rows,
+    rotating,
+  )
+  if (refused[0]) {
+    throw refused[0].error
   }
   return stored
 }

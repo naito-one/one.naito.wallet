@@ -1,6 +1,7 @@
 import { Buffer } from 'buffer'
 import { getTableColumns } from 'drizzle-orm'
 import type { SyncUndecoded } from '../db/schema'
+import type { sync } from '../lib/client'
 import { CURRENT_AEAD_SUITE, aeadSuites } from '../lib/crypto/primitives'
 import { resolveSuite } from '../lib/crypto/registry'
 import { getDomainKey, getKnownUserKey, hasRotatingKey } from '../lib/session'
@@ -65,24 +66,28 @@ function sealingWallet(
 }
 
 /**
- * Get the wallets whose rows among `rows` we would seal under the new key of a rotation this device runs
+ * Get the rows among `rows` we would seal under the new key of a rotation this device runs, per wallet
  *
- * The server stores such a batch only while the session holds the rotation lock of each (docs/security-whitepaper.md, Section 8.3)
+ * The server stores such a row only while the session holds the rotation lock of its wallet (docs/security-whitepaper.md, Section 8.3)
  *
  * @param walletId Wallet of the connection uploading the rows
  */
-export function rotatingWallets(
+export function rotationClaims(
   table: ClientSyncTable,
   rows: Row[],
   walletId?: string,
-): string[] {
+): sync.RotationClaim[] {
   if (!table.wallet || !table.plaintext) {
     return []
   }
-  const ids = rows.map((row) => sealingWallet(table, row, walletId))
-  return [...new Set(ids)].filter(
-    (id): id is string => id !== undefined && hasRotatingKey(id),
-  )
+  const claims = new Map<string, string[]>()
+  for (const row of rows) {
+    const sealing = sealingWallet(table, row, walletId)
+    if (sealing !== undefined && hasRotatingKey(sealing)) {
+      claims.set(sealing, [...(claims.get(sealing) ?? []), row.id as string])
+    }
+  }
+  return [...claims].map(([walletId, ids]) => ({ walletId, ids }))
 }
 
 /**

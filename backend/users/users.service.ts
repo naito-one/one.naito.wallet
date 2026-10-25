@@ -115,7 +115,7 @@ export async function findPublishedKeys(
  * @returns False if `authKey` isn't the account's
  * @throws InvalidRowError if a grant or a known-users entry is left out
  * @throws StaleRowError if a row wasn't newer than the stored version
- * @throws ProtectionError, SyncPermissionError or InvalidRowError as a stream would
+ * @throws The error of the first row a stream would refuse, such as a ProtectionError
  */
 export async function replaceKeys(
   caller: Caller,
@@ -176,13 +176,17 @@ export async function replaceKeys(
     ]
     for (const [config, rows] of writes) {
       const store = createDrizzleSyncStore(config, tx)
-      const { rows: written } = await acceptWrites(
+      const { rows: written, refused } = await acceptWrites(
         config,
         caller,
         userId,
         rows,
         store,
       )
+      // the keys change for every row or for none
+      if (refused[0]) {
+        throw refused[0].error
+      }
 
       const stored = new Map(
         (

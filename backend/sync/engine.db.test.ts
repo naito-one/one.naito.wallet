@@ -1,13 +1,15 @@
-import { sql } from 'drizzle-orm'
+import { inArray, sql } from 'drizzle-orm'
 import { afterAll, describe, expect, it } from 'vitest'
 import { db, ensureListening, subscriber } from '../db/database'
+import { accounts } from '../db/schema'
+import { MAX_CLOCK_SKEW } from '../lib/shared'
 import { runSyncStream, SyncOutMessage } from './engine'
 import { createPgSyncEvents } from './events'
 import { getSyncTable } from './registry'
 import { createDrizzleSyncStore } from './store'
 import { accountsSync } from './tables/accounts'
-import { holdsRotations } from './tables/access'
-import { caller, createFixtures } from './tables/fixtures'
+import { heldRotations } from './tables/access'
+import { caller, createFixtures, LATER } from './tables/fixtures'
 import { TestStream } from './testStream'
 import { SyncStore } from './types'
 
@@ -41,8 +43,8 @@ function open(
       store,
       events: createPgSyncEvents(config().channel),
       sessionActive: async () => true,
-      holdsRotations: (walletIds, executor) =>
-        holdsRotations(caller(userId), walletIds, executor),
+      heldRotations: (walletIds, executor) =>
+        heldRotations(caller(userId), walletIds, executor),
     },
   ).catch(() => {})
   return { stream, run }
@@ -52,6 +54,114 @@ const sends = (id: string) => (msg: SyncOutMessage) =>
   msg.rows.some((row) => row.id === id)
 
 describe('a sync stream', () => {
+  it('acknowledges a batch with the rows it refused and why, stores the others, and stays open', async () => {
+    const fixtures = createFixtures()
+    try {
+      const userId = await fixtures.user()
+      const walletId = await fixtures.wallet()
+      await fixtures.grant({ userId, walletId, grantedBy: userId })
+      const { stream, run } = open(userId, walletId)
+      await stream.until((msg) => msg.initial === true)
+      const account = (fields: Record<string, unknown>) => ({
+        id: crypto.randomUUID(),
+        walletId,
+        payload: 'AA==',
+        cipherSuite: 'suite',
+        opTime: LATER.toISOString(),
+        deleted: false,
+        ...fields,
+      })
+      const accepted = account({})
+      const notUuid = account({ id: 'not-a-uuid' })
+      const ahead = account({
+        opTime: new Date(Date.now() + MAX_CLOCK_SKEW + 60 * 1000).toISOString(),
+      })
+
+      await stream.push({ batch: 'mixed', rows: [accepted, notUuid, ahead] })
+      const ack = await stream.until((msg) => msg.ack === 'mixed')
+      // a row is only deleted with its wallet, which the fixtures clean up
+      const stored = await db
+        .select({ id: accounts.id })
+        .from(accounts)
+        .where(inArray(accounts.id, [accepted.id, ahead.id]))
+      await stream.push({ batch: 'next', rows: [] })
+      await stream.until((msg) => msg.ack === 'next')
+
+      expect(stored).toEqual([{ id: accepted.id }])
+      expect(ack.refused).toEqual(
+        expect.arrayContaining([
+          {
+            id: notUuid.id,
+            error: expect.objectContaining({ code: 'invalid_argument' }),
+          },
+          {
+            id: ahead.id,
+            error: expect.objectContaining({ code: 'out_of_range' }),
+          },
+        ]),
+      )
+      expect(ack.refused).toHaveLength(2)
+      expect(stream.closed).toBe(false)
+
+      stream.end()
+      await run
+    } finally {
+      await fixtures.cleanup()
+    }
+  })
+
+  it('pushes its version of each row it refused for good after the acknowledgement, and nothing for a row it never stored', async () => {
+    const fixtures = createFixtures()
+    try {
+      const ownerId = await fixtures.user()
+      const userId = await fixtures.user()
+      const walletId = await fixtures.wallet()
+      await fixtures.grant({ userId: ownerId, walletId, grantedBy: ownerId })
+      await fixtures.grant({
+        userId,
+        walletId,
+        grantedBy: ownerId,
+        accessLevel: 'read',
+      })
+      const stored = await fixtures.account(walletId)
+      const { stream, run } = open(userId, walletId)
+      await stream.until((msg) => msg.initial === true)
+      const account = (id: string) => ({
+        id,
+        walletId,
+        payload: 'AQ==',
+        cipherSuite: 'suite',
+        opTime: LATER.toISOString(),
+        deleted: false,
+      })
+      const added = account(crypto.randomUUID())
+
+      await stream.push({
+        batch: 'read-only',
+        rows: [account(stored.id), added],
+      })
+      const pushed = await stream.until(
+        (msg) => !msg.initial && sends(stored.id)(msg),
+      )
+      await stream.push({ batch: 'next', rows: [] })
+      await stream.until((msg) => msg.ack === 'next')
+
+      const ack = stream.sent.findIndex((msg) => msg.ack === 'read-only')
+      expect(stream.sent[ack]!.refused).toHaveLength(2)
+      expect(stream.sent.indexOf(pushed)).toBeGreaterThan(ack)
+      expect(pushed.rows).toEqual([
+        expect.objectContaining({ id: stored.id, payload: stored.payload }),
+      ])
+      expect(stream.sent.some(sends(added.id))).toBe(false)
+      expect(stream.closed).toBe(false)
+
+      stream.end()
+      await run
+    } finally {
+      await fixtures.cleanup()
+    }
+  })
+
   it('pushes a row committed after its initial rows were selected', async () => {
     const fixtures = createFixtures()
     try {

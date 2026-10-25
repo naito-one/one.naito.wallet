@@ -113,24 +113,23 @@ async function heldGrant(
 }
 
 /**
- * Returns true if the caller's session holds the rotation lock of every wallet of `walletIds`
+ * Returns the wallets among `walletIds` whose rotation lock the caller's session holds
  */
-export async function holdsRotations(
+export async function heldRotations(
   caller: Caller,
   walletIds: string[],
   executor: Executor,
-): Promise<boolean> {
-  const ids = wanted(walletIds)
+): Promise<string[]> {
   const held = await executor
     .select({ walletId: walletRotations.walletId })
     .from(walletRotations)
     .where(
       and(
-        inArray(walletRotations.walletId, ids),
+        inArray(walletRotations.walletId, wanted(walletIds)),
         eq(walletRotations.sessionId, caller.sessionId),
       ),
     )
-  return held.length === ids.length
+  return held.map((row) => row.walletId)
 }
 
 /**

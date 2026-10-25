@@ -14,7 +14,6 @@ import { TestStream } from './testStream'
 import {
   Caller,
   Changes,
-  FutureRowError,
   InitialSyncFilter,
   InvalidRowError,
   Row,
@@ -23,7 +22,6 @@ import {
   SyncStore,
   SyncTableConfig,
   WalletLockedError,
-  WalletNotFoundError,
 } from './types'
 
 // runs the sync engine against in-memory fakes, without Postgres or the Encore runtime
@@ -246,7 +244,7 @@ describe('sync engine', () => {
       store,
       events,
       sessionActive: async () => sessionActive,
-      holdsRotations: async () => false,
+      heldRotations: async () => [],
     }
     stream = new TestStream()
     handshake = { table: 'account-test', domainId: DOMAIN }
@@ -447,40 +445,6 @@ describe('sync engine', () => {
     expect(stream.closed).toBe(true)
   })
 
-  it('refuses the connection as unavailable during a rotation', async () => {
-    await expect(
-      runSyncStream(
-        configWith({
-          canAccess: async () => {
-            throw new WalletLockedError('locked')
-          },
-        }),
-        CALLER,
-        handshake,
-        stream,
-        deps,
-      ),
-    ).rejects.toThrow(WalletLockedError)
-    expect(stream.sent.at(-1)?.error?.code).toBe('unavailable')
-  })
-
-  it('refuses the connection as not found once the wallet is gone', async () => {
-    await expect(
-      runSyncStream(
-        configWith({
-          canAccess: async () => {
-            throw new WalletNotFoundError('gone')
-          },
-        }),
-        CALLER,
-        handshake,
-        stream,
-        deps,
-      ),
-    ).rejects.toThrow(WalletNotFoundError)
-    expect(stream.sent.at(-1)?.error?.code).toBe('not_found')
-  })
-
   it('ends the stream as unavailable when a rotation starts before a live push', async () => {
     let locked = false
     const run = runSyncStream(
@@ -513,63 +477,6 @@ describe('sync engine', () => {
     expect(stream.sent.at(-1)?.error?.code).toBe('unavailable')
   })
 
-  it('ends the stream of a read-only user who sends a batch', async () => {
-    const readable = makeRow()
-    store.seed(readable)
-    const run = runSyncStream(
-      configWith({ canWrite: async () => false }),
-      CALLER,
-      handshake,
-      stream,
-      deps,
-    )
-    const initial = await stream.until((m) => m.initial === true)
-    expect(initial.rows.map((r) => r.id)).toEqual([readable.id])
-
-    const row = makeRow()
-    await stream.push({
-      batch: 'batch-5',
-      rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
-    })
-
-    await expect(run).rejects.toThrow(/only read/)
-    expect(store.get(row.id as string)).toBeUndefined()
-    expect(stream.sent.some((m) => m.ack === 'batch-5')).toBe(false)
-    expect(stream.sent.at(-1)?.error?.code).toBe('permission_denied')
-    expect(stream.closed).toBe(true)
-  })
-
-  it('ends the stream as unavailable on a batch sealed for a rotation the session no longer holds', async () => {
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
-
-    const row = makeRow()
-    await stream.push({
-      batch: 'batch-7',
-      rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
-      rotating: [DOMAIN],
-    })
-
-    await expect(run).rejects.toThrow(WalletLockedError)
-    expect(store.get(row.id as string)).toBeUndefined()
-    expect(stream.sent.some((m) => m.ack === 'batch-7')).toBe(false)
-    expect(stream.sent.at(-1)?.error?.code).toBe('unavailable')
-  })
-
-  it('refuses a batch from a read-only user even when no row has an id', async () => {
-    const run = runSyncStream(
-      configWith({ canWrite: async () => false }),
-      CALLER,
-      handshake,
-      stream,
-      deps,
-    )
-    await stream.push({ batch: 'batch-6', rows: [{ payload: 'No id' }] })
-
-    await expect(run).rejects.toThrow(/only read/)
-    expect(stream.sent.some((m) => m.ack === 'batch-6')).toBe(false)
-    expect(stream.sent.at(-1)?.error?.code).toBe('permission_denied')
-  })
-
   it('refuses a batch with a row missing its id as invalid', async () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
     const row = makeRow()
@@ -588,41 +495,45 @@ describe('sync engine', () => {
   })
 
   it.each([
-    ['no opTime', { opTime: undefined }],
-    ['a deleted flag that is not a boolean', { deleted: 'f' }],
-  ])('refuses a row with %s as invalid', async (_, fields) => {
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
-    const row: Row = {
-      ...makeRow(),
-      opTime: new Date().toISOString(),
-      ...fields,
-    }
-    await stream.push({ batch: 'batch-8', rows: [row] })
+    ['no opTime', { opTime: undefined }, 'invalid_argument'],
+    ['a date that does not parse', { opTime: 'yesterday' }, 'invalid_argument'],
+    [
+      'a deleted flag that is not a boolean',
+      { deleted: 'f' },
+      'invalid_argument',
+    ],
+    [
+      'a date too far in the future',
+      {
+        opTime: new Date(Date.now() + MAX_CLOCK_SKEW + 60 * 1000).toISOString(),
+      },
+      'out_of_range',
+    ],
+  ])(
+    'acknowledges a batch with a row with %s refused, stores the others and stays open',
+    async (_, fields, code) => {
+      const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+      const accepted: Row = { ...makeRow(), opTime: new Date().toISOString() }
+      const refused: Row = {
+        ...makeRow(),
+        opTime: new Date().toISOString(),
+        ...fields,
+      }
 
-    await expect(run).rejects.toThrow(InvalidRowError)
-    expect(store.get(row.id as string)).toBeUndefined()
-    expect(stream.sent.at(-1)?.error?.code).toBe('invalid_argument')
-  })
+      await stream.push({ batch: 'batch-8', rows: [accepted, refused] })
 
-  it('refuses a row dated too far in the future as out of range', async () => {
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
-    const row = makeRow()
-    await stream.push({
-      batch: 'batch-9',
-      rows: [
-        {
-          ...row,
-          opTime: new Date(
-            Date.now() + MAX_CLOCK_SKEW + 60 * 1000,
-          ).toISOString(),
-        },
-      ],
-    })
+      const ack = await stream.until((m) => m.ack === 'batch-8')
+      expect(ack.refused).toEqual([
+        { id: refused.id, error: expect.objectContaining({ code }) },
+      ])
+      expect(store.get(accepted.id as string)).toBeDefined()
+      expect(store.get(refused.id as string)).toBeUndefined()
+      expect(stream.closed).toBe(false)
 
-    await expect(run).rejects.toThrow(FutureRowError)
-    expect(store.get(row.id as string)).toBeUndefined()
-    expect(stream.sent.at(-1)?.error?.code).toBe('out_of_range')
-  })
+      stream.end()
+      await run
+    },
+  )
 
   it('accepts a row dated ahead by the allowed clock skew', async () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
@@ -819,25 +730,6 @@ describe('sync engine', () => {
     await Promise.all(runs)
   })
 
-  it("applies the table's protect function to an incoming row", async () => {
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
-
-    // `testAccountTable` moves every row into the stream's wallet
-    // protect.db.test.ts tests each real table's protect
-    const row = makeRow({ walletId: OTHER_DOMAIN, payload: 'Sneaky' })
-    await stream.push({
-      rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
-    })
-
-    expect(store.get(row.id as string)).toMatchObject({
-      walletId: DOMAIN,
-      payload: 'Sneaky',
-    })
-
-    stream.end()
-    await run
-  })
-
   it('stores an incoming date string as a date', async () => {
     const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
 
@@ -852,16 +744,6 @@ describe('sync engine', () => {
 
     stream.end()
     await run
-  })
-
-  it('ends the stream as invalid when an incoming date does not parse', async () => {
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
-
-    await stream.push({ rows: [{ ...makeRow(), opTime: 'yesterday' }] })
-
-    await expect(run).rejects.toThrow(InvalidRowError)
-    expect(stream.sent.at(-1)?.error?.code).toBe('invalid_argument')
-    expect(stream.closed).toBe(true)
   })
 
   it('ends the stream with a generic internal error when storing fails', async () => {

@@ -1,6 +1,6 @@
 import { type PGliteWithLive } from '@electric-sql/pglite/live'
 import { eq } from 'drizzle-orm'
-import { ref, watchEffect } from 'vue'
+import { ref, watch, watchEffect } from 'vue'
 import {
   afterAll,
   afterEach,
@@ -40,7 +40,7 @@ import {
   startSession,
   unverifiedIssuer,
 } from '../lib/session'
-import { SALT_LENGTH } from '../lib/shared'
+import { FINAL_REFUSALS, MAX_CLOCK_SKEW, SALT_LENGTH } from '../lib/shared'
 import {
   claimLocalWallets,
   createWallet,
@@ -222,16 +222,19 @@ class FakeServer {
   sessionValid = true
   // in ms
   ackDelay = 0
+  // the acknowledgements wait for it, so a test can act while a batch is with the server
+  ackGate?: Promise<void>
   acknowledge = true
   // stream keys whose batches are never acknowledged
   unacknowledged = new Set<string>()
   // the `syncedAt` sent with each acknowledgement. Defaults to when the batch was stored
   ackSyncedAt?: Date
-  // wallets whose rotation lock this session doesn't hold. Like the real server, we refuse a batch claiming to rotate one
+  // stream keys whose batches end the stream with this code, like `unavailable` for a wallet whose rotation started while its stream was open
+  batchFailures = new Map<string, sync.SyncError['code']>()
+  // wallets whose rotation lock this session doesn't hold. Like the real server, we refuse the rows a batch claims to seal for one
   releasedLocks = new Set<string>()
-  refuse?: (rows: Row[]) => boolean
-  // error code for the batches `refuse` selects
-  refuseCode: sync.SyncError['code'] = 'permission_denied'
+  // the code the server refuses a row with, if any. The acknowledgement lists the refused rows
+  refuse?: (row: Row) => sync.SyncError['code'] | undefined
   wallets: Row[] = []
   // wallets `findWallets` never returns. Like the `visible` condition for a caller whose grant is deleted
   invisibleWallets = new Set<string>()
@@ -274,27 +277,69 @@ class FakeServer {
   received(stream: FakeStream, msg: sync.SyncInMessage) {
     this.log.push(`send ${stream.key}`)
     this.changed()
-    if (msg.rotating?.some((walletId) => this.releasedLocks.has(walletId))) {
-      this.log.push(`refuse ${stream.key}`)
-      setTimeout(() => stream.fail('unavailable'))
+    const failure = this.batchFailures.get(stream.key)
+    if (failure) {
+      setTimeout(() => stream.fail(failure))
       return
     }
-    if (this.refuse?.(msg.rows)) {
-      setTimeout(() => stream.fail(this.refuseCode))
-      return
+    const lost = new Set(
+      (msg.rotating ?? [])
+        .filter((claim) => this.releasedLocks.has(claim.walletId))
+        .flatMap((claim) => claim.ids),
+    )
+    const refused = msg.rows.flatMap((row) => {
+      const code = lost.has(row.id as string)
+        ? 'unavailable'
+        : this.refuse?.(row)
+      return code
+        ? [{ id: row.id as string, error: { code, message: code } }]
+        : []
+    })
+    if (refused.length > 0) {
+      this.log.push(`refuse ${stream.key}`)
     }
     if (!this.acknowledge || this.unacknowledged.has(stream.key)) {
       return
     }
-    setTimeout(() => {
-      this.stored.push(...msg.rows)
+    const accepted = msg.rows.filter(
+      (row) => !refused.some((r) => r.id === row.id),
+    )
+    setTimeout(async () => {
+      await this.ackGate
+      this.stored.push(...accepted)
       this.log.push(`ack ${stream.key}`)
       this.changed()
       void stream.reply({
         ack: msg.batch,
-        syncedAt: (this.ackSyncedAt ?? new Date()).toISOString(),
+        // like the real server, we send no `syncedAt` when we stored nothing
+        syncedAt:
+          accepted.length > 0
+            ? (this.ackSyncedAt ?? new Date()).toISOString()
+            : undefined,
+        ...(refused.length > 0 ? { refused } : {}),
       })
+      // like the real server, we then push our version of each row refused for good
+      const versions = refused
+        .filter((r) => FINAL_REFUSALS.includes(r.error.code))
+        .flatMap((r) => {
+          const version = this.version(stream.key, r.id)
+          return version ? [version] : []
+        })
+      if (versions.length > 0) {
+        void stream.reply({ rows: versions })
+      }
     }, this.ackDelay)
+  }
+
+  /**
+   * Get the newest version of row `id` the server holds for stream `key`, as a stream delivers it
+   */
+  private version(key: string, id: string): Row | undefined {
+    const stored = this.stored.findLast((row) => row.id === id)
+    if (stored) {
+      return { ...stored, syncedAt: new Date().toISOString() }
+    }
+    return this.initial.get(key)?.find((row) => row.id === id)
   }
 
   /**
@@ -1122,22 +1167,129 @@ describe('sync engine', () => {
     expect(server.opened(`accounts:${WALLET}`)).toHaveLength(1)
   })
 
-  it('drops only the row the server refuses from a refused batch', async () => {
-    // hide the expected errors from the test output
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const good = account({ name: 'Good' })
-    const bad = account({ name: 'Bad' })
-    server.refuse = (rows) => rows.some((r) => r.id === bad.id)
+  it.each(['permission_denied', 'invalid_argument'] as const)(
+    'removes a new row the server refuses as %s, reports it, and keeps the stream open for the rest of its batch',
+    async (code) => {
+      // hide the expected warning from the test output
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const good = account({ name: 'Good' })
+      const bad = account({ name: 'Bad' })
+      server.refuse = (row) => (row.id === bad.id ? code : undefined)
 
+      await engine.start(USER)
+      await db.insert(schema.accounts).values([good, bad])
+
+      await until(() => engine.status.dropped.length > 0)
+      await engine.idle()
+      expect(engine.status.dropped).toEqual([{ table: 'accounts', id: bad.id }])
+      expect(
+        (await db.select().from(schema.accounts)).map((a) => a.id),
+      ).toEqual([good.id])
+      expect(await outbox()).toEqual([])
+      expect(server.stored.map((r) => r.id)).toEqual([good.id])
+      expect(server.opened(`accounts:${WALLET}`)).toHaveLength(1)
+      warn.mockRestore()
+    },
+  )
+
+  it("puts an edit the server refuses for good back to the server's version, such as a read-only user's rename", async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const row = account({ name: 'Cash' })
+    server.initial.set(`accounts:${WALLET}`, [
+      await wire(syncTables.accounts, row),
+    ])
+    server.refuse = () => 'permission_denied'
     await engine.start(USER)
-    await db.insert(schema.accounts).values([good, bad])
+    engine.setDemand('test', ['accounts'], [WALLET])
+    await synced(`accounts:${WALLET}`)
 
-    // the outbox is empty and the server took one of the two rows, so the other was dropped
-    await server.until(
-      () => engine.status.pending === 0 && server.stored.length === 1,
-    )
-    expect(server.stored.map((r) => r.id)).toEqual([good.id])
-    error.mockRestore()
+    await db
+      .update(schema.accounts)
+      .set({ name: 'Renamed' })
+      .where(eq(schema.accounts.id, row.id))
+    await until(() => engine.status.dropped.length > 0)
+    await engine.idle()
+
+    expect(await db.select().from(schema.accounts)).toEqual([row])
+    expect(await outbox()).toEqual([])
+    expect(engine.status.dropped).toEqual([{ table: 'accounts', id: row.id }])
+    warn.mockRestore()
+  })
+
+  it("keeps and uploads an edit made while the server refused the previous version of its row, over the server's version, and reports nothing", async () => {
+    const row = account({ name: 'Cash' })
+    server.initial.set(`accounts:${WALLET}`, [
+      await wire(syncTables.accounts, row),
+    ])
+    let refusals = 0
+    server.refuse = (wire) =>
+      wire.id === row.id && refusals++ === 0 ? 'invalid_argument' : undefined
+    let sent!: () => void
+    server.ackGate = new Promise((resolve) => (sent = resolve))
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await engine.start(USER)
+    engine.setDemand('test', ['accounts'], [WALLET])
+    await synced(`accounts:${WALLET}`)
+
+    await db
+      .update(schema.accounts)
+      .set({ name: 'Refused' })
+      .where(eq(schema.accounts.id, row.id))
+    await server.until(() => server.log.includes(`refuse accounts:${WALLET}`))
+    await db
+      .update(schema.accounts)
+      .set({ name: 'Edited' })
+      .where(eq(schema.accounts.id, row.id))
+    sent()
+
+    await server.until(() => server.stored.length === 1)
+    await engine.idle()
+    const [stored] = await db.select().from(schema.accounts)
+    expect(stored!.name).toBe('Edited')
+    expect(
+      await decode(syncTables.accounts, server.stored[0]!, WALLET),
+    ).toMatchObject({ name: 'Edited' })
+    expect(await outbox()).toEqual([])
+    expect(engine.status.dropped).toEqual([])
+    warn.mockRestore()
+  })
+
+  it('forgets the key of a wallet once the server refuses its only held grant for good', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const own = grant()
+    server.refuse = (row) =>
+      row.id === own.id ? 'permission_denied' : undefined
+    await engine.start(USER)
+    expect(getDomainKey(WALLET)).toBeDefined()
+
+    await db.insert(schema.walletGrants).values({ ...own, opTime: undefined })
+    await until(() => engine.status.dropped.length > 0)
+    await engine.idle()
+
+    expect(await db.select().from(schema.walletGrants)).toEqual([])
+    expect(getDomainKey(WALLET)).toBeUndefined()
+    warn.mockRestore()
+  })
+
+  it('does not reopen a stream whose access ended while it was open until a grant arrives', async () => {
+    await engine.start(USER)
+    engine.setDemand('test', ['accounts'], [WALLET])
+    await synced(`accounts:${WALLET}`)
+    server.batchFailures.set(`accounts:${WALLET}`, 'permission_denied')
+
+    await db.insert(schema.accounts).values(account())
+    await server.until(() => server.opened(`accounts:${WALLET}`)[0]!.closed)
+    await engine.idle()
+    expect(server.opened(`accounts:${WALLET}`)).toHaveLength(1)
+
+    server.batchFailures.clear()
+    await synced(`wallet_grants_held:${USER}`)
+    await server.current(`wallet_grants_held:${USER}`)!.reply({
+      rows: [await wire(syncTables.wallet_grants_held, grant())],
+    })
+
+    await until(() => engine.status.pending === 0)
+    expect(server.opened(`accounts:${WALLET}`)).toHaveLength(2)
   })
 
   it('unwraps the stored grants on start', async () => {
@@ -1410,9 +1562,7 @@ describe('sync engine', () => {
     })
 
     it('keeps a batch queued whole while another session rotates the wallet', async () => {
-      let rotating = true
-      server.refuse = () => rotating
-      server.refuseCode = 'unavailable'
+      server.batchFailures.set(`accounts:${WALLET}`, 'unavailable')
       server.initial.set(`wallets:${USER}`, [await walletWire(true)])
       await engine.start(USER)
       engine.setDemand('test', ['wallets'])
@@ -1423,7 +1573,7 @@ describe('sync engine', () => {
       await until(() => engine.status.pending === 2)
       await engine.idle()
       expect(await outbox()).toHaveLength(2)
-      rotating = false
+      server.batchFailures.clear()
       await server.current(`wallets:${USER}`)!.reply({
         rows: [await walletWire(false)],
       })
@@ -1435,6 +1585,38 @@ describe('sync engine', () => {
         .flatMap((stream) => stream.sent)
       expect(batches.every((batch) => batch.rows.length === 2)).toBe(true)
       expect(engine.status.locked).toEqual([])
+    })
+
+    it("keeps a wallet row the server refuses during another session's rotation queued, and uploads it once the rotation ends", async () => {
+      // a backoff longer than the test, so only the end of the rotation sends the row again
+      engine = new SyncEngine({ ...engineDeps(), retryDelay: 60 * 1000 })
+      let rotating = true
+      server.refuse = (row) =>
+        rotating && row.id === WALLET ? 'unavailable' : undefined
+      server.initial.set(`wallets:${USER}`, [await walletWire(true)])
+      await createLocalStore(db).applyRemote(syncTables.wallet_grants_held, [
+        grant(),
+      ])
+      await engine.start(USER)
+      engine.setDemand('test', ['wallets'])
+      await synced(`wallets:${USER}`)
+
+      await db
+        .update(schema.wallets)
+        .set({ name: 'Renamed' })
+        .where(eq(schema.wallets.id, WALLET))
+      await until(() => engine.status.locked.includes(WALLET))
+      await engine.idle()
+      expect(await outbox()).toHaveLength(1)
+      expect(engine.status.offline).toBe(false)
+      rotating = false
+      await server.current(`wallets:${USER}`)!.reply({
+        rows: [await walletWire(false)],
+      })
+
+      await until(() => engine.status.pending === 0)
+      expect(engine.status.locked).toEqual([])
+      expect(server.opened(`wallets:${USER}`)).toHaveLength(1)
     })
 
     /**
@@ -2189,21 +2371,109 @@ describe('sync engine', () => {
     },
   )
 
-  it('keeps a row the server refuses as dated in the future queued until the server accepts it', async () => {
-    let ahead = true
-    server.refuse = () => ahead
-    server.refuseCode = 'out_of_range'
-    await engine.start(USER)
-    await db.insert(schema.accounts).values(account())
+  describe('a row the server refuses as dated ahead of its clock', () => {
+    // the real server's rule, with its clock matching ours
+    const datedAhead = (wire: Row) =>
+      [wire.opTime, wire.grantedAt].some(
+        (date) =>
+          date !== undefined &&
+          new Date(date as string).valueOf() > Date.now() + MAX_CLOCK_SKEW,
+      )
+        ? 'out_of_range'
+        : undefined
 
-    await server.until(() => server.log.includes(`send accounts:${WALLET}`))
-    await engine.idle()
-    expect(await outbox()).toHaveLength(1)
-    expect(engine.status.locked).toEqual([])
-    ahead = false
+    it("warns that the device's clock is ahead while the row is dated by the current clock, fails settle at once, and stops warning once the server accepts the row", async () => {
+      // hide the expected warning from the test output
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      // a server clock behind ours
+      let ahead = true
+      server.refuse = () => (ahead ? 'out_of_range' : undefined)
+      await engine.start(USER)
+      await db.insert(schema.accounts).values(account())
 
-    await until(() => engine.status.pending === 0)
-    expect(await outbox()).toEqual([])
+      await until(() => engine.status.clockAhead)
+      await expect(
+        engine.settle(['accounts'], [WALLET], { timeout: 1000 }),
+      ).rejects.toThrow(/clock is ahead/)
+      // a retry may end the wait, but not the warning
+      engine.retryWallet(WALLET)
+      expect(engine.status.clockAhead).toBe(true)
+      expect(await outbox()).toHaveLength(1)
+      expect(engine.status.locked).toEqual([])
+      expect(engine.status.offline).toBe(false)
+      ahead = false
+
+      await until(
+        () => engine.status.pending === 0 && !engine.status.clockAhead,
+      )
+      expect(await outbox()).toEqual([])
+      expect(server.opened(`accounts:${WALLET}`)).toHaveLength(1)
+      warn.mockRestore()
+    })
+
+    it('dates the row again when it was stamped while the clock was ahead, and uploads it at once without warning', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      // a backoff longer than the test, so only dating the row again uploads it in time
+      engine = new SyncEngine({ ...engineDeps(), retryDelay: 60 * 1000 })
+      server.refuse = datedAhead
+      // a local edit is dated after the version it replaces, so it inherits the clock that stamped that version
+      const row = account({ opTime: new Date(Date.now() + 3_600_000) })
+      await createLocalStore(db).applyRemote(syncTables.accounts, [row])
+      await db
+        .update(schema.accounts)
+        .set({ name: 'Edited' })
+        .where(eq(schema.accounts.id, row.id))
+      const warnings: boolean[] = []
+      const stop = watch(
+        () => engine.status.clockAhead,
+        (ahead) => warnings.push(ahead),
+        { flush: 'sync' },
+      )
+
+      await engine.start(USER)
+      await server.until(() => server.stored.length === 1)
+      await engine.idle()
+      stop()
+
+      const [stored] = await db.select().from(schema.accounts)
+      expect(stored!.name).toBe('Edited')
+      expect(stored!.opTime.valueOf()).toBeLessThanOrEqual(Date.now())
+      expect(await outbox()).toEqual([])
+      expect(warnings).toEqual([])
+      warn.mockRestore()
+    })
+
+    it('keeps a grant signed while the clock was ahead queued, without warning or failing settle', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      server.refuse = datedAhead
+      const unsigned: Omit<SignedGrant, 'signature'> = {
+        ...claim,
+        grantedAt: new Date(Date.now() + 2 * MAX_CLOCK_SKEW),
+      }
+      const signed = grant({
+        ...unsigned,
+        signature: KEYS.suite.sign.Sign(
+          grantMessage(unsigned, KEYS.sign.publicKey),
+          KEYS.sign.secretKey,
+        ),
+      })
+      await engine.start(USER)
+
+      await db
+        .insert(schema.walletGrants)
+        .values({ ...signed, opTime: undefined })
+      await server.until(() =>
+        server.log.includes(`refuse wallet_grants_held:${USER}`),
+      )
+      await engine.idle()
+
+      expect(await outbox()).toHaveLength(1)
+      expect(engine.status.clockAhead).toBe(false)
+      await expect(
+        engine.settle(['wallet_grants_held'], [], { timeout: 50 }),
+      ).rejects.toThrow(/Timed out/)
+      warn.mockRestore()
+    })
   })
 
   it('stops reconnecting once the server says the session ended', async () => {
@@ -2367,8 +2637,7 @@ describe('status', () => {
   it('says the app is not offline while a wallet row waits for another session to end its rotation', async () => {
     // a backoff longer than the test, so a stream waiting out its backoff would read as offline
     engine = new SyncEngine({ ...engineDeps(), retryDelay: 60 * 1000 })
-    server.refuse = () => true
-    server.refuseCode = 'unavailable'
+    server.refuse = () => 'unavailable'
     await createLocalStore(db).applyRemote(syncTables.wallet_grants_held, [
       grant(),
     ])

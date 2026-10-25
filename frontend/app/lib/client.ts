@@ -202,6 +202,22 @@ export namespace spa {
  */
 export namespace sync {
     /**
+     * A row of a batch we refused, and why
+     */
+    export interface RefusedRow {
+        id: string
+        error: SyncError
+    }
+
+    /**
+     * Rows of a batch the client sealed under the new key of a rotation it runs, on one wallet
+     */
+    export interface RotationClaim {
+        walletId: string
+        ids: string[]
+    }
+
+    /**
      * A row of any sync table. The typed rows are in each `sync/tables/*.ts` file
      */
     export type Row = { [key: string]: any }
@@ -240,17 +256,17 @@ export namespace sync {
 
     export interface SyncInMessage {
         /**
-         * Id chosen by the client. We send it back in `SyncOutMessage.ack` once the batch is stored. Without it, we send no acknowledgement
+         * Id chosen by the client. We send it back in `SyncOutMessage.ack` once the batch is handled. Without it, we send no acknowledgement
          */
         batch?: string
 
         rows: Row[]
         /**
-         * Wallets whose rows in this batch are sealed under the new key of a rotation the client runs (docs/security-whitepaper.md, Section 8.3)
+         * The rows of this batch sealed under the new key of a rotation the client runs (docs/security-whitepaper.md, Section 8.3)
          * 
-         * We refuse the batch unless the session still holds the rotation lock of each, because once another session took the rotation over, nobody else holds that key
+         * We refuse those rows unless the session still holds the rotation lock of their wallet. Once another session took the rotation over, nobody else will ever hold that key
          */
-        rotating?: string[]
+        rotating?: RotationClaim[]
     }
 
     export interface SyncOutMessage {
@@ -258,24 +274,31 @@ export namespace sync {
         /**
          * Set on the reply to the handshake. We send that reply even when empty, so the client knows the initial sync of this table is done
          * 
-         * The client waits for it before opening the streams of tables that reference this one, so new rows never break a foreign key
+         * Live changes are only sent after it
          */
         initial?: boolean
 
         /**
-         * The `batch` of an incoming message whose rows have all been stored, or dropped for belonging to another domain
+         * The `batch` of an incoming message we handled. Each of its rows was stored, dropped for belonging to another domain, or listed in `refused`
          */
         ack?: string
 
         /**
          * When the newest row of the batch was stored. Sent with `ack`. The client moves its cursor to it, because we never push its own writes back to it
          * 
-         * Unset when last-write-wins kept every stored row
+         * Unset when last-write-wins kept every stored row, or when we stored none
          */
         syncedAt?: string
 
         /**
-         * Set on the last message before the server closes the stream, which it does on any error
+         * Rows of the acknowledged batch we refused. Sent with `ack`
+         * 
+         * We will never accept a row refused as `permission_denied` or `invalid_argument`. We may accept one refused as `unavailable` once the rotation ends, or as `out_of_range` once our clock catches up
+         */
+        refused?: RefusedRow[]
+
+        /**
+         * Set on the last message before the server closes the stream. We close it on an error about the whole domain or the session, never for a refused row
          */
         error?: SyncError
     }
@@ -464,8 +487,6 @@ export namespace wallets {
     export interface LockResponse {
         /**
          * True if the caller's session took the lock with this call, false if it already held it
-         * 
-         * A rotation past its first stage that takes the lock again learns that another session took it over and released it
          */
         acquired: boolean
     }
@@ -507,7 +528,7 @@ export namespace wallets {
         /**
          * Read who holds the rotation lock of a wallet the caller owns, without taking it
          * 
-         * A rotation that took the lock before checks it here, because taking it again once another session released it would let this session upload under a key that rotation replaced
+         * A resumed rotation checks the lock here instead of taking it again. Another session may have taken the rotation over and released the lock, and the resumed rotation's key is then dead
          */
         public async getRotationLock(id: string): Promise<LockStateResponse> {
             // Now make the actual call to the API

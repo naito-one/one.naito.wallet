@@ -57,6 +57,16 @@ export function createLocalStore(db: LocalDb) {
         eq(syncUndecoded.rowId, walletId),
       ),
     )
+  // matches each of `rows` while it still has the `op_time` it was read with
+  const sameVersion = (table: ClientSyncTable, rows: Row[]) =>
+    or(
+      ...rows.map((row) =>
+        and(
+          eq(table.id, row.id as string),
+          eq(getTableColumns(table.table).opTime!, row.opTime as Date),
+        ),
+      ),
+    )
   // joins a table onto its own outbox entries
   const queued = (table: ClientSyncTable) =>
     and(eq(syncOutbox.tableName, table.sqlName), eq(syncOutbox.rowId, table.id))
@@ -233,18 +243,22 @@ export function createLocalStore(db: LocalDb) {
             .innerJoin(syncOutbox, queued(table)),
         )
         .where(and(...conditions))
+        // oldest first. a row refused as dated ahead then only holds back rows dated later, and the server refuses those too
+        .orderBy(syncOutbox.opTime)
         .limit(limit)
       return rows as Row[]
     },
 
     /**
-     * Remove acknowledged rows from the outbox, unless they changed since
+     * Remove rows the server acknowledged from the outbox, unless they changed since
+     *
+     * @returns The ids of the rows removed
      */
-    async unqueue(table: ClientSyncTable, rows: Row[]) {
+    async unqueue(table: ClientSyncTable, rows: Row[]): Promise<string[]> {
       if (rows.length === 0) {
-        return
+        return []
       }
-      await db
+      const removed = await db
         .delete(syncOutbox)
         .where(
           and(
@@ -259,20 +273,44 @@ export function createLocalStore(db: LocalDb) {
             ),
           ),
         )
+        .returning({ rowId: syncOutbox.rowId })
+      return removed.map(({ rowId }) => rowId)
     },
 
     /**
-     * Remove rows from the outbox whatever their version. Used for rows the server refuses
+     * Delete rows the server refused for good, unless they changed since. The server sends its version of them, if it has one
+     *
+     * @returns The rows deleted
      */
-    async dropQueued(table: ClientSyncTable, ids: string[]) {
-      await db
-        .delete(syncOutbox)
-        .where(
-          and(
-            eq(syncOutbox.tableName, table.sqlName),
-            inArray(syncOutbox.rowId, ids),
-          ),
-        )
+    async discard(table: ClientSyncTable, rows: Row[]): Promise<Row[]> {
+      if (rows.length === 0) {
+        return []
+      }
+      return db
+        .delete(table.table)
+        .where(sameVersion(table, rows))
+        .returning() as Promise<Row[]>
+    },
+
+    /**
+     * Stamp rows again with the current time, unless they changed since, and queue them again
+     *
+     * For rows stamped while the clock was ahead. An update would keep them ahead, because a local update is always dated after the version it replaces
+     */
+    async restamp(table: ClientSyncTable, rows: Row[]) {
+      if (rows.length === 0) {
+        return
+      }
+      await db.transaction(async (tx) => {
+        const deleted = await tx
+          .delete(table.table)
+          .where(sameVersion(table, rows))
+          .returning()
+        if (deleted.length > 0) {
+          // the triggers stamp the insert and queue it
+          await tx.insert(table.table).values(deleted)
+        }
+      })
     },
 
     /**

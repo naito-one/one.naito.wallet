@@ -1,12 +1,7 @@
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, subscriber } from '../../db/database'
-import {
-  accounts,
-  records,
-  walletGrants,
-  walletRotations,
-} from '../../db/schema'
+import { accounts, walletGrants, walletRotations } from '../../db/schema'
 import { delay, MAX_CLOCK_SKEW } from '../../lib/shared'
 import { lockWallet } from '../../wallets/wallets.service'
 import { acceptWrites } from '../engine'
@@ -22,6 +17,7 @@ import {
 } from '../types'
 import { accountsSync } from './accounts'
 import {
+  attempt,
   BEFORE,
   caller,
   createFixtures,
@@ -133,15 +129,22 @@ async function shared(accessLevel: 'read' | 'write') {
 }
 
 describe('a batch', () => {
-  it('is refused when the caller may only read the wallet', async () => {
+  it('has every row refused when the caller may only read the wallet', async () => {
     const { holderId, walletId } = await shared('read')
     const account = await fixtures.account(walletId)
+    const ids = [crypto.randomUUID(), crypto.randomUUID()]
 
-    await expect(
-      write(getSyncTable(recordsSync.name), caller(holderId), walletId, [
-        { id: crypto.randomUUID(), accountId: account.id, opTime: LATER },
-      ]),
-    ).rejects.toThrow(SyncPermissionError)
+    const { stored, refused } = await attempt(
+      getSyncTable(recordsSync.name),
+      caller(holderId),
+      walletId,
+      ids.map((id) => ({ id, accountId: account.id, opTime: LATER })),
+    )
+
+    expect(stored).toEqual([])
+    expect(refused).toEqual(
+      ids.map((id) => ({ id, error: expect.any(SyncPermissionError) })),
+    )
   })
 
   it('makes a rotation lock wait until a write in progress is stored', async () => {
@@ -214,7 +217,7 @@ describe('a batch', () => {
       caller(ownerId),
       walletId,
       [{ id: account.id, payload: 'AQ==', opTime: LATER }],
-      [walletId],
+      [{ walletId, ids: [account.id] }],
     )
 
     expect(stored!.payload).toBe('AQ==')
@@ -230,9 +233,40 @@ describe('a batch', () => {
         caller(ownerId),
         walletId,
         [{ id: account.id, payload: 'AQ==', opTime: LATER }],
-        [walletId],
+        [{ walletId, ids: [account.id] }],
       ),
     ).rejects.toThrow(WalletLockedError)
+  })
+
+  it("has only the rows of a lost rotation refused when it claims several wallets' rotations", async () => {
+    const ownerId = await fixtures.user()
+    const kept = await fixtures.wallet()
+    const lost = await fixtures.wallet()
+    for (const walletId of [kept, lost]) {
+      await fixtures.grant({ userId: ownerId, walletId, grantedBy: ownerId })
+    }
+    await fixtures.lockRow(kept, SESSION)
+
+    const { stored, refused } = await attempt(
+      getSyncTable(walletsSync.name),
+      caller(ownerId),
+      ownerId,
+      [kept, lost].map((id) => ({
+        id,
+        payload: 'AQ==',
+        opTime: LATER,
+        deleted: false,
+      })),
+      [
+        { walletId: kept, ids: [kept] },
+        { walletId: lost, ids: [lost] },
+      ],
+    )
+
+    expect(stored).toEqual([expect.objectContaining({ id: kept })])
+    expect(refused).toEqual([
+      { id: lost, error: expect.any(WalletLockedError) },
+    ])
   })
 })
 
@@ -794,44 +828,41 @@ describe('the rows of a batch', () => {
     ).rejects.toThrow(InvalidRowError)
   })
 
-  it('are all refused when one of them is refused', async () => {
+  it('are stored except the refused ones, each listed with why it was refused', async () => {
     const { ownerId, walletId } = await shared('write')
     const own = await fixtures.account(walletId)
-    const record = getSyncTable(recordsSync.name)
     const foreign = await fixtures.account(await fixtures.wallet())
-
-    await db.transaction(async (tx) => {
-      await expect(
-        acceptWrites(
-          record,
-          caller(ownerId),
-          walletId,
-          [
-            {
-              id: crypto.randomUUID(),
-              accountId: own.id,
-              categoryId: (await fixtures.category(walletId)).id,
-              debtId: null,
-              plannedId: null,
-              ...sealedRow,
-            },
-            {
-              id: crypto.randomUUID(),
-              accountId: foreign.id,
-              categoryId: (await fixtures.category(walletId)).id,
-              debtId: null,
-              plannedId: null,
-              ...sealedRow,
-            },
-          ],
-          createDrizzleSyncStore(record, tx),
-        ),
-      ).rejects.toThrow(ProtectionError)
-      const stored = await tx
-        .select({ id: records.id })
-        .from(records)
-        .where(eq(records.accountId, own.id))
-      expect(stored).toEqual([])
+    const categoryId = (await fixtures.category(walletId)).id
+    const record = (fields: Row): Row => ({
+      id: crypto.randomUUID(),
+      accountId: own.id,
+      categoryId,
+      debtId: null,
+      plannedId: null,
+      ...sealedRow,
+      ...fields,
     })
+    const first = record({})
+    const elsewhere = record({ accountId: foreign.id })
+    const notUuid = record({ id: 'not-a-uuid' })
+    const ahead = record({ opTime: AHEAD })
+    const last = record({})
+
+    const { stored, refused } = await attempt(
+      getSyncTable(recordsSync.name),
+      caller(ownerId),
+      walletId,
+      [first, elsewhere, notUuid, ahead, last],
+    )
+
+    expect(stored.map((row) => row.id)).toEqual([first.id, last.id])
+    expect(refused).toHaveLength(3)
+    expect(refused).toEqual(
+      expect.arrayContaining([
+        { id: elsewhere.id, error: expect.any(ProtectionError) },
+        { id: notUuid.id, error: expect.any(InvalidRowError) },
+        { id: ahead.id, error: expect.any(FutureRowError) },
+      ]),
+    )
   })
 })

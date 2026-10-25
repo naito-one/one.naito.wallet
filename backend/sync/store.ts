@@ -82,7 +82,7 @@ export function createDrizzleSyncStore(
         return undefined
       }
       // the `replace_if_newer` trigger enforces last-write-wins, not this query
-      // one transaction stores the batch as a whole. Postgres sends the notifications on commit
+      // one transaction stores these rows as a whole, so a refused row rolls back every chunk. Postgres sends the notifications on commit
       return executor.transaction(async (tx) => {
         // `notify_table_change` reads it into the notification. Local to the transaction
         await tx.execute(
