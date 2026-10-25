@@ -63,35 +63,35 @@ const expenseLines = computed(() => flatten(book.value.expense))
       </h3>
       <table class="w-full text-sm">
         <thead>
-          <tr class="text-muted text-left">
+          <tr class="text-muted text-start">
             <th class="font-normal"></th>
-            <th class="text-right font-normal">
+            <th class="text-end font-normal">
               {{ $t('components.statisticsReports.income') }}
             </th>
-            <th class="text-right font-normal">
+            <th class="text-end font-normal">
               {{ $t('components.statisticsReports.expense') }}
             </th>
           </tr>
         </thead>
         <tbody>
           <tr class="border-default border-t">
-            <th class="py-1 text-left font-normal">
+            <th class="py-1 text-start font-normal">
               {{ $t('components.statisticsReports.count') }}
             </th>
-            <td class="py-1 text-right">{{ report.income.count }}</td>
-            <td class="py-1 text-right">{{ report.expense.count }}</td>
+            <td class="py-1 text-end">{{ report.income.count }}</td>
+            <td class="py-1 text-end">{{ report.expense.count }}</td>
           </tr>
           <tr class="border-default border-t">
-            <th class="py-1 text-left font-normal">
+            <th class="py-1 text-start font-normal">
               {{ $t('components.statisticsReports.dailyAverage') }}
             </th>
-            <td class="py-1 text-right">
+            <td class="py-1 text-end">
               <Money
                 :amount="report.income.dailyAverage"
                 :currency="view.currency"
               />
             </td>
-            <td class="py-1 text-right">
+            <td class="py-1 text-end">
               <Money
                 :amount="report.expense.dailyAverage"
                 :currency="view.currency"
@@ -99,16 +99,16 @@ const expenseLines = computed(() => flatten(book.value.expense))
             </td>
           </tr>
           <tr class="border-default border-t">
-            <th class="py-1 text-left font-normal">
+            <th class="py-1 text-start font-normal">
               {{ $t('components.statisticsReports.recordAverage') }}
             </th>
-            <td class="py-1 text-right">
+            <td class="py-1 text-end">
               <Money
                 :amount="report.income.recordAverage"
                 :currency="view.currency"
               />
             </td>
-            <td class="py-1 text-right">
+            <td class="py-1 text-end">
               <Money
                 :amount="report.expense.recordAverage"
                 :currency="view.currency"
@@ -116,13 +116,13 @@ const expenseLines = computed(() => flatten(book.value.expense))
             </td>
           </tr>
           <tr class="border-default border-t font-medium">
-            <th class="py-1 text-left">
+            <th class="py-1 text-start">
               {{ $t('components.statisticsReports.total') }}
             </th>
-            <td class="py-1 text-right">
+            <td class="py-1 text-end">
               <Money :amount="report.income.total" :currency="view.currency" />
             </td>
-            <td class="py-1 text-right">
+            <td class="py-1 text-end">
               <Money :amount="report.expense.total" :currency="view.currency" />
             </td>
           </tr>
@@ -192,7 +192,7 @@ const expenseLines = computed(() => flatten(book.value.expense))
           >
             <div
               class="flex min-w-0 items-center gap-1"
-              :style="{ paddingLeft: `${line.depth}rem` }"
+              :style="{ paddingInlineStart: `${line.depth}rem` }"
             >
               <UButton
                 v-if="line.row.children.length > 0"
@@ -204,6 +204,7 @@ const expenseLines = computed(() => flatten(book.value.expense))
                     ? 'material-symbols:expand-more-rounded'
                     : 'material-symbols:chevron-right-rounded'
                 "
+                :ui="{ leadingIcon: 'rtl:-scale-x-100' }"
                 :aria-label="$t('components.statisticsReports.open')"
                 @click="toggle(line.row.category.id)"
               />

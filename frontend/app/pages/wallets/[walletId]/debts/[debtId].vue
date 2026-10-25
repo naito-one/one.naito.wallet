@@ -153,7 +153,7 @@ async function onToggleClosed() {
       :records="debtRecords"
     />
 
-    <ul class="fixed right-8 bottom-16 flex items-end gap-4">
+    <ul class="fixed inset-e-8 bottom-16 flex items-end gap-4">
       <li>
         <IconButton
           :label="$t('general.addRecord')"

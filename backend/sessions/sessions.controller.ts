@@ -1,5 +1,6 @@
 import { api, APIError } from 'encore.dev/api'
 import { getAuthData } from '~encore/auth'
+import { translated } from '../lib/errors'
 import { authenticateUser } from '../users/users.service'
 import { createSession, deleteSession, IssuedSession } from './sessions.service'
 
@@ -16,7 +17,10 @@ export const login = api(
   async ({ username, authKey }: LoginParams): Promise<IssuedSession> => {
     const userId = await authenticateUser(username, authKey)
     if (!userId) {
-      throw APIError.unauthenticated('invalid username or authentication key')
+      throw translated(
+        APIError.unauthenticated('invalid username or authentication key'),
+        'wrongCredentials',
+      )
     }
     return createSession(userId)
   },

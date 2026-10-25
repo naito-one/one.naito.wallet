@@ -1,15 +1,32 @@
+import { APIError } from '~/lib/client'
+import { TranslatedError } from '~/lib/errors'
+import { ERROR_KEYS, type ErrorKey } from '~/lib/shared'
+
 /**
  * Show an error to the user and log it
  */
 export default function useErrorToast() {
   const toast = useToast()
+  const { t } = useI18n()
+
+  function describe(e: unknown): string {
+    const { i18n, params } =
+      e instanceof TranslatedError
+        ? e
+        : e instanceof APIError
+          ? { i18n: e.details?.i18n, params: {} }
+          : { i18n: undefined, params: {} }
+    // a key from a newer backend than this frontend falls back to `unknown`
+    return ERROR_KEYS.includes(i18n as ErrorKey)
+      ? t(`errors.${i18n}`, params)
+      : t('errors.unknown')
+  }
 
   return function failed(title: string, e: unknown) {
     console.error(title, e)
     toast.add({
       title,
-      // TODO: i18n api error messages
-      description: String(e),
+      description: describe(e),
       color: 'error',
       icon: 'i-material-symbols-error-outline-rounded',
     })

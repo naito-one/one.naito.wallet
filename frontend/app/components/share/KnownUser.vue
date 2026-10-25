@@ -49,7 +49,7 @@ const note = computed<Note | null>(() => {
     <div v-if="note" class="stripes absolute top-0 left-0 h-full w-full"></div>
     <div class="relative z-10 flex items-center gap-1">
       <UTooltip arrow :text="$t('components.shareKnownUser.nicknameTooltip')">
-        <span class="grow truncate rounded-l-md p-4">{{ peer.nickname }}</span>
+        <span class="grow truncate rounded-s-md p-4">{{ peer.nickname }}</span>
       </UTooltip>
 
       <UTooltip arrow :text="$t('components.shareKnownUser.versionTooltip')">
@@ -62,7 +62,7 @@ const note = computed<Note | null>(() => {
       </UTooltip>
       <UTooltip arrow :text="$t('components.shareKnownUser.dateTooltip')">
         <UBadge
-          :class="canForget ? '' : 'mr-4'"
+          :class="canForget ? '' : 'me-4'"
           size="lg"
           color="secondary"
           variant="solid"
@@ -75,14 +75,14 @@ const note = computed<Note | null>(() => {
         :label="$t('general.forget')"
         color="neutral"
         variant="ghost"
-        class="w-13 justify-center rounded-none rounded-r-md"
+        class="w-13 justify-center rounded-none rounded-e-md"
         @click="$emit('forget')"
         icon="material-symbols:delete-outline-rounded"
       />
     </div>
 
     <div v-if="note" class="relative z-10 p-4 pt-0">
-      <UIcon :name="note.icon" class="mr-2" />
+      <UIcon :name="note.icon" class="me-2" />
       <span>{{ note.text }}</span>
     </div>
   </div>

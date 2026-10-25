@@ -291,7 +291,7 @@ const menu = computed<DropdownMenuItem[]>(() =>
     </div>
     <!-- notes -->
     <div v-if="note" class="relative z-10 p-4 pt-0">
-      <UIcon :name="note.icon" class="mr-2" />
+      <UIcon :name="note.icon" class="me-2" />
       <span> {{ note.text }}</span>
     </div>
   </li>

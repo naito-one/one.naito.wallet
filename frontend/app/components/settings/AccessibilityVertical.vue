@@ -1,5 +1,9 @@
+<script setup lang="ts">
+const sides = useInlineSides()
+</script>
+
 <template>
-  <UPopover arrow :content="{ side: 'right', align: 'start' }">
+  <UPopover arrow :content="{ side: sides.end, align: 'start' }">
     <IconButton
       :label="$t('components.settingsAccessibilityVertical.tooltip')"
       square

@@ -1,5 +1,6 @@
 import { APIError } from 'encore.dev/api'
 import { INVALID_TEXT_REPRESENTATION, postgresCode } from './postgres'
+import type { ErrorKey } from './shared'
 
 /**
  * Await `promise`, and throw a 400 if Postgres couldn't parse one of its values
@@ -15,4 +16,11 @@ export async function orBadRequest<T>(promise: Promise<T>): Promise<T> {
     }
     throw err
   }
+}
+
+/**
+ * Add the key the frontend translates `error` with. Only use it for an error a user can cause
+ */
+export function translated(error: APIError, i18n: ErrorKey): APIError {
+  return error.withDetails({ i18n })
 }

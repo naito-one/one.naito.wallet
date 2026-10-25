@@ -107,7 +107,7 @@ export default defineAppConfig({
       slots: {
         label: 'font-normal text-base',
         error:
-          'absolute top-1/2 -translate-y-1/2 right-4 m-0 pointer-events-none',
+          'absolute top-1/2 -translate-y-1/2 inset-e-4 m-0 pointer-events-none',
       },
       variants: {
         orientation: {

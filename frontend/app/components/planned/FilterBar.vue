@@ -137,7 +137,7 @@ const sortItems = computed(() =>
           <li v-for="item of sortItems" :key="item.value">
             <button
               type="button"
-              class="hover:bg-elevated w-full rounded-md p-2 text-left"
+              class="hover:bg-elevated w-full rounded-md p-2 text-start"
               :class="{ 'bg-elevated font-medium': item.value === sort }"
               @click="chooseSort(item.value)"
             >

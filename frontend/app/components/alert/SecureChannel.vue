@@ -1,7 +1,7 @@
 <template>
   <UAlert color="neutral" variant="soft">
     <template #description>
-      <UIcon name="material-symbols:error-outline-rounded" class="mr-1" />
+      <UIcon name="material-symbols:error-outline-rounded" class="me-1" />
       <i18n-t keypath="components.alertSecureChannel.base" tag="span">
         <template v-slot:more>
           <UTooltip

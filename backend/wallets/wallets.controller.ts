@@ -1,6 +1,6 @@
 import { api, APIError, Query } from 'encore.dev/api'
 import { getAuthData } from '~encore/auth'
-import { orBadRequest } from '../lib/errors'
+import { orBadRequest, translated } from '../lib/errors'
 import { Caller, Row } from '../sync/types'
 import {
   findWallets,
@@ -84,8 +84,9 @@ export const lockRotation = api(
       )
     }
     if (result === 'held_elsewhere') {
-      throw APIError.failedPrecondition(
-        'another session is rotating this wallet',
+      throw translated(
+        APIError.failedPrecondition('another session is rotating this wallet'),
+        'rotationHeldElsewhere',
       )
     }
     return result
@@ -127,8 +128,9 @@ export const unlockRotation = api(
   },
   async ({ id }: RotationParams): Promise<void> => {
     if (!(await orBadRequest(unlockWallet(caller(), id)))) {
-      throw APIError.failedPrecondition(
-        'another session is rotating this wallet',
+      throw translated(
+        APIError.failedPrecondition('another session is rotating this wallet'),
+        'rotationHeldElsewhere',
       )
     }
   },

@@ -191,6 +191,7 @@ async function verify() {
         to="/share"
         block
         leading-icon="material-symbols:arrow-back-rounded"
+        :ui="{ leadingIcon: 'rtl:-scale-x-100' }"
         :color="greeting && !alreadyKnown ? 'neutral' : 'primary'"
         variant="soft"
         >{{ $t('general.back') }}</UButton

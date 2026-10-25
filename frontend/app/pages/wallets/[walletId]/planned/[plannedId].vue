@@ -237,7 +237,7 @@ async function onToggleArchived() {
           v-else
           class="hover:bg-elevated flex w-full items-center gap-2 rounded-md p-2"
         >
-          <div class="flex grow flex-col text-left">
+          <div class="flex grow flex-col text-start">
             <span
               :class="occurrence.dismissed ? 'text-muted line-through' : ''"
             >
@@ -293,7 +293,7 @@ async function onToggleArchived() {
       {{ $t('general.noRecords') }}
     </p>
 
-    <ul class="fixed right-8 bottom-16 flex items-end gap-4 print:hidden">
+    <ul class="fixed inset-e-8 bottom-16 flex items-end gap-4 print:hidden">
       <li>
         <IconButton
           :label="$t('components.recordFormModal.editPlanned')"

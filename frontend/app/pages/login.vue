@@ -62,8 +62,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
 
     await navigateTo(afterLogin.value)
   } catch (e) {
-    // TODO: i18n error title
-    failed('Login failed', e)
+    failed(t('pages.login.failed'), e)
   } finally {
     busy.value = false
   }

@@ -61,7 +61,7 @@ const date = computed(() =>
       inset
       class="shrink-0 self-start"
       color="neutral"
-      :ui="{ base: 'size-5 translate-x-1 -translate-y-1' }"
+      :ui="{ base: 'size-5 translate-x-1 -translate-y-1 rtl:-translate-x-1' }"
     >
       <div
         class="flex size-10 items-center justify-center rounded-full"
@@ -82,7 +82,7 @@ const date = computed(() =>
         {{ $t('components.recordItem.planned') }}
       </span>
     </UChip>
-    <div class="flex grow flex-col text-left">
+    <div class="flex grow flex-col text-start">
       <span class="font-medium">{{ title }}</span>
       <span>{{ account.name }}</span>
       <span v-if="description" class="italic">"{{ description }}"</span>
@@ -90,7 +90,7 @@ const date = computed(() =>
         <LabelBadge v-for="label of labels" :key="label.id" :label="label" />
       </ul>
     </div>
-    <div class="flex shrink-0 flex-col text-right">
+    <div class="flex shrink-0 flex-col text-end">
       <Money
         :amount="record.value"
         :currency="account.currency"

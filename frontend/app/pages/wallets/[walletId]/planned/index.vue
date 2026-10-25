@@ -9,6 +9,7 @@ definePageMeta({
 
 const route = useRoute()
 const { describePlanned } = useRecurrenceText()
+const sides = useInlineSides()
 
 // the global wallet middleware already checked that walletId is a UUID, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
@@ -135,11 +136,11 @@ const creating = ref(false)
       </li>
     </ul>
 
-    <ul class="fixed right-8 bottom-20 flex items-end gap-4 print:hidden">
+    <ul class="fixed inset-e-8 bottom-20 flex items-end gap-4 print:hidden">
       <li>
         <IconButton
           :label="$t('general.createPlanned')"
-          :tooltip="{ content: { side: 'left' } }"
+          :tooltip="{ content: { side: sides.start } }"
           square
           class="rounded-full p-5 shadow-lg"
           @click="creating = true"

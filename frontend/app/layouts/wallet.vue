@@ -184,10 +184,10 @@ const items = computed<NavigationMenuItem[]>(() =>
       <div class="mt-auto mb-6 flex items-center justify-center">
         <Icon
           name="material-symbols:account-balance-wallet-outline"
-          class="mr-1 text-lg"
+          class="me-1 text-lg"
         />
         <p>{{ $t('nuxtSiteConfig.name') }}</p>
-        <p class="ml-2 font-mono text-xs">
+        <p class="ms-2 font-mono text-xs">
           v{{ runtimeConfig.public.appVersion }}
         </p>
       </div>
@@ -201,6 +201,7 @@ const items = computed<NavigationMenuItem[]>(() =>
           :label="$t('general.back')"
           :to="backTo"
           icon="material-symbols:arrow-back-rounded"
+          :ui="{ leadingIcon: 'rtl:-scale-x-100' }"
           square
           color="neutral"
           variant="soft"
@@ -215,7 +216,7 @@ const items = computed<NavigationMenuItem[]>(() =>
           @click="open = !open"
         />
 
-        <BusyIndicator class="ml-auto" />
+        <BusyIndicator class="ms-auto" />
         <IconButton
           :label="$t('pages.index.index')"
           icon="material-symbols:home-outline-rounded"

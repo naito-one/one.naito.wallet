@@ -140,8 +140,8 @@ html {
 
 /* stable gutter even when Nuxt UI shows modals */
 body {
-  margin-right: 0 !important;
-  padding-right: 0 !important;
+  margin-inline: 0 !important;
+  padding-inline: 0 !important;
 }
 
 @keyframes small-ping {

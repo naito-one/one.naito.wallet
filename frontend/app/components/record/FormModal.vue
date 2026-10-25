@@ -1076,12 +1076,12 @@ watch(
             <label
               for="amount"
               :style="{ fontSize: `${fontSize}px` }"
-              class="w-10 shrink-0 text-right"
+              class="w-10 shrink-0 text-end"
               >{{ state.kind === 'income' ? '+' : '-' }}</label
             >
             <input
               ref="amountInput"
-              class="min-w-0 grow [appearance:textfield] border-0 border-b-2 border-transparent pr-[15%] pl-2 text-right focus:border-current/50 focus:ring-0 focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+              class="min-w-0 grow [appearance:textfield] border-0 border-b-2 border-transparent ps-2 pe-[15%] text-end focus:border-current/50 focus:ring-0 focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               :style="{ fontSize: `${fontSize}px` }"
               :aria-label="$t('general.amount')"
               id="amount"
@@ -1135,7 +1135,7 @@ watch(
                     >
                       <button
                         type="button"
-                        class="hover:bg-elevated w-full rounded-md p-2 text-left"
+                        class="hover:bg-elevated w-full rounded-md p-2 text-start"
                         :class="{
                           'bg-elevated font-medium':
                             item.value === state.accountId,
@@ -1191,7 +1191,7 @@ watch(
                     <li v-for="item of transferItems" :key="item.value">
                       <button
                         type="button"
-                        class="hover:bg-elevated w-full rounded-md p-2 text-left"
+                        class="hover:bg-elevated w-full rounded-md p-2 text-start"
                         :class="{
                           'bg-elevated font-medium':
                             item.value === state.toAccountId,
@@ -1413,7 +1413,7 @@ watch(
               :label="$t('components.recordFormModal.delete')"
               :tooltip="{ content: { side: 'top' } }"
               square
-              class="ml-auto rounded-full p-5 shadow-lg"
+              class="ms-auto rounded-full p-5 shadow-lg"
               color="neutral"
               variant="soft"
               @click="confirmingDelete = true"
@@ -1451,7 +1451,7 @@ watch(
       <ul class="mt-2 max-h-80 w-full overflow-y-auto">
         <li v-for="debt of shownDebts" :key="debt.id">
           <button
-            class="hover:bg-elevated w-full rounded-md p-2 text-left"
+            class="hover:bg-elevated w-full rounded-md p-2 text-start"
             @click="chooseDebt(debt.id)"
           >
             <span class="font-medium">{{ debt.payee }}</span>

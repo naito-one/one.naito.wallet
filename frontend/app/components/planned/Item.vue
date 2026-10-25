@@ -72,7 +72,9 @@ const pending = computed(() => Math.min(99, props.planned.pending.length))
       size="3xl"
       inset
       class="shrink-0 self-start"
-      :ui="{ base: 'size-5 translate-x-1 -translate-y-1' }"
+      :ui="{
+        base: 'size-5 translate-x-1 -translate-y-1 rtl:-translate-x-1 rtl:left-0 rtl:right-[unset]!',
+      }"
     >
       <div
         class="flex size-10 items-center justify-center rounded-full"
@@ -87,7 +89,7 @@ const pending = computed(() => Math.min(99, props.planned.pending.length))
         {{ $t('components.plannedItem.waiting', planned.pending.length) }}
       </span>
     </UChip>
-    <div class="flex grow flex-col text-left">
+    <div class="flex grow flex-col text-start">
       <span class="font-medium">{{ name }}</span>
       <span class="text-muted"
         >{{ date ? recurrence : $t('components.plannedItem.ended') }} ·
@@ -101,7 +103,7 @@ const pending = computed(() => Math.min(99, props.planned.pending.length))
         />
       </ul>
     </div>
-    <div class="flex shrink-0 flex-col justify-center text-right">
+    <div class="flex shrink-0 flex-col justify-center text-end">
       <Money
         :colored="false"
         :amount="planned.value"

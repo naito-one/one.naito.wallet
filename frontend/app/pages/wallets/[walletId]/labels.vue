@@ -62,12 +62,12 @@ function openWith(account: schema.Label | null) {
       >
         <UTooltip arrow :text="$t('general.editLabel')">
           <button
-            class="flex h-14 w-0 grow items-center pr-0 pl-4"
+            class="flex h-14 w-0 grow items-center ps-4 pe-0"
             @click="openWith(label)"
           >
             <LabelBadge :label="label" />
             <UIcon
-              class="ml-auto w-13 shrink-0"
+              class="ms-auto w-13 shrink-0"
               name="material-symbols:edit-outline-rounded"
             />
           </button>

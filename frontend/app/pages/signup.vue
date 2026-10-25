@@ -72,21 +72,24 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
 
     await navigateTo(afterLogin.value)
   } catch (e) {
-    // TODO: i18n error title
-    failed('Signup failed', e)
+    failed(t('pages.signup.failed'), e)
   } finally {
     busy.value = false
   }
 }
 
+const generating = ref(false)
+
 async function refreshUsername() {
+  generating.value = true
   try {
     state.username = ''
     const res = await client.users.generateUsername()
     state.username = res.username
   } catch (e) {
-    // TODO: surface error to user
-    console.error(e)
+    failed(t('pages.signup.generateFailed'), e)
+  } finally {
+    generating.value = false
   }
 }
 
@@ -128,7 +131,7 @@ onMounted(() => {
         <UInput
           variant="subtle"
           v-model="state.username"
-          :placeholder="$t('pages.signup.form.generating')"
+          :placeholder="generating ? $t('pages.signup.form.generating') : ''"
           :disabled="!isDev"
         >
           <template #trailing>

@@ -1,6 +1,6 @@
 import { equalBytes } from '@noble/ciphers/utils.js'
 import { computed, ref } from 'vue'
-import type { KeptGrant, KeySource, KnownUser, WalletGrant } from '../db/schema'
+import type { KeptGrant, KnownUser, WalletGrant } from '../db/schema'
 import { encode } from '../sync/codec'
 import { syncTables } from '../sync/registry'
 import { APIError, ErrCode, type sessions, type users } from './client'
@@ -20,16 +20,15 @@ import {
 import {
   grantMessage,
   grantSuite,
-  unwrapDomainKey,
   wrapDomainKey,
   type AccessLevel,
   type Grant,
   type SignedGrant,
 } from './crypto/grant'
 import { PRG } from './crypto/primitives'
-import { MAX_CLOCK_SKEW, SALT_LENGTH } from './shared'
-import type { SignerSuite } from './crypto/publicKey'
-import getRequestClient from './getRequestClient'
+import { SALT_LENGTH } from './shared'
+import { NetworkError, TranslatedError } from './errors'
+import getRequestClient, { requestFetch } from './getRequestClient'
 import {
   account,
   clearDomainKeys,
@@ -94,10 +93,12 @@ export type VerifiedPeer = Omit<KnownUser, 'id' | 'opTime' | 'deleted'>
  *
  * Either the peer changed their password, or the server is substituting keys. We can't tell which
  */
-export class KeysChangedError extends Error {
+export class KeysChangedError extends TranslatedError {
   constructor(readonly peer: KnownUser) {
     super(
+      'peerKeysChanged',
       `The keys of ${peer.nickname} changed since they were verified, verify them again with a new greeting link`,
+      { nickname: peer.nickname },
     )
   }
 }
@@ -176,7 +177,7 @@ function unlocked() {
 export async function authenticatedFetch(
   ...[input, init]: Parameters<typeof fetch>
 ): Promise<Response> {
-  const response = await fetch(input, init)
+  const response = await requestFetch(input, init)
   if (response.status === 401) {
     endRefusedSession().catch((err) =>
       console.error('Failed to end the session the server refused', err),
@@ -440,7 +441,7 @@ export async function unlock(password: string): Promise<void> {
     resolveAccountSuite(current.cipherSuite),
   )
   if (!equalBytes(keys.sign.publicKey, fromBase64(current.signingPublicKey))) {
-    throw new Error('Wrong password')
+    throw new TranslatedError('wrongPassword', 'Wrong password')
   }
   clearDomainKeys()
   account.value = { userId: current.userId, keys }
@@ -571,7 +572,8 @@ async function publishedKeys(userId: string): Promise<PeerKeys> {
       PK_S,
     )
   ) {
-    throw new Error(
+    throw new TranslatedError(
+      'publishedKeysInvalid',
       `The encryption key published for ${userId} isn't signed by their signing key`,
     )
   }
@@ -631,8 +633,7 @@ function unanswered(err: unknown): boolean {
       err.code === ErrCode.DeadlineExceeded
     )
   }
-  // fetch throws a TypeError when it can't reach the server
-  return err instanceof TypeError
+  return err instanceof NetworkError
 }
 
 /**
@@ -661,11 +662,15 @@ export async function acceptGreeting(
   const { userId } = unlocked()
   const greeting = decodeGreeting(fragment)
   if (greeting.userId === userId) {
-    throw new Error('This greeting link introduces you')
+    throw new TranslatedError(
+      'greetingIntroducesYou',
+      'This greeting link introduces you',
+    )
   }
   const keys = await publishedKeys(greeting.userId)
   if (!introduces(greeting, keys.PK_S)) {
-    throw new Error(
+    throw new TranslatedError(
+      'greetingKeysMismatch',
       "The keys the server publishes for this user don't match the greeting link",
     )
   }
@@ -837,7 +842,7 @@ export function checkPassword(password: string): AccountKeys {
     keys.suite,
   )
   if (!equalBytes(derived.authKey, keys.authKey)) {
-    throw new Error('Wrong password')
+    throw new TranslatedError('wrongPassword', 'Wrong password')
   }
   return derived
 }

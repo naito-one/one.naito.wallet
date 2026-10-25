@@ -374,7 +374,10 @@ const mainChart = computed<ChartConfiguration>(() => ({
           }}
         </UButton>
         <template v-for="step of trail" :key="step.id">
-          <UIcon name="material-symbols:chevron-right-rounded" />
+          <UIcon
+            name="material-symbols:chevron-right-rounded"
+            class="rtl:-scale-x-100"
+          />
           <UButton
             color="neutral"
             variant="link"
@@ -386,7 +389,10 @@ const mainChart = computed<ChartConfiguration>(() => ({
           </UButton>
         </template>
         <template v-if="pickedSlice">
-          <UIcon name="material-symbols:chevron-right-rounded" />
+          <UIcon
+            name="material-symbols:chevron-right-rounded"
+            class="rtl:-scale-x-100"
+          />
           <UButton color="neutral" variant="link" size="xs" disabled>
             {{ pickedSlice.name }}
           </UButton>

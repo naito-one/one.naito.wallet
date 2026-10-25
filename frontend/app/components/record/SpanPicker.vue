@@ -116,7 +116,7 @@ const current = computed(() => {
         class="p-3"
         :class="[!pageable ? 'pointer-events-none opacity-0' : '']"
         icon="material-symbols:chevron-left-rounded"
-        :ui="{ leadingIcon: 'size-6!' }"
+        :ui="{ leadingIcon: 'size-6! rtl:-scale-x-100' }"
       />
       <USelect
         v-model="index"
@@ -145,7 +145,7 @@ const current = computed(() => {
         class="p-3"
         :class="[!pageable ? 'pointer-events-none opacity-0' : '']"
         icon="material-symbols:chevron-right-rounded"
-        :ui="{ leadingIcon: 'size-6!' }"
+        :ui="{ leadingIcon: 'size-6! rtl:-scale-x-100' }"
       />
     </div>
   </div>

@@ -96,14 +96,14 @@ async function createLink() {
           v-if="loading && peers.length === 0"
           class="bg-elevated flex animate-pulse items-center rounded-md"
         >
-          <div class="my-2 mr-auto ml-4 flex h-10 items-center justify-center">
+          <div class="my-2 ms-4 me-auto flex h-10 items-center justify-center">
             <div class="bg-muted h-4 w-24 rounded-full"></div>
           </div>
 
-          <div class="my-2 mr-1 flex h-10 items-center justify-center">
+          <div class="my-2 me-1 flex h-10 items-center justify-center">
             <div class="bg-muted size-7 rounded-md"></div>
           </div>
-          <div class="my-2 mr-1 flex h-10 items-center justify-center">
+          <div class="my-2 me-1 flex h-10 items-center justify-center">
             <div class="bg-muted h-7 w-22 rounded-md"></div>
           </div>
           <div class="mx-4 my-2 flex h-10 w-5 items-center justify-center">

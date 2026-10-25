@@ -48,7 +48,7 @@ const date = computed(() => {
     >
       <UIcon name="material-symbols:person-outline-rounded" />
     </div>
-    <div class="flex grow flex-col text-left">
+    <div class="flex grow flex-col text-start">
       <span class="uppercase">{{
         $t(`components.debtItem.${state}`, { payee: debt.payee })
       }}</span>
@@ -56,7 +56,7 @@ const date = computed(() => {
         >"{{ debt.description }}"</span
       >
     </div>
-    <div class="flex shrink-0 flex-col text-right">
+    <div class="flex shrink-0 flex-col text-end">
       <Money
         :colored="false"
         :amount="debt.balance"

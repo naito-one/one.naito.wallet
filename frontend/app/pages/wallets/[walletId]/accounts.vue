@@ -60,14 +60,14 @@ function openWith(account: AccountWithBalance | null) {
       >
         <UTooltip arrow :text="$t('general.editAccount')">
           <button
-            class="flex h-14 grow items-center pr-0 pl-4"
+            class="flex h-14 grow items-center ps-4 pe-0"
             @click="openWith(account)"
           >
             <span
               class="size-4 shrink-0 rounded-full"
               :style="{ backgroundColor: account.color }"
             ></span>
-            <span class="mx-2 w-0 grow truncate text-left">{{
+            <span class="mx-2 w-0 grow truncate text-start">{{
               account.name
             }}</span>
             <Money

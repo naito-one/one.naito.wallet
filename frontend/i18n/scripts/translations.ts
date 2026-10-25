@@ -107,7 +107,10 @@ function parseLocale(path: string, text: string): LocaleFile {
           `${path}:${lineOf(child.getStart()) + 1}: expected a plain key`,
         )
       }
-      const initializer = child.initializer
+      // en.ts checks a section against a type with `satisfies`
+      const initializer = ts.isSatisfiesExpression(child.initializer)
+        ? child.initializer.expression
+        : child.initializer
       if (ts.isObjectLiteralExpression(initializer)) {
         children.set(name, branch(initializer, child))
       } else if (

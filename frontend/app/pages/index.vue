@@ -137,7 +137,7 @@ async function copy(item: WalletItem) {
         v-if="loading && items.length === 0"
         class="bg-elevated flex animate-pulse items-center rounded-md"
       >
-        <div class="my-2 mr-auto ml-4 flex h-10 items-center justify-center">
+        <div class="my-2 ms-4 me-auto flex h-10 items-center justify-center">
           <div class="bg-muted h-4 w-24 rounded-full"></div>
         </div>
 

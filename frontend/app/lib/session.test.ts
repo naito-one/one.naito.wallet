@@ -13,6 +13,7 @@ import { decode } from '../sync/codec'
 import { syncTables } from '../sync/registry'
 import { fromBase64 } from '../utils'
 import { APIError, ErrCode, type users } from './client'
+import { NetworkError } from './errors'
 import { resolveAccountSuite } from './crypto/account'
 import { decodeGreeting, encodeGreeting } from './crypto/greeting'
 import {
@@ -73,7 +74,10 @@ const storage = vi.hoisted(() => {
   return items
 })
 
-vi.mock('./getRequestClient', () => ({ default: () => server.client }))
+vi.mock('./getRequestClient', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./getRequestClient')>()),
+  default: () => server.client,
+}))
 
 // scrypt at its real cost takes about 300 ms per call, and these tests call it many times
 // crypto.test.ts covers the real parameters
@@ -194,7 +198,7 @@ function fakeServer() {
     replaced,
     client: client(),
     goOffline: () => {
-      failure = new TypeError('Failed to fetch')
+      failure = new NetworkError(new TypeError('Failed to fetch'))
     },
     /**
      * Answer every call with `error` from now on
@@ -425,7 +429,9 @@ describe('unlock', () => {
     expect(reloaded.lockedSession.value?.username).toBe(USERNAME)
     server.goOffline()
 
-    await expect(reloaded.unlock('wrong')).rejects.toThrow(/Wrong password/)
+    await expect(reloaded.unlock('wrong')).rejects.toMatchObject({
+      i18n: 'wrongPassword',
+    })
     expect(reloaded.session.value).toBeNull()
 
     await reloaded.unlock(PASSWORD)
@@ -687,12 +693,16 @@ describe('acceptGreeting', () => {
       ...decodeGreeting(peer.link),
       nickname: 'Fox',
     })
-    await expect(acceptGreeting(altered)).rejects.toThrow(/don't match/)
+    await expect(acceptGreeting(altered)).rejects.toMatchObject({
+      i18n: 'greetingKeysMismatch',
+    })
 
     // the server publishes another account's keys for the peer
     const account = server.accounts.get(PEER_USERNAME)!
     server.accounts.set(PEER_USERNAME, { ...account, ...impostor })
-    await expect(acceptGreeting(peer.link)).rejects.toThrow(/don't match/)
+    await expect(acceptGreeting(peer.link)).rejects.toMatchObject({
+      i18n: 'greetingKeysMismatch',
+    })
   })
 
   it('refuses a published encryption key that the published signing key did not sign', async () => {
@@ -704,17 +714,17 @@ describe('acceptGreeting', () => {
     const account = server.accounts.get(PEER_USERNAME)!
     server.accounts.set(PEER_USERNAME, { ...account, encryptionPublicKey })
 
-    await expect(acceptGreeting(peer.link)).rejects.toThrow(
-      /isn't signed by their signing key/,
-    )
+    await expect(acceptGreeting(peer.link)).rejects.toMatchObject({
+      i18n: 'publishedKeysInvalid',
+    })
   })
 
   it('refuses a link that introduces the current user', async () => {
     await signup(USERNAME, PASSWORD)
 
-    await expect(acceptGreeting(greetingLink('Me'))).rejects.toThrow(
-      /introduces you/,
-    )
+    await expect(acceptGreeting(greetingLink('Me'))).rejects.toMatchObject({
+      i18n: 'greetingIntroducesYou',
+    })
   })
 
   it("gives an entry the version after the peer's highest one, deleted entries included", async () => {
@@ -1527,7 +1537,7 @@ describe('changePassword', () => {
 
     await expect(
       changePassword('wrong', nextAccountKeys(NEW_PASSWORD), [], []),
-    ).rejects.toThrow(/Wrong password/)
+    ).rejects.toMatchObject({ i18n: 'wrongPassword' })
     expect(server.replaced).toHaveLength(0)
   })
 

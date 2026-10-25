@@ -26,7 +26,7 @@ const black = computed(() => useBlackText(props.node.color))
   <component
     :is="selectable ? 'button' : 'div'"
     :type="selectable ? 'button' : undefined"
-    class="flex w-full items-center gap-3 p-3 text-left"
+    class="flex w-full items-center gap-3 p-3 text-start"
     :class="[
       black ? 'text-black' : 'text-white',
       selectable && 'cursor-pointer',

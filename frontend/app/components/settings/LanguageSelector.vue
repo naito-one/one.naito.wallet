@@ -24,7 +24,8 @@ function getEmojiFlag(locale: string): string {
 
 const items = computed<DropdownMenuItem[]>(() =>
   locales.value.map((l) => ({
-    label: `${getEmojiFlag(l.code)} ${l.name}`,
+    // Unicode isolate marks so the flag and name are in the expected order for RTL
+    label: `${getEmojiFlag(l.code)} \u2068${l.name}\u2069`,
     type: 'checkbox',
     checked: l.code === locale.value,
     onSelect() {

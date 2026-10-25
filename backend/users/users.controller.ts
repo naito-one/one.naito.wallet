@@ -1,6 +1,6 @@
 import { api, APIError, ErrCode } from 'encore.dev/api'
 import { getAuthData } from '~encore/auth'
-import { orBadRequest } from '../lib/errors'
+import { orBadRequest, translated } from '../lib/errors'
 import { SALT_LENGTH } from '../lib/shared'
 import { createSession, IssuedSession } from '../sessions/sessions.service'
 import { toSyncError } from '../sync/engine'
@@ -75,7 +75,10 @@ export const signup = api(
 
     const userId = await createUser(params)
     if (!userId) {
-      throw APIError.alreadyExists('username is taken')
+      throw translated(
+        APIError.alreadyExists('username is taken'),
+        'usernameTaken',
+      )
     }
     return createSession(userId)
   },
@@ -89,7 +92,8 @@ export const getKeyDerivation = api(
   async ({ username }: SaltParams): Promise<SaltResponse> => {
     const derivation = await findKeyDerivation(username)
     if (!derivation) {
-      throw APIError.notFound('user not found')
+      // only the login form asks for a salt, so a missing user means wrong credentials
+      throw translated(APIError.notFound('user not found'), 'wrongCredentials')
     }
     return derivation
   },
@@ -105,7 +109,7 @@ export const getPublishedKeys = api(
   async ({ id }: PublishedKeysParams): Promise<PublishedKeys> => {
     const keys = await orBadRequest(findPublishedKeys(id))
     if (!keys) {
-      throw APIError.notFound('user not found')
+      throw translated(APIError.notFound('user not found'), 'userNotFound')
     }
     return keys
   },

@@ -1,3 +1,5 @@
+import type { ErrorKey } from '../../app/lib/shared'
+
 export default {
   nuxtSiteConfig: {
     /**
@@ -27,6 +29,56 @@ export default {
      */
     count: 'Must be a whole number of at least 1',
   },
+  errors: {
+    /**
+     * Shown when signing up with a username another account already has
+     */
+    usernameTaken: 'This username is already taken. Generate another one.',
+    /**
+     * Shown when logging in with a username that has no account, or with the wrong password
+     */
+    wrongCredentials: 'Wrong username or password',
+    /**
+     * Shown when the server has no account for a user, such as the one a greeting link introduces
+     */
+    userNotFound: "This user's account doesn't exist",
+    /**
+     * Shown when another session of the same user is changing the keys of a wallet. Only one session can change them at a time
+     */
+    rotationHeldElsewhere:
+      'Another session is changing the keys of this wallet',
+    /**
+     * Shown when the password typed to unlock the session or to change the password is not the user's current password
+     */
+    wrongPassword: 'Wrong password',
+    /**
+     * Shown when the user opens a greeting link they created themselves. A greeting link introduces a user to someone else
+     */
+    greetingIntroducesYou: 'This greeting link introduces you',
+    /**
+     * Shown when the keys the server holds for the user a greeting link introduces are not the keys in the link. The server may be lying, so the user can't be trusted
+     */
+    greetingKeysMismatch:
+      "The keys the server holds for this user don't match the greeting link, so they can't be trusted",
+    /**
+     * Shown when the keys the server holds for a user were not signed by that user. The server may be lying, so the user can't be trusted
+     */
+    publishedKeysInvalid:
+      "The keys the server holds for this user aren't signed by them, so they can't be trusted",
+    /**
+     * Shown when a known user's keys are no longer the ones the current user verified, because they changed their password or the server is lying. {nickname} is the name the current user gave them
+     */
+    peerKeysChanged:
+      'The keys of {nickname} changed since you verified them. Verify them again with a new greeting link.',
+    /**
+     * Shown when a request could not reach the server
+     */
+    network: "Couldn't reach the server. Check your connection and try again.",
+    /**
+     * Shown for any error without a more precise message, such as a bug
+     */
+    unknown: 'Something went wrong',
+  } satisfies Record<ErrorKey, string>,
   general: {
     recurrences: {
       /**
@@ -455,6 +507,10 @@ export default {
        * Label of the button that links to the home page without logging in
        */
       noAccount: 'Use offline without account',
+      /**
+       * Title of the error notification shown when logging in or unlocking fails. Its description says why
+       */
+      failed: 'Login failed',
     },
     signup: {
       /**
@@ -512,6 +568,14 @@ export default {
        * Label of the button that links to the login page from the signup page
        */
       withAccount: 'Use existing account',
+      /**
+       * Title of the error notification shown when creating the account fails. Its description says why
+       */
+      failed: 'Signup failed',
+      /**
+       * Title of the error notification shown when the server could not generate a username for the signup form. Its description says why
+       */
+      generateFailed: 'Could not generate a username',
     },
     index: {
       /**

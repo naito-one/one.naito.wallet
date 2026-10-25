@@ -58,3 +58,24 @@ export const FINAL_REFUSALS: ReadonlyArray<string> = [
   'permission_denied',
   'invalid_argument',
 ]
+
+/**
+ * Errors the frontend shows the user, each translated under `errors.<key>` in its locale files
+ *
+ * The backend sends one as `details.i18n` of an `APIError`. Only errors a user can cause get one, so a bug shows a generic message
+ */
+export const ERROR_KEYS = [
+  'usernameTaken',
+  'wrongCredentials',
+  'userNotFound',
+  'rotationHeldElsewhere',
+  'wrongPassword',
+  'greetingIntroducesYou',
+  'greetingKeysMismatch',
+  'publishedKeysInvalid',
+  'peerKeysChanged',
+  'network',
+  'unknown',
+] as const
+
+export type ErrorKey = (typeof ERROR_KEYS)[number]
