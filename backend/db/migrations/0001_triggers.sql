@@ -52,22 +52,22 @@ RETURNS BOOLEAN AS $$
     SELECT coalesce(current_setting('nt1.server', true), '') = 'on'
 $$ LANGUAGE sql;--> statement-breakpoint
 
--- only the server writes `wallets.rotating`, and it does so without a newer `op_time`
+-- only the server writes `wallets.rotation_lease`, and it does so without a newer `op_time`
 -- `op_time` is in the associated data of the seal, so changing it would make the stored payload impossible to decrypt
--- a server write keeps every other column as stored. a client write keeps `rotating` as stored, and follows last-write-wins as usual
+-- a server write keeps every other column as stored. a client write keeps `rotation_lease` as stored, and follows last-write-wins as usual
 CREATE FUNCTION replace_wallet_if_newer()
 RETURNS TRIGGER AS $$
 DECLARE
-    flag BOOLEAN;
+    lease UUID;
 BEGIN
     IF is_server() THEN
-        flag := NEW.rotating;
+        lease := NEW.rotation_lease;
         NEW := OLD;
-        NEW.rotating := flag;
+        NEW.rotation_lease := lease;
         NEW.synced_at := clock_timestamp();
         RETURN NEW;
     END IF;
-    NEW.rotating := OLD.rotating;
+    NEW.rotation_lease := OLD.rotation_lease;
     IF NEW.op_time > OLD.op_time THEN
         NEW.synced_at := clock_timestamp();
         RETURN NEW;
@@ -109,7 +109,7 @@ BEGIN
              FOR EACH ROW EXECUTE FUNCTION stamp_synced_at()',
             t
         );
-        -- `wallets` uses its own trigger because of the `rotating` column
+        -- `wallets` uses its own trigger because of the `rotation_lease` column
         EXECUTE format(
             'CREATE TRIGGER replace_if_newer
              BEFORE UPDATE ON %I

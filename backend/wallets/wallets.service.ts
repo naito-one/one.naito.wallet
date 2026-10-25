@@ -19,38 +19,49 @@ export function findWallets(userId: string, ids: string[]): Promise<Row[]> {
 /**
  * Result of `lockWallet`
  *
- * - `acquired`: the caller's session took the lock, from nobody or by taking it over
- * - `held`: the caller's session already held the lock
+ * - `{ leaseId }`: the caller's session holds the lock, taken from nobody, taken over, or already held
  * - `held_elsewhere`: another session holds the lock
  * - `not_owner`: only the owner can rotate a wallet
  */
-export type LockResult = 'acquired' | 'held' | 'held_elsewhere' | 'not_owner'
+export type LockResult = { leaseId: string } | 'held_elsewhere' | 'not_owner'
 
 /**
- * Copy the `wallet_rotations` row of `walletId` to `wallets.rotating`, so every holder learns of the rotation on the `wallets` stream
+ * Copy the `lease_id` of the `wallet_rotations` row of `walletId` to `wallets.rotation_lease`, so every holder learns of the rotation, and of a takeover, on the `wallets` stream
  *
  * We read the lock instead of passing a value, so the column always matches the lock whatever the order of a lock and an unlock
  *
  * @throws Error if the column didn't change. That happens when `tx` isn't the transaction that set `nt1.server`
  */
 async function publishRotationFlag(tx: Executor, walletId: string) {
+  // one publish at a time per wallet. without it, an unlock reading the lock before a takeover commits would write the old lease over the new one
+  await tx
+    .select({ id: wallets.id })
+    .from(wallets)
+    .where(eq(wallets.id, walletId))
+    .for('update')
+  // a separate statement, so it reads the lock as committed by the publish we waited for
   const [lock] = await tx
-    .select({ walletId: walletRotations.walletId })
+    .select({ leaseId: walletRotations.leaseId })
     .from(walletRotations)
     .where(eq(walletRotations.walletId, walletId))
-  const rotating = lock !== undefined
+  const rotationLease = lock?.leaseId ?? null
   // lets the `replace_wallet_if_newer` trigger accept the change without a newer `op_time`, until the transaction ends
   await tx.execute(sql`SELECT set_config('nt1.server', 'on', true)`)
   // skip the write when the value is unchanged, so the row isn't pushed to every holder again
   await tx
     .update(wallets)
-    .set({ rotating })
-    .where(and(eq(wallets.id, walletId), ne(wallets.rotating, rotating)))
+    .set({ rotationLease })
+    .where(
+      and(
+        eq(wallets.id, walletId),
+        sql`${wallets.rotationLease} IS DISTINCT FROM ${rotationLease}`,
+      ),
+    )
   const [stored] = await tx
-    .select({ rotating: wallets.rotating })
+    .select({ rotationLease: wallets.rotationLease })
     .from(wallets)
     .where(eq(wallets.id, walletId))
-  if (stored && stored.rotating !== rotating) {
+  if (stored && stored.rotationLease !== rotationLease) {
     throw new Error(`Failed to publish the rotation flag of wallet ${walletId}`)
   }
 }
@@ -58,7 +69,7 @@ async function publishRotationFlag(tx: Executor, walletId: string) {
 /**
  * Lock a wallet `caller` owns for a key rotation by their session (docs/security-whitepaper.md, Section 8.3)
  *
- * We wait for every write that already passed its access check to be stored, so no write with the old key lands after the lock
+ * We wait for every write that already passed its access check to be stored, so no write with the old key lands after the lock. Each session taking the lock gets a new lease, and a session that already holds it keeps its own
  *
  * @param takeOver Move the lock to the caller's session when another session holds it, such as an expired one
  */
@@ -78,28 +89,29 @@ export function lockWallet(
     if (!(await ownsWallet(caller.userId, walletId, tx))) {
       return 'not_owner'
     }
-    const [before] = await tx
-      .select({ sessionId: walletRotations.sessionId })
-      .from(walletRotations)
-      .where(eq(walletRotations.walletId, walletId))
     const insert = tx
       .insert(walletRotations)
       .values({ walletId, sessionId: caller.sessionId })
     await (takeOver
       ? insert.onConflictDoUpdate({
           target: walletRotations.walletId,
-          set: { sessionId: caller.sessionId },
+          set: { sessionId: caller.sessionId, leaseId: sql`uuidv4()` },
+          // the session already holding the lock keeps its lease
+          setWhere: ne(walletRotations.sessionId, caller.sessionId),
         })
       : insert.onConflictDoNothing({ target: walletRotations.walletId }))
     const [lock] = await tx
-      .select({ sessionId: walletRotations.sessionId })
+      .select({
+        sessionId: walletRotations.sessionId,
+        leaseId: walletRotations.leaseId,
+      })
       .from(walletRotations)
       .where(eq(walletRotations.walletId, walletId))
     await publishRotationFlag(tx, walletId)
     if (lock?.sessionId !== caller.sessionId) {
       return 'held_elsewhere'
     }
-    return before?.sessionId === caller.sessionId ? 'held' : 'acquired'
+    return { leaseId: lock.leaseId }
   })
 }
 
@@ -144,7 +156,7 @@ export function unlockWallet(
   caller: Caller,
   walletId: string,
 ): Promise<boolean> {
-  // one transaction, so `wallet_rotations` and `wallets.rotating` never disagree
+  // one transaction, so `wallet_rotations` and `wallets.rotation_lease` never disagree
   return db.transaction(async (tx) => {
     await tx
       .delete(walletRotations)

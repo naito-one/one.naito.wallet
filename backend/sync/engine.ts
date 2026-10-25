@@ -162,9 +162,12 @@ export interface SyncDeps {
    */
   sessionActive: (executor: Executor) => Promise<boolean>
   /**
-   * Returns the wallets among `walletIds` whose rotation lock is held by the session of the stream. Reads through `executor`
+   * Get the rotation locks of the wallets among `walletIds` that have one. Reads through `executor`
    */
-  heldRotations: (walletIds: string[], executor: Executor) => Promise<string[]>
+  rotationLocks: (
+    walletIds: string[],
+    executor: Executor,
+  ) => Promise<{ walletId: string; sessionId: string; leaseId: string }[]>
 }
 
 /**
@@ -201,7 +204,11 @@ export function toSyncError(err: unknown): SyncError {
     return { code: 'invalid_argument', message: err.message }
   }
   if (err instanceof WalletLockedError) {
-    return { code: 'unavailable', message: err.message }
+    return {
+      code: 'unavailable',
+      message: err.message,
+      ...(err.leaseId ? { leaseId: err.leaseId } : {}),
+    }
   }
   if (err instanceof WalletNotFoundError) {
     return { code: 'not_found', message: err.message }
@@ -367,7 +374,7 @@ export interface AcceptOptions {
   /**
    * Check the claims in `rotating`. We refuse every claimed row when this is missing
    */
-  heldRotations?: SyncDeps['heldRotations']
+  rotationLocks?: SyncDeps['rotationLocks']
 }
 
 /**
@@ -442,30 +449,36 @@ async function storeRows(
   const claimed = prepared
     .map((row) => row[keys.id] as string)
     .filter((id) => claims.has(id))
-  let lost: string[] = []
+  // lease of each claimed wallet's lock, for the wallets whose lock the session doesn't hold
+  const lost = new Map<string, string | null>()
   if (claimed.length > 0) {
     // the access checks locked the grants of these wallets. A takeover waits for those grant locks, so the rotation lock can't move before we commit
-    const held = new Set(
-      options.heldRotations
-        ? await options.heldRotations(
-            [...new Set(claimed.map((id) => claims.get(id)!))],
-            store.executor,
-          )
-        : [],
-    )
-    lost = claimed.filter((id) => !held.has(claims.get(id)!))
+    const walletIds = [...new Set(claimed.map((id) => claims.get(id)!))]
+    const locks = options.rotationLocks
+      ? await options.rotationLocks(walletIds, store.executor)
+      : []
+    for (const walletId of walletIds) {
+      const lock = locks.find((l) => l.walletId === walletId)
+      if (lock?.sessionId !== caller.sessionId) {
+        lost.set(walletId, lock?.leaseId ?? null)
+      }
+    }
   }
+  const lostIds = claimed.filter((id) => lost.has(claims.get(id)!))
 
-  const kept = prepared.filter((row) => !lost.includes(row[keys.id] as string))
+  const kept = prepared.filter(
+    (row) => !lostIds.includes(row[keys.id] as string),
+  )
   const syncedAt = await store.upsert(config, kept, options.origin)
   return {
     rows: kept,
     syncedAt,
-    refused: lost.map((id) => ({
+    refused: lostIds.map((id) => ({
       table: config.name,
       id,
       error: new WalletLockedError(
         'This session no longer holds the rotation lock of this wallet',
+        lost.get(claims.get(id)!)!,
       ),
     })),
   }
@@ -852,7 +865,7 @@ export async function runSyncStream(
           sessionActive: deps.sessionActive,
           origin,
           rotating: incoming.rotating,
-          heldRotations: deps.heldRotations,
+          rotationLocks: deps.rotationLocks,
         },
       )
       await acknowledge(incoming.batch, accepted)

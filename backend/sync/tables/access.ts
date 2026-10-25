@@ -73,7 +73,7 @@ async function inWalletThroughAccount(
 }
 
 /**
- * Get the grant `userId` holds on `walletId`, unless it was dropped. Also returns the session holding the rotation lock of the wallet, if any
+ * Get the grant `userId` holds on `walletId`, unless it was dropped. Also returns the rotation lock of the wallet, if any
  *
  * We lock the grant until the transaction of `executor` ends. So the grant can't be dropped, and the rotation lock can't be set, before a write checked against it is stored. That is why `lockWallet` locks every grant of the wallet
  */
@@ -82,7 +82,11 @@ async function heldGrant(
   walletId: string,
   executor: Executor,
 ): Promise<
-  | { accessLevel: string; grantedBy: string; lockedBy: string | null }
+  | {
+      accessLevel: string
+      grantedBy: string
+      lock: { sessionId: string; leaseId: string } | undefined
+    }
   | undefined
 > {
   const [grant] = await executor
@@ -105,39 +109,39 @@ async function heldGrant(
   }
   // a separate statement, because a statement that waited for the grant's lock still reads its starting snapshot
   // it would miss a rotation lock set in the meantime
-  const [rotation] = await executor
-    .select({ sessionId: walletRotations.sessionId })
-    .from(walletRotations)
-    .where(eq(walletRotations.walletId, walletId))
-  return { ...grant, lockedBy: rotation?.sessionId ?? null }
+  const [lock] = await rotationLocks([walletId], executor)
+  return { ...grant, lock }
 }
 
 /**
- * Returns the wallets among `walletIds` whose rotation lock the caller's session holds
+ * Get the rotation locks of the wallets among `walletIds` that have one
  */
-export async function heldRotations(
-  caller: Caller,
+export function rotationLocks(
   walletIds: string[],
   executor: Executor,
-): Promise<string[]> {
-  const held = await executor
-    .select({ walletId: walletRotations.walletId })
+): Promise<{ walletId: string; sessionId: string; leaseId: string }[]> {
+  return executor
+    .select({
+      walletId: walletRotations.walletId,
+      sessionId: walletRotations.sessionId,
+      leaseId: walletRotations.leaseId,
+    })
     .from(walletRotations)
-    .where(
-      and(
-        inArray(walletRotations.walletId, wanted(walletIds)),
-        eq(walletRotations.sessionId, caller.sessionId),
-      ),
-    )
-  return held.map((row) => row.walletId)
+    .where(inArray(walletRotations.walletId, wanted(walletIds)))
 }
 
 /**
  * @throws WalletLockedError if a session other than the caller's is rotating the wallet
  */
-function checkUnlocked(caller: Caller, lockedBy: string | null) {
-  if (lockedBy !== null && lockedBy !== caller.sessionId) {
-    throw new WalletLockedError('Another session is rotating this wallet')
+function checkUnlocked(
+  caller: Caller,
+  lock: { sessionId: string; leaseId: string } | undefined,
+) {
+  if (lock && lock.sessionId !== caller.sessionId) {
+    throw new WalletLockedError(
+      'Another session is rotating this wallet',
+      lock.leaseId,
+    )
   }
 }
 
@@ -161,7 +165,7 @@ export async function canAccessWallet(
     }
     return false
   }
-  checkUnlocked(caller, grant.lockedBy)
+  checkUnlocked(caller, grant.lock)
   return true
 }
 
@@ -181,7 +185,7 @@ export async function canWriteWallet(
   if (!grant) {
     return false
   }
-  checkUnlocked(caller, grant.lockedBy)
+  checkUnlocked(caller, grant.lock)
   return grant.accessLevel === 'write'
 }
 
@@ -194,7 +198,7 @@ export async function assertUnlocked(
   executor: Executor,
 ) {
   const grant = await heldGrant(caller.userId, walletId, executor)
-  checkUnlocked(caller, grant?.lockedBy ?? null)
+  checkUnlocked(caller, grant?.lock)
 }
 
 /**

@@ -232,6 +232,7 @@ defineSyncTable({
 const DOMAIN = '11111111-1111-1111-1111-111111111111'
 const OTHER_DOMAIN = '22222222-2222-2222-2222-222222222222'
 const CALLER: Caller = { userId: 'user-1', sessionId: 'session-1' }
+const LEASE = '33333333-3333-4333-8333-333333333333'
 
 function makeRow(overrides: Partial<Row> = {}): Row {
   return {
@@ -276,7 +277,7 @@ describe('sync engine', () => {
       store,
       events,
       sessionActive: async () => sessionActive,
-      heldRotations: async () => [],
+      rotationLocks: async () => [],
     }
     stream = new TestStream()
     handshake = { domainType: testDomain.name, domainId: DOMAIN }
@@ -574,7 +575,7 @@ describe('sync engine', () => {
       domainWith({
         canAccess: async () => {
           if (locked) {
-            throw new WalletLockedError('locked')
+            throw new WalletLockedError('locked', LEASE)
           }
           return true
         },
@@ -597,7 +598,10 @@ describe('sync engine', () => {
 
     await expect(run).rejects.toThrow(WalletLockedError)
     expect(pushed().flatMap((m) => m.rows)).toEqual([])
-    expect(stream.sent.at(-1)?.error?.code).toBe('unavailable')
+    expect(stream.sent.at(-1)?.error).toMatchObject({
+      code: 'unavailable',
+      leaseId: LEASE,
+    })
   })
 
   it('refuses a batch with a row missing its id as invalid', async () => {

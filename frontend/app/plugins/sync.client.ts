@@ -53,16 +53,14 @@ export default defineNuxtPlugin(async () => {
     engine,
     async lock(walletId, takeOver) {
       try {
-        const { acquired } = await client.wallets.lockRotation(walletId, {
-          takeOver,
-        })
-        return acquired ? 'acquired' : 'held'
+        return (await client.wallets.lockRotation(walletId, { takeOver }))
+          .leaseId
       } catch (err) {
         if (
           err instanceof APIError &&
           err.code === ErrCode.FailedPrecondition
         ) {
-          return 'held_elsewhere'
+          return null
         }
         throw err
       }

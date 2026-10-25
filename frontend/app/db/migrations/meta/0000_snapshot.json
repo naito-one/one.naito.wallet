@@ -1,5 +1,5 @@
 {
-  "id": "b7ef188e-d0ff-4970-9eac-495cf1f4dc02",
+  "id": "d46d9710-4934-47dc-891f-a39ed5086633",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -238,12 +238,11 @@
           "notNull": true,
           "default": false
         },
-        "flag_taken": {
-          "name": "flag_taken",
-          "type": "boolean",
+        "lease_id": {
+          "name": "lease_id",
+          "type": "uuid",
           "primaryKey": false,
-          "notNull": true,
-          "default": false
+          "notNull": false
         },
         "signing_public_key": {
           "name": "signing_public_key",
@@ -1074,6 +1073,12 @@
           "name": "wallet_id",
           "type": "uuid",
           "primaryKey": true,
+          "notNull": true
+        },
+        "lease_id": {
+          "name": "lease_id",
+          "type": "uuid",
+          "primaryKey": false,
           "notNull": true
         }
       },

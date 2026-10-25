@@ -151,12 +151,13 @@ CREATE TABLE "wallet_grants" (
 CREATE TABLE "wallet_rotations" (
 	"wallet_id" uuid PRIMARY KEY NOT NULL,
 	"session_id" uuid NOT NULL,
+	"lease_id" uuid DEFAULT uuidv4() NOT NULL,
 	"started_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "wallets" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
-	"rotating" boolean DEFAULT false NOT NULL,
+	"rotation_lease" uuid,
 	"payload" "bytea" NOT NULL,
 	"cipher_suite" text NOT NULL,
 	"op_time" timestamp with time zone NOT NULL,

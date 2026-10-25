@@ -205,11 +205,9 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     const { grants, knownUsers } =
       await createLocalStore(db).grantsAndKnownUsers()
     const peers = latestPeers(knownUsers)
-    // the server's flag, or a stream locked before the flag arrived
-    const flagged = new Set([
-      ...(await db.select().from(walletRotations)).map((r) => r.walletId),
-      ...$sync.status.locked,
-    ])
+    const flagged = new Set(
+      (await db.select().from(walletRotations)).map((r) => r.walletId),
+    )
     // every wallet the user owns is rotated, even those not stored here
     const owned = await db
       .select({

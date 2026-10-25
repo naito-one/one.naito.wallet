@@ -247,6 +247,12 @@ export namespace sync {
     export interface SyncError {
         code: "permission_denied" | "invalid_argument" | "unavailable" | "not_found" | "out_of_range" | "aborted" | "unauthenticated" | "internal"
         message: string
+        /**
+         * With `unavailable`, the lease of the rotation lock we saw. Unset if nobody held it
+         * 
+         * The client compares it to the `rotation_lease` of the wallet, to tell a refusal sent before the rotation moved on
+         */
+        leaseId?: string
     }
 
     export interface SyncHandshake {
@@ -268,7 +274,7 @@ export namespace sync {
         cursors?: string
 
         /**
-         * Registrations to also send every deleted row of, whenever it was synced. A client resyncing a domain asks for them, because it may hold rows a first sync would leave out
+         * Registrations whose deleted rows we also send, however old. A client resyncing a domain asks for them, because it may hold rows a first sync would leave out
          */
         withDeleted?: string[]
     }
@@ -514,9 +520,9 @@ export namespace wallets {
 
     export interface LockResponse {
         /**
-         * True if the caller's session took the lock with this call, false if it already held it
+         * Lease of the lock the caller's session holds. A session taking the lock gets a new one, and one already holding it keeps its own. `wallets.rotation_lease` carries it to every holder
          */
-        acquired: boolean
+        leaseId: string
     }
 
     export interface LockStateResponse {

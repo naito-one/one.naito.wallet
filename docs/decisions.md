@@ -182,7 +182,17 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Filtering a rotating wallet's row per session** on the `wallets` stream. A session whose stream stays connected through the rotation would never be sent the re-encrypted row again, since its cursor moves on with the other wallets' rows.
 
-**Reconnecting a wallet stream refused as `unavailable` with the usual backoff.** A rotation lasts minutes, so the stream spent all of it in backoff. The app read as offline while the server answered every other stream, and a wallet that never synced showed as loading for the whole rotation. The end of a rotation reaches the device as the wallet's flag clearing or a grant on it changing, so the stream waits for those instead. A retry every five minutes covers a device that misses both.
+**Reconnecting a wallet stream refused as `unavailable` with the usual backoff.** A rotation lasts minutes, so the stream spent all of it in backoff. The app read as offline while the server answered every other stream, and a wallet that never synced showed as loading for the whole rotation. The refusal carries the lease of the lock, so the stream waits for the stored flag to stop carrying it instead. A retry every five minutes covers a device that fails to read the flag.
+
+**A boolean rotation flag on `wallets`.** A takeover left it true, so `publishRotationFlag` wrote nothing and the device that lost the rotation learned it only when the server refused its next upload. A refused stream could not tell a refusal sent before the flag cleared from one sent during the rotation either, so the client counted calls to `retryWallet` to guess. A lease per acquisition answers both, since a takeover writes a new value and a refusal names the lock it saw.
+
+**Taking a flag that carries another lease as proof of a takeover**, without asking the server. The stored flag can be older than the rotation's own lock, such as the lost device's flag that a takeover moves away from, so a running rotation confirms any flag other than its own lease with `GET /api/wallets/:id/rotation`.
+
+**Holding a wallet over a refusal without a lease.** Nobody holds the lock then, so no change of the flag would end the hold, and a refusal arriving after our own rotation abandoned would wait the full five minutes. Those rows wait out the usual upload backoff instead.
+
+**Ending a hold when a grant on the wallet changes, or when the wallet is asked for again.** The flag says when the rotation ends. A grant rewrapped by the rotation arrives before the flag clears, so ending the hold then only reopened a stream for the server to refuse again.
+
+**Storing the flag the hold's `GET /api/wallets` returns.** The user's stream can deliver a newer flag before the response arrives, and writing the response would put the older one back. The response only ends a hold whose lease the server no longer carries, and the hold otherwise waits for `status.rotations` to show its lease, so it never compares against a flag still on its way to the live query.
 
 **Closing the stream over a refused row**, with the client finding the row by sending the batch again one row at a time and dropping the row refused alone. Every refused batch cost a reconnection, and up to one round-trip per row to find the culprit. A lost rotation claim refused the rows of every other wallet in the batch too. **Naming the row in the error that closes the stream** removes the search but keeps a reconnection per refused row. The ack lists the refused rows instead, and the stream closes only over the session or the whole domain.
 

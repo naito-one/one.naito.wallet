@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, subscriber } from '../../db/database'
 import { accounts, walletGrants, walletRotations } from '../../db/schema'
 import { delay, MAX_CLOCK_SKEW } from '../../lib/shared'
-import { lockWallet } from '../../wallets/wallets.service'
+import { lockWallet, type LockResult } from '../../wallets/wallets.service'
 import { acceptWrites } from '../engine'
 import { getSyncTable } from '../registry'
 import { createDrizzleSyncStore } from '../store'
@@ -156,7 +156,7 @@ describe('a batch', () => {
     const account = await fixtures.account(walletId)
     const config = getSyncTable(accountsSync.name)
     let settled = false
-    let locking: Promise<string> | undefined
+    let locking: Promise<LockResult> | undefined
 
     await db.transaction(async (tx) => {
       await acceptWrites(
@@ -179,7 +179,7 @@ describe('a batch', () => {
       expect(settled).toBe(false)
     })
 
-    expect(await locking).toBe('acquired')
+    expect(await locking).toEqual({ leaseId: expect.any(String) })
     const [stored] = await db
       .select({ payload: accounts.payload })
       .from(accounts)
@@ -276,6 +276,8 @@ describe('a batch', () => {
     expect(refused).toEqual([
       { table: 'wallets', id: lost, error: expect.any(WalletLockedError) },
     ])
+    // nobody holds the lock of `lost`
+    expect((refused[0]!.error as WalletLockedError).leaseId).toBeNull()
   })
 })
 
@@ -601,13 +603,13 @@ describe('an issued grant', () => {
   it('cannot be issued while another session rotates the wallet', async () => {
     const { ownerId, walletId } = await shared('write')
     const strangerId = await fixtures.user()
-    await fixtures.lockRow(walletId, OTHER_SESSION)
+    const leaseId = await fixtures.lockRow(walletId, OTHER_SESSION)
 
     await expect(
       write(issued, caller(ownerId), ownerId, [
         newGrant({ walletId, userId: strangerId, grantedBy: ownerId }),
       ]),
-    ).rejects.toThrow(WalletLockedError)
+    ).rejects.toMatchObject({ leaseId })
   })
 
   it("is refused when it is dated too far ahead of the server's clock", async () => {
@@ -745,7 +747,7 @@ describe('a wallet row', () => {
     const [stored] = await write(wallet, caller(userId), userId, [
       {
         id: walletId,
-        rotating: true,
+        rotationLease: crypto.randomUUID(),
         payload: 'AQ==',
         cipherSuite: 'suite',
         opTime: LATER,
@@ -753,7 +755,7 @@ describe('a wallet row', () => {
       },
     ])
 
-    expect(stored).toMatchObject({ id: walletId, rotating: false })
+    expect(stored).toMatchObject({ id: walletId, rotationLease: null })
   })
 
   it('cannot clear the rotation flag of the wallet it is rotating', async () => {
@@ -761,19 +763,22 @@ describe('a wallet row', () => {
     const walletId = await fixtures.wallet()
     await fixtures.grant({ userId: ownerId, walletId, grantedBy: ownerId })
     // the real lock, since only it publishes the flag onto the row this test writes to
-    await lockWallet(caller(ownerId, SESSION), walletId)
+    const lock = await lockWallet(caller(ownerId, SESSION), walletId)
 
     const [stored] = await write(wallet, caller(ownerId), ownerId, [
       {
         id: walletId,
-        rotating: false,
+        rotationLease: null,
         payload: 'AQ==',
         opTime: LATER,
         deleted: false,
       },
     ])
 
-    expect(stored).toMatchObject({ id: walletId, rotating: true })
+    expect(stored).toMatchObject({
+      id: walletId,
+      rotationLease: (lock as { leaseId: string }).leaseId,
+    })
   })
 })
 

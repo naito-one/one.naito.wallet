@@ -60,10 +60,6 @@ interface ConnectionDeps {
    */
   onLive: (connection: Connection, table: ClientSyncTable) => void
   /**
-   * Called with wallets that stopped rotating, so their streams can retry without waiting for the backoff
-   */
-  onRotationsCleared: (walletIds: string[]) => void
-  /**
    * Called when the connection starts or stops working, so the engine knows whether it is idle
    */
   onChange: () => void
@@ -247,10 +243,7 @@ export class Connection {
     }
     if (table === syncTables.wallets) {
       // from the wire form, so a row we can't open still reports it
-      const cleared = await this.deps.store.saveRotationFlags(wire)
-      if (cleared.length > 0) {
-        this.deps.onRotationsCleared(cleared)
-      }
+      await this.deps.store.saveRotationFlags(wire)
     }
     // the cursor moves past unopened rows. they are stored and opened once the keys change
     const { rows, undecoded } = await decodeAll(table, wire, this.domainId)

@@ -309,9 +309,9 @@ export const keyRotations = p.pgTable('key_rotations', {
    */
   fromLocalCopy: p.boolean('from_local_copy').notNull().default(false),
   /**
-   * True once this rotation set the flag on the server. If the flag is free again later, another session took the rotation over and completed it
+   * Lease of the rotation lock this rotation took on the server. Null until it took it. If the lock is free again later, another session took the rotation over and completed it
    */
-  flagTaken: p.boolean('flag_taken').notNull().default(false),
+  leaseId: p.uuid('lease_id'),
   // `PK_S` of the account running the rotation. a session with other keys doesn't run it
   signingPublicKey: bytea('signing_public_key').notNull(),
   startedAt: p
@@ -321,12 +321,16 @@ export const keyRotations = p.pgTable('key_rotations', {
 })
 
 /**
- * Wallet the server reports as rotating, from the `rotating` column of `wallets`. Never synced
+ * Wallet the server reports as rotating, from the `rotation_lease` column of `wallets`. Never synced
  *
- * Not in `wallets`, because its triggers would interfere. The server can forge it, so it only decides what the interface offers (docs/security-whitepaper.md, Section 8.3)
+ * Not in `wallets`, because its triggers would interfere. The server can forge it, so it only decides what the interface offers and when we try the wallet's stream again (docs/security-whitepaper.md, Section 8.3)
  */
 export const walletRotations = p.pgTable('wallet_rotations', {
   walletId: p.uuid('wallet_id').primaryKey(),
+  /**
+   * Lease of the rotation lock. A new one means another session took the lock
+   */
+  leaseId: p.uuid('lease_id').notNull(),
 })
 
 /**

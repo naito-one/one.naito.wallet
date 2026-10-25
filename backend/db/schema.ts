@@ -208,6 +208,10 @@ export const walletRotations = p.pgTable('wallet_rotations', {
     .references(() => wallets.id, { onDelete: 'cascade' }),
   // no foreign key, because the lock must outlive its session. the device doing the rotation takes the lock over from its next session
   sessionId: p.uuid('session_id').notNull(),
+  /**
+   * Drawn again each time a session takes the lock, so clients can tell one lock from the next. The access checks never read it
+   */
+  leaseId: p.uuid('lease_id').notNull().default(defaultUuid),
   startedAt: p
     .timestamp('started_at', { withTimezone: true })
     .notNull()
@@ -233,11 +237,11 @@ export const knownUsers = p.pgTable('known_users', {
 export const wallets = p.pgTable('wallets', {
   id: p.uuid().primaryKey().default(defaultUuid),
   /**
-   * True while a session rotates the domain key of the wallet. Copy of `wallet_rotations`, so every session learns it from the `wallets` stream
+   * `lease_id` of the wallet's `wallet_rotations` row, null when nobody rotates the wallet. Copy of that row, so every session learns of a rotation, and of a takeover, from the `wallets` stream
    *
    * Only `lockWallet` and `unlockWallet` write it. Clients can't change it
    */
-  rotating: p.boolean().notNull().default(false),
+  rotationLease: p.uuid('rotation_lease'),
   ...sealedColumns,
   ...syncColumns,
 })

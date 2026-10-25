@@ -18,7 +18,7 @@ import {
   wallets,
 } from '../../db/schema'
 import { acceptWrites, Refusal, RotationClaim } from '../engine'
-import { heldRotations } from './access'
+import { rotationLocks } from './access'
 import { createDrizzleSyncStore } from '../store'
 import { Caller, Row, SyncTableConfig } from '../types'
 
@@ -72,8 +72,7 @@ export async function attempt(
         createDrizzleSyncStore(tx),
         {
           rotating,
-          heldRotations: (walletIds, executor) =>
-            heldRotations(who, walletIds, executor),
+          rotationLocks,
         },
       )
       refused = accepted.refused
@@ -285,12 +284,18 @@ export function createFixtures(executor: Executor = db) {
     },
 
     /**
-     * Insert only the `wallet_rotations` row of a rotation lock, without setting `wallets.rotating` like `lockWallet` does
+     * Insert only the `wallet_rotations` row of a rotation lock, without setting `wallets.rotation_lease` like `lockWallet` does
      *
-     * The access checks only read this row. A test that reads `wallets.rotating` takes the lock through `lockWallet` instead
+     * The access checks only read this row. A test that reads `wallets.rotation_lease` takes the lock through `lockWallet` instead
+     *
+     * @returns The lease of the lock
      */
-    async lockRow(walletId: string, sessionId: string) {
-      await executor.insert(walletRotations).values({ walletId, sessionId })
+    async lockRow(walletId: string, sessionId: string): Promise<string> {
+      const [lock] = await executor
+        .insert(walletRotations)
+        .values({ walletId, sessionId })
+        .returning({ leaseId: walletRotations.leaseId })
+      return lock!.leaseId
     },
 
     /**

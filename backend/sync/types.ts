@@ -170,7 +170,17 @@ export class SessionEndedError extends Error {}
  *
  * The client keeps the refused rows and tries again once it holds the new domain key
  */
-export class WalletLockedError extends Error {}
+export class WalletLockedError extends Error {
+  /**
+   * @param leaseId Lease of the lock we saw, null if nobody holds it, such as for a rotation the session lost to another one that already ended
+   */
+  constructor(
+    message: string,
+    readonly leaseId: string | null,
+  ) {
+    super(message)
+  }
+}
 
 /**
  * Refuses a row whose parent was refused earlier in the same batch
@@ -202,6 +212,12 @@ export interface SyncError {
     | 'unauthenticated'
     | 'internal'
   message: string
+  /**
+   * With `unavailable`, the lease of the rotation lock we saw. Unset if nobody held it
+   *
+   * The client compares it to the wallet's `rotation_lease`. A different value means the rotation moved on after the server sent the refusal
+   */
+  leaseId?: string
 }
 
 /**

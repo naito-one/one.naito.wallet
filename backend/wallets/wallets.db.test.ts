@@ -13,7 +13,12 @@ import {
   type Fixtures,
 } from '../sync/tables/fixtures'
 import { walletsSync } from '../sync/tables/wallets'
-import { lockWallet, rotationLock, unlockWallet } from './wallets.service'
+import {
+  lockWallet,
+  rotationLock,
+  unlockWallet,
+  type LockResult,
+} from './wallets.service'
 
 // runs the rotation flag against Postgres, because a trigger and a stream query carry it to other sessions
 // `lockWallet` and `unlockWallet` use the module's own connection, so fixtures are committed and deleted after each test
@@ -47,12 +52,24 @@ async function shared() {
 }
 
 /**
+ * Get the lease of a lock `lockWallet` gave the caller
+ *
+ * @throws Error if the caller didn't get the lock
+ */
+function leaseOf(lock: LockResult): string {
+  if (typeof lock === 'string') {
+    throw new Error(`The lock was not taken: ${lock}`)
+  }
+  return lock.leaseId
+}
+
+/**
  * Read the columns of a wallet that the flag must or must not change
  */
 async function stored(walletId: string) {
   const [row] = await db
     .select({
-      rotating: wallets.rotating,
+      rotationLease: wallets.rotationLease,
       opTime: wallets.opTime,
       syncedAt: wallets.syncedAt,
       payload: wallets.payload,
@@ -65,14 +82,14 @@ async function stored(walletId: string) {
 }
 
 describe('the rotation flag on the wallet row', () => {
-  it('is set when a session takes the rotation lock', async () => {
+  it('carries the lease of the lock a session takes', async () => {
     const { ownerId, walletId } = await shared()
     const before = await stored(walletId)
 
-    expect(await lockWallet(caller(ownerId), walletId)).toBe('acquired')
+    const lock = await lockWallet(caller(ownerId), walletId)
 
     const after = await stored(walletId)
-    expect(after.rotating).toBe(true)
+    expect(after.rotationLease).toBe(leaseOf(lock))
     expect(after.syncedAt.valueOf()).toBeGreaterThan(before.syncedAt.valueOf())
   })
 
@@ -84,19 +101,19 @@ describe('the rotation flag on the wallet row', () => {
     expect(await unlockWallet(caller(ownerId), walletId)).toBe(true)
 
     const after = await stored(walletId)
-    expect(after.rotating).toBe(false)
+    expect(after.rotationLease).toBeNull()
     expect(after.syncedAt.valueOf()).toBeGreaterThan(locked.syncedAt.valueOf())
   })
 
   it('stays set when a session that does not hold the lock releases it', async () => {
     const { ownerId, walletId } = await shared()
-    await lockWallet(caller(ownerId), walletId)
+    const lock = await lockWallet(caller(ownerId), walletId)
 
     expect(await unlockWallet(caller(ownerId, OTHER_SESSION), walletId)).toBe(
       false,
     )
 
-    expect((await stored(walletId)).rotating).toBe(true)
+    expect((await stored(walletId)).rotationLease).toBe(leaseOf(lock))
   })
 
   // `op_time` and `payload` are part of the seal's associated data. Changing either breaks the seal
@@ -115,7 +132,7 @@ describe('the rotation flag on the wallet row', () => {
 
   it('reaches a holder whose own streams on the wallet are refused', async () => {
     const { ownerId, holderId, walletId } = await shared()
-    await lockWallet(caller(ownerId, OTHER_SESSION), walletId)
+    const lock = await lockWallet(caller(ownerId, OTHER_SESSION), walletId)
 
     const rows = await createDrizzleSyncStore().selectInitial(
       getSyncTable(walletsSync.name),
@@ -123,28 +140,35 @@ describe('the rotation flag on the wallet row', () => {
       { since: BEFORE },
     )
 
-    expect(rows.find((row) => row.id === walletId)?.rotating).toBe(true)
+    expect(rows.find((row) => row.id === walletId)?.rotationLease).toBe(
+      leaseOf(lock),
+    )
   })
 
-  it('tells a lock taken from nobody or another session apart from one the session already held', async () => {
+  it('keeps its lease when the session holding the lock takes it again, and gets a new one on a takeover', async () => {
     const { ownerId, walletId } = await shared()
+    const first = leaseOf(
+      await lockWallet(caller(ownerId, OTHER_SESSION), walletId),
+    )
+    const locked = await stored(walletId)
 
-    expect(await lockWallet(caller(ownerId, OTHER_SESSION), walletId)).toBe(
-      'acquired',
+    expect(
+      leaseOf(await lockWallet(caller(ownerId, OTHER_SESSION), walletId)),
+    ).toBe(first)
+    expect((await stored(walletId)).syncedAt).toEqual(locked.syncedAt)
+    const takenOver = leaseOf(
+      await lockWallet(caller(ownerId, SESSION), walletId, true),
     )
-    expect(await lockWallet(caller(ownerId, OTHER_SESSION), walletId)).toBe(
-      'held',
-    )
-    expect(await lockWallet(caller(ownerId, SESSION), walletId, true)).toBe(
-      'acquired',
-    )
+
+    expect(takenOver).not.toBe(first)
+    expect((await stored(walletId)).rotationLease).toBe(takenOver)
   })
 
   it('is read without taking it, as held by the session, by another session or by nobody', async () => {
     const { ownerId, walletId } = await shared()
 
     expect(await rotationLock(caller(ownerId, SESSION), walletId)).toBe('free')
-    expect(await stored(walletId)).toMatchObject({ rotating: false })
+    expect(await stored(walletId)).toMatchObject({ rotationLease: null })
 
     await lockWallet(caller(ownerId, OTHER_SESSION), walletId)
     expect(await rotationLock(caller(ownerId, SESSION), walletId)).toBe(
@@ -157,9 +181,7 @@ describe('the rotation flag on the wallet row', () => {
 
   it('is not written again by a second session failing to take the lock', async () => {
     const { ownerId, walletId } = await shared()
-    expect(await lockWallet(caller(ownerId, OTHER_SESSION), walletId)).toBe(
-      'acquired',
-    )
+    const lock = await lockWallet(caller(ownerId, OTHER_SESSION), walletId)
     const locked = await stored(walletId)
 
     expect(await lockWallet(caller(ownerId, SESSION), walletId)).toBe(
@@ -167,7 +189,7 @@ describe('the rotation flag on the wallet row', () => {
     )
 
     const after = await stored(walletId)
-    expect(after.rotating).toBe(true)
+    expect(after.rotationLease).toBe(leaseOf(lock))
     // stamping the row again would push it to every holder for nothing
     expect(after.syncedAt).toEqual(locked.syncedAt)
   })
@@ -175,13 +197,13 @@ describe('the rotation flag on the wallet row', () => {
   // `protect` would replace the flag, so we write to the store directly to test the trigger alone
   it('survives a write that goes straight to the store with a newer op time', async () => {
     const { ownerId, walletId } = await shared()
-    await lockWallet(caller(ownerId), walletId)
+    const lock = await lockWallet(caller(ownerId), walletId)
     const before = await stored(walletId)
 
     await createDrizzleSyncStore().upsert(getSyncTable(walletsSync.name), [
       {
         id: walletId,
-        rotating: false,
+        rotationLease: null,
         payload: before.payload,
         cipherSuite: before.cipherSuite,
         opTime: new Date(),
@@ -189,7 +211,7 @@ describe('the rotation flag on the wallet row', () => {
       },
     ])
 
-    expect((await stored(walletId)).rotating).toBe(true)
+    expect((await stored(walletId)).rotationLease).toBe(leaseOf(lock))
   })
 
   it('is not written again by a session releasing a lock it does not hold', async () => {

@@ -35,8 +35,9 @@ export interface RotationDeps {
    * `POST /api/wallets/:id/rotation`
    *
    * @param takeOver Move the flag to the current session when another one holds it
+   * @returns The lease of the lock the current session holds, the same one if it already held it. Null if another session holds it
    */
-  lock: (walletId: string, takeOver?: boolean) => Promise<LockResult>
+  lock: (walletId: string, takeOver?: boolean) => Promise<string | null>
   /**
    * `GET /api/wallets/:id/rotation`
    */
@@ -50,15 +51,6 @@ export interface RotationDeps {
    */
   retryDelay?: number
 }
-
-/**
- * Result of taking the rotation flag of a wallet
- *
- * - `acquired`: the current session took the flag, from nobody or from another session
- * - `held`: the current session already held the flag
- * - `held_elsewhere`: another session holds the flag
- */
-export type LockResult = 'acquired' | 'held' | 'held_elsewhere'
 
 /**
  * Who holds the rotation flag of a wallet, read without taking it
@@ -103,13 +95,6 @@ function sameGrants(a: schema.KeptGrant[], b: schema.KeptGrant[]): boolean {
  * Tables holding rows sealed under a wallet's domain key
  */
 const ROTATED_TABLES: SyncTableName[] = ['wallets', ...WALLET_TABLES]
-
-/**
- * Returns true if `rotation` set the flag on the server at some point. Past `locking`, it did
- */
-function tookFlag(rotation: schema.KeyRotation): boolean {
-  return rotation.flagTaken || rotation.stage !== 'locking'
-}
 
 /**
  * Replaces the domain key of wallets the current user owns (docs/security-whitepaper.md, Section 8.3)
@@ -210,7 +195,7 @@ export class KeyRotation {
         .where(eq(schema.keyRotations.walletId, walletId))
       // a takeover that took the flag once may have lost it to another session since. starting over takes the flag again
       const startOver =
-        fromLocalCopy && (!stored?.fromLocalCopy || tookFlag(stored))
+        fromLocalCopy && (!stored?.fromLocalCopy || stored.leaseId !== null)
       if (!stored || startOver) {
         // the rows a replaced rotation uploaded are on this device, so the takeover uploads them again
         const rotation = {
@@ -219,7 +204,7 @@ export class KeyRotation {
           keep,
           signingPublicKey,
           fromLocalCopy,
-          flagTaken: false,
+          leaseId: null,
           startedAt: new Date(),
         }
         await tx
@@ -360,34 +345,41 @@ export class KeyRotation {
       return this.abandon(walletId)
     }
     await this.dropUnconfirmed(walletId, rotation.keep)
-    const flagTaken = tookFlag(rotation)
+    // read before we ask the server for the lock, so the watch below knows this flag is older than the answer
+    const storedFlag = engine.status.rotations[walletId]
+    let { leaseId } = rotation
     // once we took the flag, we only check it. if another session took it over and released it, taking it again would let us seal under a dead key
-    // before that, a takeover moves the flag from the other device's session to ours
-    const locked = flagTaken
-      ? await this.deps.checkLock(walletId)
-      : await this.deps.lock(walletId, rotation.fromLocalCopy)
-    if (locked === 'held_elsewhere') {
-      throw new LockedElsewhereError(
-        `Another session is rotating wallet ${walletId}`,
-      )
-    }
-    // once we took the flag, only we release it. a free flag means another session took over and completed its own rotation
-    if (locked === 'free') {
-      console.warn(
-        `Another session took over the rotation of wallet ${walletId}, dropping ours`,
-      )
-      return this.abandon(walletId, false)
-    }
-    if (!flagTaken) {
+    if (leaseId !== null) {
+      const state = await this.deps.checkLock(walletId)
+      if (state === 'held_elsewhere') {
+        throw new LockedElsewhereError(
+          `Another session is rotating wallet ${walletId}`,
+        )
+      }
+      // once we took the flag, only we release it. a free flag means another session took over and completed its own rotation
+      if (state === 'free') {
+        console.warn(
+          `Another session took over the rotation of wallet ${walletId}, dropping ours`,
+        )
+        return this.abandon(walletId, false)
+      }
+    } else {
+      // a takeover moves the flag from the other device's session to ours
+      leaseId = await this.deps.lock(walletId, rotation.fromLocalCopy)
+      if (leaseId === null) {
+        throw new LockedElsewhereError(
+          `Another session is rotating wallet ${walletId}`,
+        )
+      }
       await db
         .update(schema.keyRotations)
-        .set({ flagTaken: true })
+        .set({ leaseId })
         .where(eq(schema.keyRotations.walletId, walletId))
     }
     // this session's streams may have been refused while another session held the flag
     engine.retryWallet(walletId)
 
-    const takenOver = this.watchTakeOver(walletId)
+    const takenOver = this.watchTakeOver(walletId, leaseId, storedFlag)
     const { signal } = takenOver
     try {
       await this.stepsWhileLocked(rotation, stage, signal)
@@ -503,46 +495,74 @@ export class KeyRotation {
   }
 
   /**
-   * Watch for another session taking over the rotation of `walletId`, once the current session holds its flag
+   * Watch for another session taking over the rotation of `walletId`, once the current session holds its lock under `leaseId`
    *
-   * The server refusing our streams on the wallet is the sign. A refusal can still arrive from before we took the flag, so we read the flag to confirm
+   * A change of the stored flag to another lease, or to none, is the sign. The flag can be older than our lock, so we ask the server to confirm, again after `retryDelay` while asking fails
    *
+   * @param storedFlag The flag stored before the server said we hold the lock. It is older than that answer, so it is no sign
    * @returns `signal` aborts with a `TakenOverError` once confirmed. `stop` ends the watch
    */
-  private watchTakeOver(walletId: string) {
+  private watchTakeOver(
+    walletId: string,
+    leaseId: string,
+    storedFlag: string | undefined,
+  ) {
     const { engine } = this.deps
     const controller = new AbortController()
+    let stopped = false
+    let confirming = false
+    // a flag other than our lease that we know is stale, because the server said we hold the lock after it was stored. null once our own lease arrived
+    let confirmed: string | undefined | null = storedFlag
+    const doubtful = () => {
+      const flag = engine.status.rotations[walletId]
+      return (
+        !stopped &&
+        !controller.signal.aborted &&
+        flag !== leaseId &&
+        flag !== confirmed
+      )
+    }
+    const confirm = async () => {
+      confirming = true
+      while (doubtful()) {
+        const flag = engine.status.rotations[walletId]
+        try {
+          if ((await this.deps.checkLock(walletId)) === 'held') {
+            confirmed = flag
+          } else {
+            controller.abort(
+              new TakenOverError(
+                `Another session took over the rotation of wallet ${walletId}`,
+              ),
+            )
+          }
+        } catch (err) {
+          console.error(
+            `Failed to check the rotation flag of wallet ${walletId}`,
+            err,
+          )
+          await delay(this.deps.retryDelay ?? DEFAULT_RETRY_DELAY)
+        }
+      }
+      confirming = false
+    }
+    const unwatch = watch(
+      () => engine.status.rotations[walletId],
+      (flag) => {
+        if (flag === leaseId) {
+          confirmed = null
+        } else if (!confirming) {
+          void confirm()
+        }
+      },
+      { immediate: true },
+    )
     return {
       signal: controller.signal,
-      stop: watch(
-        () => engine.status.locked.includes(walletId),
-        async (locked) => {
-          if (!locked || controller.signal.aborted) {
-            return
-          }
-          let result: LockState
-          try {
-            result = await this.deps.checkLock(walletId)
-          } catch (err) {
-            // reconnecting clears `locked`, so the next refusal checks the flag again
-            console.error(
-              `Failed to check the rotation flag of wallet ${walletId}`,
-              err,
-            )
-            engine.retryWallet(walletId)
-            return
-          }
-          if (result === 'held') {
-            engine.retryWallet(walletId)
-            return
-          }
-          controller.abort(
-            new TakenOverError(
-              `Another session took over the rotation of wallet ${walletId}`,
-            ),
-          )
-        },
-      ),
+      stop: () => {
+        stopped = true
+        unwatch()
+      },
     }
   }
 

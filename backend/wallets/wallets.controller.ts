@@ -23,9 +23,9 @@ interface RotationParams {
 
 interface LockResponse {
   /**
-   * True if the caller's session took the lock with this call, false if it already held it
+   * Lease of the lock the caller's session holds. A session taking the lock gets a new one, and one already holding it keeps its own. `wallets.rotation_lease` carries it to every holder
    */
-  acquired: boolean
+  leaseId: string
 }
 
 interface LockStateResponse {
@@ -88,7 +88,7 @@ export const lockRotation = api(
         'another session is rotating this wallet',
       )
     }
-    return { acquired: result === 'acquired' }
+    return result
   },
 )
 

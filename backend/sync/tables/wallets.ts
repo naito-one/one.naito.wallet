@@ -28,8 +28,8 @@ export const walletsSync = defineSyncTable({
     or(not(wallets.deleted), eq(walletGrants.grantedBy, walletGrants.userId)),
   ),
   protect: eachRow(async (domainId, row, oldRow, caller, executor) => {
-    // only the server sets `rotating`. the `replace_wallet_if_newer` trigger restores it on update, and this line covers inserts
-    row.rotating = oldRow?.rotating ?? false
+    // only the server sets `rotationLease`. the `replace_wallet_if_newer` trigger restores it on update, and this line covers inserts
+    row.rotationLease = oldRow?.rotationLease ?? null
     // the owner deleting the wallet means leaving it, and a rotation lock doesn't stop that (docs/security-whitepaper.md, Section 8.3)
     if (row.deleted && (await ownsWallet(caller.userId, row.id, executor))) {
       return row

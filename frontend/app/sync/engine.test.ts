@@ -150,7 +150,7 @@ class FakeStream implements WireStream {
 
   // the real server sends an error, then ends the stream
   fail(code: sync.SyncError['code']) {
-    void this.reply({ error: { code, message: code } })
+    void this.reply({ error: this.server.error(code, this.key) })
     this.end()
   }
 
@@ -245,6 +245,8 @@ class FakeServer {
   batchFailures = new Map<string, sync.SyncError['code']>()
   // wallets whose rotation lock this session doesn't hold. Like the real server, we refuse the rows a batch claims to seal for one
   releasedLocks = new Set<string>()
+  // the lease of the rotation lock another session holds, per wallet. Like the real server, an `unavailable` refusal carries it
+  leases = new Map<string, string>()
   // the code the server refuses a row with, if any. The acknowledgement lists the refused rows
   refuse?: (row: Row) => sync.SyncError['code'] | undefined
   wallets: Row[] = []
@@ -307,8 +309,12 @@ class FakeServer {
         const code = lost.has(row.id as string)
           ? 'unavailable'
           : this.refuse?.(row)
+        const walletId =
+          stream.handshake.domainType === 'wallet'
+            ? stream.key
+            : ((row.walletId ?? row.id) as string)
         return code
-          ? [{ table, id: row.id as string, error: { code, message: code } }]
+          ? [{ table, id: row.id as string, error: this.error(code, walletId) }]
           : []
       }),
     )
@@ -347,6 +353,15 @@ class FakeServer {
         }
       }
     }, this.ackDelay)
+  }
+
+  /**
+   * Create the error the server refuses with. An `unavailable` one carries the lease of the lock on `walletId`, if any
+   */
+  error(code: sync.SyncError['code'], walletId: string): sync.SyncError {
+    const leaseId =
+      code === 'unavailable' ? this.leases.get(walletId) : undefined
+    return { code, message: code, ...(leaseId ? { leaseId } : {}) }
   }
 
   /**
@@ -423,6 +438,9 @@ const PEER_NEW_KEYS = deriveAccountKeys(
 const SHARED_WALLET = '44444444-4444-4444-8444-444444444444'
 const JANUARY = new Date('2026-01-01T00:00:00.000Z')
 const FEBRUARY = new Date('2026-02-01T00:00:00.000Z')
+// the lease of a rotation lock held by another session, and of one held by this session
+const OTHER_LEASE = '55555555-5555-4555-8555-555555555555'
+const LEASE = '66666666-6666-4666-8666-666666666666'
 
 /**
  * Wait until `predicate` holds, re-running it whenever the reactive state it reads changes
@@ -476,6 +494,32 @@ async function wire(
     ...(await encode(table, row, domainId)),
     syncedAt: syncedAt.toISOString(),
   }
+}
+
+/**
+ * Create WALLET's row as the server sends it, with the server-only `rotationLease` column
+ */
+async function walletWire(rotationLease: string | null) {
+  return {
+    ...(await wire(syncTables.wallets, {
+      id: WALLET,
+      name: 'Home',
+      currency: 'CHF',
+      created: JANUARY,
+      opTime: JANUARY,
+      deleted: false,
+    })),
+    rotationLease,
+  }
+}
+
+/**
+ * Have another session rotate WALLET under OTHER_LEASE, as the server reports it on the stream and over REST
+ */
+async function lockedElsewhere() {
+  server.leases.set(WALLET, OTHER_LEASE)
+  server.initial.set(`wallets:${USER}`, [await walletWire(OTHER_LEASE)])
+  server.wallets = [await walletWire(OTHER_LEASE)]
 }
 
 function account(overrides: Partial<schema.Account> = {}): schema.Account {
@@ -1010,12 +1054,10 @@ describe('sync engine', () => {
     await server.until(
       () => server.log.filter((e) => e === `send ${WALLET}`).length === 2,
     )
-    await server
-      .current(WALLET)!
-      .reply({
-        table: 'accounts',
-        rows: [{ ...uploaded!, syncedAt: new Date().toISOString() }],
-      })
+    await server.current(WALLET)!.reply({
+      table: 'accounts',
+      rows: [{ ...uploaded!, syncedAt: new Date().toISOString() }],
+    })
 
     const [stored] = await db.select().from(schema.accounts)
     expect(stored!.name).toBe('Newer')
@@ -1150,12 +1192,10 @@ describe('sync engine', () => {
 
     server.refused.clear()
     await synced(USER)
-    await server
-      .current(USER)!
-      .reply({
-        table: 'wallet_grants_held',
-        rows: [await wire(syncTables.wallet_grants_held, grant())],
-      })
+    await server.current(USER)!.reply({
+      table: 'wallet_grants_held',
+      rows: [await wire(syncTables.wallet_grants_held, grant())],
+    })
     await engine.idle()
 
     expect(server.opened(WALLET)).toHaveLength(2)
@@ -1293,12 +1333,10 @@ describe('sync engine', () => {
 
     server.batchFailures.clear()
     await synced(USER)
-    await server
-      .current(USER)!
-      .reply({
-        table: 'wallet_grants_held',
-        rows: [await wire(syncTables.wallet_grants_held, grant())],
-      })
+    await server.current(USER)!.reply({
+      table: 'wallet_grants_held',
+      rows: [await wire(syncTables.wallet_grants_held, grant())],
+    })
 
     await until(() => engine.status.pending === 0)
     expect(server.opened(WALLET)).toHaveLength(2)
@@ -1425,12 +1463,10 @@ describe('sync engine', () => {
     expect(getDomainKey(SHARED_WALLET)).toBeUndefined()
     expect(await db.select().from(schema.wallets)).toEqual([])
 
-    await server
-      .current(USER)!
-      .reply({
-        table: 'known_users',
-        rows: [await wire(syncTables.known_users, knownPeer())],
-      })
+    await server.current(USER)!.reply({
+      table: 'known_users',
+      rows: [await wire(syncTables.known_users, knownPeer())],
+    })
     // the entry lets the grant open, and its key opens the wallet
     await until(() => getDomainKey(SHARED_WALLET) !== undefined)
     await engine.idle()
@@ -1487,37 +1523,21 @@ describe('sync engine', () => {
   })
 
   describe('the rotation flag the server publishes', () => {
-    /**
-     * Create the wallet row as the server sends it, with the server-only `rotating` column
-     */
-    async function walletWire(rotating: boolean) {
-      return {
-        ...(await wire(syncTables.wallets, {
-          id: WALLET,
-          name: 'Home',
-          currency: 'CHF',
-          created: JANUARY,
-          opTime: JANUARY,
-          deleted: false,
-        })),
-        rotating,
-      }
-    }
-
-    it('records a wallet the server reports another session is rotating', async () => {
-      server.initial.set(`wallets:${USER}`, [await walletWire(true)])
+    it('records the lease of a wallet the server reports another session is rotating', async () => {
+      server.initial.set(`wallets:${USER}`, [await walletWire(OTHER_LEASE)])
       await engine.start(USER)
 
       await synced(USER)
-      expect(
-        (await db.select().from(schema.walletRotations))[0]?.walletId,
-      ).toBe(WALLET)
+      expect(await db.select().from(schema.walletRotations)).toEqual([
+        { walletId: WALLET, leaseId: OTHER_LEASE },
+      ])
+      expect(engine.status.rotations).toEqual({ [WALLET]: OTHER_LEASE })
     })
 
     it('records the flag of a wallet row it cannot open', async () => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => {})
       // sealed with the key, then the key is forgotten. Like a wallet shared by an unverified user
-      server.initial.set(`wallets:${USER}`, [await walletWire(true)])
+      server.initial.set(`wallets:${USER}`, [await walletWire(OTHER_LEASE)])
       forgetDomainKey(WALLET)
       await engine.start(USER)
 
@@ -1527,68 +1547,103 @@ describe('sync engine', () => {
       error.mockRestore()
     })
 
-    it('forgets the flag and resumes uploads once another session abandons its rotation', async () => {
+    /**
+     * Have the other session end its rotation of WALLET, and push the cleared flag
+     */
+    async function rotationEnded() {
+      server.leases.clear()
+      server.failures.clear()
+      server.batchFailures.clear()
+      server.wallets = [await walletWire(null)]
+      await server
+        .current(USER)!
+        .reply({ table: 'wallets', rows: [await walletWire(null)] })
+    }
+
+    it('keeps a refused wallet stream closed, with its rows queued, until the flag no longer carries the lease it was refused for', async () => {
       server.failures.set(WALLET, 'unavailable')
-      server.initial.set(`wallets:${USER}`, [await walletWire(true)])
+      await lockedElsewhere()
       const key = getDomainKey(WALLET)
       await engine.start(USER)
       engine.setDemand('test', [WALLET])
       await synced(USER)
-      await until(() => engine.status.locked.includes(WALLET))
+      await server.until(() => server.opened(WALLET).some((s) => s.closed))
       await db.insert(schema.accounts).values(account())
       // the row waits in the outbox until the stream is accepted
       await until(() => engine.status.pending === 1)
       await engine.idle()
       expect(await outbox()).toHaveLength(1)
+      expect(server.opened(WALLET)).toHaveLength(1)
 
       // the other session abandoned its rotation, so the key never changed
-      server.failures.clear()
-      await server
-        .current(USER)!
-        .reply({ table: 'wallets', rows: [await walletWire(false)] })
+      await rotationEnded()
 
       await until(() => engine.status.pending === 0)
       expect(await outbox()).toEqual([])
       expect(await db.select().from(schema.walletRotations)).toEqual([])
-      expect(engine.status.locked).toEqual([])
       expect(getDomainKey(WALLET)).toEqual(key)
     })
 
-    it('opens a wallet stream again at once when its refusal arrives after the rotation ended', async () => {
+    it('opens a wallet stream again once the server shows its refusal is older than the end of the rotation', async () => {
       const key = WALLET
       server.withheld.add(key)
-      server.initial.set(`wallets:${USER}`, [await walletWire(true)])
+      await lockedElsewhere()
       await engine.start(USER)
       engine.setDemand('test', [WALLET])
       await synced(USER)
       await server.until(() => server.current(key) !== undefined)
 
-      // the server refused the stream during the rotation, and the refusal arrives after the flag cleared
+      // the rotation ends, then the refusal it caused arrives
+      server.wallets = [await walletWire(null)]
       await server
         .current(USER)!
-        .reply({ table: 'wallets', rows: [await walletWire(false)] })
+        .reply({ table: 'wallets', rows: [await walletWire(null)] })
+      await until(() => engine.status.rotations[WALLET] === undefined)
       server.withheld.delete(key)
       server.current(key)!.fail('unavailable')
+      server.leases.clear()
 
       await synced(key)
-      expect(engine.status.locked).toEqual([])
+      expect(server.opened(key)).toHaveLength(2)
+      expect(await db.select().from(schema.walletRotations)).toEqual([])
+    })
+
+    it('opens a wallet stream again once another session takes the rotation over, and holds it for the new lease', async () => {
+      server.failures.set(WALLET, 'unavailable')
+      await lockedElsewhere()
+      await engine.start(USER)
+      engine.setDemand('test', [WALLET])
+      await synced(USER)
+      await server.until(() => server.opened(WALLET).some((s) => s.closed))
+      await engine.idle()
+
+      server.leases.set(WALLET, LEASE)
+      server.wallets = [await walletWire(LEASE)]
+      await server
+        .current(USER)!
+        .reply({ table: 'wallets', rows: [await walletWire(LEASE)] })
+
+      await server.until(() => server.opened(WALLET).length === 2)
+      // held again, so its tables no longer wait for an initial sync
+      await until(() => !engine.catchingUp(['accounts'], [WALLET]))
+      await engine.idle()
+      expect(server.opened(WALLET)).toHaveLength(2)
+      expect(engine.catchingUp(['accounts'], [WALLET])).toBe(false)
     })
 
     it('keeps a batch queued whole while another session rotates the wallet', async () => {
       server.batchFailures.set(WALLET, 'unavailable')
-      server.initial.set(`wallets:${USER}`, [await walletWire(true)])
+      await lockedElsewhere()
       await engine.start(USER)
       await synced(USER)
       await db.insert(schema.accounts).values([account(), account()])
 
-      await until(() => engine.status.locked.includes(WALLET))
+      await server.until(() => server.opened(WALLET).some((s) => s.closed))
       await until(() => engine.status.pending === 2)
       await engine.idle()
       expect(await outbox()).toHaveLength(2)
-      server.batchFailures.clear()
-      await server
-        .current(USER)!
-        .reply({ table: 'wallets', rows: [await walletWire(false)] })
+      expect(server.opened(WALLET)).toHaveLength(1)
+      await rotationEnded()
 
       await until(() => engine.status.pending === 0)
       expect(await outbox()).toEqual([])
@@ -1596,16 +1651,16 @@ describe('sync engine', () => {
       expect(
         batches.every((batch) => batch.segments[0]!.rows.length === 2),
       ).toBe(true)
-      expect(engine.status.locked).toEqual([])
     })
 
     it("keeps a wallet row the server refuses during another session's rotation queued, and uploads it once the rotation ends", async () => {
       // a backoff longer than the test, so only the end of the rotation sends the row again
       engine = new SyncEngine({ ...engineDeps(), retryDelay: 60 * 1000 })
-      let rotating = true
       server.refuse = (row) =>
-        rotating && row.id === WALLET ? 'unavailable' : undefined
-      server.initial.set(`wallets:${USER}`, [await walletWire(true)])
+        server.leases.has(WALLET) && row.id === WALLET
+          ? 'unavailable'
+          : undefined
+      await lockedElsewhere()
       await createLocalStore(db).applyRemote(syncTables.wallet_grants_held, [
         grant(),
       ])
@@ -1616,25 +1671,75 @@ describe('sync engine', () => {
         .update(schema.wallets)
         .set({ name: 'Renamed' })
         .where(eq(schema.wallets.id, WALLET))
-      await until(() => engine.status.locked.includes(WALLET))
+      await server.until(() => server.log.includes(`refuse ${USER}`))
       await engine.idle()
       expect(await outbox()).toHaveLength(1)
       expect(engine.status.offline).toBe(false)
-      rotating = false
-      await server
-        .current(USER)!
-        .reply({ table: 'wallets', rows: [await walletWire(false)] })
+      await rotationEnded()
 
       await until(() => engine.status.pending === 0)
-      expect(engine.status.locked).toEqual([])
       expect(server.opened(USER)).toHaveLength(1)
+    })
+
+    it("uploads the user's other rows while another session rotates one wallet", async () => {
+      // a backoff longer than the test, so a row held back with the refused one would wait it out
+      engine = new SyncEngine({ ...engineDeps(), retryDelay: 60 * 1000 })
+      server.refuse = (row) => (row.id === WALLET ? 'unavailable' : undefined)
+      await lockedElsewhere()
+      await createLocalStore(db).applyRemote(syncTables.wallet_grants_held, [
+        grant(),
+      ])
+      await engine.start(USER)
+      await synced(USER)
+      await db
+        .update(schema.wallets)
+        .set({ name: 'Renamed' })
+        .where(eq(schema.wallets.id, WALLET))
+      await server.until(() => server.log.includes(`refuse ${USER}`))
+
+      const peer = knownPeer()
+      await db.insert(schema.knownUsers).values(peer)
+
+      await server.until(() => server.stored.some((row) => row.id === peer.id))
+      await engine.idle()
+      expect(await outbox()).toHaveLength(1)
+      expect(server.stored.filter((row) => row.id === WALLET)).toEqual([])
+    })
+
+    // the server lets the owner delete a wallet another session is rotating
+    it('uploads the deletion of a wallet another session is rotating', async () => {
+      engine = new SyncEngine({ ...engineDeps(), retryDelay: 60 * 1000 })
+      server.refuse = (row) =>
+        row.id === WALLET && !row.deleted ? 'unavailable' : undefined
+      await lockedElsewhere()
+      await createLocalStore(db).applyRemote(syncTables.wallet_grants_held, [
+        grant(),
+      ])
+      await engine.start(USER)
+      await synced(USER)
+      await db
+        .update(schema.wallets)
+        .set({ name: 'Renamed' })
+        .where(eq(schema.wallets.id, WALLET))
+      await server.until(() => server.log.includes(`refuse ${USER}`))
+
+      await db
+        .update(schema.wallets)
+        .set({ deleted: true })
+        .where(eq(schema.wallets.id, WALLET))
+
+      await server.until(() =>
+        server.stored.some((row) => row.id === WALLET && row.deleted),
+      )
+      await engine.idle()
+      expect(await outbox()).toEqual([])
     })
 
     /**
      * Create SHARED_WALLET as the server sends it, sealed under the current domain key
      */
     async function sharedWire(
-      rotating: boolean,
+      rotationLease: string | null,
       overrides: Partial<schema.Wallet> = {},
     ) {
       return {
@@ -1652,7 +1757,7 @@ describe('sync engine', () => {
           new Date(),
           SHARED_WALLET,
         )),
-        rotating,
+        rotationLease,
       }
     }
 
@@ -1677,7 +1782,7 @@ describe('sync engine', () => {
     async function revokedWhileFlagged(DOM_KEY_W: Uint8Array) {
       const held = peerGrant(SHARED_WALLET, DOM_KEY_W)
       setDomainKey(SHARED_WALLET, DOM_KEY_W)
-      server.initial.set(`wallets:${USER}`, [await sharedWire(true)])
+      server.initial.set(`wallets:${USER}`, [await sharedWire(OTHER_LEASE)])
       loginAgain()
       const store = createLocalStore(db)
       await store.applyRemote(syncTables.known_users, [knownPeer()])
@@ -1702,7 +1807,7 @@ describe('sync engine', () => {
     it('clears the flag of a wallet whose access was revoked and granted again', async () => {
       const DOM_KEY_W = PRG(32)
       setDomainKey(SHARED_WALLET, DOM_KEY_W)
-      const ended = await sharedWire(false)
+      const ended = await sharedWire(null)
       const revoked = await revokedWhileFlagged(DOM_KEY_W)
       server.wallets = [ended]
 
@@ -1716,7 +1821,7 @@ describe('sync engine', () => {
     it('keeps the flag when the rotation is still running as access comes back', async () => {
       const DOM_KEY_W = PRG(32)
       setDomainKey(SHARED_WALLET, DOM_KEY_W)
-      const running = await sharedWire(true)
+      const running = await sharedWire(OTHER_LEASE)
       const revoked = await revokedWhileFlagged(DOM_KEY_W)
       server.wallets = [running]
 
@@ -1731,7 +1836,7 @@ describe('sync engine', () => {
     it('keeps the flag while access is still revoked', async () => {
       const DOM_KEY_W = PRG(32)
       setDomainKey(SHARED_WALLET, DOM_KEY_W)
-      const ended = await sharedWire(false)
+      const ended = await sharedWire(null)
       const revoked = await revokedWhileFlagged(DOM_KEY_W)
       server.wallets = [ended]
       // the server hides the wallet from a user whose grant is deleted
@@ -1751,7 +1856,7 @@ describe('sync engine', () => {
       const DOM_KEY_W = PRG(32)
       setDomainKey(SHARED_WALLET, DOM_KEY_W)
       // uploaded by the rotation while we had no access
-      const renamed = await sharedWire(false, {
+      const renamed = await sharedWire(null, {
         name: 'Renamed',
         opTime: later(5),
       })
@@ -1768,7 +1873,7 @@ describe('sync engine', () => {
     it('leaves the wallets of grants that did not change out of the request', async () => {
       const DOM_KEY_W = PRG(32)
       setDomainKey(SHARED_WALLET, DOM_KEY_W)
-      const ended = await sharedWire(false)
+      const ended = await sharedWire(null)
       // USER holds WALLET without a stored wallet row. A fetch without changed grants would ask for it
       await createLocalStore(db).applyRemote(syncTables.wallet_grants_held, [
         grant(),
@@ -1947,12 +2052,10 @@ describe('sync engine', () => {
 
       // the owner shared the wallet again, under the key from the rotation
       setDomainKey(SHARED_WALLET, K2)
-      await server
-        .current(USER)!
-        .reply({
-          table: 'wallet_grants_held',
-          rows: [await wire(syncTables.wallet_grants_held, reshared())],
-        })
+      await server.current(USER)!.reply({
+        table: 'wallet_grants_held',
+        rows: [await wire(syncTables.wallet_grants_held, reshared())],
+      })
       await engine.idle()
 
       const [stored] = await db
@@ -1982,12 +2085,10 @@ describe('sync engine', () => {
 
       // the owner rotated the wallet without revoking us, so the grant is reissued under a new key
       setDomainKey(SHARED_WALLET, K2)
-      await server
-        .current(USER)!
-        .reply({
-          table: 'wallet_grants_held',
-          rows: [await wire(syncTables.wallet_grants_held, reshared())],
-        })
+      await server.current(USER)!.reply({
+        table: 'wallet_grants_held',
+        rows: [await wire(syncTables.wallet_grants_held, reshared())],
+      })
       await engine.idle()
 
       const [stored] = await db
@@ -2090,41 +2191,19 @@ describe('sync engine', () => {
     ).rejects.toThrow(/cannot open/)
   })
 
-  it('tries the stream of a wallet another session rotates again once it is asked for again', async () => {
+  it('keeps the stream of a wallet another session rotates closed when it is asked for again', async () => {
     server.failures.set(WALLET, 'unavailable')
+    await lockedElsewhere()
     await engine.start(USER)
     engine.setDemand('test', [WALLET])
-    await until(() => engine.status.locked.includes(WALLET))
+    await server.until(() => server.opened(WALLET).some((s) => s.closed))
     engine.setDemand('test', [])
     await engine.idle()
 
-    server.failures.clear()
     engine.setDemand('test', [WALLET])
 
-    await synced(WALLET)
-  })
-
-  it('stops reporting a wallet as rotating elsewhere once its stream is refused for lack of access', async () => {
-    server.failures.set(WALLET, 'unavailable')
-    await engine.start(USER)
-    engine.setDemand('test', [WALLET])
-    await until(() => engine.status.locked.includes(WALLET))
-
-    // the owner's rotation ended with our access revoked
-    server.failures.set(WALLET, 'permission_denied')
-    await server
-      .current(USER)!
-      .reply({
-        table: 'wallet_grants_held',
-        rows: [
-          await wire(
-            syncTables.wallet_grants_held,
-            grant({ deleted: true, opTime: new Date() }),
-          ),
-        ],
-      })
-
-    await until(() => !engine.status.locked.includes(WALLET))
+    await engine.idle()
+    expect(server.opened(WALLET)).toHaveLength(1)
   })
 
   it('deletes the local grant of a wallet the server reports as not found', async () => {
@@ -2219,14 +2298,12 @@ describe('sync engine', () => {
       ],
     })
     expect(await db.select().from(schema.syncUndecoded)).toHaveLength(1)
-    await server
-      .current(USER)!
-      .reply({
-        table: 'wallet_grants_held',
-        rows: [
-          await wire(syncTables.wallet_grants_held, rotatedGrant(DOM_KEY_W)),
-        ],
-      })
+    await server.current(USER)!.reply({
+      table: 'wallet_grants_held',
+      rows: [
+        await wire(syncTables.wallet_grants_held, rotatedGrant(DOM_KEY_W)),
+      ],
+    })
     // the grant's key opens the stashed row
     await engine.idle()
     expect((await db.select().from(schema.wallets))[0]?.name).toBe('Renamed')
@@ -2265,12 +2342,10 @@ describe('sync engine', () => {
         id: first.id,
         opTime: FEBRUARY,
       }
-      await server
-        .current(USER)!
-        .reply({
-          table: 'wallet_grants_held',
-          rows: [await wire(syncTables.wallet_grants_held, second)],
-        })
+      await server.current(USER)!.reply({
+        table: 'wallet_grants_held',
+        rows: [await wire(syncTables.wallet_grants_held, second)],
+      })
       await until(() => unverifiedIssuer(SHARED_WALLET) === PEER)
       expect(getDomainKey(SHARED_WALLET)).toEqual(K1)
       return second
@@ -2417,7 +2492,6 @@ describe('sync engine', () => {
       engine.retryWallet(WALLET)
       expect(engine.status.clockAhead).toBe(true)
       expect(await outbox()).toHaveLength(1)
-      expect(engine.status.locked).toEqual([])
       expect(engine.status.offline).toBe(false)
       ahead = false
 
@@ -2682,10 +2756,11 @@ describe('status', () => {
     // a backoff longer than the test, so a stream waiting out its backoff would read as offline
     engine = new SyncEngine({ ...engineDeps(), retryDelay: 60 * 1000 })
     server.failures.set(WALLET, 'unavailable')
+    await lockedElsewhere()
     await engine.start(USER)
     engine.setDemand('test', [WALLET])
 
-    await until(() => engine.status.locked.includes(WALLET))
+    await server.until(() => server.opened(WALLET).some((s) => s.closed))
     await engine.idle()
     expect(engine.status.offline).toBe(false)
     expect(engine.catchingUp(['accounts'], [WALLET])).toBe(false)
@@ -2709,7 +2784,7 @@ describe('status', () => {
       opTime: JANUARY,
       deleted: false,
     })
-    await until(() => engine.status.locked.includes(WALLET))
+    await server.until(() => server.log.includes(`refuse ${USER}`))
     await engine.idle()
     expect(engine.status.offline).toBe(false)
   })
@@ -2856,7 +2931,7 @@ describe('key rotation', () => {
       engine,
       lock: async (walletId) => {
         log.push(`lock ${walletId}`)
-        return 'held'
+        return LEASE
       },
       unlock: async (walletId) => {
         log.push(`unlock ${walletId}`)
@@ -2914,6 +2989,7 @@ describe('key rotation', () => {
       walletId: WALLET,
       domainKey: DOM_KEY_W,
       stage: 'reencrypting',
+      leaseId: LEASE,
       keep: [],
       signingPublicKey: KEYS.sign.publicKey,
     })
@@ -2939,6 +3015,7 @@ describe('key rotation', () => {
       walletId: WALLET,
       domainKey: PRG(32),
       stage: 'reencrypting',
+      leaseId: LEASE,
       keep: [],
       signingPublicKey: KEYS.sign.publicKey,
     })
@@ -2950,7 +3027,7 @@ describe('key rotation', () => {
       engine,
       lock: async (walletId, takeOver) => {
         log.push(`lock ${walletId}${takeOver ? ' taking over' : ''}`)
-        return takeOver ? 'acquired' : 'held_elsewhere'
+        return takeOver ? LEASE : null
       },
       unlock: async (walletId) => {
         log.push(`unlock ${walletId}`)
@@ -3027,7 +3104,7 @@ describe('key rotation', () => {
         engine,
         lock: async (walletId, takeOver) => {
           log.push(`lock ${walletId}${takeOver ? ' taking over' : ''}`)
-          return 'acquired'
+          return LEASE
         },
         unlock: async (walletId) => {
           log.push(`unlock ${walletId}`)
@@ -3088,7 +3165,7 @@ describe('key rotation', () => {
         engine,
         lock: async (walletId, takeOver) => {
           log.push(`lock ${walletId}${takeOver ? ' taking over' : ''}`)
-          return 'acquired'
+          return LEASE
         },
         unlock: async (walletId) => {
           log.push(`unlock ${walletId}`)
@@ -3113,6 +3190,7 @@ describe('key rotation', () => {
         walletId: WALLET,
         domainKey: PRG(32),
         stage: 'reencrypting',
+        leaseId: LEASE,
         fromLocalCopy: true,
         keep: [],
         signingPublicKey: KEYS.sign.publicKey,
@@ -3125,7 +3203,7 @@ describe('key rotation', () => {
         engine,
         lock: async (walletId, takeOver) => {
           log.push(`lock ${walletId}${takeOver ? ' taking over' : ''}`)
-          return takeOver ? 'acquired' : 'held_elsewhere'
+          return takeOver ? LEASE : null
         },
         unlock: async (walletId) => {
           log.push(`unlock ${walletId}`)
@@ -3150,7 +3228,7 @@ describe('key rotation', () => {
     })
   })
 
-  it('stops a running rotation once another session takes its lock over', async () => {
+  it('stops a running rotation once the flag shows another session took its lock over', async () => {
     await seed()
     // the rotation waits on this stream when another session takes the lock
     server.withheld.add(WALLET)
@@ -3162,7 +3240,7 @@ describe('key rotation', () => {
       engine,
       lock: async (walletId) => {
         log.push(`lock ${walletId}`)
-        return 'acquired'
+        return LEASE
       },
       unlock: async (walletId) => {
         log.push(`unlock ${walletId}`)
@@ -3175,12 +3253,13 @@ describe('key rotation', () => {
     })
 
     const rotating = rotation.rotate(WALLET, [])
-    const key = WALLET
     await server.until(() =>
-      server.opened(key).some((s) => s.handshake.withDeleted && !s.closed),
+      server.opened(WALLET).some((s) => s.handshake.withDeleted && !s.closed),
     )
-    server.failures.set(key, 'unavailable')
-    server.current(key)!.fail('unavailable')
+    // nothing of ours is refused, so the pushed flag is the only sign
+    await server
+      .current(USER)!
+      .reply({ table: 'wallets', rows: [await walletWire(OTHER_LEASE)] })
 
     await expect(rotating).rejects.toThrow(/took over/)
     expect(log).toEqual([`lock ${WALLET}`, `check ${WALLET}`])
@@ -3195,6 +3274,7 @@ describe('key rotation', () => {
       walletId: WALLET,
       domainKey: PRG(32),
       stage: 'reencrypting',
+      leaseId: LEASE,
       keep: [],
       signingPublicKey: KEYS.sign.publicKey,
     })
@@ -3206,7 +3286,7 @@ describe('key rotation', () => {
       engine,
       lock: async (walletId) => {
         log.push(`lock ${walletId}`)
-        return 'acquired'
+        return LEASE
       },
       unlock: async (walletId) => {
         log.push(`unlock ${walletId}`)
@@ -3233,7 +3313,7 @@ describe('key rotation', () => {
       walletId: WALLET,
       domainKey: PRG(32),
       stage: 'locking',
-      flagTaken: true,
+      leaseId: LEASE,
       keep: [],
       signingPublicKey: KEYS.sign.publicKey,
     })
@@ -3245,7 +3325,7 @@ describe('key rotation', () => {
       engine,
       lock: async (walletId) => {
         log.push(`lock ${walletId}`)
-        return 'acquired'
+        return LEASE
       },
       unlock: async (walletId) => {
         log.push(`unlock ${walletId}`)
@@ -3272,6 +3352,7 @@ describe('key rotation', () => {
       // only this device ever held it
       domainKey: PRG(32),
       stage: 'reencrypting',
+      leaseId: LEASE,
       keep: [],
       signingPublicKey: KEYS.sign.publicKey,
     })
@@ -3290,7 +3371,7 @@ describe('key rotation', () => {
       engine,
       lock: async (walletId) => {
         log.push(`lock ${walletId}`)
-        return 'acquired'
+        return LEASE
       },
       checkLock: async (walletId) => {
         log.push(`check ${walletId}`)
@@ -3302,7 +3383,9 @@ describe('key rotation', () => {
       retryDelay: 10,
     })
     // the engine resumes sealing under the rotation's key before the rotation checks its lock
-    await server.until(() => server.log.includes(`refuse ${USER}`))
+    await server.until(() =>
+      server.log.some((entry) => entry.startsWith('refuse ')),
+    )
 
     await rotation.resume()
 
@@ -3322,7 +3405,7 @@ describe('key rotation', () => {
     const rotation = new KeyRotation({
       db: () => db,
       engine,
-      lock: async () => 'acquired',
+      lock: async () => LEASE,
       checkLock: async () => 'held',
       unlock: async () => {
         server.releasedLocks.add(WALLET)
@@ -3350,7 +3433,7 @@ describe('key rotation', () => {
     const rotation = new KeyRotation({
       db: () => db,
       engine,
-      lock: async () => 'acquired',
+      lock: async () => LEASE,
       checkLock: async () => 'held',
       unlock: async () => {
         // the flag stays ours, until another session takes the rotation over and releases it
@@ -3391,7 +3474,7 @@ describe('key rotation', () => {
           .from(schema.walletGrants)
           .where(eq(schema.walletGrants.id, toPeer.id))
         deletedAtLock = stored!.deleted
-        return 'held'
+        return LEASE
       },
       unlock: async () => {},
       retryDelay: 10,
@@ -3415,6 +3498,7 @@ describe('key rotation', () => {
       walletId: WALLET,
       domainKey: PRG(32),
       stage: 'reencrypting',
+      leaseId: LEASE,
       keep: [],
       signingPublicKey: KEYS.sign.publicKey,
     })
@@ -3539,6 +3623,7 @@ describe('key rotation', () => {
       walletId: WALLET,
       domainKey: PRG(32),
       stage: 'reencrypting',
+      leaseId: LEASE,
       keep: [],
       signingPublicKey: KEYS.sign.publicKey,
     })
@@ -3564,6 +3649,7 @@ describe('key rotation', () => {
       walletId: WALLET,
       domainKey: PRG(32),
       stage: 'reencrypting',
+      leaseId: LEASE,
       keep: [],
       signingPublicKey: KEYS.sign.publicKey,
     })
@@ -3575,7 +3661,7 @@ describe('key rotation', () => {
     const rotation = new KeyRotation({
       db: () => db,
       engine,
-      lock: async () => 'held',
+      lock: async () => LEASE,
       unlock: async () => {
         throw new Error('another session is rotating this wallet')
       },

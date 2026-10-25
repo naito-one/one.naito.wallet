@@ -1,5 +1,5 @@
 {
-  "id": "618dfa94-fa2b-43a3-be20-301a6a8d8e81",
+  "id": "e131e784-6dab-4b3b-8f5d-8b5131794f34",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1218,6 +1218,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "lease_id": {
+          "name": "lease_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "uuidv4()"
+        },
         "started_at": {
           "name": "started_at",
           "type": "timestamp with time zone",
@@ -1259,12 +1266,11 @@
           "notNull": true,
           "default": "uuidv4()"
         },
-        "rotating": {
-          "name": "rotating",
-          "type": "boolean",
+        "rotation_lease": {
+          "name": "rotation_lease",
+          "type": "uuid",
           "primaryKey": false,
-          "notNull": true,
-          "default": false
+          "notNull": false
         },
         "payload": {
           "name": "payload",

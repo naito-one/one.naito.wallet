@@ -38,7 +38,7 @@ CREATE TABLE "key_rotations" (
 	"stage" text NOT NULL,
 	"keep" jsonb NOT NULL,
 	"from_local_copy" boolean DEFAULT false NOT NULL,
-	"flag_taken" boolean DEFAULT false NOT NULL,
+	"lease_id" uuid,
 	"signing_public_key" "bytea" NOT NULL,
 	"started_at" timestamp with time zone DEFAULT now() NOT NULL
 );
@@ -179,7 +179,8 @@ CREATE TABLE "wallet_grants" (
 );
 --> statement-breakpoint
 CREATE TABLE "wallet_rotations" (
-	"wallet_id" uuid PRIMARY KEY NOT NULL
+	"wallet_id" uuid PRIMARY KEY NOT NULL,
+	"lease_id" uuid NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "wallets" (

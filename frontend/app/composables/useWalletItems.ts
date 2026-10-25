@@ -83,10 +83,7 @@ export default function useWalletItems(placeholderName: string) {
       stuck: $rotation.status.stuck.includes(wallet.id),
       rotatingHere: $rotation.status.rotating.includes(wallet.id),
       revoked: Boolean(held?.deleted),
-      // the server flagged the wallet, or locked its stream because another session is rotating it
-      // we check both, because the flag can arrive after a write was refused
-      rotating:
-        flagged.value.has(wallet.id) || $sync.status.locked.includes(wallet.id),
+      rotating: flagged.value.has(wallet.id),
       unverified: Boolean(unverifiedIssuer(wallet.id)),
       hasKey: hasDomainKey(wallet.id),
     })

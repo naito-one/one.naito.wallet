@@ -65,11 +65,11 @@ describe('canAccessWallet', () => {
     const userId = await fixtures.user()
     const walletId = await fixtures.wallet()
     await fixtures.grant({ userId, walletId, grantedBy: userId })
-    await fixtures.lockRow(walletId, SESSION)
+    const leaseId = await fixtures.lockRow(walletId, SESSION)
 
     expect(await canAccessWallet(caller(userId), walletId, db)).toBe(true)
     await expect(
       canAccessWallet(caller(userId, OTHER_SESSION), walletId, db),
-    ).rejects.toThrow(WalletLockedError)
+    ).rejects.toMatchObject({ leaseId })
   })
 })
