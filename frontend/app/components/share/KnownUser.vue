@@ -77,9 +77,8 @@ const note = computed<Note | null>(() => {
         variant="ghost"
         class="w-13 justify-center rounded-none rounded-r-md"
         @click="$emit('forget')"
-      >
-        <UIcon name="material-symbols:delete-outline-rounded" />
-      </IconButton>
+        icon="material-symbols:delete-outline-rounded"
+      />
     </div>
 
     <div v-if="note" class="relative z-10 p-4 pt-0">

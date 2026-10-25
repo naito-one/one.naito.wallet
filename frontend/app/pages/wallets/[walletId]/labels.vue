@@ -78,9 +78,8 @@ function openWith(account: schema.Label | null) {
           color="neutral"
           variant="ghost"
           @click="deleting = label"
-        >
-          <UIcon name="material-symbols:delete-outline-rounded" />
-        </IconButton>
+          icon="material-symbols:delete-outline-rounded"
+        />
       </li>
     </ul>
 

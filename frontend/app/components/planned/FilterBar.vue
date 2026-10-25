@@ -129,9 +129,8 @@ const sortItems = computed(() =>
         square
         color="neutral"
         variant="soft"
-      >
-        <UIcon name="material-symbols:sort-by-alpha-rounded" />
-      </IconButton>
+        icon="material-symbols:sort-by-alpha-rounded"
+      />
 
       <template #content>
         <ul class="w-56 p-1">

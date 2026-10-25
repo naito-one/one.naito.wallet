@@ -152,7 +152,7 @@ const actions = computed<Action[]>(() => {
   const all: Action[] = [
     {
       icon: 'tabler:cloud-down',
-      iconClass: `${props.keptOffline ? 'text-primary' : ''} text-xl`,
+      iconClass: `${props.keptOffline ? 'text-primary' : ''} size-5!`,
       text: t('components.walletEntry.actions.offline'),
       visible: trusted.value,
       disabled: item.unopened || item.revoked || item.rotating,
@@ -274,14 +274,10 @@ const menu = computed<DropdownMenuItem[]>(() =>
         variant="ghost"
         :disabled="action.disabled"
         :loading="action.loading"
+        :icon="action.icon"
+        :ui="{ leadingIcon: action.iconClass }"
         @click="action.select()"
-      >
-        <UIcon
-          v-if="!action.loading"
-          :name="action.icon"
-          :class="action.iconClass"
-        />
-      </IconButton>
+      />
       <UDropdownMenu arrow :items="menu">
         <IconButton
           :label="$t('components.walletEntry.actions.more')"

@@ -1403,16 +1403,9 @@ watch(
               color="neutral"
               variant="soft"
               @click="open = false"
-            >
-              <UIcon
-                class="text-lg"
-                :name="
-                  record
-                    ? 'material-symbols:undo-rounded'
-                    : 'material-symbols:close-rounded'
-                "
-              />
-            </IconButton>
+              icon="material-symbols:close-rounded"
+              :ui="{ leadingIcon: 'size-5!' }"
+            />
 
             <IconButton
               v-if="record || planned"
@@ -1424,12 +1417,9 @@ watch(
               color="neutral"
               variant="soft"
               @click="confirmingDelete = true"
-            >
-              <UIcon
-                class="text-lg"
-                name="material-symbols:delete-outline-rounded"
-              />
-            </IconButton>
+              icon="material-symbols:delete-outline-rounded"
+              :ui="{ leadingIcon: 'size-5!' }"
+            />
 
             <IconButton
               type="submit"
@@ -1437,10 +1427,10 @@ watch(
               :tooltip="{ content: { side: 'top' } }"
               square
               class="rounded-full p-5 shadow-lg"
+              icon="material-symbols:check-rounded"
               :loading="busy"
-            >
-              <UIcon class="text-lg" name="material-symbols:check-rounded" />
-            </IconButton>
+              :ui="{ leadingIcon: 'size-5!' }"
+            />
           </div>
         </div>
       </UForm>

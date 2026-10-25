@@ -143,9 +143,9 @@ const creating = ref(false)
           square
           class="rounded-full p-5 shadow-lg"
           @click="creating = true"
-        >
-          <UIcon class="text-lg" name="material-symbols:add-rounded" />
-        </IconButton>
+          icon="material-symbols:add-rounded"
+          :ui="{ leadingIcon: 'size-5!' }"
+        />
       </li>
     </ul>
   </div>

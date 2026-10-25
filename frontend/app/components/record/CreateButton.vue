@@ -28,9 +28,9 @@ defineEmits<{ requiresAccount: [] }>()
     :disabled="accounts.length === 0"
     @click="openForm = true"
     @pointerup="accounts.length === 0 ? $emit('requiresAccount') : undefined"
-  >
-    <UIcon class="text-lg" name="material-symbols:add-rounded" />
-  </IconButton>
+    icon="material-symbols:add-rounded"
+    :ui="{ leadingIcon: 'size-5!' }"
+  />
 
   <RecordFormModal
     v-model:open="openForm"

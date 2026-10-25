@@ -41,8 +41,7 @@ const items = computed<DropdownMenuItem[]>(() =>
       square
       color="neutral"
       variant="soft"
-    >
-      <UIcon name="material-symbols:language" />
-    </IconButton>
+      icon="material-symbols:language"
+    />
   </UDropdownMenu>
 </template>

@@ -5,7 +5,6 @@
     square
     color="neutral"
     variant="soft"
-  >
-    <UIcon name="material-symbols:login-rounded" />
-  </IconButton>
+    icon="material-symbols:login-rounded"
+  />
 </template>

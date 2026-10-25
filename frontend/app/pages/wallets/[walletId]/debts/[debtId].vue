@@ -162,9 +162,9 @@ async function onToggleClosed() {
           class="rounded-full p-5 shadow-lg"
           @click="repaying = true"
           :disabled="!debt"
-        >
-          <UIcon class="text-lg" name="material-symbols:add-rounded" />
-        </IconButton>
+          icon="material-symbols:add-rounded"
+          :ui="{ leadingIcon: 'size-5!' }"
+        />
       </li>
       <li>
         <IconButton
@@ -175,9 +175,9 @@ async function onToggleClosed() {
           class="rounded-full p-5 shadow-lg"
           @click="editing = true"
           :disabled="!debt"
-        >
-          <UIcon class="text-lg" name="material-symbols:edit-outline-rounded" />
-        </IconButton>
+          icon="material-symbols:edit-outline-rounded"
+          :ui="{ leadingIcon: 'size-5!' }"
+        />
       </li>
       <li>
         <IconButton
@@ -188,16 +188,13 @@ async function onToggleClosed() {
           class="rounded-full p-5 shadow-lg"
           @click="confirmingClose = true"
           :disabled="!debt || balance === 0"
-        >
-          <UIcon
-            class="text-lg"
-            :name="
-              debt?.closed
-                ? 'material-symbols:folder-open-outline-rounded'
-                : 'material-symbols:folder-zip-outline-rounded'
-            "
-          />
-        </IconButton>
+          :icon="
+            debt?.closed
+              ? 'material-symbols:folder-open-outline-rounded'
+              : 'material-symbols:folder-zip-outline-rounded'
+          "
+          :ui="{ leadingIcon: 'size-5!' }"
+        />
       </li>
     </ul>
   </div>

@@ -115,9 +115,9 @@ const current = computed(() => {
         @click="page++"
         class="p-3"
         :class="[!pageable ? 'pointer-events-none opacity-0' : '']"
-      >
-        <UIcon name="material-symbols:chevron-left-rounded" class="text-2xl" />
-      </IconButton>
+        icon="material-symbols:chevron-left-rounded"
+        :ui="{ leadingIcon: 'size-6!' }"
+      />
       <USelect
         v-model="index"
         :items="items"
@@ -144,9 +144,9 @@ const current = computed(() => {
         @click="page--"
         class="p-3"
         :class="[!pageable ? 'pointer-events-none opacity-0' : '']"
-      >
-        <UIcon name="material-symbols:chevron-right-rounded" class="text-2xl" />
-      </IconButton>
+        icon="material-symbols:chevron-right-rounded"
+        :ui="{ leadingIcon: 'size-6!' }"
+      />
     </div>
   </div>
 </template>

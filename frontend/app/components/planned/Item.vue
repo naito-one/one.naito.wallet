@@ -60,12 +60,14 @@ const date = computed(() => {
         new Date().getFullYear() === next.getFullYear() ? undefined : 'numeric',
     })
 })
+
+const pending = computed(() => Math.min(99, props.planned.pending.length))
 </script>
 
 <template>
   <div class="flex w-full gap-4">
     <UChip
-      :text="planned.pending.length"
+      :text="pending"
       :show="pendingKnown && planned.pending.length > 0"
       size="3xl"
       inset

@@ -5,9 +5,8 @@
       square
       color="neutral"
       variant="soft"
-    >
-      <UIcon name="material-symbols:accessibility-new-rounded" />
-    </IconButton>
+      icon="material-symbols:accessibility-new-rounded"
+    />
 
     <template #content>
       <div class="flex flex-col gap-6 p-3">

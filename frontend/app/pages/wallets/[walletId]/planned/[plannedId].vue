@@ -303,9 +303,9 @@ async function onToggleArchived() {
           class="rounded-full p-5 shadow-lg"
           :disabled="!payment"
           @click="editing = true"
-        >
-          <UIcon class="text-lg" name="material-symbols:edit-outline-rounded" />
-        </IconButton>
+          icon="material-symbols:edit-outline-rounded"
+          :ui="{ leadingIcon: 'size-5!' }"
+        />
       </li>
       <li>
         <IconButton
@@ -316,16 +316,13 @@ async function onToggleArchived() {
           class="rounded-full p-5 shadow-lg"
           :disabled="!archivable"
           @click="confirmingArchive = true"
-        >
-          <UIcon
-            class="text-lg"
-            :name="
-              archived
-                ? 'material-symbols:folder-open-outline-rounded'
-                : 'material-symbols:folder-zip-outline-rounded'
-            "
-          />
-        </IconButton>
+          :icon="
+            archived
+              ? 'material-symbols:folder-open-outline-rounded'
+              : 'material-symbols:folder-zip-outline-rounded'
+          "
+          :ui="{ leadingIcon: 'size-5!' }"
+        />
       </li>
     </ul>
   </div>

@@ -8,7 +8,6 @@ const { onLogout } = useLogout()
     color="neutral"
     variant="soft"
     @click="onLogout"
-  >
-    <UIcon name="material-symbols:logout-rounded" />
-  </IconButton>
+    icon="material-symbols:logout-rounded"
+  />
 </template>

@@ -85,9 +85,8 @@ function openWith(account: AccountWithBalance | null) {
           color="neutral"
           variant="ghost"
           @click="deleting = account"
-        >
-          <UIcon name="material-symbols:delete-outline-rounded" />
-        </IconButton>
+          icon="material-symbols:delete-outline-rounded"
+        />
       </li>
     </ul>
 
