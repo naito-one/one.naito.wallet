@@ -1,8 +1,8 @@
+import type { SyncCursor } from '../db/schema'
 import type { sync } from '../lib/client'
 import { FINAL_REFUSALS } from '../lib/shared'
-import type { decodeAll, seal } from './codec'
+import type { encode } from './codec'
 import {
-  syncTables,
   tablesOf,
   type ClientSyncTable,
   type DomainType,
@@ -41,18 +41,25 @@ export interface Segment {
   rows: Row[]
 }
 
-/**
- * Converts rows between their local and their server form. The app's `codec.ts` seals and opens them
- */
-export interface SyncCodec {
-  seal: typeof seal
-  decodeAll: typeof decodeAll
-}
-
 interface ConnectionDeps {
   open: OpenStream
-  codec: SyncCodec
+  /**
+   * Convert a row to the server's form for an upload
+   */
+  encode: typeof encode
   store: LocalStore
+  /**
+   * Store rows in the server's form, received for `domainId`, and move `cursor` past them
+   */
+  receive: (
+    table: ClientSyncTable,
+    wire: Row[],
+    domainId: string,
+    cursor?: SyncCursor,
+  ) => Promise<void>
+  /**
+   * Called with the rows of an acknowledged batch the server stored
+   */
   onApplied: (table: ClientSyncTable, rows: Row[]) => Promise<void>
   /**
    * Called with the rows of an acknowledged batch the server refused for good, once we deleted them
@@ -250,24 +257,13 @@ export class Connection {
         syncedAt = at
       }
     }
-    if (table === syncTables.wallets) {
-      // from the wire form, so a row we can't open still reports it
-      await this.deps.store.saveRotationFlags(wire)
-    }
     // the cursor moves past unopened rows. they are stored and opened once the keys change
-    const { rows, undecoded } = await this.deps.codec.decodeAll(
+    await this.deps.receive(
       table,
       wire,
       this.domainId,
-    )
-    await this.deps.store.applyRemote(
-      table,
-      rows,
       syncedAt && { stream: cursorKey(table, this.domainId), syncedAt },
-      undecoded,
-      this.domainType === 'wallet' ? this.domainId : undefined,
     )
-    await this.deps.onApplied(table, rows)
   }
 
   /**
@@ -321,18 +317,19 @@ export class Connection {
    */
   async upload(segments: Segment[]): Promise<sync.RefusedRow[]> {
     await this.ready
-    const [stream, sealed] = await Promise.all([
+    const [stream, wire] = await Promise.all([
       this.opened,
       Promise.all(
         segments.map(({ table, rows }) =>
-          this.deps.codec.seal(table, rows, this.domainId),
+          Promise.all(
+            rows.map((row) => this.deps.encode(table, row, this.domainId)),
+          ),
         ),
       ),
     ])
     if (this.status === 'closed') {
       throw new StreamClosedError(this.error)
     }
-    const rotating = sealed.flatMap((s) => s.rotating)
     const batch = crypto.randomUUID()
     const acked = new Promise<sync.RefusedRow[]>((resolve, reject) =>
       this.acks.set(batch, { segments, resolve, reject }),
@@ -343,9 +340,8 @@ export class Connection {
         batch,
         segments: segments.map(({ table }, i) => ({
           table: table.name,
-          rows: sealed[i]!.wire,
+          rows: wire[i]!,
         })),
-        ...(rotating.length > 0 ? { rotating } : {}),
       })
       .catch(() => {})
     return acked

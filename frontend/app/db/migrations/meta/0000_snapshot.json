@@ -1,5 +1,5 @@
 {
-  "id": "d46d9710-4934-47dc-891f-a39ed5086633",
+  "id": "ef7d74f5-ce10-4b13-9ff2-7b120896b010",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1078,6 +1078,12 @@
         "lease_id": {
           "name": "lease_id",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "synced_at": {
+          "name": "synced_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
         }

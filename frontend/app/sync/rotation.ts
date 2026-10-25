@@ -473,7 +473,7 @@ export class KeyRotation {
       stage = 'rewrapping'
     }
 
-    await engine.settle(REKEYED_TABLES, [], {
+    await engine.settle(REKEYED_TABLES, [walletId], {
       timeout: SETTLE_TIMEOUT,
       signal,
     })

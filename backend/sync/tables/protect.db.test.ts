@@ -5,7 +5,14 @@ import { ProtectionError, Row } from '../types'
 import { accountsSync } from './accounts'
 import { categoriesSync } from './categories'
 import { debtsSync } from './debts'
-import { caller, createFixtures, LATER, write, type Fixtures } from './fixtures'
+import {
+  attempt,
+  caller,
+  createFixtures,
+  LATER,
+  write,
+  type Fixtures,
+} from './fixtures'
 import { knownUsersSync } from './knownUsers'
 import { labelsSync } from './labels'
 import { plannedSync } from './planned'
@@ -63,24 +70,19 @@ describe.each([
   ['a label', labelsSync.name],
   ['a debt', debtsSync.name],
 ])('%s', (_, name) => {
-  it('is stored in the wallet it was written to, whatever wallet id the client sent', async () => {
+  it('cannot be stored in another wallet than the one whose stream sent it', async () => {
     const { ownerId, own, other } = await twoWallets()
 
-    const [stored] = await write(
-      getSyncTable(name),
-      caller(ownerId),
-      own.walletId,
-      [
+    await expect(
+      write(getSyncTable(name), caller(ownerId), own.walletId, [
         {
           id: crypto.randomUUID(),
           walletId: other.walletId,
           categoryId: null,
           ...sealedRow,
         },
-      ],
-    )
-
-    expect(stored).toMatchObject({ walletId: own.walletId })
+      ]),
+    ).rejects.toThrow(ProtectionError)
   })
 })
 
@@ -102,14 +104,14 @@ describe('a planned payment', () => {
     ).rejects.toThrow(ProtectionError)
   })
 
-  it('keeps its category when an edit points it at a category of another wallet', async () => {
+  it('cannot be pointed at a category of another wallet by an edit', async () => {
     const { ownerId, own, other } = await twoWallets()
 
-    const [stored] = await write(table, caller(ownerId), own.walletId, [
-      { id: own.planned.id, categoryId: other.category.id, opTime: LATER },
-    ])
-
-    expect(stored).toMatchObject({ categoryId: own.category.id })
+    await expect(
+      write(table, caller(ownerId), own.walletId, [
+        { id: own.planned.id, categoryId: other.category.id, opTime: LATER },
+      ]),
+    ).rejects.toThrow(ProtectionError)
   })
 
   it('is stored with no link at all when the client sends neither a destination account nor a debt', async () => {
@@ -220,14 +222,14 @@ describe('a record', () => {
     ).rejects.toThrow(ProtectionError)
   })
 
-  it('keeps its category when an edit points it at a category of another wallet', async () => {
+  it('cannot be pointed at a category of another wallet by an edit', async () => {
     const { ownerId, own, other } = await twoWallets()
 
-    const [stored] = await write(table, caller(ownerId), own.walletId, [
-      { id: own.record.id, categoryId: other.category.id, opTime: LATER },
-    ])
-
-    expect(stored).toMatchObject({ categoryId: own.category.id })
+    await expect(
+      write(table, caller(ownerId), own.walletId, [
+        { id: own.record.id, categoryId: other.category.id, opTime: LATER },
+      ]),
+    ).rejects.toThrow(ProtectionError)
   })
 
   it('cannot be created without an account', async () => {
@@ -240,19 +242,19 @@ describe('a record', () => {
     ).rejects.toThrow(ProtectionError)
   })
 
-  it('keeps its category when an edit clears it', async () => {
+  it('cannot have its category cleared by an edit', async () => {
     const { ownerId, own } = await twoWallets()
 
-    const [stored] = await write(table, caller(ownerId), own.walletId, [
-      { id: own.record.id, categoryId: null, opTime: LATER },
-    ])
-
-    expect(stored).toMatchObject({ categoryId: own.category.id })
+    await expect(
+      write(table, caller(ownerId), own.walletId, [
+        { id: own.record.id, categoryId: null, opTime: LATER },
+      ]),
+    ).rejects.toThrow(ProtectionError)
   })
 })
 
 describe('a batch of records', () => {
-  it('checks each row against its own links', async () => {
+  it('stores the valid records when one of them links to another wallet', async () => {
     const { ownerId, own, other } = await twoWallets()
     const debt = await fixtures.debt(own.walletId)
     const created = {
@@ -265,23 +267,30 @@ describe('a batch of records', () => {
       ...sealedRow,
     }
 
-    const [edited, stored] = await write(
+    const { stored, refused } = await attempt(
       getSyncTable(recordsSync.name),
       caller(ownerId),
       own.walletId,
       [
-        // the other wallet's category is restored, while the row below keeps the same category column
         { id: own.record.id, categoryId: other.category.id, opTime: LATER },
         created,
       ],
     )
 
-    expect(edited).toMatchObject({ categoryId: own.category.id })
-    expect(stored).toMatchObject({
-      categoryId: own.category.id,
-      debtId: debt.id,
-      plannedId: own.planned.id,
-    })
+    expect(refused).toEqual([
+      {
+        table: 'records',
+        id: own.record.id,
+        error: expect.any(ProtectionError),
+      },
+    ])
+    expect(stored).toEqual([
+      expect.objectContaining({
+        categoryId: own.category.id,
+        debtId: debt.id,
+        plannedId: own.planned.id,
+      }),
+    ])
   })
 })
 
@@ -321,34 +330,31 @@ describe.each([
     ).rejects.toThrow(ProtectionError)
   })
 
-  it('keeps its label when an edit points it at a label of another wallet', async () => {
+  it('cannot be pointed at a label of another wallet by an edit', async () => {
     const { ownerId, own, other } = await twoWallets()
     const link =
       parent === 'record'
         ? await fixtures.recordLabel(own.record.id, own.label.id)
         : await fixtures.plannedLabel(own.planned.id, own.label.id)
 
-    const [stored] = await write(table(), caller(ownerId), own.walletId, [
-      { id: link.id, labelId: other.label.id, opTime: LATER },
-    ])
-
-    expect(stored).toMatchObject({ labelId: own.label.id })
+    await expect(
+      write(table(), caller(ownerId), own.walletId, [
+        { id: link.id, labelId: other.label.id, opTime: LATER },
+      ]),
+    ).rejects.toThrow(ProtectionError)
   })
 })
 
 describe('a known-users entry', () => {
-  it("is stored in the caller's list, whatever owner the client sent", async () => {
+  it("cannot be created in another user's list", async () => {
     const userId = await fixtures.user()
     const victimId = await fixtures.user()
 
-    const [stored] = await write(
-      getSyncTable(knownUsersSync.name),
-      caller(userId),
-      userId,
-      [{ id: crypto.randomUUID(), ownerId: victimId, ...sealedRow }],
-    )
-
-    expect(stored).toMatchObject({ ownerId: userId })
+    await expect(
+      write(getSyncTable(knownUsersSync.name), caller(userId), userId, [
+        { id: crypto.randomUUID(), ownerId: victimId, ...sealedRow },
+      ]),
+    ).rejects.toThrow(ProtectionError)
   })
 
   it("cannot be overwritten in another user's list", async () => {

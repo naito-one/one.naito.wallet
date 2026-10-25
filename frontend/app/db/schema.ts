@@ -321,16 +321,20 @@ export const keyRotations = p.pgTable('key_rotations', {
 })
 
 /**
- * Wallet the server reports as rotating, from the `rotation_lease` column of `wallets`. Never synced
+ * Rotation flag the server reports for a wallet, from the `rotation_lease` column of `wallets`. Never synced
  *
  * Not in `wallets`, because its triggers would interfere. The server can forge it, so it only decides what the interface offers and when we try the wallet's stream again (docs/security-whitepaper.md, Section 8.3)
  */
 export const walletRotations = p.pgTable('wallet_rotations', {
   walletId: p.uuid('wallet_id').primaryKey(),
   /**
-   * Lease of the rotation lock. A new one means another session took the lock
+   * Lease of the rotation lock. A new one means another session took the lock. Null once the server reports no rotation
    */
-  leaseId: p.uuid('lease_id').notNull(),
+  leaseId: p.uuid('lease_id'),
+  /**
+   * When the server stored the wallet row reporting `leaseId`. We ignore a report older than it, because a lookup can answer after the stream pushed a newer one
+   */
+  syncedAt: p.timestamp('synced_at', { withTimezone: true }).notNull(),
 })
 
 /**
@@ -350,6 +354,7 @@ export type KeySource = typeof keySources.$inferSelect
 export type KeptGrant = Pick<WalletGrant, 'id' | 'userId' | 'accessLevel'>
 export type KnownUser = typeof knownUsers.$inferSelect
 export type KeyRotation = typeof keyRotations.$inferSelect
+export type SyncCursor = typeof syncCursors.$inferSelect
 export type SyncUndecoded = typeof syncUndecoded.$inferSelect
 export type Wallet = typeof wallets.$inferSelect
 export type WalletRotation = typeof walletRotations.$inferSelect

@@ -1,7 +1,6 @@
 import { Buffer } from 'buffer'
 import { getTableColumns } from 'drizzle-orm'
 import type { SyncUndecoded } from '../db/schema'
-import type { sync } from '../lib/client'
 import { CURRENT_AEAD_SUITE, aeadSuites } from '../lib/crypto/primitives'
 import { resolveSuite } from '../lib/crypto/registry'
 import { getDomainKey, getKnownUserKey, hasRotatingKey } from '../lib/keyring'
@@ -66,27 +65,6 @@ function sealingWallet(
 }
 
 /**
- * Get the rows among `rows` we seal under the new key of a rotation this device runs, per wallet
- */
-function rotationClaims(
-  table: ClientSyncTable,
-  rows: Row[],
-  walletId?: string,
-): sync.RotationClaim[] {
-  if (!table.wallet || !table.plaintext) {
-    return []
-  }
-  const claims = new Map<string, string[]>()
-  for (const row of rows) {
-    const sealing = sealingWallet(table, row, walletId)
-    if (sealing !== undefined && hasRotatingKey(sealing)) {
-      claims.set(sealing, [...(claims.get(sealing) ?? []), row.id as string])
-    }
-  }
-  return [...claims].map(([walletId, ids]) => ({ walletId, ids }))
-}
-
-/**
  * Get the key sealing the rows of `table` (docs/security-whitepaper.md, Sections 6.1 and 7.3)
  *
  * That is the wallet's domain key, or the user's known-user key for a table outside wallets
@@ -112,6 +90,8 @@ function sealingKey(table: ClientSyncTable, wire: Row, walletId?: string) {
 
 /**
  * Convert a local row to the server's form. Plaintext columns are kept, the others are sealed into `payload`
+ *
+ * A row sealed under the new key of a rotation this device runs carries `rotating`. The server stores it only while the session holds the rotation lock of its wallet (docs/security-whitepaper.md, Section 8.3)
  *
  * @param walletId Wallet of the connection uploading the row
  * @param sealWith Key to use instead of the table's default key
@@ -147,26 +127,15 @@ export async function encode(
     ad,
   )
   wire.payload = toBase64(ciphertext)
+  // only the server reads `rotating`, so it stays out of `ad`
+  // nothing was awaited since `sealingKey` picked the key, so a key installed meanwhile can't change the answer
+  const sealing = table.wallet
+    ? sealingWallet(table, wire, walletId)
+    : undefined
+  if (!sealWith && sealing !== undefined && hasRotatingKey(sealing)) {
+    wire.rotating = true
+  }
   return wire
-}
-
-/**
- * Convert local rows to the server's form for an upload, and list the ones sealed under the new key of a rotation this device runs
- *
- * The server stores such a row only while the session holds the rotation lock of its wallet (docs/security-whitepaper.md, Section 8.3). We list them and seal them in the same tick, so a key installed in between can't make the list wrong
- *
- * @param walletId Wallet of the connection uploading the rows
- */
-export async function seal(
-  table: ClientSyncTable,
-  rows: Row[],
-  walletId?: string,
-): Promise<{ wire: Row[]; rotating: sync.RotationClaim[] }> {
-  const rotating = rotationClaims(table, rows, walletId)
-  const wire = await Promise.all(
-    rows.map((row) => encode(table, row, walletId)),
-  )
-  return { wire, rotating }
 }
 
 /**

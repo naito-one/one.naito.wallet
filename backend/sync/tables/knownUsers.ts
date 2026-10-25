@@ -1,5 +1,6 @@
 import { knownUsers } from '../../db/schema'
 import { defineSyncTable, eachRow } from '../registry'
+import { ProtectionError } from '../types'
 import { userDomain } from './domains'
 
 /**
@@ -17,10 +18,11 @@ export const knownUsersSync = defineSyncTable({
   },
   domainType: userDomain,
   protect: eachRow(async (domainId, row) => {
-    // prevent the user from writing an entry into someone else's list
-    return {
-      ...row,
-      ownerId: domainId,
+    if (row.ownerId !== domainId) {
+      throw new ProtectionError(
+        "Tried to write an entry into someone else's list",
+      )
     }
+    return row
   }),
 })

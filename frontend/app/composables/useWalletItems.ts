@@ -3,6 +3,7 @@ import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
 import { lockedSession, session } from '~/lib/session'
 import { hasDomainKey, latestPeers, unverifiedIssuer } from '~/lib/keyring'
+import { flaggedWallets } from '~/sync/store'
 import type { WalletItem } from '~/lib/walletItem'
 
 /**
@@ -32,7 +33,7 @@ export default function useWalletItems(placeholderName: string) {
     schema.knownUsers.id,
   )
   const rotationFlags = liveIncrementalQuery(
-    db.select().from(schema.walletRotations),
+    flaggedWallets(db),
     schema.walletRotations.walletId,
   )
   const offline = liveIncrementalQuery(

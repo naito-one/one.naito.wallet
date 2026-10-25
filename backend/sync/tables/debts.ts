@@ -1,5 +1,6 @@
 import { debts } from '../../db/schema'
 import { defineSyncTable, eachRow } from '../registry'
+import { ProtectionError } from '../types'
 import { walletDomain } from './domains'
 
 export const debtsSync = defineSyncTable({
@@ -14,10 +15,9 @@ export const debtsSync = defineSyncTable({
   },
   domainType: walletDomain,
   protect: eachRow(async (domainId, row) => {
-    // the user can't move the row to another wallet
-    return {
-      ...row,
-      walletId: domainId,
+    if (row.walletId !== domainId) {
+      throw new ProtectionError('Tried to move the row to another wallet')
     }
+    return row
   }),
 })

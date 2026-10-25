@@ -6,6 +6,7 @@ A local-first, end-to-end encrypted, self-hostable personal finance app.
 
 - [`docs/security-whitepaper.md`](docs/security-whitepaper.md) — threat model, cryptography, sharing and revocation
 - [`docs/architecture.md`](docs/architecture.md) — data model, sync engine, infrastructure
+- [`docs/architecture-verbose.md`](docs/architecture-verbose.md) — temporary verbose docs about every detail of the architecture
 - [`docs/decisions.md`](docs/decisions.md) — why the design is the way it is, and what's still open
 - [`docs/deployment.md`](docs/deployment.md) — what a new backend environment needs before it'll boot
 - [`CHANGELOG.md`](CHANGELOG.md) — what shipped in each release

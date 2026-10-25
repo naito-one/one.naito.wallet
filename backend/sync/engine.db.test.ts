@@ -6,7 +6,6 @@ import { MAX_CLOCK_SKEW } from '../lib/shared'
 import { runSyncStream, SyncOutMessage } from './engine'
 import { pgSyncEvents } from './events'
 import { createDrizzleSyncStore } from './store'
-import { refuseLostRotations } from './tables/access'
 import { userDomain, walletDomain } from './tables/domains'
 import { caller, createFixtures, LATER } from './tables/fixtures'
 import { TestStream } from './testStream'
@@ -45,7 +44,6 @@ function open(
       store,
       events: pgSyncEvents,
       sessionActive: async () => true,
-      refuse: refuseLostRotations,
     },
   ).catch(() => {})
   return { stream, run }

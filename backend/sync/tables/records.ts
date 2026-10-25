@@ -7,8 +7,8 @@ import {
   accessibleCategories,
   accessibleDebts,
   accessiblePlanned,
-  keepOrRestore,
-  keepOrRestoreOptional,
+  assertAccessible,
+  assertAccessibleOptional,
 } from './access'
 
 export const recordsSync = defineSyncTable({
@@ -27,11 +27,7 @@ export const recordsSync = defineSyncTable({
   },
   async protect(domainId, writes, caller, executor) {
     // we don't check transferId, because the other half of a transfer arrives in the same batch and isn't stored yet (docs/decisions.md)
-    const rows = writes.map(({ row }) => ({
-      ...row,
-      debtId: row.debtId ?? null,
-      plannedId: row.plannedId ?? null,
-    }))
+    const rows = writes.map(({ row }) => row)
     const [accountIds, categoryIds, debtIds, plannedIds] = await Promise.all([
       accessibleAccounts(
         domainId,
@@ -55,33 +51,28 @@ export const recordsSync = defineSyncTable({
       ),
     ])
 
-    return rows.map((row, i) => ({
-      ...row,
-      // moving to another target is allowed when it is in this wallet
-      accountId: keepOrRestore(
+    for (const row of rows) {
+      assertAccessible(
         accountIds,
         row.accountId,
-        writes[i]!.oldRow?.accountId,
-        'Tried to create record in invalid account',
-      ),
-      categoryId: keepOrRestore(
+        'Tried to put record in invalid account',
+      )
+      assertAccessible(
         categoryIds,
         row.categoryId,
-        writes[i]!.oldRow?.categoryId,
-        'Tried to create record in invalid category',
-      ),
-      debtId: keepOrRestoreOptional(
+        'Tried to put record in invalid category',
+      )
+      assertAccessibleOptional(
         debtIds,
         row.debtId,
-        writes[i]!.oldRow?.debtId,
-        'Tried to create record on invalid debt',
-      ),
-      plannedId: keepOrRestoreOptional(
+        'Tried to book record on invalid debt',
+      )
+      assertAccessibleOptional(
         plannedIds,
         row.plannedId,
-        writes[i]!.oldRow?.plannedId,
         'Tried to create record from invalid planned payment',
-      ),
-    }))
+      )
+    }
+    return rows
   },
 })

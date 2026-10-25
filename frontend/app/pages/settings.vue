@@ -14,11 +14,10 @@ import {
 } from '~/lib/session'
 import { latestPeers } from '~/lib/keyring'
 import { REKEYED_TABLES } from '~/sync/walletRules'
-import { createLocalStore } from '~/sync/store'
+import { createLocalStore, flaggedWallets } from '~/sync/store'
 import { coercedString, runAfterRedraw } from '~/utils'
 import {
   walletGrants,
-  walletRotations,
   wallets,
   type KnownUser,
   type WalletGrant,
@@ -205,9 +204,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     const { grants, knownUsers } =
       await createLocalStore(db).grantsAndKnownUsers()
     const peers = latestPeers(knownUsers)
-    const flagged = new Set(
-      (await db.select().from(walletRotations)).map((r) => r.walletId),
-    )
+    const flagged = new Set((await flaggedWallets(db)).map((r) => r.walletId))
     // every wallet the user owns is rotated, even those not stored here
     const owned = await db
       .select({

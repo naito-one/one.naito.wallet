@@ -23,14 +23,27 @@ function assertDatedNow(row: Row) {
 }
 
 /**
- * Force write access on an owner's own grant, so an owner can never lock themselves out of their wallet
+ * Throw a ProtectionError if an owner's own grant doesn't give write access, so an owner can never lock themselves out of their wallet
  */
-function pinOwnerAccess<
-  T extends { userId: string; grantedBy: string; accessLevel: string },
->(grant: T): T {
-  return grant.userId === grant.grantedBy
-    ? { ...grant, accessLevel: 'write' }
-    : grant
+function assertOwnerAccess(grant: Row) {
+  if (grant.userId === grant.grantedBy && grant.accessLevel !== 'write') {
+    throw new ProtectionError(
+      'Tried to give yourself less than write access to your wallet',
+    )
+  }
+}
+
+/**
+ * Throw a ProtectionError if a rewrite moves a grant to another wallet, grantee or issuer
+ */
+function assertSameGrant(row: Row, oldRow: Row) {
+  if (
+    row.walletId !== oldRow.walletId ||
+    row.userId !== oldRow.userId ||
+    row.grantedBy !== oldRow.grantedBy
+  ) {
+    throw new ProtectionError('Tried to move a grant to another wallet or user')
+  }
 }
 
 /**
@@ -52,39 +65,37 @@ export const heldWalletGrantsSync = defineSyncTable({
   protect: eachRow(async (domainId, row, oldRow, caller, executor) => {
     if (oldRow) {
       // dropping a grant means leaving the wallet. that needs no write access, and a rotation lock doesn't stop it
-      if (row.deleted === true && !oldRow.deleted) {
+      // we keep the stored value of the other columns. It may be newer than the client's, such as after the issuer revoked the grant
+      if (row.deleted === true) {
         return { ...oldRow, opTime: row.opTime, deleted: true }
       }
-      // any other change to someone else's grant is ignored, including restoring a revoked grant
-      // the stored opTime is unchanged, so the upsert does nothing
+      // restoring a grant the issuer revoked is refused here too
       if (oldRow.grantedBy !== domainId) {
-        return oldRow
+        throw new ProtectionError(
+          'Tried to change a grant someone else issued you',
+        )
       }
+      assertSameGrant(row, oldRow)
       assertDatedNow(row)
+      assertOwnerAccess(row)
       // your own grant always lets you write, so only a rotation lock held by another session stops you rewriting it
       await assertUnlocked(caller, oldRow.walletId, executor)
-      return pinOwnerAccess({
-        ...row,
-        walletId: oldRow.walletId,
-        userId: domainId,
-        grantedBy: domainId,
-      })
+      return row
     }
 
+    // a claim is always to yourself, issued by yourself
+    if (row.userId !== domainId || row.grantedBy !== domainId) {
+      throw new ProtectionError('Tried to claim a wallet for someone else')
+    }
     assertDatedNow(row)
+    assertOwnerAccess(row)
     // a new grant is only allowed on a wallet nobody claimed yet
     if (!(await canClaimWallet(row.walletId, executor))) {
       throw new ProtectionError(
         'Tried to grant yourself access to an already claimed wallet',
       )
     }
-
-    // a claim is always to yourself, issued by yourself
-    return pinOwnerAccess({
-      ...row,
-      userId: domainId,
-      grantedBy: domainId,
-    })
+    return row
   }),
 })
 
@@ -114,22 +125,19 @@ export const issuedWalletGrantsSync = defineSyncTable({
       }
     }
 
+    if (oldRow) {
+      assertSameGrant(row, oldRow)
+    } else if (row.grantedBy !== domainId) {
+      throw new ProtectionError("Tried to issue a grant in someone else's name")
+    }
     assertDatedNow(row)
-    // a rewrite can't move a grant to another wallet or another grantee
-    const walletId = oldRow?.walletId ?? row.walletId
-    const userId = oldRow?.userId ?? row.userId
-    if (!(await ownsWallet(caller.userId, walletId, executor))) {
+    assertOwnerAccess(row)
+    if (!(await ownsWallet(caller.userId, row.walletId, executor))) {
       throw new ProtectionError(
         'Tried to issue a grant on a wallet you do not own',
       )
     }
-    await assertUnlocked(caller, walletId, executor)
-
-    return pinOwnerAccess({
-      ...row,
-      walletId,
-      userId,
-      grantedBy: domainId,
-    })
+    await assertUnlocked(caller, row.walletId, executor)
+    return row
   }),
 })

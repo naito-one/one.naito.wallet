@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { accounts, planned, plannedEntries } from '../../db/schema'
 import { defineSyncTable } from '../registry'
 import { walletDomain } from './domains'
-import { accessiblePlanned, keepOrRestore } from './access'
+import { accessiblePlanned, assertAccessible } from './access'
 
 export const plannedEntriesSync = defineSyncTable({
   name: 'planned_entries',
@@ -21,21 +21,20 @@ export const plannedEntriesSync = defineSyncTable({
       .innerJoin(accounts, eq(accounts.id, planned.accountId))
   },
   async protect(domainId, writes, caller, executor) {
+    const rows = writes.map(({ row }) => row)
     const plannedIds = await accessiblePlanned(
       domainId,
-      writes.map(({ row }) => row.plannedId),
+      rows.map((r) => r.plannedId),
       executor,
     )
 
-    return writes.map(({ row, oldRow }) => ({
-      ...row,
-      // moving to another planned payment is allowed when it is in this wallet
-      plannedId: keepOrRestore(
+    for (const row of rows) {
+      assertAccessible(
         plannedIds,
         row.plannedId,
-        oldRow?.plannedId,
-        'Tried to create planned entry on invalid planned payment',
-      ),
-    }))
+        'Tried to put planned entry on invalid planned payment',
+      )
+    }
+    return rows
   },
 })

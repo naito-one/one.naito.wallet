@@ -277,7 +277,6 @@ describe('sync engine', () => {
       store,
       events,
       sessionActive: async () => sessionActive,
-      refuse: () => undefined,
     }
     stream = new TestStream()
     handshake = { domainType: testDomain.name, domainId: DOMAIN }
@@ -578,7 +577,7 @@ describe('sync engine', () => {
             throw new SyncRefusalError({
               code: 'unavailable',
               message: 'locked',
-              leaseId: LEASE,
+              detail: LEASE,
             })
           }
           return true
@@ -604,7 +603,7 @@ describe('sync engine', () => {
     expect(pushed().flatMap((m) => m.rows)).toEqual([])
     expect(stream.sent.at(-1)?.error).toMatchObject({
       code: 'unavailable',
-      leaseId: LEASE,
+      detail: LEASE,
     })
   })
 

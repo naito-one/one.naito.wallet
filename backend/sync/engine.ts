@@ -9,6 +9,7 @@ import {
   InvalidRowError,
   ParentRefusedError,
   ProtectionError,
+  Refusal,
   Row,
   SessionEndedError,
   SyncDomainType,
@@ -60,14 +61,6 @@ export const INITIAL_PAGE_SIZE = 500
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /**
- * Rows of one wallet that the client sealed under the new key of a rotation it runs
- */
-export interface RotationClaim {
-  walletId: string
-  ids: string[]
-}
-
-/**
  * The rows of a batch for one registration of the stream's domain type
  */
 export interface Segment {
@@ -87,12 +80,6 @@ export interface SyncInMessage {
    * We store them in this order, in one transaction, so a child's checks see the parent stored before it. The client sends them in registry order
    */
   segments: Segment[]
-  /**
-   * The rows of this batch sealed under the new key of a rotation the client runs (docs/security-whitepaper.md, Section 8.3)
-   *
-   * We refuse those rows unless the session still holds the rotation lock of their wallet. Once another session took the rotation over, nobody else will ever hold that key
-   */
-  rotating?: RotationClaim[]
 }
 
 /**
@@ -160,10 +147,6 @@ export interface SyncDeps {
    * Returns true if the session that opened the stream still exists and hasn't expired. Reads through `executor`
    */
   sessionActive: (executor: Executor) => Promise<boolean>
-  /**
-   * Get the `refuse` of `acceptWrites` for one incoming batch
-   */
-  refuse: (caller: Caller, message: SyncInMessage) => AcceptOptions['refuse']
 }
 
 /**
@@ -212,21 +195,6 @@ export function toSyncError(err: unknown): SyncError {
     return { code: 'unauthenticated', message: err.message }
   }
   return { code: 'internal', message: 'Internal error' }
-}
-
-/**
- * A row we refused, and why
- */
-export interface Refusal {
-  /**
-   * Name of the registration the row was sent under
-   */
-  table: string
-  id: string
-  /**
-   * A `SyncPermissionError`, `ProtectionError`, `InvalidRowError`, `FutureRowError`, `SyncRefusalError` or `ParentRefusedError`. `toSyncError` gives its code
-   */
-  error: Error
 }
 
 /**
@@ -356,14 +324,6 @@ export interface AcceptOptions {
    * Id of the stream writing. Its listener skips the notifications of these rows
    */
   origin?: string
-  /**
-   * Get the rows among `rows` of `config` to refuse, for a rule the registrations can't check alone, such as a rotation claim. Runs in the transaction storing them, after `protect`
-   */
-  refuse?: (
-    config: SyncTableConfig,
-    rows: Row[],
-    executor: Executor,
-  ) => Promise<Refusal[]>
 }
 
 /**
@@ -414,7 +374,7 @@ function refusesRow(err: unknown): boolean {
 }
 
 /**
- * Merge, protect and store `rows`, except those `options.refuse` refuses
+ * Merge, protect and store `rows`, except those the domain type's `refuse` refuses
  *
  * @throws When a row is refused, an error that makes `refusesRow` return true
  */
@@ -429,8 +389,15 @@ async function storeRows(
   const { keys } = config
   const prepared = await prepareWrites(config, caller, domainId, rows, store)
 
+  const ids = new Set(prepared.map((row) => row[keys.id]))
   const refused =
-    (await options.refuse?.(config, prepared, store.executor)) ?? []
+    (await config.domainType.refuse?.(
+      caller,
+      domainId,
+      config,
+      rows.filter((row) => ids.has(row[keys.id])),
+      store.executor,
+    )) ?? []
   const kept = prepared.filter(
     (row) => !refused.some(({ id }) => id === row[keys.id]),
   )
@@ -818,7 +785,6 @@ export async function runSyncStream(
         {
           sessionActive: deps.sessionActive,
           origin,
-          refuse: deps.refuse(caller, incoming),
         },
       )
       await acknowledge(incoming.batch, accepted)

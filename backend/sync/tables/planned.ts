@@ -6,8 +6,8 @@ import {
   accessibleAccounts,
   accessibleCategories,
   accessibleDebts,
-  keepOrRestore,
-  keepOrRestoreOptional,
+  assertAccessible,
+  assertAccessibleOptional,
 } from './access'
 
 export const plannedSync = defineSyncTable({
@@ -25,12 +25,7 @@ export const plannedSync = defineSyncTable({
     return query.innerJoin(accounts, eq(accounts.id, planned.accountId))
   },
   async protect(domainId, writes, caller, executor) {
-    // a column the client left out means null. checking access to `undefined` would refuse the row instead of accepting it without a link
-    const rows = writes.map(({ row }) => ({
-      ...row,
-      toAccountId: row.toAccountId ?? null,
-      debtId: row.debtId ?? null,
-    }))
+    const rows = writes.map(({ row }) => row)
     const [accountIds, categoryIds, debtIds] = await Promise.all([
       accessibleAccounts(
         domainId,
@@ -49,36 +44,28 @@ export const plannedSync = defineSyncTable({
       ),
     ])
 
-    return rows.map((row, i) => {
-      const oldRow = writes[i]!.oldRow
-      return {
-        ...row,
-        // moving to another target is allowed when it is in this wallet
-        accountId: keepOrRestore(
-          accountIds,
-          row.accountId,
-          oldRow?.accountId,
-          'Tried to create planned payment in invalid account',
-        ),
-        toAccountId: keepOrRestoreOptional(
-          accountIds,
-          row.toAccountId,
-          oldRow?.toAccountId,
-          'Tried to point planned transfer at invalid account',
-        ),
-        categoryId: keepOrRestore(
-          categoryIds,
-          row.categoryId,
-          oldRow?.categoryId,
-          'Tried to create planned payment in invalid category',
-        ),
-        debtId: keepOrRestoreOptional(
-          debtIds,
-          row.debtId,
-          oldRow?.debtId,
-          'Tried to create planned payment on invalid debt',
-        ),
-      }
-    })
+    for (const row of rows) {
+      assertAccessible(
+        accountIds,
+        row.accountId,
+        'Tried to put planned payment in invalid account',
+      )
+      assertAccessibleOptional(
+        accountIds,
+        row.toAccountId,
+        'Tried to point planned transfer at invalid account',
+      )
+      assertAccessible(
+        categoryIds,
+        row.categoryId,
+        'Tried to put planned payment in invalid category',
+      )
+      assertAccessibleOptional(
+        debtIds,
+        row.debtId,
+        'Tried to book planned payment on invalid debt',
+      )
+    }
+    return rows
   },
 })

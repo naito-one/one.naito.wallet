@@ -1,5 +1,10 @@
 import { defineSyncDomainType } from '../registry'
-import { canAccessWallet, canWriteWallet, isOwnDomain } from './access'
+import {
+  canAccessWallet,
+  canWriteWallet,
+  isOwnDomain,
+  refuseLostRotations,
+} from './access'
 
 /**
  * The domain of a user, keyed by their user id. Carries the wallets they hold and the grants and known users that tell them how to open them
@@ -9,6 +14,8 @@ export const userDomain = defineSyncDomainType({
   canAccess: isOwnDomain,
   // a write to one of the user's wallets checks the access to that wallet in `protect`
   canWrite: isOwnDomain,
+  // on the user's stream only a wallet row is sealed under a wallet's key, so the row's id is the wallet's
+  refuse: refuseLostRotations((_, id) => id),
 })
 
 /**
@@ -18,4 +25,5 @@ export const walletDomain = defineSyncDomainType({
   name: 'wallet',
   canAccess: canAccessWallet,
   canWrite: canWriteWallet,
+  refuse: refuseLostRotations((walletId) => walletId),
 })

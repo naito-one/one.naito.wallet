@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { accounts, planned, plannedLabels } from '../../db/schema'
 import { defineSyncTable } from '../registry'
 import { walletDomain } from './domains'
-import { accessibleLabels, accessiblePlanned, keepOrRestore } from './access'
+import { accessibleLabels, accessiblePlanned, assertAccessible } from './access'
 
 export const plannedLabelsSync = defineSyncTable({
   name: 'planned_labels',
@@ -35,21 +35,18 @@ export const plannedLabelsSync = defineSyncTable({
       ),
     ])
 
-    return writes.map(({ row, oldRow }) => ({
-      ...row,
-      // moving to another target is allowed when it is in this wallet
-      plannedId: keepOrRestore(
+    for (const row of rows) {
+      assertAccessible(
         plannedIds,
         row.plannedId,
-        oldRow?.plannedId,
         'Tried to label invalid planned payment',
-      ),
-      labelId: keepOrRestore(
+      )
+      assertAccessible(
         labelIds,
         row.labelId,
-        oldRow?.labelId,
         'Tried to attach invalid label to planned payment',
-      ),
-    }))
+      )
+    }
+    return rows
   },
 })

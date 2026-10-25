@@ -13,7 +13,6 @@ import { createDrizzleSyncStore } from './store'
 import { pgSyncEvents } from './events'
 import { sessionActive } from '../sessions/sessions.service'
 import { SyncDomainType } from './types'
-import { refuseLostRotations } from './tables/access'
 import type { Executor } from '../db/database'
 // registers every sync table as an import side effect
 import './tables'
@@ -42,7 +41,6 @@ export const syncStream = api.streamInOut<
       store: createDrizzleSyncStore(),
       events: pgSyncEvents,
       sessionActive: (executor: Executor) => sessionActive(sessionId, executor),
-      refuse: refuseLostRotations,
     }
     try {
       await runSyncStream(

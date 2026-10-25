@@ -12,8 +12,12 @@ import {
   walletGrants,
   walletRotations,
 } from '../../db/schema'
-import type { AcceptOptions, SyncInMessage } from '../engine'
-import { Caller, ProtectionError, SyncRefusalError } from '../types'
+import {
+  Caller,
+  ProtectionError,
+  SyncDomainTypeInput,
+  SyncRefusalError,
+} from '../types'
 
 /**
  * Thrown when another session holds the rotation lock of the wallet (docs/security-whitepaper.md, Section 8.3)
@@ -28,7 +32,11 @@ export class WalletLockedError extends SyncRefusalError {
     message: string,
     readonly leaseId: string | null,
   ) {
-    super({ code: 'unavailable', message, ...(leaseId ? { leaseId } : {}) })
+    super({
+      code: 'unavailable',
+      message,
+      ...(leaseId ? { detail: leaseId } : {}),
+    })
   }
 }
 
@@ -377,69 +385,61 @@ export function accessibleRecords(
 }
 
 /**
- * Check one foreign key of an incoming row
- *
- * We keep the value the client sent when its target is in the domain. Otherwise we silently restore the previous value
+ * Throw a ProtectionError if a foreign key of an incoming row is empty or points outside the domain
  *
  * @param accessible The targets in the domain, from one of the `accessible` functions
  * @param id The value the client sent
- * @param oldId The previous value. Undefined when the row is new
- * @param message Error message when the row can't be fixed
- * @throws ProtectionError when a new row points outside the domain
+ * @param message Error message when the target isn't in the domain
  */
-export function keepOrRestore<T extends string | null>(
+export function assertAccessible(
   accessible: Set<string>,
-  id: T,
-  oldId: T | undefined,
+  id: string | null | undefined,
   message: string,
-): T {
-  if (id !== null && accessible.has(id)) {
-    return id
-  }
-  if (oldId === undefined) {
+) {
+  if (!id || !accessible.has(id)) {
     throw new ProtectionError(message)
   }
-  return oldId
 }
 
 /**
- * `keepOrRestore` for a column that may be null. We keep null
+ * Throw a ProtectionError if a foreign key of an incoming row points outside the domain. We accept null, and a column the client left out
  */
-export function keepOrRestoreOptional(
+export function assertAccessibleOptional(
   accessible: Set<string>,
-  id: string | null,
-  oldId: string | null | undefined,
+  id: string | null | undefined,
   message: string,
-): string | null {
-  return id === null ? null : keepOrRestore(accessible, id, oldId, message)
+) {
+  if (id !== null && id !== undefined) {
+    assertAccessible(accessible, id, message)
+  }
 }
 
 /**
- * Get the `refuse` of a batch. It refuses the rows the client sealed under the new key of a rotation its session no longer holds (docs/security-whitepaper.md, Section 8.3)
+ * Get a `refuse` for a domain type. It refuses a row marked `rotating` when the session no longer holds the rotation lock of the row's wallet (docs/security-whitepaper.md, Section 8.3)
  *
  * Once another session took the rotation over, nobody else will ever hold that key
+ *
+ * @param walletOf The wallet whose key seals the row `id` of the domain `domainId`
  */
 export function refuseLostRotations(
-  caller: Caller,
-  { rotating = [] }: Pick<SyncInMessage, 'rotating'>,
-): AcceptOptions['refuse'] {
-  const claims = new Map<string, string>()
-  for (const { walletId, ids } of rotating) {
-    for (const id of ids) {
-      claims.set(id, walletId)
-    }
-  }
-  return async (config, rows, executor) => {
-    const claimed = rows
-      .map((row) => row[config.keys.id] as string)
-      .filter((id) => claims.has(id))
-    if (claimed.length === 0) {
+  walletOf: (domainId: string, id: string) => string,
+): NonNullable<SyncDomainTypeInput['refuse']> {
+  return async (caller, domainId, config, rows, executor) => {
+    const marked = new Map(
+      rows
+        .filter((row) => row.rotating === true)
+        .map((row) => {
+          const id = row[config.keys.id] as string
+          return [id, walletOf(domainId, id)]
+        }),
+    )
+    if (marked.size === 0) {
       return []
     }
     // the access checks locked the grants of these wallets. A takeover waits for those grant locks, so the rotation lock can't move before we commit
-    const walletIds = [...new Set(claimed.map((id) => claims.get(id)!))]
+    const walletIds = [...new Set(marked.values())]
     const locks = await rotationLocks(walletIds, executor)
-    // lease of each claimed wallet's lock, for the wallets whose lock the session doesn't hold
+    // lease of each marked wallet's lock, for the wallets whose lock the session doesn't hold
     const lost = new Map<string, string | null>()
     for (const walletId of walletIds) {
       const lock = locks.find((l) => l.walletId === walletId)
@@ -447,14 +447,14 @@ export function refuseLostRotations(
         lost.set(walletId, lock?.leaseId ?? null)
       }
     }
-    return claimed
-      .filter((id) => lost.has(claims.get(id)!))
-      .map((id) => ({
+    return [...marked]
+      .filter(([, walletId]) => lost.has(walletId))
+      .map(([id, walletId]) => ({
         table: config.name,
         id,
         error: new WalletLockedError(
           'This session no longer holds the rotation lock of this wallet',
-          lost.get(claims.get(id)!)!,
+          lost.get(walletId)!,
         ),
       }))
   }

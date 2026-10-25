@@ -225,8 +225,7 @@ describe('a batch', () => {
       getSyncTable(accountsSync.name),
       caller(ownerId),
       walletId,
-      [{ id: account.id, payload: 'AQ==', opTime: LATER }],
-      [{ walletId, ids: [account.id] }],
+      [{ id: account.id, payload: 'AQ==', opTime: LATER, rotating: true }],
     )
 
     expect(stored!.payload).toBe('AQ==')
@@ -237,17 +236,13 @@ describe('a batch', () => {
     const account = await fixtures.account(walletId)
 
     await expect(
-      write(
-        getSyncTable(accountsSync.name),
-        caller(ownerId),
-        walletId,
-        [{ id: account.id, payload: 'AQ==', opTime: LATER }],
-        [{ walletId, ids: [account.id] }],
-      ),
+      write(getSyncTable(accountsSync.name), caller(ownerId), walletId, [
+        { id: account.id, payload: 'AQ==', opTime: LATER, rotating: true },
+      ]),
     ).rejects.toThrow(WalletLockedError)
   })
 
-  it("has only the rows of a lost rotation refused when it claims several wallets' rotations", async () => {
+  it('refuses only the rows of a lost rotation when it carries rows of several rotations', async () => {
     const ownerId = await fixtures.user()
     const kept = await fixtures.wallet()
     const lost = await fixtures.wallet()
@@ -265,11 +260,8 @@ describe('a batch', () => {
         payload: 'AQ==',
         opTime: LATER,
         deleted: false,
+        rotating: true,
       })),
-      [
-        { walletId: kept, ids: [kept] },
-        { walletId: lost, ids: [lost] },
-      ],
     )
 
     expect(stored).toEqual([expect.objectContaining({ id: kept })])
@@ -285,7 +277,7 @@ describe("an owner's own grant", () => {
   const held = getSyncTable(heldWalletGrantsSync.name)
   const issued = getSyncTable(issuedWalletGrantsSync.name)
 
-  it('always has write access, whatever access level the client sends', async () => {
+  it('is refused when it gives less than write access', async () => {
     const userId = await fixtures.user()
     const claimed = await fixtures.wallet()
     const walletId = await fixtures.wallet()
@@ -298,20 +290,22 @@ describe("an owner's own grant", () => {
       deleted: false,
     }
 
-    const [claim] = await write(held, caller(userId), userId, [
-      newGrant({
-        walletId: claimed,
-        userId,
-        grantedBy: userId,
-        accessLevel: 'read',
-      }),
-    ])
-    const [viaHeld] = await write(held, caller(userId), userId, [downgrade])
-    const [viaIssued] = await write(issued, caller(userId), userId, [downgrade])
-
-    expect(claim).toMatchObject({ accessLevel: 'write' })
-    expect(viaHeld).toMatchObject({ accessLevel: 'write' })
-    expect(viaIssued).toMatchObject({ accessLevel: 'write' })
+    await expect(
+      write(held, caller(userId), userId, [
+        newGrant({
+          walletId: claimed,
+          userId,
+          grantedBy: userId,
+          accessLevel: 'read',
+        }),
+      ]),
+    ).rejects.toThrow(ProtectionError)
+    await expect(
+      write(held, caller(userId), userId, [downgrade]),
+    ).rejects.toThrow(ProtectionError)
+    await expect(
+      write(issued, caller(userId), userId, [downgrade]),
+    ).rejects.toThrow(ProtectionError)
   })
 
   it('can only be rewritten by the rotating session during a rotation', async () => {
@@ -338,27 +332,24 @@ describe("an owner's own grant", () => {
 describe('a held grant', () => {
   const held = getSyncTable(heldWalletGrantsSync.name)
 
-  it('can claim a wallet nobody holds, always for the caller', async () => {
+  it('can claim a wallet nobody holds, only for the caller', async () => {
     const userId = await fixtures.user()
     const otherId = await fixtures.user()
     const walletId = await fixtures.wallet()
 
+    // a client claiming the wallet for another user, or in another user's name
+    for (const someone of [
+      { userId: otherId, grantedBy: userId },
+      { userId, grantedBy: otherId },
+    ]) {
+      await expect(
+        write(held, caller(userId), userId, [
+          newGrant({ walletId, ...someone }),
+        ]),
+      ).rejects.toThrow(ProtectionError)
+    }
     const [stored] = await write(held, caller(userId), userId, [
-      {
-        id: crypto.randomUUID(),
-        walletId,
-        // a client claiming the wallet for another user, or in another user's name
-        userId: otherId,
-        grantedBy: otherId,
-        accessLevel: 'write',
-        grantedAt: LATER,
-        cipher: 'AA==',
-        encDomainKey: 'AA==',
-        cipherSuite: 'suite',
-        signature: 'AA==',
-        opTime: LATER,
-        deleted: false,
-      },
+      newGrant({ walletId, userId, grantedBy: userId }),
     ])
 
     expect(stored).toMatchObject({ userId, grantedBy: userId, walletId })
@@ -469,20 +460,20 @@ describe('a held grant', () => {
   it('cannot be rewritten by its holder when another user issued it', async () => {
     const { holderId, walletId, held: grant } = await shared('read')
 
-    const [stored] = await write(held, caller(holderId), holderId, [
-      {
-        id: grant.id,
-        walletId,
-        // a holder trying to point their grant at a key they chose
-        encDomainKey: 'AQ==',
-        cipher: 'AQ==',
-        accessLevel: 'write',
-        opTime: LATER,
-        deleted: false,
-      },
-    ])
-
-    expect(stored).toEqual(grant)
+    await expect(
+      write(held, caller(holderId), holderId, [
+        {
+          id: grant.id,
+          walletId,
+          // a holder trying to point their grant at a key they chose
+          encDomainKey: 'AQ==',
+          cipher: 'AQ==',
+          accessLevel: 'write',
+          opTime: LATER,
+          deleted: false,
+        },
+      ]),
+    ).rejects.toThrow(ProtectionError)
   })
 
   it('cannot be restored by its holder once deleted', async () => {
@@ -497,11 +488,30 @@ describe('a held grant', () => {
       deleted: true,
     })
 
+    await expect(
+      write(held, caller(holderId), holderId, [
+        { id: revoked.id, walletId, opTime: LATER, deleted: false },
+      ]),
+    ).rejects.toThrow(ProtectionError)
+  })
+
+  it('can be deleted by its holder once its issuer deleted it', async () => {
+    const ownerId = await fixtures.user()
+    const holderId = await fixtures.user()
+    const walletId = await fixtures.wallet()
+    await fixtures.grant({ userId: ownerId, walletId, grantedBy: ownerId })
+    const revoked = await fixtures.grant({
+      userId: holderId,
+      walletId,
+      grantedBy: ownerId,
+      deleted: true,
+    })
+
     const [stored] = await write(held, caller(holderId), holderId, [
-      { id: revoked.id, walletId, opTime: LATER, deleted: false },
+      { id: revoked.id, walletId, opTime: LATER, deleted: true },
     ])
 
-    expect(stored).toEqual(revoked)
+    expect(stored).toMatchObject({ id: revoked.id, deleted: true })
   })
 
   it('cannot be moved to another wallet or user', async () => {
@@ -515,25 +525,17 @@ describe('a held grant', () => {
       grantedBy: ownerId,
     })
 
-    const [stored] = await write(held, caller(ownerId), ownerId, [
-      {
-        id: grant.id,
-        walletId: elsewhere,
-        userId: victimId,
-        grantedBy: victimId,
-        encDomainKey: 'AQ==',
-        opTime: LATER,
-        deleted: false,
-      },
-    ])
-
-    expect(stored).toMatchObject({
-      walletId,
-      userId: ownerId,
-      grantedBy: ownerId,
-      // a rotation rewraps the key, so that field does change
-      encDomainKey: 'AQ==',
-    })
+    for (const moved of [
+      { walletId: elsewhere },
+      { userId: victimId },
+      { grantedBy: victimId },
+    ]) {
+      await expect(
+        write(held, caller(ownerId), ownerId, [
+          { id: grant.id, ...moved, opTime: LATER, deleted: false },
+        ]),
+      ).rejects.toThrow(ProtectionError)
+    }
   })
 })
 
@@ -564,29 +566,21 @@ describe('an issued grant', () => {
     ).rejects.toThrow(ProtectionError)
   })
 
-  it('is stored with the caller as its issuer, whatever issuer the client sent', async () => {
+  it("cannot be issued in another user's name", async () => {
     const { ownerId, walletId } = await shared('write')
     const strangerId = await fixtures.user()
     const someoneElse = await fixtures.user()
 
-    const [stored] = await write(issued, caller(ownerId), ownerId, [
-      {
-        id: crypto.randomUUID(),
-        walletId,
-        userId: strangerId,
-        grantedBy: someoneElse,
-        accessLevel: 'read',
-        grantedAt: LATER,
-        cipher: 'AA==',
-        encDomainKey: 'AA==',
-        cipherSuite: 'suite',
-        signature: 'AA==',
-        opTime: LATER,
-        deleted: false,
-      },
-    ])
-
-    expect(stored).toMatchObject({ grantedBy: ownerId, userId: strangerId })
+    await expect(
+      write(issued, caller(ownerId), ownerId, [
+        newGrant({
+          walletId,
+          userId: strangerId,
+          grantedBy: someoneElse,
+          accessLevel: 'read',
+        }),
+      ]),
+    ).rejects.toThrow(ProtectionError)
   })
 
   it("cannot be issued by a holder who may write but doesn't own the wallet", async () => {
@@ -628,27 +622,29 @@ describe('an issued grant', () => {
     ).rejects.toThrow(FutureRowError)
   })
 
-  it('keeps its wallet and grantee when rewritten', async () => {
-    const { ownerId, walletId, held: grant } = await shared('read')
+  it('cannot be moved to another wallet or grantee when rewritten', async () => {
+    const { ownerId, held: grant } = await shared('read')
     const { walletId: elsewhere } = await shared('write')
     const strangerId = await fixtures.user()
 
+    for (const moved of [{ walletId: elsewhere }, { userId: strangerId }]) {
+      await expect(
+        write(issued, caller(ownerId), ownerId, [
+          {
+            id: grant.id,
+            ...moved,
+            accessLevel: 'write',
+            opTime: LATER,
+            deleted: false,
+          },
+        ]),
+      ).rejects.toThrow(ProtectionError)
+    }
     const [stored] = await write(issued, caller(ownerId), ownerId, [
-      {
-        id: grant.id,
-        walletId: elsewhere,
-        userId: strangerId,
-        accessLevel: 'write',
-        opTime: LATER,
-        deleted: false,
-      },
+      { id: grant.id, accessLevel: 'write', opTime: LATER, deleted: false },
     ])
 
-    expect(stored).toMatchObject({
-      walletId,
-      userId: grant.userId,
-      accessLevel: 'write',
-    })
+    expect(stored).toMatchObject({ accessLevel: 'write' })
   })
 
   it('is refused as invalid when its grantee already holds a grant on the wallet', async () => {
@@ -830,6 +826,16 @@ describe('the rows of a batch', () => {
     )
 
     expect(stored).toMatchObject({ id: walletId, payload: 'AQ==' })
+  })
+
+  it('are refused as invalid when they leave a required column empty', async () => {
+    const { ownerId, walletId } = await shared('write')
+
+    await expect(
+      write(account, caller(ownerId), walletId, [
+        { ...sealedRow, id: crypto.randomUUID(), walletId, payload: null },
+      ]),
+    ).rejects.toThrow(InvalidRowError)
   })
 
   it('are refused as invalid when an id is not a UUID', async () => {

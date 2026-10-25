@@ -17,10 +17,9 @@ import {
   walletRotations,
   wallets,
 } from '../../db/schema'
-import { acceptWrites, Refusal, RotationClaim } from '../engine'
-import { refuseLostRotations } from './access'
+import { acceptWrites } from '../engine'
 import { createDrizzleSyncStore } from '../store'
-import { Caller, Row, SyncTableConfig } from '../types'
+import { Caller, Refusal, Row, SyncTableConfig } from '../types'
 
 // fixtures for the `*.db.test.ts` suites
 // nothing reads key material, so binary columns hold one byte and cipher suites are placeholders
@@ -50,7 +49,6 @@ const sealed = { payload: MATERIAL, cipherSuite: 'suite' }
 /**
  * Store one batch the way a stream does, then roll it back
  *
- * @param rotating Rows the client sealed under the new key of a rotation it runs, per wallet
  * @returns The stored version of each row, in the order written, and the rows refused. A row rejected by last-write-wins comes back unchanged
  */
 export async function attempt(
@@ -58,7 +56,6 @@ export async function attempt(
   who: Caller,
   domainId: string,
   rows: Row[],
-  rotating?: RotationClaim[],
 ): Promise<{ stored: Row[]; refused: Refusal[] }> {
   let stored: Row[] = []
   let refused: Refusal[] = []
@@ -70,7 +67,6 @@ export async function attempt(
         domainId,
         [{ table: config.name, rows }],
         createDrizzleSyncStore(tx),
-        { refuse: refuseLostRotations(who, { rotating }) },
       )
       refused = accepted.refused
       const ids = accepted.stored.flatMap(({ rows }) =>
@@ -105,15 +101,8 @@ export async function write(
   who: Caller,
   domainId: string,
   rows: Row[],
-  rotating?: RotationClaim[],
 ): Promise<Row[]> {
-  const { stored, refused } = await attempt(
-    config,
-    who,
-    domainId,
-    rows,
-    rotating,
-  )
+  const { stored, refused } = await attempt(config, who, domainId, rows)
   if (refused[0]) {
     throw refused[0].error
   }

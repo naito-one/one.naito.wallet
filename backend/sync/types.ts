@@ -142,7 +142,7 @@ export interface Caller {
 export class SyncPermissionError extends Error {}
 
 /**
- * Thrown by `SyncTableInput.protect` when the row cannot be silently fixed
+ * Thrown by `SyncTableInput.protect` when the user must not write the row
  */
 export class ProtectionError extends Error {}
 
@@ -198,11 +198,24 @@ export interface SyncError {
     | 'internal'
   message: string
   /**
-   * With `unavailable`, the lease of the rotation lock we saw. Unset if nobody held it
-   *
-   * The client compares it to the wallet's `rotation_lease`. A different value means the rotation moved on after the server sent the refusal
+   * Value the client compares with its own state, such as the lease of the rotation lock behind an `unavailable` refusal. Set by a rule of the domain type
    */
-  leaseId?: string
+  detail?: string
+}
+
+/**
+ * A row we refused, and why
+ */
+export interface Refusal {
+  /**
+   * Name of the registration the row was sent under
+   */
+  table: string
+  id: string
+  /**
+   * A `SyncPermissionError`, `ProtectionError`, `InvalidRowError`, `FutureRowError`, `SyncRefusalError` or `ParentRefusedError`. `toSyncError` gives its code
+   */
+  error: Error
 }
 
 /**
@@ -254,6 +267,18 @@ export interface SyncDomainTypeInput {
     domainId: string,
     executor: Executor,
   ) => Promise<boolean>
+  /**
+   * Get the rows to refuse for a rule that holds for every table of the domain type, such as a rotation the session lost. Runs in the transaction storing the rows, after `protect`
+   *
+   * @param rows The rows `protect` kept, as the client sent them. They still carry the fields that aren't columns, such as `rotating`
+   */
+  refuse?: (
+    caller: Caller,
+    domainId: string,
+    config: SyncTableConfig,
+    rows: Row[],
+    executor: Executor,
+  ) => Promise<Refusal[]>
 }
 
 /**
@@ -295,11 +320,11 @@ export interface SyncTableInput<T extends PgTable = PgTable> {
    */
   visible?: SQL
   /**
-   * Overwrite the columns the user must not change, so a row can't move to a domain the user has no access to
+   * Refuse a row the user must not write, such as one moving to a domain the user has no access to
    *
-   * When a write has an `oldRow`, prefer silently restoring its valid values. Throw when a row can't be fixed
+   * Refuse rather than restore the stored values, because the client keeps the row it sent. Only overwrite a column the server owns, such as `rotationLease`
    *
-   * The domain type's `canWrite` already checked write access to a wallet domain. A table in the domain of a user checks write access here instead. The id column is always safe. Every table defines this function, even with nothing to overwrite
+   * The domain type's `canWrite` already checked write access to a wallet domain. A table in the domain of a user checks write access here instead. The id column is always safe. Every table defines this function, even with nothing to check
    *
    * It takes a whole batch, so a table checking foreign keys reads each column's targets in one query. `eachRow` adapts a function protecting one row
    *
@@ -307,8 +332,8 @@ export interface SyncTableInput<T extends PgTable = PgTable> {
    * @param writes Each incoming row merged onto its stored version, with that stored version when it exists
    * @param caller Who is writing. A table in the domain of a user uses it to check write access per row
    * @param executor The transaction the rows are stored in
-   * @returns The rows with only valid column values, in the order of `writes`
-   * @throws ProtectionError when a row can't be fixed. We refuse that row and store the others. A FutureRowError or SyncRefusalError refuses it too, with its own code
+   * @returns The rows to store, in the order of `writes`
+   * @throws ProtectionError when the user must not write a row. We refuse that row and store the others. A FutureRowError or SyncRefusalError refuses it too, with its own code
    */
   protect: (
     domainId: string,

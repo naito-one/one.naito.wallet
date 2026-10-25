@@ -180,7 +180,8 @@ CREATE TABLE "wallet_grants" (
 --> statement-breakpoint
 CREATE TABLE "wallet_rotations" (
 	"wallet_id" uuid PRIMARY KEY NOT NULL,
-	"lease_id" uuid NOT NULL
+	"lease_id" uuid,
+	"synced_at" timestamp with time zone NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "wallets" (

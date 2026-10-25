@@ -215,14 +215,6 @@ export namespace sync {
     }
 
     /**
-     * Rows of one wallet that the client sealed under the new key of a rotation it runs
-     */
-    export interface RotationClaim {
-        walletId: string
-        ids: string[]
-    }
-
-    /**
      * A row of any sync table. The typed rows are in each `sync/tables/*.ts` file
      */
     export type Row = { [key: string]: any }
@@ -248,11 +240,9 @@ export namespace sync {
         code: "permission_denied" | "invalid_argument" | "unavailable" | "not_found" | "out_of_range" | "aborted" | "unauthenticated" | "internal"
         message: string
         /**
-         * With `unavailable`, the lease of the rotation lock we saw. Unset if nobody held it
-         * 
-         * The client compares it to the `rotation_lease` of the wallet, to tell a refusal sent before the rotation moved on
+         * What the rule that refused the row saw, for the client to compare with what it holds. Set by a rule of the domain type, such as the lease of the rotation lock behind `unavailable`
          */
-        leaseId?: string
+        detail?: string
     }
 
     export interface SyncHandshake {
@@ -289,13 +279,6 @@ export namespace sync {
          * We store them in this order, in one transaction, so a child's checks see the parent stored before it. The client sends them in registry order
          */
         segments: Segment[]
-
-        /**
-         * The rows of this batch sealed under the new key of a rotation the client runs (docs/security-whitepaper.md, Section 8.3)
-         * 
-         * We refuse those rows unless the session still holds the rotation lock of their wallet. Once another session took the rotation over, nobody else will ever hold that key
-         */
-        rotating?: RotationClaim[]
     }
 
     export interface SyncOutMessage {

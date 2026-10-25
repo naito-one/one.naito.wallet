@@ -3,6 +3,7 @@ import {
   eq,
   getTableColumns,
   inArray,
+  isNotNull,
   isNull,
   not,
   notInArray,
@@ -75,10 +76,7 @@ export function createLocalStore(db: LocalDb) {
         ),
       ),
     )
-  const moveCursor = (
-    executor: LocalDb | LocalTx,
-    cursor: { stream: string; syncedAt: Date },
-  ) =>
+  const moveCursor = (executor: LocalDb | LocalTx, cursor: schema.SyncCursor) =>
     executor
       .insert(syncCursors)
       .values(cursor)
@@ -100,7 +98,7 @@ export function createLocalStore(db: LocalDb) {
     async applyRemote(
       table: ClientSyncTable,
       rows: Row[],
-      cursor?: { stream: string; syncedAt: Date },
+      cursor?: schema.SyncCursor,
       undecoded: schema.SyncUndecoded[] = [],
       walletId?: string,
     ) {
@@ -175,7 +173,7 @@ export function createLocalStore(db: LocalDb) {
     /**
      * Move a stream's cursor forward to `syncedAt`. A cursor never moves back
      */
-    async moveCursor(cursor: { stream: string; syncedAt: Date }) {
+    async moveCursor(cursor: schema.SyncCursor) {
       await moveCursor(db, cursor)
     },
 
@@ -228,13 +226,16 @@ export function createLocalStore(db: LocalDb) {
 
     /**
      * Rows of `table` in `domainId` waiting in the outbox, oldest first
+     *
+     * @param within Wallets whose rows we keep, for a table with a wallet column. Empty keeps every wallet
      */
     queuedRows(
       table: ClientSyncTable,
       domainId: string,
       limit: number,
+      within: string[] = [],
     ): Promise<Row[]> {
-      return queuedRows(db, table, domainId, limit)
+      return queuedRows(db, table, domainId, limit, { within })
     },
 
     /**
@@ -412,42 +413,37 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
-     * Store the lease of the wallets the server reports as rotating, from rows still in their wire form
+     * Store the rotation flag of each wallet of `wire`, unless the stored flag is newer
      *
-     * We read the wire form, so a wallet that can't be opened yet still reports it
+     * We read the wire form, so a wallet that can't be opened yet still reports its flag
      */
     async saveRotationFlags(wire: Row[]) {
-      const rotating = wire
-        .filter((row) => typeof row.rotationLease === 'string')
+      const flags = wire
+        // a missing value doesn't clear the flag, or we would offer actions the server refuses
+        .filter(
+          (row) =>
+            typeof row.rotationLease === 'string' || row.rotationLease === null,
+        )
         .map((row) => ({
           walletId: row.id as string,
-          leaseId: row.rotationLease as string,
+          leaseId: row.rotationLease as string | null,
+          syncedAt: new Date(row.syncedAt as string),
         }))
-      // a missing value doesn't clear the flag, or we would offer actions the server refuses
-      const settled = wire
-        .filter((row) => row.rotationLease === null)
-        .map((row) => row.id as string)
-      if (rotating.length === 0 && settled.length === 0) {
+        .filter((flag) => !isNaN(flag.syncedAt.valueOf()))
+      if (flags.length === 0) {
         return
       }
-      await db.transaction(async (tx) => {
-        if (settled.length > 0) {
-          await tx
-            .delete(schema.walletRotations)
-            .where(inArray(schema.walletRotations.walletId, settled))
-        }
-        if (rotating.length > 0) {
-          await tx
-            .insert(schema.walletRotations)
-            .values(rotating)
-            .onConflictDoUpdate({
-              target: schema.walletRotations.walletId,
-              set: buildConflictUpdateColumns(schema.walletRotations, [
-                'leaseId',
-              ]),
-            })
-        }
-      })
+      await db
+        .insert(schema.walletRotations)
+        .values(flags)
+        .onConflictDoUpdate({
+          target: schema.walletRotations.walletId,
+          set: buildConflictUpdateColumns(schema.walletRotations, [
+            'leaseId',
+            'syncedAt',
+          ]),
+          setWhere: sql`excluded.synced_at >= ${schema.walletRotations.syncedAt}`,
+        })
     },
 
     /**
@@ -699,9 +695,19 @@ export function createLocalStore(db: LocalDb) {
 export type LocalStore = ReturnType<typeof createLocalStore>
 
 /**
+ * Query the wallets the server reports as rotating
+ */
+export function flaggedWallets(db: LocalDb) {
+  return db
+    .select({ walletId: schema.walletRotations.walletId })
+    .from(schema.walletRotations)
+    .where(isNotNull(schema.walletRotations.leaseId))
+}
+
+/**
  * Rows of `table` in `domainId` waiting in the outbox, oldest first
  *
- * @param exclude `wallets`: wallets whose rows we leave out. `held`: wallets whose rows we leave out, except deletions. `ids`: rows we leave out
+ * @param filters `within`: wallets whose rows we keep, all if empty. `wallets`: wallets whose rows we leave out. `held`: wallets whose rows we leave out, except deletions. `ids`: rows we leave out
  */
 async function queuedRows(
   executor: LocalDb | LocalTx,
@@ -709,12 +715,21 @@ async function queuedRows(
   domainId: string,
   limit: number,
   {
+    within = [],
     wallets = [],
     held = [],
     ids = [],
-  }: { wallets?: string[]; held?: string[]; ids?: string[] } = {},
+  }: {
+    within?: string[]
+    wallets?: string[]
+    held?: string[]
+    ids?: string[]
+  } = {},
 ): Promise<Row[]> {
   const conditions = [eq(table.domain, domainId)]
+  if (table.wallet && within.length > 0) {
+    conditions.push(inArray(table.wallet, within))
+  }
   if (table.wallet && wallets.length > 0) {
     conditions.push(notInArray(table.wallet, wallets))
   }
