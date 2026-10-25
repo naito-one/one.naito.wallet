@@ -1,7 +1,12 @@
 import { and, eq, getTableColumns, isNull } from 'drizzle-orm'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
-import { contentRows, type ClientSyncTable, type Row } from '~/sync/registry'
+import {
+  contentRows,
+  tablesOf,
+  type ClientSyncTable,
+  type Row,
+} from '~/sync/registry'
 import { createLocalStore, type LocalTx } from '~/sync/store'
 import { insertDefaultCategories } from './categories'
 import type { ImportDetection } from './import/types'
@@ -52,14 +57,13 @@ async function insertWallet(tx: LocalTx, id: string, input: WalletInput) {
 }
 
 /**
- * Store the rows of a wallet as given, parents first
+ * Store the rows of a wallet as given, in registry order, so parents come first
  */
 export async function writeContents(
   tx: LocalTx,
   contents: Map<ClientSyncTable, Row[]>,
 ) {
-  const tables = [...contents.keys()].sort((a, b) => a.level - b.level)
-  for (const table of tables) {
+  for (const table of tablesOf('wallet').filter((t) => contents.has(t))) {
     const rows = contents.get(table)!
     if (rows.length > 0) {
       await tx.insert(table.table).values(rows)
@@ -185,7 +189,7 @@ export async function claimLocalWallets() {
  *
  * When the owner leaves, we delete the wallet and every grant on it for everyone (docs/security-whitepaper.md, Section 8.2). Anyone else only drops their own grant
  *
- * A row whose parent hasn't arrived can't be traced to the wallet, so it stays on this device. The caller downloads `PARENT_TABLES` first when it can, because the download needs the grant we drop here
+ * A row whose parent hasn't arrived can't be traced to the wallet, so it stays on this device. The stream of the wallet sends parents first, so that only happens when its initial sync was cut short
  *
  * @param grant The current user's own grant on the wallet. Undefined for a wallet created without an account
  */
@@ -286,8 +290,7 @@ export function remapWallet(
 
   const copies = new Map<ClientSyncTable, Row[]>()
   // parents first, so a row whose parent was left out is left out too
-  const tables = [...contents.keys()].sort((a, b) => a.level - b.level)
-  for (const table of tables) {
+  for (const table of tablesOf('wallet').filter((t) => contents.has(t))) {
     const kept: Row[] = []
     for (const row of contents.get(table)!) {
       const copy = copyWithIds(table, row, idMatcher)

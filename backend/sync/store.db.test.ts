@@ -64,7 +64,8 @@ describe('an upsert', () => {
       const account = await fixtures.account(walletId)
       const notification = notified(account.id)
 
-      await createDrizzleSyncStore(config()).upsert(
+      await createDrizzleSyncStore().upsert(
+        config(),
         [{ ...account, payload: 'AQ==', opTime: LATER }],
         origin,
       )
@@ -81,7 +82,7 @@ describe('an upsert', () => {
       const walletId = await fixtures.wallet()
       const account = await fixtures.account(walletId)
 
-      const syncedAt = await createDrizzleSyncStore(config(), tx).upsert([
+      const syncedAt = await createDrizzleSyncStore(tx).upsert(config(), [
         { ...account, payload: 'AQ==', opTime: LATER },
       ])
 
@@ -99,7 +100,7 @@ describe('an upsert', () => {
       const walletId = await fixtures.wallet()
       const account = await fixtures.account(walletId)
 
-      const syncedAt = await createDrizzleSyncStore(config(), tx).upsert([
+      const syncedAt = await createDrizzleSyncStore(tx).upsert(config(), [
         { ...account, payload: 'AQ==' },
       ])
 
@@ -123,12 +124,12 @@ describe('an incremental sync', () => {
         .where(eq(accounts.id, deleted.id))
       // after every row was stored, so only the deleted rows can match
       const since = new Date(Date.now() + 60 * 1000)
-      const store = createDrizzleSyncStore(config(), tx)
+      const store = createDrizzleSyncStore(tx)
 
       const ids = async (withDeleted: boolean) =>
-        (await store.selectInitial(walletId, { since, withDeleted })).map(
-          (row) => row.id,
-        )
+        (
+          await store.selectInitial(config(), walletId, { since, withDeleted })
+        ).map((row) => row.id)
 
       expect(await ids(true)).toEqual([deleted.id])
       expect(await ids(false)).toEqual([])

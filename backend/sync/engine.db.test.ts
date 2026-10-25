@@ -1,17 +1,18 @@
-import { inArray, sql } from 'drizzle-orm'
+import { eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, describe, expect, it } from 'vitest'
 import { db, ensureListening, subscriber } from '../db/database'
-import { accounts } from '../db/schema'
+import { accounts, records, walletGrants } from '../db/schema'
 import { MAX_CLOCK_SKEW } from '../lib/shared'
 import { runSyncStream, SyncOutMessage } from './engine'
-import { createPgSyncEvents } from './events'
-import { getSyncTable } from './registry'
+import { pgSyncEvents } from './events'
 import { createDrizzleSyncStore } from './store'
-import { accountsSync } from './tables/accounts'
 import { heldRotations } from './tables/access'
+import { userDomain, walletDomain } from './tables/domains'
 import { caller, createFixtures, LATER } from './tables/fixtures'
 import { TestStream } from './testStream'
-import { SyncStore } from './types'
+import { SyncDomainType, SyncStore } from './types'
+// registers every sync table
+import './tables'
 
 // runs a sync stream against Postgres, with the real triggers and change notifications
 // notifications are only sent on commit, so these fixtures are committed and cleaned up
@@ -21,27 +22,28 @@ afterAll(async () => {
   await subscriber.close()
 })
 
-const config = () => getSyncTable(accountsSync.name)
-
 /**
- * Open a stream on the accounts of `walletId` for `userId`
+ * Open a stream on the domain `domainId` for `userId`, a wallet unless `domainType` says otherwise
  *
  * @returns The stream and the promise of `runSyncStream`
  */
 function open(
   userId: string,
-  walletId: string,
-  store: SyncStore = createDrizzleSyncStore(config()),
+  domainId: string,
+  {
+    domainType = walletDomain,
+    store = createDrizzleSyncStore(),
+  }: { domainType?: SyncDomainType; store?: SyncStore } = {},
 ) {
   const stream = new TestStream()
   const run = runSyncStream(
-    config(),
+    domainType,
     caller(userId),
-    { table: config().name, domainId: walletId },
+    { domainType: domainType.name, domainId },
     stream,
     {
       store,
-      events: createPgSyncEvents(config().channel),
+      events: pgSyncEvents,
       sessionActive: async () => true,
       heldRotations: (walletIds, executor) =>
         heldRotations(caller(userId), walletIds, executor),
@@ -53,7 +55,177 @@ function open(
 const sends = (id: string) => (msg: SyncOutMessage) =>
   msg.rows.some((row) => row.id === id)
 
+// a sealed row of a wallet table, newer than every fixture
+const sealedRow = (fields: Record<string, unknown>) => ({
+  id: crypto.randomUUID(),
+  payload: 'AA==',
+  cipherSuite: 'suite',
+  opTime: LATER.toISOString(),
+  deleted: false,
+  ...fields,
+})
+
 describe('a sync stream', () => {
+  it('sends the initial rows of every table of its domain in registry order, each marked initial once', async () => {
+    const fixtures = createFixtures()
+    try {
+      const userId = await fixtures.user()
+      const walletId = await fixtures.wallet()
+      await fixtures.grant({ userId, walletId, grantedBy: userId })
+      const account = await fixtures.account(walletId)
+      const category = await fixtures.category(walletId)
+      const record = await fixtures.record(account.id, category.id)
+      const { stream, run } = open(userId, walletId)
+
+      await stream.until(
+        (msg) => msg.initial === true && msg.table === 'record_labels',
+      )
+
+      expect(stream.sent.map((msg) => msg.table)).toEqual(
+        walletDomain.registrations.map((config) => config.name),
+      )
+      expect(stream.sent.every((msg) => msg.initial)).toBe(true)
+      const ids = (table: string) =>
+        stream.sent
+          .filter((msg) => msg.table === table)
+          .flatMap((msg) => msg.rows.map((row) => row.id))
+      expect(ids('accounts')).toEqual([account.id])
+      expect(ids('records')).toEqual([record.id])
+
+      stream.end()
+      await run
+    } finally {
+      await fixtures.cleanup()
+    }
+  })
+
+  it('stores a new account and a record of it sent in the same batch', async () => {
+    const fixtures = createFixtures()
+    try {
+      const userId = await fixtures.user()
+      const walletId = await fixtures.wallet()
+      await fixtures.grant({ userId, walletId, grantedBy: userId })
+      const category = await fixtures.category(walletId)
+      const { stream, run } = open(userId, walletId)
+      const account = sealedRow({ walletId })
+      const record = sealedRow({
+        accountId: account.id,
+        categoryId: category.id,
+      })
+
+      await stream.push({
+        batch: 'parent-and-child',
+        segments: [
+          { table: 'accounts', rows: [account] },
+          { table: 'records', rows: [record] },
+        ],
+      })
+      const ack = await stream.until((msg) => msg.ack === 'parent-and-child')
+      const [stored] = await db
+        .select({ accountId: records.accountId })
+        .from(records)
+        .where(eq(records.id, record.id))
+
+      expect(ack.refused).toBeUndefined()
+      expect(stored).toEqual({ accountId: account.id })
+
+      stream.end()
+      await run
+    } finally {
+      await fixtures.cleanup()
+    }
+  })
+
+  it('refuses as aborted a record whose new account is refused in the same batch', async () => {
+    const fixtures = createFixtures()
+    try {
+      const userId = await fixtures.user()
+      const walletId = await fixtures.wallet()
+      await fixtures.grant({ userId, walletId, grantedBy: userId })
+      const category = await fixtures.category(walletId)
+      const { stream, run } = open(userId, walletId)
+      const account = sealedRow({
+        walletId,
+        opTime: new Date(Date.now() + MAX_CLOCK_SKEW + 60 * 1000).toISOString(),
+      })
+      const record = sealedRow({
+        accountId: account.id,
+        categoryId: category.id,
+      })
+
+      await stream.push({
+        batch: 'held-back',
+        segments: [
+          { table: 'accounts', rows: [account] },
+          { table: 'records', rows: [record] },
+        ],
+      })
+      const ack = await stream.until((msg) => msg.ack === 'held-back')
+
+      // the client keeps both rows queued, so the record is sent again with its account
+      expect(ack.refused).toEqual([
+        {
+          table: 'accounts',
+          id: account.id,
+          error: expect.objectContaining({ code: 'out_of_range' }),
+        },
+        {
+          table: 'records',
+          id: record.id,
+          error: expect.objectContaining({ code: 'aborted' }),
+        },
+      ])
+
+      stream.end()
+      await run
+    } finally {
+      await fixtures.cleanup()
+    }
+  })
+
+  it('pushes a change to a grant under each registration of its domain that carries it', async () => {
+    const fixtures = createFixtures()
+    try {
+      const userId = await fixtures.user()
+      const walletId = await fixtures.wallet()
+      // a claim is issued by its holder, so the user's stream carries it as held and as issued
+      const grant = await fixtures.grant({
+        userId,
+        walletId,
+        grantedBy: userId,
+      })
+      const { stream, run } = open(userId, userId, { domainType: userDomain })
+      // the user's stream sends the wallets last
+      await stream.until(
+        (msg) => msg.initial === true && msg.table === 'wallets',
+      )
+      const initial = stream.sent.length
+
+      await db
+        .update(walletGrants)
+        .set({ opTime: LATER })
+        .where(eq(walletGrants.id, grant.id))
+      await stream.until(
+        (msg) =>
+          !msg.initial &&
+          msg.table === 'wallet_grants_issued' &&
+          sends(grant.id)(msg),
+      )
+
+      expect(
+        stream.sent.slice(initial).map((msg) => [msg.table, msg.rows.length]),
+      ).toEqual([
+        ['wallet_grants_held', 1],
+        ['wallet_grants_issued', 1],
+      ])
+
+      stream.end()
+      await run
+    } finally {
+      await fixtures.cleanup()
+    }
+  })
+
   it('acknowledges a batch with the rows it refused and why, stores the others, and stays open', async () => {
     const fixtures = createFixtures()
     try {
@@ -77,24 +249,29 @@ describe('a sync stream', () => {
         opTime: new Date(Date.now() + MAX_CLOCK_SKEW + 60 * 1000).toISOString(),
       })
 
-      await stream.push({ batch: 'mixed', rows: [accepted, notUuid, ahead] })
+      await stream.push({
+        batch: 'mixed',
+        segments: [{ table: 'accounts', rows: [accepted, notUuid, ahead] }],
+      })
       const ack = await stream.until((msg) => msg.ack === 'mixed')
       // a row is only deleted with its wallet, which the fixtures clean up
       const stored = await db
         .select({ id: accounts.id })
         .from(accounts)
         .where(inArray(accounts.id, [accepted.id, ahead.id]))
-      await stream.push({ batch: 'next', rows: [] })
+      await stream.push({ batch: 'next', segments: [] })
       await stream.until((msg) => msg.ack === 'next')
 
       expect(stored).toEqual([{ id: accepted.id }])
       expect(ack.refused).toEqual(
         expect.arrayContaining([
           {
+            table: 'accounts',
             id: notUuid.id,
             error: expect.objectContaining({ code: 'invalid_argument' }),
           },
           {
+            table: 'accounts',
             id: ahead.id,
             error: expect.objectContaining({ code: 'out_of_range' }),
           },
@@ -138,12 +315,12 @@ describe('a sync stream', () => {
 
       await stream.push({
         batch: 'read-only',
-        rows: [account(stored.id), added],
+        segments: [{ table: 'accounts', rows: [account(stored.id), added] }],
       })
       const pushed = await stream.until(
         (msg) => !msg.initial && sends(stored.id)(msg),
       )
-      await stream.push({ batch: 'next', rows: [] })
+      await stream.push({ batch: 'next', segments: [] })
       await stream.until((msg) => msg.ack === 'next')
 
       const ack = stream.sent.findIndex((msg) => msg.ack === 'read-only')
@@ -168,15 +345,17 @@ describe('a sync stream', () => {
       const userId = await fixtures.user()
       const walletId = await fixtures.wallet()
       await fixtures.grant({ userId, walletId, grantedBy: userId })
-      const store = createDrizzleSyncStore(config())
+      const store = createDrizzleSyncStore()
       let late: Promise<{ id: string }> | undefined
       const { stream, run } = open(userId, walletId, {
-        ...store,
-        async selectInitial(domainId, filter) {
-          const rows = await store.selectInitial(domainId, filter)
-          late = fixtures.account(walletId)
-          await late
-          return rows
+        store: {
+          ...store,
+          async snapshot(fn) {
+            const rows = await store.snapshot(fn)
+            late = fixtures.account(walletId)
+            await late
+            return rows
+          },
         },
       })
 

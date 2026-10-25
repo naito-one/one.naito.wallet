@@ -4,7 +4,6 @@ import { useBlackText } from '~/utils'
 
 definePageMeta({
   layout: 'wallet',
-  sync: ['labels'],
 })
 
 const route = useRoute()

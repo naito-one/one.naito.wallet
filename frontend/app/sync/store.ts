@@ -16,6 +16,7 @@ import { tombstone } from './codec'
 import {
   syncTableList,
   syncTables,
+  tablesOf,
   type ClientSyncTable,
   type Row,
 } from './registry'
@@ -45,6 +46,13 @@ class ForeignRowsError extends Error {
 /**
  * Everything the sync engine reads and writes in the local database
  */
+// joins a table onto its own outbox entries
+const queued = (table: ClientSyncTable) =>
+  and(
+    eq(schema.syncOutbox.tableName, table.sqlName),
+    eq(schema.syncOutbox.rowId, table.id),
+  )
+
 export function createLocalStore(db: LocalDb) {
   const { syncCursors, syncOutbox, syncUndecoded } = schema
 
@@ -67,9 +75,6 @@ export function createLocalStore(db: LocalDb) {
         ),
       ),
     )
-  // joins a table onto its own outbox entries
-  const queued = (table: ClientSyncTable) =>
-    and(eq(syncOutbox.tableName, table.sqlName), eq(syncOutbox.rowId, table.id))
   const moveCursor = (
     executor: LocalDb | LocalTx,
     cursor: { stream: string; syncedAt: Date },
@@ -114,7 +119,7 @@ export function createLocalStore(db: LocalDb) {
         await tx.execute(sql`SELECT set_config('nt1.remote', 'on', true)`)
         for (let i = 0; i < rows.length; i += APPLY_CHUNK_SIZE) {
           let chunk = rows.slice(i, i + APPLY_CHUNK_SIZE)
-          if (walletId && table.scope === 'wallet') {
+          if (walletId && table.domainType === 'wallet') {
             chunk = await insertWithinWallet(tx, table, chunk, walletId, insert)
           } else {
             await insert(tx, chunk)
@@ -222,31 +227,59 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
-     * Rows of `domainId` waiting in the outbox, leaving out those of `excludeWallets`
+     * Rows of `table` in `domainId` waiting in the outbox, oldest first
      */
-    async queuedRows(
+    queuedRows(
       table: ClientSyncTable,
       domainId: string,
       limit: number,
-      excludeWallets: string[] = [],
     ): Promise<Row[]> {
-      const conditions = [eq(table.domain, domainId)]
-      if (table.wallet && excludeWallets.length > 0) {
-        conditions.push(notInArray(table.wallet, excludeWallets))
-      }
-      const rows = await table
-        .joinDomain(
-          db
-            .select(getTableColumns(table.table))
-            .from(table.table)
-            .$dynamic()
-            .innerJoin(syncOutbox, queued(table)),
-        )
-        .where(and(...conditions))
-        // oldest first. a row refused as dated ahead then only holds back rows dated later, and the server refuses those too
-        .orderBy(syncOutbox.opTime)
-        .limit(limit)
-      return rows as Row[]
+      return queuedRows(db, table, domainId, limit)
+    },
+
+    /**
+     * Rows of `domainId` waiting in the outbox, across `tables`, for one upload batch
+     *
+     * The tables come in the order given, and the rows of each oldest first. A row of a table several registrations share, like a grant the user issued to themselves, comes only under the first of them
+     *
+     * @param tables The tables of the domain, in registry order
+     * @param excludeWallets Wallets whose rows we leave out of the tables sealed under a domain key
+     */
+    async queuedBatch(
+      tables: ClientSyncTable[],
+      domainId: string,
+      limit: number,
+      excludeWallets: string[],
+    ): Promise<{ table: ClientSyncTable; rows: Row[] }[]> {
+      return db.transaction(async (tx) => {
+        const segments: { table: ClientSyncTable; rows: Row[] }[] = []
+        // ids already in the batch, per SQL table
+        const picked = new Map<string, string[]>()
+        let left = limit
+        for (const table of tables) {
+          const seen = picked.get(table.sqlName) ?? []
+          const rows =
+            left > 0
+              ? await queuedRows(
+                  tx,
+                  table,
+                  domainId,
+                  left,
+                  table.plaintext ? excludeWallets : [],
+                  seen,
+                )
+              : []
+          if (rows.length > 0) {
+            segments.push({ table, rows })
+            picked.set(table.sqlName, [
+              ...seen,
+              ...rows.map((row) => row.id as string),
+            ])
+            left -= rows.length
+          }
+        }
+        return segments
+      })
     },
 
     /**
@@ -516,13 +549,13 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
-     * Get the rows of `walletId` by table, without deleted ones
+     * Get the rows of `walletId` by table, in registry order, without deleted ones
      */
     async walletContents(
       walletId: string,
     ): Promise<Map<ClientSyncTable, Row[]>> {
       const contents = new Map<ClientSyncTable, Row[]>()
-      for (const table of syncTableList.filter((t) => t.scope === 'wallet')) {
+      for (const table of tablesOf('wallet')) {
         const columns = getTableColumns(table.table)
         const rows = await table
           .joinDomain(db.select(columns).from(table.table).$dynamic())
@@ -643,9 +676,7 @@ export function createLocalStore(db: LocalDb) {
      */
     async forgetWalletContents(walletId: string) {
       // children first, since they reach their wallet through their parents
-      const tables = syncTableList
-        .filter((t) => t.scope === 'wallet')
-        .sort((a, b) => b.level - a.level)
+      const tables = tablesOf('wallet').reverse()
       await db.transaction(async (tx) => {
         for (const table of tables) {
           const ids = table
@@ -675,6 +706,42 @@ export function createLocalStore(db: LocalDb) {
 }
 
 export type LocalStore = ReturnType<typeof createLocalStore>
+
+/**
+ * Rows of `table` in `domainId` waiting in the outbox, oldest first
+ *
+ * @param excludeWallets Wallets whose rows we leave out
+ * @param excludeIds Rows we leave out
+ */
+async function queuedRows(
+  executor: LocalDb | LocalTx,
+  table: ClientSyncTable,
+  domainId: string,
+  limit: number,
+  excludeWallets: string[] = [],
+  excludeIds: string[] = [],
+): Promise<Row[]> {
+  const conditions = [eq(table.domain, domainId)]
+  if (table.wallet && excludeWallets.length > 0) {
+    conditions.push(notInArray(table.wallet, excludeWallets))
+  }
+  if (excludeIds.length > 0) {
+    conditions.push(notInArray(table.id, excludeIds))
+  }
+  const rows = await table
+    .joinDomain(
+      executor
+        .select(getTableColumns(table.table))
+        .from(table.table)
+        .$dynamic()
+        .innerJoin(schema.syncOutbox, queued(table)),
+    )
+    .where(and(...conditions))
+    // oldest first. a row refused as dated ahead then only holds back rows dated later, and the server refuses those too
+    .orderBy(schema.syncOutbox.opTime)
+    .limit(limit)
+  return rows as Row[]
+}
 
 /**
  * Insert the rows of `rows` belonging to `walletId`, and refuse the others

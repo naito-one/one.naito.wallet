@@ -3,16 +3,6 @@ import { moneyToNumber } from '~/lib/money'
 
 definePageMeta({
   layout: 'wallet',
-  sync: [
-    'accounts',
-    'categories',
-    'labels',
-    'debts',
-    'records',
-    'planned',
-    'planned_labels',
-    'planned_entries',
-  ],
 })
 
 const route = useRoute()

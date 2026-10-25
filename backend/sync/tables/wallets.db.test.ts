@@ -51,13 +51,16 @@ async function shared(tx: Executor) {
  * Check whether each read of the `wallets` stream of `userId` includes `walletId`
  */
 async function carries(tx: Executor, userId: string, walletId: string) {
-  const store = createDrizzleSyncStore(getSyncTable(walletsSync.name), tx)
+  const store = createDrizzleSyncStore(tx)
+  const config = getSyncTable(walletsSync.name)
   const holds = (rows: Row[]) => rows.some((row) => row.id === walletId)
   return {
     // read when the stream reconnects
-    incremental: holds(await store.selectInitial(userId, { since: BEFORE })),
+    incremental: holds(
+      await store.selectInitial(config, userId, { since: BEFORE }),
+    ),
     // read to push a live change
-    push: holds(await store.selectByIdsInDomain(userId, [walletId])),
+    push: holds(await store.selectByIdsInDomain(config, userId, [walletId])),
   }
 }
 

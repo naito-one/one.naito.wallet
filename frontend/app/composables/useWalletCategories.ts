@@ -4,8 +4,6 @@ import * as schema from '~/db/schema'
 
 /**
  * Get every category of a wallet
- *
- * The page has to declare the `categories` stream in its route meta
  */
 export default function useWalletCategories(
   walletId: MaybeRefOrGetter<string>,

@@ -1,5 +1,7 @@
 // importing each module registers its table with the sync engine
-// a new table also needs the sync columns, the triggers of `db/migrations/0001_triggers.sql`, and a client registration in `frontend/app/sync/registry.ts`
+// a stream sends the registrations of its domain type in this order: a wallet's tables parents first, and the grants before the wallets, so the client holds a wallet's key when its row arrives
+// the client uploads in the order of `frontend/app/sync/registry.ts`, which puts the wallets before the grants that reference them
+// a new table also needs the sync columns, the triggers of `db/migrations/0001_triggers.sql`, and a client registration
 import './knownUsers'
 import './walletGrants'
 import './wallets'

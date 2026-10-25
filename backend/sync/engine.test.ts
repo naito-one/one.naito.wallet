@@ -3,13 +3,20 @@ import type { Executor } from '../db/database'
 import { accounts } from '../db/schema'
 import { MAX_CLOCK_SKEW } from '../lib/shared'
 import {
+  INITIAL_PAGE_SIZE,
   LAST_ONLINE_MARGIN,
   runSyncStream,
   SyncDeps,
   SyncHandshake,
+  SyncInMessage,
   toSyncError,
 } from './engine'
-import { defineSyncTable, eachRow, getSyncTable } from './registry'
+import {
+  defineSyncDomainType,
+  defineSyncTable,
+  eachRow,
+  getSyncTable,
+} from './registry'
 import { TestStream } from './testStream'
 import {
   Caller,
@@ -19,6 +26,7 @@ import {
   Row,
   SessionEndedError,
   SyncEvents,
+  SyncDomainType,
   SyncStore,
   SyncTableConfig,
   WalletLockedError,
@@ -27,32 +35,30 @@ import {
 // runs the sync engine against in-memory fakes, without Postgres or the Encore runtime
 
 /**
- * An in-memory `SyncStore` with the same last-write-wins rule as the real one
+ * An in-memory `SyncStore` holding the rows of one table, with the same last-write-wins rule as the real one
  *
  * Reads column names from `config.keys`, like `createDrizzleSyncStore`. Doesn't support `joinDomain`
  */
 class FakeSyncStore implements SyncStore {
-  // the fake table configs below never read it
+  // the fake domain type below never reads it
   readonly executor = {} as Executor
   private rows = new Map<string, Row>()
-  private keys: SyncTableConfig['keys']
 
   /**
    * @param events Notified of every upsert that stored rows, like the `notify_table_change` trigger
    */
-  constructor(
-    config: SyncTableConfig,
-    private events?: FakeSyncEvents,
-  ) {
-    this.keys = config.keys
-  }
+  constructor(private events?: FakeSyncEvents) {}
 
   transaction<T>(fn: (store: SyncStore) => Promise<T>): Promise<T> {
     return fn(this)
   }
 
+  snapshot<T>(fn: (store: SyncStore) => Promise<T>): Promise<T> {
+    return fn(this)
+  }
+
   seed(row: Row) {
-    this.rows.set(row[this.keys.id] as string, { ...row })
+    this.rows.set(row.id as string, { ...row })
   }
 
   get(id: string): Row | undefined {
@@ -60,57 +66,69 @@ class FakeSyncStore implements SyncStore {
   }
 
   async selectInitial(
+    { keys }: SyncTableConfig,
     domainId: string,
     filter: InitialSyncFilter,
   ): Promise<Row[]> {
-    return [...this.rows.values()].filter((r) => {
-      if (r[this.keys.domain] !== domainId) return false
-      if (filter.withDeleted && r[this.keys.deleted]) return true
-      return filter.since
-        ? (r[this.keys.syncedAt] as Date) >= filter.since
-        : !r[this.keys.deleted]
-    })
+    return [...this.rows.values()]
+      .filter((r) => {
+        if (r[keys.domain] !== domainId) return false
+        if (filter.withDeleted && r[keys.deleted]) return true
+        return filter.since
+          ? (r[keys.syncedAt] as Date) >= filter.since
+          : !r[keys.deleted]
+      })
+      .sort(
+        (a, b) =>
+          (a[keys.syncedAt] as Date).valueOf() -
+          (b[keys.syncedAt] as Date).valueOf(),
+      )
   }
 
-  async selectByIdsInDomain(domainId: string, ids: string[]): Promise<Row[]> {
+  async selectByIdsInDomain(
+    { keys }: SyncTableConfig,
+    domainId: string,
+    ids: string[],
+  ): Promise<Row[]> {
     const idSet = new Set(ids)
     return [...this.rows.values()].filter(
-      (r) =>
-        idSet.has(r[this.keys.id] as string) &&
-        r[this.keys.domain] === domainId,
+      (r) => idSet.has(r[keys.id] as string) && r[keys.domain] === domainId,
     )
   }
 
   async selectIdsOutsideDomain(
+    { keys }: SyncTableConfig,
     domainId: string,
     ids: string[],
   ): Promise<string[]> {
     const idSet = new Set(ids)
     return [...this.rows.values()]
       .filter(
-        (r) =>
-          idSet.has(r[this.keys.id] as string) &&
-          r[this.keys.domain] !== domainId,
+        (r) => idSet.has(r[keys.id] as string) && r[keys.domain] !== domainId,
       )
-      .map((r) => r[this.keys.id] as string)
+      .map((r) => r[keys.id] as string)
   }
 
-  async upsert(rows: Row[], origin?: string): Promise<Date | undefined> {
+  async upsert(
+    { keys }: SyncTableConfig,
+    rows: Row[],
+    origin?: string,
+  ): Promise<Date | undefined> {
     const stored: string[] = []
     let syncedAt: Date | undefined
     for (const row of rows) {
-      const id = row[this.keys.id] as string
+      const id = row[keys.id] as string
       const existing = this.rows.get(id)
       if (
         existing &&
-        (existing[this.keys.opTime] as Date) >= (row[this.keys.opTime] as Date)
+        (existing[keys.opTime] as Date) >= (row[keys.opTime] as Date)
       ) {
         // mirror the `replace_if_newer` trigger
         continue
       }
       // mirror the `stamp_synced_at` trigger
       syncedAt = new Date()
-      this.rows.set(id, { ...row, [this.keys.syncedAt]: syncedAt })
+      this.rows.set(id, { ...row, [keys.syncedAt]: syncedAt })
       stored.push(id)
     }
     if (stored.length > 0) {
@@ -126,7 +144,7 @@ class FakeSyncStore implements SyncStore {
 }
 
 /**
- * An in-memory `SyncEvents`. `emit` simulates a NOTIFY
+ * An in-memory `SyncEvents` with one channel. `emit` simulates a NOTIFY
  */
 class FakeSyncEvents implements SyncEvents {
   private handlers = new Set<(payload: Changes) => void | Promise<void>>()
@@ -142,12 +160,18 @@ class FakeSyncEvents implements SyncEvents {
 
   async ensureListening(): Promise<void> {}
 
-  onChange(handler: (payload: Changes) => void | Promise<void>): void {
+  onChange(
+    _channel: string,
+    handler: (payload: Changes) => void | Promise<void>,
+  ): void {
     this.handlers.add(handler)
     this.ready()
   }
 
-  offChange(handler: (payload: Changes) => void | Promise<void>): void {
+  offChange(
+    _channel: string,
+    handler: (payload: Changes) => void | Promise<void>,
+  ): void {
     this.handlers.delete(handler)
   }
 
@@ -171,12 +195,22 @@ class FakeSyncEvents implements SyncEvents {
 }
 
 /**
- * A registration on the real `accounts` schema, to test the column resolution
+ * A domain type with one registration
  *
- * We don't import `sync/tables/accounts.ts`, because it imports the real database module
+ * We don't import `sync/tables/domains.ts`, because it imports the real database module. The access checks are tested against Postgres
  */
-const testAccountTable = defineSyncTable({
-  name: 'account-test',
+const testDomain = defineSyncDomainType({
+  name: 'test',
+  canAccess: async () => true,
+  canWrite: async () => true,
+})
+
+/**
+ * A registration on the real `accounts` schema, to test the column resolution
+ */
+const TABLE = 'account-test'
+defineSyncTable({
+  name: TABLE,
   table: accounts,
   columns: {
     id: accounts.id,
@@ -185,9 +219,7 @@ const testAccountTable = defineSyncTable({
     syncedAt: accounts.syncedAt,
     domain: accounts.walletId,
   },
-  // the access checks are table specific and tested against Postgres
-  canAccess: async () => true,
-  canWrite: async () => true,
+  domainType: testDomain,
   protect: eachRow(async (domainId, row) => {
     // keep the row in the stream's wallet
     return {
@@ -195,7 +227,7 @@ const testAccountTable = defineSyncTable({
       walletId: domainId,
     }
   }),
-}) as unknown as SyncTableConfig
+})
 
 const DOMAIN = '11111111-1111-1111-1111-111111111111'
 const OTHER_DOMAIN = '22222222-2222-2222-2222-222222222222'
@@ -238,7 +270,7 @@ describe('sync engine', () => {
 
   beforeEach(() => {
     events = new FakeSyncEvents()
-    store = new FakeSyncStore(testAccountTable, events)
+    store = new FakeSyncStore(events)
     sessionActive = true
     deps = {
       store,
@@ -247,13 +279,20 @@ describe('sync engine', () => {
       heldRotations: async () => [],
     }
     stream = new TestStream()
-    handshake = { table: 'account-test', domainId: DOMAIN }
+    handshake = { domainType: testDomain.name, domainId: DOMAIN }
   })
 
-  function configWith(
-    overrides: Partial<SyncTableConfig> = {},
-  ): SyncTableConfig {
-    return { ...testAccountTable, ...overrides }
+  function domainWith(overrides: Partial<SyncDomainType> = {}): SyncDomainType {
+    return { ...testDomain, ...overrides }
+  }
+
+  // a batch with rows of the test registration
+  function batch(rows: Row[], id?: string): SyncInMessage {
+    return { batch: id, segments: [{ table: TABLE, rows }] }
+  }
+
+  function cursorAt(date: Date) {
+    return JSON.stringify({ [TABLE]: date.toISOString() })
   }
 
   // live pushes, without the handshake reply and acknowledgements
@@ -262,9 +301,10 @@ describe('sync engine', () => {
   }
 
   it('replies to the handshake when there are no rows to send', async () => {
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
 
     expect(await stream.until((m) => m.initial === true)).toEqual({
+      table: TABLE,
       rows: [],
       initial: true,
     })
@@ -285,9 +325,9 @@ describe('sync engine', () => {
     })
     store.seed(late)
     store.seed(seen)
-    handshake.lastOnline = new Date('2026-02-15T00:00:00.000Z')
+    handshake.cursors = cursorAt(new Date('2026-02-15T00:00:00.000Z'))
 
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
 
     const initial = await stream.until((m) => m.initial === true)
     expect(initial.rows.map((r) => r.id)).toEqual([late.id])
@@ -309,10 +349,10 @@ describe('sync engine', () => {
     store.seed(deleted)
     store.seed(changed)
     store.seed(unchanged)
-    handshake.lastOnline = lastOnline
-    handshake.withDeleted = true
+    handshake.cursors = cursorAt(lastOnline)
+    handshake.withDeleted = [TABLE]
 
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
 
     const initial = await stream.until((m) => m.initial === true)
     expect(initial.rows.map((r) => r.id).sort()).toEqual(
@@ -334,9 +374,9 @@ describe('sync engine', () => {
     })
     store.seed(straddling)
     store.seed(older)
-    handshake.lastOnline = lastOnline
+    handshake.cursors = cursorAt(lastOnline)
 
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
 
     const initial = await stream.until((m) => m.initial === true)
     expect(initial.rows.map((r) => r.id)).toEqual([straddling.id])
@@ -345,14 +385,97 @@ describe('sync engine', () => {
     await run
   })
 
+  it('sends the initial rows in pages, oldest first, with only the last page marked initial', async () => {
+    const rows = Array.from({ length: INITIAL_PAGE_SIZE + 1 }, (_, i) =>
+      makeRow({ syncedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, i)) }),
+    )
+    for (const row of [...rows].reverse()) {
+      store.seed(row)
+    }
+
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
+    await stream.until((m) => m.initial === true)
+
+    expect(
+      stream.sent.map((m) => ({ size: m.rows.length, initial: m.initial })),
+    ).toEqual([
+      { size: INITIAL_PAGE_SIZE, initial: undefined },
+      { size: 1, initial: true },
+    ])
+    expect(stream.sent.flatMap((m) => m.rows.map((r) => r.id))).toEqual(
+      rows.map((r) => r.id),
+    )
+
+    stream.end()
+    await run
+  })
+
+  it.each([
+    ['cursors that are not JSON', { cursors: 'yesterday' }],
+    [
+      'a cursor that is not a date',
+      { cursors: '{"account-test":"yesterday"}' },
+    ],
+    [
+      'a cursor of a table outside its domain type',
+      { cursors: '{"records":"2026-01-01T00:00:00.000Z"}' },
+    ],
+    [
+      'deleted rows of a table outside its domain type',
+      { withDeleted: ['records'] },
+    ],
+  ])(
+    'refuses a handshake with %s as an invalid argument',
+    async (_, fields) => {
+      await expect(
+        runSyncStream(
+          domainWith(),
+          CALLER,
+          { ...handshake, ...fields },
+          stream,
+          deps,
+        ),
+      ).rejects.toThrow(InvalidRowError)
+
+      expect(stream.sent).toEqual([
+        {
+          rows: [],
+          error: expect.objectContaining({ code: 'invalid_argument' }),
+        },
+      ])
+    },
+  )
+
+  it('ends the stream as an invalid argument when a batch writes to a table outside its domain type', async () => {
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
+    const row = makeRow()
+
+    await stream.push({
+      batch: 'outside',
+      segments: [
+        {
+          table: TABLE,
+          rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
+        },
+        { table: 'records', rows: [] },
+      ],
+    })
+
+    await expect(run).rejects.toThrow(InvalidRowError)
+    expect(store.get(row.id as string)).toBeUndefined()
+    expect(stream.sent.at(-1)?.error?.code).toBe('invalid_argument')
+  })
+
   it('acknowledges a batch once its rows are stored', async () => {
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
 
     const row = makeRow()
-    await stream.push({
-      batch: 'batch-2',
-      rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
-    })
+    await stream.push(
+      batch(
+        [{ ...row, opTime: (row.opTime as Date).toISOString() }],
+        'batch-2',
+      ),
+    )
 
     expect(stream.sent.some((m) => m.ack === 'batch-2')).toBe(true)
     expect(store.get(row.id as string)).toBeDefined()
@@ -362,13 +485,15 @@ describe('sync engine', () => {
   })
 
   it('acknowledges a batch with the time its newest row was stored', async () => {
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
 
     const row = makeRow()
-    await stream.push({
-      batch: 'batch-3',
-      rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
-    })
+    await stream.push(
+      batch(
+        [{ ...row, opTime: (row.opTime as Date).toISOString() }],
+        'batch-3',
+      ),
+    )
 
     const ack = await stream.until((m) => m.ack === 'batch-3')
     expect(ack.syncedAt).toEqual(store.get(row.id as string)!.syncedAt)
@@ -380,12 +505,11 @@ describe('sync engine', () => {
   it('acknowledges a batch without a sync time when last-write-wins kept every stored row', async () => {
     const stored = makeRow({ opTime: new Date('2026-02-01T00:00:00.000Z') })
     store.seed(stored)
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
 
-    await stream.push({
-      batch: 'batch-4',
-      rows: [{ ...stored, opTime: '2026-01-01T00:00:00.000Z' }],
-    })
+    await stream.push(
+      batch([{ ...stored, opTime: '2026-01-01T00:00:00.000Z' }], 'batch-4'),
+    )
 
     const ack = await stream.until((m) => m.ack === 'batch-4')
     expect(ack.syncedAt).toBeUndefined()
@@ -398,12 +522,11 @@ describe('sync engine', () => {
     const foreign = makeRow({ walletId: OTHER_DOMAIN })
     store.seed(foreign)
 
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
 
-    await stream.push({
-      batch: 'batch-3',
-      rows: [{ id: foreign.id, opTime: new Date().toISOString() }],
-    })
+    await stream.push(
+      batch([{ id: foreign.id, opTime: new Date().toISOString() }], 'batch-3'),
+    )
 
     expect(stream.sent.some((m) => m.ack === 'batch-3')).toBe(true)
     expect(store.get(foreign.id as string)).toMatchObject({
@@ -415,12 +538,12 @@ describe('sync engine', () => {
   })
 
   it('does not acknowledge rows sent without a batch id', async () => {
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
 
     const row = makeRow()
-    await stream.push({
-      rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
-    })
+    await stream.push(
+      batch([{ ...row, opTime: (row.opTime as Date).toISOString() }]),
+    )
 
     expect(store.get(row.id as string)).toBeDefined()
     expect(stream.sent.some((m) => m.ack !== undefined)).toBe(false)
@@ -432,7 +555,7 @@ describe('sync engine', () => {
   it('refuses the connection as permission denied when the user cannot access the domain', async () => {
     await expect(
       runSyncStream(
-        configWith({ canAccess: async () => false }),
+        domainWith({ canAccess: async () => false }),
         CALLER,
         handshake,
         stream,
@@ -448,7 +571,7 @@ describe('sync engine', () => {
   it('ends the stream as unavailable when a rotation starts before a live push', async () => {
     let locked = false
     const run = runSyncStream(
-      configWith({
+      domainWith({
         canAccess: async () => {
           if (locked) {
             throw new WalletLockedError('locked')
@@ -478,15 +601,17 @@ describe('sync engine', () => {
   })
 
   it('refuses a batch with a row missing its id as invalid', async () => {
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
     const row = makeRow()
-    await stream.push({
-      batch: 'batch-7',
-      rows: [
-        { ...row, opTime: (row.opTime as Date).toISOString() },
-        { payload: 'No id', opTime: (row.opTime as Date).toISOString() },
-      ],
-    })
+    await stream.push(
+      batch(
+        [
+          { ...row, opTime: (row.opTime as Date).toISOString() },
+          { payload: 'No id', opTime: (row.opTime as Date).toISOString() },
+        ],
+        'batch-7',
+      ),
+    )
 
     await expect(run).rejects.toThrow(InvalidRowError)
     expect(store.get(row.id as string)).toBeUndefined()
@@ -512,7 +637,7 @@ describe('sync engine', () => {
   ])(
     'acknowledges a batch with a row with %s refused, stores the others and stays open',
     async (_, fields, code) => {
-      const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+      const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
       const accepted: Row = { ...makeRow(), opTime: new Date().toISOString() }
       const refused: Row = {
         ...makeRow(),
@@ -520,11 +645,15 @@ describe('sync engine', () => {
         ...fields,
       }
 
-      await stream.push({ batch: 'batch-8', rows: [accepted, refused] })
+      await stream.push(batch([accepted, refused], 'batch-8'))
 
       const ack = await stream.until((m) => m.ack === 'batch-8')
       expect(ack.refused).toEqual([
-        { id: refused.id, error: expect.objectContaining({ code }) },
+        {
+          table: TABLE,
+          id: refused.id,
+          error: expect.objectContaining({ code }),
+        },
       ])
       expect(store.get(accepted.id as string)).toBeDefined()
       expect(store.get(refused.id as string)).toBeUndefined()
@@ -536,17 +665,17 @@ describe('sync engine', () => {
   )
 
   it('accepts a row dated ahead by the allowed clock skew', async () => {
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
 
     const row = makeRow()
-    await stream.push({
-      rows: [
+    await stream.push(
+      batch([
         {
           ...row,
           opTime: new Date(Date.now() + MAX_CLOCK_SKEW).toISOString(),
         },
-      ],
-    })
+      ]),
+    )
     expect(store.get(row.id as string)).toBeDefined()
 
     stream.end()
@@ -554,12 +683,12 @@ describe('sync engine', () => {
   })
 
   it('stores a new row', async () => {
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
 
     const row = makeRow()
-    await stream.push({
-      rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
-    })
+    await stream.push(
+      batch([{ ...row, opTime: (row.opTime as Date).toISOString() }]),
+    )
 
     expect(store.get(row.id as string)).toMatchObject({
       payload: 'Groceries',
@@ -571,7 +700,7 @@ describe('sync engine', () => {
   })
 
   it('pushes a change written elsewhere to the connected client', async () => {
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
     await events.listening
 
     const row = makeRow({ payload: 'Added by another client' })
@@ -605,13 +734,13 @@ describe('sync engine', () => {
     store.selectInitial = () => new Promise((resolve) => (selected = resolve))
     const lookup = store.selectByIdsInDomain.bind(store)
     let secondLookedUp!: () => void
-    store.selectByIdsInDomain = async (domainId, ids) => {
+    store.selectByIdsInDomain = async (config, domainId, ids) => {
       if (ids.includes(second!.id as string)) {
         await new Promise<void>((resolve) => (secondLookedUp = resolve))
       }
-      return lookup(domainId, ids)
+      return lookup(config, domainId, ids)
     }
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
     await events.listening
 
     const emitted = Promise.all(
@@ -645,7 +774,7 @@ describe('sync engine', () => {
   it('ends the stream as permission denied when access is lost before a live push', async () => {
     let access = true
     const run = runSyncStream(
-      configWith({ canAccess: async () => access }),
+      domainWith({ canAccess: async () => access }),
       CALLER,
       handshake,
       stream,
@@ -668,15 +797,17 @@ describe('sync engine', () => {
   })
 
   it('ends the stream as unauthenticated when the session ended before a batch', async () => {
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
     await events.listening
 
     sessionActive = false
     const row = makeRow()
-    await stream.push({
-      batch: 'batch-10',
-      rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
-    })
+    await stream.push(
+      batch(
+        [{ ...row, opTime: (row.opTime as Date).toISOString() }],
+        'batch-10',
+      ),
+    )
 
     await expect(run).rejects.toThrow(SessionEndedError)
     expect(store.get(row.id as string)).toBeUndefined()
@@ -684,7 +815,7 @@ describe('sync engine', () => {
   })
 
   it('ends the stream as unauthenticated when the session ended before a live push', async () => {
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
     await events.listening
 
     sessionActive = false
@@ -704,8 +835,8 @@ describe('sync engine', () => {
   it('pushes an uploaded row to the other clients of its domain, but not back to its uploader', async () => {
     const other = new TestStream()
     const runs = [
-      runSyncStream(configWith(), CALLER, handshake, stream, deps),
-      runSyncStream(configWith(), CALLER, handshake, other, deps),
+      runSyncStream(domainWith(), CALLER, handshake, stream, deps),
+      runSyncStream(domainWith(), CALLER, handshake, other, deps),
     ]
     await Promise.all([
       stream.until((m) => m.initial === true),
@@ -713,10 +844,12 @@ describe('sync engine', () => {
     ])
 
     const row = makeRow()
-    await stream.push({
-      batch: 'batch-own',
-      rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
-    })
+    await stream.push(
+      batch(
+        [{ ...row, opTime: (row.opTime as Date).toISOString() }],
+        'batch-own',
+      ),
+    )
 
     expect(
       other.sent
@@ -731,12 +864,10 @@ describe('sync engine', () => {
   })
 
   it('stores an incoming date string as a date', async () => {
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
 
     const row = makeRow()
-    await stream.push({
-      rows: [{ ...row, opTime: '2026-01-03T00:00:00.000Z' }],
-    })
+    await stream.push(batch([{ ...row, opTime: '2026-01-03T00:00:00.000Z' }]))
 
     expect(store.get(row.id as string)?.opTime).toEqual(
       new Date('2026-01-03T00:00:00.000Z'),
@@ -750,13 +881,15 @@ describe('sync engine', () => {
     store.upsert = async () => {
       throw new Error('database unavailable')
     }
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
 
     const row = makeRow()
-    await stream.push({
-      batch: 'batch-4',
-      rows: [{ ...row, opTime: (row.opTime as Date).toISOString() }],
-    })
+    await stream.push(
+      batch(
+        [{ ...row, opTime: (row.opTime as Date).toISOString() }],
+        'batch-4',
+      ),
+    )
 
     await expect(run).rejects.toThrow('database unavailable')
     expect(stream.sent.some((m) => m.ack === 'batch-4')).toBe(false)
@@ -769,7 +902,7 @@ describe('sync engine', () => {
   })
 
   it('closes the stream and stops listening when a live push fails', async () => {
-    const run = runSyncStream(configWith(), CALLER, handshake, stream, deps)
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
     await events.listening
 
     store.selectByIdsInDomain = async () => {

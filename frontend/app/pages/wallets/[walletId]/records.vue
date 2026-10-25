@@ -16,17 +16,6 @@ import {
 
 definePageMeta({
   layout: 'wallet',
-  sync: [
-    'accounts',
-    'categories',
-    'labels',
-    'debts',
-    'records',
-    'record_labels',
-    'planned',
-    'planned_labels',
-    'planned_entries',
-  ],
 })
 
 const route = useRoute()

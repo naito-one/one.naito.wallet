@@ -161,10 +161,3 @@ export function downloadFile(text: string, type: string, name: string) {
   link.click()
   setTimeout(() => URL.revokeObjectURL(url))
 }
-
-/**
- * Join `names` for display, each in double quotes and separated by commas
- */
-export function quotedList(names: string[]): string {
-  return names.map((name) => `"${name}"`).join(', ')
-}

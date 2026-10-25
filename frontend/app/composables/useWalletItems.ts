@@ -13,8 +13,6 @@ import type { WalletItem } from '~/lib/walletItem'
 /**
  * Get every wallet this device knows, with the current user's permissions, and the peers they verified
  *
- * The page has to declare the `wallets`, `wallet_grants_issued` and `wallet_grants_held` streams in its route meta
- *
  * @param placeholderName Name of wallets we hold no key for
  */
 export default function useWalletItems(placeholderName: string) {

@@ -23,8 +23,6 @@ export type DebtWithBalance = schema.Debt & {
 
 /**
  * Get every debt of a wallet with its live balance
- *
- * The page has to declare the `debts`, `accounts` and `records` streams in its route meta
  */
 export default function useWalletDebts(walletId: MaybeRefOrGetter<string>) {
   const id = toRef(walletId)

@@ -1,8 +1,9 @@
 import { and, eq, not, or } from 'drizzle-orm'
 import { wallets, walletGrants } from '../../db/schema'
 import { defineSyncTable, eachRow } from '../registry'
+import { userDomain } from './domains'
 import { ProtectionError } from '../types'
-import { canWriteWallet, isOwnDomain, ownsWallet, walletExists } from './access'
+import { canWriteWallet, ownsWallet, walletExists } from './access'
 
 /**
  * The domain is the user id of a grant on the wallet, so a user syncs the wallets they hold a grant on
@@ -17,8 +18,7 @@ export const walletsSync = defineSyncTable({
     syncedAt: wallets.syncedAt,
     domain: walletGrants.userId,
   },
-  canAccess: isOwnDomain,
-  canWrite: isOwnDomain,
+  domainType: userDomain,
   joinDomain(query) {
     return query.innerJoin(walletGrants, eq(walletGrants.walletId, wallets.id))
   },

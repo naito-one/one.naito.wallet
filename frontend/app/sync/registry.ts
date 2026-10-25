@@ -18,40 +18,10 @@ import {
 // untyped because it is shared across tables. the real types are in app/db/schema.ts
 export type Row = Record<string, unknown>
 
-export enum SyncLevel {
-  /**
-   * Wallets and known users
-   */
-  FIRST,
-  /**
-   * Wallet grants held
-   */
-  SECOND,
-  /**
-   * Wallet grants issued, accounts, categories, labels
-   */
-  THIRD,
-  /**
-   * Debts
-   */
-  FOURTH,
-  /**
-   * Planned, which references debts
-   */
-  FIFTH,
-  /**
-   * Planned entries, planned labels
-   */
-  SIXTH,
-  /**
-   * Records
-   */
-  SEVENTH,
-  /**
-   * Record labels
-   */
-  EIGHTH,
-}
+/**
+ * Whether a domain is a user, keyed by their user id, or a wallet, keyed by its id. One stream carries every table of a domain
+ */
+export type DomainType = 'user' | 'wallet'
 
 interface ClientSyncTableInput {
   /**
@@ -60,13 +30,9 @@ interface ClientSyncTableInput {
   name: string
   table: PgTable
   /**
-   * Upload order within a wallet. Each level is acknowledged before the next starts, so the server never receives a child before its parent
-   */
-  level: SyncLevel
-  /**
    * Whether the stream's domain is the user's id or a wallet's id
    */
-  scope: 'user' | 'wallet'
+  domainType: DomainType
   /**
    * Domain column of the server registration. Reached through `joinDomain` if it isn't on `table`
    */
@@ -141,14 +107,13 @@ const throughAccount = (accountId: PgColumn) => (query: PgSelect) =>
 /**
  * Client registrations, one per server registration in backend/sync/tables/
  *
- * The domains and joins match the server's, so a row is uploaded on the stream the server delivers it on
+ * The domains and joins match the server's, so a row is uploaded on the stream the server delivers it on. We upload the tables in this order, so a parent always comes before its children. The server sends a wallet's tables in the same order, and the grants before the wallets
  */
 export const syncTables = {
   known_users: define({
     name: 'known_users',
     table: knownUsers,
-    level: SyncLevel.FIRST,
-    scope: 'user',
+    domainType: 'user',
     domain: knownUsers.ownerId,
     wallet: null,
     plaintext: ['ownerId'],
@@ -156,8 +121,7 @@ export const syncTables = {
   wallets: define({
     name: 'wallets',
     table: wallets,
-    level: SyncLevel.FIRST,
-    scope: 'user',
+    domainType: 'user',
     domain: walletGrants.userId,
     wallet: wallets.id,
     joinDomain: (query) =>
@@ -167,8 +131,7 @@ export const syncTables = {
   wallet_grants_held: define({
     name: 'wallet_grants_held',
     table: walletGrants,
-    level: SyncLevel.SECOND,
-    scope: 'user',
+    domainType: 'user',
     domain: walletGrants.userId,
     wallet: walletGrants.walletId,
     plaintext: null,
@@ -176,8 +139,7 @@ export const syncTables = {
   wallet_grants_issued: define({
     name: 'wallet_grants_issued',
     table: walletGrants,
-    level: SyncLevel.THIRD,
-    scope: 'user',
+    domainType: 'user',
     domain: walletGrants.grantedBy,
     wallet: walletGrants.walletId,
     plaintext: null,
@@ -185,8 +147,7 @@ export const syncTables = {
   accounts: define({
     name: 'accounts',
     table: accounts,
-    level: SyncLevel.THIRD,
-    scope: 'wallet',
+    domainType: 'wallet',
     domain: accounts.walletId,
     wallet: accounts.walletId,
     plaintext: ['walletId'],
@@ -194,8 +155,7 @@ export const syncTables = {
   categories: define({
     name: 'categories',
     table: categories,
-    level: SyncLevel.THIRD,
-    scope: 'wallet',
+    domainType: 'wallet',
     domain: categories.walletId,
     wallet: categories.walletId,
     plaintext: ['walletId', 'categoryId'],
@@ -203,8 +163,7 @@ export const syncTables = {
   labels: define({
     name: 'labels',
     table: labels,
-    level: SyncLevel.THIRD,
-    scope: 'wallet',
+    domainType: 'wallet',
     domain: labels.walletId,
     wallet: labels.walletId,
     plaintext: ['walletId'],
@@ -212,8 +171,7 @@ export const syncTables = {
   debts: define({
     name: 'debts',
     table: debts,
-    level: SyncLevel.FOURTH,
-    scope: 'wallet',
+    domainType: 'wallet',
     domain: debts.walletId,
     wallet: debts.walletId,
     plaintext: ['walletId'],
@@ -221,8 +179,7 @@ export const syncTables = {
   planned: define({
     name: 'planned',
     table: planned,
-    level: SyncLevel.FIFTH,
-    scope: 'wallet',
+    domainType: 'wallet',
     domain: accounts.walletId,
     wallet: accounts.walletId,
     joinDomain: throughAccount(planned.accountId),
@@ -231,8 +188,7 @@ export const syncTables = {
   planned_entries: define({
     name: 'planned_entries',
     table: plannedEntries,
-    level: SyncLevel.SIXTH,
-    scope: 'wallet',
+    domainType: 'wallet',
     domain: accounts.walletId,
     wallet: accounts.walletId,
     joinDomain: (query) =>
@@ -244,8 +200,7 @@ export const syncTables = {
   planned_labels: define({
     name: 'planned_labels',
     table: plannedLabels,
-    level: SyncLevel.SIXTH,
-    scope: 'wallet',
+    domainType: 'wallet',
     domain: accounts.walletId,
     wallet: accounts.walletId,
     joinDomain: (query) =>
@@ -257,8 +212,7 @@ export const syncTables = {
   records: define({
     name: 'records',
     table: records,
-    level: SyncLevel.SEVENTH,
-    scope: 'wallet',
+    domainType: 'wallet',
     domain: accounts.walletId,
     wallet: accounts.walletId,
     joinDomain: throughAccount(records.accountId),
@@ -267,8 +221,7 @@ export const syncTables = {
   record_labels: define({
     name: 'record_labels',
     table: recordLabels,
-    level: SyncLevel.EIGHTH,
-    scope: 'wallet',
+    domainType: 'wallet',
     domain: accounts.walletId,
     wallet: accounts.walletId,
     joinDomain: (query) =>
@@ -284,22 +237,18 @@ export type SyncTableName = keyof typeof syncTables
 export const syncTableList: ClientSyncTable[] = Object.values(syncTables)
 
 /**
- * Tables of the wallet scope
+ * The tables a stream of `domainType` carries, in registry order
+ */
+export function tablesOf(domainType: DomainType): ClientSyncTable[] {
+  return syncTableList.filter((table) => table.domainType === domainType)
+}
+
+/**
+ * Tables of a wallet's domain
  */
 export const WALLET_TABLES = (
   Object.keys(syncTables) as SyncTableName[]
-).filter((name) => syncTables[name].scope === 'wallet')
-
-/**
- * Wallet tables that `joinDomain` uses to find the wallet of a child row
- *
- * A row whose parent hasn't arrived yet can't be traced to its wallet
- */
-export const PARENT_TABLES = [
-  'accounts',
-  'planned',
-  'records',
-] as const satisfies SyncTableName[]
+).filter((name) => syncTables[name].domainType === 'wallet')
 
 /**
  * Get the rows of one table from the result of `walletContents`
@@ -312,7 +261,7 @@ export function contentRows(
 }
 
 /**
- * Tables deciding which domain keys we hold. Always open while a user is logged in
+ * Tables deciding which domain keys we hold. The user's stream, always open while a user is logged in, carries them
  */
 export const KEY_TABLES = [
   'wallet_grants_held',

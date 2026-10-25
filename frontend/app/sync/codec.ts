@@ -62,17 +62,13 @@ function sealingWallet(
   row: Row,
   walletId?: string,
 ): string | undefined {
-  return table.scope === 'user' ? (row.id as string) : walletId
+  return table.domainType === 'user' ? (row.id as string) : walletId
 }
 
 /**
- * Get the rows among `rows` we would seal under the new key of a rotation this device runs, per wallet
- *
- * The server stores such a row only while the session holds the rotation lock of its wallet (docs/security-whitepaper.md, Section 8.3)
- *
- * @param walletId Wallet of the connection uploading the rows
+ * Get the rows among `rows` we seal under the new key of a rotation this device runs, per wallet
  */
-export function rotationClaims(
+function rotationClaims(
   table: ClientSyncTable,
   rows: Row[],
   walletId?: string,
@@ -152,6 +148,25 @@ export async function encode(
   )
   wire.payload = toBase64(ciphertext)
   return wire
+}
+
+/**
+ * Convert local rows to the server's form for an upload, and list the ones sealed under the new key of a rotation this device runs
+ *
+ * The server stores such a row only while the session holds the rotation lock of its wallet (docs/security-whitepaper.md, Section 8.3). We list them and seal them in the same tick, so a key installed in between can't make the list wrong
+ *
+ * @param walletId Wallet of the connection uploading the rows
+ */
+export async function seal(
+  table: ClientSyncTable,
+  rows: Row[],
+  walletId?: string,
+): Promise<{ wire: Row[]; rotating: sync.RotationClaim[] }> {
+  const rotating = rotationClaims(table, rows, walletId)
+  const wire = await Promise.all(
+    rows.map((row) => encode(table, row, walletId)),
+  )
+  return { wire, rotating }
 }
 
 /**

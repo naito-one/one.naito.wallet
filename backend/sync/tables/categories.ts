@@ -1,6 +1,6 @@
 import { categories } from '../../db/schema'
 import { defineSyncTable, eachRow } from '../registry'
-import { canAccessWallet, canWriteWallet } from './access'
+import { walletDomain } from './domains'
 
 export const categoriesSync = defineSyncTable({
   name: 'categories',
@@ -12,8 +12,7 @@ export const categoriesSync = defineSyncTable({
     syncedAt: categories.syncedAt,
     domain: categories.walletId,
   },
-  canAccess: canAccessWallet,
-  canWrite: canWriteWallet,
+  domainType: walletDomain,
   protect: eachRow(async (domainId, row) => {
     // we don't check categoryId, because a parent can arrive in the same batch as its children (docs/decisions.md)
     return {

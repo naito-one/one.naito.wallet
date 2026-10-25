@@ -1,7 +1,14 @@
 import type { sync } from '../lib/client'
 import { FINAL_REFUSALS } from '../lib/shared'
-import { decodeAll, encode, rotationClaims } from './codec'
-import type { ClientSyncTable, Row } from './registry'
+import { decodeAll, seal } from './codec'
+import {
+  syncTables,
+  tablesOf,
+  type ClientSyncTable,
+  type DomainType,
+  type Row,
+  type SyncTableName,
+} from './registry'
 import type { LocalStore } from './store'
 
 /**
@@ -26,21 +33,32 @@ export class StreamClosedError extends Error {
   }
 }
 
+/**
+ * Rows of one table, uploaded or acknowledged together with the other tables of a batch
+ */
+export interface Segment {
+  table: ClientSyncTable
+  rows: Row[]
+}
+
 interface ConnectionDeps {
   open: OpenStream
   store: LocalStore
-  onApplied: (connection: Connection, rows: Row[]) => Promise<void>
+  onApplied: (table: ClientSyncTable, rows: Row[]) => Promise<void>
   /**
    * Called with the rows of an acknowledged batch the server refused for good, once we deleted them
    *
    * @param refused Every row of the batch the server refused, with the reason
    */
   onDiscarded: (
-    connection: Connection,
+    table: ClientSyncTable,
     rows: Row[],
     refused: sync.RefusedRow[],
   ) => Promise<void>
-  onLive: (connection: Connection) => void
+  /**
+   * Called when a table completed its initial sync. `status` is already `live` when it was the last one
+   */
+  onLive: (connection: Connection, table: ClientSyncTable) => void
   /**
    * Called with wallets that stopped rotating, so their streams can retry without waiting for the backoff
    */
@@ -50,20 +68,31 @@ interface ConnectionDeps {
    */
   onChange: () => void
   /**
-   * Ask the server for every deleted row too, for a stream downloading its domain again
+   * Tables whose deleted rows we ask the server for, because this stream downloads its domain again
    */
-  withDeleted?: boolean
+  withDeleted: SyncTableName[]
 }
 
 /**
- * Stream of one registration for one domain
+ * Get the cursor key of `table` in `domainId`. Each table of a stream has its own cursor
+ */
+export function cursorKey(table: ClientSyncTable, domainId: string): string {
+  return `${table.name}:${domainId}`
+}
+
+/**
+ * Stream of one domain, carrying every table of its domain type
  *
  * Stores what the server sends and uploads batches on request. `closed` settles when the stream ends. Never reconnects by itself
  */
 export class Connection {
   status: 'connecting' | 'live' | 'closed' = 'connecting'
   /**
-   * True once the initial sync completed. A stream that closes without a reason before going live may have been refused for an ended session
+   * Tables whose initial sync completed on this stream
+   */
+  readonly live = new Set<SyncTableName>()
+  /**
+   * True once the initial sync of every table completed. A stream that closes without a reason before going live may have been refused for an ended session
    */
   wasLive = false
   /**
@@ -83,15 +112,16 @@ export class Connection {
    */
   error?: sync.SyncError
   /**
-   * Resolves once the initial sync is stored. Rejects if the stream ends first
+   * Resolves once the initial sync of every table is stored. Rejects if the stream ends first
    */
   readonly ready: Promise<void>
   readonly closed: Promise<void>
+  readonly tables: ClientSyncTable[]
   private opened: Promise<WireStream>
   private acks = new Map<
     string,
     {
-      rows: Row[]
+      segments: Segment[]
       resolve: (refused: sync.RefusedRow[]) => void
       reject: (err: Error) => void
     }
@@ -100,11 +130,11 @@ export class Connection {
   private rejectReady!: (err: Error) => void
 
   constructor(
-    readonly key: string,
-    readonly table: ClientSyncTable,
+    readonly domainType: DomainType,
     readonly domainId: string,
     private deps: ConnectionDeps,
   ) {
+    this.tables = tablesOf(domainType)
     this.ready = new Promise((resolve, reject) => {
       this.resolveReady = resolve
       this.rejectReady = reject
@@ -122,12 +152,22 @@ export class Connection {
   }
 
   private async open() {
-    const lastOnline = await this.deps.store.getCursor(this.key)
+    const cursors: Record<string, string> = {}
+    for (const table of this.tables) {
+      const cursor = await this.deps.store.getCursor(
+        cursorKey(table, this.domainId),
+      )
+      if (cursor) {
+        cursors[table.name] = cursor.toISOString()
+      }
+    }
     return this.deps.open({
-      table: this.table.name,
+      domainType: this.domainType,
       domainId: this.domainId,
-      lastOnline: lastOnline?.toISOString(),
-      withDeleted: this.deps.withDeleted || undefined,
+      cursors:
+        Object.keys(cursors).length > 0 ? JSON.stringify(cursors) : undefined,
+      withDeleted:
+        this.deps.withDeleted.length > 0 ? this.deps.withDeleted : undefined,
     })
   }
 
@@ -148,14 +188,23 @@ export class Connection {
             this.error = message.error
             continue
           }
-          if (message.rows.length > 0) {
-            await this.apply(message.rows)
+          const table = message.table
+            ? this.tables.find((t) => t.name === message.table)
+            : undefined
+          if (message.table && !table) {
+            throw new Error(`Unknown table ${message.table}`)
           }
-          if (message.initial) {
-            this.status = 'live'
-            this.wasLive = true
-            this.resolveReady()
-            this.deps.onLive(this)
+          if (table && message.rows.length > 0) {
+            await this.apply(table, message.rows)
+          }
+          if (table && message.initial) {
+            this.live.add(table.name as SyncTableName)
+            if (this.live.size === this.tables.length) {
+              this.status = 'live'
+              this.wasLive = true
+              this.resolveReady()
+            }
+            this.deps.onLive(this, table)
           }
           if (message.ack) {
             await this.acknowledged(
@@ -171,7 +220,7 @@ export class Connection {
       }
     } catch (err) {
       // the cursor didn't move, so reconnecting receives the message again
-      console.error(`Sync stream ${this.key} failed`, err)
+      console.error(`Sync stream ${this.domainId} failed`, err)
     } finally {
       this.status = 'closed'
       this.deps.onChange()
@@ -185,7 +234,10 @@ export class Connection {
     }
   }
 
-  private async apply(wire: Row[]) {
+  /**
+   * Store one message of rows of `table`, in its own transaction, and move the cursor of `table` past them
+   */
+  private async apply(table: ClientSyncTable, wire: Row[]) {
     let syncedAt: Date | undefined
     for (const row of wire) {
       const at = new Date(row.syncedAt as string)
@@ -193,7 +245,7 @@ export class Connection {
         syncedAt = at
       }
     }
-    if (this.table.name === 'wallets') {
+    if (table === syncTables.wallets) {
       // from the wire form, so a row we can't open still reports it
       const cleared = await this.deps.store.saveRotationFlags(wire)
       if (cleared.length > 0) {
@@ -201,19 +253,19 @@ export class Connection {
       }
     }
     // the cursor moves past unopened rows. they are stored and opened once the keys change
-    const { rows, undecoded } = await decodeAll(this.table, wire, this.domainId)
+    const { rows, undecoded } = await decodeAll(table, wire, this.domainId)
     await this.deps.store.applyRemote(
-      this.table,
+      table,
       rows,
-      syncedAt && { stream: this.key, syncedAt },
+      syncedAt && { stream: cursorKey(table, this.domainId), syncedAt },
       undecoded,
-      this.table.scope === 'wallet' ? this.domainId : undefined,
+      this.domainType === 'wallet' ? this.domainId : undefined,
     )
-    await this.deps.onApplied(this, rows)
+    await this.deps.onApplied(table, rows)
   }
 
   /**
-   * Handle the server storing a batch. The server never pushes our own writes back, so we move the cursor and run `onApplied` as if the rows had arrived
+   * Handle the server storing a batch. The server never pushes our own writes back, so we move the cursors and run `onApplied` as if the rows had arrived
    *
    * We delete the rows refused for good before the next message, because the server pushes its version of them right after
    *
@@ -229,25 +281,26 @@ export class Connection {
     if (!ack) {
       return
     }
-    if (syncedAt) {
-      await this.deps.store.moveCursor({
-        stream: this.key,
-        syncedAt: new Date(syncedAt),
-      })
-    }
-    const codeOf = (row: Row) =>
-      refused.find((r) => r.id === row.id)?.error.code
-    await this.deps.onApplied(
-      this,
-      ack.rows.filter((row) => !codeOf(row)),
-    )
-    // a row edited since it was sent is kept, and the server's version loses to it
-    const discarded = await this.deps.store.discard(
-      this.table,
-      ack.rows.filter((row) => FINAL_REFUSALS.includes(codeOf(row) ?? '')),
-    )
-    if (discarded.length > 0) {
-      await this.deps.onDiscarded(this, discarded, refused)
+    for (const { table, rows } of ack.segments) {
+      const codeOf = (row: Row) =>
+        refused.find((r) => r.table === table.name && r.id === row.id)?.error
+          .code
+      const accepted = rows.filter((row) => !codeOf(row))
+      if (syncedAt && accepted.length > 0) {
+        await this.deps.store.moveCursor({
+          stream: cursorKey(table, this.domainId),
+          syncedAt: new Date(syncedAt),
+        })
+      }
+      await this.deps.onApplied(table, accepted)
+      // a row edited since it was sent is kept, and the server's version loses to it
+      const discarded = await this.deps.store.discard(
+        table,
+        rows.filter((row) => FINAL_REFUSALS.includes(codeOf(row) ?? '')),
+      )
+      if (discarded.length > 0) {
+        await this.deps.onDiscarded(table, discarded, refused)
+      }
     }
     this.acks.delete(batch)
     ack.resolve(refused)
@@ -256,29 +309,34 @@ export class Connection {
   /**
    * Upload a batch once the initial sync is done. Resolves when the server handled it
    *
+   * @param segments The rows of each table, in registry order, so the server stores a parent before its children
    * @returns The rows the server refused. It stored the others
    * @throws StreamClosedError if the stream ends first, with the server's error if there is one
    */
-  async upload(rows: Row[]): Promise<sync.RefusedRow[]> {
+  async upload(segments: Segment[]): Promise<sync.RefusedRow[]> {
     await this.ready
-    // computed in the same tick as `encode`, so the claim lists the same rows that `encode` sealed under a rotation's key
-    const rotating = rotationClaims(this.table, rows, this.domainId)
-    const [stream, wire] = await Promise.all([
+    const [stream, sealed] = await Promise.all([
       this.opened,
-      Promise.all(rows.map((row) => encode(this.table, row, this.domainId))),
+      Promise.all(
+        segments.map(({ table, rows }) => seal(table, rows, this.domainId)),
+      ),
     ])
     if (this.status === 'closed') {
       throw new StreamClosedError(this.error)
     }
+    const rotating = sealed.flatMap((s) => s.rotating)
     const batch = crypto.randomUUID()
     const acked = new Promise<sync.RefusedRow[]>((resolve, reject) =>
-      this.acks.set(batch, { rows, resolve, reject }),
+      this.acks.set(batch, { segments, resolve, reject }),
     )
     // Encore's send never settles if the socket dies before opening, so we await the acknowledgement instead
     stream
       .send({
         batch,
-        rows: wire,
+        segments: segments.map(({ table }, i) => ({
+          table: table.name,
+          rows: sealed[i]!.wire,
+        })),
         ...(rotating.length > 0 ? { rotating } : {}),
       })
       .catch(() => {})

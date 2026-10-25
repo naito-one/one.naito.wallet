@@ -117,8 +117,11 @@ describe('the rotation flag on the wallet row', () => {
     const { ownerId, holderId, walletId } = await shared()
     await lockWallet(caller(ownerId, OTHER_SESSION), walletId)
 
-    const store = createDrizzleSyncStore(getSyncTable(walletsSync.name))
-    const rows = await store.selectInitial(holderId, { since: BEFORE })
+    const rows = await createDrizzleSyncStore().selectInitial(
+      getSyncTable(walletsSync.name),
+      holderId,
+      { since: BEFORE },
+    )
 
     expect(rows.find((row) => row.id === walletId)?.rotating).toBe(true)
   })
@@ -175,8 +178,7 @@ describe('the rotation flag on the wallet row', () => {
     await lockWallet(caller(ownerId), walletId)
     const before = await stored(walletId)
 
-    const store = createDrizzleSyncStore(getSyncTable(walletsSync.name))
-    await store.upsert([
+    await createDrizzleSyncStore().upsert(getSyncTable(walletsSync.name), [
       {
         id: walletId,
         rotating: false,

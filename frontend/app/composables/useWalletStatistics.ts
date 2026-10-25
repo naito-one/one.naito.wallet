@@ -68,8 +68,6 @@ function sumMoney(values: Iterable<Money>): Money {
  *
  * One query covers the shown period, the period before and the same period a year ago. The other filters work in memory, so changing them runs no query
  *
- * The page has to declare the `accounts`, `categories`, `labels`, `records` and `record_labels` streams in its route meta
- *
  * @param labelsWanted Whether to query record labels. They cost about as much as the records
  */
 export default function useWalletStatistics(

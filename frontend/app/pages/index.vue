@@ -5,11 +5,6 @@ import { forkWallet, keepWalletOffline } from '~/lib/wallet'
 import type { WalletItem } from '~/lib/walletItem'
 import { runAfterRedraw } from '~/utils'
 
-// issued grants too, so sharing again updates the existing grant
-definePageMeta({
-  sync: ['wallets', 'wallet_grants_issued', 'wallet_grants_held'],
-})
-
 const { t } = useI18n()
 const failed = useErrorToast()
 const toast = useToast()

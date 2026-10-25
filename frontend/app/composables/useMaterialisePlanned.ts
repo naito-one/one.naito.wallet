@@ -18,8 +18,6 @@ const LONGEST_SLEEP = 3_600_000
  *
  * We wait for the first sync, so we see the records other devices already wrote for an occurrence
  *
- * The page has to declare the `accounts`, `planned`, `planned_labels`, `planned_entries` and `records` streams in its route meta
- *
  * @returns True once we wrote the due occurrences of the current wallet
  */
 export default function useMaterialisePlanned(

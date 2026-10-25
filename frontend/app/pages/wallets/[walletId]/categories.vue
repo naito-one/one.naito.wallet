@@ -5,7 +5,6 @@ import type { CategoryNode } from '~/lib/categories'
 
 definePageMeta({
   layout: 'wallet',
-  sync: ['categories'],
 })
 
 const route = useRoute()

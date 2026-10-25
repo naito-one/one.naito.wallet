@@ -19,68 +19,84 @@ import { InitialSyncFilter, Row, SyncStore, SyncTableConfig } from './types'
 const UPSERT_CHUNK_SIZE = 100 // a NOTIFY payload must stay under 8000 bytes, and each id adds 39 bytes, so a statement overflows at about 200 rows
 
 /**
+ * Select the rows of a sync table, with the joins that reach its domain column
+ *
+ * We select only the table's columns, so a `joinDomain` join doesn't nest the rows under the table name. We build a new query per call, because a dynamic query keeps its `where` and two queries can run at once
+ */
+function rowsOf(config: SyncTableConfig, executor: Executor) {
+  return config.joinDomain(
+    executor
+      .select(getTableColumns(config.table))
+      .from(config.table)
+      .$dynamic(),
+  )
+}
+
+const inDomain = (config: SyncTableConfig, domainId: string) =>
+  and(eq(config.columns.domain, domainId), config.visible)
+
+/**
  * The `SyncStore` backed by Postgres
  *
  * The engine never imports this module, so the engine's tests never reach a live database
  *
  * @param executor A transaction, for an endpoint storing synced rows along with other writes
  */
-export function createDrizzleSyncStore(
-  config: SyncTableConfig,
-  executor: Executor = db,
-): SyncStore {
-  const { table, columns, joinDomain, visible } = config
-  const inDomain = (domainId: string) =>
-    and(eq(columns.domain, domainId), visible)
-  // select only this table's columns, so a `joinDomain` join doesn't nest the rows under the table name
-  // build a new query per call, because a dynamic query keeps its `where` and two queries can run at once
-  const baseQuery = () =>
-    joinDomain(executor.select(getTableColumns(table)).from(table).$dynamic())
-
+export function createDrizzleSyncStore(executor: Executor = db): SyncStore {
   return {
     executor,
 
     transaction(fn) {
-      return executor.transaction((tx) =>
-        fn(createDrizzleSyncStore(config, tx)),
-      )
+      return executor.transaction((tx) => fn(createDrizzleSyncStore(tx)))
     },
 
-    async selectInitial(domainId, filter: InitialSyncFilter) {
+    snapshot(fn) {
+      return executor.transaction((tx) => fn(createDrizzleSyncStore(tx)), {
+        isolationLevel: 'repeatable read',
+        accessMode: 'read only',
+      })
+    },
+
+    async selectInitial(config, domainId, filter: InitialSyncFilter) {
+      const { columns } = config
       const deleted = filter.withDeleted ? columns.deleted : undefined
       const since = filter.since
         ? or(gte(columns.syncedAt, filter.since), deleted)
         : filter.withDeleted
           ? undefined
           : not(columns.deleted)
-      const rows = await baseQuery().where(and(inDomain(domainId), since))
+      const rows = await rowsOf(config, executor)
+        .where(and(inDomain(config, domainId), since))
+        .orderBy(columns.syncedAt, columns.id)
       return rows as Row[]
     },
 
-    async selectByIdsInDomain(domainId, ids) {
+    async selectByIdsInDomain(config, domainId, ids) {
       if (ids.length === 0) {
         return []
       }
-      const rows = await baseQuery().where(
-        and(inDomain(domainId), inArray(columns.id, ids)),
+      const rows = await rowsOf(config, executor).where(
+        and(inDomain(config, domainId), inArray(config.columns.id, ids)),
       )
       return rows as Row[]
     },
 
-    async selectIdsOutsideDomain(domainId, ids) {
+    async selectIdsOutsideDomain(config, domainId, ids) {
       if (ids.length === 0) {
         return []
       }
-      const rows = await joinDomain(
-        executor.select({ id: columns.id }).from(table).$dynamic(),
-      ).where(and(inArray(columns.id, ids), ne(columns.domain, domainId)))
+      const { table, columns } = config
+      const rows = await config
+        .joinDomain(executor.select({ id: columns.id }).from(table).$dynamic())
+        .where(and(inArray(columns.id, ids), ne(columns.domain, domainId)))
       return (rows as { id: unknown }[]).map((r) => r.id as string)
     },
 
-    async upsert(rows, origin) {
+    async upsert(config, rows, origin) {
       if (rows.length === 0) {
         return undefined
       }
+      const { table, columns } = config
       // the `replace_if_newer` trigger enforces last-write-wins, not this query
       // one transaction stores these rows as a whole, so a refused row rolls back every chunk. Postgres sends the notifications on commit
       return executor.transaction(async (tx) => {

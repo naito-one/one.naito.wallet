@@ -85,9 +85,9 @@ Each device remembers, per table and domain, the newest `synced_at` it has recei
 
 ## The sync connection
 
-The sync engine talks to the server over WebSockets at `/api/sync`. Each WebSocket carries one table for one domain. On opening one, the client says which table and domain it wants and the newest `synced_at` it holds. The server checks access, sends the rows changed since then, and then pushes changes as they happen. In the other direction, the client sends batches and the server acknowledges each one.
+The sync engine talks to the server over WebSockets at `/api/sync`. Each WebSocket carries one domain with all its tables: the user's carries their known users, wallets and grants, and a wallet's carries its accounts, records and the rest. On opening one, the client says which domain it wants and the newest `synced_at` it holds of each table. The server checks access, sends the rows changed since then, parents before children, and then pushes changes as they happen. In the other direction, the client sends batches, which can hold rows of several tables, and the server acknowledges each one.
 
-A device always keeps the connections for its own grants and known users open, because they decide which wallet keys it holds. It opens a wallet's connections when a page needs them, when the wallet has changes waiting to upload, or when you asked to keep that wallet available offline.
+A device always keeps the user's connection open, because its grants and known users decide which wallet keys the device holds. It opens a wallet's connection when a page shows the wallet, when the wallet has changes waiting to upload, or when you asked to keep that wallet available offline.
 
 When something goes wrong with the whole connection, the server sends the reason and closes it. When only some rows of a batch are wrong, the server stores the others and lists those rows with the reason in its acknowledgement. Either way, the client decides what to do from the reason:
 

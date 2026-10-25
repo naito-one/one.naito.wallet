@@ -3,7 +3,6 @@ import type { AccountWithBalance } from '~/lib/accounts'
 
 definePageMeta({
   layout: 'wallet',
-  sync: ['accounts', 'records', 'planned', 'planned_labels', 'planned_entries'],
 })
 
 const route = useRoute()

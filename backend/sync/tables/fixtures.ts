@@ -65,11 +65,11 @@ export async function attempt(
   try {
     await db.transaction(async (tx) => {
       const accepted = await acceptWrites(
-        config,
+        config.domainType,
         who,
         domainId,
-        rows,
-        createDrizzleSyncStore(config, tx),
+        [{ table: config.name, rows }],
+        createDrizzleSyncStore(tx),
         {
           rotating,
           heldRotations: (walletIds, executor) =>
@@ -77,7 +77,9 @@ export async function attempt(
         },
       )
       refused = accepted.refused
-      const ids = accepted.rows.map((row) => row[config.keys.id] as string)
+      const ids = accepted.stored.flatMap(({ rows }) =>
+        rows.map((row) => row[config.keys.id] as string),
+      )
       if (ids.length > 0) {
         const found = (await tx
           .select()

@@ -4,8 +4,6 @@ import * as schema from '~/db/schema'
 
 /**
  * Get every label of a wallet
- *
- * The page has to declare the `labels` stream in its route meta
  */
 export default function useWalletLabels(walletId: MaybeRefOrGetter<string>) {
   const id = toRef(walletId)

@@ -4,11 +4,6 @@ import { GREETING_NICKNAME_MAX_LENGTH } from '~/lib/crypto/greeting'
 import { greetingLink, lockedSession, session } from '~/lib/session'
 import { runAfterRedraw } from '~/utils'
 
-// forgetting a peer rotates every wallet shared with them, and offers to leave the ones they shared
-definePageMeta({
-  sync: ['wallets', 'wallet_grants_issued', 'wallet_grants_held'],
-})
-
 const { t } = useI18n()
 const localePath = useLocalePath()
 

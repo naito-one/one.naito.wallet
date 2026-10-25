@@ -15,17 +15,6 @@ import { runAfterRedraw } from '~/utils'
 definePageMeta({
   layout: 'wallet',
   backTo: (route) => `/wallets/${route.params.walletId}/planned`,
-  sync: [
-    'accounts',
-    'categories',
-    'labels',
-    'debts',
-    'planned',
-    'planned_labels',
-    'planned_entries',
-    'records',
-    'record_labels',
-  ],
 })
 
 const route = useRoute()

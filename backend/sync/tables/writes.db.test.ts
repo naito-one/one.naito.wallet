@@ -143,7 +143,11 @@ describe('a batch', () => {
 
     expect(stored).toEqual([])
     expect(refused).toEqual(
-      ids.map((id) => ({ id, error: expect.any(SyncPermissionError) })),
+      ids.map((id) => ({
+        table: 'records',
+        id,
+        error: expect.any(SyncPermissionError),
+      })),
     )
   })
 
@@ -156,12 +160,17 @@ describe('a batch', () => {
 
     await db.transaction(async (tx) => {
       await acceptWrites(
-        config,
+        config.domainType,
         caller(ownerId),
         walletId,
         // newer than the fixture, so last-write-wins stores it
-        [{ id: account.id, payload: 'AQ==', opTime: new Date() }],
-        createDrizzleSyncStore(config, tx),
+        [
+          {
+            table: config.name,
+            rows: [{ id: account.id, payload: 'AQ==', opTime: new Date() }],
+          },
+        ],
+        createDrizzleSyncStore(tx),
       )
       locking = lockWallet(caller(ownerId, OTHER_SESSION), walletId)
       void locking.finally(() => (settled = true))
@@ -265,7 +274,7 @@ describe('a batch', () => {
 
     expect(stored).toEqual([expect.objectContaining({ id: kept })])
     expect(refused).toEqual([
-      { id: lost, error: expect.any(WalletLockedError) },
+      { table: 'wallets', id: lost, error: expect.any(WalletLockedError) },
     ])
   })
 })
@@ -859,9 +868,17 @@ describe('the rows of a batch', () => {
     expect(refused).toHaveLength(3)
     expect(refused).toEqual(
       expect.arrayContaining([
-        { id: elsewhere.id, error: expect.any(ProtectionError) },
-        { id: notUuid.id, error: expect.any(InvalidRowError) },
-        { id: ahead.id, error: expect.any(FutureRowError) },
+        {
+          table: 'records',
+          id: elsewhere.id,
+          error: expect.any(ProtectionError),
+        },
+        {
+          table: 'records',
+          id: notUuid.id,
+          error: expect.any(InvalidRowError),
+        },
+        { table: 'records', id: ahead.id, error: expect.any(FutureRowError) },
       ]),
     )
   })

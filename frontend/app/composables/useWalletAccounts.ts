@@ -5,8 +5,6 @@ import { balanceAsOf, type AccountWithBalance } from '~/lib/accounts'
 
 /**
  * Get every account of a wallet with its live balance
- *
- * The page has to declare the `accounts` and `records` streams in its route meta
  */
 export default function useWalletAccounts(walletId: MaybeRefOrGetter<string>) {
   const id = toRef(walletId)

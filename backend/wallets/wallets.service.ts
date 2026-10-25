@@ -8,10 +8,12 @@ import { walletsSync } from '../sync/tables/wallets'
 import { Caller, Row } from '../sync/types'
 
 // goes through the `wallets` sync registration, so it never returns a wallet the stream wouldn't
-const store = createDrizzleSyncStore(getSyncTable(walletsSync.name))
-
 export function findWallets(userId: string, ids: string[]): Promise<Row[]> {
-  return store.selectByIdsInDomain(userId, ids)
+  return createDrizzleSyncStore().selectByIdsInDomain(
+    getSyncTable(walletsSync.name),
+    userId,
+    ids,
+  )
 }
 
 /**

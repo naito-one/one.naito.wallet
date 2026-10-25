@@ -41,8 +41,6 @@ function useClock() {
 
 /**
  * Get every planned payment of a wallet with its schedule
- *
- * The page has to declare the `accounts`, `labels`, `planned`, `planned_labels`, `planned_entries` and `records` streams in its route meta
  */
 export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
   const id = toRef(walletId)

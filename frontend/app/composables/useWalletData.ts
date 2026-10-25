@@ -4,8 +4,6 @@ import * as schema from '~/db/schema'
 
 /**
  * Get the accounts, categories and labels of a wallet, and the labels of each record
- *
- * The page has to declare the `accounts`, `categories`, `labels` and `record_labels` streams in its route meta
  */
 export default function useWalletData(walletId: MaybeRefOrGetter<string>) {
   const id = toRef(walletId)

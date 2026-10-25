@@ -39,10 +39,6 @@ async function toggleRepl() {
 const walletId = computed(() => route.params.walletId as string)
 const basePath = computed(() => `/wallets/${walletId.value}`)
 
-// no page declares the wallets stream, but without it we can't tell a missing wallet from one that hasn't arrived yet
-$sync.setDemand('wallet', ['wallets'])
-onScopeDispose(() => $sync.setDemand('wallet', []))
-
 // we query every wallet, so the query has no parameter. the route's walletId can be gone while the layout is torn down
 const wallets = liveIncrementalQuery(
   db.select().from(schema.wallets).where(not(schema.wallets.deleted)),

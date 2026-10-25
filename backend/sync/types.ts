@@ -36,6 +36,8 @@ export interface InitialSyncFilter {
 
 /**
  * Storage used by the sync engine. Tests replace it with an in-memory fake
+ *
+ * Every read and write takes the registration it applies to, so one store serves every table of a domain
  */
 export interface SyncStore {
   /**
@@ -47,19 +49,37 @@ export interface SyncStore {
    */
   transaction<T>(fn: (store: SyncStore) => Promise<T>): Promise<T>
   /**
-   * Rows in `domainId` for the initial sync on connect
+   * Run `fn` against a store bound to a read-only `REPEATABLE READ` transaction, so every read sees the same snapshot
+   *
+   * The initial sync reads every registration of a domain this way, so a parent and its child are read at the same moment
    */
-  selectInitial(domainId: string, filter: InitialSyncFilter): Promise<Row[]>
+  snapshot<T>(fn: (store: SyncStore) => Promise<T>): Promise<T>
+  /**
+   * Rows in `domainId` for the initial sync on connect, oldest `syncedAt` first
+   */
+  selectInitial(
+    config: SyncTableConfig,
+    domainId: string,
+    filter: InitialSyncFilter,
+  ): Promise<Row[]>
   /**
    * Rows among `ids` that are in `domainId`. Used for live pushes and to validate incoming writes
    */
-  selectByIdsInDomain(domainId: string, ids: string[]): Promise<Row[]>
+  selectByIdsInDomain(
+    config: SyncTableConfig,
+    domainId: string,
+    ids: string[],
+  ): Promise<Row[]>
   /**
    * Ids among `ids` that exist in another domain than `domainId`
    *
    * The engine drops these rows, unless they are also in `domainId`. A row reached through a many-to-many join can be in several domains
    */
-  selectIdsOutsideDomain(domainId: string, ids: string[]): Promise<string[]>
+  selectIdsOutsideDomain(
+    config: SyncTableConfig,
+    domainId: string,
+    ids: string[],
+  ): Promise<string[]>
   /**
    * Last-write-wins upsert
    *
@@ -68,22 +88,34 @@ export interface SyncStore {
    * @param origin Id of the stream writing. The change notification carries it, so that stream skips its own rows
    * @returns The `syncedAt` of the newest row stored. Undefined when last-write-wins kept every stored row
    */
-  upsert(rows: Row[], origin?: string): Promise<Date | undefined>
+  upsert(
+    config: SyncTableConfig,
+    rows: Row[],
+    origin?: string,
+  ): Promise<Date | undefined>
 }
 
 /**
  * Change notifications used by the sync engine. Backed by Postgres LISTEN/NOTIFY in production
+ *
+ * Every registration of one table shares its `channel`
  */
 export interface SyncEvents {
   /**
-   * Start receiving notifications for this table's channel, if not already listening
+   * Start receiving notifications on `channel`, if not already listening
    */
-  ensureListening(): Promise<void>
+  ensureListening(channel: string): Promise<void>
   /**
    * The handler may be async, but we don't await it. A push that fails ends its own stream
    */
-  onChange(handler: (payload: Changes) => void | Promise<void>): void
-  offChange(handler: (payload: Changes) => void | Promise<void>): void
+  onChange(
+    channel: string,
+    handler: (payload: Changes) => void | Promise<void>,
+  ): void
+  offChange(
+    channel: string,
+    handler: (payload: Changes) => void | Promise<void>,
+  ): void
   /**
    * Call `handler` when notifications may have been missed, such as while the connection to Postgres was down
    */
@@ -141,6 +173,13 @@ export class SessionEndedError extends Error {}
 export class WalletLockedError extends Error {}
 
 /**
+ * Refuses a row whose parent was refused earlier in the same batch
+ *
+ * The client keeps the row and sends it again with the next batch, once its parent was stored, dated again or replaced by our version
+ */
+export class ParentRefusedError extends Error {}
+
+/**
  * Thrown when the wallet of a stream doesn't exist, such as a wallet hard deleted while a device was offline
  *
  * The client treats it like revoked access
@@ -159,6 +198,7 @@ export interface SyncError {
     | 'unavailable'
     | 'not_found'
     | 'out_of_range'
+    | 'aborted'
     | 'unauthenticated'
     | 'internal'
   message: string
@@ -182,17 +222,13 @@ export interface SyncColumns<T> {
 }
 
 /**
- * Input to `defineSyncTable`
+ * Input to `defineSyncDomainType`
  */
-export interface SyncTableInput<T extends PgTable = PgTable> {
+export interface SyncDomainTypeInput {
   /**
-   * Name the client sends in its handshake. Unique across registrations
-   *
-   * One table can be registered several times under different names, each with its own domain
+   * Name the client sends in its handshake, such as `user` or `wallet`
    */
   name: string
-  table: T
-  columns: SyncColumns<PgColumn>
   /**
    * Returns true if `caller` may read and write rows in `domainId`
    *
@@ -208,7 +244,7 @@ export interface SyncTableInput<T extends PgTable = PgTable> {
    *
    * We check it on every incoming batch, because an access level can change while a stream is open. It runs inside the transaction that stores the batch, so the grant can't be dropped before the batch is stored. When it returns false, we refuse every row of the batch if `canAccess` still returns true, and end the stream if not
    *
-   * For a table scoped to a user, the domain doesn't tell which wallet a row writes to. Such a table checks write access per row in `protect`
+   * For a domain of a user, the domain doesn't tell which wallet a row writes to. Its tables check write access per row in `protect`
    *
    * @throws WalletLockedError to end the stream with that error's code
    */
@@ -217,6 +253,36 @@ export interface SyncTableInput<T extends PgTable = PgTable> {
     domainId: string,
     executor: Executor,
   ) => Promise<boolean>
+}
+
+/**
+ * A kind of domain, as returned by `defineSyncDomainType`. One stream carries every registration of one domain
+ */
+export interface SyncDomainType extends SyncDomainTypeInput {
+  /**
+   * Every registration of this domain type, in the order they were defined
+   *
+   * We send the initial rows in this order, and the client uploads in it, so a parent always comes before its children
+   */
+  registrations: SyncTableConfig[]
+}
+
+/**
+ * Input to `defineSyncTable`
+ */
+export interface SyncTableInput<T extends PgTable = PgTable> {
+  /**
+   * Name the client uses for this registration in its handshake and its batches. Unique across registrations
+   *
+   * One table can be registered several times under different names, each with its own domain
+   */
+  name: string
+  table: T
+  columns: SyncColumns<PgColumn>
+  /**
+   * The kind of domain this registration's rows belong to. Its stream carries this registration
+   */
+  domainType: SyncDomainType
   /**
    * Add the joins needed to reach the domain column to a select on `table`. Leave it out when the domain column is on `table`
    */
@@ -232,13 +298,13 @@ export interface SyncTableInput<T extends PgTable = PgTable> {
    *
    * When a write has an `oldRow`, prefer silently restoring its valid values. Throw when a row can't be fixed
    *
-   * `canWrite` already checked write access to a wallet domain. A table scoped to a user checks write access here instead. The id column is always safe. Every table defines this function, even with nothing to overwrite
+   * The domain type's `canWrite` already checked write access to a wallet domain. A table in the domain of a user checks write access here instead. The id column is always safe. Every table defines this function, even with nothing to overwrite
    *
    * It takes a whole batch, so a table checking foreign keys reads each column's targets in one query. `eachRow` adapts a function protecting one row
    *
    * @param domainId Domain of the stream. We already checked the caller can access it
    * @param writes Each incoming row merged onto its stored version, with that stored version when it exists
-   * @param caller Who is writing. A table scoped to a user uses it to check write access per row
+   * @param caller Who is writing. A table in the domain of a user uses it to check write access per row
    * @param executor The transaction the rows are stored in
    * @returns The rows with only valid column values, in the order of `writes`
    * @throws ProtectionError when a row can't be fixed. We refuse that row and store the others. A FutureRowError or WalletLockedError refuses it too, with its own code
@@ -266,9 +332,19 @@ export interface SyncTableConfig<
   T extends PgTable = PgTable,
 > extends SyncTableInput<T> {
   /**
-   * Postgres NOTIFY channel of this table, named `${sqlTableName}_changes`. Every registration of one table shares it
+   * SQL name of `table`. Several registrations can share it
+   */
+  tableName: string
+  /**
+   * Postgres NOTIFY channel of this table, named `${tableName}_changes`. Every registration of one table shares it
    */
   channel: string
+  /**
+   * Property key of each single-column foreign key, with the SQL name of the table it references
+   *
+   * We refuse a row as `aborted` when its parent was refused earlier in the same batch. Storing the row would break its foreign key
+   */
+  parents: { key: string; tableName: string }[]
   /**
    * JS property key of each sync column
    */

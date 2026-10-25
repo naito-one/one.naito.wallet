@@ -264,7 +264,7 @@ export const syncOutbox = p.pgTable(
 )
 
 /**
- * Download progress of each stream, sent as `lastOnline` when it reconnects. Never synced
+ * Download progress of each table of each stream, sent in the handshake's `cursors` when the stream reconnects. Never synced
  */
 export const syncCursors = p.pgTable('sync_cursors', {
   // `${registration}:${domainId}`

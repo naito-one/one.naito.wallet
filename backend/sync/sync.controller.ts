@@ -1,7 +1,7 @@
 import { api, APIError, ErrCode } from 'encore.dev/api'
 import { getAuthData } from '~encore/auth'
 import log from 'encore.dev/log'
-import { getSyncTable } from './registry'
+import { getSyncDomainType } from './registry'
 import {
   runSyncStream,
   SyncHandshake,
@@ -10,9 +10,9 @@ import {
   toSyncError,
 } from './engine'
 import { createDrizzleSyncStore } from './store'
-import { createPgSyncEvents } from './events'
+import { pgSyncEvents } from './events'
 import { sessionActive } from '../sessions/sessions.service'
-import { SyncTableConfig } from './types'
+import { SyncDomainType } from './types'
 import { heldRotations } from './tables/access'
 import type { Executor } from '../db/database'
 // registers every sync table as an import side effect
@@ -29,9 +29,9 @@ export const syncStream = api.streamInOut<
   async (handshake, stream) => {
     // auth: true guarantees auth data
     const { userID, sessionId } = getAuthData()!
-    let config: SyncTableConfig
+    let domainType: SyncDomainType
     try {
-      config = getSyncTable(handshake.table)
+      domainType = getSyncDomainType(handshake.domainType)
     } catch (err) {
       const error = toSyncError(err)
       await stream.send({ rows: [], error }).catch(() => {})
@@ -39,15 +39,15 @@ export const syncStream = api.streamInOut<
       throw new APIError(error.code as ErrCode, error.message)
     }
     const deps = {
-      store: createDrizzleSyncStore(config),
-      events: createPgSyncEvents(config.channel),
+      store: createDrizzleSyncStore(),
+      events: pgSyncEvents,
       sessionActive: (executor: Executor) => sessionActive(sessionId, executor),
       heldRotations: (walletIds: string[], executor: Executor) =>
         heldRotations({ userId: userID, sessionId }, walletIds, executor),
     }
     try {
       await runSyncStream(
-        config,
+        domainType,
         { userId: userID, sessionId },
         handshake,
         stream,

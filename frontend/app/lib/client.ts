@@ -205,12 +205,17 @@ export namespace sync {
      * A row of a batch we refused, and why
      */
     export interface RefusedRow {
+        /**
+         * Name of the registration the row was sent under
+         */
+        table: string
+
         id: string
         error: SyncError
     }
 
     /**
-     * Rows of a batch the client sealed under the new key of a rotation it runs, on one wallet
+     * Rows of one wallet that the client sealed under the new key of a rotation it runs
      */
     export interface RotationClaim {
         walletId: string
@@ -223,20 +228,32 @@ export namespace sync {
     export type Row = { [key: string]: any }
 
     /**
+     * The rows of a batch for one registration of the stream's domain type
+     */
+    export interface Segment {
+        /**
+         * Name of the registration
+         */
+        table: string
+
+        rows: Row[]
+    }
+
+    /**
      * Why the server ended a stream
      * 
      * `code` is one of Encore's `ErrCode` values, so the client handles it like any other API error
      */
     export interface SyncError {
-        code: "permission_denied" | "invalid_argument" | "unavailable" | "not_found" | "out_of_range" | "unauthenticated" | "internal"
+        code: "permission_denied" | "invalid_argument" | "unavailable" | "not_found" | "out_of_range" | "aborted" | "unauthenticated" | "internal"
         message: string
     }
 
     export interface SyncHandshake {
         /**
-         * Name of the registered sync table
+         * Name of the domain type, such as `user` or `wallet`. The stream carries every registration of it
          */
-        table: string
+        domainType: string
 
         /**
          * The domain to scope this stream to
@@ -244,14 +261,16 @@ export namespace sync {
         domainId: string
 
         /**
-         * The latest `syncedAt` the client received on this stream. Unset on the first connection
+         * JSON object giving the latest `syncedAt` the client received for each registration, by name. A registration left out gets a first sync
+         * 
+         * JSON, because a handshake travels as query parameters, which can't hold an object
          */
-        lastOnline?: string
+        cursors?: string
 
         /**
-         * Also send every deleted row, whenever it was synced. A client resyncing a domain asks for them, because it may hold rows a first sync would leave out
+         * Registrations to also send every deleted row of, whenever it was synced. A client resyncing a domain asks for them, because it may hold rows a first sync would leave out
          */
-        withDeleted?: boolean
+        withDeleted?: string[]
     }
 
     export interface SyncInMessage {
@@ -260,7 +279,11 @@ export namespace sync {
          */
         batch?: string
 
-        rows: Row[]
+        /**
+         * We store them in this order, in one transaction, so a child's checks see the parent stored before it. The client sends them in registry order
+         */
+        segments: Segment[]
+
         /**
          * The rows of this batch sealed under the new key of a rotation the client runs (docs/security-whitepaper.md, Section 8.3)
          * 
@@ -270,11 +293,16 @@ export namespace sync {
     }
 
     export interface SyncOutMessage {
+        /**
+         * Name of the registration `rows` belong to. Unset on a message without rows
+         */
+        table?: string
+
         rows: Row[]
         /**
-         * Set on the reply to the handshake. We send that reply even when empty, so the client knows the initial sync of this table is done
+         * Set on the last page of the initial sync of `table`. We send it even without rows, so the client knows the initial sync of that registration is done
          * 
-         * Live changes are only sent after it
+         * We send the registrations in registry order, then live changes
          */
         initial?: boolean
 
@@ -293,7 +321,7 @@ export namespace sync {
         /**
          * Rows of the acknowledged batch we refused. Sent with `ack`
          * 
-         * We will never accept a row refused as `permission_denied` or `invalid_argument`. We may accept one refused as `unavailable` once the rotation ends, or as `out_of_range` once our clock catches up
+         * We will never accept a row refused with a code of `FINAL_REFUSALS`, and push our version of it after the acknowledgement. We may accept one refused as `unavailable` once the rotation ends, as `out_of_range` once our clock catches up, or as `aborted` once its parent is stored
          */
         refused?: RefusedRow[]
 
@@ -314,10 +342,10 @@ export namespace sync {
         public async syncStream(params: SyncHandshake): Promise<StreamInOut<SyncInMessage, SyncOutMessage>> {
             // Convert our params into the objects we need for the request
             const query = makeRecord<string, string | string[]>({
+                cursors:     params.cursors,
                 domainId:    params.domainId,
-                lastOnline:  params.lastOnline === undefined ? undefined : String(params.lastOnline),
-                table:       params.table,
-                withDeleted: params.withDeleted === undefined ? undefined : String(params.withDeleted),
+                domainType:  params.domainType,
+                withDeleted: params.withDeleted?.map((v) => v),
             })
 
             return await this.baseClient.createStreamInOut(`/api/sync`, {query})

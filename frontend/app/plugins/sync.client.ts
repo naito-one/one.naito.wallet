@@ -26,18 +26,8 @@ import {
 } from '~/lib/session'
 import { claimLocalWallets } from '~/lib/wallet'
 import { SyncEngine } from '~/sync/engine'
-import type { SyncTableName } from '~/sync/registry'
 import { KeyRotation } from '~/sync/rotation'
 import usePing from '~/composables/usePing'
-
-declare module '#app' {
-  interface PageMeta {
-    /**
-     * Tables whose streams stay open while this page is shown. Wallet tables are opened for the route's `walletId` parameter
-     */
-    sync?: SyncTableName[]
-  }
-}
 
 export default defineNuxtPlugin(async () => {
   const client = authenticatedClient()
@@ -215,14 +205,8 @@ export default defineNuxtPlugin(async () => {
   watch(
     () => router.currentRoute.value,
     (route) => {
-      // nested routes each declare their own tables
-      const tables = route.matched.flatMap((record) => record.meta.sync ?? [])
       const walletId = route.params.walletId
-      engine.setDemand(
-        'route',
-        tables,
-        typeof walletId === 'string' ? [walletId] : [],
-      )
+      engine.setDemand('route', typeof walletId === 'string' ? [walletId] : [])
     },
     { immediate: true },
   )

@@ -12,8 +12,9 @@ import { acceptWrites } from '../sync/engine'
 import { getSyncTable } from '../sync/registry'
 import { createDrizzleSyncStore } from '../sync/store'
 import { knownUsersSync } from '../sync/tables/knownUsers'
+import { userDomain } from '../sync/tables/domains'
 import { issuedWalletGrantsSync } from '../sync/tables/walletGrants'
-import { Caller, InvalidRowError, Row, SyncTableConfig } from '../sync/types'
+import { Caller, InvalidRowError, Row } from '../sync/types'
 import { WORDS } from './words'
 
 /**
@@ -170,35 +171,33 @@ export async function replaceKeys(
       })
       .where(eq(users.id, userId))
 
-    const writes: [SyncTableConfig, Row[]][] = [
-      [getSyncTable(issuedWalletGrantsSync.name), grants],
-      [getSyncTable(knownUsersSync.name), knownUsers],
-    ]
-    for (const [config, rows] of writes) {
-      const store = createDrizzleSyncStore(config, tx)
-      const { rows: written, refused } = await acceptWrites(
-        config,
-        caller,
-        userId,
-        rows,
-        store,
-      )
-      // the keys change for every row or for none
-      if (refused[0]) {
-        throw refused[0].error
-      }
-
-      const stored = new Map(
-        (
-          await store.selectByIdsInDomain(
-            userId,
-            written.map((row) => row[config.keys.id] as string),
-          )
-        ).map((row) => [row[config.keys.id], row[config.keys.opTime] as Date]),
+    const store = createDrizzleSyncStore(tx)
+    const { stored, refused } = await acceptWrites(
+      userDomain,
+      caller,
+      userId,
+      [
+        { table: issuedWalletGrantsSync.name, rows: grants },
+        { table: knownUsersSync.name, rows: knownUsers },
+      ],
+      store,
+    )
+    // the keys change for every row or for none
+    if (refused[0]) {
+      throw refused[0].error
+    }
+    for (const { table, rows: written } of stored) {
+      const config = getSyncTable(table)
+      const ids = written.map((row) => row[config.keys.id] as string)
+      const current = new Map(
+        (await store.selectByIdsInDomain(config, userId, ids)).map((row) => [
+          row[config.keys.id],
+          row[config.keys.opTime] as Date,
+        ]),
       )
       for (const row of written) {
         const opTime = row[config.keys.opTime] as Date
-        if (stored.get(row[config.keys.id])?.valueOf() !== opTime.valueOf()) {
+        if (current.get(row[config.keys.id])?.valueOf() !== opTime.valueOf()) {
           throw new StaleRowError(
             `${config.name} row ${row[config.keys.id]} is older than the stored one`,
           )
