@@ -42,7 +42,8 @@ const uuid = (n: number) =>
 const DISMISSED_DATE = new Date('2026-01-10T00:00:00.000Z')
 
 const WALLET = uuid(1)
-const COPY = uuid(2)
+// wallet an export is imported into
+const COPY = { id: uuid(2), idKey: new Uint8Array(32).fill(2) }
 const ACCOUNT = uuid(3)
 const OTHER_ACCOUNT = uuid(4)
 const FOOD = uuid(5)
@@ -52,6 +53,7 @@ const LABEL = uuid(8)
 const PLANNED_LABEL = uuid(9)
 const DEBT = uuid(10)
 const PLANNED = uuid(11)
+const PLANNED_KEY = new Uint8Array(32).fill(11)
 const RECORD = uuid(12)
 const LATE_RECORD = uuid(13)
 
@@ -75,6 +77,7 @@ const WALLET_ROW: schema.Wallet = {
   id: WALLET,
   name: 'Household',
   currency: 'CHF',
+  idKey: new Uint8Array(32).fill(1),
   created: JANUARY,
   opTime: JANUARY,
   deleted: false,
@@ -197,6 +200,7 @@ function fixture(): Map<ClientSyncTable, Row[]> {
         recurrenceRule: 'FREQ=MONTHLY',
         timezone: 'UTC',
         autoValidate: false,
+        idKey: PLANNED_KEY,
         created: JANUARY,
         ...sync,
       },
@@ -206,7 +210,7 @@ function fixture(): Map<ClientSyncTable, Row[]> {
     ],
     planned_entries: [
       {
-        id: occurrenceId(PLANNED, DISMISSED_DATE, 'entry'),
+        id: occurrenceId(PLANNED_KEY, DISMISSED_DATE, 'entry'),
         plannedId: PLANNED,
         plannedDate: DISMISSED_DATE,
         ...sync,
@@ -458,7 +462,7 @@ describe('a wallet exported and imported again', () => {
     const accounts = await db
       .select()
       .from(schema.accounts)
-      .where(eq(schema.accounts.walletId, COPY))
+      .where(eq(schema.accounts.walletId, COPY.id))
     const records = await db.select().from(schema.records)
     expect(accounts.map((account) => account.name).sort()).toEqual([
       'Cash',
@@ -492,7 +496,7 @@ describe('a wallet exported and imported again', () => {
     const [wallet] = await db
       .select()
       .from(schema.wallets)
-      .where(eq(schema.wallets.id, COPY))
+      .where(eq(schema.wallets.id, COPY.id))
     expect(wallet!.name).toBe('Household')
     expect(wallet!.currency).toBe('CHF')
   })
@@ -538,7 +542,7 @@ describe('a wallet exported and imported again', () => {
     expect(link!.labelId).toBe(labels.find((l) => l.name === 'Rent')!.id)
     // the dismissal must point at the copied payment, or the occurrence would show as waiting again
     expect(entry).toMatchObject({
-      id: occurrenceId(planned!.id, DISMISSED_DATE, 'entry'),
+      id: occurrenceId(planned!.idKey, DISMISSED_DATE, 'entry'),
       plannedId: planned!.id,
       plannedDate: DISMISSED_DATE,
     })

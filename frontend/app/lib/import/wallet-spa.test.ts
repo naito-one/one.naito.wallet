@@ -11,7 +11,10 @@ import { occurrenceId } from '../recurrence'
 import { detectImport } from './registry'
 import { ImportError } from './types'
 
-const WALLET = '00000000-0000-4000-8000-000000000001'
+const WALLET = {
+  id: '00000000-0000-4000-8000-000000000001',
+  idKey: new Uint8Array(32).fill(1),
+}
 
 const SPA_WALLET = 'W-PERSONAL'
 const ACCOUNT = 'A-CASH'
@@ -208,7 +211,7 @@ function oneOf(text: string, name: SyncTableName): Row {
 
 function adjustmentsOf(text: string): Row[] {
   return contentRows(contentsOf(text), 'records').filter(
-    (row) => row.categoryId === defaultCategoryId(WALLET, 'Adjustments'),
+    (row) => row.categoryId === defaultCategoryId(WALLET.idKey, 'Adjustments'),
   )
 }
 
@@ -261,7 +264,7 @@ describe('a wallet-spa account', () => {
     expect(row.color).toBe('#aabbcc')
     expect(row.currency).toBe('CHF')
     expect(row.created).toEqual(new Date(JULY))
-    expect(row.walletId).toBe(WALLET)
+    expect(row.walletId).toBe(WALLET.id)
   })
 
   it('uses the wallet currency when this app does not know its own', () => {
@@ -309,7 +312,7 @@ describe('a wallet-spa record', () => {
 
   it('is filed under the default category at the same path', () => {
     expect(oneOf(file([record('R-SHOP')]), 'records').categoryId).toBe(
-      defaultCategoryId(WALLET, 'Food, drinks/Groceries'),
+      defaultCategoryId(WALLET.idKey, 'Food, drinks/Groceries'),
     )
   })
 
@@ -319,7 +322,7 @@ describe('a wallet-spa record', () => {
       record('R-SHOP', { categoryId: 'C-CUSTOM' }),
     ])
     expect(oneOf(text, 'records').categoryId).toBe(
-      defaultCategoryId(WALLET, 'Others'),
+      defaultCategoryId(WALLET.idKey, 'Others'),
     )
   })
 
@@ -348,10 +351,10 @@ describe('a wallet-spa record', () => {
     const [lent, repaid] = contentRows(contents, 'records')
     expect(lent!.debtId).toBe(debt.id)
     expect(lent!.categoryId).toBe(
-      defaultCategoryId(WALLET, 'Financial expenses/Loan, interests'),
+      defaultCategoryId(WALLET.idKey, 'Financial expenses/Loan, interests'),
     )
     expect(repaid!.categoryId).toBe(
-      defaultCategoryId(WALLET, 'Income/Lending, renting'),
+      defaultCategoryId(WALLET.idKey, 'Income/Lending, renting'),
     )
   })
 })
@@ -363,7 +366,7 @@ describe('a wallet-spa transfer', () => {
     const records = contentRows(contentsOf(text), 'records')
     expect(records).toHaveLength(2)
     for (const row of records) {
-      expect(row.categoryId).toBe(defaultCategoryId(WALLET, 'Transfers'))
+      expect(row.categoryId).toBe(defaultCategoryId(WALLET.idKey, 'Transfers'))
       expect(row.plannedId).toBe(null)
     }
     expect(records[0]!.transferId).toBe(records[1]!.id)
@@ -404,7 +407,7 @@ describe('a wallet-spa transfer', () => {
       file([record('R-OUT', { transferId: 'R-GONE' })]),
       'records',
     )
-    expect(row.categoryId).toBe(defaultCategoryId(WALLET, 'Transfers'))
+    expect(row.categoryId).toBe(defaultCategoryId(WALLET.idKey, 'Transfers'))
     expect(row.transferId).toBe(null)
   })
 
@@ -420,7 +423,7 @@ describe('a wallet-spa transfer', () => {
       planned({ labelIds: ['L-OUTSIDE'] }),
     ])
     const contents = contentsOf(text)
-    const transfers = defaultCategoryId(WALLET, 'Transfers')
+    const transfers = defaultCategoryId(WALLET.idKey, 'Transfers')
     const [sent, received] = contentRows(contents, 'records')
     expect(sent).toMatchObject({
       categoryId: transfers,
@@ -479,7 +482,7 @@ describe('a wallet-spa planned payment', () => {
     const row = contentRows(contents, 'planned')[0]!
     const [dismissed] = contentRows(contents, 'planned_entries')
     expect(dismissed!.id).toBe(
-      occurrenceId(row.id as string, new Date(AUGUST), 'entry'),
+      occurrenceId(row.idKey as Uint8Array, new Date(AUGUST), 'entry'),
     )
     expect(dismissed!.plannedDate).toEqual(new Date(AUGUST))
   })
@@ -512,15 +515,16 @@ describe('a wallet-spa planned payment', () => {
       record('R-NOVEMBER', { plannedId: PLANNED, datetime: NOVEMBER }),
     ])
     const contents = contentsOf(text)
-    const id = contentRows(contents, 'planned')[0]!.id as string
+    const copy = contentRows(contents, 'planned')[0]!
+    const idKey = copy.idKey as Uint8Array
     const records = contentRows(contents, 'records')
     expect(records.map((row) => row.id)).toEqual([
-      occurrenceId(id, new Date(JULY), 'records'),
-      occurrenceId(id, new Date(SEPTEMBER), 'records'),
-      occurrenceId(id, new Date(NOVEMBER), 'records'),
+      occurrenceId(idKey, new Date(JULY), 'records'),
+      occurrenceId(idKey, new Date(SEPTEMBER), 'records'),
+      occurrenceId(idKey, new Date(NOVEMBER), 'records'),
     ])
     for (const row of records) {
-      expect(row.plannedId).toBe(id)
+      expect(row.plannedId).toBe(copy.id)
     }
   })
 
@@ -530,9 +534,11 @@ describe('a wallet-spa planned payment', () => {
       record('R-EXTRA', { plannedId: PLANNED, datetime: AUGUST }),
     ])
     const contents = contentsOf(text)
-    const id = contentRows(contents, 'planned')[0]!.id as string
+    const copy = contentRows(contents, 'planned')[0]!
     const row = contentRows(contents, 'records')[0]!
-    expect(row.plannedId).toBe(id)
-    expect(row.id).not.toBe(occurrenceId(id, new Date(AUGUST), 'records'))
+    expect(row.plannedId).toBe(copy.id)
+    expect(row.id).not.toBe(
+      occurrenceId(copy.idKey as Uint8Array, new Date(AUGUST), 'records'),
+    )
   })
 })

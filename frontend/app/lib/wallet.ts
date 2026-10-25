@@ -13,7 +13,17 @@ import type { ImportDetection } from './import/types'
 import { plannedZone } from './planned'
 import { occurrenceId, occurrencesThrough } from './recurrence'
 import { claimWallet, session } from './session'
+import { newIdKey } from './uuid'
 import { forgetDomainKey, ownKeySource } from './keyring'
+
+/**
+ * Id and `idKey` of a wallet, drawn before its rows are built
+ */
+type NewWallet = Pick<schema.Wallet, 'id' | 'idKey'>
+
+function newWallet(): NewWallet {
+  return { id: crypto.randomUUID(), idKey: newIdKey() }
+}
 
 /**
  * Form values of a wallet
@@ -45,15 +55,19 @@ async function claim(tx: LocalTx, walletIds: string[]) {
  *
  * Without a session, the wallet stays on this device until `claimLocalWallets` claims it
  */
-async function insertWallet(tx: LocalTx, id: string, input: WalletInput) {
+async function insertWallet(
+  tx: LocalTx,
+  wallet: NewWallet,
+  input: WalletInput,
+) {
   await tx.insert(schema.wallets).values({
-    id,
+    ...wallet,
     name: input.name,
     currency: input.currency,
     created: new Date(),
   })
   if (session.value) {
-    await claim(tx, [id])
+    await claim(tx, [wallet.id])
   }
 }
 
@@ -81,7 +95,7 @@ export async function writeContents(
  */
 export async function writeWallet(
   tx: LocalTx,
-  walletId: string,
+  wallet: NewWallet,
   input: WalletInput,
   options: {
     contents?: Map<ClientSyncTable, Row[]>
@@ -89,9 +103,9 @@ export async function writeWallet(
   },
   categoryNames: Partial<Record<string, string>> = {},
 ) {
-  await insertWallet(tx, walletId, input)
+  await insertWallet(tx, wallet, input)
   if (options.seedDefaults) {
-    await insertDefaultCategories(tx, walletId, categoryNames)
+    await insertDefaultCategories(tx, wallet, categoryNames)
   }
   if (options.contents) {
     await writeContents(tx, options.contents)
@@ -108,11 +122,11 @@ export async function createWallet(
   input: WalletInput,
   categoryNames: Partial<Record<string, string>> = {},
 ) {
-  const walletId = crypto.randomUUID()
+  const wallet = newWallet()
   await db.transaction((tx) =>
-    writeWallet(tx, walletId, input, { seedDefaults: true }, categoryNames),
+    writeWallet(tx, wallet, input, { seedDefaults: true }, categoryNames),
   )
-  return walletId
+  return wallet.id
 }
 
 /**
@@ -126,18 +140,18 @@ export async function importWallet(
   input: WalletInput,
   categoryNames: Partial<Record<string, string>> = {},
 ) {
-  const walletId = crypto.randomUUID()
-  const contents = detection.build(walletId, input.currency, categoryNames)
+  const wallet = newWallet()
+  const contents = detection.build(wallet, input.currency, categoryNames)
   await db.transaction((tx) =>
     writeWallet(
       tx,
-      walletId,
+      wallet,
       input,
       { contents, seedDefaults: detection.seedDefaults },
       categoryNames,
     ),
   )
-  return walletId
+  return wallet.id
 }
 
 /**
@@ -255,25 +269,25 @@ export async function forkWallet(walletId: string, name: string) {
     throw new Error(`No wallet ${walletId} to fork`)
   }
   const contents = await walletContents(walletId)
-  const forkId = crypto.randomUUID()
+  const fork = newWallet()
   await db.transaction((tx) =>
     writeWallet(
       tx,
-      forkId,
+      fork,
       { name, currency: wallet.currency },
       {
-        contents: remapWallet(contents, walletId, forkId),
+        contents: remapWallet(contents, walletId, fork.id),
         seedDefaults: false,
       },
     ),
   )
-  return forkId
+  return fork.id
 }
 
 /**
  * Copy the rows of a wallet for another wallet, with new ids and updated references. Writes nothing
  *
- * A row whose required reference is missing is left out, and the rows requiring it too. Occurrences get ids derived from the copy of their planned payment
+ * A row whose required reference is missing is left out, and the rows requiring it too. The copy of a planned payment gets a new `idKey`. Its occurrences get ids derived from that key
  */
 export function remapWallet(
   contents: Map<ClientSyncTable, Row[]>,
@@ -287,7 +301,14 @@ export function remapWallet(
       idMatcher.set(row.id as string, crypto.randomUUID())
     }
   }
-  deriveOccurrenceIds(contents, idMatcher)
+  // new idKey by old planned payment id
+  const idKeys = new Map(
+    contentRows(contents, 'planned').map((row) => [
+      row.id as string,
+      newIdKey(),
+    ]),
+  )
+  deriveOccurrenceIds(contents, idMatcher, idKeys)
 
   const copies = new Map<ClientSyncTable, Row[]>()
   // parents first, so a row whose parent was left out is left out too
@@ -296,6 +317,9 @@ export function remapWallet(
     for (const row of contents.get(table)!) {
       const copy = copyWithIds(table, row, idMatcher)
       if (copy) {
+        if (idKeys.has(row.id as string)) {
+          copy.idKey = idKeys.get(row.id as string)
+        }
         kept.push(copy)
       } else {
         idMatcher.delete(row.id as string)
@@ -309,17 +333,21 @@ export function remapWallet(
 /**
  * Set in `idMatcher` the new id of every occurrence, derived from the copy of its planned payment
  *
+ * @param idKeys `idKey` of each planned payment's copy, by the original's id
+ *
  * A validated record may have any date, so we walk the schedule to find the date each record id derives from
  */
 function deriveOccurrenceIds(
   contents: Map<ClientSyncTable, Row[]>,
   idMatcher: Map<string, string>,
+  idKeys: Map<string, Uint8Array>,
 ) {
   const entries = contentRows(contents, 'planned_entries')
   const records = contentRows(contents, 'records')
   for (const row of contentRows(contents, 'planned')) {
     const oldId = row.id as string
-    const newId = idMatcher.get(oldId)!
+    const oldKey = row.idKey as Uint8Array
+    const newKey = idKeys.get(oldId)!
     const zone = plannedZone(row as unknown as schema.Planned)
 
     for (const entry of entries) {
@@ -327,8 +355,8 @@ function deriveOccurrenceIds(
         continue
       }
       const date = entry.plannedDate as Date
-      if (entry.id === occurrenceId(oldId, date, 'entry')) {
-        idMatcher.set(entry.id as string, occurrenceId(newId, date, 'entry'))
+      if (entry.id === occurrenceId(oldKey, date, 'entry')) {
+        idMatcher.set(entry.id as string, occurrenceId(newKey, date, 'entry'))
       }
     }
 
@@ -340,9 +368,9 @@ function deriveOccurrenceIds(
     const claim = (date: Date) => {
       // both records of a validated transfer derive from the same date
       for (const domain of ['records', 'records:in'] as const) {
-        const derived = occurrenceId(oldId, date, domain)
+        const derived = occurrenceId(oldKey, date, domain)
         if (pending.delete(derived)) {
-          idMatcher.set(derived, occurrenceId(newId, date, domain))
+          idMatcher.set(derived, occurrenceId(newKey, date, domain))
         }
       }
       return pending.size === 0

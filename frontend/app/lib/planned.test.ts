@@ -27,7 +27,7 @@ import {
   removeRecord,
   type RecordInput,
 } from './records'
-import { occurrenceId } from './recurrence'
+import { occurrenceId, type OccurrenceDomain } from './recurrence'
 
 let database: TestDatabase
 let db: TestDatabase['db']
@@ -150,6 +150,12 @@ const readPlanned = (id: string) =>
     .where(eq(schema.planned.id, id))
     .then((rows) => rows[0]!)
 
+const occurrenceOf = async (
+  plannedId: string,
+  date: Date,
+  domain: OccurrenceDomain,
+) => occurrenceId((await readPlanned(plannedId)).idKey, date, domain)
+
 const readRecord = (id: string) =>
   db
     .select()
@@ -180,7 +186,7 @@ describe('validating an occurrence', () => {
       ),
     )
 
-    const record = await readRecord(occurrenceId(id, FEBRUARY, 'records'))
+    const record = await readRecord(await occurrenceOf(id, FEBRUARY, 'records'))
     expect(record?.plannedId).toBe(id)
     expect(record?.datetime).toEqual(FEBRUARY)
   })
@@ -213,7 +219,7 @@ describe('validating an occurrence', () => {
     await db.transaction((tx) =>
       validateOccurrence(tx, planned, FEBRUARY, fields),
     )
-    const recordId = occurrenceId(id, FEBRUARY, 'records')
+    const recordId = await occurrenceOf(id, FEBRUARY, 'records')
     await db
       .update(schema.records)
       .set({ value: '-999.0000' })
@@ -236,7 +242,7 @@ describe('validating an occurrence', () => {
     await db.transaction((tx) =>
       validateOccurrence(tx, planned, FEBRUARY, fields),
     )
-    const recordId = occurrenceId(id, FEBRUARY, 'records')
+    const recordId = await occurrenceOf(id, FEBRUARY, 'records')
     const written = (await readRecord(recordId))!
     await db.transaction((tx) => removeRecord(tx, written))
 
@@ -266,7 +272,7 @@ describe('validating an occurrence', () => {
     await db.transaction((tx) =>
       validateOccurrence(tx, planned, FEBRUARY, fields),
     )
-    const leaving = occurrenceId(id, FEBRUARY, 'records')
+    const leaving = await occurrenceOf(id, FEBRUARY, 'records')
     const written = (await readRecord(leaving))!
     await db.transaction((tx) => removeRecord(tx, written))
 
@@ -298,8 +304,12 @@ describe('validating an occurrence', () => {
       ),
     )
 
-    const leaving = await readRecord(occurrenceId(id, FEBRUARY, 'records'))
-    const arriving = await readRecord(occurrenceId(id, FEBRUARY, 'records:in'))
+    const leaving = await readRecord(
+      await occurrenceOf(id, FEBRUARY, 'records'),
+    )
+    const arriving = await readRecord(
+      await occurrenceOf(id, FEBRUARY, 'records:in'),
+    )
     expect(leaving?.accountId).toBe(HERE)
     expect(arriving?.accountId).toBe(THERE)
     expect(leaving?.transferId).toBe(arriving?.id)
@@ -351,7 +361,9 @@ describe('validating an occurrence', () => {
       ),
     )
 
-    const leaving = await readRecord(occurrenceId(id, FEBRUARY, 'records'))
+    const leaving = await readRecord(
+      await occurrenceOf(id, FEBRUARY, 'records'),
+    )
     expect(leaving?.categoryId).toBe(transfers)
   })
 
@@ -379,7 +391,7 @@ describe('validating an occurrence', () => {
       ),
     )
 
-    const record = await readRecord(occurrenceId(id, FEBRUARY, 'records'))
+    const record = await readRecord(await occurrenceOf(id, FEBRUARY, 'records'))
     expect(record?.categoryId).toBe(debtsReceived)
     expect(record?.debtId).toBe(DEBT)
   })
@@ -401,7 +413,7 @@ describe('validating an occurrence', () => {
       ),
     )
 
-    const record = await readRecord(occurrenceId(id, FEBRUARY, 'records'))
+    const record = await readRecord(await occurrenceOf(id, FEBRUARY, 'records'))
     expect(record?.debtId).toBeNull()
     expect(record?.categoryId).toBe(groceries)
   })
@@ -431,7 +443,7 @@ describe('validating an occurrence', () => {
       ),
     )
 
-    const record = await readRecord(occurrenceId(id, FEBRUARY, 'records'))
+    const record = await readRecord(await occurrenceOf(id, FEBRUARY, 'records'))
     expect(record?.debtId).toBe(other)
   })
 
@@ -477,8 +489,12 @@ describe('validating an occurrence', () => {
       ),
     )
 
-    const leaving = await readRecord(occurrenceId(id, FEBRUARY, 'records'))
-    const arriving = await readRecord(occurrenceId(id, FEBRUARY, 'records:in'))
+    const leaving = await readRecord(
+      await occurrenceOf(id, FEBRUARY, 'records'),
+    )
+    const arriving = await readRecord(
+      await occurrenceOf(id, FEBRUARY, 'records:in'),
+    )
     expect(arriving?.accountId).toBe(THERE)
     expect(leaving?.transferId).toBe(arriving?.id)
     expect(leaving?.categoryId).toBe(transfers)
@@ -498,7 +514,9 @@ describe('dismissing an occurrence', () => {
     const [entry] = await db
       .select()
       .from(schema.plannedEntries)
-      .where(eq(schema.plannedEntries.id, occurrenceId(id, FEBRUARY, 'entry')))
+      .where(
+        eq(schema.plannedEntries.id, await occurrenceOf(id, FEBRUARY, 'entry')),
+      )
     expect(entry?.plannedId).toBe(id)
     expect(entry?.plannedDate).toEqual(FEBRUARY)
     expect(entry?.deleted).toBe(false)
@@ -517,7 +535,9 @@ describe('dismissing an occurrence', () => {
     const [entry] = await db
       .select()
       .from(schema.plannedEntries)
-      .where(eq(schema.plannedEntries.id, occurrenceId(id, FEBRUARY, 'entry')))
+      .where(
+        eq(schema.plannedEntries.id, await occurrenceOf(id, FEBRUARY, 'entry')),
+      )
     expect(entry?.deleted).toBe(true)
   })
 
@@ -555,8 +575,8 @@ describe('materialising what has come due', () => {
     const written = await recordsOf(id)
     expect(written.map((record) => record.id).sort()).toEqual(
       [
-        occurrenceId(id, JANUARY, 'records'),
-        occurrenceId(id, FEBRUARY, 'records'),
+        await occurrenceOf(id, JANUARY, 'records'),
+        await occurrenceOf(id, FEBRUARY, 'records'),
       ].sort(),
     )
   })
@@ -581,7 +601,9 @@ describe('materialising what has come due', () => {
     )
     const now = new Date('2026-02-20T00:00:00.000Z')
     await db.transaction((tx) => materialiseDue(tx, WALLET, now))
-    const unwanted = (await readRecord(occurrenceId(id, JANUARY, 'records')))!
+    const unwanted = (await readRecord(
+      await occurrenceOf(id, JANUARY, 'records'),
+    ))!
     await db.transaction((tx) => removeRecord(tx, unwanted))
 
     await db.transaction((tx) => materialiseDue(tx, WALLET, now))
@@ -602,7 +624,7 @@ describe('materialising what has come due', () => {
     )
 
     expect(
-      await readRecord(occurrenceId(id, JANUARY, 'records')),
+      await readRecord(await occurrenceOf(id, JANUARY, 'records')),
     ).toBeUndefined()
   })
 
@@ -613,7 +635,7 @@ describe('materialising what has come due', () => {
     )
     const now = new Date('2026-02-20T00:00:00.000Z')
     await db.transaction((tx) => materialiseDue(tx, WALLET, now))
-    const recordId = occurrenceId(id, JANUARY, 'records')
+    const recordId = await occurrenceOf(id, JANUARY, 'records')
     await db
       .update(schema.records)
       .set({ value: '-1.0000', description: 'paid in cash' })
@@ -695,7 +717,7 @@ describe('moving a start date', () => {
     await db
       .update(schema.records)
       .set({ datetime: new Date('2026-07-01T10:00:00.000Z') })
-      .where(eq(schema.records.id, occurrenceId(id, FEBRUARY, 'records')))
+      .where(eq(schema.records.id, await occurrenceOf(id, FEBRUARY, 'records')))
 
     expect(
       await db.transaction((tx) => lastValidatedOccurrence(tx, planned, MARCH)),
@@ -887,7 +909,7 @@ describe('making an existing record recurring', () => {
       .where(
         eq(
           schema.plannedEntries.id,
-          occurrenceId(plannedId, FEBRUARY, 'entry'),
+          await occurrenceOf(plannedId, FEBRUARY, 'entry'),
         ),
       )
     expect(entry?.deleted).toBe(false)
@@ -1146,7 +1168,9 @@ describe('listing the occurrences of a planned payment', () => {
     const february = occurrences.find(
       (one) => one.date.getTime() === FEBRUARY.getTime(),
     )
-    expect(february?.record?.id).toBe(occurrenceId(id, FEBRUARY, 'records'))
+    expect(february?.record?.id).toBe(
+      await occurrenceOf(id, FEBRUARY, 'records'),
+    )
   })
 
   it('marks an occurrence the user dismissed, and leaves it without a record', async () => {
@@ -1215,7 +1239,12 @@ describe('listing the occurrences of a planned payment', () => {
       await tx
         .update(schema.records)
         .set({ datetime: moved })
-        .where(eq(schema.records.id, occurrenceId(id, FEBRUARY, 'records')))
+        .where(
+          eq(
+            schema.records.id,
+            occurrenceId(planned.idKey, FEBRUARY, 'records'),
+          ),
+        )
     })
 
     const occurrences = occurrenceList(
@@ -1353,7 +1382,10 @@ describe('editing a record and putting it on a schedule at once', () => {
       .select()
       .from(schema.plannedEntries)
       .where(
-        eq(schema.plannedEntries.id, occurrenceId(plannedId, MARCH, 'entry')),
+        eq(
+          schema.plannedEntries.id,
+          await occurrenceOf(plannedId, MARCH, 'entry'),
+        ),
       )
     expect(entry?.deleted).toBe(false)
   })

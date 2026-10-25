@@ -14,8 +14,9 @@ import {
   type Recurrence,
 } from './recurrence'
 
-const PLANNED = '00000000-0000-4000-8000-000000000001'
-const OTHER_PLANNED = '00000000-0000-4000-8000-000000000002'
+// `idKey` of two planned payments
+const PLANNED = new Uint8Array(32).fill(1)
+const OTHER_PLANNED = new Uint8Array(32).fill(2)
 
 const MONTHLY = 'FREQ=MONTHLY'
 const THREE_MONTHS = 'FREQ=MONTHLY;COUNT=3'

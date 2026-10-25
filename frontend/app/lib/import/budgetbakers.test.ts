@@ -19,7 +19,10 @@ import { ENVELOPE_PATHS } from './budgetbakers'
 import { detectImport } from './registry'
 import { ImportError } from './types'
 
-const WALLET = '00000000-0000-4000-8000-000000000001'
+const WALLET = {
+  id: '00000000-0000-4000-8000-000000000001',
+  idKey: new Uint8Array(32).fill(1),
+}
 
 const ACCOUNT = '-Account_cash'
 const OTHER_ACCOUNT = '-Account_savings'
@@ -113,7 +116,7 @@ describe('a budgetbakers account', () => {
     const row = oneOf(file(), 'accounts')
     expect(row.name).toBe('Cash')
     expect(row.color).toBe('#aabbcc')
-    expect(row.walletId).toBe(WALLET)
+    expect(row.walletId).toBe(WALLET.id)
   })
 
   it('uses the wallet currency by default', () => {
@@ -129,7 +132,8 @@ describe('a budgetbakers account', () => {
     const text = file({ Account: [account(ACCOUNT, { initRefAmount: 5000 })] })
     const records = contentRows(contentsOf(text), 'records')
     const adjustment = records.find(
-      (row) => row.categoryId === defaultCategoryId(WALLET, 'Adjustments'),
+      (row) =>
+        row.categoryId === defaultCategoryId(WALLET.idKey, 'Adjustments'),
     )
     expect(adjustment!.value).toBe('50.0000')
     expect(adjustment!.datetime).toEqual(new Date('2026-01-15T10:00:00.000Z'))
@@ -139,7 +143,8 @@ describe('a budgetbakers account', () => {
     const records = contentRows(contentsOf(file()), 'records')
     expect(
       records.some(
-        (row) => row.categoryId === defaultCategoryId(WALLET, 'Adjustments'),
+        (row) =>
+          row.categoryId === defaultCategoryId(WALLET.idKey, 'Adjustments'),
       ),
     ).toBe(false)
   })
@@ -156,7 +161,7 @@ describe('a budgetbakers account', () => {
 describe('a budgetbakers record', () => {
   it('is filed under the default category its budgetbakers category maps to', () => {
     expect(oneOf(file(), 'records').categoryId).toBe(
-      defaultCategoryId(WALLET, 'Food, drinks/Groceries'),
+      defaultCategoryId(WALLET.idKey, 'Food, drinks/Groceries'),
     )
   })
 
@@ -177,7 +182,7 @@ describe('a budgetbakers record', () => {
       Record: [record('-Record_shop', { categoryId: UNKNOWN_CATEGORY })],
     })
     expect(oneOf(text, 'records').categoryId).toBe(
-      defaultCategoryId(WALLET, 'Others'),
+      defaultCategoryId(WALLET.idKey, 'Others'),
     )
   })
 
@@ -230,10 +235,10 @@ describe('a budgetbakers record', () => {
     })
     const [lent, repaid] = contentRows(contentsOf(text), 'records')
     expect(lent!.categoryId).toBe(
-      defaultCategoryId(WALLET, KEYED_CATEGORY_PATHS[DEBTS_PAID]!),
+      defaultCategoryId(WALLET.idKey, KEYED_CATEGORY_PATHS[DEBTS_PAID]!),
     )
     expect(repaid!.categoryId).toBe(
-      defaultCategoryId(WALLET, KEYED_CATEGORY_PATHS[DEBTS_RECEIVED]!),
+      defaultCategoryId(WALLET.idKey, KEYED_CATEGORY_PATHS[DEBTS_RECEIVED]!),
     )
   })
 })
@@ -255,7 +260,7 @@ describe('a budgetbakers transfer', () => {
     const records = contentRows(contentsOf(text), 'records')
     expect(records).toHaveLength(2)
     for (const row of records) {
-      expect(row.categoryId).toBe(defaultCategoryId(WALLET, 'Transfers'))
+      expect(row.categoryId).toBe(defaultCategoryId(WALLET.idKey, 'Transfers'))
     }
     expect(records[0]!.transferId).toBe(records[1]!.id)
     expect(records[1]!.transferId).toBe(records[0]!.id)
@@ -266,7 +271,7 @@ describe('a budgetbakers transfer', () => {
       Record: [record('-Record_out', { transfer: true, transferId: 'pair-1' })],
     })
     const row = oneOf(text, 'records')
-    expect(row.categoryId).toBe(defaultCategoryId(WALLET, 'Transfers'))
+    expect(row.categoryId).toBe(defaultCategoryId(WALLET.idKey, 'Transfers'))
     expect(row.transferId).toBe(null)
   })
 })
@@ -364,7 +369,7 @@ describe('a budgetbakers standing order', () => {
     const planned = contentRows(contents, 'planned')[0]!
     const [entry] = contentRows(contents, 'planned_entries')
     expect(entry!.id).toBe(
-      occurrenceId(planned.id as string, new Date(JANUARY), 'entry'),
+      occurrenceId(planned.idKey as Uint8Array, new Date(JANUARY), 'entry'),
     )
     expect(entry!.plannedDate).toEqual(new Date(JANUARY))
   })
@@ -383,7 +388,7 @@ describe('a budgetbakers standing order', () => {
     expect(contentRows(contents, 'planned_entries')).toEqual([])
     expect(row!.plannedId).toBe(planned.id)
     expect(row!.id).toBe(
-      occurrenceId(planned.id as string, new Date(JANUARY), 'records'),
+      occurrenceId(planned.idKey as Uint8Array, new Date(JANUARY), 'records'),
     )
   })
 
@@ -398,7 +403,7 @@ describe('a budgetbakers standing order', () => {
     expect(row!.plannedId).toBe(planned.id)
     expect(row!.id).not.toBe(
       occurrenceId(
-        planned.id as string,
+        planned.idKey as Uint8Array,
         new Date('2026-01-15T10:00:00.000Z'),
         'records',
       ),
@@ -416,7 +421,7 @@ describe('a budgetbakers debt', () => {
     const row = oneOf(text, 'debts')
     expect(row.payee).toBe('Alice')
     expect(row.description).toBe('lunch')
-    expect(row.walletId).toBe(WALLET)
+    expect(row.walletId).toBe(WALLET.id)
     expect(row).not.toHaveProperty('value')
   })
 
@@ -427,9 +432,9 @@ describe('a budgetbakers debt', () => {
 })
 
 describe('the categories of a budgetbakers import', () => {
-  const SHOPPING = defaultCategoryId(WALLET, 'Shopping')
+  const SHOPPING = defaultCategoryId(WALLET.idKey, 'Shopping')
   const WELLNESS = defaultCategoryId(
-    WALLET,
+    WALLET.idKey,
     'Life, entertainement/Wellness, beauty',
   )
 
@@ -452,11 +457,12 @@ describe('the categories of a budgetbakers import', () => {
     ])
     expect(rows.map((row) => row.id).sort()).toEqual(
       DEFAULT_CATEGORY_PATHS.map((path) =>
-        defaultCategoryId(WALLET, path),
+        defaultCategoryId(WALLET.idKey, path),
       ).sort(),
     )
     expect(
-      byId(rows, defaultCategoryId(WALLET, 'Food, drinks/Groceries')).name,
+      byId(rows, defaultCategoryId(WALLET.idKey, 'Food, drinks/Groceries'))
+        .name,
     ).toBe('Groceries')
   })
 
@@ -465,7 +471,7 @@ describe('the categories of a budgetbakers import', () => {
     const rows = contentRows(contents, 'categories')
     const debts = byId(
       rows,
-      defaultCategoryId(WALLET, KEYED_CATEGORY_PATHS[DEBTS_PAID]!),
+      defaultCategoryId(WALLET.idKey, KEYED_CATEGORY_PATHS[DEBTS_PAID]!),
     )
     expect(debts.name).toBe('Prêts, intérêts')
     expect(debts.key).toBe(DEBTS_PAID)
@@ -483,7 +489,7 @@ describe('the categories of a budgetbakers import', () => {
     ])
     const groceries = byId(
       rows,
-      defaultCategoryId(WALLET, 'Food, drinks/Groceries'),
+      defaultCategoryId(WALLET.idKey, 'Food, drinks/Groceries'),
     )
     expect(groceries.name).toBe('Courses')
     expect(groceries.color).toBe('#26c6da')
@@ -499,7 +505,7 @@ describe('the categories of a budgetbakers import', () => {
     ])
     const debts = byId(
       rows,
-      defaultCategoryId(WALLET, KEYED_CATEGORY_PATHS[DEBTS_PAID]!),
+      defaultCategoryId(WALLET.idKey, KEYED_CATEGORY_PATHS[DEBTS_PAID]!),
     )
     expect(debts.name).toBe('Emprunts')
     expect(debts.key).toBe(DEBTS_PAID)
@@ -521,7 +527,7 @@ describe('the categories of a budgetbakers import', () => {
     )
     const debts = byId(
       contentRows(contents, 'categories'),
-      defaultCategoryId(WALLET, KEYED_CATEGORY_PATHS[DEBTS_PAID]!),
+      defaultCategoryId(WALLET.idKey, KEYED_CATEGORY_PATHS[DEBTS_PAID]!),
     )
     expect(debts.name).toBe('Prêts')
     expect(debts.color).toBe('#123456')
@@ -530,7 +536,7 @@ describe('the categories of a budgetbakers import', () => {
   it('keep the template colour when budgetbakers has a colour we cannot read', () => {
     const template = byId(
       categoriesOf([]),
-      defaultCategoryId(WALLET, 'Food, drinks/Groceries'),
+      defaultCategoryId(WALLET.idKey, 'Food, drinks/Groceries'),
     )
     const rows = categoriesOf([
       doc(GROCERIES, {
@@ -551,7 +557,9 @@ describe('the categories of a budgetbakers import', () => {
         customName: true,
       }),
     ])
-    expect(byId(rows, defaultCategoryId(WALLET, 'Others')).name).toBe('Others')
+    expect(byId(rows, defaultCategoryId(WALLET.idKey, 'Others')).name).toBe(
+      'Others',
+    )
   })
 
   it('gain a subcategory for each category the user created in budgetbakers, holding its records', () => {
@@ -569,7 +577,10 @@ describe('the categories of a budgetbakers import', () => {
       }),
     )
     const rows = contentRows(contents, 'categories')
-    const bar = byId(rows, defaultCategoryId(WALLET, 'Food, drinks/Bar, cafe'))
+    const bar = byId(
+      rows,
+      defaultCategoryId(WALLET.idKey, 'Food, drinks/Bar, cafe'),
+    )
     const custom = rows.find((row) => row.name === 'Test custom')!
     expect(custom.categoryId).toBe(bar.id)
     expect(custom.color).toBe('#26c6da')
@@ -587,7 +598,7 @@ describe('the categories of a budgetbakers import', () => {
       }),
     ])
     const custom = rows.find((row) => row.name === 'Ventes')!
-    expect(custom.categoryId).toBe(defaultCategoryId(WALLET, 'Others'))
+    expect(custom.categoryId).toBe(defaultCategoryId(WALLET.idKey, 'Others'))
   })
 
   it('gain a subcategory for a changed budgetbakers category that only resembles one of ours, holding its records', () => {

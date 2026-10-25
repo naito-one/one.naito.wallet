@@ -97,6 +97,7 @@ CREATE TABLE "planned" (
 	"recurrence_rule" text,
 	"timezone" text,
 	"auto_validate" boolean DEFAULT false NOT NULL,
+	"id_key" "bytea" NOT NULL,
 	"created" timestamp with time zone NOT NULL,
 	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
 	"deleted" boolean DEFAULT false NOT NULL
@@ -188,6 +189,7 @@ CREATE TABLE "wallets" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"name" text NOT NULL,
 	"currency" text NOT NULL,
+	"id_key" "bytea" NOT NULL,
 	"created" timestamp with time zone NOT NULL,
 	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
 	"deleted" boolean DEFAULT false NOT NULL

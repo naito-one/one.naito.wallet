@@ -3,7 +3,7 @@ import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import type { LocalTx } from '~/sync/store'
 import { moneyToNumber, type Money } from './money'
-import { uuidv5 } from './uuid'
+import { derivedId } from './uuid'
 
 /**
  * Key of the category of transfers
@@ -556,14 +556,14 @@ export const KEYED_CATEGORY_PATHS: Readonly<Record<string, string>> =
  * @param names Translated names of keyed categories, by key. Others keep their English name
  */
 export function defaultCategoryRows(
-  walletId: string,
+  wallet: Pick<schema.Wallet, 'id' | 'idKey'>,
   names: Partial<Record<string, string>> = {},
 ) {
   return FLAT_DEFAULTS.map(({ path, parentPath, template }) => ({
-    id: defaultCategoryId(walletId, path),
-    walletId,
+    id: defaultCategoryId(wallet.idKey, path),
+    walletId: wallet.id,
     categoryId:
-      parentPath === null ? null : defaultCategoryId(walletId, parentPath),
+      parentPath === null ? null : defaultCategoryId(wallet.idKey, parentPath),
     name: (template.key && names[template.key]) || template.name,
     color: template.color,
     icon: template.icon,
@@ -578,23 +578,22 @@ export function defaultCategoryRows(
  */
 export async function insertDefaultCategories(
   tx: LocalTx,
-  walletId: string,
+  wallet: Pick<schema.Wallet, 'id' | 'idKey'>,
   names: Partial<Record<string, string>> = {},
 ) {
-  await tx
-    .insert(schema.categories)
-    .values(defaultCategoryRows(walletId, names))
+  await tx.insert(schema.categories).values(defaultCategoryRows(wallet, names))
 }
 
 /**
- * Get the id of a default category, derived from the wallet and the category's path
+ * Get the id of a default category, derived from the wallet's `idKey` and the category's path
  *
  * Two devices seeding the same wallet write the same rows instead of duplicates
  *
+ * @param idKey `idKey` of the wallet
  * @param path English names from the root down to the category, joined by slashes
  */
-export function defaultCategoryId(walletId: string, path: string): string {
-  return uuidv5(walletId, `category:${path}`)
+export function defaultCategoryId(idKey: Uint8Array, path: string): string {
+  return derivedId(idKey, `category:${path}`)
 }
 
 /**

@@ -1,3 +1,4 @@
+import type * as schema from '~/db/schema'
 import { CURRENCIES, DEFAULT_ACCOUNT_COLOR } from '../accounts'
 import {
   ADJUSTMENTS,
@@ -12,6 +13,7 @@ import {
 import { DEFAULT_LABEL_COLOR } from '../labels'
 import type { Money } from '../money'
 import { deviceZone, normaliseRule, occurrenceId } from '../recurrence'
+import { newIdKey } from '../uuid'
 import {
   syncTables,
   type ClientSyncTable,
@@ -219,17 +221,18 @@ interface BudgetBakersImport {
  */
 function buildBudgetBakers(
   json: Record<string, unknown>,
-  walletId: string,
+  wallet: Pick<schema.Wallet, 'id' | 'idKey'>,
   currency: string,
   categoryNames: Partial<Record<string, string>> = {},
 ): BudgetBakersImport {
+  const walletId = wallet.id
   const created = new Date()
   const rows: Partial<Record<SyncTableName, Row[]>> = {}
   const push = (name: SyncTableName, row: Row) => {
     ;(rows[name] ??= []).push(row)
   }
 
-  const categoryOf = (path: string) => defaultCategoryId(walletId, path)
+  const categoryOf = (path: string) => defaultCategoryId(wallet.idKey, path)
   const fallbackCategory = categoryOf(FALLBACK_PATH)
   const transfersCategory = categoryOf(KEYED_CATEGORY_PATHS[TRANSFERS]!)
   const adjustmentsCategory = categoryOf(KEYED_CATEGORY_PATHS[ADJUSTMENTS]!)
@@ -281,7 +284,7 @@ function buildBudgetBakers(
 
   // we map budgetbakers categories to the default categories, and keep what the user changed in them
   const categories = new Map(
-    defaultCategoryRows(walletId, categoryNames).map((row) => [row.id, row]),
+    defaultCategoryRows(wallet, categoryNames).map((row) => [row.id, row]),
   )
   type CategoryRow = ReturnType<typeof defaultCategoryRows>[number]
   const subcategory = (
@@ -365,7 +368,10 @@ function buildBudgetBakers(
 
   const plannedIds = new Map<string, string>()
   // occurrence by budgetbakers record id, so the record gets the id the app derives when validating
-  const occurrences = new Map<string, { plannedId: string; date: Date }>()
+  const occurrences = new Map<
+    string,
+    { plannedId: string; idKey: Uint8Array; date: Date }
+  >()
   for (const planned of docs(json.StandingOrder)) {
     const id = docId(planned)
     const items = docs(planned.items)
@@ -383,6 +389,7 @@ function buildBudgetBakers(
       continue
     }
     const copy = crypto.randomUUID()
+    const idKey = newIdKey()
     plannedIds.set(id, copy)
     const timezone = deviceZone()
     const rule = text(planned.recurrenceRule)
@@ -401,6 +408,7 @@ function buildBudgetBakers(
       recurrenceRule: rule && normaliseRule(rule, startDate, timezone),
       timezone,
       autoValidate: false,
+      idKey,
       created,
     })
     for (const label of ids(planned.labels)) {
@@ -421,12 +429,12 @@ function buildBudgetBakers(
       const claimed = ids(item.recordIds)
       if (claimed.length > 0) {
         for (const record of claimed) {
-          occurrences.set(record, { plannedId: copy, date })
+          occurrences.set(record, { plannedId: copy, idKey, date })
         }
       } else if (item.dismissed === true) {
         // only dismissed occurrences get an entry. a validated occurrence is its record
         push('planned_entries', {
-          id: occurrenceId(copy, date, 'entry'),
+          id: occurrenceId(idKey, date, 'entry'),
           plannedId: copy,
           plannedDate: date,
         })
@@ -491,7 +499,7 @@ function buildBudgetBakers(
     }
     const row: Row = {
       id: occurrence
-        ? occurrenceId(occurrence.plannedId, occurrence.date, 'records')
+        ? occurrenceId(occurrence.idKey, occurrence.date, 'records')
         : crypto.randomUUID(),
       accountId,
       categoryId,
@@ -568,8 +576,12 @@ export const budgetBakersFormat: ImportFormat = {
     if (!Array.isArray(file.Account) || !Array.isArray(file.Record)) {
       return null
     }
-    // build once with a fake wallet id, so the count matches what the import writes
-    const counted = buildBudgetBakers(file, crypto.randomUUID(), CURRENCIES[0])
+    // build once with a fake wallet, so the count matches what the import writes
+    const counted = buildBudgetBakers(
+      file,
+      { id: crypto.randomUUID(), idKey: newIdKey() },
+      CURRENCIES[0],
+    )
     return {
       formatName: 'budgetbakers',
       formatVersion: null,
@@ -578,8 +590,8 @@ export const budgetBakersFormat: ImportFormat = {
       wallet: { name: null, currency: null },
       // the file changes the default categories, so we write them ourselves
       seedDefaults: false,
-      build: (walletId, currency, categoryNames) =>
-        buildBudgetBakers(file, walletId, currency, categoryNames).contents,
+      build: (wallet, currency, categoryNames) =>
+        buildBudgetBakers(file, wallet, currency, categoryNames).contents,
     }
   },
 }

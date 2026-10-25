@@ -1,5 +1,5 @@
 {
-  "id": "ef7d74f5-ce10-4b13-9ff2-7b120896b010",
+  "id": "2f8026b4-7f2f-4d4c-8b17-769cb7413f2b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -578,6 +578,12 @@
           "notNull": true,
           "default": false
         },
+        "id_key": {
+          "name": "id_key",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
         "created": {
           "name": "created",
           "type": "timestamp with time zone",
@@ -1116,6 +1122,12 @@
         "currency": {
           "name": "currency",
           "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id_key": {
+          "name": "id_key",
+          "type": "bytea",
           "primaryKey": false,
           "notNull": true
         },

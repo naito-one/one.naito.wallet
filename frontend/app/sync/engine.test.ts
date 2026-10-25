@@ -413,6 +413,8 @@ class FakeServer {
 
 const USER = '11111111-1111-4111-8111-111111111111'
 const WALLET = '22222222-2222-4222-8222-222222222222'
+// `idKey` of every wallet row
+const ID_KEY = new Uint8Array(32)
 const KEYS = deriveAccountKeys(
   new Uint8Array(32),
   'test',
@@ -503,6 +505,7 @@ async function walletWire(rotationLease: string | null) {
       id: WALLET,
       name: 'Home',
       currency: 'CHF',
+      idKey: ID_KEY,
       created: JANUARY,
       opTime: JANUARY,
       deleted: false,
@@ -762,6 +765,7 @@ describe('local database', () => {
       id: WALLET,
       name: 'Home',
       currency: 'CHF',
+      idKey: ID_KEY,
       created: JANUARY,
       opTime: JANUARY,
       deleted: false,
@@ -1162,6 +1166,7 @@ describe('sync engine', () => {
         id: WALLET,
         name: 'Home',
         currency: 'CHF',
+        idKey: ID_KEY,
         created: JANUARY,
         opTime: JANUARY,
         deleted: false,
@@ -1189,6 +1194,7 @@ describe('sync engine', () => {
         id: WALLET,
         name: 'Home',
         currency: 'CHF',
+        idKey: ID_KEY,
         created: new Date(),
       })
       await tx
@@ -1506,6 +1512,7 @@ describe('sync engine', () => {
         id: WALLET,
         name: 'Shared',
         currency: 'CHF',
+        idKey: ID_KEY,
         created: JANUARY,
         opTime: JANUARY,
         deleted: false,
@@ -1534,6 +1541,7 @@ describe('sync engine', () => {
         id: SHARED_WALLET,
         name: 'From Bob',
         currency: 'CHF',
+        idKey: ID_KEY,
         created: JANUARY,
         opTime: JANUARY,
         deleted: false,
@@ -1861,6 +1869,7 @@ describe('sync engine', () => {
             id: SHARED_WALLET,
             name: 'From Bob',
             currency: 'CHF',
+            idKey: ID_KEY,
             created: JANUARY,
             opTime: JANUARY,
             deleted: false,
@@ -2056,6 +2065,7 @@ describe('sync engine', () => {
       id: SHARED_WALLET,
       name: 'Shared',
       currency: 'CHF',
+      idKey: ID_KEY,
       created: JANUARY,
       opTime: JANUARY,
       deleted: false,
@@ -2135,6 +2145,7 @@ describe('sync engine', () => {
           id: SHARED_WALLET,
           name: 'From Bob',
           currency: 'CHF',
+          idKey: ID_KEY,
           created: JANUARY,
           opTime: JANUARY,
           deleted: false,
@@ -2360,6 +2371,7 @@ describe('sync engine', () => {
         id: WALLET,
         name: 'Home',
         currency: 'CHF',
+        idKey: ID_KEY,
         created: JANUARY,
         opTime: JANUARY,
         deleted: false,
@@ -2393,6 +2405,7 @@ describe('sync engine', () => {
       id: WALLET,
       name: 'Home',
       currency: 'CHF',
+      idKey: ID_KEY,
       created: JANUARY,
       opTime: JANUARY,
       deleted: false,
@@ -2453,6 +2466,7 @@ describe('sync engine', () => {
           id: SHARED_WALLET,
           name: 'From Bob',
           currency: 'CHF',
+          idKey: ID_KEY,
           created: JANUARY,
           opTime: JANUARY,
           deleted: false,
@@ -2908,6 +2922,7 @@ describe('status', () => {
       id: WALLET,
       name: 'Home',
       currency: 'CHF',
+      idKey: ID_KEY,
       created: JANUARY,
       opTime: JANUARY,
       deleted: false,
@@ -3031,6 +3046,7 @@ describe('key rotation', () => {
     id: WALLET,
     name: 'Home',
     currency: 'CHF',
+    idKey: ID_KEY,
     created: JANUARY,
     opTime: JANUARY,
     deleted: false,
@@ -3846,6 +3862,7 @@ describe('forking', () => {
         id: WALLET,
         name: 'Home',
         currency: 'EUR',
+        idKey: ID_KEY,
         created: JANUARY,
         opTime: JANUARY,
         deleted: false,
@@ -3907,6 +3924,7 @@ describe('forking', () => {
         id: WALLET,
         name: 'Home',
         currency: 'EUR',
+        idKey: ID_KEY,
         created: JANUARY,
         opTime: JANUARY,
         deleted: false,
@@ -3942,9 +3960,13 @@ describe('creating a wallet', () => {
 describe('a wallet created while logged out', () => {
   it('is stored without a grant and claimed by the next session', async () => {
     await db.insert(schema.walletGrants).values(grant())
-    await db
-      .insert(schema.wallets)
-      .values({ id: WALLET, name: 'Home', currency: 'CHF', created: JANUARY })
+    await db.insert(schema.wallets).values({
+      id: WALLET,
+      name: 'Home',
+      currency: 'CHF',
+      idKey: ID_KEY,
+      created: JANUARY,
+    })
     await endSession()
 
     const offline = await createWallet({ name: 'Offline', currency: 'CHF' })

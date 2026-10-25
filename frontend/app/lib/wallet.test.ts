@@ -22,6 +22,8 @@ const LABEL = uuid(7)
 
 const JANUARY = new Date('2026-01-01T00:00:00.000Z')
 
+const ID_KEY = new Uint8Array(32).fill(6)
+
 function contentsOf(
   rows: Partial<Record<SyncTableName, Row[]>>,
 ): Map<ClientSyncTable, Row[]> {
@@ -75,6 +77,7 @@ function planned(over: Partial<Row> = {}): Row {
     recurrenceRule: 'FREQ=MONTHLY',
     timezone: 'UTC',
     autoValidate: false,
+    idKey: ID_KEY,
     created: JANUARY,
     opTime: JANUARY,
     deleted: false,
@@ -144,6 +147,19 @@ describe('remapWallet', () => {
     )
   })
 
+  it('draws a key of its own for the copy of a planned payment', () => {
+    const copies = remapWallet(
+      contentsOf({
+        accounts: [account()],
+        categories: [category()],
+        planned: [planned()],
+      }),
+      WALLET,
+      COPY,
+    )
+    expect(contentRows(copies, 'planned')[0]!.idKey).not.toEqual(ID_KEY)
+  })
+
   it("derives a validated occurrence's record from the copy of its planned payment", () => {
     const copies = remapWallet(
       contentsOf({
@@ -152,7 +168,7 @@ describe('remapWallet', () => {
         planned: [planned()],
         records: [
           record({
-            id: occurrenceId(PLANNED, FEBRUARY, 'records'),
+            id: occurrenceId(ID_KEY, FEBRUARY, 'records'),
             plannedId: PLANNED,
             datetime: FEBRUARY,
           }),
@@ -161,9 +177,9 @@ describe('remapWallet', () => {
       WALLET,
       COPY,
     )
-    const copiedPlanned = contentRows(copies, 'planned')[0]!
+    const copiedKey = contentRows(copies, 'planned')[0]!.idKey as Uint8Array
     expect(contentRows(copies, 'records')[0]!.id).toBe(
-      occurrenceId(copiedPlanned.id as string, FEBRUARY, 'records'),
+      occurrenceId(copiedKey, FEBRUARY, 'records'),
     )
   })
 
@@ -175,12 +191,12 @@ describe('remapWallet', () => {
         planned: [planned({ toAccountId: OTHER_ACCOUNT })],
         records: [
           record({
-            id: occurrenceId(PLANNED, FEBRUARY, 'records'),
+            id: occurrenceId(ID_KEY, FEBRUARY, 'records'),
             plannedId: PLANNED,
             datetime: FEBRUARY,
           }),
           record({
-            id: occurrenceId(PLANNED, FEBRUARY, 'records:in'),
+            id: occurrenceId(ID_KEY, FEBRUARY, 'records:in'),
             accountId: OTHER_ACCOUNT,
             plannedId: PLANNED,
             datetime: FEBRUARY,
@@ -190,11 +206,11 @@ describe('remapWallet', () => {
       WALLET,
       COPY,
     )
-    const copiedPlanned = contentRows(copies, 'planned')[0]!.id as string
+    const copiedKey = contentRows(copies, 'planned')[0]!.idKey as Uint8Array
     const ids = contentRows(copies, 'records').map((row) => row.id)
     expect(ids).toEqual([
-      occurrenceId(copiedPlanned, FEBRUARY, 'records'),
-      occurrenceId(copiedPlanned, FEBRUARY, 'records:in'),
+      occurrenceId(copiedKey, FEBRUARY, 'records'),
+      occurrenceId(copiedKey, FEBRUARY, 'records:in'),
     ])
   })
 
@@ -206,7 +222,7 @@ describe('remapWallet', () => {
         planned: [planned()],
         planned_entries: [
           {
-            id: occurrenceId(PLANNED, FEBRUARY, 'entry'),
+            id: occurrenceId(ID_KEY, FEBRUARY, 'entry'),
             plannedId: PLANNED,
             plannedDate: FEBRUARY,
             opTime: JANUARY,
@@ -217,9 +233,9 @@ describe('remapWallet', () => {
       WALLET,
       COPY,
     )
-    const copiedPlanned = contentRows(copies, 'planned')[0]!.id as string
+    const copiedKey = contentRows(copies, 'planned')[0]!.idKey as Uint8Array
     expect(contentRows(copies, 'planned_entries')[0]!.id).toBe(
-      occurrenceId(copiedPlanned, FEBRUARY, 'entry'),
+      occurrenceId(copiedKey, FEBRUARY, 'entry'),
     )
   })
 
@@ -231,7 +247,7 @@ describe('remapWallet', () => {
         planned: [planned({ recurrenceRule: null })],
         records: [
           record({
-            id: occurrenceId(PLANNED, JANUARY, 'records'),
+            id: occurrenceId(ID_KEY, JANUARY, 'records'),
             plannedId: PLANNED,
           }),
         ],
@@ -239,9 +255,9 @@ describe('remapWallet', () => {
       WALLET,
       COPY,
     )
-    const copiedPlanned = contentRows(copies, 'planned')[0]!.id as string
+    const copiedKey = contentRows(copies, 'planned')[0]!.idKey as Uint8Array
     expect(contentRows(copies, 'records')[0]!.id).toBe(
-      occurrenceId(copiedPlanned, JANUARY, 'records'),
+      occurrenceId(copiedKey, JANUARY, 'records'),
     )
   })
 
@@ -257,10 +273,10 @@ describe('remapWallet', () => {
       WALLET,
       COPY,
     )
-    const copiedPlanned = contentRows(copies, 'planned')[0]!.id as string
+    const copiedKey = contentRows(copies, 'planned')[0]!.idKey as Uint8Array
     const copied = contentRows(copies, 'records')[0]!.id as string
     expect(copied).not.toBe(loose)
-    expect(copied).not.toBe(occurrenceId(copiedPlanned, JANUARY, 'records'))
+    expect(copied).not.toBe(occurrenceId(copiedKey, JANUARY, 'records'))
   })
 
   it('leaves out a row whose required reference was left out, and everything under it', () => {

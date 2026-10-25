@@ -3,8 +3,9 @@ import { gcmsiv } from '@noble/ciphers/aes.js'
 import { xchacha20poly1305 } from '@noble/ciphers/chacha.js'
 import { managedNonce, type CipherWithNonce } from '@noble/ciphers/utils.js'
 import { hkdf } from '@noble/hashes/hkdf.js'
+import { hmac } from '@noble/hashes/hmac.js'
 import { scrypt } from '@noble/hashes/scrypt.js'
-import { sha512 } from '@noble/hashes/sha2.js'
+import { sha256, sha512 } from '@noble/hashes/sha2.js'
 import { randomBytes } from '@noble/hashes/utils.js'
 import { registerSuites } from './registry'
 
@@ -12,6 +13,13 @@ import { registerSuites } from './registry'
  * Get `L` cryptographically secure random bytes (docs/security-whitepaper.md, Section 4)
  */
 export const PRG = randomBytes
+
+/**
+ * HMAC-SHA256 of `m` under `K` (docs/security-whitepaper.md, Section 4)
+ */
+export function PRF(K: Uint8Array, m: Uint8Array): Uint8Array {
+  return hmac(sha256, K, m)
+}
 
 /**
  * Concatenate `fields`, each prefixed with its length as a big-endian `uint32` (docs/security-whitepaper.md, Section 4)

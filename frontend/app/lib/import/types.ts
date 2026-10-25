@@ -1,3 +1,4 @@
+import type * as schema from '~/db/schema'
 import type { ClientSyncTable, Row } from '~/sync/registry'
 
 /**
@@ -68,7 +69,7 @@ export interface ImportDetection {
    * @param categoryNames Translated names of the keyed default categories, by key. Used by a format that brings the default categories itself
    */
   build(
-    walletId: string,
+    wallet: Pick<schema.Wallet, 'id' | 'idKey'>,
     currency: string,
     categoryNames?: Partial<Record<string, string>>,
   ): Map<ClientSyncTable, Row[]>

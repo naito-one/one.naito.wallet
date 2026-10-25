@@ -97,6 +97,10 @@ export const wallets = p.pgTable('wallets', {
    */
   // restricted to CHF/EUR/GBP/USD by the app, not by a constraint
   currency: p.text().notNull(),
+  /**
+   * Key the ids of the default categories derive from, see `defaultCategoryId`
+   */
+  idKey: bytea('id_key').notNull(),
   created: p.timestamp({ withTimezone: true }).notNull(),
   ...syncColumns,
 })
@@ -188,6 +192,10 @@ export const planned = p.pgTable('planned', {
    * Whether due occurrences become records without the user validating them
    */
   autoValidate: p.boolean('auto_validate').notNull().default(false),
+  /**
+   * Key the ids of the occurrences derive from, see `occurrenceId`
+   */
+  idKey: bytea('id_key').notNull(),
   created: p.timestamp({ withTimezone: true }).notNull(),
   ...syncColumns,
 })

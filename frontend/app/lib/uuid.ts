@@ -1,38 +1,26 @@
-import { sha1 } from '@noble/hashes/legacy.js'
+import { PRF, PRG } from './crypto/primitives'
 
 /**
- * Get a version 5 UUID (RFC 9562, Section 5.5)
- *
- * The same namespace and name always give the same id, so two devices create the same rows without talking. Used for default categories and occurrences
+ * Draw the `idKey` of a new wallet or planned payment
  */
-export function uuidv5(namespace: string, name: string): string {
-  const bytes = sha1
-    .create()
-    .update(parseUuid(namespace))
-    .update(new TextEncoder().encode(name))
-    .digest()
-    .subarray(0, 16)
+export function newIdKey(): Uint8Array {
+  return PRG(32)
+}
 
-  // version 5 in the high nibble of byte 6, and the RFC 4122 variant in the top two bits of byte 8
-  bytes[6] = (bytes[6]! & 0x0f) | 0x50
+/**
+ * Get a version 8 UUID (RFC 9562, Section 5.8) derived from `name` under `key` (docs/security-whitepaper.md, Section 6.2)
+ *
+ * The same key and name always give the same id, so two devices create the same rows without talking. Without the key, the server can't tell which name an id stands for
+ *
+ * @param key `idKey` of the wallet or planned payment the row derives from
+ */
+export function derivedId(key: Uint8Array, name: string): string {
+  const bytes = PRF(key, new TextEncoder().encode(name)).subarray(0, 16)
+
+  // version 8 in the high nibble of byte 6, and the RFC 9562 variant in the top two bits of byte 8
+  bytes[6] = (bytes[6]! & 0x0f) | 0x80
   bytes[8] = (bytes[8]! & 0x3f) | 0x80
 
-  return formatUuid(bytes)
-}
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-function parseUuid(uuid: string): Uint8Array {
-  if (!UUID.test(uuid)) {
-    throw new Error(`Namespace ${uuid} is not a UUID`)
-  }
-  const hex = uuid.replaceAll('-', '')
-  return Uint8Array.from({ length: 16 }, (_, i) =>
-    parseInt(hex.slice(i * 2, i * 2 + 2), 16),
-  )
-}
-
-function formatUuid(bytes: Uint8Array): string {
   const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0'))
   return [
     hex.slice(0, 4).join(''),

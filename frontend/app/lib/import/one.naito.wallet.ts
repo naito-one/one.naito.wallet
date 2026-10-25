@@ -169,8 +169,8 @@ export const oneNaitoWalletFormat: ImportFormat = {
       recordCount: contentRows(parsed.contents, 'records').length,
       wallet: { name: parsed.wallet.name, currency: parsed.wallet.currency },
       seedDefaults: false,
-      build: (walletId) =>
-        remapWallet(parsed.contents, parsed.wallet.id, walletId),
+      build: (wallet) =>
+        remapWallet(parsed.contents, parsed.wallet.id, wallet.id),
     }
   },
 }

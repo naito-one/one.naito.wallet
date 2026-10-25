@@ -63,7 +63,10 @@ describe('the app’s own format', () => {
   })
 
   it('points every row it read at the wallet being created', () => {
-    const contents = detectImport(file()).build(uuid(9), 'CHF')
+    const contents = detectImport(file()).build(
+      { id: uuid(9), idKey: new Uint8Array(32) },
+      'CHF',
+    )
     const [account] = contentRows(contents, 'accounts')
     expect(account!.walletId).toBe(uuid(9))
     expect(account!.id).not.toBe(ACCOUNT)
@@ -88,7 +91,10 @@ describe('the app’s own format', () => {
   })
 
   it('reads a missing table as empty', () => {
-    const contents = detectImport(file()).build(uuid(9), 'CHF')
+    const contents = detectImport(file()).build(
+      { id: uuid(9), idKey: new Uint8Array(32) },
+      'CHF',
+    )
 
     expect(contentRows(contents, 'records')).toEqual([])
   })

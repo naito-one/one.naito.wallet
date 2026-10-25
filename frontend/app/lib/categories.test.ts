@@ -264,6 +264,9 @@ afterEach(async () => {
 })
 
 const OTHER_WALLET = '00000000-0000-4000-8000-000000000002'
+
+// id and `idKey` the default categories derive from
+const SEEDED = { id: WALLET, idKey: new Uint8Array(32).fill(1) }
 const ACCOUNT = '00000000-0000-4000-8000-00000000000a'
 
 /**
@@ -314,6 +317,7 @@ async function storePlanned(categoryId: string) {
     name: 'Rent',
     value: '-900.0000',
     startDate: new Date(),
+    idKey: new Uint8Array(32),
     created: new Date(),
   })
   return id
@@ -328,23 +332,28 @@ const read = (id: string) =>
 
 describe('insertDefaultCategories', () => {
   it('derives the same ids for one wallet every time it runs', async () => {
-    await db.transaction((tx) => insertDefaultCategories(tx, WALLET))
+    await db.transaction((tx) => insertDefaultCategories(tx, SEEDED))
     const first = (await db.select().from(schema.categories)).map((c) => c.id)
     await database.truncate()
-    await db.transaction((tx) => insertDefaultCategories(tx, WALLET))
+    await db.transaction((tx) => insertDefaultCategories(tx, SEEDED))
     const again = (await db.select().from(schema.categories)).map((c) => c.id)
 
     expect(first.length).toBeGreaterThan(0)
     expect([...again].sort()).toEqual([...first].sort())
   })
 
-  it('derives different ids for another wallet', async () => {
-    await db.transaction((tx) => insertDefaultCategories(tx, WALLET))
+  it('derives different ids under another idKey', async () => {
+    await db.transaction((tx) => insertDefaultCategories(tx, SEEDED))
     const mine = new Set(
       (await db.select().from(schema.categories)).map((c) => c.id),
     )
     await database.truncate()
-    await db.transaction((tx) => insertDefaultCategories(tx, OTHER_WALLET))
+    await db.transaction((tx) =>
+      insertDefaultCategories(tx, {
+        id: WALLET,
+        idKey: new Uint8Array(32).fill(2),
+      }),
+    )
     const theirs = (await db.select().from(schema.categories)).map((c) => c.id)
 
     expect(theirs.some((id) => mine.has(id))).toBe(false)
@@ -352,7 +361,7 @@ describe('insertDefaultCategories', () => {
 
   it('gives a keyed category the name the caller passed, and the others their English name', async () => {
     await db.transaction((tx) =>
-      insertDefaultCategories(tx, WALLET, { [TRANSFERS]: 'Virement' }),
+      insertDefaultCategories(tx, SEEDED, { [TRANSFERS]: 'Virement' }),
     )
     const stored = await db.select().from(schema.categories)
 
@@ -363,13 +372,13 @@ describe('insertDefaultCategories', () => {
   it('derives the id of a keyed category from its place in the template, not from its name', async () => {
     // the name is translated, so an identifier derived from it would differ per language
     await db.transaction((tx) =>
-      insertDefaultCategories(tx, WALLET, { [TRANSFERS]: 'Virement' }),
+      insertDefaultCategories(tx, SEEDED, { [TRANSFERS]: 'Virement' }),
     )
     const named = (await db.select().from(schema.categories)).find(
       (c) => c.key === TRANSFERS,
     )!
     await database.truncate()
-    await db.transaction((tx) => insertDefaultCategories(tx, WALLET))
+    await db.transaction((tx) => insertDefaultCategories(tx, SEEDED))
     const english = (await db.select().from(schema.categories)).find(
       (c) => c.key === TRANSFERS,
     )!
@@ -379,7 +388,7 @@ describe('insertDefaultCategories', () => {
 
   it('derives the id of a keyed category nested under an unkeyed parent', async () => {
     // the parents of the nested keyed defaults must be derived too, or they get duplicated
-    await db.transaction((tx) => insertDefaultCategories(tx, WALLET))
+    await db.transaction((tx) => insertDefaultCategories(tx, SEEDED))
     const stored = await db.select().from(schema.categories)
     const paid = stored.find((c) => c.key === DEBTS_PAID)!
 
@@ -388,14 +397,14 @@ describe('insertDefaultCategories', () => {
     expect(parent.key).toBeNull()
     // seeding again gives the same parent
     await database.truncate()
-    await db.transaction((tx) => insertDefaultCategories(tx, WALLET))
+    await db.transaction((tx) => insertDefaultCategories(tx, SEEDED))
     const after = await db.select().from(schema.categories)
     expect(after.find((c) => c.key === DEBTS_PAID)!.categoryId).toBe(parent.id)
   })
 
   it('seeds a tree shallower than the maximum depth', async () => {
     // the default categories are two levels deep, so the user has one level to spare
-    await db.transaction((tx) => insertDefaultCategories(tx, WALLET))
+    await db.transaction((tx) => insertDefaultCategories(tx, SEEDED))
     const stored = await db.select().from(schema.categories)
     const byId = new Map(stored.map((c) => [c.id, c]))
 

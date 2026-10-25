@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon'
 import { RRuleTemporal, type TemporalZonedDateTimeInput } from 'rrule-temporal'
-import { uuidv5 } from './uuid'
+import { derivedId } from './uuid'
 
 /**
  * Kind of row created for an occurrence, so the rows of one occurrence get different ids
@@ -13,13 +13,15 @@ export type OccurrenceDomain = 'entry' | 'records' | 'records:in'
  * Get the id of a row of an occurrence. Every device computes the same id
  *
  * So two offline devices acting on the same occurrence write the same row, and last-write-wins keeps one
+ *
+ * @param idKey `idKey` of the planned payment
  */
 export function occurrenceId(
-  plannedId: string,
+  idKey: Uint8Array,
   date: Date,
   domain: OccurrenceDomain,
 ): string {
-  return uuidv5(plannedId, `${domain}:${date.toISOString()}`)
+  return derivedId(idKey, `${domain}:${date.toISOString()}`)
 }
 
 /**

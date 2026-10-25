@@ -1,3 +1,4 @@
+import type * as schema from '~/db/schema'
 import { CURRENCIES, DEFAULT_ACCOUNT_COLOR } from '../accounts'
 import {
   ADJUSTMENTS,
@@ -22,6 +23,7 @@ import {
   type Row,
   type SyncTableName,
 } from '~/sync/registry'
+import { newIdKey } from '../uuid'
 import type { ImportDetection, ImportFormat, ImportSource } from './types'
 
 // for every category path missing from the defaults, so we never drop a record
@@ -182,16 +184,17 @@ interface WalletSpaImport {
 
 function buildWalletSpa(
   documents: Documents,
-  walletId: string,
+  wallet: Pick<schema.Wallet, 'id' | 'idKey'>,
   currency: string,
 ): WalletSpaImport {
+  const walletId = wallet.id
   const now = new Date()
   const rows: Partial<Record<SyncTableName, Row[]>> = {}
   const push = (name: SyncTableName, row: Row) => {
     ;(rows[name] ??= []).push(row)
   }
 
-  const categoryOf = (path: string) => defaultCategoryId(walletId, path)
+  const categoryOf = (path: string) => defaultCategoryId(wallet.idKey, path)
   const transfersCategory = categoryOf(KEYED_CATEGORY_PATHS[TRANSFERS]!)
   const adjustmentsCategory = categoryOf(KEYED_CATEGORY_PATHS[ADJUSTMENTS]!)
   const debtsPaidCategory = categoryOf(KEYED_CATEGORY_PATHS[DEBTS_PAID]!)
@@ -331,6 +334,7 @@ function buildWalletSpa(
       continue
     }
     const copy = crypto.randomUUID()
+    const idKey = newIdKey()
     plannedIds.set(id, copy)
     // wallet-spa lost the sign of planned payments. the latest record says best which way the money goes
     const linked = plannedRecords.get(id) ?? []
@@ -364,6 +368,7 @@ function buildWalletSpa(
       recurrenceRule,
       timezone,
       autoValidate: false,
+      idKey,
       created: moment(planned.createdAt) ?? now,
     })
     for (const label of ids(planned.labelIds)) {
@@ -402,7 +407,7 @@ function buildWalletSpa(
       }
       if (entry.dismissed === true) {
         push('planned_entries', {
-          id: occurrenceId(copy, date, 'entry'),
+          id: occurrenceId(idKey, date, 'entry'),
           plannedId: copy,
           plannedDate: date,
         })
@@ -411,7 +416,7 @@ function buildWalletSpa(
       }
     }
     for (const [record, date] of nearestPairs(validated, linked)) {
-      occurrenceRecordIds.set(record, occurrenceId(copy, date, 'records'))
+      occurrenceRecordIds.set(record, occurrenceId(idKey, date, 'records'))
     }
   }
 
@@ -498,10 +503,10 @@ export const walletSpaFormat: ImportFormat = {
       return null
     }
     const wallets = ofType(documents, 'wallet')
-    // build once with a fake wallet id, so the count matches what the import writes
+    // build once with a fake wallet, so the count matches what the import writes
     const counted = buildWalletSpa(
       documents,
-      crypto.randomUUID(),
+      { id: crypto.randomUUID(), idKey: newIdKey() },
       CURRENCIES[0],
     )
     return {
@@ -514,8 +519,8 @@ export const walletSpaFormat: ImportFormat = {
         currency: null,
       },
       seedDefaults: true,
-      build: (walletId, currency) =>
-        buildWalletSpa(documents, walletId, currency).contents,
+      build: (wallet, currency) =>
+        buildWalletSpa(documents, wallet, currency).contents,
     }
   },
 }

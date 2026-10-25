@@ -31,6 +31,7 @@ import {
   parseRecurrence,
   recurrenceRule,
 } from './recurrence'
+import { newIdKey } from './uuid'
 
 /**
  * Form values of a planned payment
@@ -171,6 +172,7 @@ export async function insertPlanned(
     recurrenceRule: input.recurrenceRule,
     timezone: deviceZone(),
     autoValidate: input.autoValidate,
+    idKey: newIdKey(),
     created: new Date(),
   })
   await setLabels(tx, id, input.labelIds)
@@ -394,15 +396,15 @@ export async function validateOccurrence(
   }
   if (toAccountId) {
     await insertTransfer(tx, fields, toAccountId, {
-      fromId: occurrenceId(planned.id, date, 'records'),
-      toId: occurrenceId(planned.id, date, 'records:in'),
+      fromId: occurrenceId(planned.idKey, date, 'records'),
+      toId: occurrenceId(planned.idKey, date, 'records:in'),
       plannedId: planned.id,
       ifAbsent: true,
     })
     return
   }
   await insertRecord(tx, fields, {
-    id: occurrenceId(planned.id, date, 'records'),
+    id: occurrenceId(planned.idKey, date, 'records'),
     plannedId: planned.id,
     debtId,
     ifAbsent: true,
@@ -445,7 +447,7 @@ export async function dismissOccurrence(
   planned: schema.Planned,
   date: Date,
 ): Promise<void> {
-  const id = occurrenceId(planned.id, date, 'entry')
+  const id = occurrenceId(planned.idKey, date, 'entry')
   const stored = await tx
     .insert(schema.plannedEntries)
     .values({ id, plannedId: planned.id, plannedDate: date })
@@ -479,7 +481,10 @@ export async function restoreOccurrence(
     .set({ deleted: true })
     .where(
       and(
-        eq(schema.plannedEntries.id, occurrenceId(planned.id, date, 'entry')),
+        eq(
+          schema.plannedEntries.id,
+          occurrenceId(planned.idKey, date, 'entry'),
+        ),
         not(schema.plannedEntries.deleted),
       ),
     )
@@ -539,13 +544,13 @@ function offeredDates(
  * @param holds Returns true if a record or entry with that id exists
  */
 function isSettled(
-  plannedId: string,
+  idKey: Uint8Array,
   holds: (id: string) => boolean,
 ): (date: Date) => boolean {
   return (date) =>
-    holds(occurrenceId(plannedId, date, 'records')) ||
-    holds(occurrenceId(plannedId, date, 'records:in')) ||
-    holds(occurrenceId(plannedId, date, 'entry'))
+    holds(occurrenceId(idKey, date, 'records')) ||
+    holds(occurrenceId(idKey, date, 'records:in')) ||
+    holds(occurrenceId(idKey, date, 'entry'))
 }
 
 /**
@@ -565,21 +570,21 @@ export async function lastValidatedOccurrence(
   const dates = offeredDates(
     planned,
     now,
-    isSettled(planned.id, (id) => records.has(id) || entries.has(id)),
+    isSettled(planned.idKey, (id) => records.has(id) || entries.has(id)),
   )
   const derived = [...dates]
     .reverse()
     .find(
       (date) =>
-        records.has(occurrenceId(planned.id, date, 'records')) ||
-        records.has(occurrenceId(planned.id, date, 'records:in')),
+        records.has(occurrenceId(planned.idKey, date, 'records')) ||
+        records.has(occurrenceId(planned.idKey, date, 'records:in')),
     )
 
   // other records count with their own date, like in `occurrenceList`. this covers the record a planned payment was made from
   const derivedIds = new Set(
     dates.flatMap((date) => [
-      occurrenceId(planned.id, date, 'records'),
-      occurrenceId(planned.id, date, 'records:in'),
+      occurrenceId(planned.idKey, date, 'records'),
+      occurrenceId(planned.idKey, date, 'records:in'),
     ]),
   )
   const loose = await tx
@@ -641,7 +646,7 @@ export function unsettledOccurrences(
     ...records.map((record) => record.id),
     ...dismissals.map((entry) => entry.id),
   ])
-  const settled = isSettled(planned.id, (id) => held.has(id))
+  const settled = isSettled(planned.idKey, (id) => held.has(id))
   return occurrencesBetween(
     planned.startDate,
     planned.recurrenceRule,
@@ -669,13 +674,13 @@ export function occurrenceList(
   const dates = offeredDates(
     planned,
     now,
-    isSettled(planned.id, (id) => byId.has(id) || dismissed.has(id)),
+    isSettled(planned.idKey, (id) => byId.has(id) || dismissed.has(id)),
   )
 
   const occurrences = dates.map((date): Occurrence => {
     // a transfer has two records, the outgoing one represents the occurrence
-    const leaving = byId.get(occurrenceId(planned.id, date, 'records'))
-    const arriving = byId.get(occurrenceId(planned.id, date, 'records:in'))
+    const leaving = byId.get(occurrenceId(planned.idKey, date, 'records'))
+    const arriving = byId.get(occurrenceId(planned.idKey, date, 'records:in'))
     const record = leaving ?? arriving ?? null
     for (const half of [leaving, arriving]) {
       if (half) {
@@ -685,7 +690,7 @@ export function occurrenceList(
     return {
       date,
       record,
-      dismissed: dismissed.has(occurrenceId(planned.id, date, 'entry')),
+      dismissed: dismissed.has(occurrenceId(planned.idKey, date, 'entry')),
       future: date > now,
     }
   })
@@ -799,8 +804,8 @@ export async function materialiseDue(
     for (const date of dates) {
       // a deleted record counts as settled, so we never write back what the user deleted
       if (
-        entries.has(occurrenceId(planned.id, date, 'entry')) ||
-        stored.has(occurrenceId(planned.id, date, 'records'))
+        entries.has(occurrenceId(planned.idKey, date, 'entry')) ||
+        stored.has(occurrenceId(planned.idKey, date, 'records'))
       ) {
         continue
       }

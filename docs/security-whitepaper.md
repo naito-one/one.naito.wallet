@@ -64,7 +64,7 @@ Being clear about what is out of reach is as important as claiming what is in it
 
 **Availability and durability are not cryptographic properties.** They rest on the copies of each wallet that its holders' devices keep.
 
-**Metadata is not hidden.** Identifiers, the relationships between rows, who holds which wallet, and the timing of every change are stored in plaintext, so the server sees the complete shape of a user's data: how many wallets they have, who else holds each one, how many accounts and records each holds, which records belong to which account and category, and when any of it last changed. Section 6.2 states exactly what is exposed, including the identifiers that reveal more than shape, and why this trade was made.
+**Metadata is not hidden.** Identifiers, the relationships between rows, who holds which wallet, and the timing of every change are stored in plaintext, so the server sees the complete shape of a user's data: how many wallets they have, who else holds each one, how many accounts and records each holds, which records belong to which account and category, and when any of it last changed. Section 6.2 states exactly what is exposed, and why this trade was made.
 
 **Which accounts exist is not hidden.** A salt lookup for an unknown username, and a published-keys lookup for an unknown user id, answer that no such account exists (Sections 5.3 and 7.1), as the server does for a wallet id that no longer exists. Nor is timing equalised: a login for an unknown username skips `sHASH`, so it is answered faster. We accept both. Usernames and identifiers are random and meaningless (Sections 5.6 and 6.2), so learning that one exists reveals nothing about a person, and the adversary this design is built against holds the database, which always answers these questions.
 
@@ -99,6 +99,7 @@ The primitives are the following, with their v1 defaults.
 - `KDF(x, salt, L)` — key derivation for an input that needs no stretching, returning `L` bytes. **HKDF** [9] with SHA-512 [11], taking `x` as input keying material, `salt` as salt, and an empty `info`.
 - `sHASH(x)` — server-side password hashing, applied by the server to the value it receives at login. **Argon2id** [10] with `m = 64 MiB`, `t = 3` and `p = 4`, the second recommended option of RFC 9106, and a random salt of the server's own.
 - `HASH(x)` — server-side fast hashing, for an input that is already uniformly random. **SHA-256** [11].
+- `PRF(K, m)` — a keyed pseudo-random function, for identifiers that must be the same on every device and mean nothing without `K`. **HMAC** [21] with SHA-256 [11]. No `cipherSuite` names it: every device has to derive the same identifier from the same row, so it is fixed, like the identifier format.
 - `SymEnc(K, m, ad)` / `SymDec(K, c, ad)` — authenticated encryption with associated data. **XChaCha20-Poly1305** [12, 13], with a fresh 24-byte nonce drawn from `PRG` for every encryption and prepended to the ciphertext. Where `ad` is omitted, it is empty.
 - `KGenE(seed) → (PK_E, SK_E)`, `Encap(PK_E) → (secret, cipher)` and `Decap(SK_E, cipher) → secret` — key encapsulation. **ML-KEM-1024** [14] and **ECDH over P-521** [16], combined by the QSF construction of [17] with SHAKE256 and SHA3-256 [18]. `KGenE` expands its 32-byte seed with SHAKE256 into one seed per component. `Encap` encapsulates to both components, `cipher` carries both component ciphertexts, and `secret = SHA3-256(secret_ML-KEM || secret_P-521 || cipher_P-521 || PK_E_P-521 || label)`, where `label` is `"QSF-KEM(ML-KEM-1024,P-521)-XOF(SHAKE256)-KDF(SHA3-256)"`.
 - `KGenS(seed) → (PK_S, SK_S)`, `Sign(m, SK_S) → sig` and `Verify(sig, m, PK_S) → bool` — signatures. **ML-DSA-87** [15] and **ECDSA over P-521** [16], combined by concatenation. `KGenS` expands its 32-byte seed with SHAKE256 into one seed per component, `Sign` signs `m` under both and concatenates the two signatures, and `Verify` accepts only if both verify, so forging a signature requires breaking both schemes.
@@ -294,12 +295,14 @@ The server refuses an `op_time` more than 5 minutes ahead of its own clock. Last
 
 Identifiers are random UUIDv4 [19] and mean nothing outside the database. UUIDv4 rather than UUIDv7 specifically because a v7 identifier embeds its creation time, which would leak activity timing that the encryption is otherwise hiding.
 
-Two kinds of row take a derived identifier instead, so that two devices creating the same row while offline give it the same identity, and last-write-wins keeps one of them:
+Two kinds of row take a derived identifier instead, so that two devices creating the same row while offline give it the same identity, and last-write-wins keeps one of them. Each derives under `idKey = PRG(32)`, drawn when its wallet or planned payment is created and sealed inside that row:
 
-- A wallet's default categories, as `UUIDv5(wallet_id, "category:" || path)`, where `path` is the category's English path in the default set, such as `Food, drinks/Groceries`.
-- The rows a planned payment produces for one of its occurrences, as `UUIDv5(planned_id, kind || ":" || date)`, where `kind` says which of the occurrence's rows it is and `date` is the occurrence's date and time in ISO 8601.
+- A wallet's default categories, as `PRF(wallet.idKey, "category:" || path)`, where `path` is the category's English path in the default set, such as `Food, drinks/Groceries`.
+- The rows a planned payment produces for one of its occurrences, as `PRF(planned.idKey, kind || ":" || date)`, where `kind` says which of the occurrence's rows it is and `date` is the occurrence's date and time in ISO 8601.
 
-The server knows every input of these derivations. `wallet_id` and `planned_id` are plaintext, the default set ships with the client, and occurrences fall on few enough plausible dates and times to enumerate. So the server can recompute these identifiers. It learns which default category each such row is, whatever the user renamed it to, and through the plaintext category of each record, which default category every record is filed under. It also learns the date of each occurrence a planned payment produced. For these rows SP 1 does not hold: the identifier exposes a default category's name and an occurrence's date.
+The first 16 bytes of the `PRF` output form a UUIDv8 [19]. The server knows the default set and could enumerate occurrence dates, but without `idKey` it can't compute any of these identifiers, so they look as random to it as a UUIDv4. A copy of a wallet or a planned payment, by forking or importing, draws a new `idKey` and derives its rows again, so the server can't link a copy to its source by its identifiers either.
+
+`idKey` never changes, since that would change the identifier of every row derived from it. A revoked holder therefore keeps it. With a copy of the database, they can tell which default category a record written after the revocation is filed under, and the date of each occurrence a planned payment produces after it. The rotation of Section 8.3 still keeps every new payload from them.
 
 Everything else is encrypted: every value the user typed, every amount, every date, every name, colour and description. What the server holds is therefore the _shape_ of a wallet without its content — that some number of records exist, that they hang off some number of accounts under some number of categories, and when each last changed.
 
@@ -577,6 +580,7 @@ Its cost is a set of limitations we prefer to state plainly rather than paper ov
 18. NIST. _SHA-3 Standard: Permutation-Based Hash and Extendable-Output Functions_. FIPS 202. <https://csrc.nist.gov/pubs/fips/202/final>
 19. K. Davis, B. Peabody and P. Leach. _Universally Unique IDentifiers (UUIDs)_. RFC 9562. <https://datatracker.ietf.org/doc/html/rfc9562>
 20. Freedom of the Press Foundation. _WEBCAT: Web-based Code Assurance and Transparency_. <https://webcat.tech/>
+21. H. Krawczyk, M. Bellare and R. Canetti. _HMAC: Keyed-Hashing for Message Authentication_. RFC 2104. <https://datatracker.ietf.org/doc/html/rfc2104>
 
 ## Appendix A — Changelog
 
