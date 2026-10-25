@@ -31,15 +31,13 @@ import {
 } from '../lib/crypto/primitives'
 import { P521_ECDH, P521_ECDSA } from '../lib/crypto/publicKey'
 import { composeSuite } from '../lib/crypto/registry'
+import { claimWallet, endSession, startSession } from '../lib/session'
 import {
-  claimWallet,
-  endSession,
   forgetDomainKey,
   getDomainKey,
   setDomainKey,
-  startSession,
   unverifiedIssuer,
-} from '../lib/session'
+} from '../lib/keyring'
 import { FINAL_REFUSALS, MAX_CLOCK_SKEW, SALT_LENGTH } from '../lib/shared'
 import {
   claimLocalWallets,
@@ -47,6 +45,7 @@ import {
   deleteWallet,
   forkWallet,
 } from '../lib/wallet'
+import * as codec from './codec'
 import { decode, encode } from './codec'
 import type { WireStream } from './connection'
 import { SyncEngine, type SyncEngineDeps } from './engine'
@@ -59,6 +58,7 @@ import {
   type Row,
 } from './registry'
 import { KeyRotation } from './rotation'
+import { createWalletRules, type WalletRules } from './walletRules'
 import { createLocalStore, type LocalDb } from './store'
 
 // app/lib/wallet.ts writes to the app's database, so we point it at the in-memory one
@@ -654,6 +654,8 @@ let pg: PGliteWithLive
 let db: LocalDb
 let server: FakeServer
 let engine: SyncEngine
+// the wallet rules of the last engine `engineDeps` built
+let rules: WalletRules
 let claim: SignedGrant
 // while true, every read of the local database fails, like while the PGlite worker reconnects
 let databaseDown: boolean
@@ -685,23 +687,28 @@ beforeEach(async () => {
  * Dependencies of an engine backed by the test database and the fake server
  */
 function engineDeps(): SyncEngineDeps {
+  const localDb = () => {
+    if (databaseDown) {
+      throw new Error('The local database is unreachable')
+    }
+    return db
+  }
+  const findWallets = async (ids: string[]) => {
+    server.walletLookups.push(ids)
+    return server.wallets.filter(
+      (w) =>
+        ids.includes(w.id as string) &&
+        !server.invisibleWallets.has(w.id as string),
+    )
+  }
+  rules = createWalletRules({ db: localDb, pg: () => pg, findWallets })
   return {
-    db: () => {
-      if (databaseDown) {
-        throw new Error('The local database is unreachable')
-      }
-      return db
-    },
+    db: localDb,
     pg: () => pg,
     open: server.open,
-    findWallets: async (ids) => {
-      server.walletLookups.push(ids)
-      return server.wallets.filter(
-        (w) =>
-          ids.includes(w.id as string) &&
-          !server.invisibleWallets.has(w.id as string),
-      )
-    },
+    codec,
+    hooks: rules,
+    findWallets,
     probeSession: async () => {
       server.log.push('probe')
       server.changed()
@@ -923,6 +930,38 @@ describe('codec', () => {
 })
 
 describe('sync engine', () => {
+  it('leaves no live query subscribed when one of them fails to start', async () => {
+    const query = pg.live.query.bind(pg.live)
+    // the queries that subscribed, and whether each was unsubscribed since
+    const subscribed = new Map<string, boolean>()
+    const spy = vi.spyOn(pg.live, 'query').mockImplementation((async (
+      sql: string,
+      params,
+      callback,
+    ) => {
+      if (sql.includes('offline_wallets')) {
+        throw new Error('The live query failed')
+      }
+      const live = await query(sql, params, callback)
+      subscribed.set(sql, false)
+      return {
+        ...live,
+        unsubscribe: async () => {
+          subscribed.set(sql, true)
+          await live.unsubscribe()
+        },
+      }
+    }) as typeof pg.live.query)
+    try {
+      await expect(engine.start(USER)).rejects.toThrow(/live query failed/)
+    } finally {
+      spy.mockRestore()
+    }
+
+    expect(subscribed.size).toBeGreaterThan(0)
+    expect([...subscribed.values()].every(Boolean)).toBe(true)
+  })
+
   it('stores a record whose account was never delivered', async () => {
     server.initial.set(`records:${WALLET}`, [
       await wire(syncTables.records, record()),
@@ -1957,7 +1996,7 @@ describe('sync engine', () => {
         peerGrant(SHARED_WALLET, PRG(32)),
       ])
       await engine.start(USER)
-      expect(engine.status.revoked).toEqual([])
+      expect(rules.revoked.value).toEqual([])
 
       await store.applyRemote(syncTables.wallet_grants_held, [
         {
@@ -1966,12 +2005,29 @@ describe('sync engine', () => {
           deleted: true,
         },
       ])
-      await until(() => engine.status.revoked.includes(SHARED_WALLET))
+      await until(() => rules.revoked.value.includes(SHARED_WALLET))
 
       await db
         .delete(schema.wallets)
         .where(eq(schema.wallets.id, SHARED_WALLET))
-      await until(() => engine.status.revoked.length === 0)
+      await until(() => rules.revoked.value.length === 0)
+    })
+
+    it('is no longer reported once syncing stops', async () => {
+      const store = createLocalStore(db)
+      await store.applyRemote(syncTables.wallets, [shared()])
+      await store.applyRemote(syncTables.wallet_grants_held, [
+        {
+          ...peerGrant(SHARED_WALLET, PRG(32)),
+          deleted: true,
+        },
+      ])
+      await engine.start(USER)
+      await until(() => rules.revoked.value.includes(SHARED_WALLET))
+
+      await engine.stop()
+
+      expect(rules.revoked.value).toEqual([])
     })
 
     it('is not reported for a wallet we own that another session deleted', async () => {
@@ -1984,7 +2040,7 @@ describe('sync engine', () => {
       await engine.start(USER)
       await engine.idle()
 
-      expect(engine.status.revoked).toEqual([])
+      expect(rules.revoked.value).toEqual([])
     })
   })
 

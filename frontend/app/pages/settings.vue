@@ -7,13 +7,13 @@ import { APIError } from '~/lib/client'
 import {
   changePassword,
   checkPassword,
-  latestPeers,
   lockedSession,
   nextAccountKeys,
   session,
   untrustedSession,
 } from '~/lib/session'
-import { REKEYED_TABLES } from '~/sync/registry'
+import { latestPeers } from '~/lib/keyring'
+import { REKEYED_TABLES } from '~/sync/walletRules'
 import { createLocalStore } from '~/sync/store'
 import { coercedString, runAfterRedraw } from '~/utils'
 import {

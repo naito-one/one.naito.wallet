@@ -13,8 +13,8 @@ import {
   ProtectionError,
   Row,
   SyncPermissionError,
-  WalletLockedError,
 } from '../types'
+import { WalletLockedError } from './access'
 import { accountsSync } from './accounts'
 import {
   attempt,

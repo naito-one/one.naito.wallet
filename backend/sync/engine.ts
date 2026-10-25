@@ -16,9 +16,8 @@ import {
   SyncEvents,
   SyncPermissionError,
   SyncStore,
+  SyncRefusalError,
   SyncTableConfig,
-  WalletLockedError,
-  WalletNotFoundError,
   InitialSyncFilter,
 } from './types'
 
@@ -162,12 +161,9 @@ export interface SyncDeps {
    */
   sessionActive: (executor: Executor) => Promise<boolean>
   /**
-   * Get the rotation locks of the wallets among `walletIds` that have one. Reads through `executor`
+   * Get the `refuse` of `acceptWrites` for one incoming batch
    */
-  rotationLocks: (
-    walletIds: string[],
-    executor: Executor,
-  ) => Promise<{ walletId: string; sessionId: string; leaseId: string }[]>
+  refuse: (caller: Caller, message: SyncInMessage) => AcceptOptions['refuse']
 }
 
 /**
@@ -203,15 +199,8 @@ export function toSyncError(err: unknown): SyncError {
   if (err instanceof InvalidRowError) {
     return { code: 'invalid_argument', message: err.message }
   }
-  if (err instanceof WalletLockedError) {
-    return {
-      code: 'unavailable',
-      message: err.message,
-      ...(err.leaseId ? { leaseId: err.leaseId } : {}),
-    }
-  }
-  if (err instanceof WalletNotFoundError) {
-    return { code: 'not_found', message: err.message }
+  if (err instanceof SyncRefusalError) {
+    return err.error
   }
   if (err instanceof FutureRowError) {
     return { code: 'out_of_range', message: err.message }
@@ -235,7 +224,7 @@ export interface Refusal {
   table: string
   id: string
   /**
-   * A `SyncPermissionError`, `ProtectionError`, `InvalidRowError`, `FutureRowError`, `WalletLockedError` or `ParentRefusedError`. `toSyncError` gives its code
+   * A `SyncPermissionError`, `ProtectionError`, `InvalidRowError`, `FutureRowError`, `SyncRefusalError` or `ParentRefusedError`. `toSyncError` gives its code
    */
   error: Error
 }
@@ -292,7 +281,7 @@ function readRows(
  * Returns true if `caller` may write to `domainId`, and false if they may only read it
  *
  * @throws SyncPermissionError when the caller has no access to the domain
- * @throws WalletLockedError or WalletNotFoundError from the domain type's access checks
+ * @throws SyncRefusalError from the domain type's access checks
  */
 async function mayWrite(
   domainType: SyncDomainType,
@@ -368,13 +357,13 @@ export interface AcceptOptions {
    */
   origin?: string
   /**
-   * Rows the client sealed under the new key of a rotation it runs, per wallet
+   * Get the rows among `rows` of `config` to refuse, for a rule the registrations can't check alone, such as a rotation claim. Runs in the transaction storing them, after `protect`
    */
-  rotating?: RotationClaim[]
-  /**
-   * Check the claims in `rotating`. We refuse every claimed row when this is missing
-   */
-  rotationLocks?: SyncDeps['rotationLocks']
+  refuse?: (
+    config: SyncTableConfig,
+    rows: Row[],
+    executor: Executor,
+  ) => Promise<Refusal[]>
 }
 
 /**
@@ -419,13 +408,13 @@ function refusesRow(err: unknown): boolean {
     err instanceof ProtectionError ||
     err instanceof InvalidRowError ||
     err instanceof FutureRowError ||
-    err instanceof WalletLockedError ||
+    err instanceof SyncRefusalError ||
     isRefusedValue(err)
   )
 }
 
 /**
- * Merge, protect and store `rows`, except those claimed for a rotation the session no longer holds
+ * Merge, protect and store `rows`, except those `options.refuse` refuses
  *
  * @throws When a row is refused, an error that makes `refusesRow` return true
  */
@@ -440,48 +429,13 @@ async function storeRows(
   const { keys } = config
   const prepared = await prepareWrites(config, caller, domainId, rows, store)
 
-  const claims = new Map<string, string>()
-  for (const { walletId, ids } of options.rotating ?? []) {
-    for (const id of ids) {
-      claims.set(id, walletId)
-    }
-  }
-  const claimed = prepared
-    .map((row) => row[keys.id] as string)
-    .filter((id) => claims.has(id))
-  // lease of each claimed wallet's lock, for the wallets whose lock the session doesn't hold
-  const lost = new Map<string, string | null>()
-  if (claimed.length > 0) {
-    // the access checks locked the grants of these wallets. A takeover waits for those grant locks, so the rotation lock can't move before we commit
-    const walletIds = [...new Set(claimed.map((id) => claims.get(id)!))]
-    const locks = options.rotationLocks
-      ? await options.rotationLocks(walletIds, store.executor)
-      : []
-    for (const walletId of walletIds) {
-      const lock = locks.find((l) => l.walletId === walletId)
-      if (lock?.sessionId !== caller.sessionId) {
-        lost.set(walletId, lock?.leaseId ?? null)
-      }
-    }
-  }
-  const lostIds = claimed.filter((id) => lost.has(claims.get(id)!))
-
+  const refused =
+    (await options.refuse?.(config, prepared, store.executor)) ?? []
   const kept = prepared.filter(
-    (row) => !lostIds.includes(row[keys.id] as string),
+    (row) => !refused.some(({ id }) => id === row[keys.id]),
   )
   const syncedAt = await store.upsert(config, kept, options.origin)
-  return {
-    rows: kept,
-    syncedAt,
-    refused: lostIds.map((id) => ({
-      table: config.name,
-      id,
-      error: new WalletLockedError(
-        'This session no longer holds the rotation lock of this wallet',
-        lost.get(claims.get(id)!)!,
-      ),
-    })),
-  }
+  return { rows: kept, syncedAt, refused }
 }
 
 /**
@@ -586,7 +540,7 @@ function refuseOrphans(
  * @throws SessionEndedError when `options.sessionActive` returns false
  * @throws SyncPermissionError when `caller` has no access to `domainId`
  * @throws InvalidRowError when a row has no id, or a segment names a table outside `domainType`
- * @throws WalletLockedError or WalletNotFoundError from the domain type's access checks, such as while another session rotates the wallet of a wallet domain
+ * @throws SyncRefusalError from the domain type's access checks, such as while another session rotates the wallet of a wallet domain
  */
 export function acceptWrites(
   domainType: SyncDomainType,
@@ -864,8 +818,7 @@ export async function runSyncStream(
         {
           sessionActive: deps.sessionActive,
           origin,
-          rotating: incoming.rotating,
-          rotationLocks: deps.rotationLocks,
+          refuse: deps.refuse(caller, incoming),
         },
       )
       await acknowledge(incoming.batch, accepted)

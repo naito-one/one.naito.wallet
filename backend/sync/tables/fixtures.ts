@@ -18,7 +18,7 @@ import {
   wallets,
 } from '../../db/schema'
 import { acceptWrites, Refusal, RotationClaim } from '../engine'
-import { rotationLocks } from './access'
+import { refuseLostRotations } from './access'
 import { createDrizzleSyncStore } from '../store'
 import { Caller, Row, SyncTableConfig } from '../types'
 
@@ -70,10 +70,7 @@ export async function attempt(
         domainId,
         [{ table: config.name, rows }],
         createDrizzleSyncStore(tx),
-        {
-          rotating,
-          rotationLocks,
-        },
+        { refuse: refuseLostRotations(who, { rotating }) },
       )
       refused = accepted.refused
       const ids = accepted.stored.flatMap(({ rows }) =>

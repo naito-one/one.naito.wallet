@@ -32,13 +32,9 @@ import {
   discardUntrusted,
   endRefusedSession,
   endSession,
-  forgetDomainKey,
-  getDomainKey,
-  getKnownUserKey,
   greetingLink,
   issuedFor,
   KeysChangedError,
-  latestPeers,
   lockedSession,
   loggedOutElsewhere,
   login,
@@ -48,15 +44,21 @@ import {
   PeerCheck,
   rewrapGrants,
   session,
-  setRotatingKey,
   shareWallet,
   signup,
   unlock,
   unloadLosesChanges,
-  unverifiedIssuer,
-  unwrapHeldGrants,
   type VerifiedPeer,
 } from './session'
+import {
+  forgetDomainKey,
+  getDomainKey,
+  getKnownUserKey,
+  latestPeers,
+  setRotatingKey,
+  unverifiedIssuer,
+  unwrapHeldGrants,
+} from './keyring'
 import { PRG } from './crypto/primitives'
 import { MAX_CLOCK_SKEW } from './shared'
 
@@ -428,7 +430,9 @@ describe('unlock', () => {
 
     await reloaded.unlock(PASSWORD)
     expect(reloaded.session.value?.username).toBe(USERNAME)
-    expect(reloaded.getKnownUserKey()).toEqual(getKnownUserKey())
+    // the keyring the reloaded session imported
+    const reloadedKeys = await import('./keyring')
+    expect(reloadedKeys.getKnownUserKey()).toEqual(getKnownUserKey())
   })
 
   it('refuses without a stored session', async () => {
@@ -452,7 +456,7 @@ describe('unlock', () => {
 
     expect(other.session.value).toBeNull()
     expect(other.lockedSession.value?.username).toBe(USERNAME)
-    expect(other.getDomainKey(WALLET)).toBeUndefined()
+    expect((await import('./keyring')).getDomainKey(WALLET)).toBeUndefined()
     await other.unlock(NEW_PASSWORD)
     expect(other.session.value?.username).toBe(USERNAME)
   })

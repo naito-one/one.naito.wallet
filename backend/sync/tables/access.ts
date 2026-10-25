@@ -12,12 +12,36 @@ import {
   walletGrants,
   walletRotations,
 } from '../../db/schema'
-import {
-  Caller,
-  ProtectionError,
-  WalletLockedError,
-  WalletNotFoundError,
-} from '../types'
+import type { AcceptOptions, SyncInMessage } from '../engine'
+import { Caller, ProtectionError, SyncRefusalError } from '../types'
+
+/**
+ * Thrown when another session holds the rotation lock of the wallet (docs/security-whitepaper.md, Section 8.3)
+ *
+ * The client keeps the refused rows and tries again once it holds the new domain key
+ */
+export class WalletLockedError extends SyncRefusalError {
+  /**
+   * @param leaseId Lease of the lock we saw, null if nobody holds it, such as for a rotation the session lost to another one that already ended
+   */
+  constructor(
+    message: string,
+    readonly leaseId: string | null,
+  ) {
+    super({ code: 'unavailable', message, ...(leaseId ? { leaseId } : {}) })
+  }
+}
+
+/**
+ * Thrown when the wallet of a stream doesn't exist, such as a wallet hard deleted while a device was offline
+ *
+ * The client treats it like revoked access
+ */
+export class WalletNotFoundError extends SyncRefusalError {
+  constructor(message: string) {
+    super({ code: 'not_found', message })
+  }
+}
 
 /**
  * Remove null, undefined and duplicate ids
@@ -388,4 +412,50 @@ export function keepOrRestoreOptional(
   message: string,
 ): string | null {
   return id === null ? null : keepOrRestore(accessible, id, oldId, message)
+}
+
+/**
+ * Get the `refuse` of a batch. It refuses the rows the client sealed under the new key of a rotation its session no longer holds (docs/security-whitepaper.md, Section 8.3)
+ *
+ * Once another session took the rotation over, nobody else will ever hold that key
+ */
+export function refuseLostRotations(
+  caller: Caller,
+  { rotating = [] }: Pick<SyncInMessage, 'rotating'>,
+): AcceptOptions['refuse'] {
+  const claims = new Map<string, string>()
+  for (const { walletId, ids } of rotating) {
+    for (const id of ids) {
+      claims.set(id, walletId)
+    }
+  }
+  return async (config, rows, executor) => {
+    const claimed = rows
+      .map((row) => row[config.keys.id] as string)
+      .filter((id) => claims.has(id))
+    if (claimed.length === 0) {
+      return []
+    }
+    // the access checks locked the grants of these wallets. A takeover waits for those grant locks, so the rotation lock can't move before we commit
+    const walletIds = [...new Set(claimed.map((id) => claims.get(id)!))]
+    const locks = await rotationLocks(walletIds, executor)
+    // lease of each claimed wallet's lock, for the wallets whose lock the session doesn't hold
+    const lost = new Map<string, string | null>()
+    for (const walletId of walletIds) {
+      const lock = locks.find((l) => l.walletId === walletId)
+      if (lock?.sessionId !== caller.sessionId) {
+        lost.set(walletId, lock?.leaseId ?? null)
+      }
+    }
+    return claimed
+      .filter((id) => lost.has(claims.get(id)!))
+      .map((id) => ({
+        table: config.name,
+        id,
+        error: new WalletLockedError(
+          'This session no longer holds the rotation lock of this wallet',
+          lost.get(claims.get(id)!)!,
+        ),
+      }))
+  }
 }

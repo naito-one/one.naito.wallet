@@ -159,7 +159,9 @@ The app ships as one Docker image: the server, with the app built as static file
 | Local database and its triggers | `frontend/app/db/`                                         |
 | Sync engine                     | `frontend/app/sync/engine.ts`, `connection.ts`, `store.ts` |
 | Encryption at the sync boundary | `frontend/app/sync/codec.ts`                               |
-| Keyring and account keys        | `frontend/app/lib/session.ts`, `frontend/app/lib/crypto/`  |
+| Keyring and account keys        | `frontend/app/lib/keyring.ts`, `frontend/app/lib/crypto/`  |
+| Login and sessions              | `frontend/app/lib/session.ts`                              |
+| Wallet rules the engine runs    | `frontend/app/sync/walletRules.ts`                         |
 | Key rotation                    | `frontend/app/sync/rotation.ts`                            |
 | Server sync engine              | `backend/sync/engine.ts`                                   |
 | Per-table rules                 | `backend/sync/tables/`                                     |

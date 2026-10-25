@@ -259,19 +259,3 @@ export function contentRows(
 ): Row[] {
   return contents.get(syncTables[name]) ?? []
 }
-
-/**
- * Tables deciding which domain keys we hold. The user's stream, always open while a user is logged in, carries them
- */
-export const KEY_TABLES = [
-  'wallet_grants_held',
-  'known_users',
-] as const satisfies SyncTableName[]
-
-/**
- * Tables rewritten by a key rotation or a password change
- */
-export const REKEYED_TABLES = [
-  ...KEY_TABLES,
-  'wallet_grants_issued',
-] as const satisfies SyncTableName[]

@@ -7,12 +7,8 @@ import {
   GREETING_NICKNAME_MAX_LENGTH,
   introduces,
 } from '~/lib/crypto/greeting'
-import {
-  acceptGreeting,
-  latestPeers,
-  lockedSession,
-  session,
-} from '~/lib/session'
+import { acceptGreeting, lockedSession, session } from '~/lib/session'
+import { latestPeers } from '~/lib/keyring'
 import { runAfterRedraw } from '~/utils'
 
 const route = useRoute()

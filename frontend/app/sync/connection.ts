@@ -1,6 +1,6 @@
 import type { sync } from '../lib/client'
 import { FINAL_REFUSALS } from '../lib/shared'
-import { decodeAll, seal } from './codec'
+import type { decodeAll, seal } from './codec'
 import {
   syncTables,
   tablesOf,
@@ -41,8 +41,17 @@ export interface Segment {
   rows: Row[]
 }
 
+/**
+ * Converts rows between their local and their server form. The app's `codec.ts` seals and opens them
+ */
+export interface SyncCodec {
+  seal: typeof seal
+  decodeAll: typeof decodeAll
+}
+
 interface ConnectionDeps {
   open: OpenStream
+  codec: SyncCodec
   store: LocalStore
   onApplied: (table: ClientSyncTable, rows: Row[]) => Promise<void>
   /**
@@ -246,7 +255,11 @@ export class Connection {
       await this.deps.store.saveRotationFlags(wire)
     }
     // the cursor moves past unopened rows. they are stored and opened once the keys change
-    const { rows, undecoded } = await decodeAll(table, wire, this.domainId)
+    const { rows, undecoded } = await this.deps.codec.decodeAll(
+      table,
+      wire,
+      this.domainId,
+    )
     await this.deps.store.applyRemote(
       table,
       rows,
@@ -311,7 +324,9 @@ export class Connection {
     const [stream, sealed] = await Promise.all([
       this.opened,
       Promise.all(
-        segments.map(({ table, rows }) => seal(table, rows, this.domainId)),
+        segments.map(({ table, rows }) =>
+          this.deps.codec.seal(table, rows, this.domainId),
+        ),
       ),
     ])
     if (this.status === 'closed') {

@@ -2,18 +2,18 @@ import { and, eq, ne, not, notInArray } from 'drizzle-orm'
 import { reactive, watch } from 'vue'
 import * as schema from '../db/schema'
 import { PRG } from '../lib/crypto/primitives'
+import { rewrapGrants, session } from '../lib/session'
 import {
   holdsSigningKey,
   ownKeySource,
-  rewrapGrants,
-  session,
   setDomainKey,
   setRotatingKey,
-} from '../lib/session'
+} from '../lib/keyring'
 import { fromBase64 } from '../utils'
 import { buildConflictUpdateColumns, delay } from '../lib/shared'
 import type { SyncEngine } from './engine'
-import { REKEYED_TABLES, WALLET_TABLES, type SyncTableName } from './registry'
+import { WALLET_TABLES, type SyncTableName } from './registry'
+import { REKEYED_TABLES } from './walletRules'
 import { createLocalStore, type LocalDb, type LocalStore } from './store'
 
 /**

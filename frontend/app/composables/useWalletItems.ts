@@ -1,13 +1,8 @@
 import { not } from 'drizzle-orm'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
-import {
-  hasDomainKey,
-  latestPeers,
-  lockedSession,
-  session,
-  unverifiedIssuer,
-} from '~/lib/session'
+import { lockedSession, session } from '~/lib/session'
+import { hasDomainKey, latestPeers, unverifiedIssuer } from '~/lib/keyring'
 import type { WalletItem } from '~/lib/walletItem'
 
 /**

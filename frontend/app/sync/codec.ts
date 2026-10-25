@@ -4,7 +4,7 @@ import type { SyncUndecoded } from '../db/schema'
 import type { sync } from '../lib/client'
 import { CURRENT_AEAD_SUITE, aeadSuites } from '../lib/crypto/primitives'
 import { resolveSuite } from '../lib/crypto/registry'
-import { getDomainKey, getKnownUserKey, hasRotatingKey } from '../lib/session'
+import { getDomainKey, getKnownUserKey, hasRotatingKey } from '../lib/keyring'
 import { fromBase64, toBase64 } from '../utils'
 import type { ClientSyncTable, Row } from './registry'
 

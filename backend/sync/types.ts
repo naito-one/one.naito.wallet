@@ -166,19 +166,11 @@ export class FutureRowError extends Error {}
 export class SessionEndedError extends Error {}
 
 /**
- * Thrown when another session holds the rotation lock of the wallet (docs/security-whitepaper.md, Section 8.3)
- *
- * The client keeps the refused rows and tries again once it holds the new domain key
+ * Refuses a row, or ends a stream, with `error`. A rule outside the engine, such as a domain type's access check, throws a subclass carrying its own code
  */
-export class WalletLockedError extends Error {
-  /**
-   * @param leaseId Lease of the lock we saw, null if nobody holds it, such as for a rotation the session lost to another one that already ended
-   */
-  constructor(
-    message: string,
-    readonly leaseId: string | null,
-  ) {
-    super(message)
+export class SyncRefusalError extends Error {
+  constructor(readonly error: SyncError) {
+    super(error.message)
   }
 }
 
@@ -188,13 +180,6 @@ export class WalletLockedError extends Error {
  * The client keeps the row and sends it again with the next batch, once its parent was stored, dated again or replaced by our version
  */
 export class ParentRefusedError extends Error {}
-
-/**
- * Thrown when the wallet of a stream doesn't exist, such as a wallet hard deleted while a device was offline
- *
- * The client treats it like revoked access
- */
-export class WalletNotFoundError extends Error {}
 
 /**
  * Why the server ended a stream
@@ -248,7 +233,7 @@ export interface SyncDomainTypeInput {
   /**
    * Returns true if `caller` may read and write rows in `domainId`
    *
-   * @throws WalletLockedError or WalletNotFoundError to end the stream with that error's code
+   * @throws SyncRefusalError to end the stream with its error
    */
   canAccess: (
     caller: Caller,
@@ -262,7 +247,7 @@ export interface SyncDomainTypeInput {
    *
    * For a domain of a user, the domain doesn't tell which wallet a row writes to. Its tables check write access per row in `protect`
    *
-   * @throws WalletLockedError to end the stream with that error's code
+   * @throws SyncRefusalError to end the stream with its error
    */
   canWrite: (
     caller: Caller,
@@ -323,7 +308,7 @@ export interface SyncTableInput<T extends PgTable = PgTable> {
    * @param caller Who is writing. A table in the domain of a user uses it to check write access per row
    * @param executor The transaction the rows are stored in
    * @returns The rows with only valid column values, in the order of `writes`
-   * @throws ProtectionError when a row can't be fixed. We refuse that row and store the others. A FutureRowError or WalletLockedError refuses it too, with its own code
+   * @throws ProtectionError when a row can't be fixed. We refuse that row and store the others. A FutureRowError or SyncRefusalError refuses it too, with its own code
    */
   protect: (
     domainId: string,

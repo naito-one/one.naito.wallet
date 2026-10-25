@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, subscriber } from '../../db/database'
-import { Caller, WalletLockedError, WalletNotFoundError } from '../types'
-import { canAccessWallet } from './access'
+import { Caller } from '../types'
+import { canAccessWallet, WalletNotFoundError } from './access'
 import { createFixtures, type Fixtures } from './fixtures'
 
 // runs `access.ts` against Postgres

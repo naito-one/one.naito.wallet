@@ -25,16 +25,26 @@ import {
   untrustedSession,
 } from '~/lib/session'
 import { claimLocalWallets } from '~/lib/wallet'
+import * as codec from '~/sync/codec'
 import { SyncEngine } from '~/sync/engine'
 import { KeyRotation } from '~/sync/rotation'
+import { createWalletRules } from '~/sync/walletRules'
 import usePing from '~/composables/usePing'
 
 export default defineNuxtPlugin(async () => {
   const client = authenticatedClient()
 
-  const engine = new SyncEngine({
+  async function findWallets(ids: string[]) {
+    return (await client.wallets.find({ ids })).rows
+  }
+  const rules = createWalletRules({
     db: () => db,
     // a getter, because reconnecting to the worker replaces `pg`
+    pg: () => pg,
+    findWallets,
+  })
+  const engine = new SyncEngine({
+    db: () => db,
     pg: () => pg,
     leader: () => leaderEpoch.value,
     async open(handshake) {
@@ -42,9 +52,9 @@ export default defineNuxtPlugin(async () => {
       usePing(stream.socket.ws).catch(console.error)
       return stream
     },
-    async findWallets(ids) {
-      return (await client.wallets.find({ ids })).rows
-    },
+    codec,
+    hooks: rules,
+    findWallets,
     probeSession: checkSession,
   })
 
@@ -75,7 +85,7 @@ export default defineNuxtPlugin(async () => {
 
   attachLocalData({
     pending: () => engine.status.pending,
-    revoked: () => engine.status.revoked.length,
+    revoked: () => rules.revoked.value.length,
     unflushed: () => unflushed.value,
     clear: () => engine.clear(),
   })

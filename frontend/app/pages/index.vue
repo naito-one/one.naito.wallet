@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import * as schema from '~/db/schema'
-import { unverifiedIssuer } from '~/lib/session'
+import { unverifiedIssuer } from '~/lib/keyring'
 import { forkWallet, keepWalletOffline } from '~/lib/wallet'
 import type { WalletItem } from '~/lib/walletItem'
 import { runAfterRedraw } from '~/utils'

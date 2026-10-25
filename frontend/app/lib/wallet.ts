@@ -12,7 +12,8 @@ import { insertDefaultCategories } from './categories'
 import type { ImportDetection } from './import/types'
 import { plannedZone } from './planned'
 import { occurrenceId, occurrencesThrough } from './recurrence'
-import { claimWallet, forgetDomainKey, ownKeySource, session } from './session'
+import { claimWallet, session } from './session'
+import { forgetDomainKey, ownKeySource } from './keyring'
 
 /**
  * Form values of a wallet

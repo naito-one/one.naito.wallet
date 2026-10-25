@@ -28,8 +28,8 @@ import {
   SyncEvents,
   SyncDomainType,
   SyncStore,
+  SyncRefusalError,
   SyncTableConfig,
-  WalletLockedError,
 } from './types'
 
 // runs the sync engine against in-memory fakes, without Postgres or the Encore runtime
@@ -277,7 +277,7 @@ describe('sync engine', () => {
       store,
       events,
       sessionActive: async () => sessionActive,
-      rotationLocks: async () => [],
+      refuse: () => undefined,
     }
     stream = new TestStream()
     handshake = { domainType: testDomain.name, domainId: DOMAIN }
@@ -575,7 +575,11 @@ describe('sync engine', () => {
       domainWith({
         canAccess: async () => {
           if (locked) {
-            throw new WalletLockedError('locked', LEASE)
+            throw new SyncRefusalError({
+              code: 'unavailable',
+              message: 'locked',
+              leaseId: LEASE,
+            })
           }
           return true
         },
@@ -596,7 +600,7 @@ describe('sync engine', () => {
       timestamp: new Date().toISOString(),
     })
 
-    await expect(run).rejects.toThrow(WalletLockedError)
+    await expect(run).rejects.toThrow(SyncRefusalError)
     expect(pushed().flatMap((m) => m.rows)).toEqual([])
     expect(stream.sent.at(-1)?.error).toMatchObject({
       code: 'unavailable',
