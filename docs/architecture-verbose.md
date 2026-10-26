@@ -58,7 +58,7 @@ Stating what an account holds is therefore a write over its records rather than 
 
 ### Foreign key behaviour
 
-Every foreign key in the server schema has an explicit `ON DELETE` rule, chosen per relationship rather than by default. Ordinary deletion in the application is soft — the `deleted` flag — so these fire only on genuine physical deletion, principally when erasing a user entirely.
+Every foreign key in the server schema has an explicit `ON DELETE` rule, chosen per relationship rather than by default, and an index, so a cascade or a join on it never scans the table. Ordinary deletion in the application is soft — the `deleted` flag — so these fire only on genuine physical deletion: the cleanup below, and erasing a user entirely.
 
 Structural ownership cascades: deleting a wallet removes its accounts, categories, labels, debts and planned payments; deleting an account removes its records and its planned payments. Deleting a label takes it off the records and planned payments carrying it, since a row pointing at a deleted label would keep showing it. References that are annotations rather than ownership — a record's link to a debt or to the planned payment that produced it — are nulled instead, so the record survives.
 
@@ -127,7 +127,18 @@ A handshake may list tables in `withDeleted`, and their initial sync then also c
 
 Rows travel as JSON, since Encore sends and receives nothing else, so binary columns — `payload` and the key material in `wallet_grants` — are base64 strings on the wire. The server schema's `bytea` type converts at the database boundary, so everything above it handles base64. Timestamps arrive as ISO strings for the same reason, and the engine parses every timestamp column of an incoming row back into a date before anything else reads it.
 
-Conflicts resolve by last-write-wins on `op_time`. Creates never conflict, since identifiers are client-generated UUIDs. Deletes are ordinary updates setting `deleted`, so a later edit can resurrect a row — which is what makes deletion converge without tombstone bookkeeping.
+Conflicts resolve by last-write-wins on `op_time`. Creates never conflict, since identifiers are client-generated UUIDs. Deletes are ordinary updates setting `deleted`, so a later edit can resurrect a row, and an earlier one loses to the deletion however late it arrives. That only holds while the server keeps the deleted row, so a deleted row stays as a tombstone for good: `encode` seals an empty object into its payload instead of its values, and the grant tables' `protect` empties a deleted grant's `cipher`, `encDomainKey` and `signature`. The associated data still binds `deleted`, so the server can't forge a deletion. `decode` fills the sealed columns of every deleted row it receives with the placeholders of `tombstone`, whatever the payload held, so every device holds the same deleted row. A known-users entry is the exception and keeps its values, since `latestPeers` reads the `userId` and `version` of a deleted entry to tell a deleted peer from a replayed older entry.
+
+### Cleanup
+
+The `cleanup` service hard deletes what no client can bring back. Every backend node runs `cleanUp` every six hours and once at boot; each run takes a Postgres advisory lock, so a node that finds it held skips the run, and every step is idempotent anyway. Encore's `CronJob` is not used, since only Encore Cloud triggers it. A run deletes, in one transaction:
+
+- every wallet deleted more than 90 days ago, with its contents through the cascades. It can't come back: a write to it needs a grant that isn't deleted, and an upload of its row creates an unclaimed wallet.
+- every wallet with no grant at all, stored more than 90 days ago, such as one whose client stopped between uploading it and claiming it.
+- the children of an account, planned payment, record or label deleted more than 90 days ago, deleted or not. A stale edit of one lands under its deleted parent, which clients hide, and the next run deletes it again. The parent itself stays as a tombstone. A category is not a parent here: deleting one moves its contents, and a record left in it by a merge on another device shows as an unknown category the user can fix. An account's planned payments stay too, since the other half of a transfer made from one, in another account, references it: the cascade would null that reference, which is in the record's associated data, and break its seal.
+- every expired session.
+
+"90 days" is measured on the parent's `synced_at`, the server's clock, never on `op_time`, which a client stamps: a deletion made offline and uploaded months later would otherwise be hard deleted before any other device saw it.
 
 Two things guard the domain boundary on writes: rows naming an identifier that already exists outside the connection's domain are rejected — for a wallet held through several grants, outside every one of them — and every incoming row goes through the table's `protect` before it is stored, so a client cannot write into a wallet it did not connect for.
 

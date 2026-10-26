@@ -119,7 +119,18 @@ function openUnderAny(
 }
 
 /**
+ * Returns true if a deleted row of `table` keeps its sealed values
+ *
+ * Only known-users entries do, because `latestPeers` reads the `userId` and `version` of a deleted entry to tell a deleted peer from a replayed older entry. The list is never shared
+ */
+function keepsDeletedValues(table: ClientSyncTable): boolean {
+  return table.name === 'known_users'
+}
+
+/**
  * Convert a local row to the server's form. Plaintext columns are kept, the others are sealed into `payload`
+ *
+ * A deleted row seals nothing, so the server never holds what the user deleted. Only identifiers, references and sync columns remain. Last-write-wins needs them to refuse a stale edit of the row
  *
  * A row sealed under the new key of a rotation this device runs carries `rotating`. The server stores it only while the session holds the rotation lock of its wallet (docs/security-whitepaper.md, Section 8.3)
  *
@@ -143,7 +154,7 @@ export async function encode(
   for (const [key, value] of Object.entries(json)) {
     if (plaintext.has(key)) {
       wire[key] = value
-    } else {
+    } else if (!row.deleted || keepsDeletedValues(table)) {
       sealed[key] = value
     }
   }
@@ -189,6 +200,10 @@ export async function decode(
         openUnderAny(aead, sealingKeys(table, wire, walletId), ciphertext, ad),
       ).toString(),
     )
+    // whatever another client sealed, so every device holds the same deleted row
+    if (wire.deleted && !keepsDeletedValues(table)) {
+      return tombstone(table, wire)
+    }
     // plaintext columns come from the wire only if `ad` covers them, so the server can't override a sealed value
     flat = { ...sealed }
     for (const key of ['id', 'opTime', 'deleted', ...table.plaintext]) {
@@ -223,12 +238,14 @@ const PLACEHOLDERS: { [columnType: string]: unknown } = {
   PgInteger: 0,
   PgBoolean: false,
   PgTimestamp: new Date(0),
+  // every custom column of the local schema is `bytea`
+  PgCustomColumn: new Uint8Array(),
 }
 
 /**
- * Build a deleted row to replace a received row we can't open (docs/security-whitepaper.md, Section 8.3)
+ * Build a deleted row from the plaintext columns of `wire`, for a deleted row we received or a received row we can't open (docs/security-whitepaper.md, Section 8.3)
  *
- * We keep the plaintext columns of `wire`, so the row stays in its wallet, and fill every required sealed column with a placeholder, so a holder of the key can open it
+ * Every required sealed column gets a placeholder. The plaintext columns keep the row in its wallet
  *
  * @throws Error if a required column has a type without a placeholder
  */

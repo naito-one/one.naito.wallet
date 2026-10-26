@@ -1,0 +1,311 @@
+import { eq, inArray, sql, TransactionRollbackError } from 'drizzle-orm'
+import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
+import { describe, expect, it } from 'vitest'
+import { db, type Executor } from '../db/database'
+import {
+  accounts,
+  categories,
+  labels,
+  planned,
+  plannedEntries,
+  plannedLabels,
+  records,
+  recordLabels,
+  sessions,
+  walletGrants,
+  wallets,
+} from '../db/schema'
+import { createFixtures, LATER } from '../sync/tables/fixtures'
+import { CLEANUP_LOCK, cleanUp } from './cleanup.service'
+
+/**
+ * Run `test` in a transaction, then roll it back
+ */
+async function rolledBack(test: (tx: Executor) => Promise<void>) {
+  try {
+    await db.transaction(async (tx) => {
+      await test(tx)
+      tx.rollback()
+    })
+  } catch (err) {
+    if (!(err instanceof TransactionRollbackError)) {
+      throw err
+    }
+  }
+}
+
+/**
+ * Soft delete a row the way a client does, with a newer `op_time`
+ */
+async function softDelete(
+  tx: Executor,
+  table: PgTable & { id: PgColumn; deleted: PgColumn; opTime: PgColumn },
+  id: string,
+) {
+  await tx
+    .update(table)
+    .set({ deleted: true, opTime: LATER } as never)
+    .where(eq(table.id, id))
+}
+
+/**
+ * Get the database's clock. Every row stored before it counts as older than the retention period
+ */
+async function now(tx: Executor): Promise<Date> {
+  const { rows } = await tx.execute<{ now: Date }>(
+    sql`SELECT clock_timestamp() AS now`,
+  )
+  return new Date(rows[0]!.now)
+}
+
+async function ids(
+  tx: Executor,
+  table: PgTable & { id: PgColumn },
+  wanted: string[],
+): Promise<string[]> {
+  const rows = await tx
+    .select({ id: table.id })
+    .from(table)
+    .where(inArray(table.id, wanted))
+  return rows.map((row) => row.id as string).sort()
+}
+
+/**
+ * Create a wallet owned by a new user, with an account and a category
+ */
+async function ownedWallet(fixtures: ReturnType<typeof createFixtures>) {
+  const owner = await fixtures.user()
+  const walletId = await fixtures.wallet()
+  await fixtures.grant({ userId: owner, walletId, grantedBy: owner })
+  const account = await fixtures.account(walletId)
+  const category = await fixtures.category(walletId)
+  return { owner, walletId, account, category }
+}
+
+describe('cleanUp', () => {
+  it('hard deletes a wallet deleted more than 90 days ago, with everything in it', async () => {
+    await rolledBack(async (tx) => {
+      const fixtures = createFixtures(tx)
+      const { walletId, account, category } = await ownedWallet(fixtures)
+      const record = await fixtures.record(account.id, category.id)
+      // both references have ON DELETE SET NULL, so the cascade may update the record before it deletes it
+      const payment = await fixtures.planned(account.id, category.id)
+      const debt = await fixtures.debt(walletId)
+      await tx
+        .update(records)
+        .set({ plannedId: payment.id, debtId: debt.id, opTime: LATER })
+        .where(eq(records.id, record.id))
+      await softDelete(tx, wallets, walletId)
+      const cutoff = await now(tx)
+
+      expect(await cleanUp(tx, cutoff)).toBe(true)
+
+      expect(await ids(tx, wallets, [walletId])).toEqual([])
+      expect(await ids(tx, records, [record.id])).toEqual([])
+    })
+  })
+
+  it('keeps a wallet deleted less than 90 days ago, with everything in it', async () => {
+    await rolledBack(async (tx) => {
+      const fixtures = createFixtures(tx)
+      const cutoff = await now(tx)
+      const { walletId, account, category } = await ownedWallet(fixtures)
+      const record = await fixtures.record(account.id, category.id)
+      await softDelete(tx, wallets, walletId)
+
+      await cleanUp(tx, cutoff)
+
+      expect(await ids(tx, wallets, [walletId])).toEqual([walletId])
+      expect(await ids(tx, records, [record.id])).toEqual([record.id])
+    })
+  })
+
+  it('hard deletes a wallet nobody claimed in 90 days', async () => {
+    await rolledBack(async (tx) => {
+      const fixtures = createFixtures(tx)
+      const unclaimed = await fixtures.wallet()
+      const cutoff = await now(tx)
+      const recent = await fixtures.wallet()
+
+      await cleanUp(tx, cutoff)
+
+      expect(await ids(tx, wallets, [unclaimed, recent])).toEqual([recent])
+    })
+  })
+
+  it('keeps a wallet whose only grant is deleted, since the deletion has to reach its holder', async () => {
+    await rolledBack(async (tx) => {
+      const fixtures = createFixtures(tx)
+      const owner = await fixtures.user()
+      const walletId = await fixtures.wallet()
+      await fixtures.grant({
+        userId: owner,
+        walletId,
+        grantedBy: owner,
+        deleted: true,
+      })
+      const cutoff = await now(tx)
+
+      await cleanUp(tx, cutoff)
+
+      expect(await ids(tx, wallets, [walletId])).toEqual([walletId])
+    })
+  })
+
+  it('hard deletes the records of an account deleted more than 90 days ago, and keeps the account and its planned payments', async () => {
+    await rolledBack(async (tx) => {
+      const fixtures = createFixtures(tx)
+      const { walletId, account, category } = await ownedWallet(fixtures)
+      const other = await fixtures.account(walletId)
+      const record = await fixtures.record(account.id, category.id)
+      const payment = await fixtures.planned(account.id, category.id)
+      // the other half of a transfer made from the planned payment, in an account that stays
+      const kept = await fixtures.record(other.id, category.id)
+      await tx
+        .update(records)
+        .set({ plannedId: payment.id, opTime: LATER })
+        .where(eq(records.id, kept.id))
+      await softDelete(tx, accounts, account.id)
+      const cutoff = await now(tx)
+
+      await cleanUp(tx, cutoff)
+
+      expect(await ids(tx, accounts, [account.id])).toEqual([account.id])
+      expect(await ids(tx, records, [record.id, kept.id])).toEqual([kept.id])
+      expect(await ids(tx, planned, [payment.id])).toEqual([payment.id])
+    })
+  })
+
+  it('hard deletes the entries and label links of planned payments, records and labels deleted more than 90 days ago', async () => {
+    await rolledBack(async (tx) => {
+      const fixtures = createFixtures(tx)
+      const { walletId, account, category } = await ownedWallet(fixtures)
+      const deletedPayment = await fixtures.planned(account.id, category.id)
+      const deletedRecord = await fixtures.record(account.id, category.id)
+      const deletedLabel = await fixtures.label(walletId)
+      const payment = await fixtures.planned(account.id, category.id)
+      const record = await fixtures.record(account.id, category.id)
+      const label = await fixtures.label(walletId)
+      const entry = await fixtures.plannedEntry(deletedPayment.id)
+      const ofDeletedPayment = await fixtures.plannedLabel(
+        deletedPayment.id,
+        label.id,
+      )
+      const ofDeletedRecord = await fixtures.recordLabel(
+        deletedRecord.id,
+        label.id,
+      )
+      const toDeletedLabel = await fixtures.recordLabel(
+        record.id,
+        deletedLabel.id,
+      )
+      const plannedToDeletedLabel = await fixtures.plannedLabel(
+        payment.id,
+        deletedLabel.id,
+      )
+      const keptRecordLink = await fixtures.recordLabel(record.id, label.id)
+      const keptPlannedLink = await fixtures.plannedLabel(payment.id, label.id)
+      await softDelete(tx, planned, deletedPayment.id)
+      await softDelete(tx, records, deletedRecord.id)
+      await softDelete(tx, labels, deletedLabel.id)
+      const cutoff = await now(tx)
+
+      await cleanUp(tx, cutoff)
+
+      expect(await ids(tx, plannedEntries, [entry.id])).toEqual([])
+      expect(
+        await ids(tx, plannedLabels, [
+          ofDeletedPayment.id,
+          plannedToDeletedLabel.id,
+          keptPlannedLink.id,
+        ]),
+      ).toEqual([keptPlannedLink.id])
+      expect(
+        await ids(tx, recordLabels, [
+          ofDeletedRecord.id,
+          toDeletedLabel.id,
+          keptRecordLink.id,
+        ]),
+      ).toEqual([keptRecordLink.id])
+      expect(
+        await ids(tx, planned, [deletedPayment.id, payment.id]),
+      ).toHaveLength(2)
+      expect(
+        await ids(tx, records, [deletedRecord.id, record.id]),
+      ).toHaveLength(2)
+      expect(await ids(tx, labels, [deletedLabel.id])).toEqual([
+        deletedLabel.id,
+      ])
+    })
+  })
+
+  it('keeps the records, planned payments and subcategories of a deleted category, since the user still sees them', async () => {
+    await rolledBack(async (tx) => {
+      const fixtures = createFixtures(tx)
+      const { walletId, account, category } = await ownedWallet(fixtures)
+      const record = await fixtures.record(account.id, category.id)
+      const payment = await fixtures.planned(account.id, category.id)
+      const child = await fixtures.category(walletId)
+      await tx
+        .update(categories)
+        .set({ categoryId: category.id, opTime: LATER })
+        .where(eq(categories.id, child.id))
+      await softDelete(tx, categories, category.id)
+      const cutoff = await now(tx)
+
+      await cleanUp(tx, cutoff)
+
+      expect(await ids(tx, records, [record.id])).toEqual([record.id])
+      expect(await ids(tx, planned, [payment.id])).toEqual([payment.id])
+      expect(await ids(tx, categories, [category.id, child.id])).toHaveLength(2)
+    })
+  })
+
+  it('keeps every deleted row whose parent is not deleted, so last-write-wins can still refuse a stale edit of it', async () => {
+    await rolledBack(async (tx) => {
+      const fixtures = createFixtures(tx)
+      const { account, category, walletId, owner } = await ownedWallet(fixtures)
+      const record = await fixtures.record(account.id, category.id)
+      const emptyAccount = await fixtures.account(walletId)
+      const peer = await fixtures.user()
+      const revoked = await fixtures.grant({
+        userId: peer,
+        walletId,
+        grantedBy: owner,
+        deleted: true,
+      })
+      await softDelete(tx, records, record.id)
+      await softDelete(tx, accounts, emptyAccount.id)
+      const cutoff = await now(tx)
+
+      await cleanUp(tx, cutoff)
+
+      expect(await ids(tx, records, [record.id])).toEqual([record.id])
+      expect(await ids(tx, accounts, [emptyAccount.id])).toEqual([
+        emptyAccount.id,
+      ])
+      expect(await ids(tx, walletGrants, [revoked.id])).toEqual([revoked.id])
+    })
+  })
+
+  it('deletes expired sessions and keeps the others', async () => {
+    await rolledBack(async (tx) => {
+      const fixtures = createFixtures(tx)
+      const user = await fixtures.user()
+      const expired = await fixtures.session(user, new Date(Date.now() - 1000))
+      const active = await fixtures.session(user)
+
+      await cleanUp(tx, await now(tx))
+
+      expect(await ids(tx, sessions, [expired, active])).toEqual([active])
+    })
+  })
+
+  it('skips the run while another node is cleaning up', async () => {
+    await db.transaction(async (other) => {
+      await other.execute(sql`SELECT pg_advisory_xact_lock(${CLEANUP_LOCK})`)
+
+      expect(await cleanUp(db, new Date())).toBe(false)
+    })
+  })
+})

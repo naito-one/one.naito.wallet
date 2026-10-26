@@ -188,4 +188,22 @@ ALTER TABLE "wallet_grants" ADD CONSTRAINT "wallet_grants_user_id_users_id_fk" F
 ALTER TABLE "wallet_grants" ADD CONSTRAINT "wallet_grants_wallet_id_wallets_id_fk" FOREIGN KEY ("wallet_id") REFERENCES "public"."wallets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "wallet_grants" ADD CONSTRAINT "wallet_grants_granted_by_users_id_fk" FOREIGN KEY ("granted_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "wallet_rotations" ADD CONSTRAINT "wallet_rotations_wallet_id_wallets_id_fk" FOREIGN KEY ("wallet_id") REFERENCES "public"."wallets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "sessions_user_id_index" ON "sessions" USING btree ("user_id");
+CREATE INDEX "accounts_wallet_id_index" ON "accounts" USING btree ("wallet_id");--> statement-breakpoint
+CREATE INDEX "categories_wallet_id_index" ON "categories" USING btree ("wallet_id");--> statement-breakpoint
+CREATE INDEX "debts_wallet_id_index" ON "debts" USING btree ("wallet_id");--> statement-breakpoint
+CREATE INDEX "known_users_owner_id_index" ON "known_users" USING btree ("owner_id");--> statement-breakpoint
+CREATE INDEX "labels_wallet_id_index" ON "labels" USING btree ("wallet_id");--> statement-breakpoint
+CREATE INDEX "planned_account_id_index" ON "planned" USING btree ("account_id");--> statement-breakpoint
+CREATE INDEX "planned_to_account_id_index" ON "planned" USING btree ("to_account_id");--> statement-breakpoint
+CREATE INDEX "planned_category_id_index" ON "planned" USING btree ("category_id");--> statement-breakpoint
+CREATE INDEX "planned_debt_id_index" ON "planned" USING btree ("debt_id");--> statement-breakpoint
+CREATE INDEX "planned_entries_planned_id_index" ON "planned_entries" USING btree ("planned_id");--> statement-breakpoint
+CREATE INDEX "planned_labels_label_id_index" ON "planned_labels" USING btree ("label_id");--> statement-breakpoint
+CREATE INDEX "record_labels_label_id_index" ON "record_labels" USING btree ("label_id");--> statement-breakpoint
+CREATE INDEX "records_account_id_index" ON "records" USING btree ("account_id");--> statement-breakpoint
+CREATE INDEX "records_category_id_index" ON "records" USING btree ("category_id");--> statement-breakpoint
+CREATE INDEX "records_debt_id_index" ON "records" USING btree ("debt_id");--> statement-breakpoint
+CREATE INDEX "records_planned_id_index" ON "records" USING btree ("planned_id");--> statement-breakpoint
+CREATE INDEX "sessions_user_id_index" ON "sessions" USING btree ("user_id");--> statement-breakpoint
+CREATE INDEX "wallet_grants_wallet_id_index" ON "wallet_grants" USING btree ("wallet_id");--> statement-breakpoint
+CREATE INDEX "wallet_grants_granted_by_index" ON "wallet_grants" USING btree ("granted_by");

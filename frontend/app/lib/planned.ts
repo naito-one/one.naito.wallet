@@ -457,9 +457,10 @@ export async function dismissOccurrence(
     return
   }
   // revive the entry if the occurrence was restored before
+  // a deleted entry received from the server holds a placeholder date, so we set the date again
   await tx
     .update(schema.plannedEntries)
-    .set({ deleted: false })
+    .set({ deleted: false, plannedDate: date })
     .where(
       and(
         eq(schema.plannedEntries.id, id),
@@ -739,6 +740,7 @@ export function occurrenceList(
 export function validatesItself(walletId: string) {
   return and(
     eq(schema.accounts.walletId, walletId),
+    not(schema.accounts.deleted),
     not(schema.planned.deleted),
     eq(schema.planned.autoValidate, true),
   )

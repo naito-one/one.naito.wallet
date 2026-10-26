@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { and, desc, eq, not } from 'drizzle-orm'
+import { and, desc, eq, getTableColumns, not } from 'drizzle-orm'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
 import { setDebtClosed } from '~/lib/debts'
@@ -29,11 +29,16 @@ const { debts, query } = useWalletDebts(walletId)
 const records = liveIncrementalQuery(
   () =>
     db
-      .select()
+      .select(getTableColumns(schema.records))
       .from(schema.records)
+      .innerJoin(
+        schema.accounts,
+        eq(schema.accounts.id, schema.records.accountId),
+      )
       .where(
         and(
           eq(schema.records.debtId, debtId.value),
+          not(schema.accounts.deleted),
           not(schema.records.deleted),
         ),
       )

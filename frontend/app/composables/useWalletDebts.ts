@@ -28,14 +28,18 @@ export default function useWalletDebts(walletId: MaybeRefOrGetter<string>) {
   const id = toRef(walletId)
 
   // unlike account balances, future records count
+  // a record counts unless it or its account is deleted
+  const counted = sql`not ${schema.records.deleted} and not ${schema.accounts.deleted}`
   const debts = liveIncrementalQuery(
     () =>
       db
         .select({
           ...getTableColumns(schema.debts),
-          balance: sql<Money>`coalesce(sum(${schema.records.value}) filter (where not ${schema.records.deleted}), 0)`,
-          currency: sql<string | null>`min(${schema.accounts.currency})`,
-          updatedAt: sql<Date | null>`max(${schema.records.datetime}) filter (where not ${schema.records.deleted})`,
+          balance: sql<Money>`coalesce(sum(${schema.records.value}) filter (where ${counted}), 0)`,
+          currency: sql<
+            string | null
+          >`min(${schema.accounts.currency}) filter (where ${counted})`,
+          updatedAt: sql<Date | null>`max(${schema.records.datetime}) filter (where ${counted})`,
         })
         .from(schema.debts)
         .leftJoin(schema.records, eq(schema.records.debtId, schema.debts.id))

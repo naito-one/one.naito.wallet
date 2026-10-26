@@ -42,6 +42,7 @@ export default function useWalletData(walletId: MaybeRefOrGetter<string>) {
         .where(
           and(
             eq(schema.accounts.walletId, id.value),
+            not(schema.accounts.deleted),
             not(schema.recordLabels.deleted),
           ),
         ),

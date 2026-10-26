@@ -1,5 +1,5 @@
 {
-  "id": "e131e784-6dab-4b3b-8f5d-8b5131794f34",
+  "id": "54c26dca-bbe5-4dde-b89c-b293c4122c69",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -54,7 +54,23 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "accounts_wallet_id_index": {
+          "name": "accounts_wallet_id_index",
+          "columns": [
+            {
+              "expression": "wallet_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "accounts_wallet_id_wallets_id_fk": {
           "name": "accounts_wallet_id_wallets_id_fk",
@@ -132,7 +148,23 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "categories_wallet_id_index": {
+          "name": "categories_wallet_id_index",
+          "columns": [
+            {
+              "expression": "wallet_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "categories_wallet_id_wallets_id_fk": {
           "name": "categories_wallet_id_wallets_id_fk",
@@ -204,7 +236,23 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "debts_wallet_id_index": {
+          "name": "debts_wallet_id_index",
+          "columns": [
+            {
+              "expression": "wallet_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "debts_wallet_id_wallets_id_fk": {
           "name": "debts_wallet_id_wallets_id_fk",
@@ -276,7 +324,23 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "known_users_owner_id_index": {
+          "name": "known_users_owner_id_index",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "known_users_owner_id_users_id_fk": {
           "name": "known_users_owner_id_users_id_fk",
@@ -348,7 +412,23 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "labels_wallet_id_index": {
+          "name": "labels_wallet_id_index",
+          "columns": [
+            {
+              "expression": "wallet_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "labels_wallet_id_wallets_id_fk": {
           "name": "labels_wallet_id_wallets_id_fk",
@@ -438,7 +518,68 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "planned_account_id_index": {
+          "name": "planned_account_id_index",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "planned_to_account_id_index": {
+          "name": "planned_to_account_id_index",
+          "columns": [
+            {
+              "expression": "to_account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "planned_category_id_index": {
+          "name": "planned_category_id_index",
+          "columns": [
+            {
+              "expression": "category_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "planned_debt_id_index": {
+          "name": "planned_debt_id_index",
+          "columns": [
+            {
+              "expression": "debt_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "planned_account_id_accounts_id_fk": {
           "name": "planned_account_id_accounts_id_fk",
@@ -549,7 +690,23 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "planned_entries_planned_id_index": {
+          "name": "planned_entries_planned_id_index",
+          "columns": [
+            {
+              "expression": "planned_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "planned_entries_planned_id_planned_id_fk": {
           "name": "planned_entries_planned_id_planned_id_fk",
@@ -627,7 +784,23 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "planned_labels_label_id_index": {
+          "name": "planned_labels_label_id_index",
+          "columns": [
+            {
+              "expression": "label_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "planned_labels_planned_id_planned_id_fk": {
           "name": "planned_labels_planned_id_planned_id_fk",
@@ -727,7 +900,23 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "record_labels_label_id_index": {
+          "name": "record_labels_label_id_index",
+          "columns": [
+            {
+              "expression": "label_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "record_labels_record_id_records_id_fk": {
           "name": "record_labels_record_id_records_id_fk",
@@ -845,7 +1034,68 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "records_account_id_index": {
+          "name": "records_account_id_index",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "records_category_id_index": {
+          "name": "records_category_id_index",
+          "columns": [
+            {
+              "expression": "category_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "records_debt_id_index": {
+          "name": "records_debt_id_index",
+          "columns": [
+            {
+              "expression": "debt_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "records_planned_id_index": {
+          "name": "records_planned_id_index",
+          "columns": [
+            {
+              "expression": "planned_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "records_account_id_accounts_id_fk": {
           "name": "records_account_id_accounts_id_fk",
@@ -1145,7 +1395,38 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "wallet_grants_wallet_id_index": {
+          "name": "wallet_grants_wallet_id_index",
+          "columns": [
+            {
+              "expression": "wallet_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "wallet_grants_granted_by_index": {
+          "name": "wallet_grants_granted_by_index",
+          "columns": [
+            {
+              "expression": "granted_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "wallet_grants_user_id_users_id_fk": {
           "name": "wallet_grants_user_id_users_id_fk",

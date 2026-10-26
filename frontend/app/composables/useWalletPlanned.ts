@@ -60,6 +60,7 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
         .where(
           and(
             eq(schema.accounts.walletId, id.value),
+            not(schema.accounts.deleted),
             not(schema.planned.deleted),
           ),
         )
@@ -83,6 +84,7 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
         .where(
           and(
             eq(schema.accounts.walletId, id.value),
+            not(schema.accounts.deleted),
             not(schema.plannedLabels.deleted),
           ),
         ),
@@ -105,6 +107,7 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
         .where(
           and(
             eq(schema.accounts.walletId, id.value),
+            not(schema.accounts.deleted),
             not(schema.plannedEntries.deleted),
           ),
         ),
@@ -124,6 +127,7 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
         .where(
           and(
             eq(schema.accounts.walletId, id.value),
+            not(schema.accounts.deleted),
             isNotNull(schema.records.plannedId),
             not(schema.records.deleted),
           ),

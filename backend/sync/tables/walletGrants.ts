@@ -47,6 +47,20 @@ function assertSameGrant(row: Row, oldRow: Row) {
 }
 
 /**
+ * Get `grant` marked deleted at `opTime`, without its key material, so the server never holds a key the user revoked
+ */
+function dropped(grant: Row, opTime: unknown): Row {
+  return {
+    ...grant,
+    opTime,
+    deleted: true,
+    cipher: '',
+    encDomainKey: '',
+    signature: '',
+  }
+}
+
+/**
  * Grants the user holds, whoever issued them. The domain is the grantee, so a change to their access reaches them live
  *
  * The only grant a user can create here is one to themselves on a wallet nobody holds yet. That is how a wallet is created. On a grant issued by someone else, the user can only drop it, and a dropped grant can't be restored (docs/security-whitepaper.md, Section 8.2). A grant the user issued themselves is rewritten like on `wallet_grants_issued`, such as when a rotation rewraps their domain key
@@ -67,7 +81,7 @@ export const heldWalletGrantsSync = defineSyncTable({
       // dropping a grant means leaving the wallet. that needs no write access, and a rotation lock doesn't stop it
       // we keep the stored value of the other columns. It may be newer than the client's, such as after the issuer revoked the grant
       if (row.deleted === true) {
-        return { ...oldRow, opTime: row.opTime, deleted: true }
+        return dropped(oldRow, row.opTime)
       }
       // restoring a grant the issuer revoked is refused here too
       if (oldRow.grantedBy !== domainId) {
@@ -95,7 +109,7 @@ export const heldWalletGrantsSync = defineSyncTable({
         'Tried to grant yourself access to an already claimed wallet',
       )
     }
-    return row
+    return row.deleted ? dropped(row, row.opTime) : row
   }),
 })
 
@@ -118,11 +132,7 @@ export const issuedWalletGrantsSync = defineSyncTable({
   protect: eachRow(async (domainId, row, oldRow, caller, executor) => {
     // dropping needs no ownership check. an owner leaving a wallet drops their own grant first, so they no longer own it when dropping the others
     if (oldRow && row.deleted) {
-      return {
-        ...oldRow,
-        opTime: row.opTime,
-        deleted: true,
-      }
+      return dropped(oldRow, row.opTime)
     }
 
     if (oldRow) {
@@ -138,6 +148,7 @@ export const issuedWalletGrantsSync = defineSyncTable({
       )
     }
     await assertUnlocked(caller, row.walletId, executor)
-    return row
+    // a grant can arrive deleted, such as one revoked before it was ever uploaded
+    return row.deleted ? dropped(row, row.opTime) : row
   }),
 })

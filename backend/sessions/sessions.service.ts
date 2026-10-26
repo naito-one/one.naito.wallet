@@ -1,4 +1,4 @@
-import { and, eq, gt, lt, ne } from 'drizzle-orm'
+import { and, eq, gt, ne } from 'drizzle-orm'
 import { db, type Executor } from '../db/database'
 import { sessions } from '../db/schema'
 import { HASH, PRG } from '../lib/crypto'
@@ -22,16 +22,11 @@ export interface IssuedSession {
 }
 
 /**
- * Create a session for `userId`, and delete the expired sessions of `userId`
+ * Create a session for `userId`
  */
 export async function createSession(userId: string): Promise<IssuedSession> {
   // the token is high-entropy, so HASH is enough to make a database dump useless
   const token = PRG(32).toString('base64')
-
-  // this is the only place expired sessions are deleted
-  await db
-    .delete(sessions)
-    .where(and(eq(sessions.userId, userId), lt(sessions.expiresAt, new Date())))
 
   await db.insert(sessions).values({
     userId,

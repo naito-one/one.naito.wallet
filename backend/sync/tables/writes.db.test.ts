@@ -410,7 +410,7 @@ describe('a held grant', () => {
     ).rejects.toThrow(ProtectionError)
   })
 
-  it('can be deleted by a read-only holder, without any other change', async () => {
+  it('can be deleted by a read-only holder, losing its key material and keeping every other column', async () => {
     const { holderId, walletId, held: grant } = await shared('read')
 
     const [stored] = await write(held, caller(holderId), holderId, [
@@ -429,7 +429,9 @@ describe('a held grant', () => {
       deleted: true,
       opTime: LATER,
       accessLevel: 'read',
-      encDomainKey: grant.encDomainKey,
+      cipher: '',
+      encDomainKey: '',
+      signature: '',
     })
   })
 
@@ -678,6 +680,28 @@ describe('an issued grant', () => {
     ])
 
     expect(stored).toMatchObject({ id: grant.id, deleted: true })
+  })
+
+  it('loses its key material when it arrives already revoked', async () => {
+    const ownerId = await fixtures.user()
+    const walletId = await fixtures.wallet()
+    await fixtures.grant({ userId: ownerId, walletId, grantedBy: ownerId })
+
+    const [stored] = await write(issued, caller(ownerId), ownerId, [
+      newGrant({
+        walletId,
+        userId: await fixtures.user(),
+        grantedBy: ownerId,
+        deleted: true,
+      }),
+    ])
+
+    expect(stored).toMatchObject({
+      deleted: true,
+      cipher: '',
+      encDomainKey: '',
+      signature: '',
+    })
   })
 })
 

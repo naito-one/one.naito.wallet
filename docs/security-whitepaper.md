@@ -341,6 +341,8 @@ Because the AEAD tag covers `ad`, a server that alters any plaintext column of a
 
 Every kind of row in a wallet is sealed this way, including one that has no encrypted column of its own, such as a link between a record and a label. Its payload seals an empty object, which exists only to carry the tag over `ad`, so the server can't add, remove or rewire a link without the key.
 
+A deleted row of a wallet seals an empty object too. It stays on the server as a tombstone, with its plaintext columns, so last-write-wins can refuse a stale edit of it, but the server never holds what the user deleted, and neither does anyone given access to the wallet later. A deleted entry of the known-users list keeps its sealed values, because the client needs them to tell a deleted peer from a replayed older entry (Section 7.3).
+
 On opening a row, the client takes only the plaintext columns from what the server sent, and every other column from the payload. Anything else the server adds beside the payload is discarded, so it can't override a sealed value.
 
 The client seals a row under the key of the wallet the row belongs to. So the server can't move a row between wallets by itself, since it can't seal the moved row under the other wallet's key. Someone holding that other wallet's key, working with the server, can. They seal a copy of the victim's row under their wallet's key, with the same id and their wallet as its wallet, and the server delivers it for their wallet. Without a check, the victim's client would treat the row as part of that wallet, and seal every later write to it, or to the rows under it, with a key the attacker holds.

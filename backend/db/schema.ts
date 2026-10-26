@@ -193,7 +193,11 @@ export const walletGrants = p.pgTable(
 
     ...syncColumns,
   },
-  (table) => [p.unique().on(table.userId, table.walletId)],
+  (table) => [
+    p.unique().on(table.userId, table.walletId),
+    p.index().on(table.walletId),
+    p.index().on(table.grantedBy),
+  ],
 )
 
 /**
@@ -223,16 +227,20 @@ export const walletRotations = p.pgTable('wallet_rotations', {
  *
  * Only `id` and `ownerId` are plaintext, so the server can route the row. `payload` is sealed under a key derived from the owner's `masterKey`
  */
-export const knownUsers = p.pgTable('known_users', {
-  id: p.uuid().primaryKey().default(defaultUuid),
-  ownerId: p
-    .uuid('owner_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
+export const knownUsers = p.pgTable(
+  'known_users',
+  {
+    id: p.uuid().primaryKey().default(defaultUuid),
+    ownerId: p
+      .uuid('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
 
-  ...sealedColumns,
-  ...syncColumns,
-})
+    ...sealedColumns,
+    ...syncColumns,
+  },
+  (table) => [p.index().on(table.ownerId)],
+)
 
 export const wallets = p.pgTable('wallets', {
   id: p.uuid().primaryKey().default(defaultUuid),
@@ -246,69 +254,94 @@ export const wallets = p.pgTable('wallets', {
   ...syncColumns,
 })
 
-export const accounts = p.pgTable('accounts', {
-  id: p.uuid().primaryKey().default(defaultUuid),
-  walletId: p
-    .uuid('wallet_id')
-    .notNull()
-    .references(() => wallets.id, { onDelete: 'cascade' }),
-  ...sealedColumns,
-  ...syncColumns,
-})
+export const accounts = p.pgTable(
+  'accounts',
+  {
+    id: p.uuid().primaryKey().default(defaultUuid),
+    walletId: p
+      .uuid('wallet_id')
+      .notNull()
+      .references(() => wallets.id, { onDelete: 'cascade' }),
+    ...sealedColumns,
+    ...syncColumns,
+  },
+  (table) => [p.index().on(table.walletId)],
+)
 
 // `categoryId` is the parent. it has no foreign key, so a parent and its children can be written in one batch in any order (docs/decisions.md)
-export const categories = p.pgTable('categories', {
-  id: p.uuid().primaryKey().default(defaultUuid),
-  walletId: p
-    .uuid('wallet_id')
-    .notNull()
-    .references(() => wallets.id, { onDelete: 'cascade' }),
-  categoryId: p.uuid('category_id'),
-  ...sealedColumns,
-  ...syncColumns,
-})
+export const categories = p.pgTable(
+  'categories',
+  {
+    id: p.uuid().primaryKey().default(defaultUuid),
+    walletId: p
+      .uuid('wallet_id')
+      .notNull()
+      .references(() => wallets.id, { onDelete: 'cascade' }),
+    categoryId: p.uuid('category_id'),
+    ...sealedColumns,
+    ...syncColumns,
+  },
+  (table) => [p.index().on(table.walletId)],
+)
 
-export const labels = p.pgTable('labels', {
-  id: p.uuid().primaryKey().default(defaultUuid),
-  walletId: p
-    .uuid('wallet_id')
-    .notNull()
-    .references(() => wallets.id, { onDelete: 'cascade' }),
-  ...sealedColumns,
-  ...syncColumns,
-})
+export const labels = p.pgTable(
+  'labels',
+  {
+    id: p.uuid().primaryKey().default(defaultUuid),
+    walletId: p
+      .uuid('wallet_id')
+      .notNull()
+      .references(() => wallets.id, { onDelete: 'cascade' }),
+    ...sealedColumns,
+    ...syncColumns,
+  },
+  (table) => [p.index().on(table.walletId)],
+)
 
-export const debts = p.pgTable('debts', {
-  id: p.uuid().primaryKey().default(defaultUuid),
-  walletId: p
-    .uuid('wallet_id')
-    .notNull()
-    .references(() => wallets.id, { onDelete: 'cascade' }),
-  ...sealedColumns,
-  ...syncColumns,
-})
+export const debts = p.pgTable(
+  'debts',
+  {
+    id: p.uuid().primaryKey().default(defaultUuid),
+    walletId: p
+      .uuid('wallet_id')
+      .notNull()
+      .references(() => wallets.id, { onDelete: 'cascade' }),
+    ...sealedColumns,
+    ...syncColumns,
+  },
+  (table) => [p.index().on(table.walletId)],
+)
 
 // `toAccountId` is the destination of a planned transfer
 // deleting that account sets it to null, so the money leaves the wallet like an unpaired transfer record
-export const planned = p.pgTable('planned', {
-  id: p.uuid().primaryKey().default(defaultUuid),
-  accountId: p
-    .uuid('account_id')
-    .notNull()
-    .references(() => accounts.id, { onDelete: 'cascade' }),
-  toAccountId: p
-    .uuid('to_account_id')
-    .references(() => accounts.id, { onDelete: 'set null' }),
-  categoryId: p
-    .uuid('category_id')
-    .notNull()
-    .references(() => categories.id, { onDelete: 'cascade' }),
-  debtId: p.uuid('debt_id').references(() => debts.id, {
-    onDelete: 'set null',
-  }),
-  ...sealedColumns,
-  ...syncColumns,
-})
+export const planned = p.pgTable(
+  'planned',
+  {
+    id: p.uuid().primaryKey().default(defaultUuid),
+    accountId: p
+      .uuid('account_id')
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    toAccountId: p
+      .uuid('to_account_id')
+      .references(() => accounts.id, { onDelete: 'set null' }),
+    categoryId: p
+      .uuid('category_id')
+      .notNull()
+      .references(() => categories.id, { onDelete: 'cascade' }),
+    debtId: p.uuid('debt_id').references(() => debts.id, {
+      onDelete: 'set null',
+    }),
+    ...sealedColumns,
+    ...syncColumns,
+  },
+  (table) => [
+    p.index().on(table.accountId),
+    p.index().on(table.toAccountId),
+    p.index().on(table.categoryId),
+    p.index().on(table.debtId),
+  ],
+)
 
 // labels attached to a planned payment, many-to-many
 export const plannedLabels = p.pgTable(
@@ -326,41 +359,57 @@ export const plannedLabels = p.pgTable(
     ...sealedColumns,
     ...syncColumns,
   },
-  (table) => [p.unique().on(table.plannedId, table.labelId)],
+  (table) => [
+    p.unique().on(table.plannedId, table.labelId),
+    p.index().on(table.labelId),
+  ],
 )
 
-export const plannedEntries = p.pgTable('planned_entries', {
-  id: p.uuid().primaryKey().default(defaultUuid),
-  plannedId: p
-    .uuid('planned_id')
-    .notNull()
-    .references(() => planned.id, { onDelete: 'cascade' }),
-  ...sealedColumns,
-  ...syncColumns,
-})
+export const plannedEntries = p.pgTable(
+  'planned_entries',
+  {
+    id: p.uuid().primaryKey().default(defaultUuid),
+    plannedId: p
+      .uuid('planned_id')
+      .notNull()
+      .references(() => planned.id, { onDelete: 'cascade' }),
+    ...sealedColumns,
+    ...syncColumns,
+  },
+  (table) => [p.index().on(table.plannedId)],
+)
 
 // a transfer is two records pointing at each other through `transferId`
 // `transferId` has no foreign key, so both halves can be written in one batch (docs/decisions.md)
-export const records = p.pgTable('records', {
-  id: p.uuid().primaryKey().default(defaultUuid),
-  accountId: p
-    .uuid('account_id')
-    .notNull()
-    .references(() => accounts.id, { onDelete: 'cascade' }),
-  categoryId: p
-    .uuid('category_id')
-    .notNull()
-    .references(() => categories.id, { onDelete: 'cascade' }),
-  debtId: p
-    .uuid('debt_id')
-    .references(() => debts.id, { onDelete: 'set null' }),
-  transferId: p.uuid('transfer_id'),
-  plannedId: p
-    .uuid('planned_id')
-    .references(() => planned.id, { onDelete: 'set null' }),
-  ...sealedColumns,
-  ...syncColumns,
-})
+export const records = p.pgTable(
+  'records',
+  {
+    id: p.uuid().primaryKey().default(defaultUuid),
+    accountId: p
+      .uuid('account_id')
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    categoryId: p
+      .uuid('category_id')
+      .notNull()
+      .references(() => categories.id, { onDelete: 'cascade' }),
+    debtId: p
+      .uuid('debt_id')
+      .references(() => debts.id, { onDelete: 'set null' }),
+    transferId: p.uuid('transfer_id'),
+    plannedId: p
+      .uuid('planned_id')
+      .references(() => planned.id, { onDelete: 'set null' }),
+    ...sealedColumns,
+    ...syncColumns,
+  },
+  (table) => [
+    p.index().on(table.accountId),
+    p.index().on(table.categoryId),
+    p.index().on(table.debtId),
+    p.index().on(table.plannedId),
+  ],
+)
 
 // labels attached to a record, many-to-many
 export const recordLabels = p.pgTable(
@@ -378,7 +427,10 @@ export const recordLabels = p.pgTable(
     ...sealedColumns,
     ...syncColumns,
   },
-  (table) => [p.unique().on(table.recordId, table.labelId)],
+  (table) => [
+    p.unique().on(table.recordId, table.labelId),
+    p.index().on(table.labelId),
+  ],
 )
 
 export type User = typeof users.$inferSelect

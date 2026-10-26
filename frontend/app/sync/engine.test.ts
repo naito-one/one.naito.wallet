@@ -45,6 +45,7 @@ import {
   deleteWallet,
   forkWallet,
 } from '../lib/wallet'
+import { fromBase64 } from '../utils'
 import * as codec from './codec'
 import { decode, encode } from './codec'
 import type { WireStream } from './connection'
@@ -923,6 +924,75 @@ describe('codec', () => {
     ).toEqual(peer)
   })
 
+  it('seals none of the values of a deleted row, so the server never holds what the user deleted', async () => {
+    const short = await encode(
+      syncTables.accounts,
+      account({ name: 'A', deleted: true }),
+      WALLET,
+    )
+    const long = await encode(
+      syncTables.accounts,
+      account({ name: 'A much longer account name', deleted: true }),
+      WALLET,
+    )
+
+    expect(fromBase64(long.payload as string).length).toBe(
+      fromBase64(short.payload as string).length,
+    )
+    expect(await decode(syncTables.accounts, long, WALLET)).toMatchObject({
+      id: long.id,
+      walletId: WALLET,
+      deleted: true,
+      name: '',
+    })
+  })
+
+  it.each(
+    Object.values(syncTables)
+      .filter((table) => table.plaintext && table.name !== 'known_users')
+      .map((table) => [table.name, table] as const),
+  )('decodes a deleted row of %s', async (_, table) => {
+    const row: Record<string, unknown> = {
+      id: table.name === 'wallets' ? WALLET : crypto.randomUUID(),
+      opTime: JANUARY,
+      deleted: true,
+    }
+    for (const key of table.plaintext!) {
+      row[key] = key === 'walletId' ? WALLET : crypto.randomUUID()
+    }
+
+    const opened = await decode(table, await encode(table, row, WALLET), WALLET)
+
+    expect(opened).toMatchObject(row)
+  })
+
+  it('keeps the values of a deleted known-users entry, which tell a deleted peer from a replayed older entry', async () => {
+    const peer = knownPeer({ version: 3, deleted: true })
+
+    expect(
+      await decode(
+        syncTables.known_users,
+        await encode(syncTables.known_users, peer),
+      ),
+    ).toEqual(peer)
+  })
+
+  it('decodes a deleted grant whose key material the server dropped', async () => {
+    const sent = await encode(
+      syncTables.wallet_grants_held,
+      grant({ deleted: true }),
+    )
+
+    expect(
+      await decode(syncTables.wallet_grants_held, {
+        ...sent,
+        cipher: '',
+        encDomainKey: '',
+        signature: '',
+      }),
+    ).toMatchObject({ deleted: true, cipher: new Uint8Array() })
+  })
+
   it('refuses a row missing a required column', async () => {
     const { name: _, ...incomplete } = account()
     await expect(
@@ -1456,6 +1526,34 @@ describe('sync engine', () => {
 
     await stream.reply({ table: 'accounts', rows: [await version(4)] })
     expect(await stash()).toEqual([])
+  })
+
+  it('does not stash a row it cannot decrypt when it stores a newer version', async () => {
+    const row = account()
+    await engine.start(USER)
+    engine.setDemand('test', [WALLET])
+    await server.until(() => server.current(WALLET) !== undefined)
+    const stream = server.current(WALLET)!
+
+    await stream.reply({
+      table: 'accounts',
+      rows: [await wire(syncTables.accounts, { ...row, opTime: FEBRUARY })],
+    })
+    // an older version, sealed under a key we don't hold. Like a row sealed before a rotation
+    await stream.reply({
+      table: 'accounts',
+      rows: [
+        {
+          ...(await encode(syncTables.accounts, row, WALLET, PRG(32))),
+          syncedAt: new Date().toISOString(),
+        },
+      ],
+    })
+
+    expect(await db.select().from(schema.syncUndecoded)).toEqual([])
+    expect(await db.select().from(schema.accounts)).toEqual([
+      { ...row, opTime: FEBRUARY },
+    ])
   })
 
   it('stores a row whose key is unwrapped while the row is being opened', async () => {
@@ -3119,12 +3217,17 @@ describe('key rotation', () => {
     // every sealed row was uploaded again under the new key, one millisecond later so last-write-wins keeps it
     const sent = (id: string) =>
       server.stored.filter((r) => r.id === id).at(-1)!
-    for (const row of [kept, closed]) {
-      expect(await decode(syncTables.accounts, sent(row.id), WALLET)).toEqual({
-        ...row,
-        opTime: new Date(JANUARY.valueOf() + 1),
-      })
-    }
+    expect(await decode(syncTables.accounts, sent(kept.id), WALLET)).toEqual({
+      ...kept,
+      opTime: new Date(JANUARY.valueOf() + 1),
+    })
+    expect(
+      await decode(syncTables.accounts, sent(closed.id), WALLET),
+    ).toMatchObject({
+      id: closed.id,
+      deleted: true,
+      opTime: new Date(JANUARY.valueOf() + 1),
+    })
     expect((await decode(syncTables.wallets, sent(WALLET))).opTime).toEqual(
       new Date(JANUARY.valueOf() + 1),
     )
@@ -3137,6 +3240,51 @@ describe('key rotation', () => {
     expect(server.log.lastIndexOf(`ack ${WALLET}`)).toBeLessThan(
       server.log.lastIndexOf(`send ${USER}`),
     )
+  })
+
+  it("keeps the wallet's stream open through every stage of the rotation", async () => {
+    await seed()
+    loginAgain()
+    await engine.start(USER)
+    // like the browser's database worker, where the engine's next pass runs before a transaction starts
+    const worker = new Proxy(db, {
+      get: (target, key, receiver) =>
+        key === 'transaction'
+          ? async (...args: Parameters<LocalDb['transaction']>) => {
+              await engine.idle()
+              return target.transaction(...args)
+            }
+          : Reflect.get(target, key, receiver),
+    })
+
+    await rotationWith([], worker).rotate(WALLET, [])
+
+    expect(server.opened(WALLET).map((s) => s.handshake.withDeleted)).toEqual([
+      WALLET_TABLES,
+    ])
+  })
+
+  it('opens the rows a reconnection sends again under the old key while it rotates', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await seed()
+    loginAgain()
+    await engine.start(USER)
+    let release!: () => void
+    server.ackGate = new Promise((resolve) => (release = resolve))
+
+    const rotating = rotationWith([]).rotate(WALLET, [])
+    await server.until(() => server.log.includes(`send ${WALLET}`))
+    // the server sends its old-key rows again on reconnection, like the real one does for every row written in the minute before the cursor
+    const dropped = server.current(WALLET)!
+    dropped.fail('aborted')
+    await server.until(
+      () => ![undefined, dropped].includes(server.current(WALLET)),
+    )
+    await server.current(WALLET)!.live
+    release()
+    await rotating
+
+    expect(warn).not.toHaveBeenCalled()
   })
 
   it("completes while a rename of another wallet waits for another session's rotation", async () => {

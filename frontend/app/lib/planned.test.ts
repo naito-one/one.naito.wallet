@@ -559,6 +559,28 @@ describe('dismissing an occurrence', () => {
     expect(entries).toHaveLength(1)
     expect(entries[0]?.deleted).toBe(false)
   })
+
+  it('dates the entry again when it is dismissed again after arriving deleted, without its date', async () => {
+    const { groceries } = await wallet()
+    const id = await db.transaction((tx) =>
+      insertPlanned(tx, plan({ categoryId: groceries })),
+    )
+    const planned = await readPlanned(id)
+    await db.transaction((tx) => dismissOccurrence(tx, planned, FEBRUARY))
+    // a deleted row arrives with placeholders in place of its sealed columns
+    await db
+      .update(schema.plannedEntries)
+      .set({ deleted: true, plannedDate: new Date(0) })
+      .where(eq(schema.plannedEntries.plannedId, id))
+
+    await db.transaction((tx) => dismissOccurrence(tx, planned, FEBRUARY))
+
+    const [entry] = await db
+      .select()
+      .from(schema.plannedEntries)
+      .where(eq(schema.plannedEntries.plannedId, id))
+    expect(entry).toMatchObject({ deleted: false, plannedDate: FEBRUARY })
+  })
 })
 
 describe('materialising what has come due', () => {
@@ -586,6 +608,23 @@ describe('materialising what has come due', () => {
     const id = await db.transaction((tx) =>
       insertPlanned(tx, plan({ categoryId: groceries, autoValidate: false })),
     )
+
+    await db.transaction((tx) =>
+      materialiseDue(tx, WALLET, new Date('2026-02-20T00:00:00.000Z')),
+    )
+
+    expect(await recordsOf(id)).toHaveLength(0)
+  })
+
+  it('leaves a planned payment of a deleted account untouched', async () => {
+    const { groceries } = await wallet()
+    const id = await db.transaction((tx) =>
+      insertPlanned(tx, plan({ categoryId: groceries, autoValidate: true })),
+    )
+    await db
+      .update(schema.accounts)
+      .set({ deleted: true })
+      .where(eq(schema.accounts.id, HERE))
 
     await db.transaction((tx) =>
       materialiseDue(tx, WALLET, new Date('2026-02-20T00:00:00.000Z')),

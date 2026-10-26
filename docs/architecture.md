@@ -79,6 +79,8 @@ Say you add a record on your laptop, and your phone is online.
 
 When two devices change the same row, the change with the later `op_time` wins, on every device and on the server. The comparison happens inside the database on both sides, so a slow upload can never overwrite a newer change. Conflicts are resolved per row, not per field: if you rename an account on one device and change its colour on another, one of the two changes is lost.
 
+A deletion is a change like any other, so the server keeps every deleted row as a tombstone: its identifiers, references and sync columns, with nothing sealed in its payload. A device that comes back after months with an edit made before the deletion loses to it; an edit made after it wins. The server never holds what the user deleted, so someone given access to the wallet later can't read it either.
+
 ### Catching up after being offline
 
 Each device remembers, per table and domain, the newest `synced_at` it has received. When it reconnects it asks for everything stored since then, and the server sends those rows before any live change. Because `synced_at` is the server's clock, a device whose own clock is wrong still catches up correctly.
@@ -141,6 +143,7 @@ The server is one [Encore](https://encore.dev) application written in TypeScript
 | `users`    | Registering accounts, publishing public keys, and changing the password                           |
 | `sync`     | The sync endpoint, and a registration per synchronised table that says how its rows are protected |
 | `wallets`  | Fetching wallets, and the rotation lock                                                           |
+| `cleanup`  | Hard deleting, every few hours, the rows no device can bring back, and expired sessions           |
 | `spa`      | Serving the app itself on every path no other endpoint claims                                     |
 
 Most of what the server knows about a table lives in its sync registration: which domain a row belongs to, who may read and write that domain, and which fields a user may not change. The sync engine itself is generic and knows nothing about wallets beyond these registrations.

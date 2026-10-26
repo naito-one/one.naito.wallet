@@ -216,6 +216,16 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Failing `settle` for the whole app while the clock is ahead.** A page settling wallets whose streams upload nothing doesn't need the clock. Only a stream whose wait carries `clockAhead` fails.
 
+**Hard deleting every soft deleted row after 90 days.** The server can't tell an edit of a hard deleted row from a new row, since identifiers are random or derived and carry no creation time. A device that comes back after the purge with an edit it made before the deletion would recreate the row, and an owner's device holding an old version of a revoked grant would give the revoked user their access back. Deleted rows stay as tombstones instead, with nothing sealed in them, and only rows under a parent no client can bring back are hard deleted.
+
+**Refusing a cursor older than the retention period**, so a device that was away too long downloads everything again and drops what the server no longer has. It throws away every edit the device made offline, which is the data a local-first app exists to keep.
+
+**Emptying the payload of a deleted row on the server.** `deleted` is in the associated data, so today the server can't forge a deletion. A tombstone the server makes itself carries no seal, so accepting one would let the server wipe any row on every device. The client seals the empty tombstone instead. **Refusing a deleted row whose payload is too big to be empty** was dropped too: only a modified client would send one, and it could keep the row live just as well. The bound would also depend on the cipher suite.
+
+**Measuring the 90 days on `op_time`.** A client stamps it, so a deletion made offline and uploaded months later would be hard deleted as soon as it arrived, before any other device saw it. `synced_at` is the server's clock.
+
+**Encore's `CronJob` for the cleanup.** Only Encore Cloud triggers it, and the app is self-hosted. **`pg_cron`** depends on what the Postgres host allows. A timer on every node and an advisory lock work anywhere, with any number of nodes.
+
 ### Client
 
 **Showing a wallet entry before every source answered**, falling back to an empty list or a default for the rest. A shared wallet then counted as the user's own until the grants answered, offering Share and Delete instead of Leave, and an entry changed its actions, colour and warning several times in its first second. The wallet list, the overview total, the statistics and the greeting page wait for every source instead. Lists of records and planned payments still show rows as soon as their own query answers, since a category or a label arriving later only completes a row that was already right. **Disabling the actions while the keys unwrap** was the same flash in another form, since the blocker clears by itself. **A separate flag for the unwrapped keys** was dropped, since the rotations resume only after the engine unwrapped the stored grants, and every login or unlock derives new account keys, which resets `resumed`.
@@ -454,7 +464,15 @@ Things the design does not defend against, or pays for, on purpose. None of thes
 
 **A user holding a grant on someone else's wallet can't rewrite it** after changing their password, since its signature covers their old `PK_S` and only the owner can sign again. Those wallets stay unreadable until each owner verifies the new key and shares again.
 
-**Once soft deleted rows are hard deleted**, a device offline all that time still holds the grant and the wallet locally. The server refuses its streams with `not_found`, and the client drops the grant as if the server had delivered it dropped. This tells a prober whether a wallet id exists, which says nothing.
+**Once a deleted wallet is hard deleted**, a device offline all that time still holds the grant and the wallet locally. The server refuses its streams with `not_found`, and the client drops the grant as if the server had delivered it dropped. This tells a prober whether a wallet id exists, which says nothing.
+
+**A wallet whose client stopped between uploading it and claiming it, then stayed offline for 90 days, stops syncing.** The cleanup hard deletes it as unclaimed, so the claim the device uploads on its return is refused. The device keeps its copy. Uploading the wallet again under a new id would recover it.
+
+**A row hard deleted under a long deleted parent is not deleted on the devices that hold it**, since a hard delete notifies nothing. Clients already hide it under its deleted parent. A stale edit of it uploads it again, and the next cleanup deletes it again.
+
+**Sharing a wallet again with a user whose grant was deleted always rotates its key.** The server empties a deleted grant's `signature`, so `issuedFor` can't tell whether the old grant was issued for the peer's current keys, and the rotation covers the case where it wasn't.
+
+**A deleted known-users entry keeps its values on the server**, unlike every other deleted row, because a device needs them to tell a deleted peer from a replayed older entry. The list is sealed under a key only its owner derives, and never shared.
 
 **A fork holds what the device held when it forked.** Forking downloads the whole wallet first, so this only bites when the download can't happen or can't finish the job: access is already revoked, the key isn't held, the issuer is still to verify, a rotation is holding the wallet, the device is offline, a stream never caught up, or rows arrived that this device can't open. The user is told the fork may have holes and forks anyway if they want to. A wallet kept available offline is complete before they ever press the button. Deleted rows are left out either way, and so is a row whose required reference the device doesn't hold.
 

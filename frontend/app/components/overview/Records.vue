@@ -55,6 +55,7 @@ const records = liveIncrementalQuery(
       .where(
         and(
           eq(schema.accounts.walletId, props.walletId),
+          not(schema.accounts.deleted),
           not(schema.records.deleted),
           gte(schema.records.datetime, since.value),
           lte(schema.records.datetime, sql`now()`),
