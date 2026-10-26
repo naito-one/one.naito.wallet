@@ -47,9 +47,13 @@
   "devDependencies": {
     "@iconify-json/material-symbols": "^1.2.92",
     "@iconify-json/tabler": "^1.2.41",
+    "@iconify/types": "2.0.0",
+    "@iconify/utils": "3.1.7",
+    "@iconify/vue": "5.0.1",
     "@oxc-parser/binding-linux-x64-gnu": "^0.149.0",
     "@oxc-transform/binding-linux-x64-gnu": "^0.149.0",
     "@rolldown/binding-linux-x64-gnu": "1.2.7",
+    "@tanstack/vue-virtual": "3.13.37",
     "@types/luxon": "^3.7.5",
     "@types/node": "^22.20.1",
     "@vueuse/core": "^15.0.0",

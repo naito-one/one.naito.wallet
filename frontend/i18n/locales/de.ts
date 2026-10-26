@@ -739,11 +739,6 @@ export default {
        */
       icon: 'Symbol',
       /**
-       * Hint below the icon field, telling the user the field takes the name of an icon
-       */
-      iconDescription:
-        'Der Name eines Symbols, etwa material-symbols:home-outline-rounded',
-      /**
        * Label of the field of the category form choosing which category this one sits under
        */
       parent: 'Gehört zu',

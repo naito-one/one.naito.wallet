@@ -390,6 +390,8 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Letting an imported planned payment's records keep the identifiers the file gave them.** A record of an occurrence is tied to that occurrence by `occurrenceId(planned.idKey, date, domain)`, and the copy of the planned payment gets a new `idKey`, so a copied record would derive from the old one and the occurrence would read as waiting with a record sitting beside it. Both the import and `forkWallet` re-derive the identifier under the new `idKey`, and a record that no occurrence of the schedule accounts for keeps the fresh identifier it was given, which is what a record the user moved off its occurrence is.
 
+**Loading category icons from the Iconify API**, as Nuxt Icon's `iconify` provider does for any icon outside the client bundle. A category's icon is wallet data, so each request would tell a third party which icons the user's categories show, and an icon the browser never fetched would be missing offline. `frontend/modules/categoryIcons.ts` builds the icons a category can take into lazily loaded chunks instead, and `provider: 'none'` keeps every other icon from reaching the API. **An existing icon picker**, such as `safdar-azeem/icon-picker`, fetches from the API too and cannot limit the collections or the style.
+
 ---
 
 ## Known gaps and accepted costs

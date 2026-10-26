@@ -1,5 +1,9 @@
 {
   "files.exclude": {
     "**/spa/dist/*": true
-  }
+  },
+  "iconify.customCollectionJsonPaths": [
+    "frontend/node_modules/@iconify-json/material-symbols/icons.json",
+    "frontend/node_modules/@iconify-json/tabler/icons.json"
+  ]
 }

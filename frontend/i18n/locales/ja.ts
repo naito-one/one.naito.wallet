@@ -735,11 +735,6 @@ export default {
        */
       icon: 'アイコン',
       /**
-       * Hint below the icon field, telling the user the field takes the name of an icon
-       */
-      iconDescription:
-        'アイコンの名前（例: material-symbols:home-outline-rounded）',
-      /**
        * Label of the field of the category form choosing which category this one sits under
        */
       parent: '親カテゴリー',

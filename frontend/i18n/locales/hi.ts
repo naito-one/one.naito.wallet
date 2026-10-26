@@ -737,11 +737,6 @@ export default {
        */
       icon: 'आइकन',
       /**
-       * Hint below the icon field, telling the user the field takes the name of an icon
-       */
-      iconDescription:
-        'किसी आइकन का नाम, जैसे material-symbols:home-outline-rounded',
-      /**
        * Label of the field of the category form choosing which category this one sits under
        */
       parent: 'इसके अंदर',

@@ -123,7 +123,7 @@ const DEFAULT_CATEGORIES: CategoryTemplate[] = [
       {
         name: 'Groceries',
         color: '#bf1e4e',
-        icon: 'material-symbols:grocery',
+        icon: 'material-symbols:grocery-outline',
       },
       {
         name: 'Restaurant, fast-food',
@@ -283,7 +283,7 @@ const DEFAULT_CATEGORIES: CategoryTemplate[] = [
       {
         name: 'Charity, gifts',
         color: '#7bc944',
-        icon: 'material-symbols:featured-seasonal-and-gifts',
+        icon: 'material-symbols:featured-seasonal-and-gifts-rounded',
       },
       {
         name: 'Culture, sport events',
@@ -345,7 +345,7 @@ const DEFAULT_CATEGORIES: CategoryTemplate[] = [
       {
         name: 'Phone, cell phone',
         color: '#444ea3',
-        icon: 'material-symbols:call-outline-rounded',
+        icon: 'material-symbols:call-outline',
       },
       {
         name: 'Postal services',

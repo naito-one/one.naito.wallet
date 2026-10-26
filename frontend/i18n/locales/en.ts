@@ -1082,11 +1082,6 @@ export default {
        */
       icon: 'Icon',
       /**
-       * Hint below the icon field, telling the user the field takes the name of an icon
-       */
-      iconDescription:
-        'The name of an icon, such as material-symbols:home-outline-rounded',
-      /**
        * Label of the field of the category form choosing which category this one sits under
        */
       parent: 'Inside',
@@ -1108,6 +1103,16 @@ export default {
        * Error toast shown when a category could not be saved
        */
       failed: 'Could not store the category',
+    },
+    categoryIconPicker: {
+      /**
+       * Button of the category form that opens the list of icons to choose the category's icon from. The chosen icon is shown beside it
+       */
+      choose: 'Choose',
+      /**
+       * Placeholder of the field searching the list of icons by their English name
+       */
+      search: 'Search icons in English',
     },
     categoryDeleteModal: {
       /**

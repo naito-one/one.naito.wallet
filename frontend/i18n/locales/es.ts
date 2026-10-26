@@ -738,11 +738,6 @@ export default {
        */
       icon: 'Icono',
       /**
-       * Hint below the icon field, telling the user the field takes the name of an icon
-       */
-      iconDescription:
-        'El nombre de un icono, por ejemplo material-symbols:home-outline-rounded',
-      /**
        * Label of the field of the category form choosing which category this one sits under
        */
       parent: 'Dentro de',

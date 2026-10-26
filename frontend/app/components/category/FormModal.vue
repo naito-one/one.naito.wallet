@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// TODO: placeholder design. the icon is typed by hand until we have an icon browser
+// TODO: placeholder design
 import * as z from 'zod'
 import * as schema from '~/db/schema'
 import {
@@ -159,11 +159,10 @@ async function onSubmit() {
         <UFormField
           required
           :label="$t('components.categoryFormModal.icon')"
-          :description="$t('components.categoryFormModal.iconDescription')"
           name="icon"
           class="mt-2"
         >
-          <UInput v-model="state.icon" :trailing-icon="state.icon" />
+          <CategoryIconPicker v-model="state.icon" />
         </UFormField>
 
         <UFormField
