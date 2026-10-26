@@ -1,5 +1,14 @@
 // its own module, so the worker doesn't import the main thread's `database.ts`
 /**
- * Name of the local database in IndexedDB. Also the id of the tabs' leader election
+ * Breaking version of the installed `@electric-sql/pglite`. A new breaking version can't open the data of an older one
+ *
+ * The minor version below 1.0, such as `0.5`, and the major version from 1.0 on, such as `1`
  */
-export const DB_NAME = 'one.naito.wallet'
+export const PGLITE_BREAKING_VERSION = '0.5'
+
+/**
+ * Name of the local database in IndexedDB. Also the id of the tabs' leader election
+ *
+ * Carries the PGlite breaking version that writes it. A newer version finds the older database to upgrade by its name
+ */
+export const DB_NAME = `one.naito.wallet@${PGLITE_BREAKING_VERSION}`

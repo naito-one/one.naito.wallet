@@ -188,6 +188,9 @@ importers:
         specifier: ^3.1.5
         version: 3.1.5(@types/emscripten@1.41.6)
     devDependencies:
+      '@electric-sql/pglite-tools':
+        specifier: 0.4.8
+        version: 0.4.8(@electric-sql/pglite@0.5.8)
       '@iconify-json/material-symbols':
         specifier: ^1.2.92
         version: 1.2.92
@@ -469,6 +472,11 @@ packages:
     peerDependenciesMeta:
       '@electric-sql/pglite':
         optional: true
+
+  '@electric-sql/pglite-tools@0.4.8':
+    resolution: {integrity: sha512-WjgS8US6xfuE0wLYn5m9WrZ/+8dQWoQuQSRkpe7eYcxxx1UjZjvq30rpYSHfGrGtTke/zNiCd9ijVGeRUD8ukg==}
+    peerDependencies:
+      '@electric-sql/pglite': 0.5.8
 
   '@electric-sql/pglite-vue@0.4.8':
     resolution: {integrity: sha512-tAKPMKxOTtvDwRUdMF/GbuEdB6ATOrQLhwtBesdPX3iwsIQFRQr+C+prfdUXVck2VPX/77kfwGSTo+pP+UAGQA==}
@@ -6989,6 +6997,10 @@ snapshots:
       - '@codemirror/state'
       - '@codemirror/theme-one-dark'
       - codemirror
+
+  '@electric-sql/pglite-tools@0.4.8(@electric-sql/pglite@0.5.8)':
+    dependencies:
+      '@electric-sql/pglite': 0.5.8
 
   '@electric-sql/pglite-vue@0.4.8(@electric-sql/pglite-pgvector@0.0.9(@electric-sql/pglite@0.5.8))(@electric-sql/pglite@0.5.8)(vue@3.5.42(typescript@6.0.3))':
     dependencies:

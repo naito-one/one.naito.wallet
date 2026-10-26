@@ -131,6 +131,18 @@ Deleting or rewriting a migration that has already run breaks every database tha
   CREATE SCHEMA public;
   ```
 
+### Upgrading PGlite
+
+A new breaking version of PGlite can't open the data an older one wrote. Below 1.0 that is a new minor version, from 1.0 on a new major. The local database is named after the breaking version that writes it, `DB_NAME` in `frontend/app/db/name.ts`, and a test fails until `PGLITE_BREAKING_VERSION` there matches the installed package. Any other release needs nothing.
+
+To move to a new breaking version, such as 0.5 to 0.6:
+
+1. Install the old version under an alias next to the new one, with the `@electric-sql/pglite-tools` release whose peer dependency is that exact version: `pnpm add pglite-05@npm:@electric-sql/pglite@0.5.8 pglite-tools-05@npm:@electric-sql/pglite-tools@0.4.8`. Update `@electric-sql/pglite-tools` in the dev dependencies to the release matching the new version.
+2. Bump `PGLITE_BREAKING_VERSION`.
+3. Add an entry to `upgrades` in `frontend/app/db/upgrade.ts`, named `one.naito.wallet@0.5`, newest first. It imports both aliased packages dynamically, so a normal boot never downloads them, then opens `idb://one.naito.wallet@0.5` with the old `PGlite` and returns the text of the old `pgDump`. See [PGlite's upgrade guide](https://pglite.dev/docs/upgrade).
+
+On boot, the leader tab imports the newest older database it finds in one transaction, deletes it, then runs the migrations. Drop an entry, and its aliased packages, once no client is expected to still hold that version.
+
 ## License
 
 [Functional Source License 1.1, Apache 2.0 Future License](LICENSE.md) — free to self-host and modify; may not be offered to third parties as a hosted or managed service. Each release converts to Apache 2.0 two years after publication.

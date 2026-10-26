@@ -45,6 +45,7 @@
     "zxing-wasm": "^3.1.5"
   },
   "devDependencies": {
+    "@electric-sql/pglite-tools": "0.4.8",
     "@iconify-json/material-symbols": "^1.2.92",
     "@iconify-json/tabler": "^1.2.41",
     "@iconify/types": "2.0.0",

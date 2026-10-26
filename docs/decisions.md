@@ -322,6 +322,8 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **`@electric-sql/pglite-prepopulatedfs`.** It ships a 4.3 MB data directory to skip `initdb`, saving about 620 ms — once per browser, since `initdb` only runs when IndexedDB is empty. Downloading 4.3 MB costs more on a slow connection, `loadDataDir` refuses a directory that already holds a database rather than ignoring it, and the package pins one exact PGlite version.
 
+**Dropping the local database on a PGlite upgrade and syncing it again.** It needs no dump, but it loses every change still waiting in `sync_outbox`, which on a device that has been offline is the user's work. **Deciding by whether the new database exists** rather than whether it holds migrations does not survive a crash: PGlite creates the IndexedDB database empty as soon as it opens it, so a boot interrupted mid-import would leave a database the next boot uses as it is, and the old one would never be read again. **Letting the boot go on after a failed import** is the same loss, since the migrations would then mark the empty database as done.
+
 **Asking for persistent storage when the app starts.** That is the moment the browser is least inclined to grant it, and the device holds nothing of the user's yet. A request from a login or signup submit handler is the one a browser weighs best and a user understands.
 
 **Keeping grants and known users out of the local database**, in memory for the session. It avoids persisting rows the client only uses online, but it rebuilds the conflict resolution and lookups the database already provides as hand-maintained maps, for data that changes live.

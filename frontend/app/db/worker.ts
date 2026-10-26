@@ -12,6 +12,7 @@ import {
 import migrations from './migrations/export.json'
 import { DB_NAME } from './name'
 import * as schema from './schema'
+import { upgrade } from './upgrade'
 
 /**
  * Flush scheduler. Undefined in workers of tabs that aren't the leader
@@ -34,6 +35,8 @@ worker({
   async init() {
     // no `relaxedDurability`, because it ignores write failures. we schedule flushes ourselves below
     const pg = new PGlite(`idb://${DB_NAME}`)
+    // we let a failed upgrade fail the boot. migrating the empty database would mark it as upgraded, and the next boot would delete the old one
+    await upgrade(pg)
 
     // bound before the override. called one at a time, because `syncToFs` drops a call while another is scheduled
     const flush = pg.syncToFs.bind(pg)
