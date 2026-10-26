@@ -1,9 +1,13 @@
 import { Buffer } from 'buffer'
 import { getTableColumns } from 'drizzle-orm'
 import type { SyncUndecoded } from '../db/schema'
-import { CURRENT_AEAD_SUITE, aeadSuites } from '../lib/crypto/primitives'
+import {
+  CURRENT_AEAD_SUITE,
+  aeadSuites,
+  type AeadSuite,
+} from '../lib/crypto/primitives'
 import { resolveSuite } from '../lib/crypto/registry'
-import { getDomainKey, getKnownUserKey, hasRotatingKey } from '../lib/keyring'
+import { getKnownUserKey, getOpeningKeys, hasRotatingKey } from '../lib/keyring'
 import { fromBase64, toBase64 } from '../utils'
 import type { ClientSyncTable, Row } from './registry'
 
@@ -65,27 +69,53 @@ function sealingWallet(
 }
 
 /**
- * Get the key sealing the rows of `table` (docs/security-whitepaper.md, Sections 6.1 and 7.3)
+ * Get the keys a row of `table` may be sealed under. We seal under the first one (docs/security-whitepaper.md, Sections 6.1, 7.3 and 8.3)
  *
- * That is the wallet's domain key, or the user's known-user key for a table outside wallets
+ * For a wallet table, that is the wallet's domain key, and also its new key while this device rotates the wallet. For any other table, it is the user's known-user key
  *
  * @param walletId Wallet of the connection. Not needed for `wallets`, which uses the row's id
  * @throws Error if the session doesn't hold the key yet
  */
-function sealingKey(table: ClientSyncTable, wire: Row, walletId?: string) {
+function sealingKeys(
+  table: ClientSyncTable,
+  wire: Row,
+  walletId?: string,
+): Uint8Array[] {
   if (!table.wallet) {
     const key = getKnownUserKey()
     if (!key) {
       throw new Error(`No known-user key to seal ${table.name}`)
     }
-    return key
+    return [key]
   }
   const id = sealingWallet(table, wire, walletId)
-  const key = id ? getDomainKey(id) : undefined
-  if (!key) {
+  const keys = id ? getOpeningKeys(id) : []
+  if (keys.length === 0) {
     throw new Error(`No domain key for wallet ${id ?? '(unknown)'}`)
   }
-  return key
+  return keys
+}
+
+/**
+ * Open `ciphertext` under the first of `keys` that opens it
+ *
+ * @throws The error of the first key, if none opens it
+ */
+function openUnderAny(
+  aead: AeadSuite,
+  keys: Uint8Array[],
+  ciphertext: Uint8Array,
+  ad: Uint8Array,
+): Uint8Array {
+  let error: unknown
+  for (const key of keys) {
+    try {
+      return aead.SymDec(key, ciphertext, ad)
+    } catch (err) {
+      error ??= err
+    }
+  }
+  throw error
 }
 
 /**
@@ -119,7 +149,7 @@ export async function encode(
   }
   wire.cipherSuite = CURRENT_AEAD_SUITE.cipherSuite
 
-  const key = sealWith ?? sealingKey(table, wire, walletId)
+  const key = sealWith ?? sealingKeys(table, wire, walletId)[0]!
   const ad = associatedData(table, wire)
   const ciphertext = CURRENT_AEAD_SUITE.SymEnc(
     key,
@@ -128,7 +158,7 @@ export async function encode(
   )
   wire.payload = toBase64(ciphertext)
   // only the server reads `rotating`, so it stays out of `ad`
-  // nothing was awaited since `sealingKey` picked the key, so a key installed meanwhile can't change the answer
+  // nothing was awaited since `sealingKeys` picked the key, so a key installed meanwhile can't change the answer
   const sealing = table.wallet
     ? sealingWallet(table, wire, walletId)
     : undefined
@@ -152,11 +182,12 @@ export async function decode(
   let flat = wire
   if (table.plaintext) {
     const aead = resolveSuite(aeadSuites, wire.cipherSuite as string, 'AEAD')
-    const key = sealingKey(table, wire, walletId)
     const ad = associatedData(table, wire)
     const ciphertext = fromBase64(wire.payload as string)
     const sealed = JSON.parse(
-      Buffer.from(aead.SymDec(key, ciphertext, ad)).toString(),
+      Buffer.from(
+        openUnderAny(aead, sealingKeys(table, wire, walletId), ciphertext, ad),
+      ).toString(),
     )
     // plaintext columns come from the wire only if `ad` covers them, so the server can't override a sealed value
     flat = { ...sealed }

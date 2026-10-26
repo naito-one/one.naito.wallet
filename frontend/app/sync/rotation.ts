@@ -405,6 +405,9 @@ export class KeyRotation {
 
     const takenOver = this.watchTakeOver(walletId, leaseId, storedFlag)
     const { signal } = takenOver
+    // a stream reopened between the stages would download the rows again
+    const demand = `rotation:${walletId}`
+    engine.setDemand(demand, [walletId])
     try {
       await this.stepsWhileLocked(rotation, stage, signal)
     } catch (err) {
@@ -415,6 +418,7 @@ export class KeyRotation {
       throw err
     } finally {
       takenOver.stop()
+      engine.setDemand(demand, [])
     }
   }
 

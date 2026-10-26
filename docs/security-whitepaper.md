@@ -487,7 +487,7 @@ To revoke:
 1. The owner sets a rotation flag on the wallet, naming the one session that will perform the rotation. While the flag is set, the server refuses the wallet to every other session, including those of the owner. It accepts no write from them, so a client that has not yet learned of the rotation cannot write under the superseded key, and it serves them none of the wallet's contents, so they don't download rows re-encrypted under a key they can't open yet. The flag is server-enforced and not cryptographic. The server can set one on a wallet nobody is rotating, or hide one that is set, but both amount to withholding the wallet, which it can do anyway.
 2. The client displays the complete list of users who hold access and requires the owner to confirm who keeps it after the rotation, dropping anyone they no longer trust or want to give access to. The client keeps the confirmed list with the rotation, so a rotation that resumes later uses the same one.
 3. It generates `DOM_KEY_W' = PRG(32)`.
-4. It decrypts every row of the wallet under the old key, deleted rows included, and re-encrypts it under the new one, uploading the results.
+4. It decrypts every row of the wallet under the old key, deleted rows included, and re-encrypts it under the new one, uploading the results. Until every upload is acknowledged, the server holds rows under both keys, so the client opens a row it receives under either one.
 5. It rewraps `DOM_KEY_W'` for exactly the users confirmed in step 2, whatever grants the server serves meanwhile, re-verifying each one's keys first (Section 7.4), and writes the new grants.
 6. It clears the rotation flag.
 

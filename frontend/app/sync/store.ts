@@ -154,10 +154,34 @@ export function createLocalStore(db: LocalDb) {
               )
           }
         }
-        if (undecoded.length > 0) {
+        // we only keep a version newer than the stored row. last-write-wins would drop any other version once it opens
+        // a reconnect sends older versions again, such as rows sealed under the key a rotation replaced
+        const stored = new Map(
+          undecoded.length === 0
+            ? []
+            : (
+                await tx
+                  .select({
+                    id: table.id,
+                    opTime: getTableColumns(table.table).opTime!,
+                  })
+                  .from(table.table)
+                  .where(
+                    inArray(
+                      table.id,
+                      undecoded.map((entry) => entry.rowId),
+                    ),
+                  )
+              ).map((row) => [row.id as string, row.opTime as Date]),
+        )
+        const newer = undecoded.filter((entry) => {
+          const storedAt = stored.get(entry.rowId)
+          return storedAt === undefined || entry.opTime > storedAt
+        })
+        if (newer.length > 0) {
           await tx
             .insert(syncUndecoded)
-            .values(undecoded)
+            .values(newer)
             .onConflictDoUpdate({
               target: [syncUndecoded.table, syncUndecoded.rowId],
               set: buildConflictUpdateColumns(syncUndecoded),

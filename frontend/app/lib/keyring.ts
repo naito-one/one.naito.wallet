@@ -70,7 +70,18 @@ export function holdsSigningKey(PK_S: Uint8Array): boolean {
 }
 
 export function getDomainKey(walletId: string): Uint8Array | undefined {
-  return rotatingKeys.get(walletId) ?? domainKeys.get(walletId)
+  return getOpeningKeys(walletId)[0]
+}
+
+/**
+ * Get the keys a received row of `walletId` may be sealed under. We seal under the first one
+ *
+ * While this device rotates the wallet, the server holds rows under the new key and under the old one (docs/security-whitepaper.md, Section 8.3)
+ */
+export function getOpeningKeys(walletId: string): Uint8Array[] {
+  return [rotatingKeys.get(walletId), domainKeys.get(walletId)].filter(
+    (key) => key !== undefined,
+  )
 }
 
 /**
