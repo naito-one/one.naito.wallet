@@ -140,6 +140,10 @@ interface Action {
    * Whether the action goes in the overflow menu below the `md` breakpoint
    */
   overflow?: boolean
+  /**
+   * If given, displays a chip with the given text on the action
+   */
+  chip?: string
   select: () => void
 }
 
@@ -172,6 +176,9 @@ const actions = computed<Action[]>(() => {
       // sharing needs an account
       visible: item.owner && Boolean(session.value),
       disabled: !canModify(item),
+      chip: item.issued.length
+        ? String(Math.min(99, item.issued.length))
+        : undefined,
       select: () => emit('share'),
     },
     {
@@ -261,19 +268,30 @@ const menu = computed<DropdownMenuItem[]>(() =>
           class="self-center"
         />
       </UTooltip>
-      <IconButton
+      <UChip
         v-for="action of actions"
         :key="action.icon"
-        :label="action.text"
-        :class="`${action.overflow ? 'hidden' : ''} w-13 justify-center`"
-        color="neutral"
-        variant="ghost"
-        :disabled="action.disabled"
-        :loading="action.loading"
-        :icon="action.icon"
-        :ui="{ leadingIcon: action.iconClass }"
-        @click="action.select()"
-      />
+        :text="action.chip"
+        :show="Boolean(action.chip)"
+        size="3xl"
+        inset
+        color="secondary"
+        :ui="{
+          base: 'size-5 -translate-x-1 translate-y-1 rtl:translate-x-1 rtl:left-0 rtl:right-[unset]! pointer-events-none',
+        }"
+      >
+        <IconButton
+          :label="action.text"
+          :class="`${action.overflow ? 'hidden' : ''} h-full w-13 justify-center`"
+          color="neutral"
+          variant="ghost"
+          :disabled="action.disabled"
+          :loading="action.loading"
+          :icon="action.icon"
+          :ui="{ leadingIcon: action.iconClass }"
+          @click="action.select()"
+        />
+      </UChip>
       <UDropdownMenu arrow :items="menu">
         <IconButton
           :label="$t('components.walletEntry.actions.more')"
