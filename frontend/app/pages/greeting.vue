@@ -117,7 +117,7 @@ async function verify() {
     <section class="mb-6 w-full">
       <h2 class="text-center text-2xl">{{ $t('pages.greeting.greeting') }}</h2>
       <!-- whether the user is already known decides everything below -->
-      <USkeleton v-if="!knownUsers.rows.value" class="mt-2 h-40 w-full" />
+      <USkeleton v-if="!knownUsers.rows.value" class="mt-2 h-48 w-full" />
       <template v-else>
         <h3 class="text-muted mt-2 mb-6 text-center text-lg">
           <template v-if="alreadyKnown">
