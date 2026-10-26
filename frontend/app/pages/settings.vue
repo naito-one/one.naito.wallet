@@ -100,8 +100,10 @@ function runningHere() {
   )
 }
 
-// a running rotation must finish first. the change would wrap its key for the new account keys before its rows are re-encrypted
-const rotatingHere = computed(() => runningHere().length > 0)
+// a running rotation must finish first. the change would wrap its key for the new account keys before its rows are re-encrypted. until the rotations resumed, we don't know whether one runs
+const waitForRotations = computed(
+  () => !$rotation.status.resumed || runningHere().length > 0,
+)
 
 /**
  * A wallet the user owns, with the grants they issued on it. The rotation after the password change reissues or drops each grant
@@ -438,7 +440,7 @@ async function onConfirm() {
         </UFormField>
 
         <UButton
-          :loading="busy || rotatingHere"
+          :loading="busy || waitForRotations"
           :disabled="untrusted"
           block
           type="submit"

@@ -59,10 +59,6 @@ interface Note {
  */
 const note = computed<Note | null>(() => {
   const { item } = props
-  // no warning until the session is open and the grants are unwrapped
-  if (!item.ready) {
-    return null
-  }
   if (item.stuck) {
     return {
       text: t('components.walletEntry.status.stuck'),

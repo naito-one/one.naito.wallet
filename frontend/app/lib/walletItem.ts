@@ -37,12 +37,6 @@ export interface WalletItem {
    */
   canWrite: boolean
   /**
-   * True once a session is open and every stored grant is unwrapped. Then a wallet without a domain key is one we can't read
-   *
-   * Always true for a wallet created without an account (offline use)
-   */
-  ready: boolean
-  /**
    * True if a rotation started on this device, but another session holds its flag on the server
    *
    * Usually an earlier session of this device. The rotation can't continue until this session takes the flag over
@@ -87,7 +81,6 @@ export interface WalletItem {
  */
 export function canModify(item: WalletItem): boolean {
   return (
-    item.ready &&
     !item.stuck &&
     !item.rotatingHere &&
     !item.rotating &&

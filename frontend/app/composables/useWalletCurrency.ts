@@ -4,7 +4,7 @@ import * as schema from '~/db/schema'
 import { DEFAULT_CURRENCY } from '~/lib/accounts'
 
 /**
- * Get the currency of a wallet. `DEFAULT_CURRENCY` until the row arrives
+ * Get the currency of a wallet. Undefined until the wallet's row is stored
  *
  * The wallet layout declares the `wallets` stream, so pages don't have to
  */
@@ -20,5 +20,8 @@ export default function useWalletCurrency(walletId: MaybeRefOrGetter<string>) {
     schema.wallets.id,
   )
 
-  return computed(() => wallets.rows.value?.[0]?.currency || DEFAULT_CURRENCY)
+  return computed(() => {
+    const wallet = wallets.rows.value?.[0]
+    return wallet && (wallet.currency || DEFAULT_CURRENCY)
+  })
 }

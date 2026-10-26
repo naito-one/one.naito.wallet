@@ -134,7 +134,7 @@ async function copy(item: WalletItem) {
 
     <ul class="mt-8 flex w-full flex-col gap-2">
       <li
-        v-if="loading && items.length === 0"
+        v-if="!items || (loading && items.length === 0)"
         class="bg-elevated flex animate-pulse items-center rounded-md"
       >
         <div class="my-2 ms-4 me-auto flex h-10 items-center justify-center">
@@ -153,13 +153,13 @@ async function copy(item: WalletItem) {
       </li>
 
       <li
-        v-if="!loading && items.length === 0"
+        v-if="!loading && items?.length === 0"
         class="text-muted flex h-14 items-center justify-center italic"
       >
         <p class="text-center">{{ $t('pages.index.empty') }}</p>
       </li>
       <WalletEntry
-        v-for="item of items"
+        v-for="item of items ?? []"
         :key="item.wallet.id"
         :item="item"
         :issuer-name="issuerName(item)"

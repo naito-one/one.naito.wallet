@@ -63,7 +63,8 @@ function blank(): Schema {
   return {
     name: '',
     color: DEFAULT_ACCOUNT_COLOR,
-    currency: walletCurrency.value,
+    // the modal is mounted with its page, so the currency answered long before it opens
+    currency: walletCurrency.value ?? '',
     balance: '',
     balanceDate: localInput(DateTime.now()),
   }

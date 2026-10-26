@@ -4,6 +4,7 @@ import * as schema from '../db/schema'
 import { PRG } from '../lib/crypto/primitives'
 import { rewrapGrants, session } from '../lib/session'
 import {
+  account,
   holdsSigningKey,
   ownKeySource,
   setDomainKey,
@@ -104,6 +105,12 @@ const ROTATED_TABLES: SyncTableName[] = ['wallets', ...WALLET_TABLES]
 export class KeyRotation {
   readonly status = reactive({
     /**
+     * True once `rotating` lists the rotations stored for the current account keys. Until then, a wallet this device rotates may look rotated by another session
+     *
+     * We resume after the engine unwrapped the stored grants, so the domain keys are loaded too
+     */
+    resumed: false,
+    /**
      * Wallets this device started rotating and hasn't completed
      */
     rotating: [] as string[],
@@ -115,7 +122,16 @@ export class KeyRotation {
   private cachedStore?: { db: LocalDb; store: LocalStore }
   private running = new Map<string, Promise<void>>()
 
-  constructor(private deps: RotationDeps) {}
+  constructor(private deps: RotationDeps) {
+    // synchronous, so the interface never reads the new keys as resumed
+    watch(
+      account,
+      () => {
+        this.status.resumed = false
+      },
+      { flush: 'sync' },
+    )
+  }
 
   /**
    * Created on each use, because reconnecting to the database worker replaces the database
@@ -256,12 +272,20 @@ export class KeyRotation {
    * Continue in the background every rotation this device started with the current account keys. Retries until each completes or waits for `takeOver`
    */
   async resume() {
-    for (const rotation of await this.store.rotations()) {
-      if (!holdsSigningKey(rotation.signingPublicKey)) {
-        continue
+    const resuming = account.value
+    try {
+      for (const rotation of await this.store.rotations()) {
+        if (!holdsSigningKey(rotation.signingPublicKey)) {
+          continue
+        }
+        this.track(rotation.walletId, 'rotating', true)
+        void this.untilDone(rotation.walletId)
       }
-      this.track(rotation.walletId, 'rotating', true)
-      void this.untilDone(rotation.walletId)
+    } finally {
+      // a failed read still ends the wait. a run for older account keys doesn't
+      if (account.value === resuming) {
+        this.status.resumed = true
+      }
     }
   }
 

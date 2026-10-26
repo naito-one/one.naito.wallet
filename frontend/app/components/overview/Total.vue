@@ -6,9 +6,9 @@ const props = defineProps<{
   loading: boolean
   accounts: AccountWithBalance[]
   /**
-   * Currency of the wallet and of the total
+   * Currency of the wallet and of the total. Undefined until loaded
    */
-  currency: string
+  currency: string | undefined
 }>()
 
 // TODO: handle accounts in other currencies
@@ -25,7 +25,10 @@ const total = computed(() =>
     <h2 class="text-muted text-lg">
       {{ $t('components.overviewTotal.title') }}
     </h2>
-    <USkeleton v-if="loading && accounts.length === 0" class="h-9 w-48" />
+    <USkeleton
+      v-if="!currency || (loading && accounts.length === 0)"
+      class="h-9 w-48"
+    />
     <Money
       v-else
       :colored="false"

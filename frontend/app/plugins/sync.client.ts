@@ -119,8 +119,9 @@ export default defineNuxtPlugin(async () => {
       // wallets created without an account have no key, so we claim them before uploading anything
       await claimLocalWallets()
       await engine.start(userId)
-      await rotation.resume()
     } finally {
+      // even after a failed start, so the wallet list stops waiting for the rotations. each one retries until the engine runs
+      await rotation.resume()
       engine.setStarting(false)
     }
   }

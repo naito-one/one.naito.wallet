@@ -54,9 +54,26 @@ export default function useWalletItems(placeholderName: string) {
     ),
   )
 
-  const items = computed<WalletItem[]>(() => {
-    const all = grants.rows.value ?? []
-    const stored = wallets.rows.value ?? []
+  /**
+   * True once every source of the items answered, so an item never changes because a source answered late
+   *
+   * A locked session waits too, since the unlock modal covers the list
+   */
+  const answered = computed(
+    () =>
+      [wallets, grants, knownUsers, rotationFlags, offline].every(
+        (query) => query.rows.value !== undefined,
+      ) &&
+      !lockedSession.value &&
+      (!session.value || $rotation.status.resumed),
+  )
+
+  const items = computed<WalletItem[] | undefined>(() => {
+    const all = grants.rows.value
+    const stored = wallets.rows.value
+    if (!answered.value || !all || !stored) {
+      return undefined
+    }
     const item = (
       wallet: schema.Wallet,
       held: schema.WalletGrant | undefined,
@@ -75,7 +92,6 @@ export default function useWalletItems(placeholderName: string) {
       // a wallet created without an account has no grant, and we own it
       owner: !held || (held.grantedBy === userId.value && !held.deleted),
       canWrite: (held?.accessLevel ?? 'write') === 'write',
-      ready: Boolean(session.value) && $sync.status.complete.domainKeys,
       stuck: $rotation.status.stuck.includes(wallet.id),
       rotatingHere: $rotation.status.rotating.includes(wallet.id),
       revoked: Boolean(held?.deleted),
@@ -122,6 +138,9 @@ export default function useWalletItems(placeholderName: string) {
   })
 
   return {
+    /**
+     * Undefined until every source answered
+     */
     items,
     /**
      * Latest entry of each verified peer, sorted by nickname

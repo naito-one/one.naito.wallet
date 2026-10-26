@@ -2789,21 +2789,6 @@ describe('sync engine', () => {
     expect(server.log).toContain('probe')
   })
 
-  it('reports the keys ready once the stored grants are unwrapped, until stopped', async () => {
-    await createLocalStore(db).applyRemote(syncTables.wallet_grants_held, [
-      grant(),
-    ])
-    loginAgain()
-    expect(engine.status.complete.domainKeys).toBe(false)
-
-    await engine.start(USER)
-    expect(engine.status.complete.domainKeys).toBe(true)
-    expect(getDomainKey(WALLET)).toBeDefined()
-
-    await engine.stop()
-    expect(engine.status.complete.domainKeys).toBe(false)
-  })
-
   it('clears every synced row, stashed row, cursor and queued change', async () => {
     server.initial.set(`known_users:${USER}`, [
       await wire(syncTables.known_users, knownPeer()),
@@ -3159,6 +3144,32 @@ describe('key rotation', () => {
     expect(await outbox()).toHaveLength(1)
   })
 
+  it('reports the rotations resumed once they are listed, until the account keys change', async () => {
+    await seed()
+    await db.insert(schema.keyRotations).values({
+      walletId: WALLET,
+      domainKey: PRG(32),
+      stage: 'reencrypting',
+      leaseId: LEASE,
+      keep: [],
+      signingPublicKey: KEYS.sign.publicKey,
+    })
+    await createLocalStore(db).requeueWallet(WALLET)
+    loginAgain()
+    await engine.start(USER)
+    const rotation = rotationWith([])
+
+    const resuming = rotation.resume()
+    expect(rotation.status.resumed).toBe(false)
+    await resuming
+    expect(rotation.status.resumed).toBe(true)
+    expect(rotation.status.rotating).toEqual([WALLET])
+
+    loginAgain()
+    expect(rotation.status.resumed).toBe(false)
+    await until(() => rotation.status.rotating.length === 0)
+  })
+
   it('resumes after a restart, sealing what it queued under the new key', async () => {
     const { kept } = await seed()
     const DOM_KEY_W = PRG(32)
@@ -3229,7 +3240,7 @@ describe('key rotation', () => {
       `lock ${WALLET} taking over`,
       `unlock ${WALLET}`,
     ])
-    expect(rotation.status).toEqual({ rotating: [], stuck: [] })
+    expect(rotation.status).toMatchObject({ rotating: [], stuck: [] })
     expect(await db.select().from(schema.keyRotations)).toEqual([])
   })
 
@@ -3440,7 +3451,7 @@ describe('key rotation', () => {
 
     await expect(rotating).rejects.toThrow(/took over/)
     expect(log).toEqual([`lock ${WALLET}`, `check ${WALLET}`])
-    expect(rotation.status).toEqual({ rotating: [], stuck: [] })
+    expect(rotation.status).toMatchObject({ rotating: [], stuck: [] })
     expect(await db.select().from(schema.keyRotations)).toEqual([])
   })
 

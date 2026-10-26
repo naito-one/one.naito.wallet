@@ -116,87 +116,94 @@ async function verify() {
   >
     <section class="mb-6 w-full">
       <h2 class="text-center text-2xl">{{ $t('pages.greeting.greeting') }}</h2>
-      <h3 class="text-muted mt-2 mb-6 text-center text-lg">
-        <template v-if="alreadyKnown">
-          {{ $t('pages.greeting.alreadyKnown') }}
-        </template>
-        <template v-else-if="greeting">
-          {{
-            $t(
-              current
-                ? 'pages.greeting.introducingKnown'
-                : 'pages.greeting.introducing',
-              { nickname: greeting.nickname },
-            )
-          }}
-        </template>
-        <template v-else>
-          {{ $t('pages.greeting.damaged') }}
-        </template>
-      </h3>
+      <!-- whether the user is already known decides everything below -->
+      <USkeleton v-if="!knownUsers.rows.value" class="mt-2 h-40 w-full" />
+      <template v-else>
+        <h3 class="text-muted mt-2 mb-6 text-center text-lg">
+          <template v-if="alreadyKnown">
+            {{ $t('pages.greeting.alreadyKnown') }}
+          </template>
+          <template v-else-if="greeting">
+            {{
+              $t(
+                current
+                  ? 'pages.greeting.introducingKnown'
+                  : 'pages.greeting.introducing',
+                { nickname: greeting.nickname },
+              )
+            }}
+          </template>
+          <template v-else>
+            {{ $t('pages.greeting.damaged') }}
+          </template>
+        </h3>
 
-      <p v-if="current" class="mb-2">{{ $t('pages.greeting.previous') }}</p>
-      <ShareKnownUser
-        v-if="current"
-        :peer="current"
-        :check="checks.get(current.id)"
-        :can-forget="false"
-        class="mb-6"
-      />
+        <p v-if="current" class="mb-2">{{ $t('pages.greeting.previous') }}</p>
+        <ShareKnownUser
+          v-if="current"
+          :peer="current"
+          :check="checks.get(current.id)"
+          :can-forget="false"
+          class="mb-6"
+        />
 
-      <form
-        v-if="greeting && !alreadyKnown"
-        class="mb-2"
-        @submit.prevent="verify"
-      >
-        <UFormField
-          :label="
-            $t(
-              current
-                ? 'pages.greeting.newNickname'
-                : 'pages.greeting.nickname',
-            )
-          "
-          name="nickname"
+        <form
+          v-if="greeting && !alreadyKnown"
+          class="mb-2"
+          @submit.prevent="verify"
         >
-          <UInput
-            v-model="nickname"
-            :maxlength="GREETING_NICKNAME_MAX_LENGTH"
-            :placeholder="greeting.nickname"
-          />
-        </UFormField>
-        <UTooltip
-          arrow
-          :text="
-            $t(
-              current
-                ? 'pages.greeting.updateTooltip'
-                : 'pages.greeting.addTooltip',
-            )
-          "
-        >
-          <UButton
-            class="mt-6"
-            :loading="busy"
-            type="submit"
-            block
-            leading-icon="material-symbols:how-to-reg-outline-rounded"
-            >{{
-              $t(current ? 'pages.greeting.update' : 'pages.greeting.add')
-            }}</UButton
+          <UFormField
+            :label="
+              $t(
+                current
+                  ? 'pages.greeting.newNickname'
+                  : 'pages.greeting.nickname',
+              )
+            "
+            name="nickname"
           >
-        </UTooltip>
-      </form>
-      <UButton
-        to="/share"
-        block
-        leading-icon="material-symbols:arrow-back-rounded"
-        :ui="{ leadingIcon: 'rtl:-scale-x-100' }"
-        :color="greeting && !alreadyKnown ? 'neutral' : 'primary'"
-        variant="soft"
-        >{{ $t('general.back') }}</UButton
-      >
+            <UInput
+              v-model="nickname"
+              :maxlength="GREETING_NICKNAME_MAX_LENGTH"
+              :placeholder="greeting.nickname"
+            />
+          </UFormField>
+          <UTooltip
+            arrow
+            :text="
+              $t(
+                current
+                  ? 'pages.greeting.updateTooltip'
+                  : 'pages.greeting.addTooltip',
+              )
+            "
+          >
+            <UButton
+              class="mt-6"
+              :loading="busy"
+              type="submit"
+              block
+              leading-icon="material-symbols:how-to-reg-outline-rounded"
+              >{{
+                $t(current ? 'pages.greeting.update' : 'pages.greeting.add')
+              }}</UButton
+            >
+          </UTooltip>
+        </form>
+        <UButton
+          to="/share"
+          block
+          leading-icon="material-symbols:arrow-back-rounded"
+          :ui="{ leadingIcon: 'rtl:-scale-x-100' }"
+          :color="greeting && !alreadyKnown ? 'neutral' : 'primary'"
+          variant="soft"
+          >{{ $t('general.back') }}</UButton
+        >
+      </template>
     </section>
-    <AlertSecureChannel v-if="!alreadyKnown" class="mt-auto" />
+    <AlertSecureChannel
+      v-if="knownUsers.rows.value && !alreadyKnown"
+      class="mt-auto"
+    />
   </div>
 </template>

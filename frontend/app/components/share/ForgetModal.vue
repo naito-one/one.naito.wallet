@@ -8,7 +8,10 @@ import { canModify, type WalletItem } from '~/lib/walletItem'
 import { runAfterRedraw } from '~/utils'
 
 const props = defineProps<{
-  items: WalletItem[]
+  /**
+   * Undefined until loaded
+   */
+  items: WalletItem[] | undefined
   peers: schema.KnownUser[]
   /**
    * Whether the wallets and grants are still syncing, so the lists may be incomplete
@@ -33,11 +36,11 @@ interface Shared {
 }
 
 /**
- * Wallets the user shared with the forgotten peer, frozen when the modal opens, so we act on what the user saw
+ * Wallets the user shared with the forgotten peer, frozen once the wallets are synced, so we act on what the user saw
  */
 const shared = ref<Shared[]>([])
 /**
- * Wallets the forgotten peer shared with the user, frozen when the modal opens
+ * Wallets the forgotten peer shared with the user, frozen with `shared`
  */
 const received = ref<WalletItem[]>([])
 
@@ -71,7 +74,12 @@ const done = reactive({ rotated: [] as string[], left: [] as string[] })
 const busy = ref(false)
 const progress = ref('')
 
-watch(peer, (forgotten) => {
+/**
+ * True once `shared` and `received` are taken for the current peer
+ */
+const taken = ref(false)
+
+watch(peer, () => {
   for (const key of Object.keys(keep)) {
     delete keep[key]
   }
@@ -80,11 +88,23 @@ watch(peer, (forgotten) => {
   }
   done.rotated = []
   done.left = []
-  if (!forgotten) {
-    shared.value = []
-    received.value = []
+  shared.value = []
+  received.value = []
+  taken.value = false
+  take()
+})
+// a modal opened while syncing takes the lists once the sync caught up. we take them only once, so the checkboxes survive a reconnection
+watch(() => Boolean(props.items) && !props.loading, take)
+
+/**
+ * Take the wallets shared with and by the forgotten peer, once they are complete
+ */
+function take() {
+  const forgotten = peer.value
+  if (taken.value || !forgotten || !props.items || props.loading) {
     return
   }
+  taken.value = true
   shared.value = props.items
     .filter(
       (item) =>
@@ -110,7 +130,7 @@ watch(peer, (forgotten) => {
   for (const item of received.value) {
     leave[item.wallet.id] = false
   }
-})
+}
 
 /**
  * Reason the user can't forget the peer yet. Empty if they can
@@ -118,7 +138,7 @@ watch(peer, (forgotten) => {
  * Forgetting rotates every wallet shared with the peer, so it has the same requirements as a rotation
  */
 const blocked = computed(() => {
-  if (props.loading) {
+  if (props.loading || !taken.value) {
     return t('components.shareForgetModal.blockedSyncing')
   }
   if (shared.value.length === 0) {

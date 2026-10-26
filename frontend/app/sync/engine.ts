@@ -179,10 +179,6 @@ export class SyncEngine {
      */
     complete: {
       /**
-       * True once every stored grant is unwrapped. A wallet still without a domain key is unreadable
-       */
-      domainKeys: false,
-      /**
        * True once the user's stream is live. A grant whose issuer still isn't a known user needs verification
        */
       grantIssuers: false,
@@ -372,7 +368,6 @@ export class SyncEngine {
     this.status.sessionEnded = false
     const hooked = await this.deps.hooks.start(userId, this)
     if (this.userId === userId) {
-      this.status.complete.domainKeys = true
       await this.retryUndecoded()
     }
     // called with the current rows first, then on every change
@@ -432,7 +427,6 @@ export class SyncEngine {
   async stop() {
     this.userId = null
     this.status.syncing = null
-    this.status.complete.domainKeys = false
     this.status.rotations = {}
     this.demands.delete('offline')
     clearTimeout(this.timer)

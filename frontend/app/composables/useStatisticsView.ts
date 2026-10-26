@@ -96,11 +96,13 @@ export default function useStatisticsView(
   const { labels } = useWalletLabels(walletId)
   const currency = useWalletCurrency(walletId)
 
-  const loading = useFirstSync(
+  const syncing = useFirstSync(
     ['accounts', 'categories', 'records'],
     statistics.queries.records,
     statistics.queries.accounts,
   )
+  // every amount is shown in the currency, so the charts wait for it too
+  const loading = computed(() => syncing.value || !currency.value)
 
   /**
    * Categories in the filter, and their descendants
@@ -169,7 +171,8 @@ export default function useStatisticsView(
       labelIdsByRecord: statistics.labelIdsByRecord.value,
       detailIds: statistics.detailIds.value,
       details: statistics.details.value,
-      currency: currency.value,
+      // only read once `loading` is false
+      currency: currency.value ?? '',
       loading: loading.value,
     }
   }
