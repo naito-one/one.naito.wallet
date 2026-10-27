@@ -8,7 +8,10 @@ useClockAhead()
 const { localeProperties } = useI18n()
 </script>
 <template>
-  <UApp :dir="localeProperties.dir === 'rtl' ? 'rtl' : 'ltr'">
+  <UApp
+    :tooltip="{ ignoreNonKeyboardFocus: true }"
+    :dir="localeProperties.dir === 'rtl' ? 'rtl' : 'ltr'"
+  >
     <NuxtRouteAnnouncer />
     <NuxtLoadingIndicator />
     <NuxtLayout>
