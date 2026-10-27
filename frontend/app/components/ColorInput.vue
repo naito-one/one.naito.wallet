@@ -30,7 +30,7 @@ function restore() {
 </script>
 
 <template>
-  <UPopover arrow :content="{ align: 'start' }">
+  <UPopover arrow :content="{ align: 'start' }" :ui="{ content: 'touch-none' }">
     <UInput
       v-model="text"
       type="text"
