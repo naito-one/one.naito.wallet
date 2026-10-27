@@ -16,6 +16,7 @@ const failed = useErrorToast()
 const { $rotation } = useNuxtApp()
 
 const open = useTargetModal(item)
+useModalHistory(open)
 
 /**
  * Issued grants, frozen when the modal opens, so we act on what the owner saw

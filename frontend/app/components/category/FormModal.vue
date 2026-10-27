@@ -24,6 +24,7 @@ const props = defineProps<{
 }>()
 
 const open = defineModel<boolean>('open', { required: true })
+useModalHistory(open)
 
 const emit = defineEmits<{
   delete: [category: schema.Category]

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const { open, busy, pending, revoked, rotating, onConfirm } = useLogout()
+useModalHistory(open)
 </script>
 <template>
   <UModal v-model:open="open" :title="$t('components.logoutModal.title')">

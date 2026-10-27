@@ -12,6 +12,7 @@ const { t } = useI18n()
 const failed = useErrorToast()
 
 const open = useTargetModal(wallet)
+useModalHistory(open)
 
 const formSchema = computed(() =>
   z.object({

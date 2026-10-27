@@ -101,6 +101,7 @@ const props = defineProps<{
 }>()
 
 const open = defineModel<boolean>('open', { required: true })
+useModalHistory(open)
 
 const { t } = useI18n()
 const failed = useErrorToast()
@@ -576,6 +577,10 @@ const pickingDebt = ref(false)
 const pickingFrom = ref(false)
 const pickingTo = ref(false)
 const pickingRecurrence = ref(false)
+useModalHistory(confirmingDelete)
+useModalHistory(confirmingPast)
+useModalHistory(confirmingCounted)
+useModalHistory(pickingDebt)
 const debtSearch = ref('')
 const startDateError = ref<string | undefined>()
 const form = useTemplateRef('form')

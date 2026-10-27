@@ -98,6 +98,7 @@ const closeLabel = computed(() => {
 const editing = ref(false)
 const repaying = ref(false)
 const confirmingClose = ref(false)
+useModalHistory(confirmingClose)
 const busy = ref(false)
 
 async function onToggleClosed() {

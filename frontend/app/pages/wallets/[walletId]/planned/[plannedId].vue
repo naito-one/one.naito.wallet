@@ -141,6 +141,7 @@ const archiveLabel = computed(() =>
     : t('pages.wallets-walletId-planned-plannedId.archive'),
 )
 const confirmingArchive = ref(false)
+useModalHistory(confirmingArchive)
 const archiving = ref(false)
 
 async function onToggleArchived() {

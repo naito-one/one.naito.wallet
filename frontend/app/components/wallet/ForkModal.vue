@@ -8,6 +8,7 @@ const { busy } = defineProps<{ busy: boolean }>()
 const emit = defineEmits<{ confirm: [item: WalletItem] }>()
 
 const open = useTargetModal(item)
+useModalHistory(open)
 
 function onConfirm() {
   const forked = item.value

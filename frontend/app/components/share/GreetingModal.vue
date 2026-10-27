@@ -6,6 +6,7 @@ const { t } = useI18n()
 
 const props = defineProps<{ link: string }>()
 const open = defineModel<boolean>({ required: true })
+useModalHistory(open)
 
 const qr = computed(() => qrSvg(props.link))
 

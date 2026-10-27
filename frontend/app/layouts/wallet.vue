@@ -101,6 +101,15 @@ const lg = useMediaQuery(
   () =>
     `(min-width: ${getComputedStyle(document.documentElement).getPropertyValue('--breakpoint-lg')})`,
 )
+// on a large screen the sidebar is part of the page, not an overlay
+useModalHistory(
+  computed({
+    get: () => open.value && !lg.value,
+    set: (value) => {
+      open.value = value
+    },
+  }),
+)
 
 const base = computed(() => [
   {

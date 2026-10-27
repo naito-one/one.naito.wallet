@@ -32,6 +32,7 @@ const failed = useErrorToast()
 const { completeWallet } = useWalletCompletion()
 
 const open = useTargetModal(item)
+useModalHistory(open)
 
 /**
  * Whether to export the whole wallet or only the filtered records

@@ -3,6 +3,7 @@ import { decodeQr, greetingFragment } from '~/lib/qr'
 import { runAfterRedraw } from '~/utils'
 
 const open = defineModel<boolean>({ required: true })
+useModalHistory(open)
 
 const localePath = useLocalePath()
 

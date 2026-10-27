@@ -91,6 +91,7 @@ localStorage.setItem('nt1:wallet:session', JSON.stringify({ token, userId }))
 - **A translation key is named after where it's shown.** Strings shown on a page live under `pages.<page>`, one shown in a component goes in `components.<folder><Component>`, such as `components.walletEntry` for `frontend/app/components/wallet/Entry.vue`. A string several places share goes in `general`. Moving markup into a component moves its keys with it, in every locale file.
 - **Icon Bundle.** Every icon the interface uses is manually listed in `nuxt.config.ts`'s `icon.clientBundle.icons`. The icons a category can take come from `frontend/modules/categoryIcons.ts`.
 - **An icon-only control goes through `IconButton` or `IconLink`.** They wrap a `UButton` or a `ULink` in a `UTooltip` and give both the tooltip and the accessible name from one `label` prop, so the two can never drift apart.
+- **Every overlay the user can dismiss calls `useModalHistory` with its `open` ref**, so the back button closes it instead of leaving the page. That covers each `UModal` and the mobile sidebar, but not popovers.
 - **Don't add a server-side guard against something the key design already neutralises.**
 
 ### Test writing best practices

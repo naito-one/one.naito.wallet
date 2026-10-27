@@ -17,6 +17,7 @@ const accessLevelLabel = useAccessLevelLabel()
 const { $rotation } = useNuxtApp()
 
 const open = useTargetModal(item)
+useModalHistory(open)
 
 const formSchema = computed(() =>
   z.object({

@@ -18,6 +18,7 @@ import { createWallet, importWallet } from '~/lib/wallet'
 import { coercedString, runAfterRedraw } from '~/utils'
 
 const open = defineModel<boolean>('open', { required: true })
+useModalHistory(open)
 
 const { t } = useI18n()
 const failed = useErrorToast()

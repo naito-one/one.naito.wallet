@@ -13,6 +13,7 @@ const props = defineProps<{
 }>()
 
 const open = defineModel<boolean>('open', { required: true })
+useModalHistory(open)
 
 const { t } = useI18n()
 const failed = useErrorToast()

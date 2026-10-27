@@ -124,6 +124,7 @@ interface Owned {
 const confirming = ref<Owned[] | null>(null)
 
 const open = useTargetModal(confirming)
+useModalHistory(open, () => !busy.value)
 
 // clear the passwords whenever the confirmation closes
 watch(confirming, (value) => {

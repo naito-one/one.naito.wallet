@@ -43,6 +43,7 @@ const closed = computed(() =>
 )
 
 const choosing = ref(false)
+useModalHistory(choosing)
 const creating = ref(false)
 
 const { t } = useI18n()

@@ -11,6 +11,7 @@ const props = defineProps<{
 const selected = defineModel<string | null>({ required: true })
 
 const open = ref(false)
+useModalHistory(open)
 
 const byId = computed(
   () => new Map(props.categories.map((category) => [category.id, category])),

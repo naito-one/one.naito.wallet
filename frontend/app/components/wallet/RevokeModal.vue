@@ -16,6 +16,7 @@ const accessLevelLabel = useAccessLevelLabel()
 const { $rotation } = useNuxtApp()
 
 const open = useTargetModal(target)
+useModalHistory(open)
 
 /**
  * Issued grants, frozen when the modal opens, so we act on what the owner saw

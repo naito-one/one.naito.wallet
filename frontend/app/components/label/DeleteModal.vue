@@ -9,6 +9,7 @@ const { t } = useI18n()
 const failed = useErrorToast()
 
 const open = useTargetModal(label)
+useModalHistory(open)
 
 const busy = ref(false)
 

@@ -25,6 +25,7 @@ const props = defineProps<{
 const emit = defineEmits<{ choose: [recurrence: Recurrence] }>()
 
 const open = defineModel<boolean>('open', { required: true })
+useModalHistory(open)
 
 const { t } = useI18n()
 const { weekdayName } = useRecurrenceText()

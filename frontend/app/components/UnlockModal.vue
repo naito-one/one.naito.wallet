@@ -53,6 +53,7 @@ async function onSubmit() {
 }
 </script>
 <template>
+  <!-- no `useModalHistory`: the user can't dismiss it, so Back acts on the page under it -->
   <UModal
     :open="showUnlock"
     :dismissible="false"

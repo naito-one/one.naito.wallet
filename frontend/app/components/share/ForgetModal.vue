@@ -72,6 +72,7 @@ const leave = reactive<Record<string, boolean>>({})
 const done = reactive({ rotated: [] as string[], left: [] as string[] })
 
 const busy = ref(false)
+useModalHistory(open, () => !busy.value)
 const progress = ref('')
 
 /**
