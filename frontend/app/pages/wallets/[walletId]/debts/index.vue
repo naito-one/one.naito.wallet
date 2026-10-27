@@ -42,7 +42,27 @@ const closed = computed(() =>
   ),
 )
 
+const choosing = ref(false)
 const creating = ref(false)
+
+const { t } = useI18n()
+const toast = useToast()
+
+function fromNewRecord() {
+  choosing.value = false
+  creating.value = true
+}
+
+// the user links a record to a new debt from the record's form
+async function fromExistingRecord() {
+  choosing.value = false
+  await navigateTo(`/wallets/${walletId.value}/records`)
+  toast.add({
+    title: t('pages.wallets-walletId-debts.pickRecordTitle'),
+    description: t('pages.wallets-walletId-debts.pickRecordHelp'),
+    duration: 0,
+  })
+}
 </script>
 
 <template>
@@ -90,9 +110,34 @@ const creating = ref(false)
       <DebtList :wallet-id="walletId" :debts="closed" />
     </template>
 
-    <UButton block @click="creating = true">
+    <UButton block @click="choosing = true">
       {{ $t('general.createDebt') }}
     </UButton>
+
+    <UModal v-model:open="choosing" :title="$t('general.createDebt')">
+      <template #body>
+        <div class="flex flex-col gap-3">
+          <UButton
+            color="neutral"
+            block
+            variant="soft"
+            leading-icon="material-symbols:add-rounded"
+            @click="fromNewRecord"
+          >
+            {{ $t('pages.wallets-walletId-debts.fromNewRecord') }}
+          </UButton>
+          <UButton
+            color="neutral"
+            block
+            variant="soft"
+            leading-icon="material-symbols:receipt-long-outline-rounded"
+            @click="fromExistingRecord"
+          >
+            {{ $t('pages.wallets-walletId-debts.fromExistingRecord') }}
+          </UButton>
+        </div>
+      </template>
+    </UModal>
 
     <RecordFormModal
       v-model:open="creating"

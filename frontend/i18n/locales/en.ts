@@ -966,6 +966,23 @@ export default {
        * Heading of the debts that are settled or were closed. Also shown as the state of one such debt on its own page
        */
       closed: 'Closed',
+      /**
+       * Button of the modal opened by "Create debt". Opens the form of a new record booked on a new debt
+       */
+      fromNewRecord: 'From a new record',
+      /**
+       * Button of the modal opened by "Create debt". Goes to the list of records, where the user links one of them to a new debt
+       */
+      fromExistingRecord: 'From an existing record',
+      /**
+       * Title of the notification shown on the list of records after the user chose to create a debt from an existing record
+       */
+      pickRecordTitle: 'Pick the record',
+      /**
+       * Text of the notification shown on the list of records after the user chose to create a debt from an existing record. "Link to a debt" and "New debt" are the labels of the buttons in the record's form
+       */
+      pickRecordHelp:
+        'Open the record the debt starts with, choose "Link to a debt", then "New debt".',
     },
     'wallets-walletId-debts-debtId': {
       /**
@@ -1385,6 +1402,23 @@ export default {
        * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
        */
       pastTitle: 'This date has passed',
+      /**
+       * Title of the modal asking, when creating a debt from the debts page, whether the account's balance already includes the debt
+       */
+      countedTitle: 'Is the balance up to date?',
+      /**
+       * Paragraph of the modal asking, when creating a debt from the debts page, whether the account's balance already includes the debt
+       */
+      countedQuestion:
+        "Is this debt already taken into account in the account's balance? If not, the balance will change.",
+      /**
+       * Button of the modal asking whether the balance includes the debt. Stores the debt without changing the account's balance
+       */
+      alreadyCounted: 'Already counted',
+      /**
+       * Button of the modal asking whether the balance includes the debt. Stores the debt and changes the account's balance by its amount
+       */
+      changeBalance: 'Change the balance',
       /**
        * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
        */

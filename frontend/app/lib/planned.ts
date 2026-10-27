@@ -10,7 +10,6 @@ import {
   recordCategory,
   TRANSFERS,
 } from './categories'
-import { insertDebt, type DebtInput } from './debts'
 import { moneyToNumber, type Money } from './money'
 import {
   accountWallet,
@@ -923,41 +922,6 @@ export async function writeRecordAndMakeRecurring(
 }
 
 /**
- * Store a planned payment
- *
- * @returns The new planned payment's id
- */
-export async function createPlanned(input: PlannedInput) {
-  return db.transaction((tx) => insertPlanned(tx, input))
-}
-
-/**
- * Store a planned payment and its new debt in one transaction. The debt has no record until an occurrence is validated
- *
- * @returns The new planned payment's id
- */
-export async function createPlannedWithDebt(
-  walletId: string,
-  input: PlannedInput,
-  debt: DebtInput,
-) {
-  return db.transaction(async (tx) => {
-    const debtId = await insertDebt(tx, walletId, debt)
-    return insertPlanned(tx, { ...input, debtId })
-  })
-}
-
-/**
- * Update a planned payment
- */
-export async function updatePlanned(
-  planned: schema.Planned,
-  input: PlannedInput,
-) {
-  await db.transaction((tx) => writePlanned(tx, planned, input))
-}
-
-/**
  * Update only the recurrence and auto-validation of a planned payment
  */
 export async function updatePlannedSchedule(
@@ -982,39 +946,6 @@ export async function setPlannedArchived(
  */
 export async function deletePlanned(planned: schema.Planned) {
   await db.transaction((tx) => removePlanned(tx, planned))
-}
-
-/**
- * Write the record of an occurrence, with the user's changes from the form
- */
-export async function validatePlannedOccurrence(
-  planned: schema.Planned,
-  date: Date,
-  input: RecordInput,
-  links: RecordEdit = {},
-) {
-  await db.transaction((tx) =>
-    validateOccurrence(tx, planned, date, input, links),
-  )
-}
-
-/**
- * Create a debt and write the record of an occurrence on it, in one transaction
- */
-export async function validatePlannedOccurrenceWithDebt(
-  walletId: string,
-  planned: schema.Planned,
-  date: Date,
-  input: RecordInput,
-  debt: DebtInput,
-) {
-  await db.transaction(async (tx) => {
-    const debtId = await insertDebt(tx, walletId, debt)
-    await validateOccurrence(tx, planned, date, input, {
-      debtId,
-      toAccountId: null,
-    })
-  })
 }
 
 /**
@@ -1047,22 +978,6 @@ export async function createPlannedFromRecord(
   input: RecurringInput,
 ) {
   return db.transaction((tx) => makeRecordRecurring(tx, record, input))
-}
-
-/**
- * Update a record and create a planned payment from it
- *
- * @returns The new planned payment's id
- */
-export async function updateRecordAndMakeRecurring(
-  record: schema.Record,
-  input: RecordInput,
-  links: RecordEdit,
-  schedule: RecurringInput,
-) {
-  return db.transaction((tx) =>
-    writeRecordAndMakeRecurring(tx, record, input, links, schedule),
-  )
 }
 
 /**

@@ -10,27 +10,31 @@ import {
   recordCategory,
   TRANSFERS,
 } from '~/lib/categories'
-import { createDebt, createDebtRecord } from '~/lib/debts'
+import { db } from '~/db/database'
+import {
+  createDebt,
+  createDebtRecord,
+  type DebtRecordInput,
+  linkDebt,
+} from '~/lib/debts'
 import { moneyToNumber, negateMoney, toMoney } from '~/lib/money'
 import {
-  createPlanned,
-  createPlannedWithDebt,
   deletePlanned,
+  insertPlanned,
   type PlannedInput,
   plannedZone,
   StartDateError,
-  updatePlanned,
   updatePlannedSchedule,
-  updateRecordAndMakeRecurring,
-  validatePlannedOccurrence,
-  validatePlannedOccurrenceWithDebt,
+  validateOccurrence,
+  writePlanned,
+  writeRecordAndMakeRecurring,
 } from '~/lib/planned'
 import {
   createRecord,
   createTransfer,
   deleteRecord,
   loadRecordPair,
-  updateRecord,
+  writeRecord,
 } from '~/lib/records'
 import {
   deviceZone,
@@ -567,6 +571,7 @@ function chooseRecurrence(recurrence: Recurrence) {
 const busy = ref(false)
 const confirmingDelete = ref(false)
 const confirmingPast = ref(false)
+const confirmingCounted = ref(false)
 const pickingDebt = ref(false)
 const pickingFrom = ref(false)
 const pickingTo = ref(false)
@@ -720,17 +725,26 @@ function recordFields() {
     throw new Error('No category to store the record under')
   }
   return {
-    accountId: sides.value.accountId,
+    ...debtRecordFields(),
     categoryId,
+    payee: state.payee || null,
+  }
+}
+
+/**
+ * Form values of a record on a debt. The debt sets the category and the payee
+ */
+function debtRecordFields(): DebtRecordInput {
+  return {
+    accountId: sides.value.accountId,
     labelIds: state.labelIds,
     value: sides.value.value,
-    payee: state.payee || null,
     description: state.description || null,
     datetime: DateTime.fromISO(state.datetime).toJSDate(),
   }
 }
 
-function plannedFields(): PlannedInput {
+function plannedFields(): Omit<PlannedInput, 'debtId'> {
   // insertPlanned and writePlanned pick the category of a debt
   const categoryId = onDebt.value
     ? null
@@ -747,7 +761,6 @@ function plannedFields(): PlannedInput {
     accountId: sides.value.accountId,
     toAccountId: sides.value.toAccountId,
     categoryId,
-    debtId: onNewDebt.value ? null : debtLink.value,
     labelIds: state.labelIds,
     // a one-time planned payment may have no description
     name: state.description || t('components.plannedItem.unnamed'),
@@ -760,12 +773,27 @@ function plannedFields(): PlannedInput {
   }
 }
 
+/**
+ * Whether saving asks the user if the account's balance already counts the new debt. Only asked on the debts page
+ */
+const askingCounted = computed(
+  () => Boolean(props.newDebt) && onNewDebt.value && !planning.value,
+)
+
 async function onSubmit() {
   // a past date stores a record instead of the planned payment
-  if (props.warnIfPast && !planning.value && !confirmingPast.value) {
+  if (props.warnIfPast && !planning.value) {
     confirmingPast.value = true
     return
   }
+  if (askingCounted.value) {
+    confirmingCounted.value = true
+    return
+  }
+  await save(false)
+}
+
+async function save(alreadyCounted: boolean) {
   if (busy.value) {
     return
   }
@@ -774,8 +802,9 @@ async function onSubmit() {
   // make sure we draw the submit button as loading before we start doing the work
   await runAfterRedraw()
   try {
-    await store()
+    await store(alreadyCounted)
     confirmingPast.value = false
+    confirmingCounted.value = false
     open.value = false
   } catch (e) {
     if (e instanceof StartDateError) {
@@ -794,92 +823,93 @@ async function onSubmit() {
   }
 }
 
-async function store() {
+async function store(alreadyCounted: boolean) {
+  const link = onNewDebt.value
+    ? { payee: state.payee, description: state.description || null }
+    : debtLink.value
+
   if (props.planned) {
-    await updatePlanned(props.planned, plannedFields())
+    const planned = props.planned
+    const fields = plannedFields()
+    await db.transaction(async (tx) =>
+      writePlanned(tx, planned, {
+        ...fields,
+        debtId: await linkDebt(tx, props.walletId, link),
+      }),
+    )
     return
   }
 
   if (props.occurrence) {
     const { planned, date } = props.occurrence
-    if (onNewDebt.value) {
-      await validatePlannedOccurrenceWithDebt(
-        props.walletId,
-        planned,
-        date,
-        recordFields(),
-        { payee: state.payee, description: state.description || null },
-      )
-    } else {
-      await validatePlannedOccurrence(planned, date, recordFields(), {
-        debtId: debtLink.value,
-        toAccountId: sides.value.toAccountId,
-      })
-    }
+    const fields = recordFields()
+    const toAccountId = sides.value.toAccountId
+    await db.transaction(async (tx) =>
+      validateOccurrence(tx, planned, date, fields, {
+        debtId: await linkDebt(tx, props.walletId, link),
+        toAccountId,
+      }),
+    )
     await syncSchedule()
     return
   }
 
   if (props.record) {
+    const record = props.record
     const fields = recordFields()
-    const links = {
-      debtId: debtLink.value,
-      toAccountId: sides.value.toAccountId,
-    }
+    const toAccountId = sides.value.toAccountId
     // the record becomes the first occurrence of a new planned payment
-    if (!props.record.plannedId && state.recurring) {
-      await updateRecordAndMakeRecurring(props.record, fields, links, {
-        name: state.description || t('components.plannedItem.unnamed'),
-        recurrenceRule: rule.value,
-        autoValidate: state.autoValidate,
-      })
-      return
-    }
-    await updateRecord(props.record, fields, links)
-    if (props.record.plannedId) {
+    const recurring =
+      !record.plannedId && state.recurring
+        ? {
+            name: state.description || t('components.plannedItem.unnamed'),
+            recurrenceRule: rule.value,
+            autoValidate: state.autoValidate,
+          }
+        : null
+    await db.transaction(async (tx) => {
+      const links = {
+        debtId: await linkDebt(tx, props.walletId, link),
+        toAccountId,
+      }
+      if (recurring) {
+        await writeRecordAndMakeRecurring(tx, record, fields, links, recurring)
+        return
+      }
+      await writeRecord(tx, record, fields, links)
+    })
+    if (record.plannedId) {
       await syncSchedule()
     }
     return
   }
 
   if (planning.value) {
-    if (onNewDebt.value) {
-      await createPlannedWithDebt(props.walletId, plannedFields(), {
-        payee: state.payee,
-        description: state.description || null,
-      })
-      return
-    }
-    await createPlanned(plannedFields())
+    const fields = plannedFields()
+    await db.transaction(async (tx) =>
+      insertPlanned(tx, {
+        ...fields,
+        debtId: await linkDebt(tx, props.walletId, link),
+      }),
+    )
     return
   }
 
-  const fields = recordFields()
   const debt = props.debts.find((one) => one.id === debtLink.value)
   if (debt) {
-    await createDebtRecord(debt, {
-      accountId: fields.accountId,
-      labelIds: fields.labelIds,
-      value: fields.value,
-      description: fields.description,
-      datetime: fields.datetime,
-    })
+    await createDebtRecord(debt, debtRecordFields())
     return
   }
   if (onNewDebt.value) {
     await createDebt(
       props.walletId,
       { payee: state.payee, description: state.description || null },
-      {
-        accountId: fields.accountId,
-        labelIds: fields.labelIds,
-        value: fields.value,
-        description: fields.description,
-        datetime: fields.datetime,
-      },
+      debtRecordFields(),
+      alreadyCounted,
     )
     return
   }
+  const fields = recordFields()
   if (transfer.value && sides.value.toAccountId) {
     await createTransfer(fields, sides.value.toAccountId)
     return
@@ -1483,8 +1513,33 @@ watch(
         >
           {{ $t('general.cancel') }}
         </UButton>
-        <UButton block :loading="busy" @click="onSubmit">
+        <UButton block :loading="busy" @click="save(false)">
           {{ $t('general.confirm') }}
+        </UButton>
+      </div>
+    </template>
+  </UModal>
+
+  <UModal
+    v-model:open="confirmingCounted"
+    :title="$t('components.recordFormModal.countedTitle')"
+  >
+    <template #body>
+      <p>{{ $t('components.recordFormModal.countedQuestion') }}</p>
+      <div class="mt-6 flex flex-col gap-2">
+        <UButton block :loading="busy" color="secondary" @click="save(true)">
+          {{ $t('components.recordFormModal.alreadyCounted') }}
+        </UButton>
+        <UButton block :loading="busy" color="secondary" @click="save(false)">
+          {{ $t('components.recordFormModal.changeBalance') }}
+        </UButton>
+        <UButton
+          color="neutral"
+          block
+          variant="soft"
+          @click="confirmingCounted = false"
+        >
+          {{ $t('general.cancel') }}
         </UButton>
       </div>
     </template>

@@ -415,17 +415,6 @@ export async function loadRecordPair(
   return db.transaction((tx) => recordPair(tx, record))
 }
 
-/**
- * Update a record and its paired transfer record
- */
-export async function updateRecord(
-  record: schema.Record,
-  input: RecordInput,
-  links: RecordEdit = {},
-): Promise<void> {
-  await db.transaction((tx) => writeRecord(tx, record, input, links))
-}
-
 export async function accountWallet(tx: LocalTx, accountId: string) {
   const [account] = await tx
     .select({ walletId: schema.accounts.walletId })

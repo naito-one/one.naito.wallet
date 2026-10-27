@@ -51,7 +51,7 @@ describe('isTransfer', () => {
   })
 
   it('is true for a paired record whatever category it carries', () => {
-    // updateRecord and deleteRecord act on the pair, so the record must show as a transfer too
+    // writeRecord and deleteRecord act on the pair, so the record must show as a transfer too
     expect(isTransfer(category(), crypto.randomUUID())).toBe(true)
   })
 

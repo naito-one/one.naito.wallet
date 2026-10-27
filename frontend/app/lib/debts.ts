@@ -2,8 +2,8 @@ import { eq } from 'drizzle-orm'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import type { LocalTx } from '~/sync/store'
-import { debtCategory } from './categories'
-import type { Money } from './money'
+import { ADJUSTMENTS, debtCategory, findKeyedCategory } from './categories'
+import { negateMoney, type Money } from './money'
 import { insertRecord } from './records'
 
 /**
@@ -26,9 +26,14 @@ export interface DebtRecordInput {
 }
 
 /**
+ * Debt an entry is booked on. Either an existing debt's id, the form values of a new debt, or null
+ */
+export type DebtLink = string | DebtInput | null
+
+/**
  * Store a debt without any record, inside the caller's transaction
  *
- * Used for a debt whose only entry is a future or recurring planned payment
+ * Used for a debt whose only entry is a planned payment, or a record that already exists
  *
  * @returns The new debt's id
  */
@@ -49,9 +54,57 @@ export async function insertDebt(
 }
 
 /**
- * Store a debt together with the record that opens it
+ * Get the id of the debt an entry is booked on. A new debt is created first
+ *
+ * @returns The debt's id, or null when the entry is on no debt
+ */
+export async function linkDebt(tx: LocalTx, walletId: string, link: DebtLink) {
+  if (link === null || typeof link === 'string') {
+    return link
+  }
+  return insertDebt(tx, walletId, link)
+}
+
+/**
+ * Store a debt together with the record that opens it, inside the caller's transaction
  *
  * A negative amount lends money out, a positive one borrows it
+ *
+ * With `alreadyCounted`, the account's balance already holds the debt's amount. We then book the opposite amount as an adjustment 1 ms before the debt's record. The balance stays the same from the debt on
+ *
+ * @returns The new debt's id
+ */
+export async function insertDebtWithRecord(
+  tx: LocalTx,
+  walletId: string,
+  input: DebtInput,
+  first: DebtRecordInput,
+  alreadyCounted: boolean,
+) {
+  const debtId = await insertDebt(tx, walletId, input)
+  await insertDebtRecord(tx, walletId, debtId, input.payee, first)
+  if (alreadyCounted) {
+    const adjustments = await findKeyedCategory(tx, walletId, ADJUSTMENTS)
+    if (!adjustments) {
+      throw new Error(
+        `Wallet ${walletId} has no "${ADJUSTMENTS}" category to book the adjustment under`,
+      )
+    }
+    await insertRecord(tx, {
+      accountId: first.accountId,
+      categoryId: adjustments,
+      labelIds: [],
+      value: negateMoney(first.value),
+      payee: input.payee,
+      description: null,
+      datetime: new Date(first.datetime.getTime() - 1),
+    })
+  }
+  return debtId
+}
+
+/**
+ * Store a debt together with the record that opens it
  *
  * @returns The new debt's id
  */
@@ -59,12 +112,11 @@ export async function createDebt(
   walletId: string,
   input: DebtInput,
   first: DebtRecordInput,
+  alreadyCounted: boolean,
 ) {
-  return db.transaction(async (tx) => {
-    const debtId = await insertDebt(tx, walletId, input)
-    await insertDebtRecord(tx, walletId, debtId, input.payee, first)
-    return debtId
-  })
+  return db.transaction((tx) =>
+    insertDebtWithRecord(tx, walletId, input, first, alreadyCounted),
+  )
 }
 
 /**

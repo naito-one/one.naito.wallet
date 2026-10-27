@@ -56,6 +56,8 @@ Setting an opening balance is therefore not a special field but an ordinary reco
 
 Stating what an account holds is therefore a write over its records rather than a column: `writeAccountBalance` in `frontend/app/lib/accounts.ts` subtracts the balance at the stated moment from the stated amount, and books the difference by raising the newest live record at or before that moment when it is already an adjustment, or by inserting one dated at that moment when it is not. Creating an account with an opening balance and correcting an account against a statement both go through it (docs/decisions.md).
 
+A debt created from the debts page may be one the account's balance already counts, such as a debt that started before the wallet's records. The user says so when saving, and `insertDebtWithRecord` in `frontend/app/lib/debts.ts` then books the opposite of the debt's first record as an adjustment 1 ms before it, so the balance stays the same from the debt on while the debt still holds its amount.
+
 ### Foreign key behaviour
 
 Every foreign key in the server schema has an explicit `ON DELETE` rule, chosen per relationship rather than by default, and an index, so a cascade or a join on it never scans the table. Ordinary deletion in the application is soft — the `deleted` flag — so these fire only on genuine physical deletion: the cleanup below, and erasing a user entirely.
