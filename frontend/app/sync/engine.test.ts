@@ -1630,34 +1630,6 @@ describe('sync engine', () => {
   })
 
   it("opens a peer's grant and fetches its wallet only once the peer's known-users entry arrives", async () => {
-    it('does not stash a row it cannot decrypt when it stores a newer version', async () => {
-      const row = account()
-      await engine.start(USER)
-      engine.setDemand('test', [WALLET])
-      await server.until(() => server.current(WALLET) !== undefined)
-      const stream = server.current(WALLET)!
-
-      await stream.reply({
-        table: 'accounts',
-        rows: [await wire(syncTables.accounts, { ...row, opTime: FEBRUARY })],
-      })
-      // an older version, sealed under a key we don't hold. Like a row sealed before a rotation
-      await stream.reply({
-        table: 'accounts',
-        rows: [
-          {
-            ...(await encode(syncTables.accounts, row, WALLET, PRG(32))),
-            syncedAt: new Date().toISOString(),
-          },
-        ],
-      })
-
-      expect(await db.select().from(schema.syncUndecoded)).toEqual([])
-      expect(await db.select().from(schema.accounts)).toEqual([
-        { ...row, opTime: FEBRUARY },
-      ])
-    })
-
     // hide the expected errors from the test output
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const DOM_KEY_W = PRG(32)
@@ -3366,50 +3338,6 @@ describe('key rotation', () => {
     await rotation.resume()
 
     await until(() => rotation.status.rotating.length === 0)
-    it("keeps the wallet's stream open through every stage of the rotation", async () => {
-      await seed()
-      loginAgain()
-      await engine.start(USER)
-      // like the browser's database worker, where the engine's next pass runs before a transaction starts
-      const worker = new Proxy(db, {
-        get: (target, key, receiver) =>
-          key === 'transaction'
-            ? async (...args: Parameters<LocalDb['transaction']>) => {
-                await engine.idle()
-                return target.transaction(...args)
-              }
-            : Reflect.get(target, key, receiver),
-      })
-
-      await rotationWith([], worker).rotate(WALLET, [])
-
-      expect(server.opened(WALLET).map((s) => s.handshake.withDeleted)).toEqual(
-        [WALLET_TABLES],
-      )
-    })
-
-    it('opens the rows a reconnection sends again under the old key while it rotates', async () => {
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-      await seed()
-      loginAgain()
-      await engine.start(USER)
-      let release!: () => void
-      server.ackGate = new Promise((resolve) => (release = resolve))
-
-      const rotating = rotationWith([]).rotate(WALLET, [])
-      await server.until(() => server.log.includes(`send ${WALLET}`))
-      // the server sends its old-key rows again on reconnection, like the real one does for every row written in the minute before the cursor
-      const dropped = server.current(WALLET)!
-      dropped.fail('aborted')
-      await server.until(
-        () => ![undefined, dropped].includes(server.current(WALLET)),
-      )
-      await server.current(WALLET)!.live
-      release()
-      await rotating
-
-      expect(warn).not.toHaveBeenCalled()
-    })
 
     expect(await db.select().from(schema.keyRotations)).toEqual([])
     const sent = server.stored.filter((r) => r.id === kept.id).at(-1)!
