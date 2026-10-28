@@ -21,9 +21,13 @@ export default {
      */
     mustMatch: 'Must match "{field}"',
     /**
-     * Message for a password that is too short. The minimum number of characters is interpolated as {min}
+     * Message for a string that is too short. The minimum number of characters is interpolated as {min}
      */
-    passwordLength: 'Must be at least {min} characters long',
+    minLength: 'Min {min} characters',
+    /**
+     * Message for a string that is too long. The maximum number of characters is interpolated as {max}
+     */
+    maxLength: 'Max {max} characters',
     /**
      * Generic message for validating a field that has to be a number
      */

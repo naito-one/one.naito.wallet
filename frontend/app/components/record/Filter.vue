@@ -65,10 +65,6 @@ const signItems = computed<{ value: RecordSign | null; label: string }[]>(
   ],
 )
 
-const labelItems = computed(() =>
-  props.labels.map((label) => ({ value: label.id, label: label.name })),
-)
-
 const shown = computed(() => new Set(props.controls))
 
 const active = computed(() => recordFilterActive(props.filter))
@@ -107,19 +103,15 @@ const active = computed(() => recordFilterActive(props.filter))
       />
     </div>
 
-    <USelectMenu
+    <LabelPicker
       v-if="shown.has('labels')"
       :model-value="filter.labelIds"
-      :items="labelItems"
-      value-key="value"
-      multiple
+      :labels="labels"
       class="w-full sm:w-44"
       :placeholder="$t('components.recordFilter.labels')"
       :aria-label="$t('components.recordFilter.labels')"
       @update:model-value="emit('update', { labelIds: $event })"
-    >
-      <template #empty>{{ $t('general.noLabels') }}</template>
-    </USelectMenu>
+    />
 
     <USelect
       v-if="shown.has('sign')"

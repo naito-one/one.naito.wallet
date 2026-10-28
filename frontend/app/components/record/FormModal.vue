@@ -226,9 +226,6 @@ const recurringItems = computed(
       },
     ] satisfies TabsItem[],
 )
-const labelItems = computed(() =>
-  props.labels.map((label) => ({ value: label.id, label: label.name })),
-)
 const kindItems = computed(() =>
   onDebt.value
     ? ([
@@ -1374,16 +1371,12 @@ watch(
             name="labelIds"
             class="mt-2"
           >
-            <USelectMenu
+            <LabelPicker
               v-model="state.labelIds"
-              :items="labelItems"
-              value-key="value"
-              multiple
+              :labels="labels"
               class="w-full"
               :placeholder="$t('general.choose')"
-            >
-              <template #empty>{{ $t('general.noLabels') }}</template>
-            </USelectMenu>
+            />
           </UFormField>
 
           <!-- debt controls -->

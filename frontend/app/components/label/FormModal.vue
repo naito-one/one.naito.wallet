@@ -23,7 +23,11 @@ const creating = computed(() => props.label === null)
 const formSchema = computed(() =>
   z.object({
     name: coercedString.pipe(
-      z.string().nonempty({ error: t('validation.nonempty') }),
+      z.string().max(50, {
+        error: t('validation.maxLength', {
+          max: 50,
+        }),
+      }),
     ),
     color: coercedString.pipe(
       z.string().nonempty({ error: t('validation.nonempty') }),

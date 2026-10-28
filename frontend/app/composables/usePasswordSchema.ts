@@ -18,7 +18,7 @@ export default function usePasswordSchema() {
       isDev
         ? z.string().nonempty({ error: t('validation.nonempty') })
         : z.string().min(PASSWORD_MIN_LENGTH, {
-            error: t('validation.passwordLength', {
+            error: t('validation.minLength', {
               min: PASSWORD_MIN_LENGTH,
             }),
           }),
