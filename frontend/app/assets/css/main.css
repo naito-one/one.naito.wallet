@@ -144,6 +144,17 @@ body {
   padding-inline: 0 !important;
 }
 
+/* Nuxt Icon only sizes an icon once the icon has loaded, so we reserve a square until then. Nuxt UI puts the loaded icon's style in `base`. Our nested layer loses to it, and to size utilities such as `size-5` */
+@layer base {
+  @layer icon-placeholder {
+    .iconify {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+    }
+  }
+}
+
 @keyframes small-ping {
   75%,
   100% {
