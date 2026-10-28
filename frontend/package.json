@@ -4,10 +4,8 @@
   "private": true,
   "license": "FSL-1.1-ALv2",
   "scripts": {
-    "build": "nuxt build",
     "dev": "nuxt dev",
-    "generate": "nuxt generate",
-    "preview": "nuxt preview",
+    "generate": "nuxt generate --envName dev",
     "postinstall": "nuxt prepare",
     "test": "vitest",
     "typecheck": "nuxt typecheck",

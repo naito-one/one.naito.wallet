@@ -448,7 +448,7 @@ const DEFAULT_CATEGORIES: CategoryTemplate[] = [
       {
         name: 'Gifts',
         color: '#f7d033',
-        icon: 'material-symbols:featured-seasonal-and-gifts',
+        icon: 'material-symbols:featured-seasonal-and-gifts-rounded',
       },
       {
         name: 'Interests, dividends',
