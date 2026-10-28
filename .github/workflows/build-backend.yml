@@ -8,8 +8,8 @@ on:
       - synchronize
       - reopened
     paths:
-      - "backend/**/*"
-      - "shared/**/*"
+      - 'backend/**/*'
+      - 'shared/**/*'
 env:
   ENCORE_CLI_VER: ${{ vars.ENCORE_CLI_VER }}
 jobs:
@@ -32,7 +32,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ^26.12.1
 
       - name: Install backend dependencies
         run: cd backend && npm ci
@@ -41,4 +41,4 @@ jobs:
         run: cd backend && /home/runner/.encore/bin/encore telemetry disable && /home/runner/.encore/bin/encore test
 
       - name: Build Docker image
-        run: cd backend && /home/runner/.encore/bin/encore telemetry disable && /home/runner/.encore/bin/encore build docker myapp --config infra.dev.json --base node:22-bookworm
+        run: cd backend && /home/runner/.encore/bin/encore telemetry disable && /home/runner/.encore/bin/encore build docker myapp --config infra.dev.json --base node:26-bookworm

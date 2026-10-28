@@ -8,7 +8,7 @@
 //   tab A, the leader, is closed         epoch 1   <- not 2, and not 0
 //
 // usage: node scripts/pglite-leader.mjs
-// it serves its own page, so it needs no build. needs Node 22 for its global `WebSocket`
+// it serves its own page, so it needs no build. needs Node 22 or later for its global `WebSocket`
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs'

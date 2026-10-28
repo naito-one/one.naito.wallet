@@ -70,7 +70,7 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Gotcha.** Argon2id's memory-hardness adds little even where it is used. `AK` is 64 bytes of scrypt output, and an attacker grinding a weak password from a dump tests each guess against the stored public keys instead, never touching `sHASH`. The scrypt parameters are what protect a weak password.
 
-**Rejected: `btoa`/`atob`** (deprecated) and **the native `Uint8Array` base64 methods** (baseline only since 2025; the pinned Node 22 lacks them, so they need a type declaration and a Vitest polyfill). Worth revisiting once browser support is broader and the pinned Node ships them.
+**Rejected: `btoa`/`atob`** (deprecated) and **the native `Uint8Array` base64 methods** (baseline only since 2025). The pinned Node 26 ships them, so only browser support holds them back. Worth revisiting once it is broader.
 
 **Rejected: signing each known-users entry** with the owner's signing key, as the original plan had it. An AEAD tag under a key nobody else holds is already exactly that tamper-evidence, and associated data binds the entry to its owner. Neither stops rollback to an older genuine version.
 

@@ -56,7 +56,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ^26.12.1
 
       - name: Install frontend dependencies
         uses: pnpm/setup@v2
@@ -78,7 +78,7 @@ jobs:
         run: cd backend && /home/runner/.encore/bin/encore telemetry disable && /home/runner/.encore/bin/encore test
 
       - name: Build Docker image
-        run: cd backend && /home/runner/.encore/bin/encore telemetry disable && /home/runner/.encore/bin/encore build docker myapp --config infra.${{ steps.meta.outputs.tag-names }}.json --base node:22-bookworm
+        run: cd backend && /home/runner/.encore/bin/encore telemetry disable && /home/runner/.encore/bin/encore build docker myapp --config infra.${{ steps.meta.outputs.tag-names }}.json --base node:26-bookworm
 
       - name: Tag Docker image
         run: docker tag myapp ${{ steps.meta.outputs.tags }}
@@ -111,7 +111,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ^26.12.1
 
       - name: Read version
         id: version

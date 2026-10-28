@@ -19,7 +19,7 @@ A local-first, end-to-end encrypted, self-hostable personal finance app.
 
 ## Developing
 
-Both workspaces run on Node 22, as `frontend/package.json`'s `devEngines` and the CI workflows declare.
+Both workspaces run on Node 26, as `frontend/package.json`'s `devEngines` and the CI workflows declare.
 
 The repo root has its own `package.json`, for tooling that spans both workspaces and uses pnpm:
 
@@ -51,7 +51,7 @@ The frontend uses pnpm, not npm. The local database is PGlite, kept in the brows
 
 ### Browser debugging scripts
 
-Four scripts in `scripts/` drive a real Chrome over the DevTools protocol, for the things a tab only does when it is frozen, restored or sharing a database with another tab. None of them runs automatically, and none is a test. Each takes `CHROME` for the browser binary and needs Node 22 for its global `WebSocket`; each one's own comment says what its output means.
+Four scripts in `scripts/` drive a real Chrome over the DevTools protocol, for the things a tab only does when it is frozen, restored or sharing a database with another tab. None of them runs automatically, and none is a test. Each takes `CHROME` for the browser binary and needs Node 22 or later for its global `WebSocket`; each one's own comment says what its output means.
 
 ```bash
 # why a page can't be restored from the back/forward cache, with the reason behind DevTools' "Internal error"

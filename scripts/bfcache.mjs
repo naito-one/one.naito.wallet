@@ -8,7 +8,7 @@
 //   INIT_SCRIPT='window.Worker = function () { throw new Error("blocked") }'   # the local database never opens
 //   INIT_SCRIPT='history.replaceState = function () {}'                       # the router writes no history
 //
-// `SETTLE` is how long we wait before navigating away, `CHROME` the browser binary, `PORT` its debugging port. needs Node 22 for its global `WebSocket`
+// `SETTLE` is how long we wait before navigating away, `CHROME` the browser binary, `PORT` its debugging port. needs Node 22 or later for its global `WebSocket`
 import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'

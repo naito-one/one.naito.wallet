@@ -14,7 +14,7 @@
 // - `Failed query` is the same, with the Drizzle statement that was lost
 //
 // `INIT_SCRIPT` runs in every tab before anything else. `window.Worker=function(){throw new Error("x")}` disables PGlite, to tell an app problem from a local database one
-// needs Node 22 for its global `WebSocket`
+// needs Node 22 or later for its global `WebSocket`
 import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
