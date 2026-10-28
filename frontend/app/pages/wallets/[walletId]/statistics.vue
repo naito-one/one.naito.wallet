@@ -8,6 +8,7 @@ import {
   type RecordFilter,
   type RecordFilterControl,
 } from '~/lib/recordFilter'
+import type { TabsItem } from '@nuxt/ui'
 
 definePageMeta({
   layout: 'wallet',
@@ -25,6 +26,14 @@ const TABS = [
 ] as const
 
 type Tab = (typeof TABS)[number]
+
+const icons: Record<Tab, string> = {
+  balance: 'material-symbols:timeline',
+  projections: 'material-symbols:grouped-bar-chart-rounded',
+  cashFlow: 'material-symbols:monitoring-rounded',
+  expenses: 'material-symbols:donut-large-rounded',
+  reports: 'material-symbols:table-chart-outline',
+}
 
 /**
  * The filters each tab shows. Only those its charts use
@@ -149,10 +158,14 @@ function ordered(records: StatisticsRecord[]) {
 }
 
 const tabItems = computed(() =>
-  TABS.map((one) => ({
-    value: one,
-    label: t(`pages.wallets-walletId-statistics.tabs.${one}`),
-  })),
+  TABS.map(
+    (one) =>
+      ({
+        value: one,
+        icon: icons[one],
+        label: t(`pages.wallets-walletId-statistics.tabs.${one}`),
+      }) satisfies TabsItem,
+  ),
 )
 
 const dates = computed(() => {
@@ -169,11 +182,20 @@ const dates = computed(() => {
 
 <template>
   <div
-    class="flex w-full grow flex-col items-center p-3 pt-0 sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6 lg:max-w-2xl xl:max-w-4xl"
+    class="flex w-full grow flex-col items-center p-3 pt-0! sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6 lg:max-w-2xl xl:max-w-4xl"
   >
-    <h2 class="text-center text-lg font-medium">
-      {{ $t('pages.wallets-walletId-statistics.wallets-walletId-statistics') }}
-    </h2>
+    <UTabs
+      color="secondary"
+      :content="false"
+      :model-value="tab"
+      :items="tabItems"
+      class="mb-2 w-full"
+      :ui="{
+        list: 'overflow-x-auto overflow-y-hidden flex-nowrap',
+        trigger: 'shrink-0',
+      }"
+      @update:model-value="setQuery({}, $event as Tab)"
+    />
     <span class="mb-4">{{ dates }}</span>
 
     <RecordFilter
@@ -183,15 +205,6 @@ const dates = computed(() => {
       :filter="filter"
       :controls="CONTROLS[tab]"
       @update="setQuery($event)"
-    />
-
-    <UTabs
-      color="secondary"
-      :content="false"
-      :model-value="tab"
-      :items="tabItems"
-      class="mb-6 w-full"
-      @update:model-value="setQuery({}, $event as Tab)"
     />
 
     <!-- charts wait for the data, so they draw once instead of drawing empty and then again -->

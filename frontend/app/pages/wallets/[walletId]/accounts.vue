@@ -61,7 +61,7 @@ function openWith(account: AccountWithBalance | null) {
 
 <template>
   <div
-    class="flex w-full grow flex-col items-center p-3 pt-0 pb-20 sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6"
+    class="flex w-full grow flex-col items-center p-3 pt-0! pb-20 sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6"
   >
     <h2 class="mb-4 text-center text-lg font-medium">
       {{ $t('pages.wallets-walletId-accounts.wallets-walletId-accounts') }}

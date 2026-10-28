@@ -47,7 +47,7 @@ function remove(category: schema.Category) {
 
 <template>
   <div
-    class="flex w-full grow flex-col items-center gap-4 p-3 pt-0 pb-20 sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6"
+    class="flex w-full grow flex-col items-center gap-4 p-3 pt-0! pb-20 sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6"
   >
     <USkeleton v-if="loading && categories.length === 0" class="h-24 w-full" />
 

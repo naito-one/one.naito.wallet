@@ -131,7 +131,7 @@ async function fromExistingRecord() {
 
 <template>
   <div
-    class="flex w-full grow flex-col items-center gap-4 p-3 pt-0 pb-20 sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6 lg:max-w-2xl xl:max-w-4xl"
+    class="flex w-full grow flex-col items-center gap-4 p-3 pt-0! pb-20 sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6 lg:max-w-2xl xl:max-w-4xl"
   >
     <h2 class="text-center text-lg font-medium">
       {{ $t('pages.wallets-walletId-debts.wallets-walletId-debts') }}
