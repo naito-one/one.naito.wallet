@@ -52,6 +52,8 @@ async function softDelete(
  * Get the database's clock. Every row stored before it counts as older than the retention period
  */
 async function now(tx: Executor): Promise<Date> {
+  // `synced_at` keeps microseconds, but a `Date` only keeps milliseconds. we wait one millisecond so that every row stored before this call is older than the returned time
+  await tx.execute(sql`SELECT pg_sleep(0.001)`)
   const { rows } = await tx.execute<{ now: Date }>(
     sql`SELECT clock_timestamp() AS now`,
   )
