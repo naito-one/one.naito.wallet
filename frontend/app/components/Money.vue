@@ -10,7 +10,7 @@ const props = withDefaults(
   { colored: true },
 )
 
-const { locale } = useI18n()
+const numberLocale = useNumberLocale()
 
 const hidden = useAmountsHidden()
 
@@ -34,6 +34,6 @@ const negative = computed(
         : '',
       hidden ? 'blur-md' : '',
     ]"
-    >{{ formatMoney(amount, currency, locale) }}</span
+    >{{ formatMoney(amount, currency, numberLocale) }}</span
   >
 </template>

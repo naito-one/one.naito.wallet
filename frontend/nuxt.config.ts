@@ -164,7 +164,7 @@ export default defineNuxtConfig({
         'material-symbols:description-outline-rounded',
         // 'material-symbols:folder-outline-rounded',
         'material-symbols:folder-open-outline-rounded',
-        // 'material-symbols:tag-rounded',
+        'material-symbols:tag-rounded',
         // 'material-symbols:info-outline-rounded',
         'material-symbols:light-mode-outline-rounded',
         'material-symbols:progress-activity',

@@ -27,6 +27,7 @@ const props = defineProps<{ view: StatisticsView }>()
 const detailIds = defineModel<string[]>('detailIds', { required: true })
 
 const { t, locale } = useI18n()
+const numberLocale = useNumberLocale()
 
 /**
  * Number of rows in each list
@@ -172,7 +173,7 @@ const pie = computed<ChartConfiguration>(() => ({
       tooltip: {
         callbacks: {
           label: (item) =>
-            `${item.label}: ${chartMoney(item.parsed, props.view.currency, locale.value)}`,
+            `${item.label}: ${chartMoney(item.parsed, props.view.currency, numberLocale.value)}`,
         },
       },
     },
@@ -247,7 +248,7 @@ const stacks = computed<ChartConfiguration>(() => ({
       tooltip: {
         callbacks: {
           label: (item) =>
-            `${item.dataset.label}: ${chartMoney(item.parsed.y, props.view.currency, locale.value)}`,
+            `${item.dataset.label}: ${chartMoney(item.parsed.y, props.view.currency, numberLocale.value)}`,
         },
       },
     },
@@ -338,7 +339,7 @@ const mainChart = computed<ChartConfiguration>(() => ({
       tooltip: {
         callbacks: {
           label: (item) =>
-            chartMoney(item.parsed.x, props.view.currency, locale.value),
+            chartMoney(item.parsed.x, props.view.currency, numberLocale.value),
         },
       },
     },

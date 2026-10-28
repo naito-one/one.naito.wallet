@@ -2,6 +2,11 @@ import * as z from 'zod'
 import { ref, type Ref } from 'vue'
 
 /**
+ * Locales the user can pick to format numbers. The `default` option follows the interface language instead
+ */
+export const NUMBER_LOCALES = ['en-US', 'fr-FR', 'de-CH', 'de-DE'] as const
+
+/**
  * Settings of this device, stored in `localStorage`
  *
  * Never synced and never encrypted, because they hold no wallet data
@@ -11,6 +16,10 @@ export interface Preferences {
    * True if every amount is masked
    */
   hideAmounts: boolean
+  /**
+   * Locale that formats numbers, or `default` to follow the interface language
+   */
+  numberLocale: 'default' | (typeof NUMBER_LOCALES)[number]
 }
 
 const STORAGE_KEY = 'nt1:wallet:preferences'
@@ -18,10 +27,11 @@ const STORAGE_KEY = 'nt1:wallet:preferences'
 // stored values may come from an older version, or from anything else writing the key
 const schema = z.object({
   hideAmounts: z.boolean().default(false),
+  numberLocale: z.enum(['default', ...NUMBER_LOCALES]).default('default'),
 })
 
 function defaults(): Preferences {
-  return { hideAmounts: false }
+  return { hideAmounts: false, numberLocale: 'default' }
 }
 
 function read(): Preferences {

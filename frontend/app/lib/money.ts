@@ -123,7 +123,7 @@ export function moneyToNumber(value: Money | null | undefined): number {
 }
 
 /**
- * Format an amount in its currency, in the user's locale
+ * Format an amount in its currency
  *
  * @param locale BCP 47 tag
  */
@@ -133,6 +133,5 @@ export function formatMoney(
   locale: string,
 ): string {
   const amount = typeof value === 'number' ? value : moneyToNumber(value)
-  // TODO: let the user pick a number locale separate from the interface language
   return amount.toLocaleString(locale, { style: 'currency', currency })
 }

@@ -11,7 +11,7 @@ const props = defineProps<{
   spending?: boolean
 }>()
 
-const { locale } = useI18n()
+const numberLocale = useNumberLocale()
 
 const change = computed(() =>
   props.spending
@@ -23,7 +23,7 @@ const share = computed(() => {
   if (change.value === null) {
     return null
   }
-  return new Intl.NumberFormat(locale.value, {
+  return new Intl.NumberFormat(numberLocale.value, {
     style: 'percent',
     maximumFractionDigits: 1,
     signDisplay: 'exceptZero',

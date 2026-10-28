@@ -19,6 +19,7 @@ const props = defineProps<{
 }>()
 
 const { t, locale } = useI18n()
+const numberLocale = useNumberLocale()
 
 const { unsettledBetween, queries } = useWalletPlanned(() => props.walletId)
 
@@ -110,7 +111,7 @@ const payments = computed<ChartConfiguration>(() => ({
       tooltip: {
         callbacks: {
           label: (item) =>
-            `${item.dataset.label}: ${chartMoney(item.parsed.y, props.view.currency, locale.value)}`,
+            `${item.dataset.label}: ${chartMoney(item.parsed.y, props.view.currency, numberLocale.value)}`,
         },
       },
     },
@@ -157,7 +158,7 @@ const balance = computed<ChartConfiguration>(() => ({
       tooltip: {
         callbacks: {
           label: (item) =>
-            chartMoney(item.parsed.y, props.view.currency, locale.value),
+            chartMoney(item.parsed.y, props.view.currency, numberLocale.value),
         },
       },
     },

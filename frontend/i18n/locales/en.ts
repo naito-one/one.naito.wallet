@@ -169,10 +169,6 @@ export default {
      */
     theme: 'Theme',
     /**
-     * Label of the setting that blurs every amount the app shows, so nobody next to the user can read them
-     */
-    hideAmounts: 'Hide amounts',
-    /**
      * Label of every button that logs out: the header button, the confirmation button of the logout modal and the button of the unlock modal
      *
      * Logging out clears all local data for untrusted sessions, ends the session and redirects to the login page
@@ -2809,6 +2805,24 @@ export default {
        * Title of the error notification shown when the password does not unlock the session
        */
       failed: 'Unlocking failed',
+    },
+    settingsPreferences: {
+      /**
+       * Title of the menu section that allows setting display preferences for the current device
+       */
+      preferences: 'Preferences',
+      /**
+       * Label of the setting that blurs every amount the app shows, so nobody next to the user can read them
+       */
+      hideAmounts: 'Hide amounts',
+      /**
+       * Label of the setting that sets the locale used specifically to display numbers
+       */
+      numberLocale: 'Number locale',
+      /**
+       * Option of the number locale preference that formats numbers like the interface language does
+       */
+      defaultNumberLocale: 'Default',
     },
   },
 } as const

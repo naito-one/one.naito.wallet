@@ -3,7 +3,6 @@ import { not } from 'drizzle-orm'
 import { db, liveIncrementalQuery, pg } from '~/db/database'
 import * as schema from '~/db/schema'
 import type { NavigationMenuItem } from '@nuxt/ui'
-import { preferences, setPreferences } from '~/lib/preferences'
 
 // `<DevOnly>` only renders under the dev server, so a deployed dev build checks its environment instead
 const showDevTools = useIsDev()
@@ -14,12 +13,6 @@ const route = useRoute()
 const router = useRouter()
 
 const notFound = useWalletNotFound()
-
-// TODO: placeholder until the wallet menu's interface is designed
-const hideAmounts = computed({
-  get: () => preferences.value.hideAmounts,
-  set: (value) => setPreferences({ hideAmounts: value }),
-})
 
 const openRepl = ref(false)
 
@@ -189,13 +182,7 @@ const items = computed<NavigationMenuItem[]>(() =>
         </li>
       </ul>
 
-      <!-- TODO: placeholder, to be designed with the rest of the wallet menu -->
-      <UCheckbox
-        v-model="hideAmounts"
-        class="mt-4 px-5"
-        :label="$t('general.hideAmounts')"
-      />
-
+      <SettingsPreferences :wallet-id="walletId" class="px-6" />
       <SettingsAccessibilityHorizontal class="px-6" />
 
       <div class="mt-auto mb-6 flex items-center justify-center">

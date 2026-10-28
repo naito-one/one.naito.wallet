@@ -12,6 +12,7 @@ import type { StatisticsView } from '~/composables/useStatisticsView'
 const props = defineProps<{ view: StatisticsView }>()
 
 const { t, locale } = useI18n()
+const numberLocale = useNumberLocale()
 
 /**
  * Figure the comparison chart shows
@@ -58,7 +59,7 @@ const sides = computed<ChartConfiguration>(() => ({
       tooltip: {
         callbacks: {
           label: (item) =>
-            chartMoney(item.parsed.x, props.view.currency, locale.value),
+            chartMoney(item.parsed.x, props.view.currency, numberLocale.value),
         },
       },
     },
@@ -103,7 +104,7 @@ const trend = computed<ChartConfiguration>(() => ({
       tooltip: {
         callbacks: {
           label: (item) =>
-            `${item.dataset.label}: ${chartMoney(item.parsed.y, props.view.currency, locale.value)}`,
+            `${item.dataset.label}: ${chartMoney(item.parsed.y, props.view.currency, numberLocale.value)}`,
         },
       },
     },
@@ -172,7 +173,7 @@ const comparison = computed<ChartConfiguration>(() => ({
       tooltip: {
         callbacks: {
           label: (item) =>
-            `${item.dataset.label}: ${chartMoney(item.parsed.y, props.view.currency, locale.value)}`,
+            `${item.dataset.label}: ${chartMoney(item.parsed.y, props.view.currency, numberLocale.value)}`,
         },
       },
     },

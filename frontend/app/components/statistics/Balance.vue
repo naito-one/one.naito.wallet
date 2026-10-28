@@ -12,6 +12,7 @@ import type { StatisticsView } from '~/composables/useStatisticsView'
 const props = defineProps<{ view: StatisticsView }>()
 
 const { t, locale } = useI18n()
+const numberLocale = useNumberLocale()
 
 /**
  * Balance of the shown accounts at the end of each bucket
@@ -48,7 +49,7 @@ const trend = computed<ChartConfiguration>(() => ({
       tooltip: {
         callbacks: {
           label: (item) =>
-            chartMoney(item.parsed.y, props.view.currency, locale.value),
+            chartMoney(item.parsed.y, props.view.currency, numberLocale.value),
         },
       },
     },
@@ -87,7 +88,7 @@ const perAccount = computed<ChartConfiguration>(() => ({
       tooltip: {
         callbacks: {
           label: (item) =>
-            chartMoney(item.parsed.x, props.view.currency, locale.value),
+            chartMoney(item.parsed.x, props.view.currency, numberLocale.value),
         },
       },
     },
