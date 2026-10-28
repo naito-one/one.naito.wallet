@@ -1079,15 +1079,15 @@ export default {
        */
       failed: 'मिटाया नहीं जा सका',
     },
-    walletRevokeModal: {
+    walletAccessModal: {
       /**
        * Title of the modal asking the owner of a wallet to confirm taking access away from the known users they unchecked
        */
-      title: 'पहुँच हटाएँ',
+      titleRevoke: 'पहुँच हटाएँ',
       /**
        * Paragraph of the revoke modal explaining what unchecking someone does, where the name of the wallet is interpolated as {name}
        */
-      warning:
+      revoking:
         'जिस किसी का भी निशान आप हटाएँगे, वह "{name}" तक पहुँच खो देगा, और इसे नई कुंजी मिलेगी। उनके डिवाइस पर पहले से मौजूद कॉपी उनके पास रहती है, पर उन्हें कोई नया बदलाव नहीं मिलता।',
       /**
        * Paragraph of the revoke modal asking the owner to check the version of everyone who keeps access, since this is where the server could replay an old known user as the latest version of a peer
@@ -1109,7 +1109,7 @@ export default {
       /**
        * Title of the error notification shown when the access could not be taken away
        */
-      failed: 'पहुँच नहीं हटाई जा सकी',
+      failedRevoke: 'पहुँच नहीं हटाई जा सकी',
     },
     shareKnownUser: {
       /**

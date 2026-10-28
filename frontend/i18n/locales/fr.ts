@@ -1081,15 +1081,15 @@ export default {
        */
       failed: 'Échec de la suppression',
     },
-    walletRevokeModal: {
+    walletAccessModal: {
       /**
        * Title of the modal asking the owner of a wallet to confirm taking access away from the known users they unchecked
        */
-      title: "Révoquer l'accès",
+      titleRevoke: "Révoquer l'accès",
       /**
        * Paragraph of the revoke modal explaining what unchecking someone does, where the name of the wallet is interpolated as {name}
        */
-      warning:
+      revoking:
         "Toute personne que vous décochez perd l'accès à « {name} », qui reçoit une nouvelle clé. Elle garde la copie déjà présente sur son appareil et ne reçoit plus aucune modification.",
       /**
        * Paragraph of the revoke modal asking the owner to check the version of everyone who keeps access, since this is where the server could replay an old known user as the latest version of a peer
@@ -1112,7 +1112,7 @@ export default {
       /**
        * Title of the error notification shown when the access could not be taken away
        */
-      failed: 'Échec de la révocation',
+      failedRevoke: 'Échec de la révocation',
     },
     shareKnownUser: {
       /**

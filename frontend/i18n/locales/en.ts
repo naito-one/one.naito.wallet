@@ -1947,23 +1947,32 @@ export default {
        */
       failed: 'Deleting failed',
     },
-    walletRevokeModal: {
+    walletAccessModal: {
       /**
        * Title of the modal asking the owner of a wallet to confirm taking access away from the known users they unchecked
        */
-      title: 'Revoke access',
+      titleRevoke: 'Revoke access',
       /**
-       * Paragraph of the revoke modal explaining what unchecking someone does, where the name of the wallet is interpolated as {name}
+       * Title of the modal asking the owner of a wallet to confirm who keeps access when sharing it again with a known user whose keys changed, where the nickname of that known user is interpolated as {nickname}
        */
-      warning:
+      titleShare: 'Share with {nickname} again',
+      /**
+       * Paragraph of the access modal opened by revoking, explaining what unchecking someone does, where the name of the wallet is interpolated as {name}
+       */
+      revoking:
         'Everyone you uncheck loses access to "{name}", which gets a new key. They keep the copy already on their device and receive no further change.',
       /**
-       * Paragraph of the revoke modal asking the owner to check the version of everyone who keeps access, since this is where the server could replay an old known user as the latest version of a peer
+       * Paragraph of the access modal opened by sharing again with a known user whose keys changed since they last had access, where the name of the wallet is interpolated as {name} and the nickname of that known user as {nickname}
+       */
+      sharing:
+        '{nickname} changed their keys since they last had access, so "{name}" gets a new key. Everyone you uncheck loses access to it.',
+      /**
+       * Paragraph of the access modal asking the owner to check the version of everyone who keeps access, since this is where the server could replay an old known user as the latest version of a peer
        */
       verify:
-        "Check the version and the verification date of everyone who keeps access. If one of them isn't the version you verified, cancel and verify them again with a greeting link before revoking.",
+        "Check the version and the verification date of everyone who keeps access. If one of them isn't the version you verified, cancel and verify them again with a greeting link.",
       /**
-       * Shown under the name of each known user in the revoke modal, where the version of their verified keys is interpolated as {version} and the date they were verified on as {verifiedAt}
+       * Shown under the name of each known user in the access modal, where the version of their verified keys is interpolated as {version} and the date they were verified on as {verifiedAt}
        */
       verified: 'Version {version}, verified on {verifiedAt}',
       /**
@@ -1975,9 +1984,17 @@ export default {
        */
       revokeTooltip: 'Take the access of everyone you unchecked away',
       /**
+       * Tooltip of the button that confirms sharing the wallet again under a new key
+       */
+      shareTooltip: 'Give the wallet a new key, for everyone checked',
+      /**
        * Title of the error notification shown when the access could not be taken away
        */
-      failed: 'Revoking failed',
+      failedRevoke: 'Revoking failed',
+      /**
+       * Title of the error notification shown when the wallet could not be shared again under a new key
+       */
+      failedShare: 'Sharing failed',
     },
     walletTakeOverRotationModal: {
       /**
@@ -2106,6 +2123,54 @@ export default {
        */
       forgetTooltip:
         'Give every wallet you shared with this user a new key, then remove them from your known users',
+    },
+    shareRekeyModal: {
+      /**
+       * Title of the modal asking the user to give a new key to the wallets they shared with a known user whose new keys they just verified, where the name the current user gave the known user is interpolated as {nickname}
+       */
+      title: 'Share again with "{nickname}"',
+      /**
+       * Paragraph of the rekey modal explaining why the wallets need a new key, where the name the current user gave the known user is interpolated as {nickname}
+       */
+      intro:
+        'These wallets are still shared with the old keys of "{nickname}", which anyone holding their old password can open. Each one gets a new key, for everyone you keep checked, "{nickname}" included. This takes longer the more those wallets hold, so keep this open until it is done.',
+      /**
+       * Paragraph of the rekey modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
+       */
+      verify:
+        "Check the version and the verification date of everyone who keeps access. If one of them isn't the version you verified, cancel and verify them again with a greeting link. {more}",
+      /**
+       * Shown in place of the confirmation when the session does not trust the device, which cannot see a key rotation through
+       */
+      blockedUntrusted:
+        'Giving your wallets new keys needs a session on a trusted device. Log in again and trust this device first.',
+      /**
+       * Shown in place of the confirmation when the server cannot be reached, which a key rotation needs
+       */
+      blockedOffline:
+        'Giving your wallets new keys needs the server. This works again once you are back online.',
+      /**
+       * Shown in place of the confirmation when one of the wallets cannot be changed right now, such as one another session is rotating
+       */
+      blockedUnavailable:
+        'One of these wallets cannot be changed right now. Check your wallets on the home page, then try again.',
+      /**
+       * Progress shown while a wallet is given a new key, where the name of the wallet is interpolated as {name}, its place in the list as {current} and the length of the list as {total}
+       */
+      rotating: 'Giving "{name}" a new key, {current} of {total}',
+      /**
+       * Shown in the rekey modal beside the progress, where the number of local changes still to upload is interpolated as {count}
+       */
+      pending: '{count} changes waiting to upload',
+      /**
+       * Title of the error notification shown when a wallet could not be given a new key. The modal stays open so the user can try again, which carries on from where it stopped
+       */
+      failed: 'Giving the wallets a new key failed',
+      /**
+       * Tooltip of the button that confirms giving the wallets a new key
+       */
+      confirmTooltip:
+        'Give each of these wallets a new key, for everyone you kept checked',
     },
     shareGreetingModal: {
       /**

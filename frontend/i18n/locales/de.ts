@@ -1080,15 +1080,15 @@ export default {
        */
       failed: 'Löschen fehlgeschlagen',
     },
-    walletRevokeModal: {
+    walletAccessModal: {
       /**
        * Title of the modal asking the owner of a wallet to confirm taking access away from the known users they unchecked
        */
-      title: 'Zugriff entziehen',
+      titleRevoke: 'Zugriff entziehen',
       /**
        * Paragraph of the revoke modal explaining what unchecking someone does, where the name of the wallet is interpolated as {name}
        */
-      warning:
+      revoking:
         'Alle Personen, die Sie abwählen, verlieren den Zugriff auf „{name}“, das einen neuen Schlüssel erhält. Sie behalten die Kopie, die schon auf ihrem Gerät liegt, und erhalten keine weitere Änderung.',
       /**
        * Paragraph of the revoke modal asking the owner to check the version of everyone who keeps access, since this is where the server could replay an old known user as the latest version of a peer
@@ -1110,7 +1110,7 @@ export default {
       /**
        * Title of the error notification shown when the access could not be taken away
        */
-      failed: 'Entziehen fehlgeschlagen',
+      failedRevoke: 'Entziehen fehlgeschlagen',
     },
     shareKnownUser: {
       /**

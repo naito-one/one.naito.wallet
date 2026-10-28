@@ -50,10 +50,11 @@ function unverifiedIssuerKnown(item: WalletItem) {
 const creating = ref(false)
 const editing = ref<schema.Wallet | null>(null)
 const sharing = ref<WalletItem | null>(null)
-const revoking = ref<{
-  item: WalletItem
-  grant: schema.WalletGrant
-} | null>(null)
+const access = ref<
+  | { item: WalletItem; revoking: schema.WalletGrant }
+  | { item: WalletItem; sharing: schema.KeptGrant }
+  | null
+>(null)
 const deleting = ref<WalletItem | null>(null)
 const exporting = ref<WalletItem | null>(null)
 const takingOver = ref<WalletItem | null>(null)
@@ -64,7 +65,13 @@ const incomplete = ref<WalletItem | null>(null)
 
 function startRevoke(grant: schema.WalletGrant) {
   if (sharing.value) {
-    revoking.value = { item: sharing.value, grant }
+    access.value = { item: sharing.value, revoking: grant }
+  }
+}
+
+function startShareAgain(grant: schema.KeptGrant) {
+  if (sharing.value) {
+    access.value = { item: sharing.value, sharing: grant }
   }
 }
 
@@ -186,11 +193,16 @@ async function copy(item: WalletItem) {
   </div>
   <WalletCreateModal v-model:open="creating" />
   <WalletEditModal v-model="editing" />
-  <WalletShareModal v-model="sharing" :peers="peers" @revoke="startRevoke" />
-  <WalletRevokeModal
-    v-model="revoking"
+  <WalletShareModal
+    v-model="sharing"
     :peers="peers"
-    @revoked="sharing = null"
+    @revoke="startRevoke"
+    @share-again="startShareAgain"
+  />
+  <WalletAccessModal
+    v-model="access"
+    :peers="peers"
+    @confirmed="sharing = null"
   />
   <WalletDeleteModal v-model="deleting" />
   <WalletExportModal

@@ -3,18 +3,20 @@ import { and, eq } from 'drizzle-orm'
 import * as z from 'zod'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
-import { issuedFor, shareWallet } from '~/lib/session'
+import { issuedFor, reverify, shareWallet } from '~/lib/session'
 import type { WalletItem } from '~/lib/walletItem'
 import { coercedString, runAfterRedraw } from '~/utils'
 
 const props = defineProps<{ peers: schema.KnownUser[] }>()
 const item = defineModel<WalletItem | null>({ required: true })
-const emit = defineEmits<{ revoke: [grant: schema.WalletGrant] }>()
+const emit = defineEmits<{
+  revoke: [grant: schema.WalletGrant]
+  shareAgain: [grant: schema.KeptGrant]
+}>()
 
 const { t } = useI18n()
 const failed = useErrorToast()
 const accessLevelLabel = useAccessLevelLabel()
-const { $rotation } = useNuxtApp()
 
 const open = useTargetModal(item)
 useModalHistory(open)
@@ -49,7 +51,7 @@ function nickname(peerId: string) {
 /**
  * Grant a known user access, replacing their existing grant
  *
- * If the user changed their keys since their last grant, we also rotate the wallet's domain key (docs/security-whitepaper.md, Section 5.4)
+ * If our last grant to them wasn't issued for their current keys, we write nothing. We ask the owner to confirm a rotation instead, and the rotation grants them the new key only (docs/security-whitepaper.md, Section 5.4)
  */
 async function onSubmit() {
   const shared = item.value
@@ -72,30 +74,26 @@ async function onSubmit() {
         ),
       )
       .limit(1)
+    if (existing && !issuedFor(existing, peer)) {
+      // a key change fails here, instead of the rotation dropping the peer silently
+      await reverify(peer)
+      emit('shareAgain', {
+        id: existing.id,
+        userId: peer.userId,
+        accessLevel: state.accessLevel,
+      })
+      return
+    }
     const grant = await shareWallet(own, peer, state.accessLevel, existing)
-    let id: string
     if (existing) {
       await db
         .update(schema.walletGrants)
         .set({ ...grant, deleted: false })
         .where(eq(schema.walletGrants.id, existing.id))
-      id = existing.id
     } else {
-      const [inserted] = await db
-        .insert(schema.walletGrants)
-        .values(grant)
-        .returning({ id: schema.walletGrants.id })
-      id = inserted!.id
+      await db.insert(schema.walletGrants).values(grant)
     }
     item.value = null
-    if (existing && !issuedFor(existing, peer)) {
-      // everyone the owner saw keeps access, plus the new peer
-      const kept = [
-        ...shared.issued.filter((g) => g.userId !== peer.userId),
-        { id, userId: peer.userId, accessLevel: state.accessLevel },
-      ].map(({ id, userId, accessLevel }) => ({ id, userId, accessLevel }))
-      await $rotation.rotate(shared.wallet.id, kept)
-    }
   } catch (e) {
     failed(t('components.walletShareModal.failed'), e)
   } finally {

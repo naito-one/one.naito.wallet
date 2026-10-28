@@ -744,7 +744,7 @@ export async function shareWallet(
 /**
  * Returns true if the current user issued `grant` for the signing key `peer` was verified with
  *
- * A grant issued before the peer changed their password is wrapped for their old key, so sharing again needs a rotation (docs/security-whitepaper.md, Section 5.4)
+ * A grant issued before the peer changed their password is wrapped for their old key. Sharing again then goes through a rotation (docs/security-whitepaper.md, Section 5.4)
  */
 export function issuedFor(grant: WalletGrant, peer: KnownUser): boolean {
   const { keys } = unlocked()
@@ -763,7 +763,7 @@ export function issuedFor(grant: WalletGrant, peer: KnownUser): boolean {
 /**
  * Rewrite the grants on `walletId` after a rotation (docs/security-whitepaper.md, Sections 7.4 and 8.3)
  *
- * We rewrap our own grant and every grant in `keep` with the new domain key, and drop every other grant we issued. A kept grant uses the user and access level the owner confirmed. We also drop a kept grant when its holder dropped it, or its peer isn't a known user anymore or changed keys
+ * We rewrap our own grant and every grant in `keep` with the new domain key, and drop every other grant we issued. A kept grant gets the user and access level the owner confirmed. We issue it even if it was dropped, because sharing again with a peer whose keys changed goes through here. We drop a kept grant when its peer isn't a known user anymore or changed keys
  *
  * @param grants Every grant stored locally, fully synced
  * @param knownUsers Every known user of the current user, fully synced
@@ -797,7 +797,7 @@ export async function rewrapGrants(
   for (const kept of keep) {
     const stored = issued.find((grant) => grant.id === kept.id)
     // our own grant was rewrapped above
-    if (stored?.deleted || kept.userId === userId) {
+    if (kept.userId === userId) {
       continue
     }
     const grant: Grant = {
@@ -820,7 +820,7 @@ export async function rewrapGrants(
         throw err
       }
       console.error(`Dropping the grant of ${kept.userId}`, err)
-      if (stored) {
+      if (stored && !stored.deleted) {
         rewrapped.push({ ...stored, deleted: true })
       }
     }

@@ -120,6 +120,10 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **A foreign key from the rotation flag to its session**, cascading on deletion. An expired session would clear the flag of a half-re-encrypted wallet and let every other session write under the old key again.
 
+**Sharing again under the old key, then rotating**, for a peer whose keys changed. The grant went up before the rotation was stored, so a tab closed in between left the peer reading the wallet under the old key, which their old password still opens, with nothing left to resume. The rotation issues the peer's grant instead, so they never receive the old key. That makes the rotation issue a confirmed grant again even if it was dropped. **Skipping a confirmed grant that was dropped**, so a holder who leaves while a rotation runs stays out, would skip the re-shared peer too. Telling the two apart by the drop's `op_time` rests on the leaving holder's clock. Such a holder is added back and can leave again.
+
+**Only flagging a grant issued for a peer's old keys in the share modal**, after the owner verified the new keys. Until the owner noticed and shared again, everything they wrote stayed under the key the peer's old password opens. The greeting page sends the owner to the rekey modal instead.
+
 **Putting the re-encrypted rows in the password-change request.** A wallet with years of history may exceed one transaction, and it would repeat the batching the streams already do.
 
 **A new endpoint the wallet list queries** for rotation state. It answers once, so the wallet stays stale until something asks again. **Making `wallet_rotations` a synced table** was rejected too: its rows carry the session id holding the lock, which never leaves the server today, and clearing the flag is a hard delete, which no notification or incremental sync carries.
@@ -472,7 +476,7 @@ Things the design does not defend against, or pays for, on purpose. None of thes
 
 **A row hard deleted under a long deleted parent is not deleted on the devices that hold it**, since a hard delete notifies nothing. Clients already hide it under its deleted parent. A stale edit of it uploads it again, and the next cleanup deletes it again.
 
-**Sharing a wallet again with a user whose grant was deleted always rotates its key.** The server empties a deleted grant's `signature`, so `issuedFor` can't tell whether the old grant was issued for the peer's current keys, and the rotation covers the case where it wasn't.
+**Sharing a wallet again with a user whose grant was deleted always goes through a rotation.** The server empties a deleted grant's `signature`, so `issuedFor` can't tell whether the old grant was issued for the peer's current keys, and the rotation covers the case where it wasn't.
 
 **A deleted known-users entry keeps its values on the server**, unlike every other deleted row, because a device needs them to tell a deleted peer from a replayed older entry. The list is sealed under a key only its owner derives, and never shared.
 

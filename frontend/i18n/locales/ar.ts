@@ -1070,15 +1070,15 @@ export default {
        */
       failed: 'فشل الحذف',
     },
-    walletRevokeModal: {
+    walletAccessModal: {
       /**
        * Title of the modal asking the owner of a wallet to confirm taking access away from the known users they unchecked
        */
-      title: 'سحب الوصول',
+      titleRevoke: 'سحب الوصول',
       /**
        * Paragraph of the revoke modal explaining what unchecking someone does, where the name of the wallet is interpolated as {name}
        */
-      warning:
+      revoking:
         'كل من تُلغي تحديده يفقد الوصول إلى "{name}"، وتحصل المحفظة على مفتاح جديد. ويحتفظ بالنسخة الموجودة على جهازه، ولا يستلم أي تغيير بعد ذلك.',
       /**
        * Paragraph of the revoke modal asking the owner to check the version of everyone who keeps access, since this is where the server could replay an old known user as the latest version of a peer
@@ -1100,7 +1100,7 @@ export default {
       /**
        * Title of the error notification shown when the access could not be taken away
        */
-      failed: 'فشل سحب الوصول',
+      failedRevoke: 'فشل سحب الوصول',
     },
     shareKnownUser: {
       /**

@@ -105,7 +105,10 @@ async function verify() {
       }),
       color: 'success',
     })
-    await navigateTo(localePath('/share'))
+    // the share page offers to give the wallets shared with their old keys a new key
+    await navigateTo(
+      localePath({ path: '/share', query: { verified: peer.userId } }),
+    )
   } catch (e) {
     failed(t('pages.greeting.failed'), e)
   } finally {

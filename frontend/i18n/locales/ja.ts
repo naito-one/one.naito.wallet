@@ -1076,15 +1076,15 @@ export default {
        */
       failed: '削除に失敗しました',
     },
-    walletRevokeModal: {
+    walletAccessModal: {
       /**
        * Title of the modal asking the owner of a wallet to confirm taking access away from the known users they unchecked
        */
-      title: 'アクセス権を取り消す',
+      titleRevoke: 'アクセス権を取り消す',
       /**
        * Paragraph of the revoke modal explaining what unchecking someone does, where the name of the wallet is interpolated as {name}
        */
-      warning:
+      revoking:
         'チェックを外した人は「{name}」へのアクセス権を失い、このウォレットは新しい鍵を受け取ります。相手はすでにデバイスにあるコピーを保持し、以降の変更は受け取りません。',
       /**
        * Paragraph of the revoke modal asking the owner to check the version of everyone who keeps access, since this is where the server could replay an old known user as the latest version of a peer
@@ -1106,7 +1106,7 @@ export default {
       /**
        * Title of the error notification shown when the access could not be taken away
        */
-      failed: '取り消しに失敗しました',
+      failedRevoke: '取り消しに失敗しました',
     },
     shareKnownUser: {
       /**

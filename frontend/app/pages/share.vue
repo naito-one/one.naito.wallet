@@ -34,6 +34,22 @@ const nickname = ref('')
 const link = ref('')
 const forgetting = ref<schema.KnownUser | null>(null)
 
+/**
+ * The peer whose new keys the user just verified on the greeting page
+ */
+const rekeying = ref<schema.KnownUser | null>(null)
+const verified = useRoute().query.verified
+if (typeof verified === 'string') {
+  // checking a grant needs the unlocked keys
+  void until(
+    () => session.value && peers.value.find((p) => p.userId === verified),
+  )
+    .toBeTruthy()
+    .then((peer) => {
+      rekeying.value = peer || null
+    })
+}
+
 async function createLink() {
   if (busyCreatingLink.value) {
     return
@@ -142,6 +158,12 @@ async function createLink() {
   </div>
   <ShareGreetingModal :link="link" v-model="openGreetingModal" />
   <ShareScanModal v-model="openScanModal" />
+  <ShareRekeyModal
+    v-model="rekeying"
+    :items="items"
+    :peers="peers"
+    :loading="walletsLoading"
+  />
   <ShareForgetModal
     v-model="forgetting"
     :items="items"

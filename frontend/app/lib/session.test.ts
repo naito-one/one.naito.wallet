@@ -1040,18 +1040,38 @@ describe('rewrapGrants with a confirmed list', () => {
     expect(rewrapped.find((g) => g.id === fox.id)?.deleted).toBe(true)
   })
 
-  it('skips a confirmed grant its holder already deleted', async () => {
-    const { own, otter, fox, peers } = await sharedTwice()
-    const left = { ...otter, deleted: true }
+  it('regrants the new key to a confirmed user whose grant was deleted', async () => {
+    await signup(USERNAME, PASSWORD)
+    const ours = greetingLink('Otter')
+    await logout()
+    const heron = await asPeer()
+    await login(PEER_USERNAME, PASSWORD)
+    const own = held(claimWallet(WALLET))
+    const toOtter = known(await acceptGreeting(ours))
+    // the server empties the signature of a deleted grant
+    const deleted = held(await shareWallet(own, toOtter, 'read'), {
+      deleted: true,
+      signature: new Uint8Array(),
+    })
+    const DOM_KEY_W = PRG(32)
+    setRotatingKey(WALLET, DOM_KEY_W)
 
-    const rewrapped = await rewrapGrants(WALLET, [own, left, fox], peers, [
-      { id: otter.id, userId: otter.userId, accessLevel: 'write' },
-    ])
+    const rewrapped = await rewrapGrants(
+      WALLET,
+      [own, deleted],
+      [toOtter],
+      [{ id: deleted.id, userId: toOtter.userId, accessLevel: 'write' }],
+    )
 
-    expect(rewrapped.map((g) => [g.id, g.deleted])).toEqual([
-      [own.id, false],
-      [fox.id, true],
-    ])
+    const regranted = rewrapped.find((g) => g.id === deleted.id)!
+    expect(regranted).toMatchObject({ deleted: false, accessLevel: 'write' })
+    await logout()
+    await login(USERNAME, PASSWORD)
+    await unwrapHeldGrants(
+      [regranted],
+      [known(await acceptGreeting(heron.link))],
+    )
+    expect(getDomainKey(WALLET)).toEqual(DOM_KEY_W)
   })
 
   it("rewraps the owner's grant with write access, whatever access level the server sent", async () => {

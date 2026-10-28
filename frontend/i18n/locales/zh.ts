@@ -1054,15 +1054,15 @@ export default {
        */
       failed: '删除失败',
     },
-    walletRevokeModal: {
+    walletAccessModal: {
       /**
        * Title of the modal asking the owner of a wallet to confirm taking access away from the known users they unchecked
        */
-      title: '撤销访问权限',
+      titleRevoke: '撤销访问权限',
       /**
        * Paragraph of the revoke modal explaining what unchecking someone does, where the name of the wallet is interpolated as {name}
        */
-      warning:
+      revoking:
         '每位被你取消勾选的人都会失去对「{name}」的访问权限，该钱包会获得新密钥。他们保留设备上已有的副本，并不再收到任何更改。',
       /**
        * Paragraph of the revoke modal asking the owner to check the version of everyone who keeps access, since this is where the server could replay an old known user as the latest version of a peer
@@ -1084,7 +1084,7 @@ export default {
       /**
        * Title of the error notification shown when the access could not be taken away
        */
-      failed: '撤销失败',
+      failedRevoke: '撤销失败',
     },
     shareKnownUser: {
       /**

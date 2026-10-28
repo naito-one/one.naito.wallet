@@ -23,115 +23,55 @@ const peer = defineModel<schema.KnownUser | null>({ required: true })
 const { t } = useI18n()
 const accessLevelLabel = useAccessLevelLabel()
 const failed = useErrorToast()
-const { $sync, $rotation } = useNuxtApp()
+const { $sync } = useNuxtApp()
 
 const open = useTargetModal(peer)
 
-/**
- * Wallet the user shared with the forgotten peer, with every grant the user issued on it
- */
-interface Shared {
-  item: WalletItem
-  issued: { grant: schema.WalletGrant; peer: schema.KnownUser }[]
-}
+const { taken, shared, keep, checks, rotate } = useSharedRotation({
+  peer,
+  items: () => props.items,
+  loading: () => props.loading,
+  peers: () => props.peers,
+  rotates: (grant, forgotten) => grant.userId === forgotten.userId,
+  kept: (grant, forgotten) => grant.userId !== forgotten.userId,
+})
 
-/**
- * Wallets the user shared with the forgotten peer, frozen once the wallets are synced, so we act on what the user saw
- */
-const shared = ref<Shared[]>([])
 /**
  * Wallets the forgotten peer shared with the user, frozen with `shared`
  */
-const received = ref<WalletItem[]>([])
+const received = computed(() => {
+  const forgotten = peer.value
+  return forgotten
+    ? (taken.value ?? []).filter(
+        (item) =>
+          item.held?.grantedBy === forgotten.userId && !item.held.deleted,
+      )
+    : []
+})
 
-/**
- * Unique peers holding grants on the shared wallets
- */
-const sharedPeers = computed(() => [
-  ...new Map(
-    shared.value.flatMap(({ issued }) =>
-      issued.map(({ peer }) => [peer.id, peer] as const),
-    ),
-  ).values(),
-])
-
-const checks = usePeerChecks(sharedPeers)
-
-/**
- * Whether each grant on a shared wallet is kept through the rotation, by grant id. Always false for the forgotten peer
- */
-const keep = reactive<Record<string, boolean>>({})
 /**
  * Whether to leave each wallet the forgotten peer shared, by wallet id
  */
 const leave = reactive<Record<string, boolean>>({})
 
 /**
- * Wallets already rotated or left, so a retry continues where it failed
+ * Wallets already left, so a retry continues where it failed
  */
-const done = reactive({ rotated: [] as string[], left: [] as string[] })
+const left = ref<string[]>([])
 
 const busy = ref(false)
 useModalHistory(open, () => !busy.value)
 const progress = ref('')
 
-/**
- * True once `shared` and `received` are taken for the current peer
- */
-const taken = ref(false)
-
-watch(peer, () => {
-  for (const key of Object.keys(keep)) {
-    delete keep[key]
-  }
+watch(taken, () => {
   for (const key of Object.keys(leave)) {
     delete leave[key]
-  }
-  done.rotated = []
-  done.left = []
-  shared.value = []
-  received.value = []
-  taken.value = false
-  take()
-})
-// a modal opened while syncing takes the lists once the sync caught up. we take them only once, so the checkboxes survive a reconnection
-watch(() => Boolean(props.items) && !props.loading, take)
-
-/**
- * Take the wallets shared with and by the forgotten peer, once they are complete
- */
-function take() {
-  const forgotten = peer.value
-  if (taken.value || !forgotten || !props.items || props.loading) {
-    return
-  }
-  taken.value = true
-  shared.value = props.items
-    .filter(
-      (item) =>
-        item.owner &&
-        item.issued.some((grant) => grant.userId === forgotten.userId),
-    )
-    .map((item) => ({
-      item,
-      // drop grants of previously forgotten users, because we can't verify their keys anymore
-      issued: item.issued.flatMap((grant) => {
-        const holder = props.peers.find((p) => p.userId === grant.userId)
-        return holder ? [{ grant, peer: holder }] : []
-      }),
-    }))
-  received.value = props.items.filter(
-    (item) => item.held?.grantedBy === forgotten.userId && !item.held.deleted,
-  )
-  for (const { issued } of shared.value) {
-    for (const { grant } of issued) {
-      keep[grant.id] = grant.userId !== forgotten.userId
-    }
   }
   for (const item of received.value) {
     leave[item.wallet.id] = false
   }
-}
+  left.value = []
+})
 
 /**
  * Reason the user can't forget the peer yet. Empty if they can
@@ -139,7 +79,7 @@ function take() {
  * Forgetting rotates every wallet shared with the peer, so it has the same requirements as a rotation
  */
 const blocked = computed(() => {
-  if (props.loading || !taken.value) {
+  if (!taken.value) {
     return t('components.shareForgetModal.blockedSyncing')
   }
   if (shared.value.length === 0) {
@@ -171,37 +111,23 @@ async function onConfirm() {
   // make sure we draw the confirm button as loading before we start doing the work
   await runAfterRedraw()
   try {
-    for (const [i, { item, issued }] of shared.value.entries()) {
-      const walletId = item.wallet.id
-      if (done.rotated.includes(walletId)) {
-        continue
-      }
+    await rotate((item, i) => {
       progress.value = t('components.shareForgetModal.rotating', {
         name: item.wallet.name,
         current: i + 1,
         total: shared.value.length,
       })
-      // the users and access levels the user saw, even if the grants changed since
-      const kept = issued
-        .filter(({ grant }) => keep[grant.id])
-        .map(({ grant: { id, userId, accessLevel } }) => ({
-          id,
-          userId,
-          accessLevel,
-        }))
-      await $rotation.rotate(walletId, kept)
-      done.rotated.push(walletId)
-    }
+    })
     for (const item of received.value) {
       const walletId = item.wallet.id
-      if (!leave[walletId] || done.left.includes(walletId)) {
+      if (!leave[walletId] || left.value.includes(walletId)) {
         continue
       }
       progress.value = t('components.shareForgetModal.leaving', {
         name: item.wallet.name,
       })
       await deleteWallet(walletId, item.held)
-      done.left.push(walletId)
+      left.value.push(walletId)
     }
     progress.value = t('components.shareForgetModal.forgetting', {
       nickname: forgotten.nickname,

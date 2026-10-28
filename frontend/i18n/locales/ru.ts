@@ -1080,15 +1080,15 @@ export default {
        */
       failed: 'Не удалось удалить',
     },
-    walletRevokeModal: {
+    walletAccessModal: {
       /**
        * Title of the modal asking the owner of a wallet to confirm taking access away from the known users they unchecked
        */
-      title: 'Отозвать доступ',
+      titleRevoke: 'Отозвать доступ',
       /**
        * Paragraph of the revoke modal explaining what unchecking someone does, where the name of the wallet is interpolated as {name}
        */
-      warning:
+      revoking:
         'Каждый, с кого вы снимете отметку, теряет доступ к «{name}», и кошелёк получает новый ключ. Копия, которая уже есть на его устройстве, остаётся, но новых изменений он не получает.',
       /**
        * Paragraph of the revoke modal asking the owner to check the version of everyone who keeps access, since this is where the server could replay an old known user as the latest version of a peer
@@ -1110,7 +1110,7 @@ export default {
       /**
        * Title of the error notification shown when the access could not be taken away
        */
-      failed: 'Не удалось отозвать доступ',
+      failedRevoke: 'Не удалось отозвать доступ',
     },
     shareKnownUser: {
       /**

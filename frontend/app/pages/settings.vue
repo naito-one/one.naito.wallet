@@ -155,6 +155,17 @@ const leftRotating = ref<string[]>([])
 const understoodTakeOver = ref(false)
 
 /**
+ * True if the confirmation has nothing to show, so the change starts without it. False before the user asked to change the password
+ */
+const nothingToConfirm = computed(
+  () =>
+    confirming.value !== null &&
+    shared.value.length === 0 &&
+    takingOver.value.length === 0 &&
+    leftRotating.value.length === 0,
+)
+
+/**
  * Every peer in the confirmation, without duplicates
  */
 const confirmingPeers = computed(() => [
@@ -261,6 +272,9 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     failed(t('pages.settings.changePassword.failed'), e)
   } finally {
     busy.value = false
+  }
+  if (nothingToConfirm.value) {
+    await onConfirm()
   }
 }
 
@@ -523,7 +537,11 @@ async function onConfirm() {
           }}
         </p>
 
-        <div v-if="!progress" class="mt-3 flex gap-2">
+        <!-- with nothing to confirm, we show the buttons only after a failure, to try again -->
+        <div
+          v-if="!progress && !(busy && nothingToConfirm)"
+          class="mt-3 flex gap-2"
+        >
           <UButton
             color="neutral"
             block
