@@ -20,14 +20,14 @@ if (session.value) {
   })
 }
 
+const passwordSchema = usePasswordSchema()
+
 const schema = computed(() =>
   z.object({
     username: coercedString.pipe(
       z.string().nonempty({ error: t('validation.nonempty') }),
     ),
-    password: coercedString.pipe(
-      z.string().nonempty({ error: t('validation.nonempty') }),
-    ),
+    password: passwordSchema.value,
     trusted: z.boolean(),
   }),
 )

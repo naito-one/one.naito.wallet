@@ -25,23 +25,28 @@ const isDev = useIsDev()
 
 const client = getRequestClient()
 
+const passwordSchema = usePasswordSchema()
+
 const schema = computed(() =>
-  z.object({
-    username: coercedString.pipe(
-      z.string().nonempty({ error: t('validation.nonempty') }),
-    ),
-    // TODO: proper requirements
-    password: coercedString.pipe(
-      z.string().min(1, { error: t('validation.nonempty') }),
-    ),
-    // TODO: proper requirements
-    confirmPassword: coercedString.pipe(
-      z.string().min(1, { error: t('validation.nonempty') }),
-    ),
-    trusted: z.boolean(),
-    readManual: z.literal<boolean>(true, { error: '' }),
-    stayInformed: z.literal<boolean>(true, { error: '' }),
-  }),
+  z
+    .object({
+      username: coercedString.pipe(
+        z.string().nonempty({ error: t('validation.nonempty') }),
+      ),
+      password: passwordSchema.value,
+      confirmPassword: coercedString.pipe(
+        z.string().nonempty({ error: t('validation.nonempty') }),
+      ),
+      trusted: z.boolean(),
+      readManual: z.literal<boolean>(true, { error: '' }),
+      stayInformed: z.literal<boolean>(true, { error: '' }),
+    })
+    .refine((data) => data.password === data.confirmPassword, {
+      path: ['confirmPassword'],
+      error: t('validation.mustMatch', {
+        field: t('pages.login.form.password'),
+      }),
+    }),
 )
 
 type Schema = z.output<typeof schema.value>

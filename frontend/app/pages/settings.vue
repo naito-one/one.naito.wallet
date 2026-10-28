@@ -36,19 +36,15 @@ if (!session.value && !lockedSession.value) {
   })
 }
 
+const passwordSchema = usePasswordSchema()
+
 const schema = computed(() =>
   z
     .object({
-      // TODO: proper requirements
-      password: coercedString.pipe(
-        z.string().min(1, { error: t('validation.nonempty') }),
-      ),
-      // TODO: proper requirements
-      newPassword: coercedString.pipe(
-        z.string().min(1, { error: t('validation.nonempty') }),
-      ),
+      password: passwordSchema.value,
+      newPassword: passwordSchema.value,
       confirmNewPassword: coercedString.pipe(
-        z.string().min(1, { error: t('validation.nonempty') }),
+        z.string().nonempty({ error: t('validation.nonempty') }),
       ),
       readManual: z.literal<boolean>(true, {
         error: '',

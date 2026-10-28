@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import z from 'zod'
 import { lockedSession, unlock } from '~/lib/session'
-import { coercedString, runAfterRedraw } from '~/utils'
+import { runAfterRedraw } from '~/utils'
 const localePath = useLocalePath()
 const route = useRoute()
 const failed = useErrorToast()
@@ -19,11 +19,11 @@ const showUnlock = computed(
 
 const passwordInput = useTemplateRef('passwordInput')
 
+const passwordSchema = usePasswordSchema()
+
 const schema = computed(() =>
   z.object({
-    password: coercedString.pipe(
-      z.string().nonempty({ error: t('validation.nonempty') }),
-    ),
+    password: passwordSchema.value,
   }),
 )
 
