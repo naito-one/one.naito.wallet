@@ -143,8 +143,13 @@ async function fromExistingRecord() {
 
     <UTooltip
       arrow
-      :text="$t('general.requiresAccount')"
-      :disabled="accounts.length > 0"
+      :text="
+        $t(
+          accounts.length === 0
+            ? 'general.requiresAccount'
+            : 'pages.wallets-walletId-debts.createTooltip',
+        )
+      "
       class="w-full"
     >
       <UButton block :disabled="accounts.length === 0" @click="choosing = true">
@@ -155,24 +160,34 @@ async function fromExistingRecord() {
     <UModal v-model:open="choosing" :title="$t('general.createDebt')">
       <template #body>
         <div class="flex flex-col gap-3">
-          <UButton
-            color="neutral"
-            block
-            variant="soft"
-            leading-icon="material-symbols:add-rounded"
-            @click="fromNewRecord"
+          <UTooltip
+            arrow
+            :text="$t('pages.wallets-walletId-debts.fromNewRecordTooltip')"
           >
-            {{ $t('pages.wallets-walletId-debts.fromNewRecord') }}
-          </UButton>
-          <UButton
-            color="neutral"
-            block
-            variant="soft"
-            leading-icon="material-symbols:receipt-long-outline-rounded"
-            @click="fromExistingRecord"
+            <UButton
+              color="neutral"
+              block
+              variant="soft"
+              leading-icon="material-symbols:add-rounded"
+              @click="fromNewRecord"
+            >
+              {{ $t('pages.wallets-walletId-debts.fromNewRecord') }}
+            </UButton>
+          </UTooltip>
+          <UTooltip
+            arrow
+            :text="$t('pages.wallets-walletId-debts.fromExistingRecordTooltip')"
           >
-            {{ $t('pages.wallets-walletId-debts.fromExistingRecord') }}
-          </UButton>
+            <UButton
+              color="neutral"
+              block
+              variant="soft"
+              leading-icon="material-symbols:receipt-long-outline-rounded"
+              @click="fromExistingRecord"
+            >
+              {{ $t('pages.wallets-walletId-debts.fromExistingRecord') }}
+            </UButton>
+          </UTooltip>
         </div>
       </template>
     </UModal>

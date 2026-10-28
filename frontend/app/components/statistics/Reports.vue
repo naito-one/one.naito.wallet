@@ -194,8 +194,9 @@ const expenseLines = computed(() => flatten(book.value.expense))
               class="flex min-w-0 items-center gap-1"
               :style="{ paddingInlineStart: `${line.depth}rem` }"
             >
-              <UButton
+              <IconButton
                 v-if="line.row.children.length > 0"
+                :label="$t('components.statisticsReports.open')"
                 color="neutral"
                 variant="ghost"
                 size="xs"
@@ -205,7 +206,6 @@ const expenseLines = computed(() => flatten(book.value.expense))
                     : 'material-symbols:chevron-right-rounded'
                 "
                 :ui="{ leadingIcon: 'rtl:-scale-x-100' }"
-                :aria-label="$t('components.statisticsReports.open')"
                 @click="toggle(line.row.category.id)"
               />
               <span v-else class="w-6 shrink-0"></span>

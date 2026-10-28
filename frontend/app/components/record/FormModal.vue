@@ -1497,9 +1497,16 @@ watch(
         </li>
       </ul>
       <!-- no matter if editing a record, planned payment or occurence, you can always link it to a new debt -->
-      <UButton block variant="soft" class="mt-2" @click="chooseDebt(NEW_DEBT)">
-        {{ $t('components.recordFormModal.newDebt') }}
-      </UButton>
+      <UTooltip arrow :text="$t('components.recordFormModal.newDebtTooltip')">
+        <UButton
+          block
+          variant="soft"
+          class="mt-2"
+          @click="chooseDebt(NEW_DEBT)"
+        >
+          {{ $t('components.recordFormModal.newDebt') }}
+        </UButton>
+      </UTooltip>
     </template>
   </UModal>
 
@@ -1532,12 +1539,22 @@ watch(
     <template #body>
       <p>{{ $t('components.recordFormModal.countedQuestion') }}</p>
       <div class="mt-6 flex flex-col gap-2">
-        <UButton block :loading="busy" color="secondary" @click="save(true)">
-          {{ $t('components.recordFormModal.alreadyCounted') }}
-        </UButton>
-        <UButton block :loading="busy" color="secondary" @click="save(false)">
-          {{ $t('components.recordFormModal.changeBalance') }}
-        </UButton>
+        <UTooltip
+          arrow
+          :text="$t('components.recordFormModal.alreadyCountedTooltip')"
+        >
+          <UButton block :loading="busy" color="secondary" @click="save(true)">
+            {{ $t('components.recordFormModal.alreadyCounted') }}
+          </UButton>
+        </UTooltip>
+        <UTooltip
+          arrow
+          :text="$t('components.recordFormModal.changeBalanceTooltip')"
+        >
+          <UButton block :loading="busy" color="secondary" @click="save(false)">
+            {{ $t('components.recordFormModal.changeBalance') }}
+          </UButton>
+        </UTooltip>
         <UButton
           color="neutral"
           block

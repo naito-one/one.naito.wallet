@@ -1066,15 +1066,6 @@ export default {
       leaving:
         'आप सिर्फ़ "{name}" पर अपनी पहुँच हटा रहे हैं। इसका मालिक इसे रखता है और आपके साथ फिर से साझा कर सकता है।',
       /**
-       * Tooltip of the button that confirms deleting the wallet
-       */
-      deleteTooltip:
-        'जिन सभी लोगों के साथ यह साझा है, उन सभी के लिए इस वॉलेट को मिटाएँ',
-      /**
-       * Tooltip of the button that confirms giving up the current user's own access to the wallet
-       */
-      leaveTooltip: 'इस वॉलेट पर अपनी पहुँच हटाएँ',
-      /**
        * Title of the error notification shown when the wallet could not be deleted or left
        */
       failed: 'मिटाया नहीं जा सका',

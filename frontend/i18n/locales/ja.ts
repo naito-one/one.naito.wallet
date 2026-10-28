@@ -1064,14 +1064,6 @@ export default {
       leaving:
         'あなたは「{name}」への自分のアクセス権だけを外します。所有者はそれを保持し、またあなたに共有できます。',
       /**
-       * Tooltip of the button that confirms deleting the wallet
-       */
-      deleteTooltip: '共有している全員のためにこのウォレットを削除します',
-      /**
-       * Tooltip of the button that confirms giving up the current user's own access to the wallet
-       */
-      leaveTooltip: 'このウォレットへの自分のアクセス権を外します',
-      /**
        * Title of the error notification shown when the wallet could not be deleted or left
        */
       failed: '削除に失敗しました',

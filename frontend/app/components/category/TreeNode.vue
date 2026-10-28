@@ -13,6 +13,10 @@ const props = defineProps<{
    * Whether categories can be clicked
    */
   selectable?: boolean
+  /**
+   * Tooltip of every category, when they can be clicked
+   */
+  tooltip?: string
 }>()
 
 const emit = defineEmits<{
@@ -23,23 +27,25 @@ const black = computed(() => useBlackText(props.node.color))
 </script>
 
 <template>
-  <component
-    :is="selectable ? 'button' : 'div'"
-    :type="selectable ? 'button' : undefined"
-    class="flex w-full items-center gap-3 p-3 text-start"
-    :class="[
-      black ? 'text-black' : 'text-white',
-      selectable && 'cursor-pointer',
-    ]"
-    :style="{
-      backgroundColor: node.color,
-      paddingInlineStart: `${(depth - 1) * 1.5 + 0.75}rem`,
-    }"
-    @click="selectable && emit('select', node)"
-  >
-    <UIcon :name="node.icon" />
-    {{ node.name }}
-  </component>
+  <UTooltip arrow :text="tooltip" :disabled="!tooltip">
+    <component
+      :is="selectable ? 'button' : 'div'"
+      :type="selectable ? 'button' : undefined"
+      class="flex w-full items-center gap-3 p-3 text-start"
+      :class="[
+        black ? 'text-black' : 'text-white',
+        selectable && 'cursor-pointer',
+      ]"
+      :style="{
+        backgroundColor: node.color,
+        paddingInlineStart: `${(depth - 1) * 1.5 + 0.75}rem`,
+      }"
+      @click="selectable && emit('select', node)"
+    >
+      <UIcon :name="node.icon" />
+      {{ node.name }}
+    </component>
+  </UTooltip>
 
   <CategoryTreeNode
     v-for="child of node.children"
@@ -47,6 +53,7 @@ const black = computed(() => useBlackText(props.node.color))
     :node="child"
     :depth="depth + 1"
     :selectable="selectable"
+    :tooltip="tooltip"
     @select="emit('select', $event)"
   />
 </template>

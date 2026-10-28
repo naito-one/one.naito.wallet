@@ -83,9 +83,11 @@ function openWith(account: schema.Label | null) {
       </li>
     </ul>
 
-    <UButton class="mt-4" block @click="openWith(null)">
-      {{ $t('general.createLabel') }}
-    </UButton>
+    <UTooltip arrow :text="$t('pages.wallets-walletId-labels.createTooltip')">
+      <UButton class="mt-4" block @click="openWith(null)">
+        {{ $t('general.createLabel') }}
+      </UButton>
+    </UTooltip>
   </div>
   <LabelFormModal v-model:open="open" :wallet-id="walletId" :label="editing" />
 

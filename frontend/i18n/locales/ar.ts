@@ -1058,14 +1058,6 @@ export default {
       leaving:
         'أنت تُزيل وصولك الخاص إلى "{name}" فقط. يحتفظ مالكها بها، ويمكنه مشاركتها معك مرة أخرى.',
       /**
-       * Tooltip of the button that confirms deleting the wallet
-       */
-      deleteTooltip: 'حذف هذه المحفظة عن كل من شاركتها معه',
-      /**
-       * Tooltip of the button that confirms giving up the current user's own access to the wallet
-       */
-      leaveTooltip: 'إزالة وصولك الخاص إلى هذه المحفظة',
-      /**
        * Title of the error notification shown when the wallet could not be deleted or left
        */
       failed: 'فشل الحذف',

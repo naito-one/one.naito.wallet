@@ -1068,15 +1068,6 @@ export default {
       leaving:
         'Vous retirez seulement votre propre accès à « {name} ». La personne qui le possède le garde et peut le partager à nouveau avec vous.',
       /**
-       * Tooltip of the button that confirms deleting the wallet
-       */
-      deleteTooltip:
-        'Supprimer ce portefeuille pour toutes les personnes avec qui il est partagé',
-      /**
-       * Tooltip of the button that confirms giving up the current user's own access to the wallet
-       */
-      leaveTooltip: 'Retirer votre propre accès à ce portefeuille',
-      /**
        * Title of the error notification shown when the wallet could not be deleted or left
        */
       failed: 'Échec de la suppression',

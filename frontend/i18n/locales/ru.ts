@@ -1068,14 +1068,6 @@ export default {
       leaving:
         'Вы убираете только свой доступ к «{name}». Владелец сохраняет кошелёк и может снова поделиться им с вами.',
       /**
-       * Tooltip of the button that confirms deleting the wallet
-       */
-      deleteTooltip: 'Удалить этот кошелёк у всех, с кем он общий',
-      /**
-       * Tooltip of the button that confirms giving up the current user's own access to the wallet
-       */
-      leaveTooltip: 'Убрать свой доступ к этому кошельку',
-      /**
        * Title of the error notification shown when the wallet could not be deleted or left
        */
       failed: 'Не удалось удалить',

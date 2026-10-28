@@ -112,15 +112,17 @@ const elementBaseClass = 'w-1/2 p-1 sm:w-1/3'
               : 'opacity-0',
           ]"
         ></div>
-        <UButton
-          color="neutral"
-          variant="outline"
-          block
-          class="h-full"
-          @click="creating = true"
-        >
-          {{ $t('general.createAccount') }}
-        </UButton>
+        <UTooltip arrow :text="$t('general.createAccountTooltip')">
+          <UButton
+            color="neutral"
+            variant="outline"
+            block
+            class="h-full"
+            @click="creating = true"
+          >
+            {{ $t('general.createAccount') }}
+          </UButton>
+        </UTooltip>
       </li>
     </ul>
   </section>

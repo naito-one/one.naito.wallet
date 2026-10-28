@@ -47,11 +47,21 @@ function remove(category: schema.Category) {
   >
     <USkeleton v-if="loading && categories.length === 0" class="h-24 w-full" />
 
-    <CategoryTree selectable :categories="categories" @select="edit" />
+    <CategoryTree
+      selectable
+      :tooltip="$t('general.editCategory')"
+      :categories="categories"
+      @select="edit"
+    />
 
-    <UButton block @click="createRoot">
-      {{ $t('general.createCategory') }}
-    </UButton>
+    <UTooltip
+      arrow
+      :text="$t('pages.wallets-walletId-categories.createTooltip')"
+    >
+      <UButton block @click="createRoot">
+        {{ $t('general.createCategory') }}
+      </UButton>
+    </UTooltip>
 
     <CategoryFormModal
       v-model:open="editingOpen"

@@ -1068,14 +1068,6 @@ export default {
       leaving:
         'Sie entfernen nur Ihren eigenen Zugriff auf „{name}“. Die Person, der es gehört, behält es und kann es erneut mit Ihnen teilen.',
       /**
-       * Tooltip of the button that confirms deleting the wallet
-       */
-      deleteTooltip: 'Dieses Wallet für alle löschen, mit denen es geteilt ist',
-      /**
-       * Tooltip of the button that confirms giving up the current user's own access to the wallet
-       */
-      leaveTooltip: 'Ihren eigenen Zugriff auf dieses Wallet entfernen',
-      /**
        * Title of the error notification shown when the wallet could not be deleted or left
        */
       failed: 'Löschen fehlgeschlagen',

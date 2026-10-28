@@ -1042,14 +1042,6 @@ export default {
       leaving:
         '你只是移除自己对「{name}」的访问权限。拥有者仍然保留它，并可以再次分享给你。',
       /**
-       * Tooltip of the button that confirms deleting the wallet
-       */
-      deleteTooltip: '为所有共享此钱包的人删除它',
-      /**
-       * Tooltip of the button that confirms giving up the current user's own access to the wallet
-       */
-      leaveTooltip: '移除你自己对此钱包的访问权限',
-      /**
        * Title of the error notification shown when the wallet could not be deleted or left
        */
       failed: '删除失败',

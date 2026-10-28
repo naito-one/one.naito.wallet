@@ -66,18 +66,9 @@ async function onConfirm() {
           <UButton color="neutral" block variant="soft" @click="item = null">
             {{ $t('general.cancel') }}
           </UButton>
-          <UTooltip
-            arrow
-            :text="
-              item.owner
-                ? $t('components.walletDeleteModal.deleteTooltip')
-                : $t('components.walletDeleteModal.leaveTooltip')
-            "
-          >
-            <UButton color="error" block :loading="busy" @click="onConfirm">
-              {{ item.owner ? $t('general.delete') : $t('general.leave') }}
-            </UButton>
-          </UTooltip>
+          <UButton color="error" block :loading="busy" @click="onConfirm">
+            {{ item.owner ? $t('general.delete') : $t('general.leave') }}
+          </UButton>
         </div>
       </div>
     </template>

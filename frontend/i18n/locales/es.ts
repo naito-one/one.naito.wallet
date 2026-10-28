@@ -1067,15 +1067,6 @@ export default {
       leaving:
         'Solo estás quitando tu propio acceso a «{name}». Quien la posee la conserva y puede volver a compartirla contigo.',
       /**
-       * Tooltip of the button that confirms deleting the wallet
-       */
-      deleteTooltip:
-        'Eliminar esta cartera para todas las personas con quienes está compartida',
-      /**
-       * Tooltip of the button that confirms giving up the current user's own access to the wallet
-       */
-      leaveTooltip: 'Quitar tu propio acceso a esta cartera',
-      /**
        * Title of the error notification shown when the wallet could not be deleted or left
        */
       failed: 'No se pudo eliminar',

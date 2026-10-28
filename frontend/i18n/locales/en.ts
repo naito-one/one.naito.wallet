@@ -367,6 +367,11 @@ export default {
      */
     createAccount: 'Create account',
     /**
+     * Tooltip of the buttons that open the modal creating an account: the one at the end of the accounts page and the one on a wallet's overview
+     */
+    createAccountTooltip:
+      'Add a place your money is kept, such as a bank account or cash',
+    /**
      * Label of every button that edits an account: the tooltip of an account row, and the title and submit button of the modal it opens
      */
     editAccount: 'Edit account',
@@ -1015,13 +1020,28 @@ export default {
         closed: 'No debt is closed.',
       },
       /**
+       * Tooltip of the button at the end of the debts page that opens the modal creating a debt, while the wallet has an account
+       */
+      createTooltip:
+        'Keep track of money you lent or borrowed until it is paid back',
+      /**
        * Button of the modal opened by "Create debt". Opens the form of a new record booked on a new debt
        */
       fromNewRecord: 'From a new record',
       /**
+       * Tooltip of the "From a new record" button of the modal opened by "Create debt"
+       */
+      fromNewRecordTooltip:
+        'Record the money lent or borrowed now, and open a debt for it',
+      /**
        * Button of the modal opened by "Create debt". Goes to the list of records, where the user links one of them to a new debt
        */
       fromExistingRecord: 'From an existing record',
+      /**
+       * Tooltip of the "From an existing record" button of the modal opened by "Create debt"
+       */
+      fromExistingRecordTooltip:
+        'Pick a record you already made, and open a debt for it',
       /**
        * Title of the notification shown on the list of records after the user chose to create a debt from an existing record
        */
@@ -1072,6 +1092,10 @@ export default {
        * Title of the categories page of a wallet, also shown as label in the sidebar
        */
       'wallets-walletId-categories': 'Categories',
+      /**
+       * Tooltip of the button at the end of the categories page that opens the modal creating a category
+       */
+      createTooltip: 'Add a category to sort your records by',
     },
     'wallets-walletId-labels': {
       /**
@@ -1082,6 +1106,10 @@ export default {
        * Shown in place of the list when the wallet has no label yet
        */
       empty: 'No label yet. Create your first one!',
+      /**
+       * Tooltip of the button at the end of the labels page that opens the modal creating a label
+       */
+      createTooltip: 'Add a label to tag records across categories',
     },
   },
   components: {
@@ -1426,6 +1454,10 @@ export default {
        */
       newDebt: 'New debt',
       /**
+       * Tooltip of the option opening a debt the wallet does not have yet, in the list of debts to pick from
+       */
+      newDebtTooltip: 'Open a new debt and link this entry to it',
+      /**
        * Label of the button that links the record to a debt when it is already linked to a debt. The name of the debt's payee is interpolated as {name}
        */
       linkedTo: 'Debt with: {name}',
@@ -1459,9 +1491,19 @@ export default {
        */
       alreadyCounted: 'Already counted',
       /**
+       * Tooltip of the "Already counted" button of the modal asking whether the balance includes the debt
+       */
+      alreadyCountedTooltip:
+        "Store the debt and leave the account's balance as it is",
+      /**
        * Button of the modal asking whether the balance includes the debt. Stores the debt and changes the account's balance by its amount
        */
       changeBalance: 'Change the balance',
+      /**
+       * Tooltip of the "Change the balance" button of the modal asking whether the balance includes the debt
+       */
+      changeBalanceTooltip:
+        "Store the debt and change the account's balance by its amount",
       /**
        * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
        */
@@ -1934,14 +1976,6 @@ export default {
        */
       leaving:
         'You are only removing your own access to "{name}". Its owner keeps it, and can share it with you again.',
-      /**
-       * Tooltip of the button that confirms deleting the wallet
-       */
-      deleteTooltip: 'Delete this wallet for everyone it is shared with',
-      /**
-       * Tooltip of the button that confirms giving up the current user's own access to the wallet
-       */
-      leaveTooltip: 'Remove your own access to this wallet',
       /**
        * Title of the error notification shown when the wallet could not be deleted or left
        */
@@ -2645,7 +2679,7 @@ export default {
        */
       grandTotal: 'Total',
       /**
-       * Accessible name of the button showing the categories filed under a category
+       * Tooltip and accessible name of the button that shows the subcategories of a category
        */
       open: 'Show the categories below',
       /**

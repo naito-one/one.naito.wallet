@@ -90,9 +90,11 @@ function openWith(account: AccountWithBalance | null) {
       </li>
     </ul>
 
-    <UButton class="mt-4" block @click="openWith(null)">
-      {{ $t('general.createAccount') }}
-    </UButton>
+    <UTooltip arrow :text="$t('general.createAccountTooltip')">
+      <UButton class="mt-4" block @click="openWith(null)">
+        {{ $t('general.createAccount') }}
+      </UButton>
+    </UTooltip>
 
     <AccountFormModal
       v-model:open="open"
