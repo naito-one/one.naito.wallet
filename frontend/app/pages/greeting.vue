@@ -52,7 +52,11 @@ const alreadyKnown = computed(
   () =>
     current.value &&
     greeting.value &&
-    introduces(greeting.value, current.value.signingPublicKey),
+    introduces(
+      greeting.value,
+      current.value.signingPublicKey,
+      current.value.accountSuite,
+    ),
 )
 
 const checks = usePeerChecks(

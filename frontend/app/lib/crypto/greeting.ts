@@ -1,7 +1,13 @@
 import { equalBytes } from '@noble/ciphers/utils.js'
 import { Buffer } from 'buffer'
 import { fromBase64, toBase64Url } from '../../utils'
-import { CURRENT_KDF_SUITE, PRG, kdfSuites, type KdfSuite } from './primitives'
+import {
+  CURRENT_KDF_SUITE,
+  PRG,
+  joinFields,
+  kdfSuites,
+  type KdfSuite,
+} from './primitives'
 import { resolveSuite } from './registry'
 
 /**
@@ -42,30 +48,41 @@ export interface Greeting {
 }
 
 /**
- * Compute `h = KDF(user_id || PK_S || x, salt_g, 30)`, binding a signing key to a user and a nickname
+ * Compute `h = KDF(join(user_id, PK_S, cipherSuite, x), salt_g, 30)` (docs/security-whitepaper.md, Section 7.2)
  */
 export function fingerprint(
   userId: string,
   PK_S: Uint8Array,
+  accountSuite: string,
   nickname: string,
   salt: Uint8Array,
   kdf: KdfSuite,
 ): Uint8Array {
   return kdf.KDF(
-    Buffer.concat([Buffer.from(userId), PK_S, Buffer.from(nickname)]),
+    joinFields([
+      Buffer.from(userId),
+      PK_S,
+      Buffer.from(accountSuite),
+      Buffer.from(nickname),
+    ]),
     salt,
     FINGERPRINT_LENGTH,
   )
 }
 
 /**
- * Returns true if `PK_S` is the signing key `greeting` was created with
+ * Returns true if `greeting` was created for the signing key `PK_S` and the account suite `accountSuite`
  */
-export function introduces(greeting: Greeting, PK_S: Uint8Array): boolean {
+export function introduces(
+  greeting: Greeting,
+  PK_S: Uint8Array,
+  accountSuite: string,
+): boolean {
   return equalBytes(
     fingerprint(
       greeting.userId,
       PK_S,
+      accountSuite,
       greeting.nickname,
       greeting.salt,
       greeting.kdf,
@@ -77,6 +94,7 @@ export function introduces(greeting: Greeting, PK_S: Uint8Array): boolean {
 export function createGreeting(
   userId: string,
   PK_S: Uint8Array,
+  accountSuite: string,
   nickname: string,
 ): Greeting {
   const salt = PRG(SALT_G_LENGTH)
@@ -85,7 +103,7 @@ export function createGreeting(
     userId,
     nickname,
     salt,
-    fingerprint: fingerprint(userId, PK_S, nickname, salt, kdf),
+    fingerprint: fingerprint(userId, PK_S, accountSuite, nickname, salt, kdf),
     kdf,
   }
 }

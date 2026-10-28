@@ -366,10 +366,10 @@ Alice, who wants Bob to share a wallet with her, generates a **greeting link** f
 - her user id, which is what Bob's client uses to look up her published keys;
 - a nickname `x` of her choosing, which Bob's client will suggest as the local label for her;
 - `salt_g = PRG(32)`;
-- the fingerprint `h = KDF(user_id_alice || PK_S_alice || x, salt_g, 30)`;
+- the fingerprint `h = KDF(join(user_id_alice, PK_S_alice, cipherSuite_alice, x), salt_g, 30)`, where `cipherSuite_alice` is her account `cipherSuite`;
 - the name of the `KDF` suite `h` was derived with, so the default can change without invalidating links already sent.
 
-`user_id_alice` is the 36-character text form of her identifier and `PK_S_alice` has a fixed length for its suite, so the concatenation needs no delimiter.
+`user_id_alice` is the 36-character text form of her identifier. The whole account `cipherSuite` is bound alongside `PK_S`, all four components included. Bob's client records it, and verifies her signatures under its `KGenS` from then on. Without it, the server could return her genuine `PK_S` under a `KGenS` of its own choosing, and the fingerprint would still match.
 
 She conveys the link — as a link, or as the QR code her client renders from it — to Bob over a channel they both trust: in person or a messaging application they already rely on.
 
@@ -380,7 +380,7 @@ sequenceDiagram
   participant A as Alice's client
   participant B as Bob's client
   participant S as Server
-  Note over A: salt_g = PRG(32), h = KDF(user_id ‖ PK_S ‖ x, salt_g, 30)
+  Note over A: salt_g = PRG(32), h = KDF(join(user_id, PK_S, cipherSuite, x), salt_g, 30)
   A-->>B: Greeting link, over a channel both trust
   B->>S: Published keys of user_id
   S->>B: PK_S, PK_E, Sign(PK_E, SK_S), cipherSuite
@@ -390,7 +390,7 @@ sequenceDiagram
 
 _Figure 6: Bob verifies Alice. The link never passes through the server, so the server can't make a key of its own match `h`._
 
-Bob's client fetches Alice's published keys by the user id in the link, verifies the self-signature, recomputes `h` over what came back, and compares. A server that returns anything other than what Alice published — a key of its own, or another user's genuine key — produces a mismatch, and the client refuses to proceed. The user id is bound into the fingerprint alongside the key so that a fingerprint is only ever valid for the user it was issued for.
+Bob's client fetches Alice's published keys by the user id in the link, verifies the self-signature, recomputes `h` over what came back, and compares. A server that returns anything other than what Alice published — a key of its own, another user's genuine key, or her key under another account suite — produces a mismatch, and the client refuses to proceed. The user id is bound into the fingerprint alongside the key so that a fingerprint is only ever valid for the user it was issued for.
 
 The salt prevents an attacker from pre-computing a public key that will collide for a known nickname and user id.
 

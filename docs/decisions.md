@@ -78,6 +78,8 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Rejected: read-aloud fingerprints (safety numbers)**, decimal or emoji, as the proof of concept implemented. We instead offer the full hash, with no manual comparison, through a link that can be either shared remotly or scanned in person. This is safer and simpler for users. Signal also stopped using the safety numbers since then.
 
+**Rejected: leaving the account suite out of `h`**, on the reasoning that the client fetches it from the server anyway. The server's answer is only its word until the link authenticates it, and the suite decides which scheme verifies the peer's signatures for as long as the known-users entry lasts. **Refusing a peer suite whose signer isn't hybrid**, as login does, was rejected as the only defence, since it holds only while no registered hybrid signer accepts another one's key bytes.
+
 **Rejected: storing a peer's fingerprint `h`** instead of their `PK_S`. `h` derives from the link's `salt_g` and a nickname the user can rename, so it can't be recomputed from a re-fetched key, and every re-check would repeat a memory-hard derivation to reach a comparison the key gives directly.
 
 ### Sharing, grants and revocation

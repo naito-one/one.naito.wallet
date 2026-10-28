@@ -641,7 +641,14 @@ function unanswered(err: unknown): boolean {
  */
 export function greetingLink(nickname: string): string {
   const { userId, keys } = unlocked()
-  return encodeGreeting(createGreeting(userId, keys.sign.publicKey, nickname))
+  return encodeGreeting(
+    createGreeting(
+      userId,
+      keys.sign.publicKey,
+      keys.suite.cipherSuite,
+      nickname,
+    ),
+  )
 }
 
 /**
@@ -668,7 +675,7 @@ export async function acceptGreeting(
     )
   }
   const keys = await publishedKeys(greeting.userId)
-  if (!introduces(greeting, keys.PK_S)) {
+  if (!introduces(greeting, keys.PK_S, keys.cipherSuite)) {
     throw new TranslatedError(
       'greetingKeysMismatch',
       "The keys the server publishes for this user don't match the greeting link",

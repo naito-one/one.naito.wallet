@@ -10,6 +10,7 @@ import {
   encodeGreeting,
   GREETING_NICKNAME_MAX_LENGTH,
 } from './crypto/greeting'
+import { CURRENT_ACCOUNT_SUITE } from './crypto/account'
 import { decodeQr, greetingFragment, qrSvg } from './qr'
 
 const USER_ID = '3f2b7c1e-9a4d-4c2f-8b1a-5e6d7c8f9a0b'
@@ -38,7 +39,7 @@ beforeAll(() => {
 })
 
 function link(nickname: string): string {
-  return `${ORIGIN}/greeting#${encodeGreeting(createGreeting(USER_ID, PK_S, nickname))}`
+  return `${ORIGIN}/greeting#${encodeGreeting(createGreeting(USER_ID, PK_S, CURRENT_ACCOUNT_SUITE.cipherSuite, nickname))}`
 }
 
 /**
@@ -113,7 +114,12 @@ describe('greetingFragment', () => {
 
 describe('the route a scanned greeting navigates to', () => {
   // `encodeGreeting` percent-escapes `+`, `/` and `=`. A route given as one string would unescape them into separators
-  const greeting = createGreeting(USER_ID, PK_S, 'Gandalf +/= the Grey')
+  const greeting = createGreeting(
+    USER_ID,
+    PK_S,
+    CURRENT_ACCOUNT_SUITE.cipherSuite,
+    'Gandalf +/= the Grey',
+  )
 
   it('carries the fragment to the greeting page unchanged', () => {
     const router = createRouter({

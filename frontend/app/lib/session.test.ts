@@ -14,8 +14,9 @@ import { syncTables } from '../sync/registry'
 import { fromBase64 } from '../utils'
 import { APIError, ErrCode, type users } from './client'
 import { NetworkError } from './errors'
-import { resolveAccountSuite } from './crypto/account'
+import { accountSuite, resolveAccountSuite } from './crypto/account'
 import { decodeGreeting, encodeGreeting } from './crypto/greeting'
+import { ML_KEM_1024 } from './crypto/publicKey'
 import {
   grantMessage,
   grantSuite,
@@ -697,8 +698,18 @@ describe('acceptGreeting', () => {
       i18n: 'greetingKeysMismatch',
     })
 
-    // the server publishes another account's keys for the peer
+    // the server publishes the peer's keys under another account suite
     const account = server.accounts.get(PEER_USERNAME)!
+    const { pbkdf, kdf, sign } = resolveAccountSuite(account.cipherSuite)
+    server.accounts.set(PEER_USERNAME, {
+      ...account,
+      cipherSuite: accountSuite(pbkdf, kdf, ML_KEM_1024, sign).cipherSuite,
+    })
+    await expect(acceptGreeting(peer.link)).rejects.toMatchObject({
+      i18n: 'greetingKeysMismatch',
+    })
+
+    // the server publishes another account's keys for the peer
     server.accounts.set(PEER_USERNAME, { ...account, ...impostor })
     await expect(acceptGreeting(peer.link)).rejects.toMatchObject({
       i18n: 'greetingKeysMismatch',
