@@ -23,9 +23,9 @@ const creating = computed(() => props.label === null)
 const formSchema = computed(() =>
   z.object({
     name: coercedString.pipe(
-      z.string().max(50, {
+      z.string().max(25, {
         error: t('validation.maxLength', {
-          max: 50,
+          max: 25,
         }),
       }),
     ),

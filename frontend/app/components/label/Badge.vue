@@ -9,7 +9,7 @@ defineProps<{ label: Label }>()
     color="neutral"
     :style="{ backgroundColor: label.color }"
     size="lg"
-    class="w-0 max-w-max grow px-3"
+    class="max-w-[min(100%,18rem)] min-w-0 px-3"
     :ui="{
       base: useBlackText(label.color) ? 'text-black' : 'text-white',
     }"

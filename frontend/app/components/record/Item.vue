@@ -82,17 +82,12 @@ const date = computed(() =>
         {{ $t('components.recordItem.planned') }}
       </span>
     </UChip>
-    <div class="flex grow flex-col text-start">
+    <div class="flex min-w-0 grow flex-col text-start">
       <span class="font-medium">{{ title }}</span>
       <span>{{ account.name }}</span>
       <span v-if="description" class="italic">"{{ description }}"</span>
       <ul class="flex flex-wrap gap-2">
-        <LabelBadge
-          class="w-auto"
-          v-for="label of labels"
-          :key="label.id"
-          :label="label"
-        />
+        <LabelBadge v-for="label of labels" :key="label.id" :label="label" />
       </ul>
     </div>
     <div class="flex shrink-0 flex-col text-end">

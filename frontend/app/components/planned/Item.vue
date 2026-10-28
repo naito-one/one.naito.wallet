@@ -89,7 +89,7 @@ const pending = computed(() => Math.min(99, props.planned.pending.length))
         {{ $t('components.plannedItem.waiting', planned.pending.length) }}
       </span>
     </UChip>
-    <div class="flex grow flex-col text-start">
+    <div class="flex min-w-0 grow flex-col text-start">
       <span class="font-medium">{{ name }}</span>
       <span class="text-muted"
         >{{ date ? recurrence : $t('components.plannedItem.ended') }} ·
