@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import * as schema from '~/db/schema'
-import { useBlackText } from '~/utils'
+import { matchesSearch } from '~/utils'
 
 definePageMeta({
   layout: 'wallet',
 })
 
 const route = useRoute()
+const { t } = useI18n()
 
 // the global wallet middleware already checked that walletId is a UUID, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
@@ -14,6 +15,26 @@ const walletId = computed(() => route.params.walletId as string)
 const { labels, query } = useWalletLabels(walletId)
 
 const loading = useFirstSync(['labels'], query)
+
+const text = ref('')
+const sort = ref<'name' | 'recent'>('name')
+
+const sortItems = computed(() =>
+  (['name', 'recent'] as const).map((value) => ({
+    value,
+    label: t(`general.sorts.${value}`),
+  })),
+)
+
+const shown = computed(() =>
+  labels.value
+    .filter((label) => matchesSearch(text.value, [label.name]))
+    .sort((one, other) =>
+      sort.value === 'recent'
+        ? other.created.getTime() - one.created.getTime()
+        : one.name.localeCompare(other.name),
+    ),
+)
 
 const editing = ref<schema.Label | null>(null)
 const deleting = ref<schema.Label | null>(null)
@@ -28,7 +49,7 @@ function openWith(account: schema.Label | null) {
 
 <template>
   <div
-    class="flex w-full grow flex-col items-center p-3 pt-0 sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6"
+    class="flex w-full grow flex-col items-center p-3 pt-0 pb-20 sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6"
   >
     <h2 class="mb-4 text-center text-lg font-medium">
       {{ $t('pages.wallets-walletId-labels.wallets-walletId-labels') }}
@@ -56,7 +77,16 @@ function openWith(account: schema.Label | null) {
       </li>
 
       <li
-        v-for="label of labels"
+        v-else-if="labels.length > 0 && shown.length === 0"
+        class="text-muted flex h-14 items-center justify-center italic"
+      >
+        <p class="text-center">
+          {{ $t('pages.wallets-walletId-labels.noMatch') }}
+        </p>
+      </li>
+
+      <li
+        v-for="label of shown"
         :key="label.id"
         class="bg-elevated flex rounded-md"
       >
@@ -92,4 +122,6 @@ function openWith(account: schema.Label | null) {
   <LabelFormModal v-model:open="open" :wallet-id="walletId" :label="editing" />
 
   <LabelDeleteModal v-model="deleting" />
+
+  <FilterBar v-model:text="text" v-model:sort="sort" :sorts="sortItems" />
 </template>

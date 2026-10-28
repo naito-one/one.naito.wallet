@@ -22,15 +22,15 @@ const failed = useErrorToast()
  * Categories the records and planned payments can move to. Excludes the deleted category and the transfers category
  */
 const destinations = computed(() =>
-  recordCategories(props.categories)
-    .filter((one) => one.id !== props.category?.id)
-    .map((one) => ({ value: one.id, label: one.name })),
+  recordCategories(props.categories).filter(
+    (one) => one.id !== props.category?.id,
+  ),
 )
 
-const destination = ref('')
+const destination = ref<string | null>(null)
 
 watch(open, () => {
-  destination.value = destinations.value[0]?.value ?? ''
+  destination.value = destinations.value[0]?.id ?? null
 })
 
 const busy = ref(false)
@@ -71,7 +71,7 @@ async function onDelete() {
         :label="$t('components.categoryDeleteModal.destination')"
         class="mt-4"
       >
-        <USelect v-model="destination" :items="destinations" />
+        <CategoryPicker v-model="destination" :categories="destinations" />
       </UFormField>
 
       <div class="mt-6 flex gap-2">

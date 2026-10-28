@@ -164,6 +164,7 @@ function fixture(): Map<ClientSyncTable, Row[]> {
         walletId: WALLET,
         name: 'Holiday',
         color: '#fff',
+        created: JANUARY,
         ...sync,
       },
       {
@@ -171,6 +172,7 @@ function fixture(): Map<ClientSyncTable, Row[]> {
         walletId: WALLET,
         name: 'Rent',
         color: '#fff',
+        created: JANUARY,
         ...sync,
       },
     ],

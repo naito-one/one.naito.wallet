@@ -249,6 +249,7 @@ function buildWalletSpa(
       walletId,
       name: text(label.name) ?? 'Label',
       color: text(label.color) ?? DEFAULT_LABEL_COLOR,
+      created: moment(label.createdAt) ?? now,
     })
   }
 

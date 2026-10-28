@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import type { FilterKind } from '~/components/FilterBar.vue'
+import type { DebtWithBalance } from '~/composables/useWalletDebts'
 import { moneyToNumber } from '~/lib/money'
+import { matchesSearch } from '~/utils'
 
 definePageMeta({
   layout: 'wallet',
@@ -26,25 +29,75 @@ const loading = useFirstSync(
   labelsQuery,
 )
 
-const open = computed(() =>
-  debts.value.filter(
-    (debt) => !debt.closed && moneyToNumber(debt.balance) !== 0,
-  ),
-)
-const lent = computed(() =>
-  open.value.filter((debt) => moneyToNumber(debt.balance) < 0),
-)
-const borrowed = computed(() =>
-  open.value.filter((debt) => moneyToNumber(debt.balance) > 0),
-)
-const closed = computed(() =>
-  debts.value.filter(
-    // a debt with a zero balance reads as closed, even if it isn't
-    (debt) => debt.closed || moneyToNumber(debt.balance) === 0,
-  ),
+const tab = computed(() => (route.query.tab === 'closed' ? 'closed' : 'open'))
+
+/**
+ * Returns true if the debt goes in the closed tab
+ */
+function isClosed(debt: DebtWithBalance) {
+  // a debt with a zero balance reads as closed, even if it isn't
+  return debt.closed || moneyToNumber(debt.balance) === 0
+}
+
+const inTab = computed(() =>
+  debts.value.filter((debt) => isClosed(debt) === (tab.value === 'closed')),
 )
 
-const tab = computed(() => (route.query.tab === 'closed' ? 'closed' : 'open'))
+const kind = ref<FilterKind>('all')
+const text = ref('')
+const sort = ref<'name' | 'recent'>('recent')
+
+// a closed debt can have a zero balance, so it is neither borrowed nor lent
+const kindItems = computed(() =>
+  tab.value === 'open'
+    ? [
+        { value: 'all' as const, label: t('general.all') },
+        {
+          value: 'income' as const,
+          label: t('pages.wallets-walletId-debts.borrowed'),
+        },
+        {
+          value: 'expense' as const,
+          label: t('pages.wallets-walletId-debts.lent'),
+        },
+      ]
+    : undefined,
+)
+
+const sortItems = computed(() =>
+  (['name', 'recent'] as const).map((value) => ({
+    value,
+    label: t(`general.sorts.${value}`),
+  })),
+)
+
+const shown = computed(() =>
+  inTab.value
+    .filter((debt) =>
+      matchesSearch(text.value, [
+        debt.payee,
+        debt.description,
+        debt.balance.replace(/^-/, ''),
+      ]),
+    )
+    .sort((one, other) =>
+      sort.value === 'name'
+        ? one.payee.localeCompare(other.payee)
+        : (other.updatedAt ?? other.created).getTime() -
+          (one.updatedAt ?? one.created).getTime(),
+    ),
+)
+
+const lent = computed(() =>
+  kind.value === 'income'
+    ? []
+    : shown.value.filter((debt) => moneyToNumber(debt.balance) < 0),
+)
+const borrowed = computed(() =>
+  kind.value === 'expense'
+    ? []
+    : shown.value.filter((debt) => moneyToNumber(debt.balance) > 0),
+)
 
 const tabItems = computed(() =>
   (['open', 'closed'] as const).map((value) => ({
@@ -78,7 +131,7 @@ async function fromExistingRecord() {
 
 <template>
   <div
-    class="flex w-full grow flex-col items-center gap-4 p-3 pt-0 sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6 lg:max-w-2xl xl:max-w-4xl"
+    class="flex w-full grow flex-col items-center gap-4 p-3 pt-0 pb-20 sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6 lg:max-w-2xl xl:max-w-4xl"
   >
     <h2 class="text-center text-lg font-medium">
       {{ $t('pages.wallets-walletId-debts.wallets-walletId-debts') }}
@@ -111,11 +164,19 @@ async function fromExistingRecord() {
       {{ $t('pages.wallets-walletId-debts.empty') }}
     </p>
 
+    <p v-else-if="inTab.length === 0" class="text-muted text-center italic">
+      {{ $t(`pages.wallets-walletId-debts.emptyTab.${tab}`) }}
+    </p>
+
     <p
-      v-else-if="(tab === 'open' ? open : closed).length === 0"
+      v-else-if="
+        tab === 'open'
+          ? lent.length === 0 && borrowed.length === 0
+          : shown.length === 0
+      "
       class="text-muted text-center italic"
     >
-      {{ $t(`pages.wallets-walletId-debts.emptyTab.${tab}`) }}
+      {{ $t('pages.wallets-walletId-debts.noMatch') }}
     </p>
 
     <template v-if="tab === 'open' && lent.length > 0">
@@ -134,11 +195,11 @@ async function fromExistingRecord() {
       <DebtList :wallet-id="walletId" :debts="borrowed" />
     </template>
 
-    <template v-if="tab === 'closed' && closed.length > 0">
+    <template v-if="tab === 'closed' && shown.length > 0">
       <h3 class="w-full text-center font-medium">
         {{ $t('pages.wallets-walletId-debts.closed') }}
       </h3>
-      <DebtList :wallet-id="walletId" :debts="closed" />
+      <DebtList :wallet-id="walletId" :debts="shown" />
     </template>
 
     <UTooltip
@@ -204,4 +265,12 @@ async function fromExistingRecord() {
       new-debt
     />
   </div>
+
+  <FilterBar
+    v-model:kind="kind"
+    v-model:text="text"
+    v-model:sort="sort"
+    :kinds="kindItems"
+    :sorts="sortItems"
+  />
 </template>

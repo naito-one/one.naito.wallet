@@ -275,7 +275,7 @@ const menu = computed<DropdownMenuItem[]>(() =>
         :show="Boolean(action.chip)"
         size="3xl"
         inset
-        color="secondary"
+        color="neutral"
         :ui="{
           base: 'size-5 -translate-x-1 translate-y-1 rtl:translate-x-1 rtl:left-0 rtl:right-[unset]! pointer-events-none',
         }"

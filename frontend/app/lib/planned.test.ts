@@ -105,6 +105,7 @@ async function wallet() {
     walletId: WALLET,
     name: 'Monthly',
     color: '#fff',
+    created: new Date(),
   })
   await db.insert(schema.debts).values({
     id: DEBT,

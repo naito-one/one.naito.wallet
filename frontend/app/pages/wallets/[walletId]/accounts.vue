@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import type { AccountWithBalance } from '~/lib/accounts'
+import { moneyToNumber } from '~/lib/money'
+import { matchesSearch } from '~/utils'
 
 definePageMeta({
   layout: 'wallet',
 })
 
 const route = useRoute()
+const { t } = useI18n()
 
 // the global wallet middleware already checked that walletId is a UUID, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
@@ -15,6 +18,35 @@ useMaterialisePlanned(walletId)
 const { accounts, query } = useWalletAccounts(walletId)
 
 const loading = useFirstSync(['accounts'], query)
+
+const text = ref('')
+const sort = ref<'name' | 'recent' | 'balance'>('name')
+
+const sortItems = computed(() => [
+  { value: 'name' as const, label: t('general.sorts.name') },
+  { value: 'recent' as const, label: t('general.sorts.recent') },
+  {
+    value: 'balance' as const,
+    label: t('pages.wallets-walletId-accounts.sortBalance'),
+  },
+])
+
+const shown = computed(() =>
+  accounts.value
+    .filter((account) =>
+      matchesSearch(text.value, [account.name, account.currency]),
+    )
+    .sort((one, other) => {
+      if (sort.value === 'recent') {
+        return other.created.getTime() - one.created.getTime()
+      }
+      // balances in different currencies are compared as plain numbers
+      if (sort.value === 'balance') {
+        return moneyToNumber(other.balance) - moneyToNumber(one.balance)
+      }
+      return one.name.localeCompare(other.name)
+    }),
+)
 
 const editing = ref<AccountWithBalance | null>(null)
 const deleting = ref<AccountWithBalance | null>(null)
@@ -29,7 +61,7 @@ function openWith(account: AccountWithBalance | null) {
 
 <template>
   <div
-    class="flex w-full grow flex-col items-center p-3 pt-0 sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6"
+    class="flex w-full grow flex-col items-center p-3 pt-0 pb-20 sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6"
   >
     <h2 class="mb-4 text-center text-lg font-medium">
       {{ $t('pages.wallets-walletId-accounts.wallets-walletId-accounts') }}
@@ -54,7 +86,16 @@ function openWith(account: AccountWithBalance | null) {
       </li>
 
       <li
-        v-for="account of accounts"
+        v-else-if="accounts.length > 0 && shown.length === 0"
+        class="text-muted flex h-14 items-center justify-center italic"
+      >
+        <p class="text-center">
+          {{ $t('pages.wallets-walletId-accounts.noMatch') }}
+        </p>
+      </li>
+
+      <li
+        v-for="account of shown"
         :key="account.id"
         class="bg-elevated flex rounded-md"
       >
@@ -104,4 +145,6 @@ function openWith(account: AccountWithBalance | null) {
 
     <AccountDeleteModal v-model="deleting" />
   </div>
+
+  <FilterBar v-model:text="text" v-model:sort="sort" :sorts="sortItems" />
 </template>

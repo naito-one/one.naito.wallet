@@ -2,6 +2,7 @@ import { and, eq, not } from 'drizzle-orm'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import type { LocalTx } from '~/sync/store'
+import { matchesSearch } from '~/utils'
 import { moneyToNumber, type Money } from './money'
 import { derivedId } from './uuid'
 
@@ -715,6 +716,22 @@ export function categoryTree(categories: schema.Category[]): CategoryNode[] {
     children: (children.get(category.id) ?? []).map(build),
   })
   return roots.map(build)
+}
+
+/**
+ * Get the categories whose name matches `search`, and their ancestors. The ancestors keep each match at its place in `categoryTree`
+ */
+export function categoriesMatching(
+  categories: schema.Category[],
+  search: string,
+): schema.Category[] {
+  const byId = new Map(categories.map((category) => [category.id, category]))
+  const kept = new Set(
+    categories
+      .filter((category) => matchesSearch(search, [category.name]))
+      .flatMap((category) => categoryAncestors(byId, category.id)),
+  )
+  return categories.filter((category) => kept.has(category))
 }
 
 /**

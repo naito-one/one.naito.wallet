@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import * as schema from '~/db/schema'
-import { categoryAncestors } from '~/lib/categories'
 import {
   clearedRecordFilter,
   EVERY_RECORD_FILTER_CONTROL,
@@ -10,7 +9,6 @@ import {
   type RecordSign,
 } from '~/lib/recordFilter'
 
-// TODO: placeholder design. categories should use a multi-select CategoryTree
 const props = withDefaults(
   defineProps<{
     accounts: schema.Account[]
@@ -58,24 +56,6 @@ const accountItems = computed(() =>
   })),
 )
 
-const categoriesById = computed(
-  () => new Map(props.categories.map((category) => [category.id, category])),
-)
-
-/**
- * Every category, named by its full path, because names aren't unique
- */
-const categoryItems = computed(() =>
-  props.categories.map((category) => ({
-    value: category.id,
-    label: categoryAncestors(categoriesById.value, category.id)
-      .reverse()
-      .map((step) => step.name)
-      .join(' › '),
-    icon: category.icon,
-  })),
-)
-
 // typed, otherwise the select emits a plain string
 const signItems = computed<{ value: RecordSign | null; label: string }[]>(
   () => [
@@ -117,17 +97,15 @@ const active = computed(() => recordFilterActive(props.filter))
       @update:model-value="emit('update', { accountIds: $event })"
     />
 
-    <USelectMenu
-      v-if="shown.has('categories')"
-      :model-value="filter.categoryIds"
-      :items="categoryItems"
-      value-key="value"
-      multiple
-      class="w-full sm:w-44"
-      :placeholder="$t('components.recordFilter.categories')"
-      :aria-label="$t('components.recordFilter.categories')"
-      @update:model-value="emit('update', { categoryIds: $event })"
-    />
+    <div v-if="shown.has('categories')" class="w-full sm:w-44">
+      <CategoryPicker
+        multiple
+        :model-value="filter.categoryIds"
+        :categories="categories"
+        :placeholder="$t('components.recordFilter.categories')"
+        @update:model-value="emit('update', { categoryIds: $event })"
+      />
+    </div>
 
     <USelectMenu
       v-if="shown.has('labels')"

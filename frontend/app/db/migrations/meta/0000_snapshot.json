@@ -1,5 +1,5 @@
 {
-  "id": "2f8026b4-7f2f-4d4c-8b17-769cb7413f2b",
+  "id": "809f7df5-5f8e-4a89-96ee-5f0b328fa8a2",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -449,6 +449,12 @@
         "color": {
           "name": "color",
           "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created": {
+          "name": "created",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
         },

@@ -4,6 +4,7 @@ import * as schema from '~/db/schema'
 import { createTestDatabase, type TestDatabase } from '~/db/testing'
 import {
   ADJUSTMENTS,
+  categoriesMatching,
   categoryDepth,
   categoryHeight,
   categorySubtree,
@@ -144,6 +145,24 @@ describe('categoryTree', () => {
     const under = tree.find((node) => node.id === right.id)
 
     expect(under?.children.map((child) => child.id)).toEqual([hanging.id])
+  })
+})
+
+describe('categoriesMatching', () => {
+  it('keeps the ancestors of a matching category so the tree still nests it', () => {
+    const food = category({ name: 'Food' })
+    const groceries = category({ name: 'Groceries', categoryId: food.id })
+    const fruit = category({ name: 'Fruit', categoryId: groceries.id })
+    const rent = category({ name: 'Rent' })
+
+    const tree = categoryTree(
+      categoriesMatching([food, groceries, fruit, rent], 'fru'),
+    )
+
+    expect(tree.map((node) => node.id)).toEqual([food.id])
+    expect(tree[0]!.children[0]!.children.map((node) => node.id)).toEqual([
+      fruit.id,
+    ])
   })
 })
 

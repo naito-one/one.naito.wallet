@@ -279,6 +279,7 @@ function buildBudgetBakers(
       walletId,
       name: text(label.name) ?? 'Label',
       color: text(label.color) ?? DEFAULT_LABEL_COLOR,
+      created,
     })
   }
 

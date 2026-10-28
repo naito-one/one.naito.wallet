@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // TODO: placeholder interface. the tree, the modals and their logic work. the layout, the icon picker and the per-row create and delete buttons are still to be designed
 import type * as schema from '~/db/schema'
-import type { CategoryNode } from '~/lib/categories'
+import { categoriesMatching, type CategoryNode } from '~/lib/categories'
 
 definePageMeta({
   layout: 'wallet',
@@ -15,6 +15,10 @@ const walletId = computed(() => route.params.walletId as string)
 const { categories, query } = useWalletCategories(walletId)
 
 const loading = useFirstSync(['categories'], query)
+
+const text = ref('')
+
+const shown = computed(() => categoriesMatching(categories.value, text.value))
 
 const editing = ref<schema.Category | null>(null)
 const editingOpen = useTargetModal(editing)
@@ -43,14 +47,21 @@ function remove(category: schema.Category) {
 
 <template>
   <div
-    class="flex w-full grow flex-col items-center gap-4 p-3 pt-0 sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6"
+    class="flex w-full grow flex-col items-center gap-4 p-3 pt-0 pb-20 sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6"
   >
     <USkeleton v-if="loading && categories.length === 0" class="h-24 w-full" />
+
+    <p
+      v-if="categories.length > 0 && shown.length === 0"
+      class="text-muted text-center italic"
+    >
+      {{ $t('pages.wallets-walletId-categories.noMatch') }}
+    </p>
 
     <CategoryTree
       selectable
       :tooltip="$t('general.editCategory')"
-      :categories="categories"
+      :categories="shown"
       @select="edit"
     />
 
@@ -85,4 +96,6 @@ function remove(category: schema.Category) {
       :category="deleting"
     />
   </div>
+
+  <FilterBar v-model:text="text" />
 </template>

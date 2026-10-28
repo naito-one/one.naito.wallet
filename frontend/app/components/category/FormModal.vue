@@ -3,6 +3,7 @@
 import * as z from 'zod'
 import * as schema from '~/db/schema'
 import {
+  categorySubtree,
   createCategory,
   TRANSFERS,
   updateCategory,
@@ -82,27 +83,12 @@ watch(open, () => {
 /**
  * Possible parents of the category. Excludes itself and its descendants
  */
-const parentItems = computed(() => {
-  const below = new Set<string>()
-  if (props.category) {
-    const collect = (id: string) => {
-      below.add(id)
-      for (const child of props.categories.filter(
-        (one) => one.categoryId === id,
-      )) {
-        if (!below.has(child.id)) {
-          collect(child.id)
-        }
-      }
-    }
-    collect(props.category.id)
-  }
-  return [
-    { value: null, label: t('components.categoryFormModal.noParent') },
-    ...props.categories
-      .filter((one) => !below.has(one.id))
-      .map((one) => ({ value: one.id, label: one.name })),
-  ]
+const parents = computed(() => {
+  const below = categorySubtree(
+    props.categories,
+    props.category ? [props.category.id] : [],
+  )
+  return props.categories.filter((one) => !below.has(one.id))
 })
 
 const busy = ref(false)
@@ -171,7 +157,11 @@ async function onSubmit() {
           name="categoryId"
           class="mt-2"
         >
-          <USelect v-model="state.categoryId" :items="parentItems" />
+          <CategoryPicker
+            v-model="state.categoryId"
+            :categories="parents"
+            :none-label="$t('components.categoryFormModal.noParent')"
+          />
         </UFormField>
 
         <p v-if="keyed" class="text-muted mt-2 text-sm">

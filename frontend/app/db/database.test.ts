@@ -81,6 +81,7 @@ beforeAll(async () => {
       walletId: WALLET_ID,
       name,
       color: 'red',
+      created: new Date(),
     })),
   )
 })

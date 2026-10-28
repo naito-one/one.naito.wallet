@@ -75,6 +75,7 @@ CREATE TABLE "labels" (
 	"wallet_id" uuid NOT NULL,
 	"name" text NOT NULL,
 	"color" text NOT NULL,
+	"created" timestamp with time zone NOT NULL,
 	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
 	"deleted" boolean DEFAULT false NOT NULL
 );

@@ -265,6 +265,20 @@ export default {
      */
     search: 'Search',
     /**
+     * Option of a filter that leaves every item in the list
+     */
+    all: 'All',
+    sorts: {
+      /**
+       * Option ordering a list by name, from A to Z
+       */
+      name: 'By name',
+      /**
+       * Option ordering a list newest first
+       */
+      recent: 'Most recent',
+    },
+    /**
      * Label of the button that closes a modal without doing anything
      */
     cancel: 'Cancel',
@@ -857,6 +871,14 @@ export default {
        * Shown in place of the list when the wallet has no account yet
        */
       empty: 'No accounts yet. Create your first one!',
+      /**
+       * Shown in place of the list when the wallet has accounts but none matches the search
+       */
+      noMatch: 'No account matches.',
+      /**
+       * Option ordering the accounts by their current balance, highest first
+       */
+      sortBalance: 'By balance',
     },
     'wallets-walletId-records': {
       /**
@@ -905,6 +927,24 @@ export default {
        * Shown in place of the list when the wallet has planned payments but none matches the filter and the search
        */
       noMatch: 'No planned payment matches.',
+      kinds: {
+        /**
+         * Option of the filter that leaves only the planned payments bringing money in
+         */
+        income: 'Income',
+        /**
+         * Option of the filter that leaves only the planned payments taking money out
+         */
+        expense: 'Expenses',
+        /**
+         * Option of the filter that leaves only the planned transfers
+         */
+        transfer: 'Transfers',
+      },
+      /**
+       * Option ordering the planned payments by when they next come round, soonest first
+       */
+      sortNext: 'By next date',
       tabs: {
         /**
          * Tab of the planned payments that still have a payment to come or one waiting for the user's approval
@@ -1013,6 +1053,10 @@ export default {
        * Shown in place of the list when the wallet has no debt
        */
       empty: 'This wallet has no debt.',
+      /**
+       * Shown in place of the list when the wallet has debts but none matches the filter and the search
+       */
+      noMatch: 'No debt matches.',
       emptyTab: {
         /**
          * Shown in place of the list when the wallet has debts but none of them is still running
@@ -1100,6 +1144,10 @@ export default {
        * Tooltip of the button at the end of the categories page that opens the modal creating a category
        */
       createTooltip: 'Add a category to sort your records by',
+      /**
+       * Shown in place of the tree when no category matches the search
+       */
+      noMatch: 'No category matches.',
     },
     'wallets-walletId-labels': {
       /**
@@ -1110,6 +1158,10 @@ export default {
        * Shown in place of the list when the wallet has no label yet
        */
       empty: 'No label yet. Create your first one!',
+      /**
+       * Shown in place of the list when the wallet has labels but none matches the search
+       */
+      noMatch: 'No label matches.',
       /**
        * Tooltip of the button at the end of the labels page that opens the modal creating a label
        */
@@ -1172,6 +1224,18 @@ export default {
        * Label of the category button while no category is picked yet, and title of the modal listing the categories to pick from
        */
       choose: 'Choose a category',
+      /**
+       * Label of the category button when several categories are picked, where {n} is how many
+       */
+      count: '{n} category | {n} categories',
+      /**
+       * Button of the category modal that unpicks every picked category
+       */
+      clear: 'Clear',
+      /**
+       * Button of the category modal that closes it once the user picked the categories they want
+       */
+      done: 'Done',
     },
     categoryFormModal: {
       /**
@@ -1631,39 +1695,11 @@ export default {
        */
       waiting: '{n} waiting | {n} waiting | {n} waiting',
     },
-    plannedFilterBar: {
+    filterBar: {
       /**
-       * Tooltip of the button that opens the sort options for planned payments
+       * Tooltip of the button at the bottom of a list that opens the options to sort it
        */
       sort: 'Sort',
-      kinds: {
-        /**
-         * Option of the filter that leaves every planned payment in the list
-         */
-        all: 'All',
-        /**
-         * Option of the filter that leaves only the planned payments bringing money in
-         */
-        income: 'Income',
-        /**
-         * Option of the filter that leaves only the planned payments taking money out
-         */
-        expense: 'Expenses',
-        /**
-         * Option of the filter that leaves only the planned transfers
-         */
-        transfer: 'Transfers',
-      },
-      sorts: {
-        /**
-         * Option ordering the planned payments by name, from A to Z
-         */
-        name: 'By name',
-        /**
-         * Option ordering the planned payments by when they next come round, soonest first
-         */
-        next: 'By next date',
-      },
     },
     logoutModal: {
       /**

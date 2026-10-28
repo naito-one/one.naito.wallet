@@ -149,6 +149,19 @@ export function isUuid(value: string): boolean {
 }
 
 /**
+ * Returns true if `search` is blank, or one of `fields` contains it, ignoring case
+ */
+export function matchesSearch(
+  search: string,
+  fields: (string | null | undefined)[],
+): boolean {
+  const needle = search.trim().toLowerCase()
+  return (
+    !needle || fields.some((field) => field?.toLowerCase().includes(needle))
+  )
+}
+
+/**
  * Hand `text` to the browser as a file the user downloads
  *
  * We release the object URL on the next tick, because Safari reads it after the click returns

@@ -2,6 +2,8 @@
 import { CURRENCIES } from '~/lib/accounts'
 import { isTransfer } from '~/lib/categories'
 import { moneyToNumber } from '~/lib/money'
+import { matchesSearch } from '~/utils'
+import type { FilterKind } from '~/components/FilterBar.vue'
 
 definePageMeta({
   layout: 'wallet',
@@ -65,9 +67,25 @@ const inTab = computed(() =>
   planned.value.filter((payment) => ended(payment) === (tab.value === 'ended')),
 )
 
-const kind = ref<'all' | 'income' | 'expense' | 'transfer'>('all')
+const kind = ref<FilterKind>('all')
 const text = ref('')
 const sort = ref<'name' | 'next'>('next')
+
+const kindItems = computed(() => [
+  { value: 'all' as const, label: t('general.all') },
+  ...(['income', 'expense', 'transfer'] as const).map((value) => ({
+    value,
+    label: t(`pages.wallets-walletId-planned.kinds.${value}`),
+  })),
+])
+
+const sortItems = computed(() => [
+  { value: 'name' as const, label: t('general.sorts.name') },
+  {
+    value: 'next' as const,
+    label: t('pages.wallets-walletId-planned.sortNext'),
+  },
+])
 
 /**
  * Whether a planned payment is a transfer, an income or an expense, decided like a record's
@@ -85,25 +103,18 @@ function kindOf(payment: (typeof planned.value)[number]) {
 }
 
 const shown = computed(() => {
-  const needle = text.value.trim().toLowerCase()
-  const matching = inTab.value.filter((payment) => {
-    if (kind.value !== 'all' && kindOf(payment) !== kind.value) {
-      return false
-    }
-    if (!needle) {
-      return true
-    }
-    return [
-      payment.name,
-      payment.description,
-      payment.payee,
-      categoriesById.value.get(payment.categoryId)?.name,
-      describePlanned(payment),
-      ...payment.labels.map((label) => label.name),
-    ]
-      .filter(Boolean)
-      .some((field) => field!.toLowerCase().includes(needle))
-  })
+  const matching = inTab.value.filter(
+    (payment) =>
+      (kind.value === 'all' || kindOf(payment) === kind.value) &&
+      matchesSearch(text.value, [
+        payment.name,
+        payment.description,
+        payment.payee,
+        categoriesById.value.get(payment.categoryId)?.name,
+        describePlanned(payment),
+        ...payment.labels.map((label) => label.name),
+      ]),
+  )
   return matching.sort((one, other) => {
     if (sort.value === 'name') {
       return one.name.localeCompare(other.name)
@@ -197,10 +208,12 @@ const creating = ref(false)
     </ul>
   </div>
 
-  <PlannedFilterBar
+  <FilterBar
     v-model:kind="kind"
     v-model:text="text"
     v-model:sort="sort"
+    :kinds="kindItems"
+    :sorts="sortItems"
   />
 
   <RecordFormModal

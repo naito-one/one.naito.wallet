@@ -26,6 +26,7 @@ it('imports a dump of the app database into an empty one without loss', async ()
     walletId: '00000000-0000-4000-8000-000000000001',
     name: 'a',
     color: 'red',
+    created: new Date(),
   })
   const dumped = await (await pgDump({ pg: test.pg as never })).text()
   await test.close()

@@ -19,9 +19,13 @@ export interface LabelInput {
  */
 export async function createLabel(walletId: string, input: LabelInput) {
   const id = crypto.randomUUID()
-  await db
-    .insert(schema.labels)
-    .values({ id, walletId, name: input.name, color: input.color })
+  await db.insert(schema.labels).values({
+    id,
+    walletId,
+    name: input.name,
+    color: input.color,
+    created: new Date(),
+  })
   return id
 }
 

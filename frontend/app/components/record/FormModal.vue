@@ -47,6 +47,7 @@ import {
   adjustBackgroundColor,
   coercedString,
   getControlColors,
+  matchesSearch,
   runAfterRedraw,
   toSRGB,
   useBlackText,
@@ -648,17 +649,11 @@ function chooseCategory(category: CategoryNode) {
   form.value?.clear('categoryId')
 }
 
-const shownDebts = computed(() => {
-  const needle = debtSearch.value.trim().toLowerCase()
-  if (!needle) {
-    return props.debts
-  }
-  return props.debts.filter((debt) =>
-    [debt.payee, debt.description]
-      .filter(Boolean)
-      .some((text) => text!.toLowerCase().includes(needle)),
-  )
-})
+const shownDebts = computed(() =>
+  props.debts.filter((debt) =>
+    matchesSearch(debtSearch.value, [debt.payee, debt.description]),
+  ),
+)
 
 const debtLabel = computed(() => {
   // the record is linked to a debt. show who's debt or the fact that it's a new debt

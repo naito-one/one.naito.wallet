@@ -142,6 +142,7 @@ export const labels = p.pgTable('labels', {
   walletId: p.uuid('wallet_id').notNull(),
   name: p.text().notNull(),
   color: p.text().notNull(),
+  created: p.timestamp({ withTimezone: true }).notNull(),
   ...syncColumns,
 })
 

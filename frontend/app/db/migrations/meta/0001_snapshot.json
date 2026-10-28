@@ -1,6 +1,6 @@
 {
-  "id": "68a31322-d73f-4213-8712-5a5aeec2de05",
-  "prevId": "2f8026b4-7f2f-4d4c-8b17-769cb7413f2b",
+  "id": "49ff9d51-4e5a-4eef-a6ad-c08e456e862a",
+  "prevId": "809f7df5-5f8e-4a89-96ee-5f0b328fa8a2",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -449,6 +449,12 @@
         "color": {
           "name": "color",
           "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created": {
+          "name": "created",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
         },
