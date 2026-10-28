@@ -20,7 +20,9 @@ defineEmits<{ requiresAccount: [] }>()
   <IconButton
     :label="
       $t(
-        `components.recordCreateButton.${accounts.length === 0 ? 'requiresAccount' : 'open'}`,
+        accounts.length === 0
+          ? 'general.requiresAccount'
+          : 'components.recordCreateButton.open',
       )
     "
     :tooltip="{ content: { side: sides.start } }"

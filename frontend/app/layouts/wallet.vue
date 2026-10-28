@@ -11,7 +11,8 @@ const showDevTools = useIsDev()
 const runtimeConfig = useRuntimeConfig()
 const { t, localeProperties } = useI18n()
 const route = useRoute()
-const { $sync } = useNuxtApp()
+const router = useRouter()
+
 const notFound = useWalletNotFound()
 
 // TODO: placeholder until the wallet menu's interface is designed
@@ -72,7 +73,14 @@ const routeName = computed(() => route.name?.toString())
 /**
  * Where the current page's back button leads. Undefined on pages showing the navigation menu
  */
-const backTo = computed(() => route.meta.backTo?.(route))
+const backTo = computed(() => {
+  const target = route.meta.backTo?.(route)
+  // if the user came from the target page, we keep its query, such as the chosen tab
+  const previous = router.options.history.state.back
+  return typeof previous === 'string' && previous.split('?')[0] === target
+    ? previous
+    : target
+})
 
 useHead({
   // unhead only tracks refs in the head input, so the parts are template params. otherwise the wallet's name would never reach the title

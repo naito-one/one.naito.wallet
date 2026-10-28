@@ -8,6 +8,8 @@ definePageMeta({
 })
 
 const route = useRoute()
+const router = useRouter()
+const { t } = useI18n()
 const { describePlanned } = useRecurrenceText()
 const sides = useInlineSides()
 
@@ -39,6 +41,30 @@ const loading = useFirstSync(
 
 const materialised = useMaterialisePlanned(walletId)
 
+const tab = computed(() => (route.query.tab === 'ended' ? 'ended' : 'active'))
+
+const tabItems = computed(() =>
+  (['active', 'ended'] as const).map((value) => ({
+    value,
+    label: t(`pages.wallets-walletId-planned.tabs.${value}`),
+  })),
+)
+
+/**
+ * Returns true if the planned payment has no occurrence left to come or to approve
+ */
+function ended(payment: (typeof planned.value)[number]) {
+  return (
+    !payment.nextDate &&
+    // we record the due occurrences of an auto-validated payment ourselves, so they never wait for approval
+    (payment.pending.length === 0 || payment.autoValidate)
+  )
+}
+
+const inTab = computed(() =>
+  planned.value.filter((payment) => ended(payment) === (tab.value === 'ended')),
+)
+
 const kind = ref<'all' | 'income' | 'expense' | 'transfer'>('all')
 const text = ref('')
 const sort = ref<'name' | 'next'>('next')
@@ -60,7 +86,7 @@ function kindOf(payment: (typeof planned.value)[number]) {
 
 const shown = computed(() => {
   const needle = text.value.trim().toLowerCase()
-  const matching = planned.value.filter((payment) => {
+  const matching = inTab.value.filter((payment) => {
     if (kind.value !== 'all' && kindOf(payment) !== kind.value) {
       return false
     }
@@ -101,7 +127,16 @@ const creating = ref(false)
       {{ $t('pages.wallets-walletId-planned.wallets-walletId-planned') }}
     </h2>
 
-    <ul v-if="loading && planned.length === 0" class="w-full">
+    <UTabs
+      color="secondary"
+      :content="false"
+      :model-value="tab"
+      :items="tabItems"
+      class="w-full"
+      @update:model-value="router.replace({ query: { tab: $event } })"
+    />
+
+    <ul v-if="loading && inTab.length === 0" class="w-full">
       <li class="p-2">
         <PlannedSkeleton />
       </li>
@@ -112,6 +147,10 @@ const creating = ref(false)
 
     <p v-else-if="planned.length === 0" class="text-muted text-center italic">
       {{ $t('pages.wallets-walletId-planned.empty') }}
+    </p>
+
+    <p v-else-if="inTab.length === 0" class="text-muted text-center italic">
+      {{ $t(`pages.wallets-walletId-planned.emptyTab.${tab}`) }}
     </p>
 
     <p v-else-if="shown.length === 0" class="text-muted text-center italic">
@@ -139,10 +178,17 @@ const creating = ref(false)
     <ul class="fixed inset-e-8 bottom-20 flex items-end gap-4 print:hidden">
       <li>
         <IconButton
-          :label="$t('general.createPlanned')"
+          :label="
+            $t(
+              accounts.length === 0
+                ? 'general.requiresAccount'
+                : 'general.createPlanned',
+            )
+          "
           :tooltip="{ content: { side: sides.start } }"
           square
           class="rounded-full p-5 shadow-lg"
+          :disabled="accounts.length === 0"
           @click="creating = true"
           icon="material-symbols:add-rounded"
           :ui="{ leadingIcon: 'size-5!' }"

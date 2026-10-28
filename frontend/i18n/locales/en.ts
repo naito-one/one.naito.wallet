@@ -357,7 +357,7 @@ export default {
     /**
      * Shown in place of the list of records when no record falls in the period being shown, on the records page and on a wallet's overview
      */
-    noRecords: 'No records to show',
+    noRecords: 'No records to show.',
     /**
      * Label of every button that creates a wallet: the one on the home page, the title of the modal it opens
      */
@@ -402,6 +402,10 @@ export default {
      * Label of every button that creates a planned payment: the floating button of the planned payments page, and the title and submit button of the modal it opens
      */
     createPlanned: 'Create planned payment',
+    /**
+     * Tooltip of the buttons that create a record, a debt or a planned payment. Shown while they are disabled because the wallet has no account yet
+     */
+    requiresAccount: 'You must create your first account before adding records',
     /**
      * Shown in the record list in place of the category of a transfer between two of the wallet's accounts, and used as the name of the wallet's transfers category when a wallet is created
      */
@@ -843,7 +847,7 @@ export default {
       /**
        * Shown in place of the list when the wallet has no account yet
        */
-      empty: 'No account yet. Create your first one!',
+      empty: 'No accounts yet. Create your first one!',
     },
     'wallets-walletId-records': {
       /**
@@ -892,6 +896,26 @@ export default {
        * Shown in place of the list when the wallet has planned payments but none matches the filter and the search
        */
       noMatch: 'No planned payment matches.',
+      tabs: {
+        /**
+         * Tab of the planned payments that still have a payment to come or one waiting for the user's approval
+         */
+        active: 'Active',
+        /**
+         * Tab of the planned payments whose schedule is over and that have no payment waiting for the user's approval
+         */
+        ended: 'Ended',
+      },
+      emptyTab: {
+        /**
+         * Shown in place of the list when the wallet has planned payments but none of them is active
+         */
+        active: 'No planned payment is active.',
+        /**
+         * Shown in place of the list when the wallet has planned payments but none of them has ended
+         */
+        ended: 'No planned payment has ended.',
+      },
     },
     'wallets-walletId-planned-plannedId': {
       /**
@@ -966,6 +990,30 @@ export default {
        * Heading of the debts that are settled or were closed. Also shown as the state of one such debt on its own page
        */
       closed: 'Closed',
+      tabs: {
+        /**
+         * Tab of the debts that are still running, lent or borrowed
+         */
+        open: 'Open',
+        /**
+         * Tab of the debts that are settled or were closed
+         */
+        closed: 'Closed',
+      },
+      /**
+       * Shown in place of the list when the wallet has no debt
+       */
+      empty: 'This wallet has no debt.',
+      emptyTab: {
+        /**
+         * Shown in place of the list when the wallet has debts but none of them is still running
+         */
+        open: 'No debt is open.',
+        /**
+         * Shown in place of the list when the wallet has debts but none of them is settled or closed
+         */
+        closed: 'No debt is closed.',
+      },
       /**
        * Button of the modal opened by "Create debt". Opens the form of a new record booked on a new debt
        */
@@ -1199,11 +1247,6 @@ export default {
        * Tooltip and accessible name of the button that opens the menu offering to create a record or a transfer
        */
       open: 'New record',
-      /**
-       * Tooltip and accessible name of the button that opens the menu offering to create a record or a transfer, shown while it is disabled because the wallet has no account yet
-       */
-      requiresAccount:
-        'You must create your first account before adding records',
     },
     recordFilter: {
       /**
