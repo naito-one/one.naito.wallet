@@ -2,7 +2,7 @@
 import * as z from 'zod'
 import * as schema from '~/db/schema'
 import { updateDebt } from '~/lib/debts'
-import { coercedString, runAfterRedraw } from '~/utils'
+import { coercedString, noOpenAutoFocus, runAfterRedraw } from '~/utils'
 
 const props = defineProps<{
   /**
@@ -63,13 +63,16 @@ async function onSubmit() {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="$t('general.editDebt')">
+  <UModal
+    v-model:open="open"
+    :content="noOpenAutoFocus"
+    :title="$t('general.editDebt')"
+  >
     <template #body>
       <UForm :schema="formSchema" :state="state" @submit="onSubmit">
         <UFormField required :label="$t('general.payee')" name="payee">
           <UInput
             v-model="state.payee"
-            autofocus
             :placeholder="$t('components.debtFormModal.payeePlaceholder')"
           />
         </UFormField>

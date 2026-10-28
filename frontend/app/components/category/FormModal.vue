@@ -9,7 +9,7 @@ import {
   updateCategory,
   type CategoryInput,
 } from '~/lib/categories'
-import { coercedString, runAfterRedraw } from '~/utils'
+import { coercedString, noOpenAutoFocus, runAfterRedraw } from '~/utils'
 
 const props = defineProps<{
   walletId: string
@@ -124,6 +124,7 @@ async function onSubmit() {
 <template>
   <UModal
     v-model:open="open"
+    :content="creating ? undefined : noOpenAutoFocus"
     :title="
       creating ? $t('general.createCategory') : $t('general.editCategory')
     "
@@ -131,7 +132,11 @@ async function onSubmit() {
     <template #body>
       <UForm :schema="formSchema" :state="state" @submit="onSubmit">
         <UFormField required :label="$t('general.name')" name="name">
-          <UInput v-model="state.name" :disabled="namedByApp" autofocus />
+          <UInput
+            v-model="state.name"
+            :disabled="namedByApp"
+            :autofocus="creating"
+          />
         </UFormField>
 
         <UFormField

@@ -57,6 +57,13 @@ export async function runAfterRedraw() {
   })
 }
 
+/**
+ * `content` prop for a `UModal` or `UPopover`. Stops it from focusing its first field when it opens. On mobile, a focused field opens the keyboard and shifts the layout
+ */
+export const noOpenAutoFocus = {
+  onOpenAutoFocus: (event: Event) => event.preventDefault(),
+}
+
 const black = new Color('black')
 const white = new Color('white')
 

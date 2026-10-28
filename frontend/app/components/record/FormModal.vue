@@ -1117,7 +1117,6 @@ watch(
               type="text"
               inputmode="numeric"
               placeholder="0"
-              autofocus
             />
             <label for="amount" class="text-3xl">{{ currency }}</label>
           </div>

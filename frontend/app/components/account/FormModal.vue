@@ -9,7 +9,7 @@ import {
   type BalanceInput,
 } from '~/lib/accounts'
 import { toMoney } from '~/lib/money'
-import { coercedString, runAfterRedraw } from '~/utils'
+import { coercedString, noOpenAutoFocus, runAfterRedraw } from '~/utils'
 
 const props = defineProps<{
   walletId: string
@@ -130,6 +130,7 @@ async function onSubmit() {
 <template>
   <UModal
     v-model:open="open"
+    :content="creating ? undefined : noOpenAutoFocus"
     :title="creating ? $t('general.createAccount') : $t('general.editAccount')"
   >
     <template #body>
@@ -137,7 +138,7 @@ async function onSubmit() {
         <UFormField required :label="$t('general.name')" name="name">
           <UInput
             v-model="state.name"
-            autofocus
+            :autofocus="creating"
             :placeholder="$t('components.accountFormModal.namePlaceholder')"
           />
         </UFormField>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useVirtualizer } from '@tanstack/vue-virtual'
 import { categoryIconNames } from '~/lib/categoryIcons'
+import { noOpenAutoFocus } from '~/utils'
 
 const icon = defineModel<string>({ required: true })
 
@@ -58,7 +59,7 @@ function choose(name: string) {
 </script>
 
 <template>
-  <UPopover v-model:open="open">
+  <UPopover v-model:open="open" :content="noOpenAutoFocus">
     <UButton
       color="neutral"
       variant="outline"
@@ -73,7 +74,6 @@ function choose(name: string) {
           icon="i-material-symbols-search-rounded"
           :placeholder="$t('components.categoryIconPicker.search')"
           :loading="names.length === 0"
-          autofocus
           class="w-full"
         />
         <div

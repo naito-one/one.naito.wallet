@@ -4,7 +4,7 @@ import * as z from 'zod'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import { DEFAULT_CURRENCY } from '~/lib/accounts'
-import { coercedString, runAfterRedraw } from '~/utils'
+import { coercedString, noOpenAutoFocus, runAfterRedraw } from '~/utils'
 
 const wallet = defineModel<schema.Wallet | null>({ required: true })
 
@@ -61,11 +61,15 @@ async function onSubmit() {
 }
 </script>
 <template>
-  <UModal v-model:open="open" :title="$t('components.walletEditModal.title')">
+  <UModal
+    v-model:open="open"
+    :content="noOpenAutoFocus"
+    :title="$t('components.walletEditModal.title')"
+  >
     <template #body>
       <UForm :schema="formSchema" :state="state" @submit="onSubmit">
         <UFormField required :label="$t('general.name')" name="name">
-          <UInput v-model="state.name" autofocus />
+          <UInput v-model="state.name" />
         </UFormField>
 
         <UFormField

@@ -2,7 +2,7 @@
 import * as z from 'zod'
 import * as schema from '~/db/schema'
 import { createLabel, DEFAULT_LABEL_COLOR, updateLabel } from '~/lib/labels'
-import { coercedString, runAfterRedraw } from '~/utils'
+import { coercedString, noOpenAutoFocus, runAfterRedraw } from '~/utils'
 
 const props = defineProps<{
   walletId: string
@@ -79,6 +79,7 @@ async function onSubmit() {
 <template>
   <UModal
     v-model:open="open"
+    :content="creating ? undefined : noOpenAutoFocus"
     :title="creating ? $t('general.createLabel') : $t('general.editLabel')"
   >
     <template #body>
@@ -86,7 +87,7 @@ async function onSubmit() {
         <UFormField required :label="$t('general.name')" name="name">
           <UInput
             v-model="state.name"
-            autofocus
+            :autofocus="creating"
             :placeholder="$t('components.labelFormModal.namePlaceholder')"
           />
         </UFormField>
