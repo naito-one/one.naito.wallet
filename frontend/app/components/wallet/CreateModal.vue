@@ -34,6 +34,8 @@ const formSchema = computed(() =>
 
 type Schema = z.output<typeof formSchema.value>
 
+const form = useTemplateRef('form')
+
 const state = reactive<Schema>({
   name: '',
   currency: DEFAULT_CURRENCY,
@@ -93,6 +95,8 @@ async function read(chosen: File | null | undefined) {
     detection.value = found
     if (!state.name && found.wallet.name) {
       state.name = found.wallet.name
+      // the form only validates on input events, so we validate the prefilled name ourselves
+      await form.value?.validate({ name: 'name', silent: true })
     }
     if (
       !currencyPicked.value &&
@@ -185,7 +189,7 @@ async function onSubmit() {
 <template>
   <UModal v-model:open="open" :title="$t('general.createWallet')">
     <template #body>
-      <UForm :schema="formSchema" :state="state" @submit="onSubmit">
+      <UForm ref="form" :schema="formSchema" :state="state" @submit="onSubmit">
         <UFormField required :label="$t('general.name')" name="name">
           <UInput v-model="state.name" autofocus />
         </UFormField>
