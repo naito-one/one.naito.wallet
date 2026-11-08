@@ -1,17 +1,20 @@
+import { Duration } from 'luxon'
 import { and, eq, gt, ne } from 'drizzle-orm'
 import { db, type Executor } from '../db/database'
-import { sessions } from '../db/schema'
+import { sessions, users } from '../db/schema'
 import { HASH, PRG } from '../lib/crypto'
+import { accountActive } from '../lib/shared'
+import { AccountInactiveError, SessionEndedError } from '../sync/types'
 
 /**
  * How long a session lives after its last use, in ms
  */
-const SESSION_TTL = 30 * 24 * 60 * 60 * 1000
+const SESSION_TTL = Duration.fromObject({ days: 30 }).toMillis()
 
 /**
  * How often we push back the expiry of a session in use, in ms. This way we write to an active session at most once per interval
  */
-const RENEWAL_INTERVAL = 24 * 60 * 60 * 1000
+const RENEWAL_INTERVAL = Duration.fromObject({ days: 1 }).toMillis()
 
 export interface IssuedSession {
   /**
@@ -71,20 +74,53 @@ export async function findSession(token: string) {
 }
 
 /**
- * Returns true if the session `id` exists and hasn't expired
+ * Find the payment state of the account of the session `id`, if the session exists and hasn't expired
  *
- * Unlike `findSession`, we don't push back the expiry, because a stream calls this on every batch and push. We lock the row until the transaction of `executor` ends, so deleting the session waits for a batch checked against it to be stored
+ * We lock the session row until the transaction of `executor` ends, so deleting the session waits for a batch checked against it to be stored
+ *
+ * @throws SessionEndedError when the session doesn't exist or expired
  */
-export async function sessionActive(
+async function lockCaller(id: string, executor: Executor) {
+  const [found] = await executor
+    .select({ paidUntil: users.paidUntil, lifetime: users.lifetime })
+    .from(sessions)
+    .innerJoin(users, eq(users.id, sessions.userId))
+    .where(and(eq(sessions.id, id), gt(sessions.expiresAt, new Date())))
+    .for('share', { of: sessions })
+  if (!found) {
+    throw new SessionEndedError('This session has ended')
+  }
+  return found
+}
+
+/**
+ * Check that the session `id` exists and hasn't expired. Enough to read, whatever the account paid
+ *
+ * Unlike `findSession`, we don't push back the expiry, because a stream calls this on every batch and push
+ *
+ * @throws SessionEndedError when the session doesn't exist or expired
+ */
+export async function checkCaller(
   id: string,
   executor: Executor = db,
-): Promise<boolean> {
-  const [found] = await executor
-    .select({ id: sessions.id })
-    .from(sessions)
-    .where(and(eq(sessions.id, id), gt(sessions.expiresAt, new Date())))
-    .for('share')
-  return found !== undefined
+): Promise<void> {
+  await lockCaller(id, executor)
+}
+
+/**
+ * Check that the session `id` exists and hasn't expired, and that its account may upload
+ *
+ * @throws SessionEndedError when the session doesn't exist or expired
+ * @throws AccountInactiveError when the account hasn't paid, and its grace period ended
+ */
+export async function checkWriter(
+  id: string,
+  executor: Executor = db,
+): Promise<void> {
+  const { paidUntil, lifetime } = await lockCaller(id, executor)
+  if (!accountActive(paidUntil, lifetime, new Date())) {
+    throw new AccountInactiveError('This account has no active subscription')
+  }
 }
 
 export async function deleteSession(id: string) {

@@ -12,6 +12,7 @@ import { TestStream } from './testStream'
 import { SyncDomainType, SyncStore } from './types'
 // registers every sync table
 import './tables'
+import { DateTime } from 'luxon'
 
 // runs a sync stream against Postgres, with the real triggers and change notifications
 // notifications are only sent on commit, so these fixtures are committed and cleaned up
@@ -43,7 +44,8 @@ function open(
     {
       store,
       events: pgSyncEvents,
-      sessionActive: async () => true,
+      checkCaller: async () => {},
+      checkWriter: async () => {},
     },
   ).catch(() => {})
   return { stream, run }
@@ -143,7 +145,11 @@ describe('a sync stream', () => {
       const { stream, run } = open(userId, walletId)
       const account = sealedRow({
         walletId,
-        opTime: new Date(Date.now() + MAX_CLOCK_SKEW + 60 * 1000).toISOString(),
+        opTime: DateTime.utc()
+          .plus(MAX_CLOCK_SKEW)
+          .plus({ minutes: 1 })
+          .toJSDate()
+          .toISOString(),
       })
       const record = sealedRow({
         accountId: account.id,
@@ -243,7 +249,11 @@ describe('a sync stream', () => {
       const accepted = account({})
       const notUuid = account({ id: 'not-a-uuid' })
       const ahead = account({
-        opTime: new Date(Date.now() + MAX_CLOCK_SKEW + 60 * 1000).toISOString(),
+        opTime: DateTime.utc()
+          .plus(MAX_CLOCK_SKEW)
+          .plus({ minutes: 1 })
+          .toJSDate()
+          .toISOString(),
       })
 
       await stream.push({

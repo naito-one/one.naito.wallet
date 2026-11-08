@@ -24,3 +24,13 @@ export async function orBadRequest<T>(promise: Promise<T>): Promise<T> {
 export function translated(error: APIError, i18n: ErrorKey): APIError {
   return error.withDetails({ i18n })
 }
+
+/**
+ * Refuse a request that only an account with time paid may make, such as starting a key rotation. The grace period doesn't count
+ */
+export function paymentRequired(): APIError {
+  return translated(
+    APIError.failedPrecondition('this account has no time paid'),
+    'paymentRequired',
+  )
+}

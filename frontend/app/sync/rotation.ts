@@ -1,3 +1,4 @@
+import { Duration } from 'luxon'
 import { and, eq, ne, not, notInArray } from 'drizzle-orm'
 import { reactive, watch } from 'vue'
 import * as schema from '../db/schema'
@@ -10,6 +11,7 @@ import {
   setDomainKey,
   setRotatingKey,
 } from '../lib/keyring'
+import { TranslatedError } from '../lib/errors'
 import { fromBase64 } from '../utils'
 import { buildConflictUpdateColumns, delay } from '../lib/shared'
 import type { SyncEngine } from './engine'
@@ -37,8 +39,13 @@ export interface RotationDeps {
    *
    * @param takeOver Move the flag to the current session when another one holds it
    * @returns The lease of the lock the current session holds, the same one if it already held it. Null if another session holds it
+   * @throws PaymentRequiredError if the account has no time paid
    */
   lock: (walletId: string, takeOver?: boolean) => Promise<string | null>
+  /**
+   * Resolve once the server says the account is paid again, or once the user logs out
+   */
+  whenPaid: () => Promise<void>
   /**
    * `GET /api/wallets/:id/rotation`
    */
@@ -73,14 +80,23 @@ export class LockedElsewhereError extends Error {}
 export class TakenOverError extends Error {}
 
 /**
+ * The account has no time paid, so the server refused the rotation lock
+ */
+export class PaymentRequiredError extends TranslatedError {
+  constructor(message: string) {
+    super('paymentRequired', message)
+  }
+}
+
+/**
  * Timeout in ms for uploading a rotated wallet
  */
 // longer than an ordinary settle, because every row of the wallet is uploaded
-const SETTLE_TIMEOUT = 10 * 60 * 1000
+const SETTLE_TIMEOUT = Duration.fromObject({ minutes: 10 }).toMillis()
 /**
  * Delay in ms before retrying a failed rotation
  */
-const DEFAULT_RETRY_DELAY = 30 * 1000
+const DEFAULT_RETRY_DELAY = Duration.fromObject({ seconds: 30 }).toMillis()
 
 /**
  * Returns true if two lists of kept grants have the same grants, users and access levels, in any order
@@ -153,6 +169,7 @@ export class KeyRotation {
    * @param fromLocalCopy Take over the rotation another device started, see `takeOver`
    * @throws Error if the session isn't trusted. Its local database is cleared when the tab closes, so the wallet would stay locked
    * @throws LockedElsewhereError if another session is rotating the wallet
+   * @throws PaymentRequiredError if the account has no time paid
    * @throws TakenOverError if another session took the rotation over while it ran
    */
   async rotate(
@@ -175,14 +192,15 @@ export class KeyRotation {
     try {
       await this.run(walletId)
     } catch (err) {
-      if (err instanceof LockedElsewhereError) {
-        // a rotation this call started never took the flag, so we discard it. an older one waits for `takeOver`
-        if (started) {
-          await this.discard(walletId)
-          this.track(walletId, 'rotating', false)
-        } else {
-          this.track(walletId, 'stuck', true)
-        }
+      const neverLocked =
+        err instanceof LockedElsewhereError ||
+        err instanceof PaymentRequiredError
+      // a rotation this call started never took the flag, so we discard it. an older one waits for `takeOver` or for the payment
+      if (started && neverLocked) {
+        await this.discard(walletId)
+        this.track(walletId, 'rotating', false)
+      } else if (err instanceof LockedElsewhereError) {
+        this.track(walletId, 'stuck', true)
       }
       throw err
     }
@@ -323,6 +341,10 @@ export class KeyRotation {
         }
         if (err instanceof TakenOverError) {
           return
+        }
+        if (err instanceof PaymentRequiredError) {
+          await this.deps.whenPaid()
+          continue
         }
         console.error(`Rotating wallet ${walletId} failed, trying again`, err)
         await delay(this.deps.retryDelay ?? DEFAULT_RETRY_DELAY)

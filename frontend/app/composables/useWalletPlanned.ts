@@ -6,6 +6,7 @@ import {
   unsettledOccurrences,
   type Occurrence,
 } from '~/lib/planned'
+import { Duration } from 'luxon'
 
 /**
  * Planned payment with its computed schedule
@@ -26,7 +27,7 @@ export type PlannedWithSchedule = schema.Planned & {
  * Clock tick in milliseconds
  */
 // occurrences come due at a minute's resolution at best
-const TICK = 60_000
+const TICK = Duration.fromObject({ minutes: 1 }).toMillis()
 
 /**
  * Current time, updated every `TICK`, so due occurrences show up on their own

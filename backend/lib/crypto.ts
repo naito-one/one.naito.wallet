@@ -1,5 +1,5 @@
 import { hash, verify } from '@node-rs/argon2'
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 
 /**
  * Cryptographically secure random generator returning `L` bytes (docs/security-whitepaper.md, Section 4)
@@ -13,6 +13,15 @@ export const PRG: (L: number) => Buffer = randomBytes
  */
 export function HASH(x: string | Buffer): Buffer {
   return createHash('sha256').update(x).digest()
+}
+
+/**
+ * Returns true if `given` equals `secret`, in constant time
+ *
+ * We compare their `HASH`es, so the lengths always match and the time doesn't reveal the length of `secret`
+ */
+export function sameSecret(given: string, secret: string): boolean {
+  return timingSafeEqual(HASH(given), HASH(secret))
 }
 
 /**

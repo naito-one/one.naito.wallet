@@ -11,7 +11,7 @@ import {
 } from './engine'
 import { createDrizzleSyncStore } from './store'
 import { pgSyncEvents } from './events'
-import { sessionActive } from '../sessions/sessions.service'
+import { checkCaller, checkWriter } from '../sessions/sessions.service'
 import { SyncDomainType } from './types'
 import type { Executor } from '../db/database'
 // registers every sync table as an import side effect
@@ -40,7 +40,8 @@ export const syncStream = api.streamInOut<
     const deps = {
       store: createDrizzleSyncStore(),
       events: pgSyncEvents,
-      sessionActive: (executor: Executor) => sessionActive(sessionId, executor),
+      checkCaller: (executor: Executor) => checkCaller(sessionId, executor),
+      checkWriter: (executor: Executor) => checkWriter(sessionId, executor),
     }
     try {
       await runSyncStream(

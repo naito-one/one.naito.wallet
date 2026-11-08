@@ -35,14 +35,15 @@ const dockItems: DockItem[] = [
 ]
 </script>
 <template>
-  <nav class="fixed bottom-0 left-0 flex w-full justify-center">
+  <nav class="sticky bottom-0 flex w-full justify-center">
     <ul
-      class="bg-default border-accented flex grow border-t sm:max-w-md sm:rounded-t-lg sm:border-x"
+      class="bg-default dark:bg-elevated border-accented flex grow border-t sm:max-w-md sm:rounded-t-lg sm:border-x"
     >
       <li class="grow basis-0" v-for="item in dockItems">
+        <!-- 11.75 so it's exactly 12 with the 1px border, so the sticky elements don't shift when we reach the bottom-->
         <IconLink
           :label="$t(item.label)"
-          class="group/nav flex h-12 items-center justify-center"
+          class="group/nav flex h-11.75 items-center justify-center"
           active-class="is-active"
           :to="item.to"
         >

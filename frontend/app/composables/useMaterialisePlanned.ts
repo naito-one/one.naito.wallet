@@ -1,3 +1,4 @@
+import { Duration } from 'luxon'
 import { eq, getTableColumns } from 'drizzle-orm'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
@@ -6,12 +7,12 @@ import { materialisePlanned, nextDue, validatesItself } from '~/lib/planned'
 /**
  * How long before an occurrence comes due we set the exact timer. A long timer drifts, so we wake up early and set a short one
  */
-const LEAD = 60_000
+const LEAD = Duration.fromObject({ minutes: 1 }).toMillis()
 
 /**
  * Longest timer we set, so a timer paused while the device slept is late by at most this much
  */
-const LONGEST_SLEEP = 3_600_000
+const LONGEST_SLEEP = Duration.fromObject({ hours: 1 }).toMillis()
 
 /**
  * Write the records of every due occurrence of the planned payments that validate themselves, again whenever those payments change or one of their occurrences comes due

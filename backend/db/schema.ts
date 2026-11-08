@@ -100,7 +100,88 @@ export const users = p.pgTable('users', {
    * Returned with `salt` at login, because the client needs it to derive `authKey`
    */
   cipherSuite: p.text('cipher_suite').notNull(),
+
+  /**
+   * End of the time paid for. Null until the user first pays (docs/security-whitepaper.md, Section 9)
+   */
+  paidUntil: p.timestamp('paid_until', { withTimezone: true }),
+
+  /**
+   * True for an account that never expires. It can't be bought. An admin sets it by hand for beta testers and development accounts
+   *
+   * A separate column from `paidUntil`, because Postgres `infinity` doesn't fit a JS `Date`
+   */
+  lifetime: p.boolean().notNull().default(false),
 })
+
+/**
+ * Payments started by a user and not credited yet, or recurring payments still running (docs/security-whitepaper.md, Section 9). Never synced
+ *
+ * A deposit links an account to a payment, so it holds only what crediting needs
+ */
+export const deposits = p.pgTable(
+  'deposits',
+  {
+    id: p.uuid().primaryKey().default(defaultUuid),
+    userId: p
+      .uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /**
+     * Digits the payer writes on the payment, and the `merchantReference` of its PostFinance transactions
+     */
+    transactionId: p.text('transaction_id').notNull().unique(),
+    /**
+     * Months between two charges of a recurring payment. Null for a single payment, whose deposit we delete once credited
+     */
+    recurringInterval: p.integer('recurring_interval'),
+    /**
+     * The UTC day the deposit was created, or last credited if it is recurring. The cleanup deletes the deposit when its next payment is 90 days late
+     *
+     * We don't store a full datetime because we don't need to
+     */
+    updatedOn: p
+      .date('updated_on', { mode: 'string' })
+      .notNull()
+      .default(sql`(now() at time zone 'utc')::date`),
+    /**
+     * The PostFinance token that renewals of a recurring card deposit charge. Stored by its first payment
+     *
+     * When the user cancels the deposit, we delete the token at once
+     */
+    tokenId: p.bigint('token_id', { mode: 'number' }),
+    /**
+     * The UTC day the renewal scheduler next looks at the deposit. Set whenever `tokenId` is
+     */
+    nextChargeOn: p.date('next_charge_on', { mode: 'string' }),
+    /**
+     * The last PostFinance transaction we started for the deposit, for its payment page or a renewal charge. Cleared when a payment is credited
+     */
+    chargeTransactionId: p.bigint('charge_transaction_id', { mode: 'number' }),
+  },
+  (table) => [p.index().on(table.nextChargeOn), p.index().on(table.tokenId)],
+)
+
+/**
+ * PostFinance transactions we already credited or refunded, so a retried webhook delivery or a renewal changes nothing. Never linked to a user
+ */
+export const postFinanceTransactions = p.pgTable('postfinance_transactions', {
+  id: p.bigint({ mode: 'number' }).primaryKey(),
+  handledAt: p
+    .timestamp('handled_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+})
+
+/**
+ * PostFinance tokens of deleted accounts, which the cleanup still has to delete at PostFinance. Never linked to a user
+ */
+export const postFinanceTokenDeletions = p.pgTable(
+  'postfinance_token_deletions',
+  {
+    tokenId: p.bigint('token_id', { mode: 'number' }).primaryKey(),
+  },
+)
 
 /**
  * Logged-in clients. We only store a hash of the bearer token, so a database dump can't be used to log in
@@ -154,7 +235,7 @@ export const walletGrants = p.pgTable(
     /**
      * The user who signed `signature`
      */
-    // no ON DELETE rule, because deleting a user who issued grants is still an open decision (docs/decisions.md)
+    // no ON DELETE rule. Deleting an account deletes every wallet it issued a grant on first, see `deleteAccount`
     grantedBy: p
       .uuid('granted_by')
       .notNull()
@@ -435,6 +516,7 @@ export const recordLabels = p.pgTable(
 
 export type User = typeof users.$inferSelect
 export type Session = typeof sessions.$inferSelect
+export type Deposit = typeof deposits.$inferSelect
 export type WalletGrant = typeof walletGrants.$inferSelect
 export type WalletRotation = typeof walletRotations.$inferSelect
 export type KnownUser = typeof knownUsers.$inferSelect

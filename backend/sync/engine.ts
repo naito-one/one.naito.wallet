@@ -1,6 +1,7 @@
+import { Duration } from 'luxon'
 import type { Executor } from '../db/database'
 import { isRefusedValue } from '../lib/postgres'
-import { FINAL_REFUSALS, MAX_CLOCK_SKEW } from '../lib/shared'
+import { FINAL_REFUSALS, isUuid, MAX_CLOCK_SKEW } from '../lib/shared'
 import { getRegistration } from './registry'
 import {
   Caller,
@@ -11,6 +12,7 @@ import {
   ProtectionError,
   Refusal,
   Row,
+  AccountInactiveError,
   SessionEndedError,
   SyncDomainType,
   SyncError,
@@ -49,7 +51,7 @@ export interface SyncHandshake {
 // a row gets its `syncedAt` when written, but is only visible once its transaction commits
 // a row committed after the client's last row can still carry an older `syncedAt`, so it would fall before the cursor
 // sending a row twice is harmless
-export const LAST_ONLINE_MARGIN = 60 * 1000
+export const LAST_ONLINE_MARGIN = Duration.fromObject({ minutes: 1 }).toMillis()
 
 /**
  * How many rows each message of the initial sync carries at most
@@ -57,8 +59,6 @@ export const LAST_ONLINE_MARGIN = 60 * 1000
  * The client stores each message in its own transaction and moves the cursor after it, so a large domain doesn't hold its local database in one long transaction
  */
 export const INITIAL_PAGE_SIZE = 500
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /**
  * The rows of a batch for one registration of the stream's domain type
@@ -144,9 +144,18 @@ export interface SyncDeps {
   store: SyncStore
   events: SyncEvents
   /**
-   * Returns true if the session that opened the stream still exists and hasn't expired. Reads through `executor`
+   * Checks that the session that opened the stream still exists and hasn't expired. Reads through `executor`
+   *
+   * @throws SessionEndedError when the session ended
    */
-  sessionActive: (executor: Executor) => Promise<boolean>
+  checkCaller: (executor: Executor) => Promise<void>
+  /**
+   * Checks like `checkCaller`, and that the account may upload. Reads through `executor`
+   *
+   * @throws SessionEndedError when the session ended
+   * @throws AccountInactiveError when the account hasn't paid
+   */
+  checkWriter: (executor: Executor) => Promise<void>
 }
 
 /**
@@ -193,6 +202,9 @@ export function toSyncError(err: unknown): SyncError {
   }
   if (err instanceof SessionEndedError) {
     return { code: 'unauthenticated', message: err.message }
+  }
+  if (err instanceof AccountInactiveError) {
+    return { code: 'failed_precondition', message: err.message }
   }
   return { code: 'internal', message: 'Internal error' }
 }
@@ -317,9 +329,9 @@ async function prepareWrites(
 
 export interface AcceptOptions {
   /**
-   * For a stream, checks that its session is still active. It runs in the same transaction, so a batch can't be stored after its session ended. When not given, the caller must check the session in the store's transaction
+   * For a stream, checks that its session is still active and its account may upload. It runs in the same transaction, so a batch can't be stored after its session ended. When not given, the caller must check the session in the store's transaction
    */
-  sessionActive?: SyncDeps['sessionActive']
+  checkWriter?: SyncDeps['checkWriter']
   /**
    * Id of the stream writing. Its listener skips the notifications of these rows
    */
@@ -504,7 +516,7 @@ function refuseOrphans(
  *
  * We store the segments in order, and every row we don't refuse. We return the refused rows with the reason. A row whose parent was refused earlier in the batch is refused as `aborted`. An error about the whole batch, such as an ended session or lost access, is thrown and stores nothing
  *
- * @throws SessionEndedError when `options.sessionActive` returns false
+ * @throws SessionEndedError or AccountInactiveError from `options.checkWriter`
  * @throws SyncPermissionError when `caller` has no access to `domainId`
  * @throws InvalidRowError when a row has no id, or a segment names a table outside `domainType`
  * @throws SyncRefusalError from the domain type's access checks, such as while another session rotates the wallet of a wallet domain
@@ -517,11 +529,9 @@ export function acceptWrites(
   store: SyncStore,
   options: AcceptOptions = {},
 ): Promise<Accepted> {
-  const { sessionActive } = options
+  const { checkWriter } = options
   return store.transaction(async (tx) => {
-    if (sessionActive && !(await sessionActive(tx.executor))) {
-      throw new SessionEndedError('This session has ended')
-    }
+    await checkWriter?.(tx.executor)
     const read = segments.map(({ table, rows }) => {
       const config = getRegistration(domainType, table)
       return { config, incoming: rows, ...readRows(config, rows) }
@@ -687,9 +697,7 @@ export async function runSyncStream(
         return
       }
       // Encore only checks the session at the handshake. a session ended during the stream is caught here and in `acceptWrites`
-      if (!(await deps.sessionActive(store.executor))) {
-        throw new SessionEndedError('This session has ended')
-      }
+      await deps.checkCaller(store.executor)
       // access can be revoked, or a rotation can start, while the stream is open
       if (!(await domainType.canAccess(caller, domainId, store.executor))) {
         throw new SyncPermissionError(
@@ -735,6 +743,7 @@ export async function runSyncStream(
 
   try {
     const filters = initialFilters(domainType, handshake)
+    await deps.checkCaller(store.executor)
     if (!(await domainType.canAccess(caller, domainId, store.executor))) {
       throw new SyncPermissionError(
         `You do not have permission to access this "${domainType.name}" domain`,
@@ -783,7 +792,7 @@ export async function runSyncStream(
         incoming.segments,
         store,
         {
-          sessionActive: deps.sessionActive,
+          checkWriter: deps.checkWriter,
           origin,
         },
       )
@@ -793,7 +802,7 @@ export async function runSyncStream(
       const final = accepted.refused.filter(
         ({ id, error }) =>
           // Postgres can't compare an id that isn't a UUID, and we never stored one
-          UUID.test(id) && FINAL_REFUSALS.includes(toSyncError(error).code),
+          isUuid(id) && FINAL_REFUSALS.includes(toSyncError(error).code),
       )
       for (const config of domainType.registrations) {
         const ids = final

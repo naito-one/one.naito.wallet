@@ -13,6 +13,7 @@ import {
   recordLabels,
   sessions,
   users,
+  type User,
   walletGrants,
   walletRotations,
   wallets,
@@ -20,6 +21,7 @@ import {
 import { acceptWrites } from '../engine'
 import { createDrizzleSyncStore } from '../store'
 import { Caller, Refusal, Row, SyncTableConfig } from '../types'
+import { DateTime } from 'luxon'
 
 // fixtures for the `*.db.test.ts` suites
 // nothing reads key material, so binary columns hold one byte and cipher suites are placeholders
@@ -29,7 +31,7 @@ const MATERIAL = Buffer.from([0]).toString('base64')
 /**
  * Date of every fixture. Old enough that an incremental sync from it covers every row a test wrote
  */
-export const BEFORE = new Date(Date.now() - 60 * 1000)
+export const BEFORE = DateTime.utc().minus({ minutes: 1 }).toJSDate()
 
 /**
  * Newer than every fixture, so last-write-wins keeps a write with this date. Close enough to the server's clock to be accepted
@@ -125,10 +127,18 @@ export function createFixtures(executor: Executor = db) {
   const walletIds: string[] = []
 
   return {
-    async user(): Promise<string> {
+    /**
+     * Create a user. A lifetime account unless `payment` says otherwise, so it may sync
+     */
+    async user(
+      payment: Partial<Pick<User, 'paidUntil' | 'lifetime'>> = {
+        lifetime: true,
+      },
+    ): Promise<string> {
       const [user] = await executor
         .insert(users)
         .values({
+          ...payment,
           username: crypto.randomUUID(),
           salt: MATERIAL,
           authKeyHash: 'hash',
@@ -256,7 +266,7 @@ export function createFixtures(executor: Executor = db) {
      */
     async session(
       userId: string,
-      expiresAt = new Date(Date.now() + 60 * 1000),
+      expiresAt = DateTime.utc().plus({ minutes: 1 }).toJSDate(),
     ) {
       const [session] = await executor
         .insert(sessions)

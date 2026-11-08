@@ -1,7 +1,9 @@
+import { Duration } from 'luxon'
+
 /**
  * Ping interval in milliseconds
  */
-const INTERVAL = 45000
+const INTERVAL = Duration.fromObject({ seconds: 45 }).toMillis()
 
 export default async function usePing(ws: WebSocket) {
   let interval: ReturnType<typeof setInterval>

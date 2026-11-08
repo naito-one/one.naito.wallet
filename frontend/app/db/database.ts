@@ -1,3 +1,4 @@
+import { Duration } from 'luxon'
 import type { PGliteInterfaceExtensions } from '@electric-sql/pglite'
 import { live } from '@electric-sql/pglite/live'
 import { PGliteWorker } from '@electric-sql/pglite/worker'
@@ -80,7 +81,7 @@ export const flushFailures = shallowRef(0)
  * Timeout in ms of `drainDatabase`
  */
 // a worker whose leader left mid-request never answers
-const DRAIN_TIMEOUT = 3000
+const DRAIN_TIMEOUT = Duration.fromObject({ seconds: 3 }).toMillis()
 
 export type LocalPg = PGliteWorker &
   PGliteInterfaceExtensions<{ live: typeof live }>

@@ -126,7 +126,7 @@ A rotation survives the device restarting or going offline, and another of the o
 
 ## Sessions, devices and tabs
 
-Logging in creates a **session**. The server checks the session again before every row it accepts and every row it sends, so logging out, or changing your password on another device, cuts off a connection that is already open.
+Logging in creates a **session**. The server checks the session again before every row it accepts and every row it sends, so logging out, or changing your password on another device, cuts off a connection that is already open. An account whose subscription ended can still download its wallets, but the server refuses its uploads once a grace period of 7 days is over. During the grace period it can't change who its wallets are shared with or its password, since both start a key rotation, but a rotation already started can finish. Deleting the account is always possible, and deletes every wallet it owns.
 
 When you log in, you say whether you trust the device. On a trusted device, the session and the local database stay after you close the app. On an untrusted one, closing the tab logs out and clears the local database.
 
@@ -136,15 +136,16 @@ All tabs of the app in one browser share one local database. It runs in a backgr
 
 The server is one [Encore](https://encore.dev) application written in TypeScript, backed by Postgres. Its services are:
 
-| Service    | Responsibility                                                                                    |
-| ---------- | ------------------------------------------------------------------------------------------------- |
-| `auth`     | Identifies the caller of every authenticated request from their session token                     |
-| `sessions` | Logging in and out                                                                                |
-| `users`    | Registering accounts, publishing public keys, and changing the password                           |
-| `sync`     | The sync endpoint, and a registration per synchronised table that says how its rows are protected |
-| `wallets`  | Fetching wallets, and the rotation lock                                                           |
-| `cleanup`  | Hard deleting, every few hours, the rows no device can bring back, and expired sessions           |
-| `spa`      | Serving the app itself on every path no other endpoint claims                                     |
+| Service    | Responsibility                                                                                                                                        |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auth`     | Identifies the caller of every authenticated request from their session token                                                                         |
+| `sessions` | Logging in and out                                                                                                                                    |
+| `users`    | Registering accounts, publishing public keys, changing the password, and the paid-user count                                                          |
+| `sync`     | The sync endpoint, and a registration per synchronised table that says how its rows are protected                                                     |
+| `wallets`  | Fetching wallets, and the rotation lock                                                                                                               |
+| `deposits` | Payments: starting them, crediting them from provider webhooks or by an admin, charging the renewals of card payments every few hours, and cancelling |
+| `cleanup`  | Hard deleting, every few hours, the rows no device can bring back, expired sessions, and deposits nobody pays any more                                |
+| `spa`      | Serving the app itself on every path no other endpoint claims                                                                                         |
 
 Most of what the server knows about a table lives in its sync registration: which domain a row belongs to, who may read and write that domain, and which fields a user may not change. The sync engine itself is generic and knows nothing about wallets beyond these registrations.
 
@@ -169,3 +170,4 @@ The app ships as one Docker image: the server, with the app built as static file
 | Server sync engine              | `backend/sync/engine.ts`                                   |
 | Per-table rules                 | `backend/sync/tables/`                                     |
 | Database schema and triggers    | `backend/db/schema.ts`, `backend/db/migrations/`           |
+| Payments and providers          | `backend/deposits/`, `postfinance.ts`, `renewals.timer.ts` |

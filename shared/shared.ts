@@ -1,3 +1,4 @@
+import { Duration } from 'luxon'
 import { getTableColumns, SQL, sql } from 'drizzle-orm'
 import { PgTable } from 'drizzle-orm/pg-core'
 
@@ -6,6 +7,17 @@ import { PgTable } from 'drizzle-orm/pg-core'
  */
 export function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+/**
+ * Returns true if the string is a UUID, in any version
+ *
+ * Postgres and PGlite throw on a `uuid` comparison against anything else, so check untrusted ids with this first
+ */
+export function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    value,
+  )
 }
 
 /**
@@ -47,7 +59,7 @@ export const SALT_LENGTH = 32
  *
  * The server checks it on an incoming `op_time` (docs/security-whitepaper.md, Section 6.2). Both sides check it on a grant's `granted_at` (docs/security-whitepaper.md, Section 8.1)
  */
-export const MAX_CLOCK_SKEW = 5 * 60 * 1000
+export const MAX_CLOCK_SKEW = Duration.fromObject({ minutes: 5 }).toMillis()
 
 /**
  * Codes the server refuses a row with when it will never accept that version of the row
@@ -74,8 +86,133 @@ export const ERROR_KEYS = [
   'greetingKeysMismatch',
   'publishedKeysInvalid',
   'peerKeysChanged',
+  'paymentRequired',
   'network',
   'unknown',
 ] as const
 
 export type ErrorKey = (typeof ERROR_KEYS)[number]
+
+/**
+ * Price of one month, in centimes
+ */
+export const MONTHLY_PRICE = 200
+
+/**
+ * Smallest payment we take through the payment provider, in centimes, which keeps its fees under control
+ */
+export const PROVIDER_MINIMUM = 600
+
+/**
+ * Intervals a recurring payment can choose, in months. Each charge costs `MONTHLY_PRICE` per month of the interval. Intervals that would charge less than `PROVIDER_MINIMUM` are left out
+ */
+export const RECURRING_INTERVALS = [3, 6, 12, 24, 36].filter(
+  (months) => months * MONTHLY_PRICE >= PROVIDER_MINIMUM,
+)
+
+/**
+ * Get the months the next charge of a recurring card deposit pays for
+ *
+ * That is the deposit's own interval, unless it would charge less than `PROVIDER_MINIMUM`, such as after a price drop. Then it is the shortest of `RECURRING_INTERVALS`
+ */
+export function renewalInterval(recurringInterval: number): number {
+  return recurringInterval * MONTHLY_PRICE >= PROVIDER_MINIMUM
+    ? recurringInterval
+    : RECURRING_INTERVALS[0]!
+}
+
+/**
+ * How long an account stays active after `paidUntil`, in ms. The client warns during it
+ */
+export const GRACE_PERIOD = Duration.fromObject({ days: 7 }).toMillis()
+
+/**
+ * Number of digits of a transaction id
+ */
+export const TRANSACTION_ID_LENGTH = 15
+
+// literal unions, because Encore's parser can't read a type derived from a value in an API type
+export type PaymentMethodName =
+  'iban' | 'cash' | 'card' | 'twint' | 'postfinance-pay'
+
+export interface PaymentMethod {
+  /**
+   * The PostFinance Checkout payment method, the same in every space. Null for a method an admin credits by hand
+   */
+  postfinance: number | null
+  /**
+   * True if the method can pay again at an interval, like a standing order or a charged token
+   */
+  recurring: boolean
+}
+
+export const PAYMENT_METHODS: Record<PaymentMethodName, PaymentMethod> = {
+  iban: { postfinance: null, recurring: true },
+  cash: { postfinance: null, recurring: false },
+  // Visa and Mastercard, the user picks one on the PostFinance payment page
+  card: { postfinance: 1457546097597, recurring: true },
+  // their tokens can't be charged, PostFinance answers "No applicable connector"
+  twint: { postfinance: 1457546097639, recurring: false },
+  'postfinance-pay': { postfinance: 1689233132073, recurring: false },
+}
+
+/**
+ * Returns true if `method` can pay `amount` centimes
+ *
+ * @param recurringInterval Months between two charges of a recurring payment. Null for a single payment. A recurring payment has to charge `MONTHLY_PRICE` per month of its interval
+ */
+export function depositAllowed(
+  method: PaymentMethodName,
+  recurringInterval: number | null,
+  amount: number,
+): boolean {
+  const { postfinance, recurring } = PAYMENT_METHODS[method]
+  if (
+    !Number.isInteger(amount) ||
+    amount < (postfinance ? PROVIDER_MINIMUM : 1)
+  ) {
+    return false
+  }
+  return (
+    recurringInterval === null ||
+    (recurring &&
+      RECURRING_INTERVALS.includes(recurringInterval) &&
+      amount === recurringInterval * MONTHLY_PRICE)
+  )
+}
+
+/**
+ * Returns true if an account may upload: it has lifetime, or `paidUntil` plus `GRACE_PERIOD` is later than `now`
+ *
+ * Reading needs no payment, so a user can always download their data
+ */
+export function accountActive(
+  paidUntil: Date | null,
+  lifetime: boolean,
+  now: Date,
+): boolean {
+  return (
+    lifetime ||
+    (paidUntil !== null && paidUntil.getTime() + GRACE_PERIOD > now.getTime())
+  )
+}
+
+/**
+ * Returns true if an account has lifetime, or `paidUntil` is later than `now`. Unlike `accountActive`, the grace period doesn't count
+ *
+ * Only such an account may change who a wallet is shared with, or start a key rotation
+ */
+export function paidUp(
+  paidUntil: Date | null,
+  lifetime: boolean,
+  now: Date,
+): boolean {
+  return lifetime || (paidUntil !== null && paidUntil > now)
+}
+
+/**
+ * Remove the whitespace a person typed into a transaction id
+ */
+export function normalizeTransactionId(typed: string): string {
+  return typed.replace(/\s+/g, '')
+}

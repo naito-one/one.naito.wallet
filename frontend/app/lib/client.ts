@@ -32,6 +32,7 @@ const BROWSER = typeof globalThis === "object" && ("window" in globalThis);
  * Client is an API client for the h8vcc Encore application.
  */
 export default class Client {
+    public readonly deposits: deposits.ServiceClient
     public readonly sessions: sessions.ServiceClient
     public readonly spa: spa.ServiceClient
     public readonly sync: sync.ServiceClient
@@ -51,6 +52,7 @@ export default class Client {
         this.target = target
         this.options = options ?? {}
         const base = new BaseClient(this.target, this.options)
+        this.deposits = new deposits.ServiceClient(base)
         this.sessions = new sessions.ServiceClient(base)
         this.spa = new spa.ServiceClient(base)
         this.sync = new sync.ServiceClient(base)
@@ -101,6 +103,133 @@ export interface ClientOptions {
 export namespace auth {
     export interface AuthParams {
         authorization: string
+    }
+}
+
+/**
+ * Payments: deposits a user announces, the PostFinance webhook that credits them, the scheduler that charges the renewals of card deposits, and the admin routes that credit IBAN and cash deposits by hand (docs/security-whitepaper.md, Section 9)
+ */
+export namespace deposits {
+    export interface CreatedDeposit {
+        deposit: DepositView
+        /**
+         * The PostFinance page to pay on. Null for a deposit an admin credits
+         */
+        link: string | null
+    }
+
+    export interface DepositList {
+        deposits: DepositView[]
+    }
+
+    export interface DepositRequest {
+        /**
+         * Months between two charges of a recurring payment, one of `RECURRING_INTERVALS`. Null for a single payment
+         */
+        recurringInterval: number | null
+
+        /**
+         * The PostFinance payment to start. A bank transfer or cash payment has none, because an admin credits it by hand
+         */
+        gateway?: {
+            method: lib.PaymentMethodName
+            /**
+             * In centimes
+             */
+            amount: number
+        }
+    }
+
+    /**
+     * A deposit as its user sees it
+     */
+    export interface DepositView {
+        id: string
+        transactionId: string
+        /**
+         * Months between two charges. Null for a single payment
+         */
+        recurringInterval: number | null
+
+        /**
+         * The UTC day the deposit was created, or last credited if it is recurring, as `YYYY-MM-DD`
+         */
+        updatedOn: string
+    }
+
+    export interface ManualCreditParams {
+        /**
+         * The amount that arrived, in centimes
+         */
+        amount: number
+
+        adminToken: string
+    }
+
+    export class ServiceClient {
+        private baseClient: BaseClient
+
+        constructor(baseClient: BaseClient) {
+            this.baseClient = baseClient
+            this.cancel = this.cancel.bind(this)
+            this.create = this.create.bind(this)
+            this.creditManual = this.creditManual.bind(this)
+            this.list = this.list.bind(this)
+            this.postFinanceWebhook = this.postFinanceWebhook.bind(this)
+        }
+
+        /**
+         * Cancel one of the caller's deposits, and delete the PostFinance token its renewals charge
+         */
+        public async cancel(id: string): Promise<void> {
+            await this.baseClient.callTypedAPI("DELETE", `/api/deposits/${encodeURIComponent(id)}`)
+        }
+
+        /**
+         * Start a payment (docs/security-whitepaper.md, Section 9)
+         * 
+         * A PostFinance payment also returns the page to pay on
+         */
+        public async create(params: DepositRequest): Promise<CreatedDeposit> {
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI("POST", `/api/deposits`, JSON.stringify(params))
+            return await resp.json() as CreatedDeposit
+        }
+
+        /**
+         * Credit the amount that arrived for a deposit, such as by bank transfer or cash, from the admin interface on the Naito One website
+         */
+        public async creditManual(transactionId: string, params: ManualCreditParams): Promise<void> {
+            // Convert our params into the objects we need for the request
+            const headers = makeRecord<string, string>({
+                "x-admin-token": params.adminToken,
+            })
+
+            // Construct the body with only the fields which we want encoded within the body (excluding query string or header fields)
+            const body: Record<string, any> = {
+                amount: params.amount,
+            }
+
+            await this.baseClient.callTypedAPI("POST", `/api/deposits/manual/${encodeURIComponent(transactionId)}`, JSON.stringify(body), {headers})
+        }
+
+        /**
+         * List the caller's deposits
+         */
+        public async list(): Promise<DepositList> {
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI("GET", `/api/deposits`)
+            return await resp.json() as DepositList
+        }
+
+        /**
+         * PostFinance's webhook for transactions and refunds (docs/deployment.md)
+         * 
+         * Raw, so we can check the signature over the body exactly as sent
+         */
+        public async postFinanceWebhook(method: "POST", body?: RequestInit["body"], options?: CallParameters): Promise<globalThis.Response> {
+            return this.baseClient.callAPI(method, `/api/deposits/postfinance`, body, options)
+        }
     }
 }
 
@@ -237,10 +366,10 @@ export namespace sync {
      * `code` is one of Encore's `ErrCode` values, so the client handles it like any other API error
      */
     export interface SyncError {
-        code: "permission_denied" | "invalid_argument" | "unavailable" | "not_found" | "out_of_range" | "aborted" | "unauthenticated" | "internal"
+        code: "permission_denied" | "invalid_argument" | "unavailable" | "not_found" | "out_of_range" | "aborted" | "unauthenticated" | "failed_precondition" | "internal"
         message: string
         /**
-         * What the rule that refused the row saw, for the client to compare with what it holds. Set by a rule of the domain type, such as the lease of the rotation lock behind `unavailable`
+         * Value the client compares with its own state, such as the lease of the rotation lock behind an `unavailable` refusal. Set by a rule of the domain type
          */
         detail?: string
     }
@@ -350,25 +479,70 @@ export namespace users {
      * Key material of an account, binary values as base64 (docs/security-whitepaper.md, Section 5.2)
      */
     export interface AccountKeys {
+        /**
+         * Salt of the account, as base64
+         */
         salt: string
+
         authKey: string
         encryptionPublicKey: string
         signingPublicKey: string
         encryptionPublicKeySignature: string
+        /**
+         * Account suite as `PBKDF_KDF_KGenE_KGenS` (docs/security-whitepaper.md, Section 4)
+         */
         cipherSuite: string
+    }
+
+    export interface CurrentUser {
+        /**
+         * The server's verdict on whether the account may upload, grace period included. The client trusts it over its own clock
+         */
+        active: boolean
+
+        /**
+         * The server's verdict on whether the account has time paid, grace period excluded. Only then may it share wallets, change its password or start a key rotation
+         */
+        paid: boolean
+
+        /**
+         * End of the time paid for. Null if the user never paid
+         */
+        paidUntil: string | null
+
+        lifetime: boolean
+    }
+
+    export interface DeleteAccountResponse {
+        /**
+         * False if PostFinance failed to delete the card of a recurring payment. We keep trying, but the user may have to ask us to cancel it
+         */
+        tokensDeleted: boolean
     }
 
     export interface GeneratedUsername {
         username: string
     }
 
+    export interface KeyDerivation {
+        salt: string
+        cipherSuite: string
+    }
+
     export interface NewUser {
         username: string
+        /**
+         * Salt of the account, as base64
+         */
         salt: string
+
         authKey: string
         encryptionPublicKey: string
         signingPublicKey: string
         encryptionPublicKeySignature: string
+        /**
+         * Account suite as `PBKDF_KDF_KGenE_KGenS` (docs/security-whitepaper.md, Section 4)
+         */
         cipherSuite: string
     }
 
@@ -380,7 +554,7 @@ export namespace users {
         signingPublicKey: string
         encryptionPublicKeySignature: string
         /**
-         * Account suite as `PBKDF_KDF_KGenE_KGenS`
+         * Account suite as `PBKDF_KDF_KGenE_KGenS` (docs/security-whitepaper.md, Section 4)
          */
         cipherSuite: string
     }
@@ -407,16 +581,8 @@ export namespace users {
         knownUsers: sync.Row[]
     }
 
-    export interface SaltResponse {
-        /**
-         * Salt of the account, as base64
-         */
-        salt: string
-
-        /**
-         * Account suite as `PBKDF_KDF_KGenE_KGenS` (docs/security-whitepaper.md, Section 4)
-         */
-        cipherSuite: string
+    export interface UserCount {
+        count: number
     }
 
     export class ServiceClient {
@@ -424,11 +590,36 @@ export namespace users {
 
         constructor(baseClient: BaseClient) {
             this.baseClient = baseClient
+            this.countUsers = this.countUsers.bind(this)
+            this.deleteCurrent = this.deleteCurrent.bind(this)
             this.generateUsername = this.generateUsername.bind(this)
+            this.getCurrent = this.getCurrent.bind(this)
             this.getKeyDerivation = this.getKeyDerivation.bind(this)
             this.getPublishedKeys = this.getPublishedKeys.bind(this)
             this.replaceKeys = this.replaceKeys.bind(this)
             this.signup = this.signup.bind(this)
+        }
+
+        /**
+         * Count the accounts with lifetime or with time paid beyond now
+         * 
+         * Public, because the Naito One website shows it as the progress towards a price drop
+         */
+        public async countUsers(): Promise<UserCount> {
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI("GET", `/api/users/count`)
+            return await resp.json() as UserCount
+        }
+
+        /**
+         * Delete the caller's account, every wallet it shared or kept for itself, and its payments
+         * 
+         * Only needs a session, so an account whose subscription ended can still be deleted
+         */
+        public async deleteCurrent(): Promise<DeleteAccountResponse> {
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI("DELETE", `/api/users/current`)
+            return await resp.json() as DeleteAccountResponse
         }
 
         /**
@@ -441,12 +632,21 @@ export namespace users {
         }
 
         /**
+         * Get what the caller paid for, and whether their account may sync (docs/security-whitepaper.md, Section 9)
+         */
+        public async getCurrent(): Promise<CurrentUser> {
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI("GET", `/api/users/current`)
+            return await resp.json() as CurrentUser
+        }
+
+        /**
          * Get the salt and cipher suite a client needs to derive `authKey` before logging in (docs/security-whitepaper.md, Section 5.3)
          */
-        public async getKeyDerivation(username: string): Promise<SaltResponse> {
+        public async getKeyDerivation(username: string): Promise<KeyDerivation> {
             // Now make the actual call to the API
             const resp = await this.baseClient.callTypedAPI("GET", `/api/users/${encodeURIComponent(username)}/salt`)
-            return await resp.json() as SaltResponse
+            return await resp.json() as KeyDerivation
         }
 
         /**
@@ -571,6 +771,13 @@ export namespace wallets {
             await this.baseClient.callTypedAPI("DELETE", `/api/wallets/${encodeURIComponent(id)}/rotation`)
         }
     }
+}
+
+export namespace lib {
+    /**
+     * literal unions, because Encore's parser can't read a type derived from a value in an API type
+     */
+    export type PaymentMethodName = "iban" | "cash" | "card" | "twint" | "postfinance-pay"
 }
 
 

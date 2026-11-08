@@ -1,6 +1,6 @@
 import { api, APIError, Query } from 'encore.dev/api'
 import { getAuthData } from '~encore/auth'
-import { orBadRequest, translated } from '../lib/errors'
+import { orBadRequest, paymentRequired, translated } from '../lib/errors'
 import { Caller, Row } from '../sync/types'
 import {
   findWallets,
@@ -52,6 +52,14 @@ function caller(): Caller {
   return { userId: userID, sessionId }
 }
 
+// to the client, `failed_precondition` means the account has to pay first, so a lock conflict is `aborted`
+function heldElsewhere() {
+  return translated(
+    APIError.aborted('another session is rotating this wallet'),
+    'rotationHeldElsewhere',
+  )
+}
+
 /**
  * Get the wallets among `ids` the caller holds a grant on
  *
@@ -60,7 +68,7 @@ function caller(): Caller {
 export const find = api(
   { expose: true, auth: true, method: 'GET', path: '/api/wallets' },
   async ({ ids }: FindParams): Promise<FindResponse> => {
-    return { rows: await orBadRequest(findWallets(caller().userId, ids)) }
+    return { rows: await orBadRequest(findWallets(caller(), ids)) }
   },
 )
 
@@ -83,11 +91,11 @@ export const lockRotation = api(
         'only the owner of a wallet can rotate it',
       )
     }
+    if (result === 'payment_required') {
+      throw paymentRequired()
+    }
     if (result === 'held_elsewhere') {
-      throw translated(
-        APIError.failedPrecondition('another session is rotating this wallet'),
-        'rotationHeldElsewhere',
-      )
+      throw heldElsewhere()
     }
     return result
   },
@@ -128,10 +136,7 @@ export const unlockRotation = api(
   },
   async ({ id }: RotationParams): Promise<void> => {
     if (!(await orBadRequest(unlockWallet(caller(), id)))) {
-      throw translated(
-        APIError.failedPrecondition('another session is rotating this wallet'),
-        'rotationHeldElsewhere',
-      )
+      throw heldElsewhere()
     }
   },
 )

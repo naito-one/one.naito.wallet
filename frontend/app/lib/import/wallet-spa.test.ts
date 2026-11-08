@@ -1,4 +1,4 @@
-import { Settings } from 'luxon'
+import { Duration, Settings } from 'luxon'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   contentRows,
@@ -507,10 +507,13 @@ describe('a wallet-spa planned payment', () => {
           entry(NOVEMBER),
         ],
       }),
-      record('R-JULY', { plannedId: PLANNED, datetime: JULY + 86_400_000 }),
+      record('R-JULY', {
+        plannedId: PLANNED,
+        datetime: JULY + Duration.fromObject({ days: 1 }).toMillis(),
+      }),
       record('R-SEPTEMBER', {
         plannedId: PLANNED,
-        datetime: SEPTEMBER - 86_400_000,
+        datetime: SEPTEMBER - Duration.fromObject({ days: 1 }).toMillis(),
       }),
       record('R-NOVEMBER', { plannedId: PLANNED, datetime: NOVEMBER }),
     ])

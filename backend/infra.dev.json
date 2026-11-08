@@ -18,6 +18,12 @@
       }
     }
   ],
+  "secrets": {
+    "PostFinanceSpaceId": { "$env": "POSTFINANCE_SPACE_ID" },
+    "PostFinanceUserId": { "$env": "POSTFINANCE_USER_ID" },
+    "PostFinanceAuthKey": { "$env": "POSTFINANCE_AUTH_KEY" },
+    "AdminToken": { "$env": "ADMIN_TOKEN" }
+  },
   "graceful_shutdown": {
     "total": 30
   }

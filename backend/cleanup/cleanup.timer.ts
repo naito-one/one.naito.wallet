@@ -1,10 +1,11 @@
+import { Duration } from 'luxon'
 import log from 'encore.dev/log'
 import { cleanUp } from './cleanup.service'
 
 /**
  * How often each backend node tries to run the cleanup, in ms
  */
-const CLEANUP_INTERVAL = 6 * 60 * 60 * 1000
+const CLEANUP_INTERVAL = Duration.fromObject({ hours: 6 }).toMillis()
 
 // Encore's CronJob only fires on Encore Cloud, so every node runs its own timer
 // the advisory lock in `cleanUp` lets one node run at a time

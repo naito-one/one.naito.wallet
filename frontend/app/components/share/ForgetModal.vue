@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import { session } from '~/lib/session'
+import { unpaid } from '~/lib/subscription'
 import { deleteWallet } from '~/lib/wallet'
 import { canModify, type WalletItem } from '~/lib/walletItem'
 import { runAfterRedraw } from '~/utils'
@@ -87,6 +88,9 @@ const blocked = computed(() => {
   }
   if (!session.value?.trusted) {
     return t('components.shareForgetModal.blockedUntrusted')
+  }
+  if (unpaid.value) {
+    return t('errors.paymentRequired')
   }
   if (!$sync.status.online) {
     return t('components.shareForgetModal.blockedOffline')

@@ -239,6 +239,13 @@ const items = computed<NavigationMenuItem[]>(() =>
         <summary @click="toggleRepl">Open REPL</summary>
         <pglite-repl v-if="openRepl" class="flex h-96" :pg="pg" />
       </details>
+      <div
+        class="pointer-events-none sticky bottom-18 z-10 mb-18 flex w-full md:justify-center"
+      >
+        <AlertSubscription
+          class="pointer-events-auto mx-6 w-[calc(100%-8.75rem)] md:w-xl"
+        />
+      </div>
     </main>
   </div>
   <UnlockModal />

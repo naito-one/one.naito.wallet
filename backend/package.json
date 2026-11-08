@@ -7,9 +7,11 @@
   "scripts": {
     "encore:client:gen": "encore gen client --output=../frontend/app/lib/client.ts --env=local",
     "db:migration:generate": "cd db && drizzle-kit generate",
-    "test": "vitest run"
+    "test": "vitest run",
+    "admin-token:generate": "node -e \"console.log(require('crypto').randomBytes(32).toString('base64url'))\""
   },
   "devDependencies": {
+    "@types/luxon": "^3.7.6",
     "@types/node": "^26.6.6",
     "typescript": "^5.2.2",
     "vitest": "^5.0.0"
@@ -20,6 +22,7 @@
     "drizzle-kit": "^0.31.10",
     "drizzle-orm": "^0.45.2",
     "encore.dev": "^1.58.4",
+    "luxon": "^3.7.2",
     "pg": "^8.22.0",
     "pg-listen": "^1.7.0"
   },

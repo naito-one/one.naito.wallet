@@ -5,6 +5,7 @@ import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import { issuedFor, reverify, shareWallet } from '~/lib/session'
 import type { WalletItem } from '~/lib/walletItem'
+import { unpaid } from '~/lib/subscription'
 import { coercedString, runAfterRedraw } from '~/utils'
 
 const props = defineProps<{ peers: schema.KnownUser[] }>()
@@ -110,6 +111,9 @@ async function onSubmit() {
   >
     <template #body>
       <div v-if="item" class="flex flex-col gap-4">
+        <p v-if="unpaid" class="text-warning">
+          {{ $t('errors.paymentRequired') }}
+        </p>
         <ul v-if="item.issued.length" class="flex flex-col gap-2">
           <li
             v-for="grant of item.issued"
@@ -126,6 +130,7 @@ async function onSubmit() {
               <UButton
                 color="neutral"
                 variant="ghost"
+                :disabled="unpaid"
                 @click="emit('revoke', grant)"
               >
                 {{ $t('general.revoke') }}
@@ -172,7 +177,7 @@ async function onSubmit() {
             arrow
             :text="$t('components.walletShareModal.shareTooltip')"
           >
-            <UButton type="submit" :loading="busy">
+            <UButton type="submit" :loading="busy" :disabled="unpaid">
               {{ $t('general.share') }}
             </UButton>
           </UTooltip>

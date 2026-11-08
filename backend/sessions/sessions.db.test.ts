@@ -1,11 +1,15 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { subscriber } from '../db/database'
+import { GRACE_PERIOD } from '../lib/shared'
 import { createFixtures, type Fixtures } from '../sync/tables/fixtures'
+import { AccountInactiveError, SessionEndedError } from '../sync/types'
 import {
+  checkCaller,
+  checkWriter,
   deleteOtherSessions,
   deleteSession,
-  sessionActive,
 } from './sessions.service'
+import { DateTime } from 'luxon'
 
 // runs the session queries against Postgres
 // each test commits and deletes what it wrote
@@ -25,27 +29,75 @@ afterAll(async () => {
   await subscriber.close()
 })
 
-describe('sessionActive', () => {
-  it("is true for a session that exists and hasn't expired", async () => {
+describe('checkCaller', () => {
+  it("passes a session that exists and hasn't expired", async () => {
     const sessionId = await fixtures.session(await fixtures.user())
 
-    expect(await sessionActive(sessionId)).toBe(true)
+    await expect(checkCaller(sessionId)).resolves.toBeUndefined()
   })
 
-  it('is false once the session has expired', async () => {
+  it('refuses a session that has expired', async () => {
     const sessionId = await fixtures.session(
       await fixtures.user(),
-      new Date(Date.now() - 1000),
+      DateTime.utc().minus({ seconds: 1 }).toJSDate(),
     )
 
-    expect(await sessionActive(sessionId)).toBe(false)
+    await expect(checkCaller(sessionId)).rejects.toThrow(SessionEndedError)
   })
 
-  it('is false once logging out deleted the session', async () => {
+  it('refuses a session that logging out deleted', async () => {
     const sessionId = await fixtures.session(await fixtures.user())
     await deleteSession(sessionId)
 
-    expect(await sessionActive(sessionId)).toBe(false)
+    await expect(checkCaller(sessionId)).rejects.toThrow(SessionEndedError)
+  })
+
+  it('passes an account that never paid, since reading needs no payment', async () => {
+    const sessionId = await fixtures.session(await fixtures.user({}))
+
+    await expect(checkCaller(sessionId)).resolves.toBeUndefined()
+  })
+})
+
+describe('checkWriter', () => {
+  it('refuses a session that has expired', async () => {
+    const sessionId = await fixtures.session(
+      await fixtures.user(),
+      DateTime.utc().minus({ seconds: 1 }).toJSDate(),
+    )
+
+    await expect(checkWriter(sessionId)).rejects.toThrow(SessionEndedError)
+  })
+
+  it('refuses an account that never paid', async () => {
+    const sessionId = await fixtures.session(await fixtures.user({}))
+
+    await expect(checkWriter(sessionId)).rejects.toThrow(AccountInactiveError)
+  })
+
+  it('refuses an account whose grace period ended, even while its session holds a rotation lock', async () => {
+    const userId = await fixtures.user({
+      paidUntil: DateTime.utc()
+        .minus(GRACE_PERIOD)
+        .minus({ seconds: 1 })
+        .toJSDate(),
+    })
+    const sessionId = await fixtures.session(userId)
+    const walletId = await fixtures.wallet()
+    await fixtures.grant({ userId, walletId, grantedBy: userId })
+    await fixtures.lockRow(walletId, sessionId)
+
+    await expect(checkWriter(sessionId)).rejects.toThrow(AccountInactiveError)
+  })
+
+  it('passes an account during its grace period', async () => {
+    const paidUntil = DateTime.utc()
+      .minus(GRACE_PERIOD)
+      .plus({ minutes: 1 })
+      .toJSDate()
+    const sessionId = await fixtures.session(await fixtures.user({ paidUntil }))
+
+    await expect(checkWriter(sessionId)).resolves.toBeUndefined()
   })
 })
 
@@ -58,8 +110,8 @@ describe('deleteOtherSessions', () => {
 
     await deleteOtherSessions(userId, caller)
 
-    expect(await sessionActive(caller)).toBe(true)
-    expect(await sessionActive(otherDevice)).toBe(false)
-    expect(await sessionActive(anotherUser)).toBe(true)
+    await expect(checkCaller(caller)).resolves.toBeUndefined()
+    await expect(checkCaller(otherDevice)).rejects.toThrow(SessionEndedError)
+    await expect(checkCaller(anotherUser)).resolves.toBeUndefined()
   })
 })

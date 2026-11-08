@@ -130,15 +130,37 @@ export default defineAppConfig({
     },
     alert: {
       slots: {
-        title: 'text-base text-highlighted',
+        title: 'text-base',
         description: 'text-base',
       },
+
       compoundVariants: [
         {
+          color: 'primary',
+          class: { root: '[--alert-color:var(--ui-primary)]' },
+        },
+        {
+          color: 'secondary',
+          class: { root: '[--alert-color:var(--ui-secondary)]' },
+        },
+        {
+          color: 'success',
+          class: { root: '[--alert-color:var(--ui-success)]' },
+        },
+        { color: 'info', class: { root: '[--alert-color:var(--ui-info)]' } },
+        {
+          color: 'warning',
+          class: { root: '[--alert-color:var(--ui-warning)]' },
+        },
+        { color: 'error', class: { root: '[--alert-color:var(--ui-error)]' } },
+        {
           color: 'neutral',
+          class: { root: '[--alert-color:var(--ui-text-highlighted)]' },
+        },
+        {
           variant: 'soft',
           class: {
-            root: 'text-default bg-elevated',
+            root: 'bg-[color-mix(in_oklab,var(--alert-color)_10%,var(--ui-bg))] text-(--alert-color)',
           },
         },
       ],

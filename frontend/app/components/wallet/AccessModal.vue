@@ -62,10 +62,10 @@ function nickname(userId: string) {
 function verified(userId: string) {
   const known = peer(userId)
   return t('components.walletAccessModal.verified', {
-    version: known?.version ?? t('components.walletAccessModal.unknown'),
+    version: known?.version ?? t('general.unknown'),
     verifiedAt: known
       ? known.verifiedAt.toLocaleString(localeProperties.value.language)
-      : t('components.walletAccessModal.unknown'),
+      : t('general.unknown'),
   })
 }
 

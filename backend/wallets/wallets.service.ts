@@ -6,12 +6,24 @@ import { createDrizzleSyncStore } from '../sync/store'
 import { ownsWallet } from '../sync/tables/access'
 import { walletsSync } from '../sync/tables/wallets'
 import { Caller, Row } from '../sync/types'
+import { checkCaller } from '../sessions/sessions.service'
+import { accountActive, paidUp } from '../lib/shared'
+import { findPayment } from '../users/payments'
 
-// goes through the `wallets` sync registration, so it never returns a wallet the stream wouldn't
-export function findWallets(userId: string, ids: string[]): Promise<Row[]> {
+/**
+ * Get the wallets among `ids` that `caller` holds a grant on
+ *
+ * @throws SessionEndedError if the session of `caller` ended
+ */
+// checks the caller and reads through the `wallets` sync registration like the stream, so it never returns a wallet the stream wouldn't
+export async function findWallets(
+  caller: Caller,
+  ids: string[],
+): Promise<Row[]> {
+  await checkCaller(caller.sessionId)
   return createDrizzleSyncStore().selectByIdsInDomain(
     getSyncTable(walletsSync.name),
-    userId,
+    caller.userId,
     ids,
   )
 }
@@ -22,8 +34,10 @@ export function findWallets(userId: string, ids: string[]): Promise<Row[]> {
  * - `{ leaseId }`: the caller's session holds the lock, taken from nobody, taken over, or already held
  * - `held_elsewhere`: another session holds the lock
  * - `not_owner`: only the owner can rotate a wallet
+ * - `payment_required`: the account has no time paid, or its session already holds the lock but the grace period ended
  */
-export type LockResult = { leaseId: string } | 'held_elsewhere' | 'not_owner'
+export type LockResult =
+  { leaseId: string } | 'held_elsewhere' | 'not_owner' | 'payment_required'
 
 /**
  * Copy the `lease_id` of the `wallet_rotations` row of `walletId` to `wallets.rotation_lease`, so every holder learns of the rotation, and of a takeover, on the `wallets` stream
@@ -67,6 +81,20 @@ async function publishRotationFlag(tx: Executor, walletId: string) {
 }
 
 /**
+ * Get the session holding the rotation lock of `walletId`, if any
+ */
+async function lockHolder(
+  executor: Executor,
+  walletId: string,
+): Promise<string | undefined> {
+  const [lock] = await executor
+    .select({ sessionId: walletRotations.sessionId })
+    .from(walletRotations)
+    .where(eq(walletRotations.walletId, walletId))
+  return lock?.sessionId
+}
+
+/**
  * Lock a wallet `caller` owns for a key rotation by their session (docs/security-whitepaper.md, Section 8.3)
  *
  * We wait for every write that already passed its access check to be stored, so no write with the old key lands after the lock. Each session taking the lock gets a new lease, and a session that already holds it keeps its own
@@ -88,6 +116,16 @@ export function lockWallet(
       .for('update')
     if (!(await ownsWallet(caller.userId, walletId, tx))) {
       return 'not_owner'
+    }
+    const payment = await findPayment(caller.userId, tx)
+    const now = new Date()
+    // a rotation that already holds the lock may resume through the grace period, so it releases the lock instead of blocking the other holders
+    const allowed =
+      (await lockHolder(tx, walletId)) === caller.sessionId
+        ? accountActive
+        : paidUp
+    if (!payment || !allowed(payment.paidUntil, payment.lifetime, now)) {
+      return 'payment_required'
     }
     const insert = tx
       .insert(walletRotations)
@@ -137,14 +175,11 @@ export async function rotationLock(
   if (!(await ownsWallet(caller.userId, walletId, db))) {
     return 'not_owner'
   }
-  const [lock] = await db
-    .select({ sessionId: walletRotations.sessionId })
-    .from(walletRotations)
-    .where(eq(walletRotations.walletId, walletId))
-  if (!lock) {
+  const holder = await lockHolder(db, walletId)
+  if (!holder) {
     return 'free'
   }
-  return lock.sessionId === caller.sessionId ? 'held' : 'held_elsewhere'
+  return holder === caller.sessionId ? 'held' : 'held_elsewhere'
 }
 
 /**
@@ -166,11 +201,8 @@ export function unlockWallet(
           eq(walletRotations.sessionId, caller.sessionId),
         ),
       )
-    const [lock] = await tx
-      .select({ sessionId: walletRotations.sessionId })
-      .from(walletRotations)
-      .where(eq(walletRotations.walletId, walletId))
+    const holder = await lockHolder(tx, walletId)
     await publishRotationFlag(tx, walletId)
-    return !lock
+    return !holder
   })
 }

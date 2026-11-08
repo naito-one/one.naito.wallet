@@ -1,4 +1,4 @@
-import { isUuid } from '~/utils'
+import { isUuid } from '~/lib/shared'
 
 /**
  * Send the user away from a route whose walletId, debtId or plannedId isn't a UUID

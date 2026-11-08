@@ -17,6 +17,12 @@ const state = computed(() => {
       label: t('components.busyIndicator.offline'),
     }
   }
+  if (status.accountInactive) {
+    return {
+      icon: 'material-symbols:cloud-download-outline-rounded',
+      label: t('components.busyIndicator.expired'),
+    }
+  }
   return {
     icon: 'material-symbols:cloud-done-outline-rounded',
     label: t('components.busyIndicator.online'),

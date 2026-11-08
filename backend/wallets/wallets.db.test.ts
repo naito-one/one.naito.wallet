@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, subscriber } from '../db/database'
-import { wallets } from '../db/schema'
+import { users, wallets } from '../db/schema'
 import { getSyncTable } from '../sync/registry'
 import { createDrizzleSyncStore } from '../sync/store'
 import {
@@ -12,13 +12,16 @@ import {
   SESSION,
   type Fixtures,
 } from '../sync/tables/fixtures'
+import { GRACE_PERIOD } from '../lib/shared'
 import { walletsSync } from '../sync/tables/wallets'
 import {
+  findWallets,
   lockWallet,
   rotationLock,
   unlockWallet,
   type LockResult,
 } from './wallets.service'
+import { DateTime } from 'luxon'
 
 // runs the rotation flag against Postgres, because a trigger and a stream query carry it to other sessions
 // `lockWallet` and `unlockWallet` use the module's own connection, so fixtures are committed and deleted after each test
@@ -224,5 +227,66 @@ describe('the rotation flag on the wallet row', () => {
     )
 
     expect((await stored(walletId)).syncedAt).toEqual(locked.syncedAt)
+  })
+})
+
+describe('an account without time paid', () => {
+  async function setPaidUntil(userId: string, paidUntil: Date | null) {
+    await db
+      .update(users)
+      .set({ lifetime: false, paidUntil })
+      .where(eq(users.id, userId))
+  }
+
+  const IN_GRACE = DateTime.utc().minus({ minutes: 1 }).toJSDate()
+  const GRACE_ENDED = DateTime.utc()
+    .minus(GRACE_PERIOD)
+    .minus({ minutes: 1 })
+    .toJSDate()
+
+  it('gets its wallets from findWallets, since reading needs no payment', async () => {
+    const { holderId, walletId } = await shared()
+    const sessionId = await fixtures.session(holderId)
+    await setPaidUntil(holderId, null)
+
+    expect(
+      (await findWallets(caller(holderId, sessionId), [walletId])).map(
+        (row) => row.id,
+      ),
+    ).toEqual([walletId])
+  })
+
+  it('starts no rotation during its grace period', async () => {
+    const { ownerId, walletId } = await shared()
+    await setPaidUntil(ownerId, IN_GRACE)
+
+    expect(await lockWallet(caller(ownerId), walletId)).toBe('payment_required')
+    expect(await rotationLock(caller(ownerId), walletId)).toBe('free')
+  })
+
+  it('takes over no rotation during its grace period', async () => {
+    const { ownerId, walletId } = await shared()
+    await lockWallet(caller(ownerId, OTHER_SESSION), walletId)
+    await setPaidUntil(ownerId, IN_GRACE)
+
+    expect(await lockWallet(caller(ownerId), walletId, true)).toBe(
+      'payment_required',
+    )
+  })
+
+  it('resumes a rotation its session already holds the lock of during its grace period', async () => {
+    const { ownerId, walletId } = await shared()
+    const lock = leaseOf(await lockWallet(caller(ownerId), walletId))
+    await setPaidUntil(ownerId, IN_GRACE)
+
+    expect(leaseOf(await lockWallet(caller(ownerId), walletId))).toBe(lock)
+  })
+
+  it('resumes no rotation once its grace period ended', async () => {
+    const { ownerId, walletId } = await shared()
+    await lockWallet(caller(ownerId), walletId)
+    await setPaidUntil(ownerId, GRACE_ENDED)
+
+    expect(await lockWallet(caller(ownerId), walletId)).toBe('payment_required')
   })
 })

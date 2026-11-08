@@ -41,7 +41,7 @@ export default function usePeerChecks(peers: Ref<KnownUser[]>) {
   watch(
     () => $sync.status.busy || $sync.status.offline,
     (waiting) => {
-      // the engine also stops being busy when the session ends, but that doesn't mean the server is reachable
+      // the engine also stops being busy when the server refuses the session, but that doesn't mean the server answers us
       if (waiting || !$sync.status.syncing || $sync.status.sessionEnded) {
         return
       }

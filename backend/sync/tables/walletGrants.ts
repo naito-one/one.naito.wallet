@@ -1,20 +1,27 @@
-import { walletGrants } from '../../db/schema'
-import { MAX_CLOCK_SKEW } from '../../lib/shared'
+import type { Executor } from '../../db/database'
+import { walletGrants, type WalletGrant } from '../../db/schema'
+import { MAX_CLOCK_SKEW, paidUp } from '../../lib/shared'
+import { findPayment } from '../../users/payments'
 import { defineSyncTable, eachRow } from '../registry'
 import { userDomain } from './domains'
-import { FutureRowError, ProtectionError, type Row } from '../types'
-import { assertUnlocked, canClaimWallet, ownsWallet } from './access'
+import { Caller, FutureRowError, ProtectionError } from '../types'
+import {
+  assertUnlocked,
+  canClaimWallet,
+  ownsWallet,
+  rotationLocks,
+} from './access'
 
 /**
  * Throw a FutureRowError if `grantedAt` is too far ahead of the server's clock
  *
  * `grantedAt` orders grants. A grant dated far ahead would make every later grant look older, and leave the wallet unreadable. Clients check it too, because a malicious server wouldn't (docs/security-whitepaper.md, Section 8.1)
  */
-function assertDatedNow(row: Row) {
-  const grantedAt = row.grantedAt
+function assertDatedNow(row: WalletGrant) {
+  // a new row can arrive without grantedAt, despite its type. the insert refuses that row
   if (
-    grantedAt instanceof Date &&
-    grantedAt.valueOf() > Date.now() + MAX_CLOCK_SKEW
+    row.grantedAt instanceof Date &&
+    row.grantedAt.valueOf() > Date.now() + MAX_CLOCK_SKEW
   ) {
     throw new FutureRowError(
       `Grant ${row.id} is dated too far ahead of the server's clock`,
@@ -25,7 +32,7 @@ function assertDatedNow(row: Row) {
 /**
  * Throw a ProtectionError if an owner's own grant doesn't give write access, so an owner can never lock themselves out of their wallet
  */
-function assertOwnerAccess(grant: Row) {
+function assertOwnerAccess(grant: WalletGrant) {
   if (grant.userId === grant.grantedBy && grant.accessLevel !== 'write') {
     throw new ProtectionError(
       'Tried to give yourself less than write access to your wallet',
@@ -36,7 +43,7 @@ function assertOwnerAccess(grant: Row) {
 /**
  * Throw a ProtectionError if a rewrite moves a grant to another wallet, grantee or issuer
  */
-function assertSameGrant(row: Row, oldRow: Row) {
+function assertSameGrant(row: WalletGrant, oldRow: WalletGrant) {
   if (
     row.walletId !== oldRow.walletId ||
     row.userId !== oldRow.userId ||
@@ -47,9 +54,37 @@ function assertSameGrant(row: Row, oldRow: Row) {
 }
 
 /**
+ * Throw a ProtectionError if the issuer of `row` may not change who its wallet is shared with
+ *
+ * The issuer needs a valid subscription, and the grace period doesn't count. Without, the session holding the wallet's rotation lock may still rewrap a live grant at the same access level. This lets a rotation started earlier finish
+ */
+async function assertMayShare(
+  caller: Caller,
+  row: WalletGrant,
+  oldRow: WalletGrant | undefined,
+  executor: Executor,
+) {
+  const payment = await findPayment(row.grantedBy, executor)
+  if (payment && paidUp(payment.paidUntil, payment.lifetime, new Date())) {
+    return
+  }
+  const rewrap =
+    oldRow !== undefined &&
+    !oldRow.deleted &&
+    oldRow.accessLevel === row.accessLevel
+  const [lock] = await rotationLocks([row.walletId], executor)
+  if (rewrap && lock?.sessionId === caller.sessionId) {
+    return
+  }
+  throw new ProtectionError(
+    'Tried to change who a wallet is shared with, without time paid',
+  )
+}
+
+/**
  * Get `grant` marked deleted at `opTime`, without its key material, so the server never holds a key the user revoked
  */
-function dropped(grant: Row, opTime: unknown): Row {
+function dropped(grant: WalletGrant, opTime: Date): WalletGrant {
   return {
     ...grant,
     opTime,
@@ -149,6 +184,13 @@ export const issuedWalletGrantsSync = defineSyncTable({
     }
     await assertUnlocked(caller, row.walletId, executor)
     // a grant can arrive deleted, such as one revoked before it was ever uploaded
-    return row.deleted ? dropped(row, row.opTime) : row
+    if (row.deleted) {
+      return dropped(row, row.opTime)
+    }
+    // the owner's own grant is how a wallet exists, so it never needs time paid
+    if (row.userId !== row.grantedBy) {
+      await assertMayShare(caller, row, oldRow, executor)
+    }
+    return row
   }),
 })

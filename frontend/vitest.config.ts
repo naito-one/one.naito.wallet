@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
+import { Duration } from 'luxon'
 
 export default defineConfig({
   resolve: {
@@ -10,7 +11,7 @@ export default defineConfig({
     include: ['app/**/*.test.ts'],
     environment: 'node',
     // a backstop against a hung test or hook, not a claim about how fast the code is. the suites run in parallel forks and the post-quantum crypto in them can starve the others of the processor for seconds at a time, and a hook that boots two PGlite instances takes the brunt of it
-    testTimeout: 30000,
-    hookTimeout: 30000,
+    testTimeout: Duration.fromObject({ seconds: 30 }).toMillis(),
+    hookTimeout: Duration.fromObject({ seconds: 30 }).toMillis(),
   },
 })

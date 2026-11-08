@@ -522,23 +522,30 @@ No client ever encrypts under a key that has been retired. A client unwraps the 
 
 ## 9. Subscription
 
-_This section describes a planned design. The service takes no payment yet._
-
 The service is paid for, and payment is the one point at which a real person would ordinarily become linked to a user account. The approach follows Mullvad's [6]: the user account is never identified to the payment process, and whatever association exists is transient by construction.
 
-A user account carries an expiry date and nothing else relating to payment. Payment is initiated on the client:
+### 9.1 Payment
 
-1. The client generates a random transaction id `PRG(16)`.
-2. The user pays by whichever method they prefer, carrying that id as payment metadata — the reference field of a bank transfer, the note on a PayPal payment, or, for cash sent by post, written or printed on a slip inside the envelope.
-3. The client tells the server that a payment is being made for a given user account, with that transaction id, on that date. The server stores this claim.
-4. When an incoming payment is matched against a claim, the user account's expiry date is extended in proportion to the amount paid and the claim row is **hard deleted**. Whether matching is done by hand or automatically is an operational question and does not affect this design.
-5. A background job deletes unredeemed claims after 90 days.
+A user account stores only the date until which it is paid. A payment goes through a deposit:
 
-What remains after redemption is an expiry date on a user account, and nothing that points at a person. A database obtained afterwards contains no link at all. A database obtained _during_ the window between steps 3 and 4 contains the claim, and so links the user account to a payment that the processor can in turn link to a payer.
+1. The logged-in client asks the server for a deposit, which links a random transaction id to the user account and holds nothing else.
+2. The user pays, carrying the transaction id as the payment's reference.
+3. When the payment arrives, the server extends the paid-until date in proportion to the amount, plus a random 0 to 6 days, rounded up to the next midnight. It then **hard deletes** the deposit.
 
-That window is the only exposure, and posting cash or paying with crypto currencies closes it entirely. With a bank or PayPal payment there is a third party who knows both the payment id and the payer, so unlinkability depends on that party's records. With cash there is no such party, no processor record, and no payer name anywhere in the chain. Full unlinkability is therefore achievable in principle, even without blockchain as long as you can anonymously use the post.
+A deposit nobody pays is deleted after 90 days. A recurring payment keeps its deposit for as long as it runs, since each later payment has to find the account it pays for.
 
-Subscription validity is server-controlled and can be altered by an adversary controlling the server. This is accepted: it affects whether the service can be used, not whether data can be read, and falls under the availability limitation of Section 2.3.
+Each payment also appears in the operator's accounting records, which tax law requires and which are kept outside the service. They hold the payment's day, amount and transaction id, and the payer's country where it is known.
+
+The paid-until date is server-controlled and can be altered by an adversary controlling the server. This is accepted: it affects whether the service can be used, not whether data can be read, and falls under the availability limitation of Section 2.3.
+
+### 9.2 Linking a payment to a person
+
+The database links a user account to a transaction id only while the deposit exists: until the payment arrives, or for as long as a recurring payment runs. A single payment is therefore more private than a recurring one. Once the deposit is deleted, the only trace is the paid-until date. An adversary holding both the database and the accounting records can list the payments whose day and amount could have produced it, but the random days spread that list over a week of payments, and every later payment blurs it further, since the database records no amounts.
+
+Whether a transaction id leads to a real person depends on how the user paid. A card, a mobile payment or a bank transfer goes through a payment processor or a bank, which knows both the transaction id and the payer. An adversary who sees a deposit, in a database copy or live on the server, can learn the payer from that party's records. Cash and cryptocurrencies involve no such party, so they allow full anonymity:
+
+- Cash goes by post, with the transaction id on a slip in the envelope. Posted anonymously, nothing ties the id to the sender, even for an adversary that sees every deposit as it is made.
+- A cryptocurrency payment shows which address paid. An address leads to a person only through what its owner did with it, so a user paying from an address never tied to their identity can't be traced through it.
 
 ## 10. Residual risks
 

@@ -5,6 +5,7 @@ import { drizzle } from 'drizzle-orm/node-postgres'
 import * as schema from './schema'
 import log from 'encore.dev/log'
 import { Changes } from '../sync/types'
+import { Duration } from 'luxon'
 
 const DB = new SQLDatabase('one.naito.wallet', {
   migrations: {
@@ -49,14 +50,18 @@ export const subscriber = createSubscriber<Record<string, Changes>>(
   {
     connectionString: DB.connectionString,
     // a query on a connection that silently died never answers. the timeout makes the paranoid check fail instead
-    query_timeout: 10_000,
+    query_timeout: Duration.fromObject({ seconds: 10 }).toMillis(),
   },
   {
     // we notice a dead connection within 40 s. rows committed meanwhile stay inside `LAST_ONLINE_MARGIN`
-    paranoidChecking: 30_000,
+    paranoidChecking: Duration.fromObject({ seconds: 30 }).toMillis(),
     // pg-listen stops reconnecting after `retryTimeout` ms. 0 means it never stops
     retryTimeout: 0,
-    retryInterval: (attempt) => Math.min(500 * 2 ** attempt, 10_000),
+    retryInterval: (attempt) =>
+      Math.min(
+        500 * 2 ** attempt,
+        Duration.fromObject({ seconds: 10 }).toMillis(),
+      ),
   },
 )
 

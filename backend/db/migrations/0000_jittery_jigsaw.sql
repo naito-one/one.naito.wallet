@@ -29,6 +29,18 @@ CREATE TABLE "debts" (
 	"synced_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "deposits" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"user_id" uuid NOT NULL,
+	"transaction_id" text NOT NULL,
+	"recurring_interval" integer,
+	"updated_on" date DEFAULT (now() at time zone 'utc')::date NOT NULL,
+	"token_id" bigint,
+	"next_charge_on" date,
+	"charge_transaction_id" bigint,
+	CONSTRAINT "deposits_transaction_id_unique" UNIQUE("transaction_id")
+);
+--> statement-breakpoint
 CREATE TABLE "known_users" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"owner_id" uuid NOT NULL,
@@ -84,6 +96,15 @@ CREATE TABLE "planned_labels" (
 	CONSTRAINT "planned_labels_planned_id_label_id_unique" UNIQUE("planned_id","label_id")
 );
 --> statement-breakpoint
+CREATE TABLE "postfinance_token_deletions" (
+	"token_id" bigint PRIMARY KEY NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "postfinance_transactions" (
+	"id" bigint PRIMARY KEY NOT NULL,
+	"handled_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "record_labels" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"record_id" uuid NOT NULL,
@@ -128,6 +149,8 @@ CREATE TABLE "users" (
 	"signing_public_key" "bytea" NOT NULL,
 	"encryption_public_key_signature" "bytea" NOT NULL,
 	"cipher_suite" text NOT NULL,
+	"paid_until" timestamp with time zone,
+	"lifetime" boolean DEFAULT false NOT NULL,
 	CONSTRAINT "users_username_unique" UNIQUE("username")
 );
 --> statement-breakpoint
@@ -168,6 +191,7 @@ CREATE TABLE "wallets" (
 ALTER TABLE "accounts" ADD CONSTRAINT "accounts_wallet_id_wallets_id_fk" FOREIGN KEY ("wallet_id") REFERENCES "public"."wallets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "categories" ADD CONSTRAINT "categories_wallet_id_wallets_id_fk" FOREIGN KEY ("wallet_id") REFERENCES "public"."wallets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "debts" ADD CONSTRAINT "debts_wallet_id_wallets_id_fk" FOREIGN KEY ("wallet_id") REFERENCES "public"."wallets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "deposits" ADD CONSTRAINT "deposits_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "known_users" ADD CONSTRAINT "known_users_owner_id_users_id_fk" FOREIGN KEY ("owner_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "labels" ADD CONSTRAINT "labels_wallet_id_wallets_id_fk" FOREIGN KEY ("wallet_id") REFERENCES "public"."wallets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "planned" ADD CONSTRAINT "planned_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -191,6 +215,8 @@ ALTER TABLE "wallet_rotations" ADD CONSTRAINT "wallet_rotations_wallet_id_wallet
 CREATE INDEX "accounts_wallet_id_index" ON "accounts" USING btree ("wallet_id");--> statement-breakpoint
 CREATE INDEX "categories_wallet_id_index" ON "categories" USING btree ("wallet_id");--> statement-breakpoint
 CREATE INDEX "debts_wallet_id_index" ON "debts" USING btree ("wallet_id");--> statement-breakpoint
+CREATE INDEX "deposits_next_charge_on_index" ON "deposits" USING btree ("next_charge_on");--> statement-breakpoint
+CREATE INDEX "deposits_token_id_index" ON "deposits" USING btree ("token_id");--> statement-breakpoint
 CREATE INDEX "known_users_owner_id_index" ON "known_users" USING btree ("owner_id");--> statement-breakpoint
 CREATE INDEX "labels_wallet_id_index" ON "labels" USING btree ("wallet_id");--> statement-breakpoint
 CREATE INDEX "planned_account_id_index" ON "planned" USING btree ("account_id");--> statement-breakpoint

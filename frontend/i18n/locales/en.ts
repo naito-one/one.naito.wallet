@@ -79,6 +79,11 @@ export default {
     peerKeysChanged:
       'The keys of {nickname} changed since you verified them. Verify them again with a new greeting link.',
     /**
+     * Shown when the server refuses to start a key rotation or a password change, because the account has no time paid. The grace period after a payment ends doesn't count
+     */
+    paymentRequired:
+      'Sharing wallets and updating your password requires an active subscription.',
+    /**
      * Shown when a request could not reach the server
      */
     network: "Couldn't reach the server. Check your connection and try again.",
@@ -160,6 +165,10 @@ export default {
      * Shown in place of the category of a record or a planned payment whose category this device does not hold
      */
     unknownCategory: 'Unknown category',
+    /**
+     * Shown in place of various dates and numbers that we don't know or can't parse
+     */
+    unknown: '?',
     /**
      * Label of the accessibility settings section
      */
@@ -761,6 +770,177 @@ export default {
        */
       failed: 'Verification failed',
     },
+    subscription: {
+      /**
+       * Title of the page where the user pays for their account, also shown as label in the nav
+       */
+      subscription: 'Subscription',
+      description: 'Add time to your account',
+      status: {
+        /**
+         * Heading of the state of the user's account on the subscription page
+         */
+        title: 'Status',
+        /**
+         * State of an account that never paid
+         */
+        never: 'Never subscribed',
+        /**
+         * State of an account that never expires and has nothing to pay
+         */
+        lifetime: 'Never expires',
+        /**
+         *
+         */
+        expiresIn: 'Expires {until}',
+        /**
+         *
+         */
+        expiredOn: 'Expired on {date}',
+      },
+      offer: {
+        /**
+         * Label of the button to make a new deposit when the user has never paid
+         */
+        getStarted: 'Get started',
+        /**
+         * Label of the button to make a new deposit when the user has an active subscription
+         */
+        extend: 'Extend',
+        /**
+         * Label of the button to make a new deposit when the user has an expired subscription
+         */
+        renew: 'Renew',
+      },
+      plans: {
+        single: {
+          /**
+           * Option to pay once for some months
+           */
+          label: 'One-time payment',
+          /**
+           * Description of the option to pay once for some months. {monthly} is the price of one month
+           */
+          description: '{monthly} per month, for as many months as you like',
+        },
+        recurring: {
+          /**
+           * Option to be charged again automatically
+           */
+          label: 'Recurring payment',
+          /**
+           * Description of the option to be charged again automatically
+           */
+          description:
+            'Pays again at the interval you choose. Cancel it here at any time',
+        },
+      },
+      pay: {
+        /**
+         * Heading of the payment form on the subscription page
+         */
+        title: 'Pay',
+        /**
+         * Legend of the choice of how often a recurring payment is charged
+         */
+        interval: 'How often',
+        /**
+         * Label of the amount field of the payment form
+         */
+        amount: 'Amount',
+        /**
+         * Legend of the payment method choice
+         */
+        method: 'Payment method',
+        /**
+         * Shown when no payment method accepts the chosen amount
+         */
+        noMethod: 'No payment method accepts this amount',
+        /**
+         * Button of the payment form. {amount} is the amount to pay
+         */
+        submit: 'Pay {amount}',
+      },
+      methods: {
+        /**
+         * Bank transfer
+         */
+        iban: 'Bank transfer',
+        /**
+         * Cash sent by mail
+         */
+        cash: 'Cash by mail',
+        /**
+         * Credit or debit card
+         */
+        card: 'Card',
+        /**
+         * TWINT, a Swiss payment app. Product name
+         */
+        twint: 'TWINT',
+        /**
+         * PostFinance Pay, the payment app of the Swiss bank PostFinance. Product name
+         */
+        'postfinance-pay': 'PostFinance Pay',
+      },
+      /**
+       * How often a recurring payment is charged. {n} is the number of months between two charges
+       */
+      interval: 'Every {n} months',
+      /**
+       * Shown when announcing a payment failed
+       */
+      payFailed: "Couldn't start the payment",
+      /**
+       * Shown when loading the user's open payments failed
+       */
+      loadFailed: "Couldn't load your payments",
+      /**
+       * Shown when cancelling a payment failed
+       */
+      cancelFailed: "Couldn't cancel the payment",
+      returned: {
+        /**
+         * Shown when coming back from the payment provider after the payment failed or the user cancelled it
+         */
+        failed: 'The payment failed or was cancelled. Nothing was charged.',
+        /**
+         * Shown while waiting for the payment provider to confirm the payment
+         */
+        waiting: 'Waiting for the payment to be confirmed…',
+        /**
+         * Shown once the payment was added to the account
+         */
+        credited: 'Payment received. Thank you!',
+        /**
+         * Shown when the payment provider didn't confirm the payment within two minutes
+         */
+        timeout:
+          "The payment isn't confirmed yet. It can take a while, come back later.",
+      },
+      deposits: {
+        /**
+         * Heading of the list of payments started but not received, and of recurring payments
+         */
+        heading: 'Open payments',
+        /**
+         * Title of a payment made once, in the list of open payments
+         */
+        single: 'One-time payment',
+        /**
+         * Title of a recurring payment in the list of open payments. {amount} is the amount of each charge. {n} is the number of months between two charges
+         */
+        recurring: '{amount} every {n} months',
+        /**
+         * When an open payment was started, or last received if it is recurring. {date} is the day
+         */
+        updated: 'Updated on {date}',
+        /**
+         * Button cancelling an open or recurring payment
+         */
+        cancel: 'Cancel',
+      },
+    },
     settings: {
       /**
        * Title of the page that allows editing user settings, also shown as tooltip in the nav
@@ -804,7 +984,7 @@ export default {
          * Shown when a wallet is already getting a new key, whose key the password change would wrap for the new keys before its rows are re-encrypted
          */
         blockedRotating:
-          'A wallet is getting a new key. Wait until that is done before changing your password.',
+          'The key of a wallet is being rotated. Wait until that is done before changing your password.',
         /**
          * Progress prefix shown before the current step, where the current step number is interpolated as {current} and the total number of steps as {total}
          */
@@ -847,13 +1027,24 @@ export default {
            * Paragraph of the confirmation modal naming the wallets another device started giving a new key and never finished, whose rotation the password change takes over. The quoted names of the wallets are interpolated as {names}
            */
           takeOver:
-            'Another device started giving {names} a new key and has not finished. Changing your password takes that rotation over first.',
+            'Another device started rotating the keys of {names} and has not finished. Changing your password takes that rotation over first.',
           /**
            * Paragraph of the confirmation modal naming the wallets another device is giving a new key that this device doesn't store, so the password change can't take their rotation over. Their ids are interpolated as {ids}
            */
           leftRotating:
-            "Another device is giving the wallets {ids} a new key, and this device doesn't store them. They stay locked until that device finishes.",
+            "Another device is rotating the keys of wallets {ids}, and this device doesn't store them. They stay locked until that device finishes.",
         },
+      },
+      deleteAccount: {
+        /**
+         * Heading of the section that deletes the account, also shown as the label of the button that opens the confirmation modal
+         */
+        title: 'Delete account',
+        /**
+         * Shown under the heading of the section that deletes the account
+         */
+        description:
+          'Open a modal to confirm the deletion of your account and every wallet you own, with the option to export them first.',
       },
     },
     'wallets-walletId': {
@@ -1218,6 +1409,10 @@ export default {
        * Tooltip of the sync indicator in the header once everything is synced with the server
        */
       online: 'Up to date',
+      /**
+       * Tooltip of the sync indicator in the header when we are not online because the subscription has expired
+       */
+      expired: 'Readonly: subscription expired',
     },
     categoryPicker: {
       /**
@@ -1715,7 +1910,7 @@ export default {
        * Paragraph of the logout modal shown while a wallet is getting a new key on this device
        */
       rotating:
-        'A wallet is getting a new key on this device. Logging out now would corrupt it. It could only be recovered if you have another trusted device with a full copy of that wallet.',
+        'The key of a wallet is rotating on this device. Logging out now would corrupt it. It could only be recovered if you have another trusted device with a full copy of that wallet.',
       /**
        * Paragraph of the logout modal shown when changes are still waiting to be uploaded
        *
@@ -2050,10 +2245,6 @@ export default {
        */
       verified: 'Version {version}, verified on {verifiedAt}',
       /**
-       * Shown in place of the version or the verification date of a known user the current user no longer has
-       */
-      unknown: '?',
-      /**
        * Tooltip of the button that confirms taking access away
        */
       revokeTooltip: 'Take the access of everyone you unchecked away',
@@ -2092,7 +2283,7 @@ export default {
       /**
        * Tooltip of the button that confirms taking over the key rotation
        */
-      takeOverTooltip: 'Give the wallet a new key from what this device holds',
+      takeOverTooltip: 'Rotate the key using the data this device holds',
       /**
        * Title of the error notification shown when the key rotation could not be taken over
        */
@@ -2175,7 +2366,7 @@ export default {
       /**
        * Progress shown while a wallet shared with the known user is given a new key, where the name of the wallet is interpolated as {name}, its place in the list as {current} and the length of the list as {total}
        */
-      rotating: 'Giving "{name}" a new key, {current} of {total}',
+      rotating: 'Rotating "{name}", {current} of {total}',
       /**
        * Progress shown while a wallet the known user shared is removed from this device, where the name of the wallet is interpolated as {name}
        */
@@ -2231,7 +2422,7 @@ export default {
       /**
        * Progress shown while a wallet is given a new key, where the name of the wallet is interpolated as {name}, its place in the list as {current} and the length of the list as {total}
        */
-      rotating: 'Giving "{name}" a new key, {current} of {total}',
+      rotating: 'Rotating "{name}", {current} of {total}',
       /**
        * Shown in the rekey modal beside the progress, where the number of local changes still to upload is interpolated as {count}
        */
@@ -2239,7 +2430,7 @@ export default {
       /**
        * Title of the error notification shown when a wallet could not be given a new key. The modal stays open so the user can try again, which carries on from where it stopped
        */
-      failed: 'Giving the wallets a new key failed',
+      failed: 'Key rotation failed',
       /**
        * Tooltip of the button that confirms giving the wallets a new key
        */
@@ -2347,6 +2538,52 @@ export default {
        */
       moreTooltip: 'How to safely share a wallet: Secure channels',
     },
+    alertAccount: {
+      /**
+       * Notice shown at the top of every page when the account never paid, so nothing syncs
+       */
+      neverPaid: {
+        title: 'Make use of your account',
+        description: 'Subscribe to sync and share your wallets.',
+      },
+      /**
+       * Notice shown at the top of every page when the subscription expired and the grace period ended, so nothing syncs. {date} is the day the paid time ended
+       */
+      expired: {
+        title: 'Your subscription ended on {date}',
+        description: 'Make a new deposit to reactivate your account.',
+      },
+      /**
+       * Notice shown at the top of every page when the paid time ended but syncing still works for a few days. {date} is the day syncing stops
+       */
+      grace: {
+        title: 'Your subscription ended',
+        description:
+          'Your account will be deactivated on {date} unless you make a deposit.',
+      },
+    },
+    depositInstructions: {
+      /**
+       * Label of the code the user has to write in the payment message or on the paper sent with cash, so we can find their payment
+       */
+      reference: 'Reference',
+      /**
+       * Label of the bank account number to pay to
+       */
+      iban: 'IBAN',
+      /**
+       * Label of the name of the bank account's holder
+       */
+      holder: 'Account holder',
+      /**
+       * Label of the postal address to send cash to
+       */
+      address: 'Postal address',
+      /**
+       * How to pay by bank transfer, or with cash by mail
+       */
+      how: 'Write the reference exactly as shown, in the message of your bank transfer, or on a paper in the envelope with your cash. Without it, we cannot find your payment.',
+    },
     alertUntrustedDevice: {
       /**
        * Body of the notice shown on the settings page when the session does not trust the device, which cannot see the key rotations the password change is followed by through
@@ -2365,29 +2602,27 @@ export default {
       /**
        * Title of the notice shown on the home page when the app is used without an account
        */
-      title: 'Free offline version notice',
+      title: 'Naito Wallet is free',
       /**
        * Body of the notice shown on the home page when the app is used without an account
        *
        * A link to the page explaining Naito Wallet's commitments, named "free and open source", is interpolated as {source}, and a link to the signup page, named "creating an account", as {account}
        */
-      base: 'You are using the offline version of Naito Wallet, which is and will forever stay {source}. There are zero missing or limited features, except for the inability to sync and share your wallets. If you would like to enable real-time end-to-end encrypted syncing as well as support the people behind Naito Wallet, consider {account}!',
+      base: "Free, {forever}. The only thing you're missing out on is realtime encrypted syncing and sharing. Want it ? Either create an account and subscribe for CHF 3/month, or {selfHost}. This is the only annoying message you'll see across the entire app. Now enjoy!",
       /**
        * Name of the link to the page explaining Naito Wallet's commitments, interpolated in the notice shown on the home page when the app is used without an account, which reads "You are using the offline version of Naito Wallet, which is and will forever stay free and open source"
        */
-      source: 'free and open source',
+      forever: 'forever',
       /**
        * Tooltip of the link to the Naito Wallet documentation about commitments
        */
-      sourceTooltip: 'Read Naito Wallet Commitments',
+      foreverTooltip: 'Read Naito Wallet Commitments',
       /**
        * Name of the link to the signup page, interpolated in the notice shown on the home page when the app is used without an account, which ends with "If you would like to enable real-time end-to-end encrypted syncing as well as support the people behind Naito Wallet, consider creating an account!"
        */
-      account: 'creating an account',
-      /**
-       * Tooltip of the link to the signup page
-       */
-      accountTooltip: 'Create an account to sync and share your wallets',
+      createAccount: 'Create an account',
+      selfHost: 'host it yourself',
+      selfHostTooltip: 'Read the self-hosting documentation',
     },
     recordSpanPicker: {
       /**
@@ -2809,6 +3044,70 @@ export default {
        * Title of the error notification shown when the password does not unlock the session
        */
       failed: 'Unlocking failed',
+    },
+    settingsDeleteAccountModal: {
+      /**
+       * Title of the modal that confirms deleting the account
+       */
+      title: 'Delete your account?',
+      /**
+       * Item of the list of warnings in the account deletion modal, saying the deletion can't be undone
+       */
+      permanent:
+        'This is permanent. Nobody can recover your account or its wallets afterwards.',
+      /**
+       * Item of the list of warnings in the account deletion modal, saying the wallets the user owns are deleted for everyone they shared them with
+       */
+      shared:
+        'Everyone you shared your wallets with will be prompted to delete them or keep a copy.',
+      /**
+       * Item of the list of warnings in the account deletion modal, saying the time left on the subscription is not refunded
+       */
+      paidTime: 'Any time left on your subscription is lost.',
+      /**
+       * Paragraph of the account deletion modal, above the button that downloads every wallet
+       */
+      backup:
+        'Download your wallets first to keep a copy. You can import them again into a new account, use them offline or {portability}.',
+      portability: 'in another app',
+      portabilityTooltip: 'Read about Naito Wallet portability',
+      /**
+       * Label of the button in the account deletion modal that downloads every wallet on this device, one file each
+       */
+      download: 'Download all wallets',
+      downloaded: 'Wallets downloaded',
+      /**
+       * Title of the error notification shown when downloading the wallets from the account deletion modal fails
+       */
+      downloadFailed: 'Downloading the wallets failed',
+      /**
+       * Warning in the account deletion modal after the download, when this device doesn't hold all of some wallets and cannot download the rest. Their names are interpolated as {names}
+       */
+      incomplete:
+        "This device doesn't hold all of {names}, and cannot download the rest, so their files are incomplete. There is nothing you can do about this.",
+      /**
+       * Label of the text field in the account deletion modal where the user types their username, interpolated as {username}, to enable the delete button
+       */
+      confirmUsername: 'To confirm, type "{username}" in the box below',
+      /**
+       * Label of the button that deletes the account
+       */
+      delete: 'Delete my account',
+      /**
+       * Title of the error notification shown when deleting the account fails
+       */
+      failed: 'Failed to delete your account',
+      cardNotDeleted: {
+        /**
+         * Title of the notification shown after the account was deleted, when the card stored for its recurring payment could not be deleted at the payment provider
+         */
+        title: 'Your card may still be stored',
+        /**
+         * Description of the notification shown after the account was deleted, when the card stored for its recurring payment could not be deleted at the payment provider
+         */
+        description:
+          'Your account is deleted, but we could not delete the card stored for your recurring payment. We will keep trying. Contact us if you want to be sure it is never charged again.',
+      },
     },
     settingsPreferences: {
       /**

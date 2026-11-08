@@ -1,7 +1,8 @@
 import { getTableColumns } from 'drizzle-orm'
 import type { PgColumn } from 'drizzle-orm/pg-core'
 import type { ClientSyncTable, Row } from '~/sync/registry'
-import { fromBase64, isUuid, toBase64 } from '~/utils'
+import { fromBase64, toBase64 } from '~/utils'
+import { isUuid } from '~/lib/shared'
 import { ImportError } from './types'
 
 // set by the triggers on every write, so files don't carry them

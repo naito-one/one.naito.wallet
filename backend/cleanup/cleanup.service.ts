@@ -1,8 +1,12 @@
 import { and, eq, inArray, lt, notExists, or, sql } from 'drizzle-orm'
+import { DateTime, Duration } from 'luxon'
 import { db, type Executor } from '../db/database'
+import { POSTFINANCE_RETENTION } from '../deposits/deposits.service'
 import {
   accounts,
+  deposits,
   labels,
+  postFinanceTransactions,
   planned,
   plannedEntries,
   plannedLabels,
@@ -18,7 +22,7 @@ import {
  *
  * Long enough for the client that deleted the parent, or uploaded the wallet, to have finished its uploads
  */
-export const RETENTION = 90 * 24 * 60 * 60 * 1000
+export const RETENTION = Duration.fromObject({ days: 90 }).toMillis()
 
 /**
  * Key of the Postgres advisory lock a cleanup run holds, so only one backend node runs it at a time
@@ -26,7 +30,7 @@ export const RETENTION = 90 * 24 * 60 * 60 * 1000
 export const CLEANUP_LOCK = 0x6e74_3163 // "nt1c"
 
 /**
- * Hard delete the rows no client can bring back, and the expired sessions
+ * Hard delete the rows no client can bring back, the expired sessions, and the deposits nobody pays any more
  *
  * A deleted row whose parent isn't deleted stays as a tombstone, so last-write-wins can still refuse a stale edit of it. Every step is idempotent
  *
@@ -95,7 +99,27 @@ export async function cleanUp(
 
     await tx.delete(sessions).where(lt(sessions.expiresAt, new Date()))
 
-    // TODO: hard delete unredeemed subscription claims after 90 days, once subscriptions exist (docs/security-whitepaper.md, Section 9)
+    // a deposit links an account to a payment, so it goes once its next payment is `RETENTION` late
+    // the renewal scheduler deletes a card deposit itself, so one only gets here when its calls to PostFinance kept failing. its token stays in PostFinance, where nothing charges it any more
+    const now = Date.now()
+    // the next payment is due `recurringInterval` months after `updatedOn`, or on `updatedOn` for a single deposit
+    // raw SQL, because Drizzle can't add an interval to a date
+    await tx
+      .delete(deposits)
+      .where(
+        lt(
+          sql`(${deposits.updatedOn} + make_interval(months => coalesce(${deposits.recurringInterval}, 0)))::date`,
+          DateTime.fromMillis(now - RETENTION, { zone: 'utc' }).toISODate(),
+        ),
+      )
+    await tx
+      .delete(postFinanceTransactions)
+      .where(
+        lt(
+          postFinanceTransactions.handledAt,
+          new Date(now - POSTFINANCE_RETENTION),
+        ),
+      )
 
     // TODO: hard delete users who's subscription ended 365 days ago, when subscriptions exist
     // need to think about what happens if that account was still sharing wallets with subscribed users

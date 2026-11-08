@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type * as schema from '~/db/schema'
 import { issuedFor, session } from '~/lib/session'
+import { unpaid } from '~/lib/subscription'
 import { canModify, type WalletItem } from '~/lib/walletItem'
 import { runAfterRedraw } from '~/utils'
 
@@ -61,6 +62,9 @@ const progress = ref('')
 const blocked = computed(() => {
   if (!session.value?.trusted) {
     return t('components.shareRekeyModal.blockedUntrusted')
+  }
+  if (unpaid.value) {
+    return t('errors.paymentRequired')
   }
   if (!$sync.status.online) {
     return t('components.shareRekeyModal.blockedOffline')

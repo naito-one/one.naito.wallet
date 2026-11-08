@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, subscriber } from '../../db/database'
-import { accounts, walletGrants, walletRotations } from '../../db/schema'
+import { accounts, users, walletGrants, walletRotations } from '../../db/schema'
 import { delay, MAX_CLOCK_SKEW } from '../../lib/shared'
 import { lockWallet, type LockResult } from '../../wallets/wallets.service'
 import { acceptWrites } from '../engine'
@@ -30,6 +30,7 @@ import {
 import { recordsSync } from './records'
 import { heldWalletGrantsSync, issuedWalletGrantsSync } from './walletGrants'
 import { walletsSync } from './wallets'
+import { DateTime, Duration } from 'luxon'
 
 /**
  * Returns true if another connection is blocked on a lock in a query on `wallet_grants`. Both a write and a rotation lock query that table
@@ -50,7 +51,9 @@ async function blockedOnAGrant(): Promise<boolean> {
  *
  * Postgres pushes no event when a query starts waiting, so we poll. The blocked state lasts until the lock is released, so we can't miss it. The deadline is below vitest's, so a hung test reports what it waited for
  */
-async function untilBlocked(timeoutMs = 3000) {
+async function untilBlocked(
+  timeoutMs = Duration.fromObject({ seconds: 3 }).toMillis(),
+) {
   const deadline = Date.now() + timeoutMs
   while (!(await blockedOnAGrant())) {
     if (Date.now() > deadline) {
@@ -109,7 +112,10 @@ function newGrant(fields: Row): Row {
 /**
  * Dated further ahead of the server's clock than a grant may be
  */
-const AHEAD = new Date(Date.now() + MAX_CLOCK_SKEW + 60 * 1000)
+const AHEAD = DateTime.utc()
+  .plus(MAX_CLOCK_SKEW)
+  .plus({ minutes: 1 })
+  .toJSDate()
 
 /**
  * Create a wallet its owner shared with one other user at `accessLevel`
@@ -702,6 +708,111 @@ describe('an issued grant', () => {
       encDomainKey: '',
       signature: '',
     })
+  })
+})
+
+describe('an issued grant, while its owner is in the grace period', () => {
+  const issued = getSyncTable(issuedWalletGrantsSync.name)
+
+  async function sharedInGrace() {
+    const wallet = await shared('read')
+    await db
+      .update(users)
+      .set({
+        lifetime: false,
+        paidUntil: DateTime.utc().minus({ minutes: 1 }).toJSDate(),
+      })
+      .where(eq(users.id, wallet.ownerId))
+    return wallet
+  }
+
+  it('cannot be issued to someone else', async () => {
+    const { ownerId, walletId } = await sharedInGrace()
+
+    await expect(
+      write(issued, caller(ownerId), ownerId, [
+        newGrant({
+          walletId,
+          userId: await fixtures.user(),
+          grantedBy: ownerId,
+        }),
+      ]),
+    ).rejects.toThrow(ProtectionError)
+  })
+
+  it('can be rewrapped at the same access level by the session rotating the wallet', async () => {
+    const { ownerId, walletId, held } = await sharedInGrace()
+    await fixtures.lockRow(walletId, SESSION)
+
+    const [stored] = await write(issued, caller(ownerId), ownerId, [
+      {
+        id: held.id,
+        accessLevel: 'read',
+        cipher: 'AQ==',
+        opTime: LATER,
+        deleted: false,
+      },
+    ])
+
+    expect(stored).toMatchObject({ id: held.id, cipher: 'AQ==' })
+  })
+
+  it('cannot be rewrapped by a session that holds no rotation lock', async () => {
+    const { ownerId, held } = await sharedInGrace()
+
+    await expect(
+      write(issued, caller(ownerId), ownerId, [
+        {
+          id: held.id,
+          accessLevel: 'read',
+          cipher: 'AQ==',
+          opTime: LATER,
+          deleted: false,
+        },
+      ]),
+    ).rejects.toThrow(ProtectionError)
+  })
+
+  it('cannot have its access level changed, even by the session rotating the wallet', async () => {
+    const { ownerId, walletId, held } = await sharedInGrace()
+    await fixtures.lockRow(walletId, SESSION)
+
+    await expect(
+      write(issued, caller(ownerId), ownerId, [
+        { id: held.id, accessLevel: 'write', opTime: LATER, deleted: false },
+      ]),
+    ).rejects.toThrow(ProtectionError)
+  })
+
+  it('cannot be restored once deleted, even by the session rotating the wallet', async () => {
+    const ownerId = await fixtures.user({
+      paidUntil: DateTime.utc().minus({ minutes: 1 }).toJSDate(),
+    })
+    const walletId = await fixtures.wallet()
+    await fixtures.grant({ userId: ownerId, walletId, grantedBy: ownerId })
+    const revoked = await fixtures.grant({
+      userId: await fixtures.user(),
+      walletId,
+      grantedBy: ownerId,
+      deleted: true,
+    })
+    await fixtures.lockRow(walletId, SESSION)
+
+    await expect(
+      write(issued, caller(ownerId), ownerId, [
+        { id: revoked.id, accessLevel: 'write', opTime: LATER, deleted: false },
+      ]),
+    ).rejects.toThrow(ProtectionError)
+  })
+
+  it('can be deleted', async () => {
+    const { ownerId, walletId, held } = await sharedInGrace()
+
+    const [stored] = await write(issued, caller(ownerId), ownerId, [
+      { id: held.id, deleted: true, opTime: LATER, walletId },
+    ])
+
+    expect(stored).toMatchObject({ id: held.id, deleted: true })
   })
 })
 

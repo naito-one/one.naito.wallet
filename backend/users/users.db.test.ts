@@ -1,9 +1,25 @@
-import { eq } from 'drizzle-orm'
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { eq, inArray, sql, TransactionRollbackError } from 'drizzle-orm'
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import { db, subscriber } from '../db/database'
-import { sessions, users } from '../db/schema'
+import { deleteToken, postFinanceConfigured } from '../deposits/postfinance'
+import {
+  deposits,
+  postFinanceTokenDeletions,
+  sessions,
+  users,
+  walletGrants,
+  wallets,
+} from '../db/schema'
 import { sHASH } from '../lib/crypto'
-import { SALT_LENGTH } from '../lib/shared'
+import { GRACE_PERIOD, SALT_LENGTH } from '../lib/shared'
 import {
   BEFORE,
   caller,
@@ -12,10 +28,23 @@ import {
   type Fixtures,
 } from '../sync/tables/fixtures'
 import { InvalidRowError, Row } from '../sync/types'
-import { AccountKeys, replaceKeys, StaleRowError } from './users.service'
+import {
+  AccountKeys,
+  countPaidUsers,
+  createUser,
+  deleteAccount,
+  replaceKeys,
+  StaleRowError,
+} from './users.service'
+import { DateTime } from 'luxon'
 
-// runs the password change against Postgres
+// runs the accounts against Postgres
 // each test commits and deletes what it wrote
+
+vi.mock('../deposits/postfinance', () => ({
+  postFinanceConfigured: vi.fn(),
+  deleteToken: vi.fn(),
+}))
 
 let fixtures: Fixtures
 
@@ -130,7 +159,7 @@ describe('replaceKeys', () => {
         resigned(grants),
         resealed(knownUsers),
       ),
-    ).toBe(true)
+    ).toBe('replaced')
 
     const left = await db
       .select({ id: sessions.id })
@@ -186,6 +215,172 @@ describe('replaceKeys', () => {
       change('second-auth-key', new Date(LATER.valueOf() + 1)),
     ])
 
-    expect(results.filter(Boolean)).toHaveLength(1)
+    expect(results.filter((result) => result === 'replaced')).toHaveLength(1)
+  })
+  it('refuses an account in its grace period, since the change starts a rotation of every wallet it owns', async () => {
+    const { userId, grants, knownUsers } = await account()
+    const sessionId = await fixtures.session(userId)
+    await db
+      .update(users)
+      .set({
+        lifetime: false,
+        paidUntil: DateTime.utc().minus({ minutes: 1 }).toJSDate(),
+      })
+      .where(eq(users.id, userId))
+
+    expect(
+      await replaceKeys(
+        caller(userId, sessionId),
+        AUTH_KEY,
+        newKeys('next-auth-key'),
+        resigned(grants),
+        resealed(knownUsers),
+      ),
+    ).toBe('payment_required')
+  })
+})
+
+describe('deleteAccount', () => {
+  /**
+   * Give `userId` a recurring card deposit, and return its token id
+   */
+  async function recurringDeposit(userId: string): Promise<number> {
+    const tokenId = Math.floor(Math.random() * 1e12)
+    await db.insert(deposits).values({
+      userId,
+      transactionId: crypto.randomUUID(),
+      recurringInterval: 3,
+      tokenId,
+      nextChargeOn: '2099-01-01',
+    })
+    return tokenId
+  }
+
+  async function queued(tokenIds: number[]) {
+    const rows = await db
+      .select({ tokenId: postFinanceTokenDeletions.tokenId })
+      .from(postFinanceTokenDeletions)
+      .where(inArray(postFinanceTokenDeletions.tokenId, tokenIds))
+    return rows.map((row) => row.tokenId)
+  }
+
+  it('deletes the wallets the user owns for everyone, and only their own access to wallets others shared with them', async () => {
+    const userId = await fixtures.user()
+    const peerId = await fixtures.user()
+    const owned = await fixtures.wallet()
+    await fixtures.grant({ userId, walletId: owned, grantedBy: userId })
+    await fixtures.grant({ userId: peerId, walletId: owned, grantedBy: userId })
+    const theirs = await fixtures.wallet()
+    await fixtures.grant({
+      userId: peerId,
+      walletId: theirs,
+      grantedBy: peerId,
+    })
+    await fixtures.grant({ userId, walletId: theirs, grantedBy: peerId })
+
+    expect(await deleteAccount(userId)).toBe(true)
+
+    const left = await db
+      .select({ id: wallets.id })
+      .from(wallets)
+      .where(inArray(wallets.id, [owned, theirs]))
+    expect(left.map((row) => row.id)).toEqual([theirs])
+    const grants = await db
+      .select({ userId: walletGrants.userId })
+      .from(walletGrants)
+      .where(eq(walletGrants.walletId, theirs))
+    expect(grants.map((row) => row.userId)).toEqual([peerId])
+    expect(await db.select().from(users).where(eq(users.id, userId))).toEqual(
+      [],
+    )
+  })
+
+  it('deletes the PostFinance token of a recurring payment', async () => {
+    const userId = await fixtures.user()
+    const tokenId = await recurringDeposit(userId)
+
+    expect(await deleteAccount(userId)).toBe(true)
+
+    expect(deleteToken).toHaveBeenCalledWith(tokenId)
+    expect(await queued([tokenId])).toEqual([])
+  })
+
+  it('deletes the account even when PostFinance fails, and keeps the token queued for the next try', async () => {
+    const userId = await fixtures.user()
+    const tokenId = await recurringDeposit(userId)
+    vi.mocked(deleteToken).mockRejectedValueOnce(
+      new Error('PostFinance is down'),
+    )
+
+    try {
+      expect(await deleteAccount(userId)).toBe(false)
+
+      expect(await db.select().from(users).where(eq(users.id, userId))).toEqual(
+        [],
+      )
+      expect(await queued([tokenId])).toEqual([tokenId])
+    } finally {
+      await db
+        .delete(postFinanceTokenDeletions)
+        .where(eq(postFinanceTokenDeletions.tokenId, tokenId))
+    }
+  })
+})
+
+describe('countPaidUsers', () => {
+  it('counts lifetime accounts and accounts paid beyond now, but not unpaid, expired or grace-period ones', async () => {
+    let added: number | undefined
+    try {
+      await db.transaction(async (tx) => {
+        // other suites create users at the same time. the lock keeps them out between the two counts
+        await tx.execute(sql`LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE`)
+        const before = await countPaidUsers(tx)
+        const rows = createFixtures(tx)
+        const now = DateTime.utc()
+        await rows.user({ lifetime: true })
+        await rows.user({ paidUntil: now.plus({ minutes: 1 }).toJSDate() })
+        await rows.user({})
+        await rows.user({ paidUntil: now.minus({ minutes: 1 }).toJSDate() })
+        await rows.user({
+          paidUntil: now.minus(GRACE_PERIOD).minus({ seconds: 1 }).toJSDate(),
+        })
+        added = (await countPaidUsers(tx)) - before
+        tx.rollback()
+      })
+    } catch (err) {
+      if (!(err instanceof TransactionRollbackError)) {
+        throw err
+      }
+    }
+
+    expect(added).toBe(2)
+  })
+})
+
+describe('createUser', () => {
+  it.each([
+    [
+      'gives every account lifetime while no payment provider is configured',
+      false,
+      true,
+    ],
+    ['makes an account pay once a payment provider is configured', true, false],
+  ])('%s', async (_, configured, lifetime) => {
+    vi.mocked(postFinanceConfigured).mockReturnValue(configured)
+
+    const userId = await createUser({
+      ...newKeys(AUTH_KEY),
+      username: `user-${crypto.randomUUID()}`,
+    })
+
+    try {
+      const [created] = await db
+        .select({ lifetime: users.lifetime })
+        .from(users)
+        .where(eq(users.id, userId!))
+      expect(created).toEqual({ lifetime })
+    } finally {
+      await db.delete(users).where(eq(users.id, userId!))
+    }
   })
 })

@@ -13,6 +13,7 @@ import {
   untrustedSession,
 } from '~/lib/session'
 import { latestPeers } from '~/lib/keyring'
+import { unpaid } from '~/lib/subscription'
 import { REKEYED_TABLES } from '~/sync/walletRules'
 import { createLocalStore, flaggedWallets } from '~/sync/store'
 import { coercedString, runAfterRedraw } from '~/utils'
@@ -83,6 +84,7 @@ function resetState() {
 
 const busy = ref(false)
 const progress = ref('')
+const deleting = ref(false)
 
 // on an untrusted device, the rotations after a password change are lost with the tab
 const untrusted = computed(() => untrustedSession())
@@ -188,6 +190,9 @@ function checkCanChange() {
   }
   if (runningHere().length > 0) {
     throw new Error(t('pages.settings.changePassword.blockedRotating'))
+  }
+  if (unpaid.value) {
+    throw new Error(t('errors.paymentRequired'))
   }
 }
 
@@ -450,14 +455,30 @@ async function onConfirm() {
           />
         </UFormField>
 
+        <p v-if="unpaid" class="text-warning mt-6">
+          {{ $t('errors.paymentRequired') }}
+        </p>
         <UButton
           :loading="busy || waitForRotations"
-          :disabled="untrusted"
+          :disabled="untrusted || unpaid"
           block
           type="submit"
           class="mt-6"
           >{{ $t('pages.settings.changePassword.title') }}</UButton
         >
+        <UTooltip arrow :text="$t('pages.settings.deleteAccount.description')">
+          <UButton
+            type="button"
+            block
+            color="error"
+            variant="soft"
+            icon="material-symbols:delete-outline-rounded"
+            :disabled="!session"
+            class="mt-3"
+            @click="deleting = true"
+            >{{ $t('pages.settings.deleteAccount.title') }}</UButton
+          >
+        </UTooltip>
       </UForm>
     </section>
 
@@ -565,4 +586,5 @@ async function onConfirm() {
       </div>
     </template>
   </UModal>
+  <SettingsDeleteAccountModal v-model:open="deleting" />
 </template>

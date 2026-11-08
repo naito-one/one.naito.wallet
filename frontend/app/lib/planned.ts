@@ -33,11 +33,23 @@ import {
 import { newIdKey } from './uuid'
 
 /**
+ * Form values to make an existing record recurring. The other fields come from the record
+ */
+export interface RecurringInput {
+  name: string
+  /**
+   * RFC 5545 RRULE without `DTSTART`. Null for a one-time payment
+   */
+  recurrenceRule: string | null
+  autoValidate: boolean
+}
+
+/**
  * Form values of a planned payment
  *
  * `value` goes on `accountId`, and its opposite on `toAccountId` for a transfer
  */
-export interface PlannedInput {
+export interface PlannedInput extends RecurringInput {
   accountId: string
   /**
    * Receiving account of a transfer. Null if the money leaves the wallet
@@ -52,16 +64,10 @@ export interface PlannedInput {
    */
   debtId: string | null
   labelIds: string[]
-  name: string
   value: Money
   payee: string | null
   description: string | null
   startDate: Date
-  /**
-   * RFC 5545 RRULE without `DTSTART`. Null for a one-time payment
-   */
-  recurrenceRule: string | null
-  autoValidate: boolean
 }
 
 /**
@@ -74,15 +80,6 @@ export class StartDateError extends Error {}
  */
 export function plannedZone(planned: { timezone: string | null }): string {
   return planned.timezone ?? 'UTC'
-}
-
-/**
- * Form values to make an existing record recurring. The other fields come from the record
- */
-export interface RecurringInput {
-  name: string
-  recurrenceRule: string | null
-  autoValidate: boolean
 }
 
 /**

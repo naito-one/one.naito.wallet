@@ -177,7 +177,7 @@ export default defineNuxtConfig({
         'material-symbols:search-rounded',
         // 'material-symbols:stop-outline-rounded',
         // 'material-symbols:star-outline-rounded',
-        // 'material-symbols:check-circle-outline-rounded',
+        'material-symbols:check-circle-outline-rounded',
         // 'material-symbols:desktop-windows-outline-rounded',
         // 'material-symbols:lightbulb-outline-rounded',
         'material-symbols:upload-rounded',
@@ -230,6 +230,9 @@ export default defineNuxtConfig({
         'material-symbols:sort-by-alpha-rounded',
         'material-symbols:swap-horiz-rounded',
         'material-symbols:cloud-done-outline-rounded',
+        'material-symbols:cloud-download-outline-rounded',
+        'material-symbols:favorite-outline-rounded',
+        'material-symbols:domino-mask-outline',
         // dev UI icons
         'material-symbols:data-object-rounded',
       ],

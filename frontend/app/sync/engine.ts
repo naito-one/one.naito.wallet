@@ -1,3 +1,4 @@
+import { Duration } from 'luxon'
 import type { PGliteWithLive } from '@electric-sql/pglite/live'
 import { computed, reactive, toRaw, watch } from 'vue'
 import type { SyncCursor, SyncUndecoded } from '../db/schema'
@@ -104,19 +105,19 @@ const DEBOUNCE = 100
 /**
  * First reconnection delay in ms
  */
-const DEFAULT_RETRY_DELAY = 1000
+const DEFAULT_RETRY_DELAY = Duration.fromObject({ seconds: 1 }).toMillis()
 /**
  * Maximum reconnection delay in ms
  */
-const MAX_RETRY_DELAY = 30 * 1000
+const MAX_RETRY_DELAY = Duration.fromObject({ seconds: 30 }).toMillis()
 /**
  * Delay in ms after which we try a wallet another session rotates again, even if its flag says the rotation still runs. Covers a flag we failed to read
  */
-const LOCK_HOLD_DURATION = 5 * 60 * 1000
+const LOCK_HOLD_DURATION = Duration.fromObject({ minutes: 5 }).toMillis()
 /**
  * Duration in ms after which a stream reconnects without delay when it drops
  */
-const STABLE_AFTER = 30 * 1000
+const STABLE_AFTER = Duration.fromObject({ seconds: 30 }).toMillis()
 /**
  * Rows per uploaded batch
  */
@@ -125,7 +126,7 @@ const UPLOAD_BATCH_SIZE = 200
 /**
  * Default timeout in ms of `settle`
  */
-const SETTLE_TIMEOUT = 30 * 1000
+const SETTLE_TIMEOUT = Duration.fromObject({ seconds: 30 }).toMillis()
 
 /**
  * Get the delay in ms before retrying after `attempts` failures in a row
@@ -188,6 +189,10 @@ export class SyncEngine {
      */
     sessionEnded: false,
     /**
+     * True if the server refused an upload because the account has no active subscription. Downloads go on, and nothing uploads until `resumeAccount` is called
+     */
+    accountInactive: false,
+    /**
      * True while the engine has work: a pass running or due, a stream opening or handling a message, or background work
      *
      * Waiting for the server or for a reconnection backoff doesn't count. `idle` resolves when it is false
@@ -225,6 +230,10 @@ export class SyncEngine {
      * Domains whose stream the server refused before it went live. They reopen only when the grants change
      */
     refused: [] as string[],
+    /**
+     * Domains whose stream can't open for now. Either the stream waits out a reconnection backoff, or it is a new wallet whose grant can't upload yet
+     */
+    stalled: [] as string[],
     /**
      * Domains whose stream runs an upload loop
      */
@@ -276,6 +285,10 @@ export class SyncEngine {
   private lockHolds = reactive(
     new Map<string, { leaseId: string; seen: boolean; until: number }>(),
   )
+  /**
+   * Wallets whose stream waits until the user's own grant is uploaded. Updated by each pass
+   */
+  private unclaimed: string[] = []
   /**
    * Outbox entries per SQL table name
    */
@@ -366,6 +379,7 @@ export class SyncEngine {
     // a new session downloads everything again
     this.status.caughtUp = []
     this.status.sessionEnded = false
+    this.status.accountInactive = false
     const hooked = await this.deps.hooks.start(userId, this)
     if (this.userId === userId) {
       await this.retryUndecoded()
@@ -422,6 +436,14 @@ export class SyncEngine {
   }
 
   /**
+   * Upload again after the account became active again, such as after a payment
+   */
+  resumeAccount() {
+    this.status.accountInactive = false
+    this.schedule()
+  }
+
+  /**
    * Stop, and keep the synced data on this device
    */
   async stop() {
@@ -440,6 +462,7 @@ export class SyncEngine {
     this.connections.clear()
     this.status.refused = []
     this.status.dropped = []
+    this.unclaimed = []
     this.retries.clear()
     this.uploadHolds.clear()
     this.lockHolds.clear()
@@ -608,7 +631,7 @@ export class SyncEngine {
   /**
    * Returns true if `tables` may still deliver missing rows, to show a loading indicator
    *
-   * Stays false after one initial sync of a table, even if its stream reconnects. The tables of a refused stream and of a held wallet count as caught up. Also false while offline or not syncing
+   * A table stays caught up after its first initial sync, even when its stream reconnects. A table whose stream is refused, stalled or held counts as caught up. Also false while offline or not syncing
    *
    * @param walletIds Wallets to check for wallet tables
    */
@@ -628,6 +651,7 @@ export class SyncEngine {
         (domainId) =>
           !this.status.caughtUp.includes(cursorKey(table, domainId)) &&
           !this.status.refused.includes(domainId) &&
+          !this.status.stalled.includes(domainId) &&
           !this.held(domainId),
       )
     })
@@ -794,9 +818,18 @@ export class SyncEngine {
   }
 
   /**
-   * Update `status.working`, `status.busy` and `status.offline`, and resolve `idle` when there is no work left
+   * Update `status.working`, `status.busy`, `status.offline` and `status.stalled`, and resolve `idle` when there is no work left
    */
   private updateBusy() {
+    const now = Date.now()
+    const backingOff = [...this.retries]
+      .filter(([, retry]) => retry.at > now)
+      .map(([domainId]) => domainId)
+    const stalled = [...backingOff, ...this.grantWaiters(backingOff, now)]
+    // a new array would rerun every list's loading check
+    if (stalled.join() !== this.status.stalled.join()) {
+      this.status.stalled = stalled
+    }
     const working =
       this.running !== undefined ||
       (this.timer !== undefined && !this.timerIsRetry) ||
@@ -817,9 +850,7 @@ export class SyncEngine {
           [...this.connections.values()].some((c) => c.status !== 'live')))
     // a held wallet has no entry, since waiting out another session's rotation is not offline
     this.status.offline =
-      expectsServer &&
-      (!this.status.online ||
-        [...this.retries.values()].some((r) => r.at > Date.now()))
+      expectsServer && (!this.status.online || backingOff.length > 0)
     if (working) {
       return
     }
@@ -828,6 +859,21 @@ export class SyncEngine {
     for (const waiter of waiters) {
       waiter()
     }
+  }
+
+  /**
+   * Get the new wallets whose grant can't upload, because uploads on the user's stream are blocked
+   *
+   * @param backingOff Domains whose stream waits out a reconnection backoff
+   */
+  private grantWaiters(backingOff: string[], now: number): string[] {
+    const userId = this.userId
+    const stuck =
+      userId !== null &&
+      (this.status.accountInactive ||
+        backingOff.includes(userId) ||
+        (this.uploadHolds.get(userId)?.at ?? 0) > now)
+    return stuck ? this.unclaimed : []
   }
 
   /**
@@ -892,6 +938,7 @@ export class SyncEngine {
           await this.store.queuedWallets(syncTables.wallet_grants_held, userId)
         ).filter((id) => !unsealable.includes(id))
       : []
+    this.unclaimed = unclaimed
     for (const [domainId, domainType] of wanted) {
       if (domainType === 'wallet' && unclaimed.includes(domainId)) {
         continue
@@ -1111,6 +1158,10 @@ export class SyncEngine {
       this.status.sessionEnded = true
       return
     }
+    // the stream reconnects below, so downloads go on
+    if (code === 'failed_precondition') {
+      this.status.accountInactive = true
+    }
     if (code === undefined && !connection.wasLive) {
       // closed without an error, like a refused WebSocket upgrade. only HTTP tells an ended session from a network failure
       void this.track(this.probeSession())
@@ -1196,6 +1247,7 @@ export class SyncEngine {
       !connection ||
       connection.status === 'closed' ||
       !this.userId ||
+      this.status.accountInactive ||
       (this.uploadHolds.get(domainId)?.at ?? 0) > Date.now()
     ) {
       return false

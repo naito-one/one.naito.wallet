@@ -7,6 +7,7 @@ import { createDrizzleSyncStore } from './store'
 import { accountsSync } from './tables/accounts'
 import { createFixtures, LATER } from './tables/fixtures'
 import { Changes } from './types'
+import { DateTime } from 'luxon'
 
 // runs the Postgres store against the real triggers, which stamp `synced_at` and send the notifications
 
@@ -123,7 +124,7 @@ describe('an incremental sync', () => {
         .set({ deleted: true, opTime: LATER })
         .where(eq(accounts.id, deleted.id))
       // after every row was stored, so only the deleted rows can match
-      const since = new Date(Date.now() + 60 * 1000)
+      const since = DateTime.utc().plus({ minutes: 1 }).toJSDate()
       const store = createDrizzleSyncStore(tx)
 
       const ids = async (withDeleted: boolean) =>

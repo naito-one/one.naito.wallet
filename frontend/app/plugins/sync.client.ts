@@ -24,10 +24,11 @@ import {
   unloadLosesChanges,
   untrustedSession,
 } from '~/lib/session'
+import { refreshSubscription, subscription } from '~/lib/subscription'
 import { claimLocalWallets } from '~/lib/wallet'
 import * as codec from '~/sync/codec'
 import { SyncEngine } from '~/sync/engine'
-import { KeyRotation } from '~/sync/rotation'
+import { KeyRotation, PaymentRequiredError } from '~/sync/rotation'
 import { createWalletRules } from '~/sync/walletRules'
 import usePing from '~/composables/usePing'
 
@@ -66,15 +67,31 @@ export default defineNuxtPlugin(async () => {
         return (await client.wallets.lockRotation(walletId, { takeOver }))
           .leaseId
       } catch (err) {
+        if (err instanceof APIError && err.code === ErrCode.Aborted) {
+          return null
+        }
         if (
           err instanceof APIError &&
           err.code === ErrCode.FailedPrecondition
         ) {
-          return null
+          throw new PaymentRequiredError(err.message)
         }
         throw err
       }
     },
+    // the subscription we hold may be stale, so we ask the server again. we resolve on the first answer that says the account is paid
+    whenPaid: () =>
+      new Promise((resolve) => {
+        const stop = watch(subscription, (value) => {
+          if (!session.value || value?.paid) {
+            stop()
+            resolve()
+          }
+        })
+        refreshSubscription().catch((err) =>
+          console.error('Failed to load the subscription', err),
+        )
+      }),
     async checkLock(walletId) {
       return (await client.wallets.getRotationLock(walletId)).state
     },
@@ -209,6 +226,47 @@ export default defineNuxtPlugin(async () => {
     },
     { immediate: true },
   )
+
+  // a locked session has a subscription too, and unlocking it changes nothing about it
+  watch(
+    () => (session.value ?? lockedSession.value)?.userId,
+    () => {
+      refreshSubscription().catch((err) =>
+        console.error('Failed to load the subscription', err),
+      )
+    },
+    { immediate: true },
+  )
+
+  // the server refusing the account may mean it just expired, so the banner needs a fresh answer
+  watch(
+    () => engine.status.accountInactive,
+    (inactive) => {
+      if (inactive) {
+        refreshSubscription().catch((err) =>
+          console.error('Failed to load the subscription', err),
+        )
+      }
+    },
+  )
+
+  // a payment made in another tab or on another device reaches this tab only through a fresh answer. a lifetime account never changes
+  document.addEventListener('visibilitychange', () => {
+    if (
+      document.visibilityState === 'visible' &&
+      !subscription.value?.lifetime
+    ) {
+      refreshSubscription().catch((err) =>
+        console.error('Failed to load the subscription', err),
+      )
+    }
+  })
+
+  watch(subscription, (value) => {
+    if (value?.active && engine.status.accountInactive) {
+      engine.resumeAccount()
+    }
+  })
 
   const router = useRouter()
   watch(

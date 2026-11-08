@@ -1,39 +1,49 @@
 import { api, APIError, ErrCode } from 'encore.dev/api'
 import { getAuthData } from '~encore/auth'
-import { orBadRequest, translated } from '../lib/errors'
-import { SALT_LENGTH } from '../lib/shared'
+import { orBadRequest, paymentRequired, translated } from '../lib/errors'
+import { accountActive, paidUp, SALT_LENGTH } from '../lib/shared'
 import { createSession, IssuedSession } from '../sessions/sessions.service'
 import { toSyncError } from '../sync/engine'
 import { Row } from '../sync/types'
 import {
   AccountKeys,
+  countPaidUsers,
   createUser,
+  deleteAccount,
   findKeyDerivation,
+  type KeyDerivation,
   findPublishedKeys,
   getUniqueRandomUsername,
   NewUser,
   PublishedKeys,
   replaceKeys as replaceAccountKeys,
+  type ReplaceKeysResult,
   StaleRowError,
 } from './users.service'
+import { findPayment, type Payment } from './payments'
+import { db } from '../db/database'
 
 interface SaltParams {
   username: string
 }
 
-interface SaltResponse {
-  /**
-   * Salt of the account, as base64
-   */
-  salt: string
-  /**
-   * Account suite as `PBKDF_KDF_KGenE_KGenS` (docs/security-whitepaper.md, Section 4)
-   */
-  cipherSuite: string
-}
-
 interface GeneratedUsername {
   username: string
+}
+
+interface CurrentUser extends Payment {
+  /**
+   * The server's verdict on whether the account may upload, grace period included. The client trusts it over its own clock
+   */
+  active: boolean
+  /**
+   * The server's verdict on whether the account has time paid, grace period excluded. Only then may it share wallets, change its password or start a key rotation
+   */
+  paid: boolean
+}
+
+interface UserCount {
+  count: number
 }
 
 interface PublishedKeysParams {
@@ -89,7 +99,7 @@ export const signup = api(
  */
 export const getKeyDerivation = api(
   { expose: true, method: 'GET', path: '/api/users/:username/salt' },
-  async ({ username }: SaltParams): Promise<SaltResponse> => {
+  async ({ username }: SaltParams): Promise<KeyDerivation> => {
     const derivation = await findKeyDerivation(username)
     if (!derivation) {
       // only the login form asks for a salt, so a missing user means wrong credentials
@@ -132,7 +142,7 @@ export const replaceKeys = api(
     // auth: true guarantees auth data
     const { userID, sessionId } = getAuthData()!
 
-    let replaced: boolean
+    let replaced: ReplaceKeysResult
     try {
       replaced = await replaceAccountKeys(
         { userId: userID, sessionId },
@@ -148,10 +158,33 @@ export const replaceKeys = api(
       const { code, message } = toSyncError(err)
       throw code === 'internal' ? err : new APIError(code as ErrCode, message)
     }
-    if (!replaced) {
+    if (replaced === 'wrong_auth_key') {
       throw APIError.unauthenticated('invalid authentication key')
     }
+    if (replaced === 'payment_required') {
+      throw paymentRequired()
+    }
   },
+)
+
+interface DeleteAccountResponse {
+  /**
+   * False if PostFinance failed to delete the card of a recurring payment. We keep trying, but the user may have to ask us to cancel it
+   */
+  tokensDeleted: boolean
+}
+
+/**
+ * Delete the caller's account, every wallet it shared or kept for itself, and its payments
+ *
+ * Only needs a session, so an account whose subscription ended can still be deleted
+ */
+export const deleteCurrent = api(
+  { expose: true, auth: true, method: 'DELETE', path: '/api/users/current' },
+  async (): Promise<DeleteAccountResponse> => ({
+    // auth: true guarantees auth data
+    tokensDeleted: await deleteAccount(getAuthData()!.userID),
+  }),
 )
 
 /**
@@ -162,4 +195,34 @@ export const generateUsername = api(
   async (): Promise<GeneratedUsername> => ({
     username: await getUniqueRandomUsername(),
   }),
+)
+
+/**
+ * Get what the caller paid for, and whether their account may sync (docs/security-whitepaper.md, Section 9)
+ */
+export const getCurrent = api(
+  { expose: true, auth: true, method: 'GET', path: '/api/users/current' },
+  async (): Promise<CurrentUser> => {
+    // auth: true guarantees auth data
+    const payment = await findPayment(getAuthData()!.userID, db)
+    if (!payment) {
+      throw APIError.notFound('user not found')
+    }
+    const now = new Date()
+    return {
+      ...payment,
+      active: accountActive(payment.paidUntil, payment.lifetime, now),
+      paid: paidUp(payment.paidUntil, payment.lifetime, now),
+    }
+  },
+)
+
+/**
+ * Count the accounts with lifetime or with time paid beyond now
+ *
+ * Public, because the Naito One website shows it as the progress towards a price drop
+ */
+export const countUsers = api(
+  { expose: true, method: 'GET', path: '/api/users/count' },
+  async (): Promise<UserCount> => ({ count: await countPaidUsers() }),
 )

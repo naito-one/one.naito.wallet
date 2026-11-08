@@ -63,6 +63,7 @@ import {
 } from './keyring'
 import { PRG } from './crypto/primitives'
 import { MAX_CLOCK_SKEW } from './shared'
+import { DateTime, Duration } from 'luxon'
 
 // Node has no localStorage, and session.ts reads it on import
 const storage = vi.hoisted(() => {
@@ -914,7 +915,7 @@ describe('sharing', () => {
     const own = held(claimWallet(WALLET))
     const entry = known(await acceptGreeting(peer.link))
     const existing = held(await shareWallet(own, entry, 'read'), {
-      grantedAt: new Date(Date.now() + 60 * 60 * 1000),
+      grantedAt: DateTime.utc().plus({ hours: 1 }).toJSDate(),
     })
 
     const again = await shareWallet(own, entry, 'write', existing)
@@ -1158,7 +1159,7 @@ describe('unwrapHeldGrants', () => {
       ...current,
       id: crypto.randomUUID(),
       signingPublicKey: new Uint8Array(8),
-      verifiedAt: new Date(Date.now() + 60_000),
+      verifiedAt: DateTime.utc().plus({ minutes: 1 }).toJSDate(),
       version: 0,
     }
 
@@ -1220,7 +1221,7 @@ describe('unwrapHeldGrants with recorded key sources', () => {
   // the server replays an old grant with a newer opTime, so last-write-wins stores it
   const replayed = (grant: WalletGrant) => ({
     ...grant,
-    opTime: new Date(Date.now() + 1000),
+    opTime: DateTime.utc().plus({ seconds: 1 }).toJSDate(),
   })
 
   it('keeps the newer key when the server replays an older grant', async () => {
@@ -1251,7 +1252,13 @@ describe('unwrapHeldGrants with recorded key sources', () => {
     const sources = await unwrapHeldGrants([second], peers)
 
     const dropped = await unwrapHeldGrants(
-      [{ ...second, deleted: true, opTime: new Date(Date.now() + 1000) }],
+      [
+        {
+          ...second,
+          deleted: true,
+          opTime: DateTime.utc().plus({ seconds: 1 }).toJSDate(),
+        },
+      ],
       peers,
       sources,
     )
@@ -1302,7 +1309,13 @@ describe('unwrapHeldGrants with recorded key sources', () => {
     const own = held(claimWallet(WALLET))
 
     await unwrapHeldGrants(
-      [own, { ...reissued(second), grantedAt: new Date(Date.now() + 60000) }],
+      [
+        own,
+        {
+          ...reissued(second),
+          grantedAt: DateTime.utc().plus({ minutes: 1 }).toJSDate(),
+        },
+      ],
       peers,
     )
 
@@ -1498,7 +1511,7 @@ describe('unwrapHeldGrants with a grant dated ahead', () => {
   it('refuses a grant dated further ahead than the clock allows', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const { first, dated, K1, peers } = await sharedDatedAhead(
-      MAX_CLOCK_SKEW + 60 * 1000,
+      MAX_CLOCK_SKEW + Duration.fromObject({ minutes: 1 }).toMillis(),
     )
     const sources = await unwrapHeldGrants([first], peers)
 
@@ -1510,7 +1523,7 @@ describe('unwrapHeldGrants with a grant dated ahead', () => {
 
   it('accepts a grant dated ahead within the allowance', async () => {
     const { first, dated, K2, peers } = await sharedDatedAhead(
-      MAX_CLOCK_SKEW - 60 * 1000,
+      MAX_CLOCK_SKEW - Duration.fromObject({ minutes: 1 }).toMillis(),
     )
     const sources = await unwrapHeldGrants([first], peers)
 
@@ -1522,7 +1535,7 @@ describe('unwrapHeldGrants with a grant dated ahead', () => {
   it('accepts the next valid grant after refusing one', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const { first, dated, third, K3, peers } = await sharedDatedAhead(
-      MAX_CLOCK_SKEW + 60 * 1000,
+      MAX_CLOCK_SKEW + Duration.fromObject({ minutes: 1 }).toMillis(),
     )
     const sources = await unwrapHeldGrants([first], peers)
     const refused = await unwrapHeldGrants([dated], peers, sources)

@@ -13,28 +13,41 @@ const dismissed = ref(false)
     variant="soft"
     close
     @update:open="dismissed = true"
+    :actions="[
+      {
+        label: $t('components.alertUsingOffline.createAccount'),
+        to: $localePath('/signup'),
+        color: 'neutral',
+        variant: 'soft',
+        size: 'md',
+        block: true,
+      },
+    ]"
   >
     <template #description>
       <i18n-t keypath="components.alertUsingOffline.base" tag="span">
-        <template v-slot:source>
+        <template v-slot:forever>
           <UTooltip
             arrow
-            :text="$t('components.alertUsingOffline.sourceTooltip')"
+            :text="$t('components.alertUsingOffline.foreverTooltip')"
           >
             <ULink
               class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
               ><UIcon name="material-symbols:open-in-new-rounded" />
-              {{ $t('components.alertUsingOffline.source') }}</ULink
+              {{ $t('components.alertUsingOffline.forever') }}</ULink
             >
           </UTooltip>
         </template>
-        <template v-slot:account>
+
+        <template v-slot:selfHost>
           <UTooltip
             arrow
-            :text="$t('components.alertUsingOffline.accountTooltip')"
+            :text="$t('components.alertUsingOffline.selfHostTooltip')"
           >
-            <ULink to="/signup" class="text-primary underline">
-              {{ $t('components.alertUsingOffline.account') }}</ULink
+            <ULink
+              class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
+              ><UIcon name="material-symbols:open-in-new-rounded" />
+              {{ $t('components.alertUsingOffline.selfHost') }}</ULink
             >
           </UTooltip>
         </template>

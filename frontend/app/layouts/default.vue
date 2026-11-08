@@ -23,11 +23,13 @@ async function toggleRepl() {
   openRepl.value = !openRepl.value
 }
 
+const routeName = computed(() => route.name?.toString())
+
 useHead({
   // the title is the translated page name, at key "pages.<page>.<page>"
   titleTemplate: (titleChunk) => {
     return titleChunk
-      ? `${$t(`pages.${route.name?.toString()}.${route.name?.toString()}`)} | ${t('nuxtSiteConfig.name')}`
+      ? `${$t(`pages.${routeName.value}.${routeName.value}`)} | ${t('nuxtSiteConfig.name')}`
       : t('nuxtSiteConfig.name')
   },
   htmlAttrs: {
@@ -36,7 +38,7 @@ useHead({
 })
 </script>
 <template>
-  <main class="flex min-h-screen w-full flex-col pb-12">
+  <main class="flex min-h-screen w-full flex-col">
     <header
       class="fixed top-0 left-0 z-20 flex w-full items-center justify-between gap-6 p-6"
     >
@@ -50,6 +52,12 @@ useHead({
       <summary @click="toggleRepl">Open REPL</summary>
       <pglite-repl v-if="openRepl" class="flex h-96" :pg="pg" />
     </details>
+    <div
+      v-if="routeName !== 'subscription'"
+      class="pointer-events-none sticky bottom-18 z-10 mb-6 flex w-full justify-center"
+    >
+      <AlertSubscription class="pointer-events-auto mx-4 w-full sm:w-xl" />
+    </div>
     <NavBar />
   </main>
   <UnlockModal />

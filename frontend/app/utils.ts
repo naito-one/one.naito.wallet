@@ -145,17 +145,6 @@ export function getControlColors(
 }
 
 /**
- * Returns true if the string is a UUID, in any version
- *
- * PGlite throws on a `uuid` comparison against anything else, so check route params with this first
- */
-export function isUuid(value: string): boolean {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-    value,
-  )
-}
-
-/**
  * Returns true if `search` is blank, or one of `fields` contains it, ignoring case
  */
 export function matchesSearch(

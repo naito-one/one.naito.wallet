@@ -1,10 +1,13 @@
 import { eq, inArray, sql, TransactionRollbackError } from 'drizzle-orm'
+import { DateTime } from 'luxon'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
 import { db, type Executor } from '../db/database'
 import {
   accounts,
   categories,
+  deposits,
+  postFinanceTransactions,
   labels,
   planned,
   plannedEntries,
@@ -294,12 +297,75 @@ describe('cleanUp', () => {
     await rolledBack(async (tx) => {
       const fixtures = createFixtures(tx)
       const user = await fixtures.user()
-      const expired = await fixtures.session(user, new Date(Date.now() - 1000))
+      const expired = await fixtures.session(
+        user,
+        DateTime.utc().minus({ seconds: 1 }).toJSDate(),
+      )
       const active = await fixtures.session(user)
 
       await cleanUp(tx, await now(tx))
 
       expect(await ids(tx, sessions, [expired, active])).toEqual([active])
+    })
+  })
+
+  it('hard deletes a deposit 90 days after its next payment was due, whatever its account', async () => {
+    await rolledBack(async (tx) => {
+      const fixtures = createFixtures(tx)
+      const insert = async (
+        name: string,
+        recurringInterval: number | null,
+        updatedDaysAgo: number,
+      ) => {
+        const [row] = await tx
+          .insert(deposits)
+          .values({
+            // a lifetime account, which never expires
+            userId: await fixtures.user(),
+            transactionId: name,
+            recurringInterval,
+            updatedOn: DateTime.utc()
+              .minus({ days: updatedDaysAgo })
+              .toISODate(),
+          })
+          .returning({ id: deposits.id })
+        return row!.id
+      }
+      const unpaid = await insert('unpaid', null, 91)
+      const fresh = await insert('fresh', null, 89)
+      // 3 months and 90 days are 179 to 182 days, 36 months and 90 days at least 1185
+      const stopped = await insert('stopped', 3, 190)
+      const running = await insert('running', 3, 170)
+      const slow = await insert('every 3 years', 36, 1150)
+
+      await cleanUp(tx, await now(tx))
+
+      expect(
+        await ids(tx, deposits, [unpaid, fresh, stopped, running, slow]),
+      ).toEqual([fresh, running, slow].sort())
+    })
+  })
+
+  it('forgets handled PostFinance transactions after 30 days', async () => {
+    await rolledBack(async (tx) => {
+      await tx.insert(postFinanceTransactions).values([
+        {
+          id: 900001,
+          handledAt: DateTime.utc().minus({ days: 31 }).toJSDate(),
+        },
+        {
+          id: 900002,
+          handledAt: DateTime.utc().minus({ days: 29 }).toJSDate(),
+        },
+      ])
+
+      await cleanUp(tx, await now(tx))
+
+      const kept = await tx
+        .select({ id: postFinanceTransactions.id })
+        .from(postFinanceTransactions)
+        .where(inArray(postFinanceTransactions.id, [900001, 900002]))
+      expect(kept).toEqual([{ id: 900002 }])
     })
   })
 

@@ -24,6 +24,7 @@ import {
   InitialSyncFilter,
   InvalidRowError,
   Row,
+  AccountInactiveError,
   SessionEndedError,
   SyncEvents,
   SyncDomainType,
@@ -31,6 +32,7 @@ import {
   SyncRefusalError,
   SyncTableConfig,
 } from './types'
+import { DateTime } from 'luxon'
 
 // runs the sync engine against in-memory fakes, without Postgres or the Encore runtime
 
@@ -267,16 +269,29 @@ describe('sync engine', () => {
   let deps: SyncDeps
   let stream: TestStream
   let handshake: SyncHandshake
-  let sessionActive: boolean
+  // what `checkCaller` and `checkWriter` throw, such as a `SessionEndedError` once the session ended
+  let callerError: Error | undefined
+  // what only `checkWriter` throws, such as an `AccountInactiveError`
+  let writerError: Error | undefined
 
   beforeEach(() => {
     events = new FakeSyncEvents()
     store = new FakeSyncStore(events)
-    sessionActive = true
+    callerError = undefined
+    writerError = undefined
     deps = {
       store,
       events,
-      sessionActive: async () => sessionActive,
+      checkCaller: async () => {
+        if (callerError) {
+          throw callerError
+        }
+      },
+      checkWriter: async () => {
+        if (callerError ?? writerError) {
+          throw callerError ?? writerError
+        }
+      },
     }
     stream = new TestStream()
     handshake = { domainType: testDomain.name, domainId: DOMAIN }
@@ -637,7 +652,11 @@ describe('sync engine', () => {
     [
       'a date too far in the future',
       {
-        opTime: new Date(Date.now() + MAX_CLOCK_SKEW + 60 * 1000).toISOString(),
+        opTime: DateTime.utc()
+          .plus(MAX_CLOCK_SKEW)
+          .plus({ minutes: 1 })
+          .toJSDate()
+          .toISOString(),
       },
       'out_of_range',
     ],
@@ -807,7 +826,7 @@ describe('sync engine', () => {
     const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
     await events.listening
 
-    sessionActive = false
+    callerError = new SessionEndedError('ended')
     const row = makeRow()
     await stream.push(
       batch(
@@ -816,16 +835,34 @@ describe('sync engine', () => {
       ),
     )
 
-    await expect(run).rejects.toThrow(SessionEndedError)
+    await expect(run).rejects.toThrow(callerError)
     expect(store.get(row.id as string)).toBeUndefined()
     expect(stream.sent.at(-1)?.error?.code).toBe('unauthenticated')
+  })
+
+  it('ends the stream as failed_precondition when an inactive account uploads a batch', async () => {
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
+    await events.listening
+
+    writerError = new AccountInactiveError('inactive')
+    const row = makeRow()
+    await stream.push(
+      batch(
+        [{ ...row, opTime: (row.opTime as Date).toISOString() }],
+        'batch-10',
+      ),
+    )
+
+    await expect(run).rejects.toThrow(writerError)
+    expect(store.get(row.id as string)).toBeUndefined()
+    expect(stream.sent.at(-1)?.error?.code).toBe('failed_precondition')
   })
 
   it('ends the stream as unauthenticated when the session ended before a live push', async () => {
     const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
     await events.listening
 
-    sessionActive = false
+    callerError = new SessionEndedError('ended')
     const row = makeRow()
     store.seed(row)
     await events.emit({
@@ -834,9 +871,32 @@ describe('sync engine', () => {
       timestamp: new Date().toISOString(),
     })
 
-    await expect(run).rejects.toThrow(SessionEndedError)
+    await expect(run).rejects.toThrow(callerError)
     expect(pushed().flatMap((m) => m.rows)).toEqual([])
     expect(stream.sent.at(-1)?.error?.code).toBe('unauthenticated')
+  })
+
+  it('sends the initial rows and live pushes to an inactive account', async () => {
+    writerError = new AccountInactiveError('inactive')
+    const initial = makeRow()
+    store.seed(initial)
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
+    await stream.until((m) => m.initial === true)
+
+    const live = makeRow()
+    store.seed(live)
+    await events.emit({
+      ids: [live.id as string],
+      action: 'INSERT',
+      timestamp: new Date().toISOString(),
+    })
+
+    stream.end()
+    await run
+    expect(stream.sent.flatMap((m) => m.rows.map((r) => r.id))).toEqual([
+      initial.id,
+      live.id,
+    ])
   })
 
   it('pushes an uploaded row to the other clients of its domain, but not back to its uploader', async () => {

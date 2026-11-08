@@ -159,11 +159,16 @@ export class InvalidRowError extends Error {}
 export class FutureRowError extends Error {}
 
 /**
- * Thrown by `runSyncStream` when the session that opened the stream was deleted or expired
+ * Ends a stream whose session was deleted or expired
  *
  * For example after logging out, or after a password change ended the user's other sessions
  */
 export class SessionEndedError extends Error {}
+
+/**
+ * Ends a stream that uploads for an account that hasn't paid, or whose grace period ended (docs/security-whitepaper.md, Section 9)
+ */
+export class AccountInactiveError extends Error {}
 
 /**
  * Refuses a row, or ends a stream, with `error`. A rule outside the engine, such as a domain type's access check, throws a subclass carrying its own code
@@ -195,6 +200,7 @@ export interface SyncError {
     | 'out_of_range'
     | 'aborted'
     | 'unauthenticated'
+    | 'failed_precondition'
     | 'internal'
   message: string
   /**
