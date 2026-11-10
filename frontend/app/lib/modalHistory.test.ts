@@ -232,6 +232,22 @@ describe('modal history', () => {
     expect(path()).toBe('/page')
   })
 
+  it('a modal mounting open while the page replaces its query stays open', async () => {
+    const { router, modalHistory, back, path } = await setup()
+    await modalHistory.idle()
+    const open = ref(true)
+
+    const replaced = router.replace({ query: { q: 'cafe' } })
+    effectScope().run(() => modalHistory.track(open))
+    await replaced
+    await modalHistory.idle()
+    expect(open.value).toBe(true)
+
+    await back()
+    expect(open.value).toBe(false)
+    expect(path()).toBe('/page')
+  })
+
   it('a navigation a guard refuses leaves the open modal and its entry alone', async () => {
     const { router, modalHistory, modal, back, path } = await setup()
     router.beforeEach((to) => to.path !== '/other')

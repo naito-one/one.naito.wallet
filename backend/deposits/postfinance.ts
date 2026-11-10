@@ -20,6 +20,18 @@ const API_PATH = '/api/v2.0'
 const RESULT_PAGE = '/subscription?payment='
 
 /**
+ * Get the origin serving the frontend's pages
+ */
+function frontendOrigin(): string {
+  // locally, the frontend runs on the Nuxt dev server
+  if (appMeta().environment.cloud === 'local') {
+    return 'http://localhost:3000'
+  }
+  // a deployed backend serves the frontend itself, so its pages share the API's base URL
+  return appMeta().apiBaseUrl
+}
+
+/**
  * Least time between two fetches of a signing key we don't know yet, in ms
  */
 const KEY_FETCH_INTERVAL = Duration.fromObject({ seconds: 10 }).toMillis()
@@ -278,8 +290,7 @@ export async function createPaymentPage({
   if (allowed.length === 0) {
     throw new PostFinanceError(`The space offers no ${method} payment`)
   }
-  // the frontend is served by the backend, so its pages share the API's base URL
-  const page = `${appMeta().apiBaseUrl}${RESULT_PAGE}`
+  const page = `${frontendOrigin()}${RESULT_PAGE}`
   const { id } = await createTransaction(amount, transactionId, {
     customersPresence: 'VIRTUAL_PRESENT',
     allowedPaymentMethodConfigurations: allowed,

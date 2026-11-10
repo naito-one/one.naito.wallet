@@ -26,6 +26,7 @@ import {
   creditManualDeposit,
   handlePostFinanceWebhook,
   listDeposits,
+  MAX_EXTRA_DAYS,
   type DepositRequest,
   type DepositView,
 } from './deposits.service'
@@ -739,14 +740,14 @@ describe('crediting', () => {
   it('adds days for the remainder of a month, at 30 days per month price, rounded down', async () => {
     const { paidUntil } = await paidUntilAfter(
       new Date('2099-03-15T00:00:00Z'),
-      MONTHLY_PRICE + 110,
+      MONTHLY_PRICE + (MONTHLY_PRICE * 11) / 20,
     )
 
-    // a month, then 16 days. 110 centimes are worth 16.5 days, rounded down
+    // a month, then 16 days. 11/20 of a month price is worth 16.5 days, rounded down
     expect(paidUntil).toEqual(new Date('2099-05-01T00:00:00Z'))
   })
 
-  it('adds up to 9 random days on top of what a payment pays for', async () => {
+  it('adds up to MAX_EXTRA_DAYS random days on top of what a payment pays for', async () => {
     // the largest draw randomInt can make
     vi.mocked(randomInt).mockImplementation(((max: number) => max - 1) as never)
 
@@ -755,17 +756,21 @@ describe('crediting', () => {
       MONTHLY_PRICE,
     )
 
-    expect(paidUntil).toEqual(new Date('2099-04-24T00:00:00Z'))
+    expect(paidUntil).toEqual(
+      DateTime.fromISO('2099-04-15T00:00:00Z', { zone: 'utc' })
+        .plus({ days: MAX_EXTRA_DAYS })
+        .toJSDate(),
+    )
   })
 
   it('counts from now when the paid time has ended, and ends at the next UTC midnight', async () => {
     const before = DateTime.utc()
     const { paidUntil } = await paidUntilAfter(
       new Date('2000-01-01T00:00:00Z'),
-      20,
+      MONTHLY_PRICE / 10,
     )
 
-    // 20 centimes is 3 days
+    // a tenth of a month price is 3 days
     expect(paidUntil).toEqual(
       before.plus({ days: 4 }).startOf('day').toJSDate(),
     )

@@ -12,6 +12,7 @@ import {
 import { PRG, sameSecret } from '../lib/crypto'
 import {
   depositAllowed,
+  amountToPaidUntil,
   isUuid,
   MONTHLY_PRICE,
   normalizeTransactionId,
@@ -42,12 +43,7 @@ const CHUNK_BYTES = 5
 /**
  * Most days of paid time a payment adds on top of what it pays for
  */
-const MAX_EXTRA_DAYS = 6
-
-/**
- * Latest `paidUntil` a payment can buy. A larger amount stops there, so the date stays one Postgres can store
- */
-const LATEST_PAID_UNTIL = DateTime.fromISO('9999-12-31', { zone: 'utc' })
+export const MAX_EXTRA_DAYS = 6
 
 /**
  * How long we remember a handled PostFinance transaction, in ms. We ignore a transaction completed longer ago, since it may have been handled already
@@ -139,30 +135,12 @@ export function generateTransactionId(): string {
 }
 
 /**
- * Get the `paidUntil` an account reaches when `amount` centimes are added to its current `paidUntil`, capped at `LATEST_PAID_UNTIL`
+ * Get the new `paidUntil` after a payment of `amount` centimes
  *
- * The time counts from `paidUntil`, or from now if it has passed. Whole `MONTHLY_PRICE`s count as calendar months. The rest counts as days, at 30 days per `MONTHLY_PRICE`, rounded down
- *
- * We also add up to `MAX_EXTRA_DAYS` random days, then round up to the next UTC midnight. This keeps `paidUntil` from pointing at the time or the amount of a payment
+ * We add up to `MAX_EXTRA_DAYS` random days, so `paidUntil` doesn't reveal the time or the amount of the payment
  */
-function amountToPaidUntil(paidUntil: Date | null, amount: number): Date {
-  const now = DateTime.utc()
-  const from =
-    paidUntil && paidUntil > now.toJSDate()
-      ? DateTime.fromJSDate(paidUntil, { zone: 'utc' })
-      : now
-  const end = from.plus({
-    months: Math.floor(amount / MONTHLY_PRICE),
-    days:
-      Math.floor(((amount % MONTHLY_PRICE) * 30) / MONTHLY_PRICE) +
-      randomInt(MAX_EXTRA_DAYS + 1),
-  })
-  const midnight = end.startOf('day')
-  const roundedUp = midnight < end ? midnight.plus({ days: 1 }) : midnight
-  // past the largest Date, Luxon gives an invalid DateTime. Its value is NaN, so the comparison fails and we return LATEST_PAID_UNTIL
-  return (
-    roundedUp < LATEST_PAID_UNTIL ? roundedUp : LATEST_PAID_UNTIL
-  ).toJSDate()
+function creditedPaidUntil(paidUntil: Date | null, amount: number): Date {
+  return amountToPaidUntil(paidUntil, amount, randomInt(MAX_EXTRA_DAYS + 1))
 }
 
 /**
@@ -386,7 +364,7 @@ async function settle(transaction: PostFinanceTransaction): Promise<void> {
       await credit(
         tx,
         deposit,
-        amountToPaidUntil(deposit.paidUntil, transaction.amount),
+        creditedPaidUntil(deposit.paidUntil, transaction.amount),
         tokenId,
       )
       // nothing can charge it again
@@ -734,7 +712,7 @@ export async function creditManualDeposit(
     if (deposit.lifetime) {
       return 'lifetime'
     }
-    await credit(tx, deposit, amountToPaidUntil(deposit.paidUntil, amount))
+    await credit(tx, deposit, creditedPaidUntil(deposit.paidUntil, amount))
     return 'credited'
   })
 }

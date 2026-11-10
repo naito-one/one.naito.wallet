@@ -37,6 +37,8 @@ export function createModalHistory(router: Router): ModalHistory {
   let navigation: RouteLocationNormalized | true | null = null
   // true while the navigation in flight is one we started to match the stack
   let ours = false
+  // true while the navigation in flight is Back, Forward or a reload
+  let popping = false
   let scheduled = false
   let waiting: (() => void)[] = []
 
@@ -60,9 +62,14 @@ export function createModalHistory(router: Router): ModalHistory {
   router.beforeEach((to, from) => {
     navigation = to
     // on a pop, the history is already at `to`
-    const pushing = history.location !== to.fullPath
+    popping = history.location === to.fullPath
     // a push from a modal's entry to another page replaces that entry, so Back returns to the page in one press
-    if (pushing && depth() > 0 && to.path !== from.path && !to.redirectedFrom) {
+    if (
+      !popping &&
+      depth() > 0 &&
+      to.path !== from.path &&
+      !to.redirectedFrom
+    ) {
       const { path, query, hash } = to
       return { path, query, hash, replace: true, state: { modal: 0 } }
     }
@@ -74,7 +81,9 @@ export function createModalHistory(router: Router): ModalHistory {
       return
     }
     navigation = null
-    const arrived = !ours
+    // only the user moving through the history opens or closes overlays
+    // a push or replace by the app can land below the stack, like a query replaced before the modal's entry exists
+    const arrived = popping && !ours
     ours = false
     if (failure) {
       schedule()

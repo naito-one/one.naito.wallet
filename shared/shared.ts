@@ -1,4 +1,4 @@
-import { Duration } from 'luxon'
+import { DateTime, Duration } from 'luxon'
 import { getTableColumns, SQL, sql } from 'drizzle-orm'
 import { PgTable } from 'drizzle-orm/pg-core'
 
@@ -96,7 +96,7 @@ export type ErrorKey = (typeof ERROR_KEYS)[number]
 /**
  * Price of one month, in centimes
  */
-export const MONTHLY_PRICE = 200
+export const MONTHLY_PRICE = 300
 
 /**
  * Smallest payment we take through the payment provider, in centimes, which keeps its fees under control
@@ -122,6 +122,45 @@ export function renewalInterval(recurringInterval: number): number {
 }
 
 /**
+ * Latest `paidUntil` a payment can buy. Larger amounts stop on this day, so the date always fits in Postgres
+ */
+const LATEST_PAID_UNTIL = DateTime.fromISO('9999-12-31', { zone: 'utc' })
+
+/**
+ * Get the paid time `amount` centimes buy. Whole `MONTHLY_PRICE`s count as calendar months. The rest counts as days, at 30 days per `MONTHLY_PRICE`, rounded down
+ */
+export function paidTime(amount: number): Duration {
+  return Duration.fromObject({
+    months: Math.floor(amount / MONTHLY_PRICE),
+    days: Math.floor(((amount % MONTHLY_PRICE) * 30) / MONTHLY_PRICE),
+  })
+}
+
+/**
+ * Get the new `paidUntil` after adding `amount` centimes and `extraDays` days to the current `paidUntil`
+ *
+ * We count from now if `paidUntil` has passed. We round up to the next UTC midnight, and stop at `LATEST_PAID_UNTIL`
+ */
+export function amountToPaidUntil(
+  paidUntil: Date | null,
+  amount: number,
+  extraDays: number,
+): Date {
+  const now = DateTime.utc()
+  const from =
+    paidUntil && paidUntil > now.toJSDate()
+      ? DateTime.fromJSDate(paidUntil, { zone: 'utc' })
+      : now
+  const end = from.plus(paidTime(amount).plus({ days: extraDays }))
+  const midnight = end.startOf('day')
+  const roundedUp = midnight < end ? midnight.plus({ days: 1 }) : midnight
+  // past the largest Date, Luxon gives an invalid DateTime. Its value is NaN, so the comparison fails and we return LATEST_PAID_UNTIL
+  return (
+    roundedUp < LATEST_PAID_UNTIL ? roundedUp : LATEST_PAID_UNTIL
+  ).toJSDate()
+}
+
+/**
  * How long an account stays active after `paidUntil`, in ms. The client warns during it
  */
 export const GRACE_PERIOD = Duration.fromObject({ days: 7 }).toMillis()
@@ -133,7 +172,7 @@ export const TRANSACTION_ID_LENGTH = 15
 
 // literal unions, because Encore's parser can't read a type derived from a value in an API type
 export type PaymentMethodName =
-  'iban' | 'cash' | 'card' | 'twint' | 'postfinance-pay'
+  'iban' | 'cash' | 'card' | 'twint' | 'postfinance-pay' | 'btcpay'
 
 export interface PaymentMethod {
   /**
@@ -154,6 +193,7 @@ export const PAYMENT_METHODS: Record<PaymentMethodName, PaymentMethod> = {
   // their tokens can't be charged, PostFinance answers "No applicable connector"
   twint: { postfinance: 1457546097639, recurring: false },
   'postfinance-pay': { postfinance: 1689233132073, recurring: false },
+  btcpay: { postfinance: null, recurring: false },
 }
 
 /**

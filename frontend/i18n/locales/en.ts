@@ -799,6 +799,16 @@ export default {
         expiredOn: 'Expired on {date}',
       },
       offer: {
+        tagline: 'Single price',
+        description: 'Cheap and substainable',
+        perMonth: '/month',
+        freeFeatures: 'All free features',
+        zeroTrust: 'Zero-trust, anonymous',
+        e2ee: 'End-to-end encryption',
+        sync: 'Real-time syncronization',
+        share: 'Wallet sharing',
+        storage: '100MB storage',
+        storageDetails: 'Learn more about paid features',
         /**
          * Label of the button to make a new deposit when the user has never paid
          */
@@ -811,134 +821,6 @@ export default {
          * Label of the button to make a new deposit when the user has an expired subscription
          */
         renew: 'Renew',
-      },
-      plans: {
-        single: {
-          /**
-           * Option to pay once for some months
-           */
-          label: 'One-time payment',
-          /**
-           * Description of the option to pay once for some months. {monthly} is the price of one month
-           */
-          description: '{monthly} per month, for as many months as you like',
-        },
-        recurring: {
-          /**
-           * Option to be charged again automatically
-           */
-          label: 'Recurring payment',
-          /**
-           * Description of the option to be charged again automatically
-           */
-          description:
-            'Pays again at the interval you choose. Cancel it here at any time',
-        },
-      },
-      pay: {
-        /**
-         * Heading of the payment form on the subscription page
-         */
-        title: 'Pay',
-        /**
-         * Legend of the choice of how often a recurring payment is charged
-         */
-        interval: 'How often',
-        /**
-         * Label of the amount field of the payment form
-         */
-        amount: 'Amount',
-        /**
-         * Legend of the payment method choice
-         */
-        method: 'Payment method',
-        /**
-         * Shown when no payment method accepts the chosen amount
-         */
-        noMethod: 'No payment method accepts this amount',
-        /**
-         * Button of the payment form. {amount} is the amount to pay
-         */
-        submit: 'Pay {amount}',
-      },
-      methods: {
-        /**
-         * Bank transfer
-         */
-        iban: 'Bank transfer',
-        /**
-         * Cash sent by mail
-         */
-        cash: 'Cash by mail',
-        /**
-         * Credit or debit card
-         */
-        card: 'Card',
-        /**
-         * TWINT, a Swiss payment app. Product name
-         */
-        twint: 'TWINT',
-        /**
-         * PostFinance Pay, the payment app of the Swiss bank PostFinance. Product name
-         */
-        'postfinance-pay': 'PostFinance Pay',
-      },
-      /**
-       * How often a recurring payment is charged. {n} is the number of months between two charges
-       */
-      interval: 'Every {n} months',
-      /**
-       * Shown when announcing a payment failed
-       */
-      payFailed: "Couldn't start the payment",
-      /**
-       * Shown when loading the user's open payments failed
-       */
-      loadFailed: "Couldn't load your payments",
-      /**
-       * Shown when cancelling a payment failed
-       */
-      cancelFailed: "Couldn't cancel the payment",
-      returned: {
-        /**
-         * Shown when coming back from the payment provider after the payment failed or the user cancelled it
-         */
-        failed: 'The payment failed or was cancelled. Nothing was charged.',
-        /**
-         * Shown while waiting for the payment provider to confirm the payment
-         */
-        waiting: 'Waiting for the payment to be confirmed…',
-        /**
-         * Shown once the payment was added to the account
-         */
-        credited: 'Payment received. Thank you!',
-        /**
-         * Shown when the payment provider didn't confirm the payment within two minutes
-         */
-        timeout:
-          "The payment isn't confirmed yet. It can take a while, come back later.",
-      },
-      deposits: {
-        /**
-         * Heading of the list of payments started but not received, and of recurring payments
-         */
-        heading: 'Open payments',
-        /**
-         * Title of a payment made once, in the list of open payments
-         */
-        single: 'One-time payment',
-        /**
-         * Title of a recurring payment in the list of open payments. {amount} is the amount of each charge. {n} is the number of months between two charges
-         */
-        recurring: '{amount} every {n} months',
-        /**
-         * When an open payment was started, or last received if it is recurring. {date} is the day
-         */
-        updated: 'Updated on {date}',
-        /**
-         * Button cancelling an open or recurring payment
-         */
-        cancel: 'Cancel',
       },
     },
     settings: {
@@ -3126,6 +3008,83 @@ export default {
        * Option of the number locale preference that formats numbers like the interface language does
        */
       defaultNumberLocale: 'Default',
+    },
+    depositModal: {
+      type: 'Type',
+      oneTime: {
+        label: 'One-time deposit',
+        description: 'Pay as many months as you want at once.',
+      },
+      recurring: {
+        label: 'Recurring deposit',
+        description: 'Auto pay at the interval you choose. Cancel anytime.',
+      },
+      amount: 'Amount',
+      interval: 'Interval',
+      newExpiration: '+{added}, new expiration date:',
+      amountBilled: 'Billed now, next on {date}:',
+      method: {
+        title: 'Method',
+        iban: {
+          name: 'IBAN',
+          note: 'Pay to an IBAN with a SEPA Bank Transfer',
+        },
+        twint: {
+          name: 'TWINT',
+          note: 'Pay with TWINT in Switzerland',
+        },
+        'postfinance-pay': {
+          name: 'PostFinance Pay',
+          note: 'Pay with your PostFinance account in Switzerland',
+        },
+        card: {
+          name: 'VISA / Mastercard',
+          note: 'Pay with a VISA or Mastercard',
+        },
+        btcpay: {
+          name: 'BTCPay',
+          note: 'Pay in crypto with Bitcoin',
+        },
+        cash: {
+          name: 'Posted cash',
+          note: 'Send us physical CHF or EUR cash by post',
+        },
+      },
+      noRecurring: "Doesn't support recurring deposits",
+      hasMinimum: 'Subject to a minimum deposit of {min} because of fees',
+      acceptTerms: {
+        base: 'I accept the {terms}',
+        terms: 'payment terms',
+      },
+      proceed: 'Proceed with {method}',
+      /**
+       * Shown when starting a deposit failed
+       */
+      payFailed: "Couldn't start the deposit",
+    },
+    depositResult: {
+      /**
+       * Shown when coming back from the payment provider after the payment failed or the user cancelled it
+       */
+      failed: 'The payment failed or was cancelled. Nothing was charged.',
+      /**
+       * Shown while waiting for the payment provider to confirm the payment
+       */
+      waiting: 'Waiting for the payment to be confirmed…',
+      /**
+       * Shown once the payment was added to the account
+       */
+      credited: 'Payment received. Thank you!',
+      /**
+       * Shown when the payment provider didn't confirm the payment within two minutes
+       */
+      timeout:
+        "The payment isn't confirmed yet. If it went through, it will show up on your account later.",
+      /**
+       * Shown when we couldn't check whether the payment arrived, for example because the server was unreachable. The payment itself may have gone through
+       */
+      error:
+        "We couldn't check the payment. If it went through, it will show up on your account later.",
     },
   },
 } as const

@@ -18,6 +18,39 @@ export const subscription = shallowRef<users.CurrentUser | null>(null)
 export const unpaid = computed(() => subscription.value?.paid === false)
 
 /**
+ * `sessionStorage` key of `paidUntil` from before the user left to pay on PostFinance. The page they come back to waits for the webhook to change it
+ */
+const PAID_BEFORE_KEY = 'nt1:wallet:paidBefore'
+
+/**
+ * What the server said about the account before a payment. Null if it hadn't answered yet
+ */
+export type PaidBefore = Pick<users.CurrentUser, 'paidUntil'> | null
+
+export function rememberPaidBefore() {
+  const value = subscription.value
+  const before: PaidBefore = value && { paidUntil: value.paidUntil }
+  try {
+    sessionStorage.setItem(PAID_BEFORE_KEY, JSON.stringify(before))
+  } catch {
+    // without storage, the page we come back to compares with its first answer
+  }
+}
+
+/**
+ * Returns what `rememberPaidBefore` stored and forgets it, so a reload doesn't compare with it again. Null if nothing was stored
+ */
+export function takePaidBefore(): PaidBefore {
+  try {
+    const raw = sessionStorage.getItem(PAID_BEFORE_KEY)
+    sessionStorage.removeItem(PAID_BEFORE_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+
+/**
  * Ask the server again. Keeps the last answer while the server can't be reached
  */
 export async function refreshSubscription() {

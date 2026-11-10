@@ -777,7 +777,7 @@ export namespace lib {
     /**
      * literal unions, because Encore's parser can't read a type derived from a value in an API type
      */
-    export type PaymentMethodName = "iban" | "cash" | "card" | "twint" | "postfinance-pay"
+    export type PaymentMethodName = "iban" | "cash" | "card" | "twint" | "postfinance-pay" | "btcpay"
 }
 
 

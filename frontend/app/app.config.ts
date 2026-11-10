@@ -198,6 +198,22 @@ export default defineAppConfig({
             item: 'text-base',
             empty: 'text-base',
           },
+          xl: {
+            base: 'px-6 py-3 text-4xl font-bold gap-6 justify-center',
+            leading: 'ps-3',
+            trailing: 'pe-3',
+            leadingIcon: 'size-6',
+            leadingAvatarSize: 'xs',
+            trailingIcon: 'size-6',
+            label: 'p-2 text-sm gap-2',
+            item: 'p-2 text-base gap-2',
+            itemLeadingIcon: 'size-6',
+            itemLeadingAvatarSize: 'xs',
+            itemLeadingChip: 'size-6',
+            itemLeadingChipSize: 'lg',
+            itemTrailingIcon: 'size-6',
+            empty: 'px-6 py-3 text-4xl ',
+          },
         },
       },
     },
@@ -238,6 +254,26 @@ export default defineAppConfig({
               'data-[state=active]:text-wallet-secondary-950! data-[state=active]:hover:text-black',
             indicator: 'wallet-secondary hover:wallet-secondary-hover',
           },
+        },
+      ],
+    },
+    inputNumber: {
+      variants: {
+        size: {
+          // the line height has to fit Public Sans' ascent and descent, or the browser scrolls the text inside the input when it gets focus
+          xl: 'px-6 py-2 text-4xl/12 font-bold gap-6',
+        },
+      },
+      compoundVariants: [
+        {
+          decrement: true,
+          size: 'xl',
+          class: 'ps-11',
+        },
+        {
+          increment: true,
+          size: 'xl',
+          class: 'pe-11',
         },
       ],
     },
