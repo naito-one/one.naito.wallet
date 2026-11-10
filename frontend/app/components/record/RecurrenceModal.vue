@@ -189,7 +189,8 @@ function onSubmit() {
             <USelect
               v-model="state.ending"
               :items="endingItems"
-              class="min-w-0 flex-1"
+              :ui="{ content: 'w-max min-w-(--reka-select-trigger-width)' }"
+              class="h-9 min-w-0 flex-1"
             />
             <UInput
               v-if="state.ending === 'until'"

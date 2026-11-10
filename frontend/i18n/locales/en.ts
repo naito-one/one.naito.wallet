@@ -1784,7 +1784,7 @@ export default {
         /**
          * Option of the recurrence modal select choosing when a planned payment stops repeating, which stops after a number of payments the user picks
          */
-        count: 'After a number of payments',
+        count: 'After some payments',
       },
       /**
        * Accessible name of the input beside the recurrence modal's ending select, choosing the date of the last payment of a planned payment, included
