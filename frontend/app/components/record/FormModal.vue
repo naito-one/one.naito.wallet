@@ -1049,7 +1049,7 @@ watch(
         ref="form"
         :schema="formSchema"
         :state="state"
-        class="flex min-h-full flex-col"
+        class="relative flex min-h-full flex-col"
         @submit="onSubmit"
       >
         <div
@@ -1415,7 +1415,9 @@ watch(
           </div>
 
           <!-- modal actions -->
-          <div class="mt-auto flex justify-between gap-2 pt-6">
+          <div
+            class="sticky bottom-4 mt-auto flex justify-between gap-2 pt-6 sm:bottom-6"
+          >
             <IconButton
               type="button"
               :label="$t('general.cancel')"
