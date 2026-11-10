@@ -1,11 +1,12 @@
 import { SQLDatabase } from 'encore.dev/storage/sqldb'
 import createSubscriber from 'pg-listen'
-import { migrate } from 'drizzle-orm/pglite/migrator'
+import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import * as schema from './schema'
 import log from 'encore.dev/log'
 import { Changes } from '../sync/types'
 import { Duration } from 'luxon'
+import { isMainThread } from 'node:worker_threads'
 
 const DB = new SQLDatabase('one.naito.wallet', {
   migrations: {
@@ -25,20 +26,18 @@ export const db = drizzle(DB.connectionString, { schema })
 export type Executor =
   typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0]
 
-// apply migrations on jelastic deploy, where Encore does not run them itself
-if (process.env.CLOUD_PROVIDER === 'jelastic') {
-  log.info('Migrating database on jelastic')
+// a Docker image built by `encore build docker` doesn't run migrations itself. Encore loads every module again in each worker thread, so only the main thread migrates
+if (process.env.RUN_MIGRATIONS === 'true' && isMainThread) {
   try {
     await migrate(db, {
       migrationsFolder: '/workspace/backend/db/migrations',
     })
     log.info('Finished migrating database')
   } catch (e) {
-    log.error('Failed to migrate database')
-    log.error(e)
+    // with the wrong schema every request fails. Exiting means the container never turns healthy, so a rolling update keeps the old one
+    log.error(e, 'Failed to migrate database')
+    process.exit(1)
   }
-} else {
-  log.info(`Ignoring migrations on non-jelastic: ${process.env.CLOUD_PROVIDER}`)
 }
 
 /**

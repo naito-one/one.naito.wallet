@@ -33,6 +33,7 @@ const BROWSER = typeof globalThis === "object" && ("window" in globalThis);
  */
 export default class Client {
     public readonly deposits: deposits.ServiceClient
+    public readonly health: health.ServiceClient
     public readonly sessions: sessions.ServiceClient
     public readonly spa: spa.ServiceClient
     public readonly sync: sync.ServiceClient
@@ -53,6 +54,7 @@ export default class Client {
         this.options = options ?? {}
         const base = new BaseClient(this.target, this.options)
         this.deposits = new deposits.ServiceClient(base)
+        this.health = new health.ServiceClient(base)
         this.sessions = new sessions.ServiceClient(base)
         this.spa = new spa.ServiceClient(base)
         this.sync = new sync.ServiceClient(base)
@@ -254,6 +256,30 @@ export namespace deposits {
 }
 
 /**
+ * Tells a container platform that the server is ready, such as Coolify waiting for it before a rolling update switches traffic over
+ */
+export namespace health {
+
+    export class ServiceClient {
+        private baseClient: BaseClient
+
+        constructor(baseClient: BaseClient) {
+            this.baseClient = baseClient
+            this.check = this.check.bind(this)
+        }
+
+        /**
+         * Answers once the server serves requests, which is after the migrations finished
+         * 
+         * We don't query Postgres. A database outage must not take the container out of the proxy, since the app shell keeps working offline
+         */
+        public async check(): Promise<void> {
+            await this.baseClient.callTypedAPI("GET", `/api/health`)
+        }
+    }
+}
+
+/**
  * Logging in and out with session tokens. A client sends its token as `Authorization: Bearer <token>`
  * 
  * We only store the hash of a token. A token expires when it goes unused for too long
@@ -332,6 +358,7 @@ export namespace spa {
 
         /**
          * Nuxt's built assets. a missing hashed file is not a client-side route, so we answer 404 instead of the app's HTML
+         * a hashed name never changes meaning, so browsers keep the file for good. Encore sends these headers with the 404 too, which the proxy's sticky cookie keeps from happening during a rolling update (docs/deployment.md, section 3)
          */
         public async assets(path: string[]): Promise<void> {
             await this.baseClient.callTypedAPI("HEAD", `/_nuxt/${path.map(encodeURIComponent).join("/")}`)

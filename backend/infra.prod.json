@@ -9,10 +9,10 @@
   },
   "sql_servers": [
     {
-      "host": "${DB_HOST}:5432",
+      "host": "hcyoqo2ssnlpn6lziqwzu30x:5432",
       "databases": {
         "one.naito.wallet": {
-          "username": "webadmin",
+          "username": "wallet",
           "password": { "$env": "DB_PASSWORD" }
         }
       }

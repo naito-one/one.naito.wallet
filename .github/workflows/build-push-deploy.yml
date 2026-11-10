@@ -1,22 +1,22 @@
 name: Build, push and deploy a Docker image
 
-# Runs on every push to `dev` or `prod`. Each branch corresponds 1:1 to an Encore infra config (backend/infra.<branch>.json) and a Jelastic environment (wallet-<branch>)
+# Runs on every push to `dev` or `prod`. Each branch corresponds 1:1 to an Encore infra config (backend/infra.<branch>.json) and an app on Coolify
 on:
   push:
     branches:
       - dev
       - prod
 
-# One deploy per branch at a time. A running deploy is never cancelled (Jelastic fails a redeploy issued while one is in progress); if several pushes queue up behind it, GitHub keeps only the most recently queued run and drops the older queued ones, so the branch ends up on the latest commit without stacking redundant deploys
+# One deploy per branch at a time. We never cancel a running deploy, so each pushed image gets its deploy call. When several pushes queue up behind it, GitHub keeps only the newest queued run, so the branch ends up on the latest commit
 concurrency:
   group: deploy-${{ github.ref }}
   cancel-in-progress: false
 
-# JELASTIC_NODE_IDS is a repository variable holding a JSON object mapping each branch to its Jelastic node id, e.g. {"dev": "111", "prod": "222"}.
+# COOLIFY_APP_UUIDS is a repository variable holding a JSON object mapping each branch to the UUID of its Coolify app, e.g. {"dev": "abc", "prod": "def"}.
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
-  JELASTIC_NODE_IDS: ${{ vars.JELASTIC_NODE_IDS }}
+  COOLIFY_APP_UUIDS: ${{ vars.COOLIFY_APP_UUIDS }}
   ENCORE_CLI_VER: ${{ vars.ENCORE_CLI_VER }}
 
 jobs:
@@ -95,16 +95,13 @@ jobs:
       - name: Push Docker image
         run: docker push ${{ steps.meta.outputs.tags }}
 
-      - name: 'Deploy to Jelastic'
-        uses: Bashek/jelastic-redeploy-action@v1
-        with:
-          login: ${{ secrets.JELASTIC_LOGIN }}
-          password: ${{ secrets.JELASTIC_PASS }}
-          host: app.jpc.infomaniak.com
-          action: redeploy
-          env-name: wallet-${{ steps.meta.outputs.tag-names }}
-          tag: ${{ steps.meta.outputs.tag-names }}
-          node-id: ${{ fromJson(env.JELASTIC_NODE_IDS)[steps.meta.outputs.tag-names] }}
+      # Coolify pulls the image we just pushed and rolls it out. We don't wait for the result. Coolify reports a failed deploy by email
+      - name: Deploy to Coolify
+        env:
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+          APP_UUID: ${{ fromJson(env.COOLIFY_APP_UUIDS)[steps.meta.outputs.tag-names] }}
+        run: |
+          curl -fsS -H "Authorization: Bearer $COOLIFY_TOKEN" "https://coolify.naito.one/api/v1/deploy?uuid=$APP_UUID"
 
   # Creates a GitHub Release from CHANGELOG.md on push to prod. Skips silently if a release for the current package.json version already exists, so a redeploy without a version bump (a hotfix) doesn't fail — see CHANGELOG.md for the release process.
   release:

@@ -1,11 +1,23 @@
 import { api } from 'encore.dev/api'
 
+// Encore reads `headers` from the source code. It ignores a spread and fails on a variable
+// so both endpoints write out `securityHeaders` from lib/headers.ts, and spa.test.ts checks they match
+
 // Nuxt's built assets. a missing hashed file is not a client-side route, so we answer 404 instead of the app's HTML
 export const assets = api.static({
   expose: true,
   path: '/_nuxt/!path',
   dir: './dist/_nuxt',
   notFound: './dist/404.html',
+  // a hashed file never changes, so browsers keep it for a year without asking again
+  // Encore sends these headers with the 404 too. The proxy's sticky cookie keeps a rolling update from causing such a 404 (docs/deployment.md, Section 3)
+  headers: {
+    'Cache-Control': 'public, max-age=31536000, immutable',
+    'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+  },
 })
 
 // fallback route serving the generated frontend from ./dist under the root path
@@ -17,4 +29,12 @@ export const spa = api.static({
   // with a 404, Chrome would keep the page out of the back/forward cache, and crawlers would drop it
   notFound: './dist/200.html',
   notFoundStatus: 200,
+  headers: {
+    // these files keep their names across deploys, so browsers check for a new version every time
+    'Cache-Control': 'no-cache',
+    'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+  },
 })
