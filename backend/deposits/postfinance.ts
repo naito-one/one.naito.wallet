@@ -17,7 +17,8 @@ const API_PATH = '/api/v2.0'
 /**
  * Path of the subscription page PostFinance sends the payer back to, followed by `success` or `failed`
  */
-const RESULT_PAGE = '/subscription?payment='
+// a deployed backend redirects `/subscription` to `/subscription/` and drops the query, so we keep the trailing slash
+const RESULT_PAGE = '/subscription/?payment='
 
 /**
  * Get the origin serving the frontend's pages
