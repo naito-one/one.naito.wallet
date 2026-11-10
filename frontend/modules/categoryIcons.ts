@@ -1,13 +1,13 @@
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { getIcons } from '@iconify/utils'
 import type { IconifyJSON } from '@iconify/types'
 import { addTemplate, defineNuxtModule } from 'nuxt/kit'
 
-// icons a category can take, served from lazily loaded chunks instead of the Iconify API
+// icons a category can take, served from JSON files we fetch on demand instead of the Iconify API
 // each collection keeps one variant per icon
-// every SHARD_SIZE names in display order share one chunk, so scrolling the picker loads neighbouring chunks
+// every SHARD_SIZE names in display order share one file, so scrolling the picker loads neighbouring files
 
 const SHARD_SIZE = 200
 
@@ -92,41 +92,54 @@ export default defineNuxtModule({
   meta: { name: 'category-icons' },
   setup(_, nuxt) {
     const dir = 'category-icons'
-    nuxt.options.alias['#category-icons'] = join(nuxt.options.buildDir, dir)
+    const root = join(nuxt.options.buildDir, dir)
+    nuxt.options.alias['#category-icons'] = root
+
+    // JSON files to write, as real files rather than templates, because Vite reads a `?url` import from disk
+    const files = new Map<string, unknown>()
+    // the CLI clears the build directory after module setup, so we write the files later
+    nuxt.hook('build:before', () => {
+      for (const [path, data] of files) {
+        mkdirSync(dirname(path), { recursive: true })
+        writeFileSync(path, JSON.stringify(data))
+      }
+    })
+    const imports: string[] = []
+    /**
+     * Queue `data` to be written to `file`. Returns the name of the variable holding the file's URL in shards.js
+     */
+    function emit(file: string, data: unknown) {
+      const path = join(root, file)
+      files.set(path, data)
+      const name = `url${imports.length}`
+      imports.push(`import ${name} from ${JSON.stringify(`${path}?url`)}`)
+      return name
+    }
 
     const index: Record<string, string[]> = {}
-    const imports: string[] = []
+    const entries: string[] = []
     for (const [prefix, collect] of Object.entries(collections)) {
       const { set, names } = collect()
       index[prefix] = names
       const shards: string[] = []
       for (let start = 0; start < names.length; start += SHARD_SIZE) {
-        const filename = `${dir}/${prefix}/${shards.length}.json`
         const shard = getIcons(set, names.slice(start, start + SHARD_SIZE))
-        addTemplate({
-          filename,
-          write: true,
-          getContents: () => JSON.stringify(shard),
-        })
-        shards.push(`() => import('./${prefix}/${shards.length}.json')`)
+        shards.push(emit(`${prefix}/${shards.length}.json`, shard))
       }
-      imports.push(`${JSON.stringify(prefix)}: [${shards.join(', ')}]`)
+      entries.push(`${JSON.stringify(prefix)}: [${shards.join(', ')}]`)
     }
+    const indexUrl = emit('index.json', index)
 
-    addTemplate({
-      filename: `${dir}/index.json`,
-      write: true,
-      getContents: () => JSON.stringify(index),
-    })
-    // plain JavaScript with a separate declaration file, so the type checker never reads the icon data
+    // plain JavaScript with a separate declaration file, so the type checker never resolves the `?url` imports
     addTemplate({
       filename: `${dir}/shards.js`,
       write: true,
       getContents: () =>
         [
+          ...imports,
           `export const SHARD_SIZE = ${SHARD_SIZE}`,
-          `export const index = () => import('./index.json')`,
-          `export const shards = {${imports.join(', ')}}`,
+          `export const index = ${indexUrl}`,
+          `export const shards = {${entries.join(', ')}}`,
         ].join('\n'),
     })
     addTemplate({
@@ -134,10 +147,9 @@ export default defineNuxtModule({
       write: true,
       getContents: () =>
         [
-          `import type { IconifyJSON } from '@iconify/types'`,
           `export declare const SHARD_SIZE: number`,
-          `export declare const index: () => Promise<{ default: Record<string, string[]> }>`,
-          `export declare const shards: Record<string, (() => Promise<{ default: IconifyJSON }>)[]>`,
+          `export declare const index: string`,
+          `export declare const shards: Record<string, string[]>`,
         ].join('\n'),
     })
   },
