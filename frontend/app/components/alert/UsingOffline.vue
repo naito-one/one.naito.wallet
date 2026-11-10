@@ -1,9 +1,20 @@
 <script setup lang="ts">
 import { lockedSession, session } from '~/lib/session'
+import { MONTHLY_PRICE } from '~/lib/shared'
+
+const numberLocale = useNumberLocale()
 
 // a locked session is unlocked in place by layouts/default.vue
 const usingOffline = !session.value && !lockedSession.value
 const dismissed = ref(false)
+
+const priceFormatted = computed(() =>
+  (MONTHLY_PRICE / 100).toLocaleString(numberLocale.value, {
+    style: 'currency',
+    currency: 'CHF',
+    maximumFractionDigits: 0,
+  }),
+)
 </script>
 <template>
   <UAlert
@@ -37,6 +48,10 @@ const dismissed = ref(false)
               {{ $t('components.alertUsingOffline.forever') }}</ULink
             >
           </UTooltip>
+        </template>
+
+        <template v-slot:price>
+          {{ priceFormatted }}{{ $t('pages.subscription.offer.perMonth') }}
         </template>
 
         <template v-slot:selfHost>

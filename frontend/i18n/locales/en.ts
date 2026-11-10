@@ -2665,9 +2665,9 @@ export default {
       /**
        * Body of the notice shown on the home page when the app is used without an account
        *
-       * A link to the page explaining Naito Wallet's commitments, named "forever", is interpolated as {forever}, and a link to the self-hosting documentation, named "host it yourself", as {selfHost}.
+       * A link to the page explaining Naito Wallet's commitments, named "forever", is interpolated as {forever}, the price of the service as {price} and a link to the self-hosting documentation, named "host it yourself", as {selfHost}.
        */
-      base: "Free, {forever}. The only thing you're missing out on is realtime encrypted syncing and sharing. Want it? Either create an account and subscribe for CHF 3/month, or {selfHost}. This is the only annoying message you'll see across the entire app. Now enjoy!",
+      base: "Free, {forever}. The only thing you're missing out on is realtime encrypted syncing and sharing. Want it? Either create an account and subscribe for {price}, or {selfHost}. This is the only annoying message you'll see across the entire app. Now enjoy!",
       /**
        * Name of the link to the page explaining Naito Wallet's commitments, interpolated in the notice shown on the home page when the app is used without an account, which starts with "Free, forever"
        */
