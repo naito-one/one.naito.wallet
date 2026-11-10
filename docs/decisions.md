@@ -306,6 +306,14 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Letting a PostFinance failure stop an account deletion.** The user may be deleting the account because their password leaked, so nothing outside our control can block it. The token ids are copied into `postfinance_token_deletions` in the deletion's transaction, deleted at PostFinance right after it, and retried by the renewal timer while PostFinance fails. The client tells the user when the first try failed, so they can contact us to make sure the card is never charged again.
 
+### Content-Security-Policy
+
+**Allowing Nuxt's inline scripts with nonces or hashes.** WEBCAT signs the policy and refuses a page whose header differs from it, so the header can't change per response, which rules out nonces. Hashes would change with every build, because the scripts carry the build's runtime config, and Encore reads a static endpoint's headers from the source as literals. So the build moves each inline script into a file under `/_nuxt/`, which `script-src 'self'` allows, and the policy stays the same across builds.
+
+**Keeping Nuxt's entry import map.** An import map can't load from a file, so it would need `'unsafe-inline'` or a hash. Nuxt uses it so a change to the entry chunk doesn't change the name of every chunk that imports it, which only saves a browser downloading those chunks again after a deploy.
+
+**Gotcha.** The policy applies to the files Encore serves. `pnpm dev` sends no policy, so a violation only shows on a generated build served by the backend.
+
 ---
 
 ## Known gaps and accepted costs
@@ -429,6 +437,10 @@ Open: what other users should see during the lock, beyond the home page saying i
 A debt has no currency of its own: what it holds is the sum of its records, and each of those belongs to an account with its own currency. A debt whose records sit on accounts in different currencies is therefore summed as one number and shown in one of them, which is wrong.
 
 Most likely candidate: convert all to a reference currency of the user's choice for displaying totals. Same will apply to the overview page.
+
+### Inline styles in the Content-Security-Policy
+
+`style-src` allows `'unsafe-inline'`, which WEBCAT permits but discourages. Nuxt UI's colors plugin writes a `<style>` element at runtime. Open: whether they can do without, so the policy can drop it.
 
 ### Where a widget's settings live
 

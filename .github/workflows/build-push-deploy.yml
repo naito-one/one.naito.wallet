@@ -89,8 +89,9 @@ jobs:
       - name: Build Docker image
         run: cd backend && /home/runner/.encore/bin/encore telemetry disable && /home/runner/.encore/bin/encore build docker myapp --config infra.${{ steps.meta.outputs.tag-names }}.json --base node:26-bookworm
 
-      - name: Tag Docker image
-        run: docker tag myapp ${{ steps.meta.outputs.tags }}
+      # Encore's image runs as root. `node` is the base image's own user, and can read everything the app loads
+      - name: Run as node and tag Docker image
+        run: printf 'FROM myapp\nUSER node\n' | docker build -t ${{ steps.meta.outputs.tags }} -
 
       - name: Push Docker image
         run: docker push ${{ steps.meta.outputs.tags }}

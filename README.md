@@ -94,6 +94,7 @@ localStorage.setItem('nt1:wallet:session', JSON.stringify({ token, userId }))
 - **An icon-only control goes through `IconButton` or `IconLink`.** They wrap a `UButton` or a `ULink` in a `UTooltip` and give both the tooltip and the accessible name from one `label` prop, so the two can never drift apart.
 - **Every overlay the user can dismiss calls `useModalHistory` with its `open` ref**, so the back button closes it instead of leaving the page. That covers each `UModal` and the mobile sidebar, but not popovers.
 - **Don't add a server-side guard against something the key design already neutralises.**
+- **No inline scripts, `eval` or other origins.** The Content-Security-Policy in `backend/lib/headers.ts` blocks them, and it only applies when Encore serves the generated frontend, so `pnpm dev` never shows the violation. `frontend/modules/externalScripts.ts` moves the inline scripts Nuxt writes into generated pages into files, but a script added at runtime, such as through `useHead`, stays blocked.
 
 ### Test writing best practices
 

@@ -44,6 +44,8 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
+  // the Content-Security-Policy blocks inline scripts, and an import map can only be inline. `modules/externalScripts.ts` moves the other inline scripts into files
+  experimental: { entryImportMap: false },
 
   runtimeConfig: {
     public: {
