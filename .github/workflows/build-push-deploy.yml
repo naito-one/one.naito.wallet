@@ -101,7 +101,7 @@ jobs:
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
           APP_UUID: ${{ fromJson(env.COOLIFY_APP_UUIDS)[steps.meta.outputs.tag-names] }}
         run: |
-          curl -fsS -H "Authorization: Bearer $COOLIFY_TOKEN" "https://coolify.naito.one/api/v1/deploy?uuid=$APP_UUID"
+          curl -fsS -X POST -H "Authorization: Bearer $COOLIFY_TOKEN" "https://coolify.naito.one/api/v1/deploy?uuid=$APP_UUID"
 
   # Creates a GitHub Release from CHANGELOG.md on push to prod. Skips silently if a release for the current package.json version already exists, so a redeploy without a version bump (a hotfix) doesn't fail — see CHANGELOG.md for the release process.
   release:

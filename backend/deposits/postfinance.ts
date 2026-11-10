@@ -23,8 +23,9 @@ const RESULT_PAGE = '/subscription?payment='
  * Get the origin serving the frontend's pages
  */
 function frontendOrigin(): string {
-  // locally, the frontend runs on the Nuxt dev server
-  if (appMeta().environment.cloud === 'local') {
+  // under `encore run`, the frontend runs on the Nuxt dev server
+  // we can't check the cloud, because a self-hosted deployment is "local" too
+  if (appMeta().environment.name === 'local') {
     return 'http://localhost:3000'
   }
   // a deployed backend serves the frontend itself, so its pages share the API's base URL
