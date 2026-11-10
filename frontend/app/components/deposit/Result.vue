@@ -37,7 +37,11 @@ const errored = ref(false)
 
 if (open.value) {
   // without the query, a reload doesn't wait for the webhook again
-  router.replace({ query: { ...route.query, payment: undefined } })
+  // we keep the path, because a query alone resolves to `/subscription` without the trailing slash, and the overlays close on a new path
+  router.replace({
+    path: route.path,
+    query: { ...route.query, payment: undefined },
+  })
 }
 useModalHistory(open, () => !waiting.value)
 
