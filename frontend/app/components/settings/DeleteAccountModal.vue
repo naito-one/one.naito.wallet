@@ -149,7 +149,7 @@ async function onDelete() {
             variant="soft"
             :icon="
               downloaded
-                ? 'material-symbols:check-circle-outline-rounded'
+                ? 'material-symbols:check-rounded'
                 : 'material-symbols:download-rounded'
             "
             :loading="downloading"

@@ -138,6 +138,14 @@ html {
   scrollbar-gutter: stable;
 }
 
+/* the page's scrollbar follows the app's colour mode. before this stylesheet loads, the color-scheme meta tag makes the empty page follow the system theme */
+html.light {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
+}
+
 /* stable gutter even when Nuxt UI shows modals */
 body {
   margin-inline: 0 !important;

@@ -278,7 +278,10 @@ export default defineNuxtConfig({
         },
         { rel: 'manifest', href: '/site.webmanifest' },
       ],
-      meta: [{ name: 'apple-mobile-web-app-title', content: appName }],
+      meta: [
+        { name: 'apple-mobile-web-app-title', content: appName },
+        { name: 'color-scheme', content: 'light dark' },
+      ],
     },
   },
 
