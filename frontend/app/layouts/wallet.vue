@@ -16,6 +16,11 @@ const notFound = useWalletNotFound()
 
 const openRepl = ref(false)
 
+const alertSubscriptionIgnoredPages = [
+  'wallets-walletId-planned-plannedId',
+  'wallets-walletId-debts-debtId',
+]
+
 /**
  * Show or hide the PGlite REPL
  *
@@ -240,6 +245,7 @@ const items = computed<NavigationMenuItem[]>(() =>
         <pglite-repl v-if="openRepl" class="flex h-96" :pg="pg" />
       </details>
       <div
+        v-if="routeName && !alertSubscriptionIgnoredPages.includes(routeName)"
         class="pointer-events-none sticky bottom-18 z-10 mb-18 flex w-full md:justify-center"
       >
         <AlertSubscription
