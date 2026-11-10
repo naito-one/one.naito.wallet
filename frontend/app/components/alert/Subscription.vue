@@ -21,8 +21,8 @@ const notice = computed(() => {
   }
   if (!value.paidUntil) {
     return {
-      title: t('components.alertAccount.neverPaid.title'),
-      description: t('components.alertAccount.neverPaid.description'),
+      title: t('components.alertSubscription.neverPaid.title'),
+      description: t('components.alertSubscription.neverPaid.description'),
       icon: 'material-symbols:sim-card-outline-rounded',
       color: 'info' as const,
       action: t('pages.subscription.offer.getStarted'),
@@ -31,10 +31,10 @@ const notice = computed(() => {
   const paidUntil = new Date(value.paidUntil)
   if (!value.active) {
     return {
-      title: t('components.alertAccount.expired.title', {
+      title: t('components.alertSubscription.expired.title', {
         date: formatDate(paidUntil),
       }),
-      description: t('components.alertAccount.expired.description'),
+      description: t('components.alertSubscription.expired.description'),
       icon: 'material-symbols:cloud-off-outline-rounded',
       color: 'error' as const,
       action: t('pages.subscription.offer.renew'),
@@ -42,8 +42,8 @@ const notice = computed(() => {
   }
   if (paidUntil.getTime() <= Date.now()) {
     return {
-      title: t('components.alertAccount.grace.title'),
-      description: t('components.alertAccount.grace.description', {
+      title: t('components.alertSubscription.grace.title'),
+      description: t('components.alertSubscription.grace.description', {
         date: formatDate(new Date(paidUntil.getTime() + GRACE_PERIOD)),
       }),
       icon: 'material-symbols:warning-outline-rounded',

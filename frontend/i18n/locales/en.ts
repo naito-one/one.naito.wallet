@@ -79,7 +79,7 @@ export default {
     peerKeysChanged:
       'The keys of {nickname} changed since you verified them. Verify them again with a new greeting link.',
     /**
-     * Shown when the server refuses to start a key rotation or a password change, because the account has no time paid. The grace period after a payment ends doesn't count
+     * Shown as a warning in the password change form and the modals that share, unshare or rotate wallets while the account has no time paid, and as an error when the server refuses one of these changes for that reason. The grace period after the paid time ends doesn't count
      */
     paymentRequired:
       'Sharing wallets and updating your password requires an active subscription.',
@@ -775,6 +775,9 @@ export default {
        * Title of the page where the user pays for their account, also shown as label in the nav
        */
       subscription: 'Subscription',
+      /**
+       * Subtitle of the subscription page
+       */
       description: 'Add time to your account',
       status: {
         /**
@@ -790,35 +793,65 @@ export default {
          */
         lifetime: 'Never expires',
         /**
-         *
+         * State of an account with paid time left, where how long until it ends, such as "in 3 months", is interpolated as {until}
          */
         expiresIn: 'Expires {until}',
         /**
-         *
+         * State of an account whose paid time ended, where the day it ended is interpolated as {date}. Also shown during the grace period, while the account still syncs
          */
         expiredOn: 'Expired on {date}',
       },
       offer: {
+        /**
+         * Heading of the card presenting the subscription on the subscription page, saying there is only one plan
+         */
         tagline: 'Single price',
-        description: 'Cheap and substainable',
+        /**
+         * Shown under the heading of the card presenting the subscription
+         */
+        description: 'Cheap and sustainable',
+        /**
+         * Shown right after the monthly price of the subscription, such as "CHF 3"
+         */
         perMonth: '/month',
+        /**
+         * Item of the list of what the subscription includes, on the card presenting it on the subscription page, saying it includes everything the app does without an account
+         */
         freeFeatures: 'All free features',
+        /**
+         * Item of the list of what the subscription includes, on the card presenting it on the subscription page, saying the server can't read the user's data and needs no personal details
+         */
         zeroTrust: 'Zero-trust, anonymous',
+        /**
+         * Item of the list of what the subscription includes, on the card presenting it on the subscription page
+         */
         e2ee: 'End-to-end encryption',
-        sync: 'Real-time syncronization',
+        /**
+         * Item of the list of what the subscription includes, on the card presenting it on the subscription page
+         */
+        sync: 'Real-time synchronization',
+        /**
+         * Item of the list of what the subscription includes, on the card presenting it on the subscription page
+         */
         share: 'Wallet sharing',
+        /**
+         * Item of the list of what the subscription includes, on the card presenting it on the subscription page, saying how much data the server stores for the account
+         */
         storage: '100MB storage',
+        /**
+         * Tooltip of the info icon beside the storage item, which links to the documentation about paid features
+         */
         storageDetails: 'Learn more about paid features',
         /**
-         * Label of the button to make a new deposit when the user has never paid
+         * Label of the button that opens the deposit modal when the user has never paid. Also the title of that modal and the action of the notice shown at the top of every page
          */
         getStarted: 'Get started',
         /**
-         * Label of the button to make a new deposit when the user has an active subscription
+         * Label of the button that opens the deposit modal when the user has paid time left. Also the title of that modal
          */
         extend: 'Extend',
         /**
-         * Label of the button to make a new deposit when the user has an expired subscription
+         * Label of the button that opens the deposit modal when the user's paid time ended. Also the title of that modal and the action of the notice shown at the top of every page
          */
         renew: 'Renew',
       },
@@ -919,11 +952,11 @@ export default {
       },
       deleteAccount: {
         /**
-         * Heading of the section that deletes the account, also shown as the label of the button that opens the confirmation modal
+         * Label of the button on the settings page that opens the modal confirming the deletion of the account
          */
         title: 'Delete account',
         /**
-         * Shown under the heading of the section that deletes the account
+         * Tooltip of the button that opens the modal confirming the deletion of the account
          */
         description:
           'Open a modal to confirm the deletion of your account and every wallet you own, with the option to export them first.',
@@ -1292,7 +1325,7 @@ export default {
        */
       online: 'Up to date',
       /**
-       * Tooltip of the sync indicator in the header when we are not online because the subscription has expired
+       * Tooltip of the sync indicator in the header when the server refuses uploads because the account has no active subscription. Changes from the server still download, but the changes made on this device don't upload
        */
       expired: 'Readonly: subscription expired',
     },
@@ -2420,26 +2453,35 @@ export default {
        */
       moreTooltip: 'How to safely share a wallet: Secure channels',
     },
-    alertAccount: {
-      /**
-       * Notice shown at the top of every page when the account never paid, so nothing syncs
-       */
+    alertSubscription: {
       neverPaid: {
+        /**
+         * Title of the notice shown at the top of every page when the account never paid, so changes made on this device don't upload
+         */
         title: 'Make use of your account',
+        /**
+         * Body of the notice shown at the top of every page when the account never paid
+         */
         description: 'Subscribe to sync and share your wallets.',
       },
-      /**
-       * Notice shown at the top of every page when the subscription expired and the grace period ended, so nothing syncs. {date} is the day the paid time ended
-       */
       expired: {
+        /**
+         * Title of the notice shown at the top of every page when the paid time and the grace period after it ended, so changes made on this device don't upload. The day the paid time ended is interpolated as {date}
+         */
         title: 'Your subscription ended on {date}',
+        /**
+         * Body of the notice shown at the top of every page when the paid time and the grace period after it ended
+         */
         description: 'Make a new deposit to reactivate your account.',
       },
-      /**
-       * Notice shown at the top of every page when the paid time ended but syncing still works for a few days. {date} is the day syncing stops
-       */
       grace: {
+        /**
+         * Title of the notice shown at the top of every page when the paid time ended, but the account still syncs for a few days
+         */
         title: 'Your subscription ended',
+        /**
+         * Body of the notice shown at the top of every page when the paid time ended, but the account still syncs for a few days. The day it stops syncing is interpolated as {date}
+         */
         description:
           'Your account will be deactivated on {date} unless you make a deposit.',
       },
@@ -2488,11 +2530,11 @@ export default {
       /**
        * Body of the notice shown on the home page when the app is used without an account
        *
-       * A link to the page explaining Naito Wallet's commitments, named "free and open source", is interpolated as {source}, and a link to the signup page, named "creating an account", as {account}
+       * A link to the page explaining Naito Wallet's commitments, named "forever", is interpolated as {forever}, and a link to the self-hosting documentation, named "host it yourself", as {selfHost}.
        */
-      base: "Free, {forever}. The only thing you're missing out on is realtime encrypted syncing and sharing. Want it ? Either create an account and subscribe for CHF 3/month, or {selfHost}. This is the only annoying message you'll see across the entire app. Now enjoy!",
+      base: "Free, {forever}. The only thing you're missing out on is realtime encrypted syncing and sharing. Want it? Either create an account and subscribe for CHF 3/month, or {selfHost}. This is the only annoying message you'll see across the entire app. Now enjoy!",
       /**
-       * Name of the link to the page explaining Naito Wallet's commitments, interpolated in the notice shown on the home page when the app is used without an account, which reads "You are using the offline version of Naito Wallet, which is and will forever stay free and open source"
+       * Name of the link to the page explaining Naito Wallet's commitments, interpolated in the notice shown on the home page when the app is used without an account, which starts with "Free, forever"
        */
       forever: 'forever',
       /**
@@ -2500,10 +2542,16 @@ export default {
        */
       foreverTooltip: 'Read Naito Wallet Commitments',
       /**
-       * Name of the link to the signup page, interpolated in the notice shown on the home page when the app is used without an account, which ends with "If you would like to enable real-time end-to-end encrypted syncing as well as support the people behind Naito Wallet, consider creating an account!"
+       * Label of the button that opens the signup page, in the notice shown on the home page when the app is used without an account
        */
       createAccount: 'Create an account',
+      /**
+       * Name of the link to the self-hosting documentation, interpolated in the notice shown on the home page when the app is used without an account, which reads "Either create an account and subscribe for CHF 3/month, or host it yourself"
+       */
       selfHost: 'host it yourself',
+      /**
+       * Tooltip of the link to the Naito Wallet documentation about self-hosting
+       */
       selfHostTooltip: 'Read the self-hosting documentation',
     },
     recordSpanPicker: {
@@ -2938,7 +2986,7 @@ export default {
       permanent:
         'This is permanent. Nobody can recover your account or its wallets afterwards.',
       /**
-       * Item of the list of warnings in the account deletion modal, saying the wallets the user owns are deleted for everyone they shared them with
+       * Item of the list of warnings in the account deletion modal, saying everyone the user shared their wallets with is asked whether to delete them or keep a copy
        */
       shared:
         'Everyone you shared your wallets with will be prompted to delete them or keep a copy.',
@@ -2947,16 +2995,25 @@ export default {
        */
       paidTime: 'Any time left on your subscription is lost.',
       /**
-       * Paragraph of the account deletion modal, above the button that downloads every wallet
+       * Paragraph of the account deletion modal, above the button that downloads every wallet. A link to the documentation about portability, named "in another app", is interpolated as {portability}
        */
       backup:
         'Download your wallets first to keep a copy. You can import them again into a new account, use them offline or {portability}.',
+      /**
+       * Name of the link to the documentation about portability, interpolated in the paragraph of the account deletion modal, which ends with "use them offline or in another app"
+       */
       portability: 'in another app',
+      /**
+       * Tooltip of the link to the Naito Wallet documentation about portability
+       */
       portabilityTooltip: 'Read about Naito Wallet portability',
       /**
        * Label of the button in the account deletion modal that downloads every wallet on this device, one file each
        */
       download: 'Download all wallets',
+      /**
+       * Label of the download button in the account deletion modal once the wallets were downloaded, when it can't be pressed again
+       */
       downloaded: 'Wallets downloaded',
       /**
        * Title of the error notification shown when downloading the wallets from the account deletion modal fails
@@ -3010,55 +3067,136 @@ export default {
       defaultNumberLocale: 'Default',
     },
     depositModal: {
+      /**
+       * Label of the field in the deposit modal choosing between a one-time and a recurring deposit
+       */
       type: 'Type',
       oneTime: {
+        /**
+         * Option of the deposit type field for a single payment
+         */
         label: 'One-time deposit',
+        /**
+         * Shown under the option of the deposit type field for a single payment
+         */
         description: 'Pay as many months as you want at once.',
       },
       recurring: {
+        /**
+         * Option of the deposit type field for a payment repeated automatically
+         */
         label: 'Recurring deposit',
+        /**
+         * Shown under the option of the deposit type field for a payment repeated automatically
+         */
         description: 'Auto pay at the interval you choose. Cancel anytime.',
       },
+      /**
+       * Label of the field in the deposit modal where the user enters how much to pay for a one-time deposit
+       */
       amount: 'Amount',
+      /**
+       * Label of the select in the deposit modal choosing how many months pass between the payments of a recurring deposit
+       */
       interval: 'Interval',
+      /**
+       * Shown under the amount of a one-time deposit, above the day the paid time will end after the deposit. The time the amount pays for, such as "3 months", is interpolated as {added}
+       */
       newExpiration: '+{added}, new expiration date:',
+      /**
+       * Shown under the interval of a recurring deposit, above the amount each payment charges. The day of the second payment is interpolated as {date}
+       */
       amountBilled: 'Billed now, next on {date}:',
       method: {
+        /**
+         * Label of the field in the deposit modal choosing how to pay
+         */
         title: 'Method',
         iban: {
+          /**
+           * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}"
+           */
           name: 'IBAN',
+          /**
+           * Shown in the deposit modal above the logos of the payment methods while this one is selected
+           */
           note: 'Pay to an IBAN with a SEPA Bank Transfer',
         },
         twint: {
+          /**
+           * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
+           */
           name: 'TWINT',
+          /**
+           * Shown in the deposit modal above the logos of the payment methods while this one is selected
+           */
           note: 'Pay with TWINT in Switzerland',
         },
         'postfinance-pay': {
+          /**
+           * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
+           */
           name: 'PostFinance Pay',
+          /**
+           * Shown in the deposit modal above the logos of the payment methods while this one is selected
+           */
           note: 'Pay with your PostFinance account in Switzerland',
         },
         card: {
+          /**
+           * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
+           */
           name: 'VISA / Mastercard',
+          /**
+           * Shown in the deposit modal above the logos of the payment methods while this one is selected
+           */
           note: 'Pay with a VISA or Mastercard',
         },
         btcpay: {
+          /**
+           * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
+           */
           name: 'BTCPay',
+          /**
+           * Shown in the deposit modal above the logos of the payment methods while this one is selected
+           */
           note: 'Pay in crypto with Bitcoin',
         },
         cash: {
+          /**
+           * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}"
+           */
           name: 'Posted cash',
+          /**
+           * Shown in the deposit modal above the logos of the payment methods while this one is selected
+           */
           note: 'Send us physical CHF or EUR cash by post',
         },
       },
+      /**
+       * Shown after the name of a payment method in the tooltip of its logo, when it can't make recurring deposits
+       */
       noRecurring: "Doesn't support recurring deposits",
+      /**
+       * Shown after the name of a payment method in the tooltip of its logo, when the amount is below the minimum it takes because of its fees. The minimum, such as "CHF 10.00", is interpolated as {min}
+       */
       hasMinimum: 'Subject to a minimum deposit of {min} because of fees',
       acceptTerms: {
+        /**
+         * Label of the checkbox in the deposit modal accepting the payment terms. A link to the payment terms, named "payment terms", is interpolated as {terms}
+         */
         base: 'I accept the {terms}',
+        /**
+         * Name of the link to the payment terms, interpolated in the label of the checkbox, which reads "I accept the payment terms"
+         */
         terms: 'payment terms',
       },
+      /**
+       * Label of the button that starts the deposit, where the name of the selected payment method is interpolated as {method}
+       */
       proceed: 'Proceed with {method}',
       /**
-       * Shown when starting a deposit failed
+       * Title of the error notification shown when starting a deposit failed
        */
       payFailed: "Couldn't start the deposit",
     },
