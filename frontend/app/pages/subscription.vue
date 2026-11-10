@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { DateTime } from 'luxon'
-import { lockedSession, session } from '~/lib/session'
-import { MONTHLY_PRICE } from '~/lib/shared'
+import type { Instructions } from '~/components/deposit/InstructionsModal.vue'
+import type { deposits } from '~/lib/client'
+import { authenticatedClient, lockedSession, session } from '~/lib/session'
+import { MONTHLY_PRICE, type PaymentMethodName } from '~/lib/shared'
 import { subscription } from '~/lib/subscription'
 
 const localePath = useLocalePath()
@@ -71,16 +73,53 @@ const priceFormatted = computed(() =>
 )
 
 const makingDeposit = ref(false)
+const showingPending = ref(false)
+const instructions = ref<Instructions | null>(null)
+
+const client = authenticatedClient()
+const failed = useErrorToast()
+
+/**
+ * The user's deposits. Null until the server answers
+ */
+const pending = ref<deposits.DepositView[] | null>(null)
+
+async function loadPending() {
+  try {
+    pending.value = (await client.deposits.list()).deposits
+  } catch (err) {
+    failed(t('pages.subscription.loadPendingFailed'), err)
+  }
+}
+
+onMounted(loadPending)
+// a credited payment changes the subscription, and also deletes or moves its deposit
+watch(subscription, loadPending)
+
+function onCreated(method: PaymentMethodName, deposit: deposits.DepositView) {
+  pending.value = [...(pending.value ?? []), deposit]
+  // btcpay is not implemented yet, so it has no instructions to show
+  if (method === 'iban' || method === 'cash') {
+    instructions.value = { method, deposit }
+  }
+}
+
+function onCancelled(id: string) {
+  pending.value = pending.value?.filter((deposit) => deposit.id !== id) ?? null
+  if (!pending.value?.length) {
+    showingPending.value = false
+  }
+}
 </script>
 <template>
   <div
     class="flex w-full grow flex-col items-center p-7 pt-16 sm:mx-auto sm:max-w-lg md:max-w-xl"
   >
     <h2 class="text-center text-2xl">
-      {{ $t('pages.subscription.subscription') }}
+      {{ t('pages.subscription.subscription') }}
     </h2>
     <h3 class="text-muted mt-2 text-center text-lg">
-      {{ $t('pages.subscription.description') }}
+      {{ t('pages.subscription.description') }}
     </h3>
     <!-- TODO: actual skeleton -->
     <USkeleton v-if="!status" class="mx-auto mt-2 h-6 w-48" />
@@ -88,15 +127,27 @@ const makingDeposit = ref(false)
       <h4 class="mt-6 text-center">
         {{ t('pages.subscription.status.title') }}
       </h4>
-      <UBadge
-        :icon="status.icon"
-        :color="status.color"
-        :label="status.label"
-        variant="soft"
-        size="xl"
-        class="mt-1 rounded-full px-3 py-1.5"
-        :ui="{ leadingIcon: 'size-4' }"
-      />
+      <div class="relative flex items-center">
+        <UBadge
+          :icon="status.icon"
+          :color="status.color"
+          :label="status.label"
+          variant="soft"
+          size="xl"
+          class="mt-1 rounded-full px-3 py-1.5"
+          :ui="{ leadingIcon: 'size-4' }"
+        />
+        <IconButton
+          v-if="pending?.length"
+          :label="t('pages.subscription.pending')"
+          square
+          color="neutral"
+          variant="soft"
+          icon="material-symbols:receipt-long-outline-rounded"
+          class="absolute -right-11 bottom-0"
+          @click="showingPending = true"
+        />
+      </div>
 
       <section
         v-if="!subscription!.lifetime"
@@ -170,6 +221,13 @@ const makingDeposit = ref(false)
       </section>
     </template>
   </div>
-  <DepositModal v-model:open="makingDeposit" />
+  <DepositModal v-model:open="makingDeposit" @created="onCreated" />
+  <DepositPendingModal
+    v-model:open="showingPending"
+    :deposits="pending ?? []"
+    @instructions="instructions = $event"
+    @cancelled="onCancelled"
+  />
+  <DepositInstructionsModal v-model="instructions" />
   <DepositResult />
 </template>

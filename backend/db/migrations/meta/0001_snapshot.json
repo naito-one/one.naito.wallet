@@ -1,6 +1,6 @@
 {
-  "id": "cc2460c1-a77f-4ae4-9505-faf2012f018f",
-  "prevId": "6264139e-cdb0-4cf6-9b43-f48630f69204",
+  "id": "ba281c88-663d-4e64-9996-79946a3db68a",
+  "prevId": "123d03be-3aa0-4c45-9959-0abfb5ba6a24",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -315,6 +315,13 @@
           "type": "bigint",
           "primaryKey": false,
           "notNull": false
+        },
+        "credited": {
+          "name": "credited",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "next_charge_on": {
           "name": "next_charge_on",

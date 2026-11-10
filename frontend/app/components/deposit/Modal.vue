@@ -322,6 +322,7 @@ async function onSubmit() {
             :min="1"
             :step="1"
             :step-snapping="false"
+            :locale="numberLocale"
             :format-options="{
               style: 'currency',
               currency: 'CHF',
@@ -398,7 +399,7 @@ async function onSubmit() {
                   />
                   <!-- Every method logo is a 75×48 rect with rx="6", which is 8% by 12.5% of its size -->
                   <div
-                    class="ring-primary bg-primary/10 pointer-events-none absolute inset-0 rounded-[8%/12.5%] ring-1 transition"
+                    class="ring-primary bg-primary/10 pointer-events-none absolute inset-0 rounded-[8%/12.5%] ring-2 transition dark:ring-1"
                     :class="{ 'opacity-0': state.method !== method.id }"
                   />
                 </div>

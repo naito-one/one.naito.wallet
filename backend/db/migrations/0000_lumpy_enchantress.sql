@@ -36,6 +36,7 @@ CREATE TABLE "deposits" (
 	"recurring_interval" integer,
 	"updated_on" date DEFAULT (now() at time zone 'utc')::date NOT NULL,
 	"token_id" bigint,
+	"credited" boolean DEFAULT false NOT NULL,
 	"next_charge_on" date,
 	"charge_transaction_id" bigint,
 	CONSTRAINT "deposits_transaction_id_unique" UNIQUE("transaction_id")

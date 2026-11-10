@@ -25,6 +25,10 @@ export default {
   },
   general: {
     /**
+     * Tooltip of the button that opens the menu holding the actions a narrow screen has no room for
+     */
+    more: 'Weitere Aktionen',
+    /**
      * Shown in place of the category of a record or a planned payment whose category this device does not hold
      */
     unknownCategory: 'Unbekannte Kategorie',
@@ -963,10 +967,6 @@ export default {
          */
         offline:
           'Immer synchronisieren, damit es vollständig offline verfügbar ist. Nutzt mehr Speicherplatz, Netzwerk und Akku',
-        /**
-         * Tooltip of the button that opens the menu holding the actions a narrow screen has no room for
-         */
-        more: 'Weitere Aktionen',
       },
       /**
        * Tooltip of the badge that shows the nickname of the user that shared this wallet with you

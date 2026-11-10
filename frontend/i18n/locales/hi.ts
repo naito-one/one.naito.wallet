@@ -25,6 +25,10 @@ export default {
   },
   general: {
     /**
+     * Tooltip of the button that opens the menu holding the actions a narrow screen has no room for
+     */
+    more: 'अधिक कार्रवाइयाँ',
+    /**
      * Shown in place of the category of a record or a planned payment whose category this device does not hold
      */
     unknownCategory: 'अनजान श्रेणी',
@@ -961,10 +965,6 @@ export default {
          */
         offline:
           'हमेशा सिंक करें ताकि यह पूरी तरह से ऑफ़लाइन उपलब्ध रहे। इससे ज़्यादा डिस्क, नेटवर्क और बैटरी लगती है',
-        /**
-         * Tooltip of the button that opens the menu holding the actions a narrow screen has no room for
-         */
-        more: 'अधिक कार्रवाइयाँ',
       },
       /**
        * Tooltip of the badge that shows the nickname of the user that shared this wallet with you

@@ -25,6 +25,10 @@ export default {
   },
   general: {
     /**
+     * Tooltip of the button that opens the menu holding the actions a narrow screen has no room for
+     */
+    more: 'إجراءات أخرى',
+    /**
      * Shown in place of the category of a record or a planned payment whose category this device does not hold
      */
     unknownCategory: 'فئة غير معروفة',
@@ -954,10 +958,6 @@ export default {
          */
         offline:
           'المزامنة دائمًا لتبقى متاحة بالكامل دون اتصال. تستهلك مساحة تخزين وشبكة وبطارية أكبر',
-        /**
-         * Tooltip of the button that opens the menu holding the actions a narrow screen has no room for
-         */
-        more: 'إجراءات أخرى',
       },
       /**
        * Tooltip of the badge that shows the nickname of the user that shared this wallet with you

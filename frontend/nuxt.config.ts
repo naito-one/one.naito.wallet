@@ -48,6 +48,16 @@ export default defineNuxtConfig({
   runtimeConfig: {
     public: {
       appVersion,
+      // bank account shown for bank and cash deposits. Set at build time with the NUXT_PUBLIC_DEPOSIT_* variables, to keep it out of the repo
+      deposit: {
+        iban: '',
+        holder: '',
+        street: '',
+        number: '',
+        postcode: '',
+        city: '',
+        country: '',
+      },
     },
   },
 
@@ -168,6 +178,7 @@ export default defineNuxtConfig({
         'material-symbols:info-outline-rounded',
         'material-symbols:light-mode-outline-rounded',
         'material-symbols:progress-activity',
+        'material-symbols:print-outline-rounded',
         'material-symbols:menu-rounded',
         'material-symbols:remove-rounded',
         // 'material-symbols:left-panel-close-outline-rounded',
@@ -208,6 +219,7 @@ export default defineNuxtConfig({
         'material-symbols:cloud-off-outline-rounded',
         'material-symbols:team-dashboard-outline',
         'material-symbols:account-balance-outline-rounded',
+        'material-symbols:schedule-outline-rounded',
         'material-symbols:receipt-long-outline-rounded',
         'material-symbols:analytics-outline-rounded',
         'material-symbols:date-range-outline-rounded',
@@ -237,6 +249,7 @@ export default defineNuxtConfig({
         'material-symbols:database-outline',
         'material-symbols:mail-outline-rounded',
         'material-symbols:stacked-email-outline-rounded',
+        'material-symbols:money-bag-outline-rounded',
         // dev UI icons
         'material-symbols:data-object-rounded',
       ],

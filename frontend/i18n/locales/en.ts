@@ -93,6 +93,10 @@ export default {
     unknown: 'Something went wrong',
   } satisfies Record<ErrorKey, string>,
   general: {
+    /**
+     * Tooltip of the button that opens the menu holding the actions a narrow screen has no room for
+     */
+    more: 'More actions',
     recurrences: {
       /**
        * How often a planned payment repeats, in the recurrence field of the record form and in the list of planned payments. {n} is the number of days between two payments
@@ -801,6 +805,14 @@ export default {
          */
         expiredOn: 'Expired on {date}',
       },
+      /**
+       * Tooltip of the button next to the account's state on the subscription page, which opens the list of the user's deposits
+       */
+      pending: 'See all recurring and pending deposits',
+      /**
+       * Title of the error shown when the list of the user's deposits could not be loaded on the subscription page
+       */
+      loadPendingFailed: 'Could not load your deposits',
       offer: {
         /**
          * Heading of the card presenting the subscription on the subscription page, saying there is only one plan
@@ -1905,10 +1917,6 @@ export default {
          */
         offline:
           "Always sync so it's fully available offline. Uses more disk space, network and battery",
-        /**
-         * Tooltip of the button that opens the menu holding the actions a narrow screen has no room for
-         */
-        more: 'More actions',
       },
       /**
        * Tooltip of the badge that shows the nickname of the user that shared this wallet with you
@@ -2486,27 +2494,154 @@ export default {
           'Your account will be deactivated on {date} unless you make a deposit.',
       },
     },
-    depositInstructions: {
+    copyButton: {
+      /**
+       * Tooltip of the button next to a value, such as an IBAN, that copies it to the clipboard
+       */
+      copy: 'Copy',
+      /**
+       * Tooltip of that button for a moment after it copied the value
+       */
+      copied: 'Copied',
+    },
+    depositInstructionsModal: {
       /**
        * Label of the code the user has to write in the payment message or on the paper sent with cash, so we can find their payment
        */
-      reference: 'Reference',
-      /**
-       * Label of the bank account number to pay to
-       */
-      iban: 'IBAN',
+      transactionId: 'Transaction ID',
       /**
        * Label of the name of the bank account's holder
        */
-      holder: 'Account holder',
+      holder: 'Payee',
       /**
-       * Label of the postal address to send cash to
+       * Label of the street of the bank account holder's postal address, or of the address to send cash to
        */
-      address: 'Postal address',
+      street: 'Street',
       /**
-       * How to pay by bank transfer, or with cash by mail
+       * Label of the building number of that postal address
        */
-      how: 'Write the reference exactly as shown, in the message of your bank transfer, or on a paper in the envelope with your cash. Without it, we cannot find your payment.',
+      number: 'Number',
+      /**
+       * Label of the postcode of that postal address
+       */
+      postcode: 'Postcode',
+      /**
+       * Label of the city of that postal address
+       */
+      city: 'City',
+      /**
+       * Label of the country of that postal address
+       */
+      country: 'Country',
+      iban: {
+        /**
+         *  Tooltip of the button and title of the modal explaining how to pay a deposit by bank transfer
+         */
+        title: 'IBAN instructions',
+        /**
+         * Numbered steps to pay a deposit by bank transfer, shown above the payment details
+         */
+        steps: {
+          1: 'In your e-banking, create a SEPA Credit Transfer, or in Switzerland, create a domestic payment.',
+          2: 'Copy the details below.',
+          3: 'Make sure to enter the Transaction ID as communication. Without it, we cannot know who paid.',
+          4: 'We add time to your account according to the exact amount received, converted to CHF on the day of reception.',
+        },
+      },
+      cash: {
+        /**
+         * Tooltip of the button and title of the modal explaining how to pay a deposit with cash sent by mail
+         */
+        title: 'Posted cash instructions',
+        /**
+         * Label of the button that prints a page to put in the envelope with the cash, showing our postal address for the envelope's window and the transaction ID
+         */
+        print: 'Print slip',
+        /**
+         * Tooltip of the button that prints the slip to put in the envelope with the cash, saying which paper and envelopes it fits
+         */
+        printTooltip:
+          'For A4 paper folded in two or three, and envelopes with a window on the left or right.',
+        /**
+         * Numbered steps to pay a deposit with cash sent by mail, shown above the postal address
+         */
+        steps: {
+          1: 'Put the amount you want to pay as cash in an envelope. We accept Swiss Francs and Euros.',
+          2: 'Print the slip below, or write the Transaction ID on a piece of paper, and put it in the envelope. If the Transaction ID is missing or illegible, we cannot know who paid.',
+          3: 'The envelope and its content will be destroyed. Do not put anything else in the envelope.',
+          4: 'Use the postal address below to send us the envelope. No in-person delivery possible.',
+          5: 'We add time to your account according to the exact amount received, converted to CHF on the day of reception.',
+        },
+      },
+      showAgain:
+        'You can access these instructions again on the Subscription page, through your pending deposits.',
+    },
+    depositPendingModal: {
+      /**
+       * Title of the modal listing the user's recurring deposits and the ones waiting for a payment
+       */
+      title: 'Your deposits',
+      /**
+       * Shown at the top of the modal listing the user's deposits, above the list
+       */
+      description:
+        'To show payment instructions again, click the corresponding cash or bank icon.',
+      /**
+       * Title of the error shown when a deposit could not be cancelled
+       */
+      cancelFailed: 'Could not delete the deposit',
+    },
+    depositEntry: {
+      /**
+       * Name of a deposit paid once, in the list of the user's deposits
+       */
+      oneTime: 'One-time',
+      /**
+       * Name of a deposit paid again at an interval, in the list of the user's deposits
+       */
+      recurring: 'Recurring',
+      /**
+       * Badge on a one-time deposit, where the last day we keep it while no payment arrives is interpolated as {date}
+       */
+      expires: 'Expires {date}',
+      /**
+       * Badge on a recurring deposit, where the day its next payment is due is interpolated as {date}
+       */
+      next: 'Next on {date}',
+      /**
+       * Badge on a recurring deposit whose payment did not arrive, where the day it was due is interpolated as {date}
+       */
+      expired: 'Expired {date}',
+      status: {
+        /**
+         * Note on a recurring card deposit whose renewal charge failed. We try again a few times
+         */
+        chargeFailed: 'We could not charge your payment method.',
+        /**
+         * Note on a recurring bank transfer deposit whose payment did not arrive by its due day
+         */
+        missed: 'The recurring payment did not come in.',
+        /**
+         * Note on a deposit whose payment the payment provider is processing
+         */
+        processing: 'The payment is being processed.',
+        /**
+         * Note on a one-time bank transfer or cash deposit whose payment has not arrived yet, or on a recurring bank transfer deposit whose payment is due today
+         */
+        waiting: 'Waiting for the payment to arrive.',
+        /**
+         * Note on a recurring bank transfer deposit whose first payment has not arrived yet
+         */
+        waitingFirst: 'Waiting for the first payment to arrive.',
+        /**
+         * Note on a one-time deposit through the payment provider whose payment did not complete, such as when the user left the payment page
+         */
+        notReceived: 'The payment did not come in.',
+        /**
+         * Note on a recurring deposit through the payment provider whose first payment did not complete, such as when the user left the payment page
+         */
+        firstNotReceived: 'The first payment did not come in.',
+      },
     },
     alertUntrustedDevice: {
       /**

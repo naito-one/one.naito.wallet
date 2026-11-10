@@ -137,7 +137,7 @@ interface Action {
    */
   loading?: boolean
   /**
-   * Whether the action goes in the overflow menu below the `md` breakpoint
+   * Whether the action goes in the overflow menu
    */
   overflow?: boolean
   /**
@@ -294,7 +294,7 @@ const menu = computed<DropdownMenuItem[]>(() =>
       </UChip>
       <UDropdownMenu arrow :items="menu">
         <IconButton
-          :label="$t('components.walletEntry.actions.more')"
+          :label="$t('general.more')"
           icon="material-symbols:more-horiz"
           square
           color="neutral"

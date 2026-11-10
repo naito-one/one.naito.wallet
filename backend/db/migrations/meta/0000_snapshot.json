@@ -1,5 +1,5 @@
 {
-  "id": "6264139e-cdb0-4cf6-9b43-f48630f69204",
+  "id": "123d03be-3aa0-4c45-9959-0abfb5ba6a24",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -315,6 +315,13 @@
           "type": "bigint",
           "primaryKey": false,
           "notNull": false
+        },
+        "credited": {
+          "name": "credited",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "next_charge_on": {
           "name": "next_charge_on",

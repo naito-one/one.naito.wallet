@@ -6,7 +6,6 @@ import {
   unsettledOccurrences,
   type Occurrence,
 } from '~/lib/planned'
-import { Duration } from 'luxon'
 
 /**
  * Planned payment with its computed schedule
@@ -21,23 +20,6 @@ export type PlannedWithSchedule = schema.Planned & {
    */
   pending: Date[]
   labels: schema.Label[]
-}
-
-/**
- * Clock tick in milliseconds
- */
-// occurrences come due at a minute's resolution at best
-const TICK = Duration.fromObject({ minutes: 1 }).toMillis()
-
-/**
- * Current time, updated every `TICK`, so due occurrences show up on their own
- */
-// VueUse's `useNow` has no interval option, only `requestAnimationFrame`
-function useClock() {
-  const now = shallowRef(new Date())
-  const timer = setInterval(() => (now.value = new Date()), TICK)
-  onScopeDispose(() => clearInterval(timer))
-  return now
 }
 
 /**

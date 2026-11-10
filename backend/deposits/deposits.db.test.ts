@@ -349,6 +349,34 @@ describe('creating a deposit', () => {
     )
   })
 
+  it('lists a deposit through PostFinance apart from a bank or cash one', async () => {
+    const userId = await fixtures.user({})
+
+    const card = await deposit(userId, CARD)
+    const bank = await deposit(userId, BANK)
+
+    expect(card).toMatchObject({ provider: true, credited: false })
+    expect(bank).toMatchObject({ provider: false, credited: false })
+    expect(await listDeposits(userId)).toEqual(
+      expect.arrayContaining([card, bank]),
+    )
+  })
+
+  it('lists a deposit nobody paid yet as due the day it was created, and kept by the cleanup for 90 days after, even a recurring one', async () => {
+    const userId = await fixtures.user({})
+    const today = DateTime.utc()
+
+    await deposit(userId, BANK)
+    await deposit(userId, { recurringInterval: 3 })
+
+    const unpaid = expect.objectContaining({
+      credited: false,
+      dueOn: today.toISODate(),
+      expiresOn: today.plus({ days: 90 }).toISODate(),
+    })
+    expect(await listDeposits(userId)).toEqual([unpaid, unpaid])
+  })
+
   it('keeps no deposit when the payment page fails', async () => {
     const userId = await fixtures.user({})
     vi.mocked(createPaymentPage).mockRejectedValue(new PostFinanceError('down'))
@@ -828,6 +856,20 @@ describe('crediting', () => {
     })
   })
 
+  it('lists a recurring bank deposit as credited once its first transfer arrives, with the next transfer due one interval later', async () => {
+    const userId = await fixtures.user({})
+    const { transactionId } = await deposit(userId, { recurringInterval: 3 })
+
+    await creditManualDeposit(transactionId, 3 * MONTHLY_PRICE)
+
+    expect(await listDeposits(userId)).toEqual([
+      expect.objectContaining({
+        credited: true,
+        dueOn: DateTime.utc().plus({ months: 3 }).toISODate(),
+      }),
+    ])
+  })
+
   it('keeps the interval of a recurring bank deposit, however little each transfer pays', async () => {
     const userId = await fixtures.user({})
     const { id, transactionId } = await deposit(userId, {
@@ -955,6 +997,7 @@ describe('charging renewals', () => {
         updatedOn: '2099-01-10',
         nextChargeOn: '2099-07-10',
         // its first payment was credited
+        credited: true,
         chargeTransactionId: null,
         ...fields,
       })
@@ -1032,6 +1075,19 @@ describe('charging renewals', () => {
 
     expect(await listDeposits(userId)).toEqual([
       expect.objectContaining({ recurringInterval: RECURRING_INTERVALS[0] }),
+    ])
+  })
+
+  it('lists a credited card deposit with the day its next charge is due, and the last day the cleanup keeps it', async () => {
+    const { userId } = await dueCard()
+
+    expect(await listDeposits(userId)).toEqual([
+      expect.objectContaining({
+        provider: true,
+        credited: true,
+        dueOn: '2099-07-10',
+        expiresOn: '2099-10-08',
+      }),
     ])
   })
 

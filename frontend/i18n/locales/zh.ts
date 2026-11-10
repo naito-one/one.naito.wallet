@@ -25,6 +25,10 @@ export default {
   },
   general: {
     /**
+     * Tooltip of the button that opens the menu holding the actions a narrow screen has no room for
+     */
+    more: '更多操作',
+    /**
      * Shown in place of the category of a record or a planned payment whose category this device does not hold
      */
     unknownCategory: '未知分类',
@@ -939,10 +943,6 @@ export default {
          * Tooltip of the checkbox on a wallet row that keeps every row of that wallet downloaded on this device
          */
         offline: '始终同步，使其在离线时完全可用。会占用更多存储、流量和电量',
-        /**
-         * Tooltip of the button that opens the menu holding the actions a narrow screen has no room for
-         */
-        more: '更多操作',
       },
       /**
        * Tooltip of the badge that shows the nickname of the user that shared this wallet with you

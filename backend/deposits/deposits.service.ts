@@ -53,6 +53,11 @@ export const POSTFINANCE_RETENTION = Duration.fromObject({
 }).toMillis()
 
 /**
+ * How long the cleanup keeps a deposit after its next payment was due, in ms
+ */
+export const DEPOSIT_RETENTION = Duration.fromObject({ days: 90 }).toMillis()
+
+/**
  * Days after the due day on which a failed renewal charge is tried again
  */
 const RETRY_DAYS = [1, 3, 7]
@@ -98,6 +103,22 @@ export interface DepositView {
    * The UTC day the deposit was created, or last credited if it is recurring, as `YYYY-MM-DD`
    */
   updatedOn: string
+  /**
+   * The UTC day the next payment is due, as `YYYY-MM-DD`
+   */
+  dueOn: string
+  /**
+   * The last UTC day the cleanup keeps the deposit if no payment arrives, as `YYYY-MM-DD`
+   */
+  expiresOn: string
+  /**
+   * True for a payment through PostFinance
+   */
+  provider: boolean
+  /**
+   * True once a payment was credited. Only a recurring deposit can be, since a single one is deleted when credited
+   */
+  credited: boolean
 }
 
 export interface CreatedDeposit {
@@ -113,6 +134,33 @@ const viewColumns = {
   transactionId: deposits.transactionId,
   recurringInterval: deposits.recurringInterval,
   updatedOn: deposits.updatedOn,
+  tokenId: deposits.tokenId,
+  chargeTransactionId: deposits.chargeTransactionId,
+  credited: deposits.credited,
+}
+
+type ViewRow = Pick<typeof deposits.$inferSelect, keyof typeof viewColumns>
+
+function toView({
+  tokenId,
+  chargeTransactionId,
+  ...deposit
+}: ViewRow): DepositView {
+  const due = dueOn(deposit)
+  return {
+    ...deposit,
+    // the stored interval of a card deposit only changes when its next charge is credited
+    recurringInterval:
+      tokenId === null || deposit.recurringInterval === null
+        ? deposit.recurringInterval
+        : renewalInterval(deposit.recurringInterval),
+    dueOn: due,
+    expiresOn: DateTime.fromISO(due, { zone: 'utc' })
+      .plus(DEPOSIT_RETENTION)
+      .toISODate()!,
+    // a bank or cash deposit never holds a PostFinance transaction or token
+    provider: tokenId !== null || chargeTransactionId !== null,
+  }
 }
 
 /**
@@ -170,7 +218,7 @@ export async function createDeposit(
   }
   const deposit = await insertDeposit({ userId, recurringInterval })
   if (!gateway) {
-    return { deposit, link: null }
+    return { deposit: toView(deposit), link: null }
   }
   try {
     const page = await createPaymentPage({
@@ -182,7 +230,10 @@ export async function createDeposit(
       .update(deposits)
       .set({ chargeTransactionId: page.id })
       .where(eq(deposits.id, deposit.id))
-    return { deposit, link: page.link }
+    return {
+      deposit: toView({ ...deposit, chargeTransactionId: page.id }),
+      link: page.link,
+    }
   } catch (err) {
     await db.delete(deposits).where(eq(deposits.id, deposit.id))
     throw err
@@ -194,8 +245,8 @@ export async function createDeposit(
  */
 async function insertDeposit(
   values: Pick<typeof deposits.$inferInsert, 'userId' | 'recurringInterval'>,
-): Promise<DepositView> {
-  let inserted: DepositView | undefined
+): Promise<ViewRow> {
+  let inserted: ViewRow | undefined
   while (!inserted) {
     ;[inserted] = await db
       .insert(deposits)
@@ -208,18 +259,11 @@ async function insertDeposit(
 
 export async function listDeposits(userId: string): Promise<DepositView[]> {
   const rows = await db
-    .select({ ...viewColumns, tokenId: deposits.tokenId })
+    .select(viewColumns)
     .from(deposits)
     .where(eq(deposits.userId, userId))
     .orderBy(deposits.updatedOn)
-  // the stored interval of a card deposit only changes when its next charge is credited
-  return rows.map(({ tokenId, ...deposit }) => ({
-    ...deposit,
-    recurringInterval:
-      tokenId === null || deposit.recurringInterval === null
-        ? deposit.recurringInterval
-        : renewalInterval(deposit.recurringInterval),
-  }))
+  return rows.map(toView)
 }
 
 /**
@@ -274,11 +318,20 @@ async function lockDeposit(tx: Executor, where: SQL) {
 }
 
 /**
- * The UTC day the next payment of a recurring deposit is due: `recurringInterval` months after `updatedOn`
+ * Get the UTC day the next payment of a deposit is due. That is `recurringInterval` months after `updatedOn` once a payment was credited, and `updatedOn` before
  */
-function dueOn(updatedOn: string, recurringInterval: number): string {
+function dueOn({
+  updatedOn,
+  recurringInterval,
+  credited,
+}: Pick<
+  typeof deposits.$inferSelect,
+  'updatedOn' | 'recurringInterval' | 'credited'
+>): string {
+  // a credited deposit is recurring, since a single one is deleted when credited
+  const months = credited ? recurringInterval! : 0
   return DateTime.fromISO(updatedOn, { zone: 'utc' })
-    .plus({ months: recurringInterval })
+    .plus({ months })
     .toISODate()!
 }
 
@@ -322,7 +375,11 @@ async function credit(
       updatedOn: today,
       tokenId,
       recurringInterval,
-      nextChargeOn: tokenId === null ? null : dueOn(today, recurringInterval),
+      credited: true,
+      nextChargeOn:
+        tokenId === null
+          ? null
+          : dueOn({ updatedOn: today, recurringInterval, credited: true }),
       chargeTransactionId: null,
     })
     .where(eq(deposits.id, deposit.id))
@@ -540,10 +597,8 @@ async function deleteReversedToken(refundId: number): Promise<void> {
 /**
  * A recurring card deposit the renewal scheduler looks at
  */
-interface DueDeposit extends DepositView {
-  tokenId: number | null
+interface DueDeposit extends ViewRow {
   nextChargeOn: string | null
-  chargeTransactionId: number | null
   lifetime: boolean
 }
 
@@ -595,6 +650,7 @@ export async function chargeDueDeposits(): Promise<void> {
       tokenId: deposits.tokenId,
       nextChargeOn: deposits.nextChargeOn,
       chargeTransactionId: deposits.chargeTransactionId,
+      credited: deposits.credited,
       lifetime: users.lifetime,
     })
     .from(deposits)
@@ -614,7 +670,7 @@ async function chargeDeposit(deposit: DueDeposit, today: string) {
   // only a recurring deposit holds a token, and `nextChargeOn` is set whenever `tokenId` is
   const tokenId = deposit.tokenId!
   const recurringInterval = deposit.recurringInterval!
-  const dueDay = dueOn(deposit.updatedOn, recurringInterval)
+  const dueDay = dueOn(deposit)
   const tries = [dueDay, ...RETRY_DAYS.map((days) => addDays(dueDay, days))]
   // a scheduler that was down for days doesn't spend the missed tries at once
   const nextTry = tries.find((day) => day > today) ?? addDays(today, 1)

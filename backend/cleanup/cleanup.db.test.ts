@@ -316,6 +316,7 @@ describe('cleanUp', () => {
         name: string,
         recurringInterval: number | null,
         updatedDaysAgo: number,
+        credited = recurringInterval !== null,
       ) => {
         const [row] = await tx
           .insert(deposits)
@@ -324,6 +325,7 @@ describe('cleanUp', () => {
             userId: await fixtures.user(),
             transactionId: name,
             recurringInterval,
+            credited,
             updatedOn: DateTime.utc()
               .minus({ days: updatedDaysAgo })
               .toISODate(),
@@ -337,12 +339,23 @@ describe('cleanUp', () => {
       const stopped = await insert('stopped', 3, 190)
       const running = await insert('running', 3, 170)
       const slow = await insert('every 3 years', 36, 1150)
+      // the first payment of a recurring deposit is due the day it was created
+      const neverPaid = await insert('never paid', 3, 91, false)
+      const waiting = await insert('waiting', 3, 89, false)
 
       await cleanUp(tx, await now(tx))
 
       expect(
-        await ids(tx, deposits, [unpaid, fresh, stopped, running, slow]),
-      ).toEqual([fresh, running, slow].sort())
+        await ids(tx, deposits, [
+          unpaid,
+          fresh,
+          stopped,
+          running,
+          slow,
+          neverPaid,
+          waiting,
+        ]),
+      ).toEqual([fresh, running, slow, waiting].sort())
     })
   })
 

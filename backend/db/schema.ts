@@ -151,6 +151,10 @@ export const deposits = p.pgTable(
      */
     tokenId: p.bigint('token_id', { mode: 'number' }),
     /**
+     * True once a payment was credited. Only a recurring deposit can be, since a single one is deleted when credited
+     */
+    credited: p.boolean().notNull().default(false),
+    /**
      * The UTC day the renewal scheduler next looks at the deposit. Set whenever `tokenId` is
      */
     nextChargeOn: p.date('next_charge_on', { mode: 'string' }),

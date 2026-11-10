@@ -1,7 +1,10 @@
 import { and, eq, inArray, lt, notExists, or, sql } from 'drizzle-orm'
 import { DateTime, Duration } from 'luxon'
 import { db, type Executor } from '../db/database'
-import { POSTFINANCE_RETENTION } from '../deposits/deposits.service'
+import {
+  DEPOSIT_RETENTION,
+  POSTFINANCE_RETENTION,
+} from '../deposits/deposits.service'
 import {
   accounts,
   deposits,
@@ -99,17 +102,19 @@ export async function cleanUp(
 
     await tx.delete(sessions).where(lt(sessions.expiresAt, new Date()))
 
-    // a deposit links an account to a payment, so it goes once its next payment is `RETENTION` late
+    // a deposit links an account to a payment, so it goes once its next payment is `DEPOSIT_RETENTION` late
     // the renewal scheduler deletes a card deposit itself, so one only gets here when its calls to PostFinance kept failing. its token stays in PostFinance, where nothing charges it any more
     const now = Date.now()
-    // the next payment is due `recurringInterval` months after `updatedOn`, or on `updatedOn` for a single deposit
+    // the next payment is due `recurringInterval` months after `updatedOn` once a payment was credited, and on `updatedOn` before
     // raw SQL, because Drizzle can't add an interval to a date
     await tx
       .delete(deposits)
       .where(
         lt(
-          sql`(${deposits.updatedOn} + make_interval(months => coalesce(${deposits.recurringInterval}, 0)))::date`,
-          DateTime.fromMillis(now - RETENTION, { zone: 'utc' }).toISODate(),
+          sql`(${deposits.updatedOn} + make_interval(months => CASE WHEN ${deposits.credited} THEN ${deposits.recurringInterval} ELSE 0 END))::date`,
+          DateTime.fromMillis(now - DEPOSIT_RETENTION, {
+            zone: 'utc',
+          }).toISODate(),
         ),
       )
     await tx

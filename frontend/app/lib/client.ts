@@ -155,6 +155,26 @@ export namespace deposits {
          * The UTC day the deposit was created, or last credited if it is recurring, as `YYYY-MM-DD`
          */
         updatedOn: string
+
+        /**
+         * The UTC day the next payment is due, as `YYYY-MM-DD`
+         */
+        dueOn: string
+
+        /**
+         * The last UTC day the cleanup keeps the deposit if no payment arrives, as `YYYY-MM-DD`
+         */
+        expiresOn: string
+
+        /**
+         * True for a payment through PostFinance
+         */
+        provider: boolean
+
+        /**
+         * True once a payment was credited. Only a recurring deposit can be, since a single one is deleted when credited
+         */
+        credited: boolean
     }
 
     export interface ManualCreditParams {
