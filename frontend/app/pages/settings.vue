@@ -555,10 +555,7 @@ async function onConfirm() {
         </p>
 
         <!-- with nothing to confirm, we show the buttons only after a failure, to try again -->
-        <div
-          v-if="!progress && !(busy && nothingToConfirm)"
-          class="mt-3 flex gap-2"
-        >
+        <div v-if="!progress && !(busy && nothingToConfirm)" class="flex gap-2">
           <UButton
             color="neutral"
             block
@@ -579,7 +576,7 @@ async function onConfirm() {
         </div>
         <div
           v-else
-          class="stripes stripes-scroll bg-good mt-3 flex h-9 w-full items-center justify-center rounded-md"
+          class="stripes stripes-scroll bg-good flex h-9 w-full items-center justify-center rounded-md"
         >
           <span class="z-10 text-center"> {{ progress }} </span>
         </div>
