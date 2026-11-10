@@ -112,7 +112,7 @@ function chooseSort(value: Sort) {
       v-model="text"
       icon="material-symbols:search-rounded"
       :placeholder="$t('general.search')"
-      class="bg-default min-w-0 grow basis-9 transition-[flex-grow] duration-300"
+      class="min-w-0 grow basis-9 transition-[flex-grow] duration-300"
       :class="expanded !== 'text' && 'max-sm:grow-0'"
       :ui="{
         leading: [
@@ -121,7 +121,7 @@ function chooseSort(value: Sort) {
         ],
         // collapsed, the box is as wide as it is tall and shows only the icon
         base: [
-          'transition-[padding,color] duration-300',
+          'transition-[padding,color] duration-300 bg-default',
           expanded !== 'text' &&
             'max-sm:px-0 max-sm:text-transparent max-sm:placeholder:text-transparent',
         ],
