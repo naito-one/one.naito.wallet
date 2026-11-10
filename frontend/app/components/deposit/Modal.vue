@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { RadioGroupItem, SelectItem } from '@nuxt/ui'
+import { useEventListener } from '@vueuse/core'
 import { DateTime, Duration } from 'luxon'
 import type { Component } from 'vue'
 import z from 'zod'
@@ -23,6 +24,7 @@ import PostfinancePay from './method/postfinance-pay.vue'
 import Card from './method/card.vue'
 import Btcpay from './method/btcpay.vue'
 import Cash from './method/cash.vue'
+import type { Notice } from './Status.vue'
 
 const open = defineModel<boolean>('open', { required: true })
 useModalHistory(open)
@@ -222,6 +224,24 @@ function setMethod(id: PaymentMethodName) {
 
 const busy = ref(false)
 
+/**
+ * True once we send the browser to the payment provider's page. Covers the form so the user can't submit it again while that page loads
+ */
+const redirecting = ref(false)
+
+// pressing Back on the provider's page can restore this page from the back/forward cache, with the redirect notice still shown
+useEventListener(window, 'pageshow', (event) => {
+  if (event.persisted) {
+    redirecting.value = false
+  }
+})
+
+const redirectNotice = computed<Notice>(() => ({
+  title: t('components.depositModal.redirecting'),
+  icon: 'material-symbols:progress-activity',
+  class: 'text-primary animate-spin',
+}))
+
 async function onSubmit() {
   if (busy.value) {
     return
@@ -247,6 +267,8 @@ async function onSubmit() {
         : undefined,
     })
     if (created.link) {
+      redirecting.value = true
+      await runAfterRedraw()
       rememberPaidBefore()
       window.location.href = created.link
       return
@@ -430,4 +452,9 @@ async function onSubmit() {
       </UForm>
     </template>
   </UModal>
+  <DepositStatus
+    v-model:open="redirecting"
+    :notice="redirectNotice"
+    :dismissible="false"
+  />
 </template>

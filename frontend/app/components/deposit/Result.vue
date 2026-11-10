@@ -7,6 +7,7 @@ import {
   takePaidBefore,
   type PaidBefore,
 } from '~/lib/subscription'
+import type { Notice } from './Status.vue'
 
 /**
  * How long we wait for PostFinance's webhook once the payer comes back, in ms
@@ -88,13 +89,7 @@ onMounted(async () => {
   }, OUTCOME_DURATION)
 })
 
-function dismiss() {
-  if (!waiting.value) {
-    open.value = false
-  }
-}
-
-const notice = computed(() => {
+const notice = computed<Notice>(() => {
   if (payment === 'failed') {
     return {
       title: t('components.depositResult.failed'),
@@ -131,34 +126,5 @@ const notice = computed(() => {
 })
 </script>
 <template>
-  <UModal
-    v-model:open="open"
-    fullscreen
-    :dismissible="!waiting"
-    :close="false"
-    :title="notice.title"
-  >
-    <template #content>
-      <div
-        class="flex h-full flex-col items-center justify-center p-7"
-        @click="dismiss"
-      >
-        <Transition
-          mode="out-in"
-          enter-active-class="transition-opacity duration-300"
-          leave-active-class="transition-opacity duration-300"
-          enter-from-class="opacity-0"
-          leave-to-class="opacity-0"
-        >
-          <div
-            :key="notice.icon"
-            class="flex flex-col items-center gap-6 text-center"
-          >
-            <UIcon :name="notice.icon" class="size-32" :class="notice.class" />
-            <p class="text-xl">{{ notice.title }}</p>
-          </div>
-        </Transition>
-      </div>
-    </template>
-  </UModal>
+  <DepositStatus v-model:open="open" :notice="notice" :dismissible="!waiting" />
 </template>

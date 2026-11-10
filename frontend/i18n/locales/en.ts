@@ -3199,6 +3199,10 @@ export default {
        * Title of the error notification shown when starting a deposit failed
        */
       payFailed: "Couldn't start the deposit",
+      /**
+       * Shown full screen while the browser loads the payment provider's page
+       */
+      redirecting: 'Taking you to the payment page…',
     },
     depositResult: {
       /**
