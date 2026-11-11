@@ -117,7 +117,7 @@ export const cancel = api(
 )
 
 /**
- * PostFinance's webhook for transactions and refunds (docs/deployment.md)
+ * PostFinance's webhook for transactions and refunds. Step 6.2 of docs/self-hosting.md sets up its listeners
  *
  * Raw, so we can check the signature over the body exactly as sent
  */

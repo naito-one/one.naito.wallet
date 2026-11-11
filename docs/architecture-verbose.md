@@ -355,9 +355,9 @@ Verifying new keys for a known user sends the user to the share page with the pe
 
 **Frontend** — Nuxt, statically generated and embedded into the backend image as an SPA, served by `backend/spa`. A path that is no file on disk is a client-side route, so it is answered with the generated `200.html` shell under a 200 rather than an error. `/_nuxt/` is served by an endpoint of its own, which still answers 404, so a hashed asset that genuinely isn't there says so instead of returning the app's HTML.
 
-**Hosting** — Coolify on an Infomaniak VPS, with `dev` and `prod` apps driven from branches of the same name by `.github/workflows/build-push-deploy.yml`, which pushes the image and calls Coolify's deploy webhook. Setting up a new environment is not automated; see `deployment.md`.
+**Hosting** — Coolify on an Infomaniak VPS, with `dev` and `prod` apps driven from branches of the same name by `.github/workflows/build-push-deploy.yml`, which pushes the image and calls Coolify's deploy webhook. `self-hosting.md` sets up a new environment, and the `deploy-naito-wallet` skill lets an agent follow it.
 
-**Database** — Postgres, one instance per environment, created and configured by hand per `deployment.md`.
+**Database** — Postgres, one instance per environment, created and configured as `self-hosting.md` describes.
 
 ## Where the frontend stands
 

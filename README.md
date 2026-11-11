@@ -8,7 +8,7 @@ A local-first, end-to-end encrypted, self-hostable personal finance app.
 - [`docs/architecture.md`](docs/architecture.md) — data model, sync engine, infrastructure
 - [`docs/architecture-verbose.md`](docs/architecture-verbose.md) — temporary verbose docs about every detail of the architecture
 - [`docs/decisions.md`](docs/decisions.md) — why the design is the way it is, and what's still open
-- [`docs/deployment.md`](docs/deployment.md) — what a new backend environment needs before it'll boot
+- [`docs/self-hosting.md`](docs/self-hosting.md) — deploying Naito Wallet from scratch on your own server
 - [`CHANGELOG.md`](CHANGELOG.md) — what shipped in each release
 
 ## Stack
@@ -48,6 +48,22 @@ pnpm dev
 ```
 
 The frontend uses pnpm, not npm. The local database is PGlite, kept in the browser's IndexedDB and migrated at startup. A frontend served from `localhost` talks to the backend at `encore run`'s local address, so start the backend first. `pnpm test` runs the client sync engine's test suite against an in-memory PGlite and a fake server, with no backend needed.
+
+### Local secrets and settings
+
+`encore run` reads the backend's secrets from `backend/.secrets.local.cue`, which Git ignores:
+
+```cue
+PostFinanceSpaceId: "<space id>"
+PostFinanceUserId: "<application user id>"
+PostFinanceAuthKey: "<authentication key>"
+AdminToken: "<token>"
+```
+
+- **The PostFinance secrets** come from a PostFinance Checkout test space, set up as in step 6 of `docs/self-hosting.md`. Without all three, the server takes no payments and every new account gets lifetime.
+- **`AdminToken`** is what admin requests send in `X-Admin-Token`. Generate one with `npm run admin-token:generate` from `backend/`. A request that reads it while it is missing fails with a 500.
+
+The bank account shown for bank and cash deposits is built into the frontend from `NUXT_PUBLIC_DEPOSIT_*` variables. Copy `frontend/.env.example` to `frontend/.env`, whose placeholders are enough to develop with.
 
 ### Browser debugging scripts
 

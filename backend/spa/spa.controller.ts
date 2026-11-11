@@ -10,7 +10,7 @@ export const assets = api.static({
   dir: './dist/_nuxt',
   notFound: './dist/404.html',
   // a hashed file never changes, so browsers keep it for a year without asking again
-  // Encore sends these headers with the 404 too. The proxy's sticky cookie keeps a rolling update from causing such a 404 (docs/deployment.md, Section 3)
+  // Encore sends these headers with the 404 too. The proxy's sticky cookie keeps a rolling update from causing such a 404 (docs/self-hosting.md, step 5.3)
   headers: {
     'Cache-Control': 'public, max-age=31536000, immutable',
     'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',

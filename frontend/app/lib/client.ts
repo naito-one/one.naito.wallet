@@ -245,7 +245,7 @@ export namespace deposits {
         }
 
         /**
-         * PostFinance's webhook for transactions and refunds (docs/deployment.md)
+         * PostFinance's webhook for transactions and refunds. Step 6.2 of docs/self-hosting.md sets up its listeners
          * 
          * Raw, so we can check the signature over the body exactly as sent
          */
@@ -256,7 +256,7 @@ export namespace deposits {
 }
 
 /**
- * Tells a container platform that the server is ready, such as Coolify waiting for it before a rolling update switches traffic over
+ * Tells a container platform when the server is ready. Coolify waits for it before a rolling update switches traffic to the new container
  */
 export namespace health {
 
@@ -269,9 +269,9 @@ export namespace health {
         }
 
         /**
-         * Answers once the server serves requests, which is after the migrations finished
+         * Answer 200 once the server serves requests. Encore serves nothing until every module has loaded, and database.ts migrates while it loads
          * 
-         * We don't query Postgres. A database outage must not take the container out of the proxy, since the app shell keeps working offline
+         * We don't query Postgres. A database outage must not take the container out of the proxy, because the app keeps working offline
          */
         public async check(): Promise<void> {
             await this.baseClient.callTypedAPI("GET", `/api/health`)
@@ -358,7 +358,6 @@ export namespace spa {
 
         /**
          * Nuxt's built assets. a missing hashed file is not a client-side route, so we answer 404 instead of the app's HTML
-         * a hashed name never changes meaning, so browsers keep the file for good. Encore sends these headers with the 404 too, which the proxy's sticky cookie keeps from happening during a rolling update (docs/deployment.md, section 3)
          */
         public async assets(path: string[]): Promise<void> {
             await this.baseClient.callTypedAPI("HEAD", `/_nuxt/${path.map(encodeURIComponent).join("/")}`)

@@ -153,7 +153,7 @@ Postgres does the work that has to be atomic. Triggers keep the newer of two ver
 
 ## Running it
 
-The app ships as one Docker image: the server, with the app built as static files inside it. It needs a Postgres database and applies its own migrations when it starts. [Deployment](deployment.md) lists what a new environment needs.
+The app ships as one Docker image: the server, with the app built as static files inside it. It needs a Postgres database and applies its own migrations when it starts. [Self-hosting](self-hosting.md) sets up a new environment from scratch.
 
 ## Where to find things in the code
 

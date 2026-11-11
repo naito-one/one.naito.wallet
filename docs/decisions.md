@@ -306,6 +306,12 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Letting a PostFinance failure stop an account deletion.** The user may be deleting the account because their password leaked, so nothing outside our control can block it. The token ids are copied into `postfinance_token_deletions` in the deletion's transaction, deleted at PostFinance right after it, and retried by the renewal timer while PostFinance fails. The client tells the user when the first try failed, so they can contact us to make sure the card is never charged again.
 
+**Taking crypto through PostFinance Checkout.** Anonymity is the reason to offer crypto at all, and a payment provider sees every payment it handles. Crypto goes through BTCPay Server, which we host ourselves.
+
+**Lightning payments.** Boltz suspended its swaps on 2026-08-03 and its domain no longer resolves, which also broke Aqua and SamRock. BTCPay takes on-chain Bitcoin only. If users ask for Lightning, `btcpay-switch ln phoenixd` adds it.
+
+**Keeping the Bitcoin in anything more than a desktop wallet.** It is only held until the next monthly cash-out, so Sparrow on a desktop is enough.
+
 ### Content-Security-Policy
 
 **Allowing Nuxt's inline scripts with nonces or hashes.** WEBCAT signs the policy and refuses a page whose header differs from it, so the header can't change per response, which rules out nonces. Hashes would change with every build, because the scripts carry the build's runtime config, and Encore reads a static endpoint's headers from the source as literals. So the build moves each inline script into a file under `/_nuxt/`, which `script-src 'self'` allows, and the policy stays the same across builds.
@@ -314,13 +320,23 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Gotcha.** The policy applies to the files Encore serves. `pnpm dev` sends no policy, so a violation only shows on a generated build served by the backend.
 
+### Hosting
+
+**Cloudflare's proxy, or a host outside Switzerland such as Hetzner.** Hosting stays in Switzerland. Cloudflare's proxy would also see every user's IP address.
+
+**A server of its own for BTCPay.** The Bitcoin node uses the same memory however few payments come in, so a server of its own would sit idle. The cost is that the node can slow the wallet's database, as the known gap below describes.
+
+**A load balancer and a second server, to upgrade without downtime.** A server upgrade uses Infomaniak's in-place resize and costs about 20 minutes of downtime, which we announce. The app works offline, so users mostly don't notice. Deploys cost no downtime anyway, since Coolify's rolling update switches traffic only once the new container is healthy.
+
+**A bucket or a storage device per kind of backup.** Swiss Backup doesn't let us create buckets, and each extra device costs on top of the storage. Separate devices would add no safety either, since root on the server can read every device's credentials. Each kind of backup gets its own prefix in the one bucket instead.
+
 ---
 
 ## Known gaps and accepted costs
 
 Things the design does not defend against, or pays for, on purpose. None of these is a bug.
 
-**On VPS Lite, the Bitcoin node can slow the wallet's database for an hour at a time.** Two 4-hour benchmarks in November 2026 ran a wallet load of 20 commits and 20 reads a second next to the node. That is about twice the busiest-hour bursts we expect at 5,000 accounts. In quiet periods, commits took 2 ms at p50 and 6 ms at p99, but on 3 to 10 % of seconds a commit took over 100 ms, and some took several seconds. The host's own noise explains part of that, since VPS Lite guarantees no resources. The rest is the node: its 14 GB chainstate doesn't fit in the page cache, so a block spending uncached coins makes it read 20 to 44 GB. One such run of blocks saturated the disk for 40 minutes, with blocks taking up to 12 minutes and commits up to 7 s. We accept this while BTCPay takes no payments, cap the node's reads and raise its `dbcache` as `infrastructure-plan.md` describes, and move to VPS Cloud, with 12 GB and guaranteed resources, at 20 active users. Those settings and the kernel's readahead, reclaim and TRIM settings were chosen to suit both machines, since production can't be stress-tested.
+**On VPS Lite, the Bitcoin node can slow the wallet's database for an hour at a time.** Two 4-hour benchmarks in November 2026 ran a wallet load of 20 commits and 20 reads a second next to the node. That is about twice the busiest-hour bursts we expect at 5,000 accounts. In quiet periods, commits took 2 ms at p50 and 6 ms at p99, but on 3 to 10 % of seconds a commit took over 100 ms, and some took several seconds. The host's own noise explains part of that, since VPS Lite guarantees no resources. The rest is the node: its 14 GB chainstate doesn't fit in the page cache, so a block spending uncached coins makes it read 20 to 44 GB. One such run of blocks saturated the disk for 40 minutes, with blocks taking up to 12 minutes and commits up to 7 s. We accept this while BTCPay takes no payments, cap the node's reads and raise its `dbcache` as `self-hosting.md` describes, and move to VPS Cloud, with 12 GB and guaranteed resources, at 20 active users. Those settings and the kernel's readahead, reclaim and TRIM settings were chosen to suit both machines, since production can't be stress-tested.
 
 **A planned payment that validates itself can be written twice over a conflicting edit.** Auto-validation waits for the device's first sync to complete, so a device that has just started does not write over what another device validated while it was away. What it does not cover is two devices online at once: one writes the occurrence's record, the other has not been delivered it yet and writes its own, and last-write-wins settles them. Both wrote the same values from the same planned payment, so the row they agree on is the right one — the cost is that an edit made to the first record in the seconds before the second arrives can be lost, as an ordinary concurrent edit.
 
