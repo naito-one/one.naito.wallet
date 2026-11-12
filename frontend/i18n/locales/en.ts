@@ -9,7 +9,7 @@ export default {
     /**
      * Used as site description and as tagline on the login/signup/home pages
      */
-    description: 'Local-first, E2EE personal finance app',
+    description: 'Local-first, encrypted money tracking',
   },
   validation: {
     /**
