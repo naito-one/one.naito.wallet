@@ -167,6 +167,9 @@ function onCancelled(id: string) {
             t('pages.subscription.offer.perMonth')
           }}</span>
         </p>
+        <p class="text-dimmed text-sm">
+          {{ t('pages.subscription.offer.note') }}
+        </p>
         <div class="border-accented my-6 w-full border-t"></div>
         <ul class="flex flex-col gap-1.5">
           <li class="text-muted flex items-center gap-1.5">

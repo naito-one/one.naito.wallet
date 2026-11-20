@@ -827,6 +827,10 @@ export default {
          */
         perMonth: '/month',
         /**
+         * Shown below the monthly price to indicate that value added tax is included in the price
+         */
+        note: 'VAT included',
+        /**
          * Item of the list of what the subscription includes, on the card presenting it on the subscription page, saying it includes everything the app does without an account
          */
         freeFeatures: 'All free features',
