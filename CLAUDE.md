@@ -1,6 +1,6 @@
 # Naito Wallet
 
-Local-first, end-to-end encrypted personal finance app. `backend/` is Encore (TypeScript) + Postgres + Drizzle; `frontend/` is Nuxt with PGlite as the local store. Design docs live in `docs/` — start with `docs/architecture.md`.
+Local-first, end-to-end encrypted personal finance app. `backend/` is Encore (TypeScript) + Postgres + Drizzle; `frontend/` is Nuxt with PGlite as the local store. The public docs, including the architecture overview, are at https://naito.one/wallet/docs; the internal design docs live in `docs/`, starting with `docs/architecture-verbose.md`.
 
 Backend-specific Encore guidance is in `backend/.claude/CLAUDE.md` (CLI-generated, do not hand-edit).
 
@@ -86,7 +86,7 @@ To run one test and see its `console.log` output, use `pnpm exec vitest run <fil
 
 `app/db/schema.ts` is the client's schema: every synced table, with wallet data and known users in plaintext, plus the local-only `sync_outbox` and `sync_cursors`. `app/db/migrations/0001_triggers.sql` is custom and installs the sync triggers on every table through a table-name array, like the backend's; a new synced table needs them too, the same way as on the backend.
 
-The app never sets `op_time` and never talks to the sync engine directly: it writes to PGlite, and the engine opens the stream of the wallet named by the route's `walletId` parameter. See `docs/architecture.md`.
+The app never sets `op_time` and never talks to the sync engine directly: it writes to PGlite, and the engine opens the stream of the wallet named by the route's `walletId` parameter. See `docs/architecture-verbose.md`.
 
 ### Native binding pin
 

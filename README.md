@@ -4,11 +4,10 @@ A local-first, end-to-end encrypted, self-hostable personal finance app.
 
 ## Docs
 
-- [`docs/security-whitepaper.md`](docs/security-whitepaper.md) — threat model, cryptography, sharing and revocation
-- [`docs/architecture.md`](docs/architecture.md) — data model, sync engine, infrastructure
+The documentation, including the security whitepaper, the architecture overview and the self-hosting guide, is at https://naito.one/wallet/docs.
+
 - [`docs/architecture-verbose.md`](docs/architecture-verbose.md) — temporary verbose docs about every detail of the architecture
 - [`docs/decisions.md`](docs/decisions.md) — why the design is the way it is, and what's still open
-- [`docs/self-hosting.md`](docs/self-hosting.md) — deploying Naito Wallet from scratch on your own server
 - [`CHANGELOG.md`](CHANGELOG.md) — what shipped in each release
 
 ## Stack
@@ -60,7 +59,7 @@ PostFinanceAuthKey: "<authentication key>"
 AdminToken: "<token>"
 ```
 
-- **The PostFinance secrets** come from a PostFinance Checkout test space, set up as in step 6 of `docs/self-hosting.md`. Without all three, the server takes no payments and every new account gets lifetime.
+- **The PostFinance secrets** come from a PostFinance Checkout test space, set up as in step 6 of the [self-hosting guide](https://naito.one/wallet/docs/self-hosting/self-hosting-guide). Without all three, the server takes no payments and every new account gets lifetime.
 - **`AdminToken`** is what admin requests send in `X-Admin-Token`. Generate one with `npm run admin-token:generate` from `backend/`. A request that reads it while it is missing fails with a 500.
 
 The bank account shown for bank and cash deposits is built into the frontend from `NUXT_PUBLIC_DEPOSIT_*` variables. Copy `frontend/.env.example` to `frontend/.env`, whose placeholders are enough to develop with.
@@ -99,7 +98,7 @@ localStorage.setItem('nt1:wallet:session', JSON.stringify({ token, userId }))
 ### Code best practices
 
 - **Drizzle over raw SQL.** Queries use Drizzle's builders, `INSERT ... SELECT` and `ON CONFLICT` included. A raw `sql` template is only for what Drizzle can't express, such as `set_config`, and for the live query system, which needs plain SQL.
-- **The whitepaper's names, verbatim.** Where `docs/security-whitepaper.md` names something, the code uses that exact name, even against TypeScript conventions: `KDF`, `SymEnc`, `KGenE`, `Encap`, `sHASH`, `PRG`, `K_wrap`. The exceptions are `MK` and `AK`, spelled out as `masterKey` and `authKey`. A primitive the whitepaper names is exported under that name, even if it only aliases a library function. Where the whitepaper sets no name, pick one name per concept, prefer the shorter one (`crypt` over `encryption`), and use it everywhere.
+- **The whitepaper's names, verbatim.** Where the [security whitepaper](https://naito.one/wallet/docs/security-and-privacy/security-whitepaper) names something, the code uses that exact name, even against TypeScript conventions: `KDF`, `SymEnc`, `KGenE`, `Encap`, `sHASH`, `PRG`, `K_wrap`. The exceptions are `MK` and `AK`, spelled out as `masterKey` and `authKey`. A primitive the whitepaper names is exported under that name, even if it only aliases a library function. Where the whitepaper sets no name, pick one name per concept, prefer the shorter one (`crypt` over `encryption`), and use it everywhere.
 - **Durations through Luxon.** A period of a second or more, such as `GRACE_PERIOD`, is written as a Luxon `Duration` converted to ms, like `Duration.fromObject({ days: 7 }).toMillis()`, so its length reads at a glance.
 - **Base64 through `Buffer`.** Never `btoa`/`atob`. The frontend converts only through `toBase64` and `fromBase64` in `frontend/app/utils.ts`. `fromBase64` returns a plain `Uint8Array`, which PGlite's `bytea` columns expect.
 - **Base64 only at the API boundary.** Binary the server creates and reads itself, such as a token hash, stays a `Buffer` and goes in a `rawBytea` column.
