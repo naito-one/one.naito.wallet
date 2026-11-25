@@ -129,6 +129,7 @@ onMounted(() => {
       <UFormField
         required
         :label="$t('pages.login.form.username')"
+        :help="$t('pages.signup.form.saveUsername')"
         name="username"
         class="mt-6"
       >

@@ -25,7 +25,7 @@ const notice = computed(() => {
       description: t('components.alertSubscription.neverPaid.description'),
       icon: 'material-symbols:sim-card-outline-rounded',
       color: 'info' as const,
-      action: t('pages.subscription.offer.getStarted'),
+      action: t('pages.subscription.offer.addTime'),
     }
   }
   const paidUntil = new Date(value.paidUntil)
@@ -37,7 +37,7 @@ const notice = computed(() => {
       description: t('components.alertSubscription.expired.description'),
       icon: 'material-symbols:cloud-off-outline-rounded',
       color: 'error' as const,
-      action: t('pages.subscription.offer.renew'),
+      action: t('pages.subscription.offer.addTime'),
     }
   }
   if (paidUntil.getTime() <= Date.now()) {
@@ -48,7 +48,7 @@ const notice = computed(() => {
       }),
       icon: 'material-symbols:warning-outline-rounded',
       color: 'warning' as const,
-      action: t('pages.subscription.offer.renew'),
+      action: t('pages.subscription.offer.addTime'),
     }
   }
   return null

@@ -82,7 +82,7 @@ export default {
      * Shown as a warning in the password change form and the modals that share, unshare or rotate wallets while the account has no time paid, and as an error when the server refuses one of these changes for that reason. The grace period after the paid time ends doesn't count
      */
     paymentRequired:
-      'Sharing wallets and updating your password requires an active subscription.',
+      'Sharing wallets and updating your password need time on your account.',
     /**
      * Shown when a request could not reach the server
      */
@@ -603,6 +603,10 @@ export default {
          */
         generating: 'Generating...',
         /**
+         * Shown under the username field in the signup form
+         */
+        saveUsername: "Save it with your password. You'll need both to log in.",
+        /**
          * Label of the checkbox in the signup form and in the password change form confirming the user understands that nobody can recover their data if they forget their password
          *
          * A link to the Naito Wallet documentation about it, named "Learn more", is interpolated as {more}
@@ -803,28 +807,28 @@ export default {
         /**
          * State of an account that never paid
          */
-        never: 'Never subscribed',
+        never: 'No time left',
         /**
          * State of an account that never expires and has nothing to pay
          */
         lifetime: 'Never expires',
         /**
-         * State of an account with paid time left, where how long until it ends, such as "in 3 months", is interpolated as {until}
+         * State of an account with paid time left, where the last paid day is interpolated as {date}
          */
-        expiresIn: 'Expires {until}',
+        paidUntil: 'Paid until {date}',
         /**
          * State of an account whose paid time ended, where the day it ended is interpolated as {date}. Also shown during the grace period, while the account still syncs
          */
-        expiredOn: 'Expired on {date}',
+        expiredOn: 'Time ran out on {date}',
       },
       /**
-       * Tooltip of the button next to the account's state on the subscription page, which opens the list of the user's deposits
+       * Tooltip of the button next to the account's state on the subscription page. The button opens the list of the user's automatic top-ups and pending payments
        */
-      pending: 'See all recurring and pending deposits',
+      pending: 'See automatic and pending top-ups',
       /**
-       * Title of the error shown when the list of the user's deposits could not be loaded on the subscription page
+       * Title of the error shown when the list of the user's top-ups could not be loaded on the subscription page
        */
-      loadPendingFailed: 'Could not load your deposits',
+      loadPendingFailed: 'Could not load your top-ups',
       offer: {
         /**
          * Heading of the card presenting the subscription on the subscription page, saying there is only one plan
@@ -871,17 +875,9 @@ export default {
          */
         storageDetails: 'Why 100 MB is enough',
         /**
-         * Label of the button that opens the deposit modal when the user has never paid. Also the title of that modal and the action of the notice shown at the top of every page
+         * Label of the button that opens the top-up modal. Also the title of that modal, and the action of the notice shown at the top of every page
          */
-        getStarted: 'Get started',
-        /**
-         * Label of the button that opens the deposit modal when the user has paid time left. Also the title of that modal
-         */
-        extend: 'Extend',
-        /**
-         * Label of the button that opens the deposit modal when the user's paid time ended. Also the title of that modal and the action of the notice shown at the top of every page
-         */
-        renew: 'Renew',
+        addTime: 'Add time',
       },
     },
     settings: {
@@ -1379,9 +1375,9 @@ export default {
        */
       online: 'Up to date',
       /**
-       * Tooltip of the sync indicator in the header when the server refuses uploads because the account has no active subscription. Changes from the server still download, but the changes made on this device don't upload
+       * Tooltip of the sync indicator in the header when the server refuses uploads because the account has no paid time left. Changes from the server still download, but the changes made on this device don't upload
        */
-      expired: 'Readonly: subscription expired',
+      expired: 'Read-only: no time left',
     },
     categoryPicker: {
       /**
@@ -2516,28 +2512,28 @@ export default {
         /**
          * Body of the notice shown at the top of every page when the account never paid
          */
-        description: 'Subscribe to sync and share your wallets.',
+        description:
+          'Pay for as many months as you like to sync and share your wallets. Nothing renews on its own.',
       },
       expired: {
         /**
          * Title of the notice shown at the top of every page when the paid time and the grace period after it ended, so changes made on this device don't upload. The day the paid time ended is interpolated as {date}
          */
-        title: 'Your subscription ended on {date}',
+        title: 'Your time ran out on {date}',
         /**
          * Body of the notice shown at the top of every page when the paid time and the grace period after it ended
          */
-        description: 'Make a new deposit to reactivate your account.',
+        description: 'Your changes stay on this device until you add time.',
       },
       grace: {
         /**
          * Title of the notice shown at the top of every page when the paid time ended, but the account still syncs for a few days
          */
-        title: 'Your subscription ended',
+        title: 'Your time ran out',
         /**
          * Body of the notice shown at the top of every page when the paid time ended, but the account still syncs for a few days. The day it stops syncing is interpolated as {date}
          */
-        description:
-          'Your account will be deactivated on {date} unless you make a deposit.',
+        description: 'Your account keeps syncing until {date}.',
       },
     },
     copyButton: {
@@ -2620,22 +2616,22 @@ export default {
         },
       },
       showAgain:
-        'You can access these instructions again on the Subscription page, through your pending deposits.',
+        'You can access these instructions again on the Subscription page, through your pending top-ups.',
     },
     depositPendingModal: {
       /**
-       * Title of the modal listing the user's recurring deposits and the ones waiting for a payment
+       * Title of the modal listing the user's automatic top-ups and the ones waiting for a payment
        */
-      title: 'Your deposits',
+      title: 'Your top-ups',
       /**
        * Shown at the top of the modal listing the user's deposits, above the list
        */
       description:
         'To show payment instructions again, click the corresponding cash or bank icon.',
       /**
-       * Title of the error shown when a deposit could not be cancelled
+       * Title of the error shown when a top-up could not be cancelled
        */
-      cancelFailed: 'Could not delete the deposit',
+      cancelFailed: 'Could not cancel the top-up',
     },
     depositEntry: {
       /**
@@ -2643,9 +2639,9 @@ export default {
        */
       oneTime: 'One-time',
       /**
-       * Name of a deposit paid again at an interval, in the list of the user's deposits
+       * Name of a top-up paid again at an interval, in the list of the user's top-ups
        */
-      recurring: 'Recurring',
+      recurring: 'Automatic',
       /**
        * Badge on a one-time deposit, where the last day we keep it while no payment arrives is interpolated as {date}
        */
@@ -2666,7 +2662,7 @@ export default {
         /**
          * Note on a recurring bank transfer deposit whose payment did not arrive by its due day
          */
-        missed: 'The recurring payment did not come in.',
+        missed: 'The automatic payment did not come in.',
         /**
          * Note on a deposit whose payment the payment provider is processing
          */
@@ -2713,7 +2709,7 @@ export default {
        *
        * A link to the page explaining Naito Wallet's commitments, named "forever", is interpolated as {forever}, and the price of the service as {price}
        */
-      base: "Free, {forever}. The only thing you're missing out on is realtime encrypted syncing and sharing. Want it? Create an account and subscribe for {price}. We will remind you to backup, to read security announcements, and tell you when a new version was released, but otherwise, this is the only annoying message you'll see across the entire app. Now enjoy!",
+      base: "Free, {forever}. The only thing you're missing out on is realtime encrypted syncing and sharing. Want it? Create an account and pay for as many months as you like, at {price}. We will remind you to backup, read security announcements, and tell you when a new version was released. Otherwise, this is the only annoying message you'll see across the entire app. Now enjoy!",
       /**
        * Name of the link to the page explaining Naito Wallet's commitments, interpolated in the notice shown on the home page when the app is used without an account, which starts with "Free, forever"
        */
@@ -3164,9 +3160,9 @@ export default {
       shared:
         'Everyone you shared your wallets with will be prompted to delete them or keep a copy.',
       /**
-       * Item of the list of warnings in the account deletion modal, saying the time left on the subscription is not refunded
+       * Item of the list of warnings in the account deletion modal, saying the paid time left on the account is not refunded
        */
-      paidTime: 'Any time left on your subscription is lost.',
+      paidTime: 'Any time left on your account is lost.',
       /**
        * Paragraph of the account deletion modal, above the button that downloads every wallet. A link to the documentation about portability, named "in another app", is interpolated as {portability}
        */
@@ -3241,28 +3237,28 @@ export default {
     },
     depositModal: {
       /**
-       * Label of the field in the deposit modal choosing between a one-time and a recurring deposit
+       * Label of the field in the top-up modal choosing between a one-time and an automatic top-up
        */
       type: 'Type',
       oneTime: {
         /**
          * Option of the deposit type field for a single payment
          */
-        label: 'One-time deposit',
+        label: 'One-time top-up',
         /**
          * Shown under the option of the deposit type field for a single payment
          */
-        description: 'Pay as many months as you want at once.',
+        description: 'Pay for as many months as you like. Nothing renews.',
       },
       recurring: {
         /**
          * Option of the deposit type field for a payment repeated automatically
          */
-        label: 'Recurring deposit',
+        label: 'Automatic top-up',
         /**
          * Shown under the option of the deposit type field for a payment repeated automatically
          */
-        description: 'Auto pay at the interval you choose. Cancel anytime.',
+        description: 'Pays again at the interval you choose. Cancel anytime.',
       },
       /**
        * Label of the field in the deposit modal where the user enters how much to pay for a one-time deposit
@@ -3275,7 +3271,7 @@ export default {
       /**
        * Shown under the amount of a one-time deposit, above the day the paid time will end after the deposit. The time the amount pays for, such as "3 months", is interpolated as {added}
        */
-      newExpiration: '+{added}, new expiration date:',
+      newExpiration: '+{added}, paid until:',
       /**
        * Shown under the interval of a recurring deposit, above the amount each payment charges. The day of the second payment is interpolated as {date}
        */
@@ -3347,13 +3343,18 @@ export default {
         },
       },
       /**
-       * Shown after the name of a payment method in the tooltip of its logo, when it can't make recurring deposits
+       * Shown after the name of a payment method in the tooltip of its logo, when it can't make automatic top-ups
        */
-      noRecurring: "Doesn't support recurring deposits",
+      noRecurring: "Doesn't support automatic top-ups",
       /**
        * Shown after the name of a payment method in the tooltip of its logo, when the amount is below the minimum it takes because of its fees. The minimum, such as "CHF 10.00", is interpolated as {min}
        */
-      hasMinimum: 'Subject to a minimum deposit of {min} because of fees',
+      hasMinimum: 'Subject to a minimum of {min} because of fees',
+      /**
+       * Shown in the top-up modal above the checkbox accepting the payment terms. We want to avoid the user loosing their account after they paid
+       */
+      saveCredentials:
+        'Make sure you saved your username and password before paying.',
       acceptTerms: {
         /**
          * Label of the checkbox in the deposit modal accepting the Payment Policy and giving up the EU right of withdrawal. We credit the payment as soon as it arrives, so the user can't withdraw afterwards
@@ -3373,7 +3374,7 @@ export default {
       /**
        * Title of the error notification shown when starting a deposit failed
        */
-      payFailed: "Couldn't start the deposit",
+      payFailed: "Couldn't start the payment",
       /**
        * Shown full screen while the browser loads the payment provider's page
        */

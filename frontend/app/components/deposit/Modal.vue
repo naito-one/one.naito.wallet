@@ -42,8 +42,6 @@ const { t, localeProperties } = useI18n()
 const failed = useErrorToast()
 const numberLocale = useNumberLocale()
 
-const title = useMakeDepositLabel()
-
 const types = computed<RadioGroupItem[]>(() => [
   {
     label: t('components.depositModal.oneTime.label'),
@@ -283,7 +281,7 @@ async function onSubmit() {
 }
 </script>
 <template>
-  <UModal v-model:open="open" :title="title">
+  <UModal v-model:open="open" :title="t('pages.subscription.offer.addTime')">
     <template #body>
       <UForm
         :schema="formSchema"
@@ -407,6 +405,10 @@ async function onSubmit() {
             </UTooltip>
           </ul>
         </UFormField>
+
+        <p class="text-muted text-sm">
+          {{ t('components.depositModal.saveCredentials') }}
+        </p>
 
         <UFormField name="accept">
           <UCheckbox required v-model="state.accept" size="xl">

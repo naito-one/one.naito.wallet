@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { DateTime } from 'luxon'
 import type { Instructions } from '~/components/deposit/InstructionsModal.vue'
 import type { deposits } from '~/lib/client'
 import { authenticatedClient, lockedSession, session } from '~/lib/session'
@@ -37,16 +36,13 @@ const status = computed(() => {
   }
 
   const paidUntil = new Date(subscription.value.paidUntil)
+  const date = paidUntil.toLocaleDateString(localeProperties.value.language)
 
   if (paidUntil.getTime() > Date.now()) {
-    const until =
-      DateTime.fromJSDate(paidUntil, { zone: 'utc' }).toRelative({
-        locale: localeProperties.value.language,
-      }) ?? t('general.unknown')
     return {
       icon: 'material-symbols:check-circle-outline-rounded',
       color: 'success' as const,
-      label: t('pages.subscription.status.expiresIn', { until }),
+      label: t('pages.subscription.status.paidUntil', { date }),
     }
   }
 
@@ -57,13 +53,9 @@ const status = computed(() => {
     color: subscription.value.active
       ? ('warning' as const)
       : ('error' as const),
-    label: t('pages.subscription.status.expiredOn', {
-      date: paidUntil.toLocaleDateString(localeProperties.value.language),
-    }),
+    label: t('pages.subscription.status.expiredOn', { date }),
   }
 })
-
-const makeDepositLabel = useMakeDepositLabel()
 
 const priceFormatted = computed(() =>
   (MONTHLY_PRICE / 100).toLocaleString(numberLocale.value, {
@@ -221,7 +213,7 @@ function onCancelled(id: string) {
           block
           class="mt-6"
           @click="makingDeposit = true"
-          >{{ makeDepositLabel }}</UButton
+          >{{ t('pages.subscription.offer.addTime') }}</UButton
         >
       </section>
     </template>
