@@ -1,0 +1,28 @@
+{
+  "id": "/",
+  "name": "Naito Wallet",
+  "short_name": "Wallet",
+  "description": "Local-first, end-to-end encrypted money tracking",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#fafafa",
+  "background_color": "#1d161e",
+  "icons": [
+    {
+      "src": "/android-chrome-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/android-chrome-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

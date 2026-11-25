@@ -5,6 +5,7 @@ const origin = 'https://naito.one'
  */
 export const naitoOne = {
   docs: `${origin}/wallet/docs`,
+  changelog: `${origin}/wallet/changelog`,
   commitments: `${origin}/wallet/docs/start-here/our-commitments`,
   leaving: `${origin}/wallet/docs/using-naito-wallet/import-export-backups#leaving-naito-wallet`,
   noPasswordRecovery: `${origin}/wallet/docs/your-account#no-password-recovery`,

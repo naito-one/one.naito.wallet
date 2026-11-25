@@ -355,6 +355,8 @@ Verifying new keys for a known user sends the user to the share page with the pe
 
 **Frontend** — Nuxt, statically generated and embedded into the backend image as an SPA, served by `backend/spa`. A path that is no file on disk is a client-side route, so it is answered with the generated `200.html` shell under a 200 rather than an error. `/_nuxt/` is served by an endpoint of its own, which still answers 404, so a hashed asset that genuinely isn't there says so instead of returning the app's HTML.
 
+**Offline** — `frontend/modules/serviceWorker/` writes `sw.js` after the build, carrying the SHA-256 of every generated file. The service worker downloads them all when it installs, refuses any whose hash doesn't match, and reuses unchanged files from the previous version. It then answers every precached path from its cache, and every navigation outside `/api/` with the page the server would send, so the app opens without a network. A new version waits until every tab has closed, or until the user accepts the toast `useServiceWorker` shows, which reloads every tab into it at once, so tabs sharing the local database never run two versions. `site.webmanifest` makes the app installable.
+
 **Hosting** — Coolify on an Infomaniak VPS, with `dev` and `prod` apps driven from branches of the same name by `.github/workflows/build-push-deploy.yml`, which pushes the image and calls Coolify's deploy webhook. `self-hosting.md` sets up a new environment, and the `deploy-naito-wallet` skill lets an agent follow it.
 
 **Database** — Postgres, one instance per environment, created and configured as `self-hosting.md` describes.

@@ -1,6 +1,6 @@
 # Naito Wallet
 
-A local-first, end-to-end encrypted, self-hostable personal finance app.
+A local-first, end-to-end encrypted, self-hostable money tracking app.
 
 ## Docs
 

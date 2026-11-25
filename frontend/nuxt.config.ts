@@ -252,6 +252,7 @@ export default defineNuxtConfig({
         'material-symbols:mail-outline-rounded',
         'material-symbols:stacked-email-outline-rounded',
         'material-symbols:money-bag-outline-rounded',
+        'material-symbols:rocket-launch-outline-rounded',
         // dev UI icons
         'material-symbols:data-object-rounded',
       ],
@@ -266,8 +267,8 @@ export default defineNuxtConfig({
         {
           rel: 'icon',
           type: 'image/png',
-          href: '/favicon-96x96.png',
-          sizes: '96x96',
+          href: '/favicon-32x32.png',
+          sizes: '32x32',
         },
         { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
         { rel: 'shortcut icon', href: '/favicon.ico' },

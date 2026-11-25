@@ -229,6 +229,24 @@ export default {
       description:
         'The server refused one of your changes, so it was discarded. | The server refused {n} of your changes, so they were discarded.',
     },
+    appUpdate: {
+      /**
+       * Title of the toast shown once a new version of the app has been downloaded in the background. It stays until the user reloads or dismisses it
+       */
+      title: 'New release ready!',
+      /**
+       * Description of the toast offering the new version. Reloading switches every open tab of the app to it at once
+       */
+      description: 'Reload to use it.',
+      /**
+       * Button of the new version toast that reloads the app into the new version
+       */
+      reload: 'Reload',
+      /**
+       * Link at the end of the new version toast's description that opens the list of changes on the Naito One website, in a new tab
+       */
+      changelog: "See what's new",
+    },
     clockAhead: {
       /**
        * Title of the toast shown while the server refuses the user's changes because the date and time of their device are ahead of the server's. It stays until the clock is correct
@@ -1986,7 +2004,7 @@ export default {
        * Description under the heading of the import section of the wallet creation form, saying what choosing a file is for
        */
       importDescription:
-        'Migrate from another personal finances app or restore a backup',
+        'Migrate from another money trackings app or restore a backup',
       /**
        * Label of the box of the wallet creation form a file to import is dropped on or chosen through
        */

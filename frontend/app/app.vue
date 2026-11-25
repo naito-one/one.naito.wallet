@@ -3,6 +3,18 @@ useRemoteLogout()
 useLeavingBlocked()
 useChangesRefused()
 useClockAhead()
+useServiceWorker()
+
+// the browser's and the installed app's title bar match the page background, mauve-50 and mauve-900. site.webmanifest's theme_color only holds the light one
+const colorMode = useColorMode()
+useHead({
+  meta: [
+    {
+      name: 'theme-color',
+      content: () => (colorMode.value === 'dark' ? '#1d161e' : '#fafafa'),
+    },
+  ],
+})
 
 // Nuxt UI 4.11 doesn't follow the i18n locale, so its popovers and menus need the direction from us
 const { localeProperties } = useI18n()

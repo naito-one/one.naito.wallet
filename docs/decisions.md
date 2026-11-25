@@ -320,6 +320,12 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Gotcha.** The policy applies to the files Encore serves. `pnpm dev` sends no policy, so a violation only shows on a generated build served by the backend.
 
+### Offline
+
+**`@vite-pwa/nuxt` and Workbox instead of a hand-written service worker.** Its 2.x release needs a newer `@nuxt/kit` than the Nuxt we run, and 1.x predates Vite 8. Its precache step would also have to run after `externalScripts` rewrites the pages, or the precached pages would not be the ones the server sends. The worker needs nothing Workbox adds beyond precaching and a navigation fallback.
+
+**Reloading every tab into a new version as soon as it is downloaded.** It throws away whatever the user was typing. Waiting for every tab to close is the browser's default, but an installed app left open would never update, so a toast offers the reload instead.
+
 ### Hosting
 
 **Cloudflare's proxy, or a host outside Switzerland such as Hetzner.** Hosting stays in Switzerland. Cloudflare's proxy would also see every user's IP address.

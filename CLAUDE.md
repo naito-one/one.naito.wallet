@@ -1,6 +1,6 @@
 # Naito Wallet
 
-Local-first, end-to-end encrypted personal finance app. `backend/` is Encore (TypeScript) + Postgres + Drizzle; `frontend/` is Nuxt with PGlite as the local store. The public docs, including the architecture overview, are at https://naito.one/wallet/docs; the internal design docs live in `docs/`, starting with `docs/architecture-verbose.md`.
+Local-first, end-to-end encrypted money tracking app. `backend/` is Encore (TypeScript) + Postgres + Drizzle; `frontend/` is Nuxt with PGlite as the local store. The public docs, including the architecture overview, are at https://naito.one/wallet/docs; the internal design docs live in `docs/`, starting with `docs/architecture-verbose.md`.
 
 Backend-specific Encore guidance is in `backend/.claude/CLAUDE.md` (CLI-generated, do not hand-edit).
 
