@@ -125,13 +125,11 @@ async function onConfirm() {
         <!-- list everyone keeping access, so the user can spot a replayed known user -->
         <i18n-t keypath="components.shareRekeyModal.verify" tag="p">
           <template v-slot:more>
-            <UTooltip arrow :text="$t('general.threatModel')">
-              <ULink
-                class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
-                ><UIcon name="material-symbols:open-in-new-rounded" />
-                {{ $t('general.learnMore') }}</ULink
-              >
-            </UTooltip>
+            <NaitoOneLink
+              page="knownUsers"
+              :tooltip="$t('general.knownUsersTooltip')"
+              >{{ $t('general.learnMore') }}</NaitoOneLink
+            >
           </template>
         </i18n-t>
         <div v-for="{ item, issued } of shared" :key="item.wallet.id">

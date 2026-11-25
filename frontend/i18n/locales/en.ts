@@ -297,9 +297,11 @@ export default {
     cancel: 'Cancel',
     /**
      * Warning shown before taking over a key rotation another device started and never finished, in the take over modal and in the password change confirmation
+     *
+     * A link to the Naito Wallet documentation about key rotations, named "Learn more", is interpolated as {more}
      */
     takeOverWarning:
-      'Only take over if the other device is lost. If it is still rotating, wait for it instead. Taking over keeps only what this device holds, plus what it can still open on the server. Changes only the other device holds are lost for good.',
+      'Only take over if the other device is lost. If it is still rotating, wait for it instead. Taking over keeps only what this device holds, plus what it can still open on the server. Changes only the other device holds are lost for good. {more}',
     /**
      * Label of the checkbox confirming the user understands the warning before taking over a key rotation another device started
      */
@@ -376,11 +378,35 @@ export default {
      */
     learnMore: 'Learn more',
     /**
-     * Tooltip of every link to the Naito Wallet documentation about what the server can and cannot do: the one in the password change confirmation and the one in the forget user modal
+     * Tooltip of every link to the Naito Wallet documentation about checking the version and verification date of known users: in the password change confirmation, and in the forget, rekey, access and take over modals
      *
      * Check official documentation name in the corresponding language
      */
-    threatModel: 'Threat model',
+    knownUsersTooltip: 'Checking known users',
+    /**
+     * Tooltip of the link to the Naito Wallet documentation about key rotations, at the end of the warning shown before taking over a key rotation
+     *
+     * Check official documentation name in the corresponding language
+     */
+    keyRotationsTooltip: 'Key rotations',
+    /**
+     * Tooltip of the link to the Naito Wallet documentation about what to do when the password is forgotten, in the signup form and in the password change form
+     *
+     * Check official documentation name in the corresponding language
+     */
+    noPasswordRecoveryTooltip: 'No password recovery',
+    /**
+     * Name of the link to the Naito One Terms of Service, in the signup form and in the list of links on the settings page
+     *
+     * Check official document name in the corresponding language
+     */
+    termsOfService: 'Terms of Service',
+    /**
+     * Name of the link to the Naito One Privacy Policy, in the signup form and in the list of links on the settings page
+     *
+     * Check official document name in the corresponding language
+     */
+    privacyPolicy: 'Privacy Policy',
     /**
      * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
      */
@@ -534,6 +560,12 @@ export default {
          * Label of the checkbox to enable trusting the device
          */
         trust: 'Trust this device',
+        /**
+         * Tooltip of the link to the Naito Wallet documentation about trusted devices, beside the trust checkbox in the login and signup forms
+         *
+         * Check official documentation name in the corresponding language
+         */
+        trustTooltip: 'Trusted and untrusted devices',
       },
       /**
        * Label of the password forgotten button. Ends with a sad ASCII smiley
@@ -570,39 +602,19 @@ export default {
          * Placeholder for the username field while waiting for a username to be generated in the signup form
          */
         generating: 'Generating...',
-        readManual: {
-          /**
-           * Label of the checkbox to confirm the user read the Naito Wallet user manual in the signup form
-           *
-           * The link to the manual, named "the manual", is interpolated as {manual}
-           */
-          base: 'I read {manual} and I understand the implications of forgetting my password',
-          /**
-           * Name of the link to the Naito Wallet user manual, interpolated in the label of the signup form checkbox that reads "I read the manual and I understand the implications of forgetting my password"
-           */
-          manual: 'the manual',
-          /**
-           * Tooltip of the link to the Naito Wallet user manual in the signup form
-           */
-          manualTooltip: 'Read the manual of Naito Wallet',
-        },
-        stayInformed: {
-          /**
-           * Label of the checkbox to confirm the user takes responsability to stay informed in the signup form
-           *
-           * The link to the page listing the public channels of Naito Wallet, named "public channels", is interpolated as {channels}
-           */
-          base: 'I understand Naito One cannot contact me through my account for legal updates, and I take full responsability to stay informed through one of the {channels}',
-          /**
-           * Name of the link to the page listing public channels of Naito Wallet, interpolated at the end of the label of the signup form checkbox that reads "I take full responsability to stay informed through one of the public channels"
-           */
-          channels: 'public channels',
-          /**
-           * Tooltip of the link to the page listing public channels of Naito Wallet in the signup form
-           */
-          channelsTooltip:
-            'See options for following the Naito Wallet legal and product updates',
-        },
+        /**
+         * Label of the checkbox in the signup form and in the password change form confirming the user understands that nobody can recover their data if they forget their password
+         *
+         * A link to the Naito Wallet documentation about it, named "Learn more", is interpolated as {more}
+         */
+        noRecovery:
+          'I understand that nobody can recover my data if I forget my password. {more}',
+        /**
+         * Label of the checkbox in the signup form accepting the Terms of Service and the Privacy Policy
+         *
+         * A link to the Terms of Service, named "Terms of Service", is interpolated as {terms}, and a link to the Privacy Policy, named "Privacy Policy", as {privacy}
+         */
+        acceptTerms: 'I have read and accept the {terms} and the {privacy}',
       },
       /**
        * Label of the button that links to the login page from the signup page
@@ -855,9 +867,9 @@ export default {
          */
         storage: '100MB storage',
         /**
-         * Tooltip of the info icon beside the storage item, which links to the documentation about paid features
+         * Tooltip of the info icon beside the storage item. The icon links to the documentation explaining why 100 MB is enough storage
          */
-        storageDetails: 'Learn more about paid features',
+        storageDetails: 'Why 100 MB is enough',
         /**
          * Label of the button that opens the deposit modal when the user has never paid. Also the title of that modal and the action of the notice shown at the top of every page
          */
@@ -877,6 +889,32 @@ export default {
        * Title of the page that allows editing user settings, also shown as tooltip in the nav
        */
       settings: 'Settings',
+      links: {
+        /**
+         * Heading of the section of the settings page that lists the pages of the Naito One website: documentation, support and legal documents
+         */
+        title: 'Help and legal',
+        /**
+         * Name of the link to the Naito Wallet documentation, in the list of links on the settings page
+         */
+        docs: 'Documentation',
+        /**
+         * Name of the link to the Naito One support page, in the list of links on the settings page
+         */
+        support: 'Support',
+        /**
+         * Name of the link to the Naito One Payment Policy, in the list of links on the settings page
+         *
+         * Check official document name in the corresponding language
+         */
+        payment: 'Payment Policy',
+        /**
+         * Name of the link to the Naito One legal notice, in the list of links on the settings page. The legal notice gives the company's details and how to contact it
+         *
+         * Check official document name in the corresponding language
+         */
+        legalNotice: 'Legal notice',
+      },
       changePassword: {
         /**
          * Heading of the section that changes the account password, also shown as the form submit label
@@ -2164,9 +2202,11 @@ export default {
         '{nickname} changed their keys since they last had access, so "{name}" gets a new key. Everyone you uncheck loses access to it.',
       /**
        * Paragraph of the access modal asking the owner to check the version of everyone who keeps access, since this is where the server could replay an old known user as the latest version of a peer
+       *
+       * A link to the Naito Wallet documentation about known users, named "Learn more", is interpolated as {more}
        */
       verify:
-        "Check the version and the verification date of everyone who keeps access. If one of them isn't the version you verified, cancel and verify them again with a greeting link.",
+        "Check the version and the verification date of everyone who keeps access. If one of them isn't the version you verified, cancel and verify them again with a greeting link. {more}",
       /**
        * Shown under the name of each known user in the access modal, where the version of their verified keys is interpolated as {version} and the date they were verified on as {verifiedAt}
        */
@@ -2200,9 +2240,11 @@ export default {
         'Another device started giving "{name}" a new key and has not finished.',
       /**
        * Paragraph of the take over modal asking the owner to check the version of everyone who keeps access, since taking over rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
+       *
+       * A link to the Naito Wallet documentation about known users, named "Learn more", is interpolated as {more}
        */
       verify:
-        "Everyone you keep checked gets the new key. Check the version and the verification date of each one. If one of them isn't the version you verified, uncheck them: they lose access, and you can share the wallet with them again afterwards.",
+        "Everyone you keep checked gets the new key. Check the version and the verification date of each one. If one of them isn't the version you verified, uncheck them: they lose access, and you can share the wallet with them again afterwards. {more}",
       /**
        * Label of the button that confirms taking over the key rotation
        */
@@ -2669,9 +2711,9 @@ export default {
       /**
        * Body of the notice shown on the home page when the app is used without an account
        *
-       * A link to the page explaining Naito Wallet's commitments, named "forever", is interpolated as {forever}, the price of the service as {price} and a link to the self-hosting documentation, named "host it yourself", as {selfHost}.
+       * A link to the page explaining Naito Wallet's commitments, named "forever", is interpolated as {forever}, and the price of the service as {price}
        */
-      base: "Free, {forever}. The only thing you're missing out on is realtime encrypted syncing and sharing. Want it? Either create an account and subscribe for {price}, or {selfHost}. This is the only annoying message you'll see across the entire app. Now enjoy!",
+      base: "Free, {forever}. The only thing you're missing out on is realtime encrypted syncing and sharing. Want it? Create an account and subscribe for {price}. We will remind you to backup, to read security announcements, and tell you when a new version was released, but otherwise, this is the only annoying message you'll see across the entire app. Now enjoy!",
       /**
        * Name of the link to the page explaining Naito Wallet's commitments, interpolated in the notice shown on the home page when the app is used without an account, which starts with "Free, forever"
        */
@@ -2684,14 +2726,6 @@ export default {
        * Label of the button that opens the signup page, in the notice shown on the home page when the app is used without an account
        */
       createAccount: 'Create an account',
-      /**
-       * Name of the link to the self-hosting documentation, interpolated in the notice shown on the home page when the app is used without an account, which reads "Either create an account and subscribe for CHF 3/month, or host it yourself"
-       */
-      selfHost: 'host it yourself',
-      /**
-       * Tooltip of the link to the Naito Wallet documentation about self-hosting
-       */
-      selfHostTooltip: 'Read the self-hosting documentation',
     },
     recordSpanPicker: {
       /**
@@ -3322,11 +3356,13 @@ export default {
       hasMinimum: 'Subject to a minimum deposit of {min} because of fees',
       acceptTerms: {
         /**
-         * Label of the checkbox in the deposit modal accepting the payment terms. A link to the payment terms, named "payment terms", is interpolated as {terms}
+         * Label of the checkbox in the deposit modal accepting the Payment Policy and giving up the EU right of withdrawal. We credit the payment as soon as it arrives, so the user can't withdraw afterwards
+         *
+         * A link to the Payment Policy, named "payment terms", is interpolated as {terms}
          */
-        base: 'I accept the {terms}',
+        base: 'I accept the {terms}, and ask for my payment to be credited at once, which ends my right of withdrawal',
         /**
-         * Name of the link to the payment terms, interpolated in the label of the checkbox, which reads "I accept the payment terms"
+         * Name of the link to the Payment Policy, interpolated in the label of the deposit modal checkbox that starts with "I accept the payment terms"
          */
         terms: 'payment terms',
       },

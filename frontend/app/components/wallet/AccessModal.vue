@@ -132,7 +132,15 @@ async function onConfirm() {
             })
           }}
         </p>
-        <p>{{ $t('components.walletAccessModal.verify') }}</p>
+        <i18n-t keypath="components.walletAccessModal.verify" tag="p">
+          <template v-slot:more>
+            <NaitoOneLink
+              page="knownUsers"
+              :tooltip="$t('general.knownUsersTooltip')"
+              >{{ $t('general.learnMore') }}</NaitoOneLink
+            >
+          </template>
+        </i18n-t>
         <ul class="flex flex-col gap-2">
           <li v-if="target.sharing">
             <UCheckbox

@@ -416,11 +416,9 @@ async function onSubmit() {
                 tag="span"
               >
                 <template v-slot:terms>
-                  <ULink
-                    class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
-                    ><UIcon name="material-symbols:open-in-new-rounded" />
-                    {{ t('components.depositModal.acceptTerms.terms') }}</ULink
-                  >
+                  <NaitoOneLink page="payment">{{
+                    t('components.depositModal.acceptTerms.terms')
+                  }}</NaitoOneLink>
                 </template>
               </i18n-t>
             </template>

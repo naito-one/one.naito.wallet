@@ -4,16 +4,11 @@
       <UIcon name="material-symbols:error-outline-rounded" class="me-1" />
       <i18n-t keypath="components.alertSecureChannel.base" tag="span">
         <template v-slot:more>
-          <UTooltip
-            arrow
-            :text="$t('components.alertSecureChannel.moreTooltip')"
+          <NaitoOneLink
+            page="secureChannels"
+            :tooltip="$t('components.alertSecureChannel.moreTooltip')"
+            >{{ $t('general.learnMore') }}</NaitoOneLink
           >
-            <ULink
-              class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
-              ><UIcon name="material-symbols:open-in-new-rounded" />
-              {{ $t('general.learnMore') }}</ULink
-            >
-          </UTooltip>
         </template>
       </i18n-t>
     </template>

@@ -47,7 +47,7 @@ const schema = computed(() =>
       confirmNewPassword: coercedString.pipe(
         z.string().nonempty({ error: t('validation.nonempty') }),
       ),
-      readManual: z.literal<boolean>(true, {
+      noRecovery: z.literal<boolean>(true, {
         error: '',
       }),
       understandRotation: z.literal<boolean>(true, {
@@ -68,7 +68,7 @@ const state = reactive<Schema>({
   password: '',
   newPassword: '',
   confirmNewPassword: '',
-  readManual: false,
+  noRecovery: false,
   understandRotation: false,
 })
 
@@ -77,7 +77,7 @@ function resetState() {
     password: '',
     newPassword: '',
     confirmNewPassword: '',
-    readManual: false,
+    noRecovery: false,
     understandRotation: false,
   })
 }
@@ -424,21 +424,16 @@ async function onConfirm() {
         </UFormField>
 
         <!-- the checkboxes are useless while the password can't change -->
-        <UFormField name="readManual" v-if="!untrusted">
-          <UCheckbox required v-model="state.readManual" size="xl" class="mt-2">
+        <UFormField name="noRecovery" v-if="!untrusted">
+          <UCheckbox required v-model="state.noRecovery" size="xl" class="mt-2">
             <template #label>
-              <i18n-t keypath="pages.signup.form.readManual.base" tag="span">
-                <template v-slot:manual>
-                  <UTooltip
-                    arrow
-                    :text="$t('pages.signup.form.readManual.manualTooltip')"
+              <i18n-t keypath="pages.signup.form.noRecovery" tag="span">
+                <template v-slot:more>
+                  <NaitoOneLink
+                    page="noPasswordRecovery"
+                    :tooltip="$t('general.noPasswordRecoveryTooltip')"
+                    >{{ $t('general.learnMore') }}</NaitoOneLink
                   >
-                    <ULink
-                      class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
-                      ><UIcon name="material-symbols:open-in-new-rounded" />
-                      {{ $t('pages.signup.form.readManual.manual') }}</ULink
-                    >
-                  </UTooltip>
                 </template>
               </i18n-t>
             </template>
@@ -482,6 +477,44 @@ async function onConfirm() {
       </UForm>
     </section>
 
+    <section class="mb-6 w-full">
+      <h2 class="text-center text-2xl">
+        {{ $t('pages.settings.links.title') }}
+      </h2>
+      <ul class="mt-6 flex flex-col items-center gap-2">
+        <li>
+          <NaitoOneLink page="docs">{{
+            $t('pages.settings.links.docs')
+          }}</NaitoOneLink>
+        </li>
+        <li>
+          <NaitoOneLink page="support">{{
+            $t('pages.settings.links.support')
+          }}</NaitoOneLink>
+        </li>
+        <li>
+          <NaitoOneLink page="terms">{{
+            $t('general.termsOfService')
+          }}</NaitoOneLink>
+        </li>
+        <li>
+          <NaitoOneLink page="privacy">{{
+            $t('general.privacyPolicy')
+          }}</NaitoOneLink>
+        </li>
+        <li>
+          <NaitoOneLink page="payment">{{
+            $t('pages.settings.links.payment')
+          }}</NaitoOneLink>
+        </li>
+        <li>
+          <NaitoOneLink page="legalNotice">{{
+            $t('pages.settings.links.legalNotice')
+          }}</NaitoOneLink>
+        </li>
+      </ul>
+    </section>
+
     <AlertUntrustedDevice v-if="untrusted" class="mt-auto" />
   </div>
   <UModal
@@ -499,13 +532,11 @@ async function onConfirm() {
           tag="p"
         >
           <template v-slot:more>
-            <UTooltip arrow :text="$t('general.threatModel')">
-              <ULink
-                class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
-                ><UIcon name="material-symbols:open-in-new-rounded" />
-                {{ $t('general.learnMore') }}</ULink
-              >
-            </UTooltip>
+            <NaitoOneLink
+              page="knownUsers"
+              :tooltip="$t('general.knownUsersTooltip')"
+              >{{ $t('general.learnMore') }}</NaitoOneLink
+            >
           </template>
         </i18n-t>
         <div v-for="wallet of shared" :key="wallet.walletId">
@@ -534,9 +565,19 @@ async function onConfirm() {
                   })
                 }}
               </p>
-              <p class="mt-2 font-semibold">
-                {{ $t('general.takeOverWarning') }}
-              </p>
+              <i18n-t
+                keypath="general.takeOverWarning"
+                tag="p"
+                class="mt-2 font-semibold"
+              >
+                <template v-slot:more>
+                  <NaitoOneLink
+                    page="keyRotations"
+                    :tooltip="$t('general.keyRotationsTooltip')"
+                    >{{ $t('general.learnMore') }}</NaitoOneLink
+                  >
+                </template>
+              </i18n-t>
             </template>
           </UAlert>
           <UCheckbox

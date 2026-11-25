@@ -4,7 +4,7 @@ A local-first, end-to-end encrypted, self-hostable personal finance app.
 
 ## Docs
 
-The documentation, including the security whitepaper, the architecture overview and the self-hosting guide, is at https://naito.one/wallet/docs.
+The documentation, including the security whitepaper and the architecture overview, is at https://naito.one/wallet/docs.
 
 - [`docs/architecture-verbose.md`](docs/architecture-verbose.md) — temporary verbose docs about every detail of the architecture
 - [`docs/decisions.md`](docs/decisions.md) — why the design is the way it is, and what's still open
@@ -59,7 +59,11 @@ PostFinanceAuthKey: "<authentication key>"
 AdminToken: "<token>"
 ```
 
-- **The PostFinance secrets** come from a PostFinance Checkout test space, set up as in step 6 of the [self-hosting guide](https://naito.one/wallet/docs/self-hosting/self-hosting-guide). Without all three, the server takes no payments and every new account gets lifetime.
+- **The PostFinance secrets** come from a PostFinance Checkout test space. Without all three, the server takes no payments and every new account gets lifetime. In the space:
+  1. Give the application user a role that can read payment method configurations, read and create transactions, read and delete tokens, read and create refunds, and read webhook encryption keys.
+  2. Activate one payment method configuration for each method the app offers: card (Visa and Mastercard), TWINT and PostFinance Pay.
+  3. Add a webhook URL pointing at `https://<domain>/api/deposits/postfinance`, with the domain of the environment that uses the space.
+  4. Add two webhook listeners on that URL, both with payload signing on and "Notify Every Change" off: one on the Transaction entity at the states `FULFILL` and `FAILED`, one on the Refund entity at the state `SUCCESSFUL`.
 - **`AdminToken`** is what admin requests send in `X-Admin-Token`. Generate one with `npm run admin-token:generate` from `backend/`. A request that reads it while it is missing fails with a 500.
 
 The bank account shown for bank and cash deposits is built into the frontend from `NUXT_PUBLIC_DEPOSIT_*` variables. Copy `frontend/.env.example` to `frontend/.env`, whose placeholders are enough to develop with.

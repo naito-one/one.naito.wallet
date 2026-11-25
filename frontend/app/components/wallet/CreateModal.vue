@@ -14,6 +14,7 @@ import {
   type ImportDetection,
   type ImportFailure,
 } from '~/lib/import/types'
+import { naitoOne } from '~/lib/naitoOne'
 import { createWallet, importWallet } from '~/lib/wallet'
 import { coercedString, runAfterRedraw } from '~/utils'
 
@@ -255,11 +256,7 @@ async function onSubmit() {
 
           <p v-if="failure === 'unsupported'" class="text-error mt-2 text-sm">
             {{ $t('components.walletCreateModal.failures.unsupported') }}
-            <ULink
-              to="https://naito.one/support"
-              target="_blank"
-              class="underline"
-            >
+            <ULink :to="naitoOne.support" target="_blank" class="underline">
               {{ $t('components.walletCreateModal.support') }}
             </ULink>
           </p>

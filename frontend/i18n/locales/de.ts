@@ -165,12 +165,6 @@ export default {
      */
     learnMore: 'Mehr erfahren',
     /**
-     * Tooltip of every link to the Naito Wallet documentation about what the server can and cannot do: the one in the password change confirmation and the one in the forget user modal
-     *
-     * Check official documentation name in the corresponding language
-     */
-    threatModel: 'Bedrohungsmodell',
-    /**
      * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
      */
     walletHeading: 'Wallet „{name}“',
@@ -310,43 +304,6 @@ export default {
          * Placeholder for the username field while waiting for a username to be generated in the signup form
          */
         generating: 'Wird generiert...',
-        readManual: {
-          /**
-           * Label of the checkbox to confirm the user read the Naito Wallet user manual in the signup form
-           *
-           * Base text in which the content below is interpolated as a link
-           */
-          base: 'Ich habe {manual} gelesen und verstehe die Folgen eines vergessenen Passworts',
-          /**
-           * Name of the link to the Naito Wallet user manual in the signup form
-           *
-           * Content interpolated in the string above as a link
-           */
-          manual: 'das Handbuch',
-          /**
-           * Tooltip of the link to the Naito Wallet user manual in the signup form
-           */
-          manualTooltip: 'Das Handbuch von Naito Wallet lesen',
-        },
-        stayInformed: {
-          /**
-           * Label of the checkbox to confirm the user takes responsability to stay informed in the signup form
-           *
-           * Base text in which the content below is interpolated as a link
-           */
-          base: 'Ich verstehe, dass Naito One mich über mein Konto nicht über rechtliche Änderungen informieren kann, und ich übernehme die volle Verantwortung, mich über einen der {channels} auf dem Laufenden zu halten',
-          /**
-           * Name of the link to the page listing public channels of Naito Wallet in the signup form
-           *
-           * Content interpolated in the string above as a link
-           */
-          channels: 'öffentlichen Kanäle',
-          /**
-           * Tooltip of the link to the page listing public channels of Naito Wallet in the signup form
-           */
-          channelsTooltip:
-            'Wege ansehen, um rechtliche und Produktneuigkeiten von Naito Wallet zu verfolgen',
-        },
       },
       /**
        * Label of the button that links to the login page from the signup page

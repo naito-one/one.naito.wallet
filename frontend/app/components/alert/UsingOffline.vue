@@ -38,33 +38,15 @@ const priceFormatted = computed(() =>
     <template #description>
       <i18n-t keypath="components.alertUsingOffline.base" tag="span">
         <template v-slot:forever>
-          <UTooltip
-            arrow
-            :text="$t('components.alertUsingOffline.foreverTooltip')"
+          <NaitoOneLink
+            page="commitments"
+            :tooltip="$t('components.alertUsingOffline.foreverTooltip')"
+            >{{ $t('components.alertUsingOffline.forever') }}</NaitoOneLink
           >
-            <ULink
-              class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
-              ><UIcon name="material-symbols:open-in-new-rounded" />
-              {{ $t('components.alertUsingOffline.forever') }}</ULink
-            >
-          </UTooltip>
         </template>
 
         <template v-slot:price>
           {{ priceFormatted }}{{ $t('pages.subscription.offer.perMonth') }}
-        </template>
-
-        <template v-slot:selfHost>
-          <UTooltip
-            arrow
-            :text="$t('components.alertUsingOffline.selfHostTooltip')"
-          >
-            <ULink
-              class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
-              ><UIcon name="material-symbols:open-in-new-rounded" />
-              {{ $t('components.alertUsingOffline.selfHost') }}</ULink
-            >
-          </UTooltip>
         </template>
       </i18n-t>
     </template>

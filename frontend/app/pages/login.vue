@@ -4,6 +4,7 @@ import type { FormSubmitEvent } from '@nuxt/ui'
 import { coercedString, runAfterRedraw } from '~/utils'
 import { requestPersistence } from '~/db/database'
 import { lockedSession, login, session, unlock } from '~/lib/session'
+import { naitoOne } from '~/lib/naitoOne'
 
 definePageMeta({
   layout: 'logged-out',
@@ -111,12 +112,16 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       </UFormField>
 
       <UFormField name="trusted">
-        <UCheckbox
-          v-model="state.trusted"
-          size="xl"
-          :label="$t('pages.login.form.trust')"
-          class="mt-2"
-        />
+        <UCheckbox v-model="state.trusted" size="xl" class="mt-2">
+          <template #label>
+            {{ $t('pages.login.form.trust') }}
+            <NaitoOneLink
+              page="trustedDevices"
+              :tooltip="$t('pages.login.form.trustTooltip')"
+              >{{ $t('general.learnMore') }}</NaitoOneLink
+            >
+          </template>
+        </UCheckbox>
       </UFormField>
 
       <UButton :loading="busy" block type="submit" class="mt-6">{{
@@ -124,9 +129,15 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       }}</UButton>
     </UForm>
 
-    <UButton color="neutral" variant="soft" block class="mt-2">{{
-      $t('pages.login.passwordForgotten')
-    }}</UButton>
+    <UButton
+      color="neutral"
+      variant="soft"
+      block
+      class="mt-2"
+      :to="naitoOne.noPasswordRecovery"
+      target="_blank"
+      >{{ $t('pages.login.passwordForgotten') }}</UButton
+    >
 
     <div class="mt-6 flex gap-2 text-center">
       <ULink

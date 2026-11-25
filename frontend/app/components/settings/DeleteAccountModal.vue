@@ -127,20 +127,15 @@ async function onDelete() {
             tag="p"
           >
             <template v-slot:portability>
-              <UTooltip
-                arrow
-                :text="
+              <NaitoOneLink
+                page="leaving"
+                :tooltip="
                   $t('components.settingsDeleteAccountModal.portabilityTooltip')
                 "
+                >{{
+                  $t('components.settingsDeleteAccountModal.portability')
+                }}</NaitoOneLink
               >
-                <ULink
-                  class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
-                  ><UIcon name="material-symbols:open-in-new-rounded" />
-                  {{
-                    $t('components.settingsDeleteAccountModal.portability')
-                  }}</ULink
-                >
-              </UTooltip>
             </template>
           </i18n-t>
 

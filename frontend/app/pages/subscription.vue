@@ -3,6 +3,7 @@ import { DateTime } from 'luxon'
 import type { Instructions } from '~/components/deposit/InstructionsModal.vue'
 import type { deposits } from '~/lib/client'
 import { authenticatedClient, lockedSession, session } from '~/lib/session'
+import { naitoOne } from '~/lib/naitoOne'
 import { MONTHLY_PRICE, type PaymentMethodName } from '~/lib/shared'
 import { subscription } from '~/lib/subscription'
 
@@ -209,7 +210,8 @@ function onCancelled(id: string) {
             ><IconLink
               :label="t('pages.subscription.offer.storageDetails')"
               class="flex size-6 items-center justify-center"
-              to="#"
+              :to="naitoOne.storageLimit"
+              target="_blank"
               ><UIcon name="material-symbols:info-outline-rounded"
             /></IconLink>
           </li>

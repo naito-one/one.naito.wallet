@@ -38,8 +38,8 @@ const schema = computed(() =>
         z.string().nonempty({ error: t('validation.nonempty') }),
       ),
       trusted: z.boolean(),
-      readManual: z.literal<boolean>(true, { error: '' }),
-      stayInformed: z.literal<boolean>(true, { error: '' }),
+      noRecovery: z.literal<boolean>(true, { error: '' }),
+      acceptTerms: z.literal<boolean>(true, { error: '' }),
     })
     .refine((data) => data.password === data.confirmPassword, {
       path: ['confirmPassword'],
@@ -56,8 +56,8 @@ const state = reactive<Schema>({
   password: '',
   confirmPassword: '',
   trusted: false,
-  readManual: false,
-  stayInformed: false,
+  noRecovery: false,
+  acceptTerms: false,
 })
 
 const busy = ref(false)
@@ -170,42 +170,35 @@ onMounted(() => {
         <UInput v-model="state.confirmPassword" type="password" />
       </UFormField>
 
-      <UFormField name="readManual">
-        <UCheckbox required v-model="state.readManual" size="xl" class="mt-2">
+      <UFormField name="noRecovery">
+        <UCheckbox required v-model="state.noRecovery" size="xl" class="mt-2">
           <template #label>
-            <i18n-t keypath="pages.signup.form.readManual.base" tag="span">
-              <template v-slot:manual>
-                <UTooltip
-                  arrow
-                  :text="$t('pages.signup.form.readManual.manualTooltip')"
+            <i18n-t keypath="pages.signup.form.noRecovery" tag="span">
+              <template v-slot:more>
+                <NaitoOneLink
+                  page="noPasswordRecovery"
+                  :tooltip="$t('general.noPasswordRecoveryTooltip')"
+                  >{{ $t('general.learnMore') }}</NaitoOneLink
                 >
-                  <ULink
-                    class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
-                    ><UIcon name="material-symbols:open-in-new-rounded" />
-                    {{ $t('pages.signup.form.readManual.manual') }}</ULink
-                  >
-                </UTooltip>
               </template>
             </i18n-t>
           </template>
         </UCheckbox>
       </UFormField>
 
-      <UFormField name="stayInformed">
-        <UCheckbox required v-model="state.stayInformed" size="xl" class="mt-2">
+      <UFormField name="acceptTerms">
+        <UCheckbox required v-model="state.acceptTerms" size="xl" class="mt-2">
           <template #label>
-            <i18n-t keypath="pages.signup.form.stayInformed.base" tag="span">
-              <template v-slot:channels>
-                <UTooltip
-                  arrow
-                  :text="$t('pages.signup.form.stayInformed.channelsTooltip')"
-                >
-                  <ULink
-                    class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
-                    ><UIcon name="material-symbols:open-in-new-rounded" />
-                    {{ $t('pages.signup.form.stayInformed.channels') }}</ULink
-                  >
-                </UTooltip>
+            <i18n-t keypath="pages.signup.form.acceptTerms" tag="span">
+              <template v-slot:terms>
+                <NaitoOneLink page="terms">{{
+                  $t('general.termsOfService')
+                }}</NaitoOneLink>
+              </template>
+              <template v-slot:privacy>
+                <NaitoOneLink page="privacy">{{
+                  $t('general.privacyPolicy')
+                }}</NaitoOneLink>
               </template>
             </i18n-t>
           </template>
@@ -213,12 +206,16 @@ onMounted(() => {
       </UFormField>
 
       <UFormField name="trusted">
-        <UCheckbox
-          v-model="state.trusted"
-          size="xl"
-          :label="$t('pages.login.form.trust')"
-          class="mt-2"
-        />
+        <UCheckbox v-model="state.trusted" size="xl" class="mt-2">
+          <template #label>
+            {{ $t('pages.login.form.trust') }}
+            <NaitoOneLink
+              page="trustedDevices"
+              :tooltip="$t('pages.login.form.trustTooltip')"
+              >{{ $t('general.learnMore') }}</NaitoOneLink
+            >
+          </template>
+        </UCheckbox>
       </UFormField>
 
       <UButton :loading="busy" block type="submit" class="mt-6">{{

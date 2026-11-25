@@ -165,12 +165,6 @@ export default {
      */
     learnMore: 'और जानें',
     /**
-     * Tooltip of every link to the Naito Wallet documentation about what the server can and cannot do: the one in the password change confirmation and the one in the forget user modal
-     *
-     * Check official documentation name in the corresponding language
-     */
-    threatModel: 'थ्रेट मॉडल',
-    /**
      * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
      */
     walletHeading: 'वॉलेट "{name}"',
@@ -310,43 +304,6 @@ export default {
          * Placeholder for the username field while waiting for a username to be generated in the signup form
          */
         generating: 'बन रहा है...',
-        readManual: {
-          /**
-           * Label of the checkbox to confirm the user read the Naito Wallet user manual in the signup form
-           *
-           * Base text in which the content below is interpolated as a link
-           */
-          base: 'मैंने {manual} पढ़ा है और पासवर्ड भूलने के नतीजे मुझे समझ में आते हैं',
-          /**
-           * Name of the link to the Naito Wallet user manual in the signup form
-           *
-           * Content interpolated in the string above as a link
-           */
-          manual: 'मैनुअल',
-          /**
-           * Tooltip of the link to the Naito Wallet user manual in the signup form
-           */
-          manualTooltip: 'Naito Wallet का मैनुअल पढ़ें',
-        },
-        stayInformed: {
-          /**
-           * Label of the checkbox to confirm the user takes responsability to stay informed in the signup form
-           *
-           * Base text in which the content below is interpolated as a link
-           */
-          base: 'मुझे समझ में आता है कि Naito One कानूनी अपडेट के लिए मेरे खाते के ज़रिए मुझसे संपर्क नहीं कर सकता, और {channels} में से किसी एक के ज़रिए जानकारी रखने की पूरी ज़िम्मेदारी मेरी है',
-          /**
-           * Name of the link to the page listing public channels of Naito Wallet in the signup form
-           *
-           * Content interpolated in the string above as a link
-           */
-          channels: 'सार्वजनिक चैनलों',
-          /**
-           * Tooltip of the link to the page listing public channels of Naito Wallet in the signup form
-           */
-          channelsTooltip:
-            'Naito Wallet के कानूनी और प्रोडक्ट अपडेट से जुड़े रहने के तरीके देखें',
-        },
       },
       /**
        * Label of the button that links to the login page from the signup page
