@@ -10,10 +10,17 @@ export interface Notice {
 
 const open = defineModel<boolean>('open', { required: true })
 
-const props = defineProps<{
-  notice: Notice
-  dismissible: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    notice: Notice
+    dismissible: boolean
+    /**
+     * False to leave focus and clicks to another modal opened over this one
+     */
+    modal?: boolean
+  }>(),
+  { modal: true },
+)
 
 // when the payment provider sends the user back, we are open on mount. Then we cover the page from the first frame, without a fade-in
 const fadeIn = !open.value
@@ -36,6 +43,10 @@ function dismiss() {
       ],
     }"
     :dismissible="dismissible"
+    :modal="modal"
+    :content="
+      modal ? {} : { onOpenAutoFocus: (event) => event.preventDefault() }
+    "
     :close="false"
     :title="notice.title"
   >

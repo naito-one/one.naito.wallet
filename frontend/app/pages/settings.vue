@@ -211,13 +211,12 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     checkPassword(state.password)
     checkCanChange()
     const { userId } = session.value!
-    // the server refuses a change missing any known-users entry, and a first sync skips the deleted ones
-    await $sync.resyncKnownUsers()
+    // the server refuses a change missing any known-users entry or import template, and a first sync skips the deleted ones
+    await $sync.resyncUserRows()
     await $sync.settle(REKEYED_TABLES, [], { everyRowOpened: true })
     // their rows carry the rotation flags we take over. a wallet shared by someone unverified never opens, so we don't wait for every row
     await $sync.settle(['wallets'])
-    const { grants, knownUsers } =
-      await createLocalStore(db).grantsAndKnownUsers()
+    const { grants, knownUsers } = await createLocalStore(db).userRows()
     const peers = latestPeers(knownUsers)
     const flagged = new Set((await flaggedWallets(db)).map((r) => r.walletId))
     // every wallet the user owns is rotated, even those not stored here
@@ -333,11 +332,10 @@ async function onConfirm() {
       await $rotation.prepare(wallet.walletId, grants, next.sign.publicKey)
     }
     showStep(takeOvers.length + 1, t('pages.settings.changePassword.replacing'))
-    const { grants, knownUsers } =
-      await createLocalStore(db).grantsAndKnownUsers()
+    const rows = await createLocalStore(db).userRows()
     let rekeyed
     try {
-      rekeyed = await changePassword(state.password, next, grants, knownUsers)
+      rekeyed = await changePassword(state.password, next, rows)
     } catch (e) {
       // the server refused, so we cancel the rotations. without an answer the change may have gone through, so we keep them
       if (e instanceof APIError) {
@@ -349,6 +347,7 @@ async function onConfirm() {
     }
     await $sync.applyRemote('wallet_grants_issued', rekeyed.grants)
     await $sync.applyRemote('known_users', rekeyed.knownUsers)
+    await $sync.applyRemote('import_templates', rekeyed.importTemplates)
   } catch (e) {
     failed(t('pages.settings.changePassword.failed'), e)
     busy.value = false

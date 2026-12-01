@@ -4,7 +4,8 @@ import { randomInt } from 'node:crypto'
 import { db, type Executor } from '../db/database'
 import {
   deposits,
-  knownUsers as knownUsersTable,
+  importTemplates,
+  knownUsers,
   postFinanceTokenDeletions,
   users,
   walletGrants,
@@ -18,6 +19,7 @@ import { paidUp } from '../lib/shared'
 import { acceptWrites } from '../sync/engine'
 import { getSyncTable } from '../sync/registry'
 import { createDrizzleSyncStore } from '../sync/store'
+import { importTemplatesSync } from '../sync/tables/importTemplates'
 import { knownUsersSync } from '../sync/tables/knownUsers'
 import { userDomain } from '../sync/tables/domains'
 import { issuedWalletGrantsSync } from '../sync/tables/walletGrants'
@@ -131,7 +133,7 @@ export async function findPublishedKeys(
 /**
  * Result of `replaceKeys`
  *
- * - `replaced`: the keys, grants and known users are replaced
+ * - `replaced`: the keys and the rows depending on them are replaced
  * - `wrong_auth_key`: `authKey` isn't the account's
  * - `payment_required`: the account has no time paid. The change starts a rotation of every wallet it owns, which needs time paid
  */
@@ -139,14 +141,24 @@ export type ReplaceKeysResult =
   'replaced' | 'wrong_auth_key' | 'payment_required'
 
 /**
- * Replace the keys of the account, store its grants and known users rewritten with the new keys, and log out every other session (docs/security-whitepaper.md, Section 5.4)
+ * Rows signed or sealed with the account's keys, as their sync registrations accept them
+ */
+export interface UserRows {
+  /** Every grant the account issued that isn't dropped */
+  grants: Row[]
+  /** Every entry of the account's list, deleted ones too */
+  knownUsers: Row[]
+  /** Every template of the account, deleted ones too */
+  importTemplates: Row[]
+}
+
+/**
+ * Replace the keys of the account, store the rows depending on them rewritten with the new keys, and log out every other session (docs/security-whitepaper.md, Section 5.4)
  *
  * We do it in one transaction, so a failure can't leave wallets wrapped for keys the user no longer has. The rows go through their sync registrations, so they get the same checks as on a stream
  *
  * @param authKey The current `authKey` of the account
- * @param grants As `wallet_grants_issued` accepts them. Must include every grant the account issued that isn't dropped
- * @param knownUsers As `known_users` accepts them. Must include every entry of the account's list, deleted ones too
- * @throws InvalidRowError if a grant or a known-users entry is left out
+ * @throws InvalidRowError if a row is left out
  * @throws StaleRowError if a row wasn't newer than the stored version
  * @throws The error of the first row a stream would refuse, such as a ProtectionError
  */
@@ -154,8 +166,7 @@ export async function replaceKeys(
   caller: Caller,
   authKey: string,
   keys: AccountKeys,
-  grants: Row[],
-  knownUsers: Row[],
+  rows: UserRows,
 ): Promise<ReplaceKeysResult> {
   const { userId } = caller
 
@@ -180,7 +191,7 @@ export async function replaceKeys(
     const authKeyHash = await sHASH(keys.authKey)
 
     await assertComplete(
-      grants,
+      rows.grants,
       tx
         .select({ id: walletGrants.id })
         .from(walletGrants)
@@ -190,12 +201,20 @@ export async function replaceKeys(
       'grant',
     )
     await assertComplete(
-      knownUsers,
+      rows.knownUsers,
       tx
-        .select({ id: knownUsersTable.id })
-        .from(knownUsersTable)
-        .where(eq(knownUsersTable.ownerId, userId)),
+        .select({ id: knownUsers.id })
+        .from(knownUsers)
+        .where(eq(knownUsers.ownerId, userId)),
       'known-users entry',
+    )
+    await assertComplete(
+      rows.importTemplates,
+      tx
+        .select({ id: importTemplates.id })
+        .from(importTemplates)
+        .where(eq(importTemplates.ownerId, userId)),
+      'import template',
     )
 
     await tx
@@ -216,8 +235,9 @@ export async function replaceKeys(
       caller,
       userId,
       [
-        { table: issuedWalletGrantsSync.name, rows: grants },
-        { table: knownUsersSync.name, rows: knownUsers },
+        { table: issuedWalletGrantsSync.name, rows: rows.grants },
+        { table: knownUsersSync.name, rows: rows.knownUsers },
+        { table: importTemplatesSync.name, rows: rows.importTemplates },
       ],
       store,
     )

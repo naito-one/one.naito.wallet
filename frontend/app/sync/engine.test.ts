@@ -2362,7 +2362,7 @@ describe('sync engine', () => {
     expect(server.stored).toHaveLength(1)
   })
 
-  it('downloads the known-users list again, deleted entries included', async () => {
+  it('downloads the known users and import templates again, deleted rows included', async () => {
     const current = knownPeer({ version: 2 })
     const forgotten = knownPeer({ deleted: true })
     server.initial.set(`known_users:${USER}`, [
@@ -2373,7 +2373,7 @@ describe('sync engine', () => {
     await synced(USER)
     expect(await db.select().from(schema.knownUsers)).toHaveLength(1)
 
-    await engine.resyncKnownUsers()
+    await engine.resyncUserRows()
     const stream = await synced(USER)
 
     const stored = await db.select().from(schema.knownUsers)
@@ -2381,17 +2381,20 @@ describe('sync engine', () => {
       [current.id, forgotten.id].sort(),
     )
     // the other tables of the user's stream resume from their cursors
-    expect(stream.handshake.withDeleted).toEqual(['known_users'])
+    expect(stream.handshake.withDeleted).toEqual([
+      'known_users',
+      'import_templates',
+    ])
   })
 
-  it('downloads the known-users list again while a wallet waits for an upload to be acknowledged', async () => {
+  it('downloads the user rows again while a wallet waits for an upload to be acknowledged', async () => {
     await engine.start(USER)
     await synced(USER)
     server.unacknowledged.add(WALLET)
     await db.insert(schema.accounts).values(account())
     await server.until(() => server.log.includes(`send ${WALLET}`))
 
-    await engine.resyncKnownUsers()
+    await engine.resyncUserRows()
 
     await engine.settle(['known_users'])
   })

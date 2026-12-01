@@ -1640,6 +1640,15 @@ export default {
     },
     recordFormModal: {
       /**
+       * Toast shown after the user changes the category of a record. It offers to move the {count} other records of the same {payee}, with money going the same way, to {category}
+       */
+      samePayee:
+        'Also move the other record from {payee} to {category}? | Also move the {count} other records from {payee} to {category}?',
+      /**
+       * Button of the toast accepting to move the other records of the same payee
+       */
+      moveSamePayee: 'Move',
+      /**
        * Title and submit button of the form when the new entry creates a debt and is a planned payment at the same time
        */
       createDebtAndPlanned: 'Create debt and planned payment',
@@ -2407,6 +2416,15 @@ export default {
        */
       currencyMismatch:
         'The file gives another currency than the account’s. The amount is imported as it is.',
+      /**
+       * Offer shown after the user picks a category for a row. Accepting gives {category} to the {count} other rows of the same {payee}, with money going the same way
+       */
+      samePayee:
+        'Also file the other row from {payee} under {category}? | Also file the {count} other rows from {payee} under {category}?',
+      /**
+       * Button accepting the offer to give the picked category to the other rows of the same payee
+       */
+      applySamePayee: 'Apply',
     },
     walletEditModal: {
       /**

@@ -34,6 +34,8 @@ import {
   createTransfer,
   deleteRecord,
   loadRecordPair,
+  moveSamePayee,
+  samePayeeRecords,
   writeRecord,
 } from '~/lib/records'
 import {
@@ -878,6 +880,7 @@ async function store(alreadyCounted: boolean) {
     if (record.plannedId) {
       await syncSchedule()
     }
+    await offerSamePayee(record)
     return
   }
 
@@ -912,6 +915,39 @@ async function store(alreadyCounted: boolean) {
     return
   }
   await createRecord(fields)
+}
+
+/**
+ * Offer to move the other records of the payee of `before` to the category the edit gave it
+ */
+async function offerSamePayee(before: schema.Record) {
+  const { record, ids } = await samePayeeRecords(db, props.walletId, before.id)
+  const count = ids.length
+  if (!record || record.categoryId === before.categoryId || count === 0) {
+    return
+  }
+  toast.add({
+    title: t(
+      'components.recordFormModal.samePayee',
+      {
+        count,
+        payee: record.payee ?? record.description,
+        category: categoriesById.value.get(record.categoryId!)?.name,
+      },
+      count,
+    ),
+    actions: [
+      {
+        label: t('components.recordFormModal.moveSamePayee'),
+        onClick: () =>
+          db
+            .transaction((tx) =>
+              moveSamePayee(tx, props.walletId, record.id, record.categoryId!),
+            )
+            .catch((e) => failed(t('components.recordFormModal.failed'), e)),
+      },
+    ],
+  })
 }
 
 /**

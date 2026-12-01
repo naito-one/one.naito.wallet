@@ -3,6 +3,7 @@
 // the client uploads in the order of `frontend/app/sync/registry.ts`, which puts the wallets before the grants that reference them
 // a new table also needs the sync columns, the triggers of `db/migrations/0001_triggers.sql`, and a client registration
 import './knownUsers'
+import './importTemplates'
 import './walletGrants'
 import './wallets'
 import './accounts'

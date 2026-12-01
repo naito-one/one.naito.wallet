@@ -67,6 +67,10 @@ interface ReplaceKeysParams {
    * Every known user of the user, sealed again with `keys`. Same shape as `known_users` rows
    */
   knownUsers: Row[]
+  /**
+   * Every import template of the user, sealed again with `keys`. Same shape as `import_templates` rows
+   */
+  importTemplates: Row[]
 }
 
 function checkSalt(salt: string) {
@@ -128,7 +132,7 @@ export const getPublishedKeys = api(
 /**
  * Change the password by replacing every key of the account (docs/security-whitepaper.md, Section 5.4)
  *
- * The grants and known users signed or sealed with the old keys are replaced too. Every other session is logged out
+ * The grants, known users and import templates signed or sealed with the old keys are replaced too. Every other session is logged out
  */
 export const replaceKeys = api(
   { expose: true, auth: true, method: 'PUT', path: '/api/users/current/keys' },
@@ -137,6 +141,7 @@ export const replaceKeys = api(
     keys,
     grants,
     knownUsers,
+    importTemplates,
   }: ReplaceKeysParams): Promise<void> => {
     checkSalt(keys.salt)
     // auth: true guarantees auth data
@@ -148,8 +153,7 @@ export const replaceKeys = api(
         { userId: userID, sessionId },
         authKey,
         keys,
-        grants,
-        knownUsers,
+        { grants, knownUsers, importTemplates },
       )
     } catch (err) {
       if (err instanceof StaleRowError) {

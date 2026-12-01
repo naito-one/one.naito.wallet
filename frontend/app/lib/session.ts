@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import type { KeptGrant, KnownUser, WalletGrant } from '../db/schema'
 import { encode } from '../sync/codec'
 import { syncTables } from '../sync/registry'
+import type { UserRows } from '../sync/store'
 import { APIError, ErrCode, type sessions, type users } from './client'
 import {
   deriveAccountKeys,
@@ -101,14 +102,6 @@ export class KeysChangedError extends TranslatedError {
       { nickname: peer.nickname },
     )
   }
-}
-
-/**
- * Rows rewritten by `changePassword`, as the server now stores them
- */
-export interface Rekeyed {
-  grants: WalletGrant[]
-  knownUsers: KnownUser[]
 }
 
 interface PeerKeys {
@@ -894,17 +887,15 @@ export function nextAccountKeys(newPassword: string): AccountKeys {
  * The caller then rotates every wallet the user owns with `$rotation.rotate`. A grant a peer issued to the current user stops verifying, until the peer verifies the new keys and shares the wallet again
  *
  * @param next From `nextAccountKeys`
- * @param grants Every grant stored locally, fully synced
- * @param knownUsers Every known user of the current user, fully synced
- * @returns Rewritten rows, to store as received
+ * @param rows Every row of the current user stored locally, fully synced, deleted ones included
+ * @returns Rewritten rows, as the server now stores them
  * @throws Error if `password` is wrong, a domain key of an owned wallet is missing, or the server refused
  */
 export async function changePassword(
   password: string,
   next: AccountKeys,
-  grants: WalletGrant[],
-  knownUsers: KnownUser[],
-): Promise<Rekeyed> {
+  { grants, knownUsers, importTemplates }: UserRows,
+): Promise<UserRows> {
   const { userId } = unlocked()
   const current = checkPassword(password)
 
@@ -933,6 +924,10 @@ export async function changePassword(
     ...peer,
     opTime: after(peer.opTime),
   }))
+  const rekeyedTemplates = importTemplates.map((template) => ({
+    ...template,
+    opTime: after(template.opTime),
+  }))
 
   await authenticatedClient().users.replaceKeys({
     authKey: toBase64(current.authKey),
@@ -944,10 +939,19 @@ export async function changePassword(
     ),
     knownUsers: await Promise.all(
       rekeyedPeers.map((peer) =>
-        encode(syncTables.known_users, peer, undefined, next.knownUserKey),
+        encode(syncTables.known_users, peer, undefined, next.userKey),
+      ),
+    ),
+    importTemplates: await Promise.all(
+      rekeyedTemplates.map((template) =>
+        encode(syncTables.import_templates, template, undefined, next.userKey),
       ),
     ),
   })
   remember(stored.value!, next)
-  return { grants: rekeyedGrants, knownUsers: rekeyedPeers }
+  return {
+    grants: rekeyedGrants,
+    knownUsers: rekeyedPeers,
+    importTemplates: rekeyedTemplates,
+  }
 }

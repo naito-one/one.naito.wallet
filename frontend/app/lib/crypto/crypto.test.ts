@@ -188,17 +188,17 @@ describe('signerSuites', () => {
 })
 
 describe('deriveAccountKeys', () => {
-  it('derives a master key, authentication key and known-user key that differ from each other', () => {
+  it('derives a master key, authentication key and user key that differ from each other', () => {
     const password = encode('correct horse battery staple')
     const salt = PRG(SALT_LENGTH)
     const keys = deriveAccountKeys(password, 'brave-otter', salt)
     expect(keys.masterKey).toHaveLength(64)
     expect(keys.authKey).toHaveLength(64)
-    expect(keys.knownUserKey).toHaveLength(32)
+    expect(keys.userKey).toHaveLength(32)
     expect(keys.masterKey).not.toEqual(keys.authKey)
-    // the known-user key is shorter, so we compare it with the start of each other key
-    expect(keys.knownUserKey).not.toEqual(keys.masterKey.slice(0, 32))
-    expect(keys.knownUserKey).not.toEqual(keys.authKey.slice(0, 32))
+    // the user key is shorter, so we compare it with the start of each other key
+    expect(keys.userKey).not.toEqual(keys.masterKey.slice(0, 32))
+    expect(keys.userKey).not.toEqual(keys.authKey.slice(0, 32))
   })
 
   // the server could give every account the same salt. The username keeps one password guess from testing every account

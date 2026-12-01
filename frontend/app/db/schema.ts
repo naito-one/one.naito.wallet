@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import * as p from 'drizzle-orm/pg-core'
+import type { TemplateMapping } from '../lib/import/templates'
 
 // plaintext form of every synced table. the server seals most columns into a payload, see backend/db/schema.ts
 // `users` is never stored on the client, so user ids here are plain uuids
@@ -86,6 +87,22 @@ export const knownUsers = p.pgTable('known_users', {
    * Incremented for each new key verified for the peer. The highest version is the current entry
    */
   version: p.integer().notNull().default(1),
+  ...syncColumns,
+})
+
+/**
+ * How the user read one bank's export, applied again to the next file with the same header (docs/architecture-verbose.md). Belongs to the user across their wallets, and is never shared
+ */
+export const importTemplates = p.pgTable('import_templates', {
+  id: p.uuid().primaryKey().default(defaultUuid),
+  ownerId: p.uuid('owner_id').notNull(),
+  // null until the user names it
+  name: p.text(),
+  // see `sheetSignature`
+  signature: p.text().notNull(),
+  mapping: p.jsonb().$type<TemplateMapping>().notNull(),
+  // of several templates with the same signature, the one used last applies
+  usedAt: p.timestamp('used_at', { withTimezone: true }).notNull(),
   ...syncColumns,
 })
 
@@ -362,6 +379,7 @@ export type KeySource = typeof keySources.$inferSelect
  */
 export type KeptGrant = Pick<WalletGrant, 'id' | 'userId' | 'accessLevel'>
 export type KnownUser = typeof knownUsers.$inferSelect
+export type ImportTemplate = typeof importTemplates.$inferSelect
 export type KeyRotation = typeof keyRotations.$inferSelect
 export type SyncCursor = typeof syncCursors.$inferSelect
 export type SyncUndecoded = typeof syncUndecoded.$inferSelect

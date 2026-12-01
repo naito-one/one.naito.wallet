@@ -32,6 +32,17 @@ CREATE TABLE "debts" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "import_templates" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"owner_id" uuid NOT NULL,
+	"name" text,
+	"signature" text NOT NULL,
+	"mapping" jsonb NOT NULL,
+	"used_at" timestamp with time zone NOT NULL,
+	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "key_rotations" (
 	"wallet_id" uuid PRIMARY KEY NOT NULL,
 	"domain_key" "bytea" NOT NULL,

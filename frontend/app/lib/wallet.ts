@@ -8,8 +8,12 @@ import {
   type Row,
 } from '~/sync/registry'
 import { createLocalStore, type LocalTx } from '~/sync/store'
-import { insertDefaultCategories } from './categories'
-import type { ImportDetection } from './import/types'
+import {
+  DEFAULT_CATEGORY_PATHS,
+  defaultCategoryId,
+  insertDefaultCategories,
+} from './categories'
+import { RANDOM_IDS, type IdSource, type ImportDetection } from './import/types'
 import { plannedZone } from './planned'
 import { occurrenceId, occurrencesThrough } from './recurrence'
 import { claimWallet, session } from './session'
@@ -262,7 +266,7 @@ export async function walletHasUnopenedRows(walletId: string) {
  */
 export async function forkWallet(walletId: string, name: string) {
   const [wallet] = await db
-    .select({ currency: schema.wallets.currency })
+    .select({ currency: schema.wallets.currency, idKey: schema.wallets.idKey })
     .from(schema.wallets)
     .where(eq(schema.wallets.id, walletId))
   if (!wallet) {
@@ -276,7 +280,11 @@ export async function forkWallet(walletId: string, name: string) {
       fork,
       { name, currency: wallet.currency },
       {
-        contents: remapWallet(contents, walletId, fork.id),
+        contents: remapWallet(
+          contents,
+          { id: walletId, idKey: wallet.idKey },
+          fork,
+        ),
         seedDefaults: false,
       },
     ),
@@ -288,24 +296,37 @@ export async function forkWallet(walletId: string, name: string) {
  * Copy the rows of a wallet for another wallet, with new ids and updated references. Writes nothing
  *
  * A row whose required reference is missing is left out, and the rows requiring it too. The copy of a planned payment gets a new `idKey`. Its occurrences get ids derived from that key
+ *
+ * @param source Wallet the rows come from. Without its `idKey`, its default categories get random ids like any other row, and the app no longer recognises them
  */
 export function remapWallet(
   contents: Map<ClientSyncTable, Row[]>,
-  sourceWalletId: string,
-  targetWalletId: string,
+  source: { id: string; idKey: Uint8Array | null },
+  target: Pick<schema.Wallet, 'id' | 'idKey'>,
+  ids: IdSource = RANDOM_IDS,
 ): Map<ClientSyncTable, Row[]> {
+  // the id each default category has in the target, by its id in the source
+  const defaults = new Map(
+    source.idKey
+      ? DEFAULT_CATEGORY_PATHS.map((path) => [
+          defaultCategoryId(source.idKey!, path),
+          defaultCategoryId(target.idKey, path),
+        ])
+      : [],
+  )
   // new id by old id
-  const idMatcher = new Map<string, string>([[sourceWalletId, targetWalletId]])
+  const idMatcher = new Map<string, string>([[source.id, target.id]])
   for (const rows of contents.values()) {
     for (const row of rows) {
-      idMatcher.set(row.id as string, crypto.randomUUID())
+      const id = row.id as string
+      idMatcher.set(id, defaults.get(id) ?? ids.id(id))
     }
   }
   // new idKey by old planned payment id
   const idKeys = new Map(
     contentRows(contents, 'planned').map((row) => [
       row.id as string,
-      newIdKey(),
+      ids.idKey(row.id as string),
     ]),
   )
   deriveOccurrenceIds(contents, idMatcher, idKeys)

@@ -1,0 +1,650 @@
+import { eq, not } from 'drizzle-orm'
+import * as XLSX from 'xlsx'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import * as schema from '~/db/schema'
+import { createTestDatabase, type TestDatabase } from '~/db/testing'
+import { defaultCategoryId, insertDefaultCategories } from '../categories'
+import { insertRecord } from '../records'
+import {
+  reviewSheet,
+  sheetSources,
+  suggestDecisions,
+  writeImport,
+  type Decisions,
+  type ReviewedRow,
+} from './review'
+import { analyseSheet, readRows, readSheets, type SourceRow } from './sheet'
+
+let database: TestDatabase
+let db: TestDatabase['db']
+
+beforeAll(async () => {
+  database = await createTestDatabase()
+  db = database.db
+})
+
+afterAll(async () => {
+  await database.close()
+})
+
+afterEach(async () => {
+  await database.truncate()
+})
+
+const WALLET = {
+  id: '00000000-0000-4000-8000-000000000001',
+  idKey: new Uint8Array(32).fill(7),
+  currency: 'CHF',
+}
+
+const category = (path: string) => defaultCategoryId(WALLET.idKey, path)
+
+async function seedWallet() {
+  await db.transaction((tx) => insertDefaultCategories(tx, WALLET))
+}
+
+async function addAccount(name: string, currency = 'CHF') {
+  const id = crypto.randomUUID()
+  await db.insert(schema.accounts).values({
+    id,
+    walletId: WALLET.id,
+    name,
+    color: '#fff',
+    currency,
+    created: new Date(),
+  })
+  return id
+}
+
+async function addLabel(name: string) {
+  const id = crypto.randomUUID()
+  await db.insert(schema.labels).values({
+    id,
+    walletId: WALLET.id,
+    name,
+    color: '#fff',
+    created: new Date(),
+  })
+  return id
+}
+
+let index = 0
+
+function row(over: Partial<SourceRow> = {}): SourceRow {
+  index += 1
+  const payee = over.payee ?? null
+  const description = over.description ?? `Row ${index}`
+  return {
+    index,
+    datetime: new Date(2026, 10, 3),
+    value: '-10.00',
+    payee,
+    description,
+    account: 'Compte privé',
+    category: null,
+    labels: [],
+    currency: null,
+    text: [payee, description].filter(Boolean).join('\n'),
+    ...over,
+  }
+}
+
+/**
+ * Review `rows` with the decisions the importer suggests, as the rows step would show them
+ */
+async function review(
+  rows: SourceRow[],
+  options: { autoCategorise?: boolean; decisions?: Partial<Decisions> } = {},
+) {
+  const decisions = await suggestDecisions(db, WALLET.id, sheetSources(rows))
+  for (const kind of ['accounts', 'categories', 'labels'] as const) {
+    for (const [source, decision] of options.decisions?.[kind] ?? []) {
+      decisions[kind].set(source, decision)
+    }
+  }
+  return reviewSheet(db, {
+    wallet: WALLET,
+    rows,
+    decisions,
+    autoCategorise: options.autoCategorise ?? true,
+  })
+}
+
+/**
+ * Import the rows the review checks by default, as a user only pressing import would
+ */
+async function importChecked(rows: SourceRow[]) {
+  const reviewed = await review(rows)
+  await writeImport(
+    db,
+    reviewed,
+    reviewed.rows.filter((one) => one.checked),
+  )
+  return reviewed
+}
+
+async function storedRecords() {
+  return db
+    .select()
+    .from(schema.records)
+    .where(not(schema.records.deleted))
+    .orderBy(schema.records.datetime)
+}
+
+const statuses = (rows: ReviewedRow[]) => rows.map((one) => one.status)
+
+describe('importing rows', () => {
+  it('imports a bank export from the file to the stored records', async () => {
+    await seedWallet()
+    const book = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(
+      book,
+      XLSX.utils.aoa_to_sheet([
+        ['Date', 'Texte comptable', 'Montant', 'Compte'],
+        ['02.11.2026', 'Achats carte de débit Migros Dorigny', -35.45, 'Privé'],
+        ['31.10.2026', 'Débit TWINT SBB Mobile', -2.4, 'Privé'],
+      ]),
+    )
+    const bytes = new Uint8Array(
+      XLSX.write(book, { type: 'array', bookType: 'xlsx' }),
+    )
+    const [sheet] = await readSheets(bytes, 'export.xlsx')
+    const layout = analyseSheet(sheet!)
+    const rows = readRows(sheet!, {
+      ...layout,
+      dateOrder: layout.dateOrder!,
+      decimal: layout.decimal!,
+      cleanText: true,
+    })
+
+    await importChecked(rows)
+
+    const [account] = await db.select().from(schema.accounts)
+    expect(account).toMatchObject({ name: 'Privé', currency: 'CHF' })
+    expect(
+      (await storedRecords()).map(
+        ({ accountId, value, payee, categoryId }) => ({
+          accountId,
+          value,
+          payee,
+          categoryId,
+        }),
+      ),
+    ).toEqual([
+      {
+        accountId: account!.id,
+        value: '-2.4000',
+        payee: 'SBB Mobile',
+        categoryId: category('Transportation/Public transport'),
+      },
+      {
+        accountId: account!.id,
+        value: '-35.4500',
+        payee: 'Migros Dorigny',
+        categoryId: category('Food, drinks/Groceries'),
+      },
+    ])
+  })
+
+  it('marks every row as already imported when the same rows come again', async () => {
+    await seedWallet()
+    const rows = [row(), row({ value: '-20.00' })]
+    await importChecked(rows)
+
+    const again = await review(rows)
+
+    expect(statuses(again.rows)).toEqual(['imported', 'imported'])
+    expect(again.rows.some((one) => one.checked)).toBe(false)
+  })
+
+  it('tells identical rows of one file apart', async () => {
+    await seedWallet()
+    const twice = { description: 'SBB Mobile', value: '-2.40' }
+    await importChecked([row(twice), row(twice)])
+
+    expect(await storedRecords()).toHaveLength(2)
+  })
+
+  it('offers a deleted imported record again unchecked, and restores it', async () => {
+    await seedWallet()
+    const rows = [row()]
+    await importChecked(rows)
+    await db.update(schema.records).set({ deleted: true })
+
+    const again = await review(rows)
+    expect(again.rows[0]).toMatchObject({ status: 'deleted', checked: false })
+
+    await writeImport(db, again, again.rows)
+    expect(await storedRecords()).toHaveLength(1)
+  })
+
+  it('does not match rows imported into another account by id', async () => {
+    await seedWallet()
+    const first = await addAccount('First')
+    const second = await addAccount('Second')
+    const rows = [row()]
+    const into = (accountId: string) =>
+      review(rows, {
+        decisions: { accounts: new Map([['Compte privé', accountId]]) },
+      })
+    const once = await into(first)
+    await writeImport(db, once, once.rows)
+
+    expect(statuses((await into(second)).rows)).toEqual(['new'])
+  })
+
+  it('marks a row matching a stored record by content as already imported', async () => {
+    await seedWallet()
+    const accountId = await addAccount('Compte privé')
+    const datetime = new Date(2026, 10, 3)
+    await db.transaction((tx) =>
+      insertRecord(tx, {
+        accountId,
+        categoryId: category('Others/Missing'),
+        labelIds: [],
+        value: '-10.00',
+        payee: 'Bakery',
+        description: 'Bread',
+        datetime,
+      }),
+    )
+
+    const reviewed = await review([
+      row({ datetime, payee: 'Bakery', description: 'Bread' }),
+    ])
+
+    expect(reviewed.rows[0]).toMatchObject({
+      status: 'imported',
+      checked: false,
+    })
+  })
+
+  it('flags each hand-entered record as a possible duplicate of at most one row, the nearest in time', async () => {
+    await seedWallet()
+    const accountId = await addAccount('Compte privé')
+    await db.transaction((tx) =>
+      insertRecord(tx, {
+        accountId,
+        categoryId: category('Others/Missing'),
+        labelIds: [],
+        value: '-2.40',
+        payee: 'Train',
+        description: null,
+        datetime: new Date(2026, 10, 4),
+      }),
+    )
+
+    const reviewed = await review([
+      row({ value: '-2.40', datetime: new Date(2026, 10, 2) }),
+      row({ value: '-2.40', datetime: new Date(2026, 10, 3) }),
+      row({ value: '-2.40', datetime: new Date(2026, 10, 9) }),
+    ])
+
+    expect(statuses(reviewed.rows)).toEqual(['new', 'duplicate', 'new'])
+    expect(reviewed.rows.map((one) => one.checked)).toEqual([true, false, true])
+  })
+
+  it('leaves a row without a date or an amount unreadable and unchecked', async () => {
+    await seedWallet()
+    const reviewed = await review([
+      row({ datetime: null }),
+      row({ value: null }),
+    ])
+
+    expect(statuses(reviewed.rows)).toEqual(['unreadable', 'unreadable'])
+    expect(reviewed.rows.some((one) => one.checked)).toBe(false)
+  })
+
+  it('warns about a currency other than the account’s but keeps the row checked', async () => {
+    await seedWallet()
+    await addAccount('Compte privé', 'CHF')
+
+    const reviewed = await review([
+      row({ currency: 'EUR' }),
+      row({ currency: 'CHF' }),
+    ])
+
+    expect(
+      reviewed.rows.map(({ currencyMismatch, checked }) => ({
+        currencyMismatch,
+        checked,
+      })),
+    ).toEqual([
+      { currencyMismatch: true, checked: true },
+      { currencyMismatch: false, checked: true },
+    ])
+  })
+
+  it('creates an account in the currency of its rows', async () => {
+    await seedWallet()
+    await importChecked([row({ account: 'Euro', currency: 'EUR' })])
+
+    const [account] = await db.select().from(schema.accounts)
+    expect(account).toMatchObject({ name: 'Euro', currency: 'EUR' })
+  })
+
+  it('creates only the accounts, categories and labels the imported rows use', async () => {
+    await seedWallet()
+    const reviewed = await review([
+      row({ account: 'Kept', category: 'Hobby', labels: ['trip'] }),
+      row({ account: 'Dropped', category: 'Unused', labels: ['unused'] }),
+    ])
+
+    await writeImport(db, reviewed, [reviewed.rows[0]!])
+
+    expect(
+      (await db.select().from(schema.accounts)).map((a) => a.name),
+    ).toEqual(['Kept'])
+    expect((await db.select().from(schema.labels)).map((l) => l.name)).toEqual([
+      'trip',
+    ])
+    const created = await db
+      .select()
+      .from(schema.categories)
+      .where(eq(schema.categories.name, 'Unused'))
+    expect(created).toEqual([])
+  })
+
+  it('reuses an existing label and leaves out an ignored one', async () => {
+    await seedWallet()
+    const holiday = await addLabel('Holiday')
+    const reviewed = await review([row({ labels: ['holiday', 'noise'] })], {
+      decisions: { labels: new Map([['noise', 'ignore']]) },
+    })
+
+    await writeImport(db, reviewed, reviewed.rows)
+
+    const links = await db.select().from(schema.recordLabels)
+    expect(links.map((link) => link.labelId)).toEqual([holiday])
+    expect(await db.select().from(schema.labels)).toHaveLength(1)
+  })
+
+  it('books a row under the category its category column maps to', async () => {
+    await seedWallet()
+    const reviewed = await review([row({ category: 'Courses' })], {
+      decisions: {
+        categories: new Map([['Courses', category('Food, drinks/Groceries')]]),
+      },
+    })
+
+    expect(reviewed.rows[0]!.categoryId).toBe(
+      category('Food, drinks/Groceries'),
+    )
+  })
+
+  it('creates a category from the category column as a root category', async () => {
+    await seedWallet()
+    await importChecked([row({ category: 'Hobby' })])
+
+    const [created] = await db
+      .select()
+      .from(schema.categories)
+      .where(eq(schema.categories.name, 'Hobby'))
+    expect(created).toMatchObject({ categoryId: null })
+    const [record] = await storedRecords()
+    expect(record!.categoryId).toBe(created!.id)
+  })
+
+  it('books a payee under the category the wallet uses most for it', async () => {
+    await seedWallet()
+    const accountId = await addAccount('Compte privé')
+    const books = category('Life, entertainement/Books, audio, subscriptions')
+    for (const day of [1, 2]) {
+      await db.transaction((tx) =>
+        insertRecord(tx, {
+          accountId,
+          categoryId: books,
+          labelIds: [],
+          value: '-5.00',
+          payee: 'Migros Dorigny',
+          description: null,
+          datetime: new Date(2026, 9, day),
+        }),
+      )
+    }
+
+    const reviewed = await review([
+      row({
+        payee: 'MIGROS  Dorigny',
+        description: null,
+        text: 'MIGROS Dorigny',
+      }),
+    ])
+
+    expect(reviewed.rows[0]!.categoryId).toBe(books)
+  })
+
+  it('books a row the keywords do not know under the Missing category', async () => {
+    await seedWallet()
+    const reviewed = await review([row({ description: 'Zzyzx 42' })])
+
+    expect(reviewed.rows[0]!.categoryId).toBe(category('Others/Missing'))
+  })
+
+  it('leaves the category empty when the Missing category is gone', async () => {
+    await seedWallet()
+    await db
+      .update(schema.categories)
+      .set({ deleted: true })
+      .where(eq(schema.categories.id, category('Others/Missing')))
+
+    const reviewed = await review([row({ description: 'Zzyzx 42' })])
+
+    expect(reviewed.rows[0]!.categoryId).toBeNull()
+  })
+
+  it('books money coming in that the keywords do not know under Income', async () => {
+    await seedWallet()
+    const reviewed = await review([
+      row({ value: '120.00', description: 'Zzyzx 42' }),
+    ])
+
+    expect(reviewed.rows[0]!.categoryId).toBe(category('Income'))
+  })
+
+  it('books money coming in for an invoice under Wage, invoices, even from a shop', async () => {
+    await seedWallet()
+    const reviewed = await review([
+      row({ value: '800.00', description: 'Rechnung 2026-14 Coop' }),
+    ])
+
+    expect(reviewed.rows[0]!.categoryId).toBe(category('Income/Wage, invoices'))
+  })
+
+  it('books money coming back from a shop under Refunds', async () => {
+    await seedWallet()
+    const reviewed = await review([
+      row({ value: '12.00', description: 'Migros Dorigny' }),
+    ])
+
+    expect(reviewed.rows[0]!.categoryId).toBe(
+      category('Income/Refunds (tax, purchase)'),
+    )
+  })
+
+  it('leaves money going out under an income word in the Missing category', async () => {
+    await seedWallet()
+    const reviewed = await review([
+      row({ value: '-4000.00', description: 'Salaire novembre' }),
+    ])
+
+    expect(reviewed.rows[0]!.categoryId).toBe(category('Others/Missing'))
+  })
+
+  it('books a row only a generic word recognises under the parent category', async () => {
+    await seedWallet()
+    const reviewed = await review([
+      row({ description: 'Zzyzx Food Market' }),
+      row({ description: 'Boutique Zzyzx' }),
+    ])
+
+    expect(reviewed.rows.map((one) => one.categoryId)).toEqual([
+      category('Food, drinks'),
+      category('Shopping'),
+    ])
+  })
+
+  it('books a row under the rule with the longest phrase it holds', async () => {
+    await seedWallet()
+    const reviewed = await review([
+      row({ description: 'Coop Bau+Hobby Ecublens' }),
+    ])
+
+    expect(reviewed.rows[0]!.categoryId).toBe(category('Shopping/Home, garden'))
+  })
+
+  it('learns the category of a payee only from records going the same way', async () => {
+    await seedWallet()
+    const accountId = await addAccount('Compte privé')
+    await db.transaction((tx) =>
+      insertRecord(tx, {
+        accountId,
+        categoryId: category(
+          'Life, entertainement/Books, audio, subscriptions',
+        ),
+        labelIds: [],
+        value: '-5.00',
+        payee: 'Migros Dorigny',
+        description: null,
+        datetime: new Date(2026, 9, 1),
+      }),
+    )
+
+    const reviewed = await review([
+      row({
+        value: '5.00',
+        payee: 'Migros Dorigny',
+        description: null,
+        text: 'Migros Dorigny',
+      }),
+    ])
+
+    expect(reviewed.rows[0]!.categoryId).toBe(
+      category('Income/Refunds (tax, purchase)'),
+    )
+  })
+
+  it('does not learn the category of a payee from records left in the Missing category', async () => {
+    await seedWallet()
+    const accountId = await addAccount('Compte privé')
+    await db.transaction((tx) =>
+      insertRecord(tx, {
+        accountId,
+        categoryId: category('Others/Missing'),
+        labelIds: [],
+        value: '-5.00',
+        payee: 'Migros Dorigny',
+        description: null,
+        datetime: new Date(2026, 9, 1),
+      }),
+    )
+
+    const reviewed = await review([
+      row({
+        payee: 'Migros Dorigny',
+        description: null,
+        text: 'Migros Dorigny',
+      }),
+    ])
+
+    expect(reviewed.rows[0]!.categoryId).toBe(
+      category('Food, drinks/Groceries'),
+    )
+  })
+
+  it('books money coming in for rent under Rental income', async () => {
+    await seedWallet()
+    const reviewed = await review([
+      row({ value: '1500.00', description: 'Loyer décembre' }),
+    ])
+
+    expect(reviewed.rows[0]!.categoryId).toBe(category('Income/Rental income'))
+  })
+
+  it('does not learn the category of a payee from adjustments', async () => {
+    await seedWallet()
+    const accountId = await addAccount('Compte privé')
+    await db.transaction((tx) =>
+      insertRecord(tx, {
+        accountId,
+        categoryId: category('Adjustments'),
+        labelIds: [],
+        value: '-5.00',
+        payee: 'Zzyzx',
+        description: null,
+        datetime: new Date(2026, 9, 1),
+      }),
+    )
+
+    const reviewed = await review([
+      row({ payee: 'Zzyzx', description: null, text: 'Zzyzx' }),
+    ])
+
+    expect(reviewed.rows[0]!.categoryId).toBe(category('Others/Missing'))
+  })
+
+  it('keeps every row in the Missing category when auto-assigning is off', async () => {
+    await seedWallet()
+    const reviewed = await review([row({ description: 'Migros' })], {
+      autoCategorise: false,
+    })
+
+    expect(reviewed.rows[0]!.categoryId).toBe(category('Others/Missing'))
+  })
+
+  it('writes the category the user picked for a row', async () => {
+    await seedWallet()
+    const reviewed = await review([row()])
+    const picked = category('Housing/Rent')
+
+    await writeImport(db, reviewed, [
+      { ...reviewed.rows[0]!, categoryId: picked },
+    ])
+
+    const [record] = await storedRecords()
+    expect(record!.categoryId).toBe(picked)
+  })
+
+  it('suggests an existing account by its name, whatever the case', async () => {
+    await seedWallet()
+    const existing = await addAccount('compte PRIVÉ')
+
+    const decisions = await suggestDecisions(
+      db,
+      WALLET.id,
+      sheetSources([row()]),
+    )
+
+    expect(decisions.accounts.get('Compte privé')).toBe(existing)
+  })
+
+  it('suggests creating what the wallet does not have', async () => {
+    await seedWallet()
+    const decisions = await suggestDecisions(
+      db,
+      WALLET.id,
+      sheetSources([row({ category: 'Hobby', labels: ['trip'] })]),
+    )
+
+    expect(decisions.accounts.get('Compte privé')).toBe('create')
+    expect(decisions.categories.get('Hobby')).toBe('create')
+    expect(decisions.labels.get('trip')).toBe('create')
+  })
+
+  it('does not suggest a deleted account', async () => {
+    await seedWallet()
+    const gone = await addAccount('Compte privé')
+    await db
+      .update(schema.accounts)
+      .set({ deleted: true })
+      .where(eq(schema.accounts.id, gone))
+
+    const decisions = await suggestDecisions(
+      db,
+      WALLET.id,
+      sheetSources([row()]),
+    )
+
+    expect(decisions.accounts.get('Compte privé')).toBe('create')
+  })
+})

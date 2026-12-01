@@ -75,7 +75,7 @@ function newKeys(authKey: string): AccountKeys {
 }
 
 /**
- * Create a user with a wallet shared with a peer, and two known-users entries
+ * Create a user with a wallet shared with a peer, two known-users entries, and two import templates of which one is deleted
  */
 async function account() {
   const userId = await fixtures.user()
@@ -100,24 +100,36 @@ async function account() {
   })
   const known = await fixtures.knownUser(userId)
   const replaced = await fixtures.knownUser(userId)
-  return { userId, grants: [own, shared], knownUsers: [known, replaced] }
+  const template = await fixtures.importTemplate(userId)
+  const gone = await fixtures.importTemplate(userId, true)
+  return {
+    userId,
+    rows: {
+      grants: [own, shared],
+      knownUsers: [known, replaced],
+      importTemplates: [template, gone],
+    },
+  }
 }
 
-/**
- * Grants signed again by the client, dated `opTime`
- */
-const resigned = (rows: Row[], opTime = LATER) =>
-  rows.map((row) => ({ ...row, signature: 'AQ==', opTime }))
+type UserRows = Awaited<ReturnType<typeof account>>['rows']
 
 /**
- * Known-users entries sealed again by the client, dated `opTime`
+ * The rows as the client sends them: grants signed again, the rest sealed again, all dated `opTime`
  */
-const resealed = (rows: Row[], opTime = LATER) =>
-  rows.map((row) => ({ ...row, payload: 'AQ==', opTime }))
+function rekeyed(rows: UserRows, opTime = LATER) {
+  const resealed = (rows: Row[]) =>
+    rows.map((row) => ({ ...row, payload: 'AQ==', opTime }))
+  return {
+    grants: rows.grants.map((row) => ({ ...row, signature: 'AQ==', opTime })),
+    knownUsers: resealed(rows.knownUsers),
+    importTemplates: resealed(rows.importTemplates),
+  }
+}
 
 describe('replaceKeys', () => {
   it('refuses a request that leaves out a grant the user issued', async () => {
-    const { userId, grants, knownUsers } = await account()
+    const { userId, rows } = await account()
     const sessionId = await fixtures.session(userId)
 
     await expect(
@@ -125,14 +137,13 @@ describe('replaceKeys', () => {
         caller(userId, sessionId),
         AUTH_KEY,
         newKeys('next-auth-key'),
-        resigned(grants.slice(0, 1)),
-        resealed(knownUsers),
+        rekeyed({ ...rows, grants: rows.grants.slice(0, 1) }),
       ),
     ).rejects.toThrow(InvalidRowError)
   })
 
   it('refuses a request that leaves out a known-users entry', async () => {
-    const { userId, grants, knownUsers } = await account()
+    const { userId, rows } = await account()
     const sessionId = await fixtures.session(userId)
 
     await expect(
@@ -140,14 +151,30 @@ describe('replaceKeys', () => {
         caller(userId, sessionId),
         AUTH_KEY,
         newKeys('next-auth-key'),
-        resigned(grants),
-        resealed(knownUsers.slice(0, 1)),
+        rekeyed({ ...rows, knownUsers: rows.knownUsers.slice(0, 1) }),
+      ),
+    ).rejects.toThrow(InvalidRowError)
+  })
+
+  it('refuses a request that leaves out an import template, even a deleted one', async () => {
+    const { userId, rows } = await account()
+    const sessionId = await fixtures.session(userId)
+
+    await expect(
+      replaceKeys(
+        caller(userId, sessionId),
+        AUTH_KEY,
+        newKeys('next-auth-key'),
+        rekeyed({
+          ...rows,
+          importTemplates: rows.importTemplates.slice(0, 1),
+        }),
       ),
     ).rejects.toThrow(InvalidRowError)
   })
 
   it("ends every session of the user except the caller's", async () => {
-    const { userId, grants, knownUsers } = await account()
+    const { userId, rows } = await account()
     const sessionId = await fixtures.session(userId)
     await fixtures.session(userId)
 
@@ -156,8 +183,7 @@ describe('replaceKeys', () => {
         caller(userId, sessionId),
         AUTH_KEY,
         newKeys('next-auth-key'),
-        resigned(grants),
-        resealed(knownUsers),
+        rekeyed(rows),
       ),
     ).toBe('replaced')
 
@@ -169,7 +195,7 @@ describe('replaceKeys', () => {
   })
 
   it('changes nothing when it fails after replacing the keys', async () => {
-    const { userId, grants, knownUsers } = await account()
+    const { userId, rows } = await account()
     const sessionId = await fixtures.session(userId)
     const otherId = await fixtures.session(userId)
     const hash = () =>
@@ -185,8 +211,10 @@ describe('replaceKeys', () => {
         caller(userId, sessionId),
         AUTH_KEY,
         newKeys('next-auth-key'),
-        resigned(grants),
-        resealed(knownUsers, new Date(BEFORE.valueOf() - 1)),
+        {
+          ...rekeyed(rows),
+          knownUsers: rekeyed(rows, new Date(BEFORE.valueOf() - 1)).knownUsers,
+        },
       ),
     ).rejects.toThrow(StaleRowError)
 
@@ -199,15 +227,14 @@ describe('replaceKeys', () => {
   })
 
   it('accepts only one of two concurrent changes from the same password', async () => {
-    const { userId, grants, knownUsers } = await account()
+    const { userId, rows } = await account()
     const sessionId = await fixtures.session(userId)
     const change = (next: string, opTime: Date) =>
       replaceKeys(
         caller(userId, sessionId),
         AUTH_KEY,
         newKeys(next),
-        resigned(grants, opTime),
-        resealed(knownUsers, opTime),
+        rekeyed(rows, opTime),
       )
 
     const results = await Promise.all([
@@ -218,7 +245,7 @@ describe('replaceKeys', () => {
     expect(results.filter((result) => result === 'replaced')).toHaveLength(1)
   })
   it('refuses an account in its grace period, since the change starts a rotation of every wallet it owns', async () => {
-    const { userId, grants, knownUsers } = await account()
+    const { userId, rows } = await account()
     const sessionId = await fixtures.session(userId)
     await db
       .update(users)
@@ -233,8 +260,7 @@ describe('replaceKeys', () => {
         caller(userId, sessionId),
         AUTH_KEY,
         newKeys('next-auth-key'),
-        resigned(grants),
-        resealed(knownUsers),
+        rekeyed(rows),
       ),
     ).toBe('payment_required')
   })

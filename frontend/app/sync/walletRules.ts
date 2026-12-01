@@ -19,6 +19,7 @@ import { createLocalStore, type LocalDb } from './store'
 export const REKEYED_TABLES = [
   'wallet_grants_held',
   'known_users',
+  'import_templates',
   'wallet_grants_issued',
 ] as const satisfies SyncTableName[]
 
@@ -82,7 +83,7 @@ export function createWalletRules(deps: WalletRulesDeps): WalletRules {
       if (engine?.status.syncing !== userId) {
         return []
       }
-      const { grants, knownUsers } = await store().grantsAndKnownUsers()
+      const { grants, knownUsers } = await store().userRows()
       const held = grants.filter((grant) => grant.userId === userId)
       // all grants of a wallet, because accepting one depends on the others
       const wallets = new Set(held.filter(which).map((grant) => grant.walletId))
@@ -225,7 +226,7 @@ export function createWalletRules(deps: WalletRulesDeps): WalletRules {
         return
       }
       // `unwrap` skips a wallet without a held grant, so it would keep its key
-      const { grants } = await store().grantsAndKnownUsers()
+      const { grants } = await store().userRows()
       for (const walletId of wallets) {
         if (
           !grants.some(

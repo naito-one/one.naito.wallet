@@ -20,7 +20,13 @@ import {
   type Row,
   type SyncTableName,
 } from '~/sync/registry'
-import type { ImportDetection, ImportFormat, ImportSource } from './types'
+import {
+  RANDOM_IDS,
+  type IdSource,
+  type ImportDetection,
+  type ImportFormat,
+  type ImportSource,
+} from './types'
 
 /**
  * Path of the default category for each budgetbakers `envelopeId`
@@ -224,6 +230,7 @@ function buildBudgetBakers(
   wallet: Pick<schema.Wallet, 'id' | 'idKey'>,
   currency: string,
   categoryNames: Partial<Record<string, string>> = {},
+  sourceIds: IdSource = RANDOM_IDS,
 ): BudgetBakersImport {
   const walletId = wallet.id
   const created = new Date()
@@ -242,7 +249,7 @@ function buildBudgetBakers(
   )
 
   // the opening balance is dated at the oldest record of the account
-  const openingBalance = new Map<string, unknown>()
+  const openingBalance = new Map<string, { cents: unknown; key: string }>()
   const oldestRecord = new Map<string, Date>()
 
   const accountIds = new Map<string, string>()
@@ -251,7 +258,7 @@ function buildBudgetBakers(
     if (!id || removed(account)) {
       continue
     }
-    const copy = crypto.randomUUID()
+    const copy = sourceIds.id(id)
     accountIds.set(id, copy)
     push('accounts', {
       id: copy,
@@ -262,7 +269,7 @@ function buildBudgetBakers(
       created,
     })
     if (account.initRefAmount) {
-      openingBalance.set(copy, account.initRefAmount)
+      openingBalance.set(copy, { cents: account.initRefAmount, key: id })
     }
   }
 
@@ -272,7 +279,7 @@ function buildBudgetBakers(
     if (!id || removed(label)) {
       continue
     }
-    const copy = crypto.randomUUID()
+    const copy = sourceIds.id(id)
     labelIds.set(id, copy)
     push('labels', {
       id: copy,
@@ -289,12 +296,13 @@ function buildBudgetBakers(
   )
   type CategoryRow = ReturnType<typeof defaultCategoryRows>[number]
   const subcategory = (
+    key: string,
     parent: CategoryRow,
     name: string,
     color: string | null,
   ): CategoryRow => {
     const row = {
-      id: crypto.randomUUID(),
+      id: sourceIds.id(key),
       walletId,
       categoryId: parent.id,
       name,
@@ -341,6 +349,7 @@ function buildBudgetBakers(
     const envelope = Number(category.envelopeId)
     const mapped = categories.get(categoryIds.get(id)!)!
     const row = subcategory(
+      id,
       mapped,
       text(category.name) ?? mapped.name,
       customColorOf(category),
@@ -357,6 +366,7 @@ function buildBudgetBakers(
       (deepEnough && resembling.get(envelope)) ||
       categories.get(categoryOf(path))!
     const row = subcategory(
+      id,
       parent,
       text(category.name) ?? 'Category',
       colorOf(category.color),
@@ -389,8 +399,8 @@ function buildBudgetBakers(
     if (!accountId || !startDate) {
       continue
     }
-    const copy = crypto.randomUUID()
-    const idKey = newIdKey()
+    const copy = sourceIds.id(id)
+    const idKey = sourceIds.idKey(id)
     plannedIds.set(id, copy)
     const timezone = deviceZone()
     const rule = text(planned.recurrenceRule)
@@ -416,7 +426,7 @@ function buildBudgetBakers(
       const labelId = labelIds.get(label)
       if (labelId) {
         push('planned_labels', {
-          id: crypto.randomUUID(),
+          id: sourceIds.id(`${id}:${label}`),
           plannedId: copy,
           labelId,
         })
@@ -449,7 +459,7 @@ function buildBudgetBakers(
     if (!id || removed(debt)) {
       continue
     }
-    const copy = crypto.randomUUID()
+    const copy = sourceIds.id(id)
     debtIds.set(id, copy)
     // we drop the budgetbakers amount, because a debt's balance is the sum of its records
     push('debts', {
@@ -501,7 +511,7 @@ function buildBudgetBakers(
     const row: Row = {
       id: occurrence
         ? occurrenceId(occurrence.idKey, occurrence.date, 'records')
-        : crypto.randomUUID(),
+        : sourceIds.id(id),
       accountId,
       categoryId,
       debtId,
@@ -519,7 +529,7 @@ function buildBudgetBakers(
       const labelId = labelIds.get(label)
       if (labelId) {
         push('record_labels', {
-          id: crypto.randomUUID(),
+          id: sourceIds.id(`${id}:${label}`),
           recordId: row.id,
           labelId,
         })
@@ -540,9 +550,9 @@ function buildBudgetBakers(
     }
   }
 
-  for (const [accountId, cents] of openingBalance) {
+  for (const [accountId, { cents, key }] of openingBalance) {
     push('records', {
-      id: crypto.randomUUID(),
+      id: sourceIds.id(`opening:${key}`),
       accountId,
       categoryId: adjustmentsCategory,
       debtId: null,
@@ -591,8 +601,8 @@ export const budgetBakersFormat: ImportFormat = {
       wallet: { name: null, currency: null },
       // the file changes the default categories, so we write them ourselves
       seedDefaults: false,
-      build: (wallet, currency, categoryNames) =>
-        buildBudgetBakers(file, wallet, currency, categoryNames).contents,
+      build: (wallet, currency, categoryNames, ids) =>
+        buildBudgetBakers(file, wallet, currency, categoryNames, ids).contents,
     }
   },
 }

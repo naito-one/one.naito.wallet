@@ -1,5 +1,22 @@
 import type * as schema from '~/db/schema'
 import type { ClientSyncTable, Row } from '~/sync/registry'
+import { newIdKey } from '../uuid'
+
+/**
+ * Gives the rows a format builds their ids, from a key naming the source row, such as its id in the file. The same key always names the same row
+ */
+export interface IdSource {
+  id(key: string): string
+  idKey(key: string): Uint8Array
+}
+
+/**
+ * Random ids, for a new wallet
+ */
+export const RANDOM_IDS: IdSource = {
+  id: () => crypto.randomUUID(),
+  idKey: () => newIdKey(),
+}
 
 /**
  * File chosen by the user, as text and as parsed JSON. Parsed once for every format, because a file can be megabytes
@@ -67,11 +84,13 @@ export interface ImportDetection {
    *
    * @param currency Used for accounts without a currency in the file
    * @param categoryNames Translated names of the keyed default categories, by key. Used by a format that brings the default categories itself
+   * @param ids `RANDOM_IDS` for a new wallet. A merge passes ids derived from the source, so merging the same file twice adds its rows once
    */
   build(
     wallet: Pick<schema.Wallet, 'id' | 'idKey'>,
     currency: string,
     categoryNames?: Partial<Record<string, string>>,
+    ids?: IdSource,
   ): Map<ClientSyncTable, Row[]>
 }
 

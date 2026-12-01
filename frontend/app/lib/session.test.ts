@@ -8,7 +8,12 @@ import {
   type Mock,
 } from 'vitest'
 import { watch } from 'vue'
-import type { KeySource, KnownUser, WalletGrant } from '../db/schema'
+import type {
+  ImportTemplate,
+  KeySource,
+  KnownUser,
+  WalletGrant,
+} from '../db/schema'
 import { decode } from '../sync/codec'
 import { syncTables } from '../sync/registry'
 import { fromBase64 } from '../utils'
@@ -55,7 +60,7 @@ import {
 import {
   forgetDomainKey,
   getDomainKey,
-  getKnownUserKey,
+  getUserKey,
   latestPeers,
   setRotatingKey,
   unverifiedIssuer,
@@ -239,6 +244,8 @@ function held(
   }
 }
 
+const NO_ROWS = { grants: [], knownUsers: [], importTemplates: [] }
+
 // a known-users entry as stored in the local database
 function known(peer: VerifiedPeer): KnownUser {
   return {
@@ -308,7 +315,7 @@ describe('logout', () => {
 
     expect(session.value).toBeNull()
     expect(storage.size).toBe(0)
-    expect(getKnownUserKey()).toBeUndefined()
+    expect(getUserKey()).toBeUndefined()
     expect(getDomainKey(WALLET)).toBeUndefined()
     expect(server.tokens.size).toBe(0)
     expect(local.clear).toHaveBeenCalledOnce()
@@ -323,7 +330,7 @@ describe('logout', () => {
 
     expect(session.value).toBeNull()
     expect(storage.size).toBe(0)
-    expect(getKnownUserKey()).toBeUndefined()
+    expect(getUserKey()).toBeUndefined()
     expect(local.clear).toHaveBeenCalledOnce()
     expect(error).toHaveBeenCalled()
   })
@@ -337,7 +344,7 @@ describe('logout', () => {
 
     expect(storage.size).toBe(1)
     expect(session.value).toBeNull()
-    expect(getKnownUserKey()).toBeUndefined()
+    expect(getUserKey()).toBeUndefined()
   })
 
   it('forgets the keys when another tab logs out', async () => {
@@ -348,7 +355,7 @@ describe('logout', () => {
     onStorage({ key: 'nt1:wallet:session', newValue: null })
 
     expect(session.value).toBeNull()
-    expect(getKnownUserKey()).toBeUndefined()
+    expect(getUserKey()).toBeUndefined()
     expect(getDomainKey(WALLET)).toBeUndefined()
   })
 })
@@ -359,13 +366,13 @@ describe('login', () => {
   it('derives the same keys that signup registered', async () => {
     await signup(USERNAME, PASSWORD)
     const { userId } = session.value!
-    const knownUserKey = getKnownUserKey()
+    const userKey = getUserKey()
     await logout()
 
     await login(USERNAME, PASSWORD)
 
     expect(session.value?.userId).toBe(userId)
-    expect(getKnownUserKey()).toEqual(knownUserKey)
+    expect(getUserKey()).toEqual(userKey)
   })
 
   it('stores nothing after a wrong password', async () => {
@@ -376,7 +383,7 @@ describe('login', () => {
 
     expect(session.value).toBeNull()
     expect(storage.size).toBe(0)
-    expect(getKnownUserKey()).toBeUndefined()
+    expect(getUserKey()).toBeUndefined()
   })
 
   it('refuses a salt of the wrong length from the server', async () => {
@@ -440,7 +447,7 @@ describe('unlock', () => {
     expect(reloaded.session.value?.username).toBe(USERNAME)
     // the keyring the reloaded session imported
     const reloadedKeys = await import('./keyring')
-    expect(reloadedKeys.getKnownUserKey()).toEqual(getKnownUserKey())
+    expect(reloadedKeys.getUserKey()).toEqual(getUserKey())
   })
 
   it('refuses without a stored session', async () => {
@@ -456,7 +463,7 @@ describe('unlock', () => {
     other.claimWallet(WALLET)
 
     // the first tab changes the password and stores the new keys under the shared token
-    await changePassword(PASSWORD, nextAccountKeys(NEW_PASSWORD), [], [])
+    await changePassword(PASSWORD, nextAccountKeys(NEW_PASSWORD), NO_ROWS)
     other.onStorage({
       key: 'nt1:wallet:session',
       newValue: storage.get('nt1:wallet:session')!,
@@ -1557,8 +1564,7 @@ describe('changePassword', () => {
     const rekeyed = await changePassword(
       PASSWORD,
       nextAccountKeys(NEW_PASSWORD),
-      [claim],
-      [entry],
+      { ...NO_ROWS, grants: [claim], knownUsers: [entry] },
     )
 
     const [sent] = server.replaced
@@ -1576,11 +1582,43 @@ describe('changePassword', () => {
     expect(getDomainKey(WALLET)).toEqual(key)
   })
 
+  it('moves the import templates to the key from the new password, deleted ones included', async () => {
+    await signup(USERNAME, PASSWORD)
+    const template: ImportTemplate = {
+      id: crypto.randomUUID(),
+      ownerId: session.value!.userId,
+      name: 'My bank',
+      signature: 'date valeur|montant',
+      mapping: {} as ImportTemplate['mapping'],
+      usedAt: new Date(),
+      opTime: new Date(),
+      deleted: false,
+    }
+    const gone = { ...template, id: crypto.randomUUID(), deleted: true }
+
+    const rekeyed = await changePassword(
+      PASSWORD,
+      nextAccountKeys(NEW_PASSWORD),
+      { ...NO_ROWS, importTemplates: [template, gone] },
+    )
+
+    const sent = await Promise.all(
+      server.replaced[0]!.importTemplates.map((wire) =>
+        decode(syncTables.import_templates, wire),
+      ),
+    )
+    expect(sent).toMatchObject([
+      { id: template.id, name: 'My bank' },
+      { id: gone.id, deleted: true },
+    ])
+    expect(rekeyed.importTemplates[0]!.opTime > template.opTime).toBe(true)
+  })
+
   it('refuses a wrong current password before contacting the server', async () => {
     await signup(USERNAME, PASSWORD)
 
     await expect(
-      changePassword('wrong', nextAccountKeys(NEW_PASSWORD), [], []),
+      changePassword('wrong', nextAccountKeys(NEW_PASSWORD), NO_ROWS),
     ).rejects.toMatchObject({ i18n: 'wrongPassword' })
     expect(server.replaced).toHaveLength(0)
   })
@@ -1592,7 +1630,10 @@ describe('changePassword', () => {
     forgetDomainKey(WALLET)
 
     await expect(
-      changePassword(PASSWORD, nextAccountKeys(NEW_PASSWORD), [claim], []),
+      changePassword(PASSWORD, nextAccountKeys(NEW_PASSWORD), {
+        ...NO_ROWS,
+        grants: [claim],
+      }),
     ).rejects.toThrow(/No key held/)
     expect(server.replaced).toHaveLength(0)
   })
@@ -1608,8 +1649,7 @@ describe('changePassword', () => {
     const rekeyed = await changePassword(
       PASSWORD,
       nextAccountKeys(NEW_PASSWORD),
-      [claim, grant],
-      [entry],
+      { ...NO_ROWS, grants: [claim, grant], knownUsers: [entry] },
     )
 
     expect(rekeyed.grants.find((g) => g.id === grant.id)).toEqual(grant)
@@ -1623,8 +1663,7 @@ describe('changePassword', () => {
     const rekeyed = await changePassword(
       PASSWORD,
       nextAccountKeys(NEW_PASSWORD),
-      [claim],
-      [],
+      { ...NO_ROWS, grants: [claim] },
     )
 
     expect(rekeyed.grants[0]).toMatchObject({ accessLevel: 'write' })

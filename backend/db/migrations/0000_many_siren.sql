@@ -42,6 +42,16 @@ CREATE TABLE "deposits" (
 	CONSTRAINT "deposits_transaction_id_unique" UNIQUE("transaction_id")
 );
 --> statement-breakpoint
+CREATE TABLE "import_templates" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"owner_id" uuid NOT NULL,
+	"payload" "bytea" NOT NULL,
+	"cipher_suite" text NOT NULL,
+	"op_time" timestamp with time zone NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL,
+	"synced_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "known_users" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"owner_id" uuid NOT NULL,
@@ -193,6 +203,7 @@ ALTER TABLE "accounts" ADD CONSTRAINT "accounts_wallet_id_wallets_id_fk" FOREIGN
 ALTER TABLE "categories" ADD CONSTRAINT "categories_wallet_id_wallets_id_fk" FOREIGN KEY ("wallet_id") REFERENCES "public"."wallets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "debts" ADD CONSTRAINT "debts_wallet_id_wallets_id_fk" FOREIGN KEY ("wallet_id") REFERENCES "public"."wallets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "deposits" ADD CONSTRAINT "deposits_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "import_templates" ADD CONSTRAINT "import_templates_owner_id_users_id_fk" FOREIGN KEY ("owner_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "known_users" ADD CONSTRAINT "known_users_owner_id_users_id_fk" FOREIGN KEY ("owner_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "labels" ADD CONSTRAINT "labels_wallet_id_wallets_id_fk" FOREIGN KEY ("wallet_id") REFERENCES "public"."wallets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "planned" ADD CONSTRAINT "planned_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -218,6 +229,7 @@ CREATE INDEX "categories_wallet_id_index" ON "categories" USING btree ("wallet_i
 CREATE INDEX "debts_wallet_id_index" ON "debts" USING btree ("wallet_id");--> statement-breakpoint
 CREATE INDEX "deposits_next_charge_on_index" ON "deposits" USING btree ("next_charge_on");--> statement-breakpoint
 CREATE INDEX "deposits_token_id_index" ON "deposits" USING btree ("token_id");--> statement-breakpoint
+CREATE INDEX "import_templates_owner_id_index" ON "import_templates" USING btree ("owner_id");--> statement-breakpoint
 CREATE INDEX "known_users_owner_id_index" ON "known_users" USING btree ("owner_id");--> statement-breakpoint
 CREATE INDEX "labels_wallet_id_index" ON "labels" USING btree ("wallet_id");--> statement-breakpoint
 CREATE INDEX "planned_account_id_index" ON "planned" USING btree ("account_id");--> statement-breakpoint

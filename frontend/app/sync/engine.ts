@@ -731,16 +731,16 @@ export class SyncEngine {
   }
 
   /**
-   * Download the known users again, including deleted ones a first sync leaves out. A password change needs them all (docs/security-whitepaper.md, Section 7.4)
+   * Download the known users and import templates again, including deleted ones a first sync leaves out. A password change seals them all again (docs/security-whitepaper.md, Section 7.4)
    *
    * @throws Error if the engine isn't running
    */
-  async resyncKnownUsers() {
+  async resyncUserRows() {
     const userId = this.userId
     if (!userId) {
       throw new Error('Not syncing')
     }
-    await this.downloadAgain(userId, ['known_users'])
+    await this.downloadAgain(userId, ['known_users', 'import_templates'])
   }
 
   /**

@@ -6,6 +6,7 @@ import {
   type Row,
   type SyncTableName,
 } from '~/sync/registry'
+import { defaultCategoryId } from './categories'
 import { occurrenceId, occurrencesFrom } from './recurrence'
 import { remapWallet } from './wallet'
 
@@ -23,6 +24,9 @@ const LABEL = uuid(7)
 const JANUARY = new Date('2026-01-01T00:00:00.000Z')
 
 const ID_KEY = new Uint8Array(32).fill(6)
+
+const SOURCE = { id: WALLET, idKey: new Uint8Array(32).fill(1) }
+const TARGET = { id: COPY, idKey: new Uint8Array(32).fill(2) }
 
 function contentsOf(
   rows: Partial<Record<SyncTableName, Row[]>>,
@@ -108,11 +112,27 @@ function record(over: Partial<Row> = {}): Row {
 const FEBRUARY = occurrencesFrom(JANUARY, 'FREQ=MONTHLY', 2, 'UTC')[1]!
 
 describe('remapWallet', () => {
+  it('gives a default category the id it has in the copy, and its records follow it', () => {
+    const missing = defaultCategoryId(SOURCE.idKey, 'Others/Missing')
+    const copies = remapWallet(
+      contentsOf({
+        accounts: [account()],
+        categories: [category(missing)],
+        records: [record({ categoryId: missing })],
+      }),
+      SOURCE,
+      TARGET,
+    )
+    const copied = defaultCategoryId(TARGET.idKey, 'Others/Missing')
+    expect(contentRows(copies, 'categories')[0]!.id).toBe(copied)
+    expect(contentRows(copies, 'records')[0]!.categoryId).toBe(copied)
+  })
+
   it('gives every row an identifier of its own and points it at the copy of the wallet', () => {
     const copies = remapWallet(
       contentsOf({ accounts: [account()], categories: [category()] }),
-      WALLET,
-      COPY,
+      SOURCE,
+      TARGET,
     )
     const [copiedAccount] = contentRows(copies, 'accounts')
     expect(copiedAccount!.id).not.toBe(ACCOUNT)
@@ -123,8 +143,8 @@ describe('remapWallet', () => {
   it('leaves the op time off a copy, so the triggers stamp it as a new local write', () => {
     const copies = remapWallet(
       contentsOf({ accounts: [account()] }),
-      WALLET,
-      COPY,
+      SOURCE,
+      TARGET,
     )
     expect(contentRows(copies, 'accounts')[0]).not.toHaveProperty('opTime')
   })
@@ -136,8 +156,8 @@ describe('remapWallet', () => {
         categories: [category()],
         records: [record()],
       }),
-      WALLET,
-      COPY,
+      SOURCE,
+      TARGET,
     )
     expect(contentRows(copies, 'records')[0]!.accountId).toBe(
       contentRows(copies, 'accounts')[0]!.id,
@@ -154,8 +174,8 @@ describe('remapWallet', () => {
         categories: [category()],
         planned: [planned()],
       }),
-      WALLET,
-      COPY,
+      SOURCE,
+      TARGET,
     )
     expect(contentRows(copies, 'planned')[0]!.idKey).not.toEqual(ID_KEY)
   })
@@ -174,8 +194,8 @@ describe('remapWallet', () => {
           }),
         ],
       }),
-      WALLET,
-      COPY,
+      SOURCE,
+      TARGET,
     )
     const copiedKey = contentRows(copies, 'planned')[0]!.idKey as Uint8Array
     expect(contentRows(copies, 'records')[0]!.id).toBe(
@@ -203,8 +223,8 @@ describe('remapWallet', () => {
           }),
         ],
       }),
-      WALLET,
-      COPY,
+      SOURCE,
+      TARGET,
     )
     const copiedKey = contentRows(copies, 'planned')[0]!.idKey as Uint8Array
     const ids = contentRows(copies, 'records').map((row) => row.id)
@@ -230,8 +250,8 @@ describe('remapWallet', () => {
           },
         ],
       }),
-      WALLET,
-      COPY,
+      SOURCE,
+      TARGET,
     )
     const copiedKey = contentRows(copies, 'planned')[0]!.idKey as Uint8Array
     expect(contentRows(copies, 'planned_entries')[0]!.id).toBe(
@@ -252,8 +272,8 @@ describe('remapWallet', () => {
           }),
         ],
       }),
-      WALLET,
-      COPY,
+      SOURCE,
+      TARGET,
     )
     const copiedKey = contentRows(copies, 'planned')[0]!.idKey as Uint8Array
     expect(contentRows(copies, 'records')[0]!.id).toBe(
@@ -270,8 +290,8 @@ describe('remapWallet', () => {
         planned: [planned()],
         records: [record({ id: loose, plannedId: PLANNED })],
       }),
-      WALLET,
-      COPY,
+      SOURCE,
+      TARGET,
     )
     const copiedKey = contentRows(copies, 'planned')[0]!.idKey as Uint8Array
     const copied = contentRows(copies, 'records')[0]!.id as string
@@ -304,8 +324,8 @@ describe('remapWallet', () => {
           },
         ],
       }),
-      WALLET,
-      COPY,
+      SOURCE,
+      TARGET,
     )
     expect(contentRows(copies, 'records')).toEqual([])
     expect(contentRows(copies, 'record_labels')).toEqual([])

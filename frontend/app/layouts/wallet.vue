@@ -150,6 +150,10 @@ const base = computed(() => [
     rel: 'labels',
     icon: 'material-symbols:label-outline-rounded',
   },
+  {
+    rel: 'import',
+    icon: 'material-symbols:swap-vert-rounded',
+  },
 ])
 
 const items = computed<NavigationMenuItem[]>(() =>
@@ -191,10 +195,6 @@ const items = computed<NavigationMenuItem[]>(() =>
       <SettingsAccessibilityHorizontal class="px-6" />
 
       <div class="mt-auto mb-6 flex items-center justify-center">
-        <Icon
-          name="material-symbols:account-balance-wallet-outline"
-          class="me-1 text-lg"
-        />
         <p>{{ $t('nuxtSiteConfig.name') }}</p>
         <p class="ms-2 font-mono text-xs">
           v{{ runtimeConfig.public.appVersion }}

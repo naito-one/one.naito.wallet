@@ -97,9 +97,9 @@ export interface AccountKeys {
   crypt: { publicKey: Uint8Array; secretKey: Uint8Array }
   sign: { publicKey: Uint8Array; secretKey: Uint8Array }
   /**
-   * Key of the user's `known_users` rows (docs/security-whitepaper.md, Section 7.3)
+   * Key of the rows only the user reads, such as `known_users` and `import_templates` (docs/security-whitepaper.md, Section 7.3)
    */
-  knownUserKey: Uint8Array
+  userKey: Uint8Array
 }
 
 /**
@@ -134,7 +134,8 @@ export function deriveAccountKeys(
   const sign = suite.sign.KGenS(
     KDF(domainSeparate(masterKey, 'signing-pair'), s, suite.sign.lengths.seed),
   )
-  const knownUserKey = KDF(domainSeparate(masterKey, 'known-user-key'), s, 32)
+  // the label predates the import templates sealed under the same key, and changing it would make every stored row unreadable
+  const userKey = KDF(domainSeparate(masterKey, 'known-user-key'), s, 32)
 
   return {
     suite,
@@ -143,7 +144,7 @@ export function deriveAccountKeys(
     authKey,
     crypt: { publicKey: crypt.publicKey, secretKey: crypt.secretKey },
     sign: { publicKey: sign.publicKey, secretKey: sign.secretKey },
-    knownUserKey,
+    userKey,
   }
 }
 

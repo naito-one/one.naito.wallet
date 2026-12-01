@@ -60,7 +60,7 @@ DO $$
 DECLARE
     t TEXT;
     synced_tables TEXT[] := ARRAY[
-        'known_users', 'wallet_grants',
+        'known_users', 'import_templates', 'wallet_grants',
         'wallets', 'accounts', 'categories', 'labels', 'debts',
         'planned', 'planned_entries', 'planned_labels', 'records', 'record_labels'
     ];

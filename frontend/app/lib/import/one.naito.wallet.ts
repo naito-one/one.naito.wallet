@@ -8,10 +8,12 @@ import {
   type Row,
   type SyncTableName,
 } from '~/sync/registry'
+import { fromBase64, toBase64 } from '~/utils'
 import { remapWallet } from '../wallet'
 import { parseRow, serializeRow } from './rows'
 import {
   ImportError,
+  type IdSource,
   type ImportDetection,
   type ImportFormat,
   type ImportSource,
@@ -33,6 +35,10 @@ export const FORMAT_VERSION = 1
  */
 const walletSchema = z.object({
   id: z.string(),
+  /**
+   * Base64 `idKey` of the wallet. The ids of its default categories derive from it, so the import can recognise them. Older files don't have it
+   */
+  idKey: z.string().optional(),
   name: z.string(),
   currency: z.string(),
   created: z.string(),
@@ -59,7 +65,9 @@ export type WalletExport = z.infer<typeof envelopeSchema>
  * Parser result, the same for every version
  */
 interface ParsedExport {
-  wallet: Pick<schema.Wallet, 'id' | 'name' | 'currency'>
+  wallet: Pick<schema.Wallet, 'id' | 'name' | 'currency'> & {
+    idKey: Uint8Array | null
+  }
   contents: Map<ClientSyncTable, Row[]>
 }
 
@@ -88,7 +96,11 @@ function parseV1(envelope: WalletExport): ParsedExport {
       rows.map((row) => parseRow(table, row, envelope.data.wallet.id)),
     )
   }
-  return { wallet: envelope.data.wallet, contents }
+  const { idKey, ...wallet } = envelope.data.wallet
+  return {
+    wallet: { ...wallet, idKey: idKey ? fromBase64(idKey) : null },
+    contents,
+  }
 }
 
 // one parser per version. we can't read a file with any other version
@@ -104,7 +116,7 @@ const PARSERS: Record<number, (envelope: WalletExport) => ParsedExport> = {
  * @param selection Rows to write, from `selectForExport`
  */
 export function buildWalletExport(
-  wallet: schema.Wallet,
+  wallet: Pick<schema.Wallet, 'id' | 'idKey' | 'name' | 'currency' | 'created'>,
   selection: Map<ClientSyncTable, Row[]>,
   exportedAt: Date,
 ): WalletExport {
@@ -115,6 +127,7 @@ export function buildWalletExport(
     data: {
       wallet: {
         id: wallet.id,
+        idKey: toBase64(wallet.idKey),
         name: wallet.name,
         currency: wallet.currency,
         created: wallet.created.toISOString(),
@@ -169,8 +182,8 @@ export const oneNaitoWalletFormat: ImportFormat = {
       recordCount: contentRows(parsed.contents, 'records').length,
       wallet: { name: parsed.wallet.name, currency: parsed.wallet.currency },
       seedDefaults: false,
-      build: (wallet) =>
-        remapWallet(parsed.contents, parsed.wallet.id, wallet.id),
+      build: (wallet, _currency, _categoryNames, ids?: IdSource) =>
+        remapWallet(parsed.contents, parsed.wallet, wallet, ids),
     }
   },
 }

@@ -625,6 +625,11 @@ export namespace users {
          * Every known user of the user, sealed again with `keys`. Same shape as `known_users` rows
          */
         knownUsers: sync.Row[]
+
+        /**
+         * Every import template of the user, sealed again with `keys`. Same shape as `import_templates` rows
+         */
+        importTemplates: sync.Row[]
     }
 
     export interface UserCount {
@@ -709,7 +714,7 @@ export namespace users {
         /**
          * Change the password by replacing every key of the account (docs/security-whitepaper.md, Section 5.4)
          * 
-         * The grants and known users signed or sealed with the old keys are replaced too. Every other session is logged out
+         * The grants, known users and import templates signed or sealed with the old keys are replaced too. Every other session is logged out
          */
         public async replaceKeys(params: ReplaceKeysParams): Promise<void> {
             await this.baseClient.callTypedAPI("PUT", `/api/users/current/keys`, JSON.stringify(params))

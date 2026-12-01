@@ -4,6 +4,7 @@ import {
   accounts,
   categories,
   debts,
+  importTemplates,
   knownUsers,
   labels,
   planned,
@@ -259,6 +260,17 @@ export function createFixtures(executor: Executor = db) {
         .values({ ownerId, ...sealed, opTime: BEFORE })
         .returning()
       return entry!
+    },
+
+    /**
+     * Create an import template of `ownerId`
+     */
+    async importTemplate(ownerId: string, deleted = false) {
+      const [template] = await executor
+        .insert(importTemplates)
+        .values({ ownerId, ...sealed, opTime: BEFORE, deleted })
+        .returning()
+      return template!
     },
 
     /**

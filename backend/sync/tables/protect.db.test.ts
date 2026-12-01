@@ -13,6 +13,7 @@ import {
   write,
   type Fixtures,
 } from './fixtures'
+import { importTemplatesSync } from './importTemplates'
 import { knownUsersSync } from './knownUsers'
 import { labelsSync } from './labels'
 import { plannedSync } from './planned'
@@ -370,5 +371,18 @@ describe('a known-users entry', () => {
     )
 
     expect(stored).toEqual([])
+  })
+})
+
+describe('an import template', () => {
+  it("cannot be created in another user's list", async () => {
+    const userId = await fixtures.user()
+    const victimId = await fixtures.user()
+
+    await expect(
+      write(getSyncTable(importTemplatesSync.name), caller(userId), userId, [
+        { id: crypto.randomUUID(), ownerId: victimId, ...sealedRow },
+      ]),
+    ).rejects.toThrow(ProtectionError)
   })
 })

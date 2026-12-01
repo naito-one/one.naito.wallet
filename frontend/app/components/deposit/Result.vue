@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Duration } from 'luxon'
+import { lockedSession } from '~/lib/session'
 import { delay } from '~/lib/shared'
 import {
   refreshSubscription,
@@ -88,6 +89,8 @@ onMounted(async () => {
       waiting.value = false
     }
   }
+  // the unlock modal hides the outcome, so we show it for its full duration once the user can see it
+  await until(lockedSession).toBe(null)
   setTimeout(() => {
     open.value = false
   }, OUTCOME_DURATION)
@@ -130,5 +133,11 @@ const notice = computed<Notice>(() => {
 })
 </script>
 <template>
-  <DepositStatus v-model:open="open" :notice="notice" :dismissible="!waiting" />
+  <!-- while the session is locked, the unlock modal opens over this overlay and must keep taking input -->
+  <DepositStatus
+    v-model:open="open"
+    :notice="notice"
+    :dismissible="!waiting && !lockedSession"
+    :modal="!lockedSession"
+  />
 </template>

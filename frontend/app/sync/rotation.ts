@@ -495,7 +495,7 @@ export class KeyRotation {
       if (!(await this.owned(walletId))) {
         return this.abandon(walletId)
       }
-      const { grants, knownUsers } = await this.store.grantsAndKnownUsers()
+      const { grants, knownUsers } = await this.store.userRows()
       const rewrapped = await rewrapGrants(
         walletId,
         grants,

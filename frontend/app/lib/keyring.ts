@@ -132,8 +132,8 @@ export function setRotatingKey(walletId: string, key?: Uint8Array) {
   }
 }
 
-export function getKnownUserKey(): Uint8Array | undefined {
-  return account.value?.keys.knownUserKey
+export function getUserKey(): Uint8Array | undefined {
+  return account.value?.keys.userKey
 }
 
 /**

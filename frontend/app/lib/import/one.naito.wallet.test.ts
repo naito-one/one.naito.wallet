@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { contentRows } from '~/sync/registry'
-import { FORMAT_NAME, FORMAT_VERSION } from './one.naito.wallet'
+import { contentRows, syncTables } from '~/sync/registry'
+import { defaultCategoryId } from '../categories'
+import {
+  buildWalletExport,
+  FORMAT_NAME,
+  FORMAT_VERSION,
+} from './one.naito.wallet'
 import { detectImport } from './registry'
 import { ImportError } from './types'
 
@@ -70,6 +75,43 @@ describe('the app’s own format', () => {
     const [account] = contentRows(contents, 'accounts')
     expect(account!.walletId).toBe(uuid(9))
     expect(account!.id).not.toBe(ACCOUNT)
+  })
+
+  it('gives the default categories of an exported wallet the ids they have in the new wallet', () => {
+    const exported = {
+      id: WALLET,
+      idKey: new Uint8Array(32).fill(1),
+      name: 'Household',
+      currency: 'CHF',
+      created: new Date('2026-01-01T00:00:00.000Z'),
+    }
+    const missing = {
+      id: defaultCategoryId(exported.idKey, 'Others/Missing'),
+      walletId: WALLET,
+      categoryId: null,
+      name: 'Missing',
+      color: '#fff',
+      icon: 'x',
+      key: null,
+      deleted: false,
+    }
+    const text = JSON.stringify(
+      buildWalletExport(
+        exported,
+        new Map([[syncTables.categories, [missing]]]),
+        new Date('2026-10-11T00:00:00.000Z'),
+      ),
+    )
+
+    const created = { id: uuid(9), idKey: new Uint8Array(32).fill(2) }
+    const [category] = contentRows(
+      detectImport(text).build(created, 'CHF'),
+      'categories',
+    )
+
+    expect(category!.id).toBe(
+      defaultCategoryId(created.idKey, 'Others/Missing'),
+    )
   })
 
   it('refuses a file a newer version of the app wrote', () => {

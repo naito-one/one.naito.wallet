@@ -108,7 +108,7 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Routing a self-issued grant's rewrite to `wallet_grants_issued`.** The client can't tell a claim from a rewrite from the local row alone, since both are local writes of the same grant. Keeping a write check on that rewrite was rejected too: it refused an owner who downgraded themselves from upgrading back, which protects nothing.
 
-**Linking a new known-users entry to the one it replaces**, instead of a version number. The server may one day hard delete soft deleted rows, leaving the link pointing at nothing, and the user still has to remember something to notice a replay. **A hash chain over the whole list** only reduces what they remember to one number, and a new device still can't tell. **Asking the peer for a fresh signature before sharing** fails because the attacker holds the peer's old signing key. **Key transparency or gossip between peers** needs an authority this architecture doesn't have. **Changing the user's password on every re-verification** is sound — a new password derives a new known-user key, so older entries stop opening even on new devices — but costs a password change, every peer verifying the user again, and a rotation of every wallet they own, per re-verification.
+**Linking a new known-users entry to the one it replaces**, instead of a version number. The server may one day hard delete soft deleted rows, leaving the link pointing at nothing, and the user still has to remember something to notice a replay. **A hash chain over the whole list** only reduces what they remember to one number, and a new device still can't tell. **Asking the peer for a fresh signature before sharing** fails because the attacker holds the peer's old signing key. **Key transparency or gossip between peers** needs an authority this architecture doesn't have. **Changing the user's password on every re-verification** is sound — a new password derives a new user key, so older entries stop opening even on new devices — but costs a password change, every peer verifying the user again, and a rotation of every wallet they own, per re-verification.
 
 **Escrowing the new domain key on the server**, sealed for the owner's account keys, so another device of theirs could finish a rotation a lost device started, with the lost device's edits included. It puts a second path to the wallet's content on the server for every rotation, for a case any device that stores the wallet already covers. Taking over from the local copy loses only what the lost device held alone, and the owner is told so before.
 
@@ -337,6 +337,18 @@ Each entry names a design someone could reasonably reach for again, and says wha
 **A bucket or a storage device per kind of backup.** Swiss Backup doesn't let us create buckets, and each extra device costs on top of the storage. Separate devices would add no safety either, since root on the server can read every device's credentials. Each kind of backup gets its own prefix in the one bucket instead.
 
 ---
+
+### Importing rows
+
+**Keeping import templates with the wallet.** Everyone the wallet is shared with would see how the owner reads their bank statements, and a template would only help in one wallet. They live in the user's domain instead, sealed under the user key, which costs re-sealing them on a password change.
+
+**Remembering a decision by the id it picked.** Ids differ between wallets, so a template would only map in the wallet it was saved in. It keeps the name instead, and a name the wallet no longer has asks the user again.
+
+**Finding rows already imported by id alone.** It misses a record the user entered by hand before importing the statement. Matching by content as well catches the same day, and a looser match on the amount a few days away flags a possible duplicate, which the user unchecks or keeps. False positives are accepted, since a flagged row is only left unchecked. **Deriving a row's id from its content alone** gives two identical rows of one file the same id, so the second would never import; a counter in the derivation tells them apart.
+
+**Categorising with a language model or a classifier.** Neither runs offline in the browser at a reasonable size, and neither is predictable. A pre-trained multilingual embedding model, the smallest that would do at about 50 MB, would more than double the app's download, and it does not know that Landi or Jumbo sell garden tools: most of what a bank statement names is a merchant, not a word with a meaning. A classifier trained for us would learn merchants only from examples we write, which are the keyword list itself. The wallet's own history answers best for a payee the user already categorised, and keywords cover the common merchants and words of the supported languages, where a wrong result is fixed by editing one line.
+
+**Reading only the keywords of English and the user's language.** Matching every language costs nothing measurable next to reading the file, and a bank's export is often in another language than the app.
 
 ## Known gaps and accepted costs
 

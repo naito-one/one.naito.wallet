@@ -24,7 +24,13 @@ import {
   type SyncTableName,
 } from '~/sync/registry'
 import { newIdKey } from '../uuid'
-import type { ImportDetection, ImportFormat, ImportSource } from './types'
+import {
+  RANDOM_IDS,
+  type IdSource,
+  type ImportDetection,
+  type ImportFormat,
+  type ImportSource,
+} from './types'
 
 // for every category path missing from the defaults, so we never drop a record
 const FALLBACK_PATH = 'Others'
@@ -186,6 +192,7 @@ function buildWalletSpa(
   documents: Documents,
   wallet: Pick<schema.Wallet, 'id' | 'idKey'>,
   currency: string,
+  sourceIds: IdSource = RANDOM_IDS,
 ): WalletSpaImport {
   const walletId = wallet.id
   const now = new Date()
@@ -204,7 +211,7 @@ function buildWalletSpa(
 
   const accountIds = new Map<string, string>()
   for (const [id, account] of ofType(documents, 'account')) {
-    const copy = crypto.randomUUID()
+    const copy = sourceIds.id(id)
     accountIds.set(id, copy)
     const created = moment(account.createdAt) ?? now
     push('accounts', {
@@ -219,7 +226,7 @@ function buildWalletSpa(
     const startBalance = amount(account.startBalance)
     if (startBalance !== 0) {
       push('records', {
-        id: crypto.randomUUID(),
+        id: sourceIds.id(`opening:${id}`),
         accountId: copy,
         categoryId: adjustmentsCategory,
         debtId: null,
@@ -242,7 +249,7 @@ function buildWalletSpa(
       outsideTransferLabels.add(id)
       continue
     }
-    const copy = crypto.randomUUID()
+    const copy = sourceIds.id(id)
     labelIds.set(id, copy)
     push('labels', {
       id: copy,
@@ -281,7 +288,7 @@ function buildWalletSpa(
 
   const debtIds = new Map<string, string>()
   for (const [id, debt] of ofType(documents, 'debt')) {
-    const copy = crypto.randomUUID()
+    const copy = sourceIds.id(id)
     debtIds.set(id, copy)
     // we drop the wallet-spa balance, because a debt's balance is the sum of its records
     push('debts', {
@@ -334,8 +341,8 @@ function buildWalletSpa(
     if (!accountId || !startDate) {
       continue
     }
-    const copy = crypto.randomUUID()
-    const idKey = newIdKey()
+    const copy = sourceIds.id(id)
+    const idKey = sourceIds.idKey(id)
     plannedIds.set(id, copy)
     // wallet-spa lost the sign of planned payments. the latest record says best which way the money goes
     const linked = plannedRecords.get(id) ?? []
@@ -376,7 +383,7 @@ function buildWalletSpa(
       const labelId = labelIds.get(label)
       if (labelId) {
         push('planned_labels', {
-          id: crypto.randomUUID(),
+          id: sourceIds.id(`${id}:${label}`),
           plannedId: copy,
           labelId,
         })
@@ -424,7 +431,7 @@ function buildWalletSpa(
   const recordIds = new Map<string, string>()
   for (const [id, record] of records) {
     if (accountIds.has(String(record.accountId))) {
-      recordIds.set(id, occurrenceRecordIds.get(id) ?? crypto.randomUUID())
+      recordIds.set(id, occurrenceRecordIds.get(id) ?? sourceIds.id(id))
     }
   }
 
@@ -479,7 +486,7 @@ function buildWalletSpa(
       const labelId = labelIds.get(label)
       if (labelId) {
         push('record_labels', {
-          id: crypto.randomUUID(),
+          id: sourceIds.id(`${id}:${label}`),
           recordId: copy,
           labelId,
         })
@@ -520,8 +527,8 @@ export const walletSpaFormat: ImportFormat = {
         currency: null,
       },
       seedDefaults: true,
-      build: (wallet, currency) =>
-        buildWalletSpa(documents, wallet, currency).contents,
+      build: (wallet, currency, _categoryNames, ids) =>
+        buildWalletSpa(documents, wallet, currency, ids).contents,
     }
   },
 }

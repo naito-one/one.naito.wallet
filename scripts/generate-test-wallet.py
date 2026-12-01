@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # generate an anonymised test wallet in the one.naito.wallet export format, seeded so every run gives the same file
 # the wallet ends on 2026-11-16 and starts --months before. Planned payments and yearly events repeat over every year in range; one-off events keep their dates and are left out when they fall before the start
-# the default categories come from <reference-export>, any export of a wallet that has them
+# the default categories come from <reference-export>, any export of a wallet that has them. Their ids derive from the wallet's idKey and their path of names, the way frontend/app/lib/categories.ts derives them, so the app recognises them after import
 # the ids of records validated from a planned payment derive from its idKey the way frontend/app/lib/recurrence.ts derives them, so the import recognises them
 # --income multiplies every amount earned, salary and side jobs alike
 # --expenses below 1 makes discretionary spending (eating out, bars, shopping, culture) less frequent and grocery baskets slightly smaller, never cheaper. Fixed bills and one-off events stay
@@ -71,8 +71,31 @@ def first_after_start(day, month=None):
 
 ref = json.load(open(args.reference_export))["data"]["contents"]
 
-# default categories, with fresh ids
-cat_ids = {c["id"]: uid() for c in ref["categories"]}
+WALLET_KEY = rng.randbytes(32)
+
+# default categories, with ids derived from their path
+ref_by_id = {c["id"]: c for c in ref["categories"]}
+
+
+# a keyed category is named in the wallet's language, so its path comes from the app's template, KEYED_CATEGORY_PATHS in frontend/app/lib/categories.ts
+KEYED_PATHS = {
+    "transfers": "Transfers",
+    "adjustments": "Adjustments",
+    "debts_paid": "Financial expenses/Loan, interests",
+    "debts_received": "Income/Lending, renting",
+}
+
+
+def path_of(c):
+    if c.get("key"):
+        return KEYED_PATHS[c["key"]]
+    parent = ref_by_id.get(c.get("categoryId"))
+    return path_of(parent) + "/" + c["name"] if parent else c["name"]
+
+
+cat_ids = {
+    c["id"]: derived_id(WALLET_KEY, "category:" + path_of(c)) for c in ref["categories"]
+}
 categories = []
 for c in ref["categories"]:
     row = {"id": cat_ids[c["id"]]}
@@ -1122,6 +1145,7 @@ record_labels = [l for l in record_labels if l["recordId"] in kept]
 
 wallet = {
     "id": uid(),
+    "idKey": base64.b64encode(WALLET_KEY).decode(),
     "name": "Test wallet",
     "currency": "CHF",
     "created": iso(START - timedelta(minutes=5)),

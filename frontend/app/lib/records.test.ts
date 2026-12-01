@@ -2,9 +2,10 @@ import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import * as schema from '~/db/schema'
 import { createTestDatabase, type TestDatabase } from '~/db/testing'
-import { TRANSFERS } from './categories'
+import { ADJUSTMENTS, TRANSFERS } from './categories'
 import {
   insertRecord,
+  moveSamePayee,
   removeRecord,
   writeRecord,
   type RecordInput,
@@ -396,5 +397,132 @@ describe('changing whether a record is a transfer', () => {
         }),
       ),
     ).rejects.toThrow()
+  })
+})
+
+describe('moving the records of a payee', () => {
+  async function category(name: string, key: string | null = null) {
+    const id = crypto.randomUUID()
+    await db
+      .insert(schema.categories)
+      .values({ id, walletId: WALLET, name, color: '#fff', icon: 'x', key })
+    return id
+  }
+
+  const add = (overrides: Partial<RecordInput>) =>
+    db.transaction((tx) => insertRecord(tx, input(overrides)))
+
+  const categoryOf = async (id: string) => (await read(id))?.categoryId
+
+  it('moves the other records of the payee going the same way, whatever the case and accents', async () => {
+    const { groceries } = await wallet()
+    const others = await category('Others')
+    const edited = await add({
+      payee: 'Café Zürich',
+      categoryId: groceries,
+      value: '-4.0000',
+    })
+    const same = await add({
+      payee: 'CAFE  zurich',
+      categoryId: others,
+      value: '-3.0000',
+    })
+    const described = await add({
+      description: 'cafe-zurich',
+      categoryId: others,
+      value: '-2.0000',
+    })
+    const incoming = await add({
+      payee: 'Cafe Zurich',
+      categoryId: others,
+      value: '5.0000',
+    })
+    const elsewhere = await add({
+      payee: 'Cafe Lausanne',
+      categoryId: others,
+      value: '-3.0000',
+    })
+
+    const moved = await db.transaction((tx) =>
+      moveSamePayee(tx, WALLET, edited, groceries),
+    )
+
+    expect(moved).toBe(2)
+    expect(await categoryOf(same)).toBe(groceries)
+    expect(await categoryOf(described)).toBe(groceries)
+    expect(await categoryOf(incoming)).toBe(others)
+    expect(await categoryOf(elsewhere)).toBe(others)
+  })
+
+  it('leaves transfers, adjustments, deleted records and other wallets where they are', async () => {
+    const { groceries, transfers } = await wallet()
+    const others = await category('Others')
+    const adjustments = await category('Adjustments', ADJUSTMENTS)
+    const foreign = crypto.randomUUID()
+    await db.insert(schema.accounts).values({
+      id: foreign,
+      walletId: '00000000-0000-4000-8000-000000000002',
+      name: 'foreign',
+      color: '#fff',
+      currency: 'CHF',
+      created: new Date(),
+    })
+    const edited = await add({ payee: 'Zzyzx', categoryId: groceries })
+    const outside = await add({ payee: 'Zzyzx', categoryId: transfers })
+    const adjusted = await add({ payee: 'Zzyzx', categoryId: adjustments })
+    const deleted = await add({ payee: 'Zzyzx', categoryId: others })
+    await db
+      .update(schema.records)
+      .set({ deleted: true })
+      .where(eq(schema.records.id, deleted))
+    const inForeign = await add({
+      payee: 'Zzyzx',
+      categoryId: others,
+      accountId: foreign,
+    })
+    const { from } = await paired(others)
+    await db
+      .update(schema.records)
+      .set({ payee: 'Zzyzx' })
+      .where(eq(schema.records.id, from))
+
+    const moved = await db.transaction((tx) =>
+      moveSamePayee(tx, WALLET, edited, groceries),
+    )
+
+    expect(moved).toBe(0)
+    expect(await categoryOf(outside)).toBe(transfers)
+    expect(await categoryOf(adjusted)).toBe(adjustments)
+    expect(await categoryOf(deleted)).toBe(others)
+    expect(await categoryOf(inForeign)).toBe(others)
+    expect(await categoryOf(from)).toBe(others)
+  })
+
+  it('moves nothing into a protected category', async () => {
+    const { transfers } = await wallet()
+    const others = await category('Others')
+    const edited = await add({ payee: 'Zzyzx', categoryId: transfers })
+    const same = await add({ payee: 'Zzyzx', categoryId: others })
+
+    const moved = await db.transaction((tx) =>
+      moveSamePayee(tx, WALLET, edited, transfers),
+    )
+
+    expect(moved).toBe(0)
+    expect(await categoryOf(same)).toBe(others)
+  })
+
+  it('moves nothing once the record left the category the user was offered', async () => {
+    const { groceries } = await wallet()
+    const others = await category('Others')
+    const edited = await add({ payee: 'Zzyzx', categoryId: others })
+    const same = await add({ payee: 'Zzyzx', categoryId: groceries })
+
+    const moved = await db.transaction((tx) =>
+      moveSamePayee(tx, WALLET, edited, groceries),
+    )
+
+    expect(moved).toBe(0)
+    expect(await categoryOf(same)).toBe(groceries)
   })
 })

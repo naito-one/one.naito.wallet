@@ -34,7 +34,7 @@ const total = computed(() =>
       :colored="false"
       :amount="total"
       :currency="currency"
-      class="text-highlighted text-3xl font-bold"
+      class="text-highlighted font-header text-3xl"
     />
   </div>
 </template>

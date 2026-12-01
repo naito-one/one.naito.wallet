@@ -1,7 +1,7 @@
 import { and, eq, not } from 'drizzle-orm'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
-import type { LocalTx } from '~/sync/store'
+import type { LocalDb, LocalTx } from '~/sync/store'
 import { matchesSearch } from '~/utils'
 import { moneyToNumber, type Money } from './money'
 import { derivedId } from './uuid'
@@ -768,7 +768,7 @@ export function categorySubtree(
  * Get the id of the wallet's category with `key`. Null if there is none
  */
 export async function findKeyedCategory(
-  tx: LocalTx,
+  tx: LocalDb | LocalTx,
   walletId: string,
   key: string,
 ): Promise<string | null> {

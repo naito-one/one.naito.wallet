@@ -1,7 +1,7 @@
 import { and, eq, inArray, not } from 'drizzle-orm'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
-import type { LocalTx } from '~/sync/store'
+import type { LocalDb, LocalTx } from '~/sync/store'
 import {
   debtCategory,
   findKeyedCategory,
@@ -9,6 +9,7 @@ import {
   recordCategory,
   TRANSFERS,
 } from './categories'
+import { learnedRecords, samePayee } from './import/categorise'
 import { negateMoney, type Money } from './money'
 
 /**
@@ -471,4 +472,66 @@ async function softDeleteRecords(tx: LocalTx, ids: string[]): Promise<void> {
  */
 export async function deleteRecord(record: schema.Record): Promise<void> {
   await db.transaction((tx) => removeRecord(tx, record))
+}
+
+/**
+ * Get the record with `recordId`, and the ids of the records that `moveSamePayee` would move to its category
+ *
+ * The record is null when it is deleted
+ */
+export async function samePayeeRecords(
+  tx: LocalDb | LocalTx,
+  walletId: string,
+  recordId: string,
+): Promise<{ record: schema.Record | null; ids: string[] }> {
+  const [record] = await tx
+    .select()
+    .from(schema.records)
+    .where(and(eq(schema.records.id, recordId), not(schema.records.deleted)))
+  if (!record || record.transferId || !record.categoryId) {
+    return { record: record ?? null, ids: [] }
+  }
+  const [category] = await tx
+    .select({ key: schema.categories.key })
+    .from(schema.categories)
+    .where(eq(schema.categories.id, record.categoryId))
+  if (!category || category.key) {
+    return { record, ids: [] }
+  }
+  const ids = (await learnedRecords(tx, walletId))
+    .filter(
+      (other) =>
+        other.id !== record.id &&
+        other.categoryId !== record.categoryId &&
+        samePayee(other, record),
+    )
+    .map((other) => other.id)
+  return { record, ids }
+}
+
+/**
+ * Move the other records of a payee to the category the user gave the record with `recordId`
+ *
+ * We only move records with money going the same way. Transfers, adjustments and debts stay where they are, and nothing moves into a category with a key
+ *
+ * @param categoryId Category the user was offered. Nothing moves if the record is no longer in it
+ * @returns How many records moved
+ */
+export async function moveSamePayee(
+  tx: LocalTx,
+  walletId: string,
+  recordId: string,
+  categoryId: string,
+): Promise<number> {
+  const { record, ids } = await samePayeeRecords(tx, walletId, recordId)
+  if (record?.categoryId !== categoryId) {
+    return 0
+  }
+  if (ids.length > 0) {
+    await tx
+      .update(schema.records)
+      .set({ categoryId: record!.categoryId })
+      .where(inArray(schema.records.id, ids))
+  }
+  return ids.length
 }

@@ -7,7 +7,7 @@ import {
   type AeadSuite,
 } from '../lib/crypto/primitives'
 import { resolveSuite } from '../lib/crypto/registry'
-import { getKnownUserKey, getOpeningKeys, hasRotatingKey } from '../lib/keyring'
+import { getUserKey, getOpeningKeys, hasRotatingKey } from '../lib/keyring'
 import { fromBase64, toBase64 } from '../utils'
 import type { ClientSyncTable, Row } from './registry'
 
@@ -71,7 +71,7 @@ function sealingWallet(
 /**
  * Get the keys a row of `table` may be sealed under. We seal under the first one (docs/security-whitepaper.md, Sections 6.1, 7.3 and 8.3)
  *
- * For a wallet table, that is the wallet's domain key, and also its new key while this device rotates the wallet. For any other table, it is the user's known-user key
+ * For a wallet table, that is the wallet's domain key, and also its new key while this device rotates the wallet. For any other table, it is the user key
  *
  * @param walletId Wallet of the connection. Not needed for `wallets`, which uses the row's id
  * @throws Error if the session doesn't hold the key yet
@@ -82,9 +82,9 @@ function sealingKeys(
   walletId?: string,
 ): Uint8Array[] {
   if (!table.wallet) {
-    const key = getKnownUserKey()
+    const key = getUserKey()
     if (!key) {
-      throw new Error(`No known-user key to seal ${table.name}`)
+      throw new Error(`No user key to seal ${table.name}`)
     }
     return [key]
   }
@@ -238,6 +238,7 @@ const PLACEHOLDERS: { [columnType: string]: unknown } = {
   PgInteger: 0,
   PgBoolean: false,
   PgTimestamp: new Date(0),
+  PgJsonb: {},
   // every custom column of the local schema is `bytea`
   PgCustomColumn: new Uint8Array(),
 }

@@ -327,6 +327,26 @@ export const knownUsers = p.pgTable(
   (table) => [p.index().on(table.ownerId)],
 )
 
+/**
+ * How a user read one bank's export, applied again to the next file with the same header
+ *
+ * Like `known_users`, only `id` and `ownerId` are plaintext, and `payload` is sealed under the owner's user key
+ */
+export const importTemplates = p.pgTable(
+  'import_templates',
+  {
+    id: p.uuid().primaryKey().default(defaultUuid),
+    ownerId: p
+      .uuid('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+
+    ...sealedColumns,
+    ...syncColumns,
+  },
+  (table) => [p.index().on(table.ownerId)],
+)
+
 export const wallets = p.pgTable('wallets', {
   id: p.uuid().primaryKey().default(defaultUuid),
   /**
@@ -524,6 +544,7 @@ export type Deposit = typeof deposits.$inferSelect
 export type WalletGrant = typeof walletGrants.$inferSelect
 export type WalletRotation = typeof walletRotations.$inferSelect
 export type KnownUser = typeof knownUsers.$inferSelect
+export type ImportTemplate = typeof importTemplates.$inferSelect
 export type Wallet = typeof wallets.$inferSelect
 export type Account = typeof accounts.$inferSelect
 export type Category = typeof categories.$inferSelect
