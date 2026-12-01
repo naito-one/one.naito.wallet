@@ -3,6 +3,8 @@ import { defineConfig } from 'vitest/config'
 import { Duration } from 'luxon'
 
 export default defineConfig({
+  // the tests run the app's browser code
+  define: { 'import.meta.client': true, 'import.meta.server': false },
   resolve: {
     // Nuxt's alias for the app directory
     alias: { '~': fileURLToPath(new URL('./app', import.meta.url)) },

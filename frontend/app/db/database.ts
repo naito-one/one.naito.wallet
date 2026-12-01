@@ -276,10 +276,12 @@ export async function requestPersistence(): Promise<boolean> {
   )
 }
 
-// not awaited, so the app renders while PGlite loads
-openDatabase().catch((err) =>
-  console.error('Failed to open the local database', err),
-)
+// not awaited, so the app renders while PGlite loads. a page prerendered at build time has no PGlite
+if (import.meta.client) {
+  openDatabase().catch((err) =>
+    console.error('Failed to open the local database', err),
+  )
+}
 
 /**
  * Drizzle select, typed from the builder

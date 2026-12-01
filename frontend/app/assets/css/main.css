@@ -1,8 +1,22 @@
 @import 'tailwindcss';
 @import '@nuxt/ui';
 
+/* the color mode script sets `.light` or `.dark` on the page. without JavaScript it sets neither, so we follow the system theme */
+@custom-variant dark {
+  &:where(.dark, .dark *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not(.light, .dark), :root:not(.light, .dark) *) {
+      @slot;
+    }
+  }
+}
+
 @theme {
-  --font-sans: 'Public Sans', sans-serif;
+  --font-logo: 'Bokor', sans-serif;
+  --font-sans: 'Momo Trust Sans', sans-serif;
+  --font-header: 'Momo Trust Display', sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 }
 
@@ -119,18 +133,31 @@
   --ui-text-inverted: var(--ui-color-neutral-50);
 }
 
-.dark {
-  --ui-text-highlighted: var(--ui-color-neutral-50);
-  --ui-bg-inverted: var(--ui-color-neutral-50);
-  --ui-border-inverted: var(--ui-color-neutral-50);
-  --ui-primary: var(--ui-color-primary-400);
-  --ui-bg: var(--ui-color-neutral-900);
-  --ui-bg-muted: var(--ui-color-neutral-600);
-  --ui-text-inverted: var(--ui-color-neutral-900);
+:root {
+  @variant dark {
+    /* Nuxt UI only sets these under `.dark`, which a page without JavaScript doesn't have */
+    --ui-text-dimmed: var(--ui-color-neutral-500);
+    --ui-text-muted: var(--ui-color-neutral-400);
+    --ui-text-toned: var(--ui-color-neutral-300);
+    --ui-text: var(--ui-color-neutral-200);
+    --ui-bg-elevated: var(--ui-color-neutral-800);
+    --ui-bg-accented: var(--ui-color-neutral-700);
+    --ui-border: var(--ui-color-neutral-800);
+    --ui-border-muted: var(--ui-color-neutral-700);
+    --ui-border-accented: var(--ui-color-neutral-700);
 
-  --color-stale: #413c2d;
-  --color-good: #313f31;
-  --color-problem: #472f37;
+    --ui-text-highlighted: var(--ui-color-neutral-50);
+    --ui-bg-inverted: var(--ui-color-neutral-50);
+    --ui-border-inverted: var(--ui-color-neutral-50);
+    --ui-primary: var(--ui-color-primary-400);
+    --ui-bg: var(--ui-color-neutral-900);
+    --ui-bg-muted: var(--ui-color-neutral-600);
+    --ui-text-inverted: var(--ui-color-neutral-900);
+
+    --color-stale: #413c2d;
+    --color-good: #313f31;
+    --color-problem: #472f37;
+  }
 }
 
 /* reserve the scrollbar's space, so the page keeps its width when the scrollbar appears or disappears */
@@ -144,6 +171,11 @@ html.light {
 }
 html.dark {
   color-scheme: dark;
+}
+
+/* shown only by a browser without JavaScript, through the `<noscript>` style in nuxt.config.ts. it then takes the display its other classes give it */
+.noscript-only {
+  display: none;
 }
 
 /* stable gutter even when Nuxt UI shows modals */

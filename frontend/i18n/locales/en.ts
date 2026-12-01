@@ -94,6 +94,11 @@ export default {
   } satisfies Record<ErrorKey, string>,
   general: {
     /**
+     * Shown on the login, signup and home pages to a browser that doesn't run JavaScript
+     */
+    noScript:
+      'Naito Wallet encrypts your data in your browser, so it needs JavaScript. Please enable it for this site.',
+    /**
      * Tooltip of the button that opens the menu holding the actions a narrow screen has no room for
      */
     more: 'More actions',
@@ -1341,6 +1346,79 @@ export default {
        */
       createTooltip: 'Add a label to tag records across categories',
     },
+    'wallets-walletId-import': {
+      /**
+       * Title of the page of a wallet that imports files into it and exports it, also shown as label in the sidebar
+       */
+      'wallets-walletId-import': 'Import & export',
+      /**
+       * Shown at the top of the import page when the user may only read the wallet, so importing is disabled
+       */
+      readOnly: 'You can only read this wallet, so you can’t import into it.',
+      /**
+       * Heading of the import section
+       */
+      importTitle: 'Import',
+      /**
+       * Under the import heading, saying which files the dropzone takes
+       */
+      importDescription:
+        'Add records from a bank statement (CSV, Excel or OpenDocument spreadsheet), or merge a wallet exported from Naito Wallet or another app.',
+      /**
+       * Label of the dropzone that takes the file to import
+       */
+      dropzone: 'Drop a file or click to choose one',
+      /**
+       * Shown in the dropzone while the chosen file is being read
+       */
+      reading: 'Reading the file...',
+      /**
+       * Start of the sentence under the dropzone, followed by a link that opens the modal creating a wallet
+       */
+      newWallet: 'Want the file in a wallet of its own instead?',
+      /**
+       * Heading of the export section
+       */
+      exportTitle: 'Export',
+      /**
+       * Under the export heading
+       */
+      exportDescription:
+        'Download the wallet as a file, to keep a backup or to move it elsewhere.',
+      /**
+       * Label of the button that opens the modal exporting the wallet to a file
+       */
+      exportWallet: 'Export wallet',
+      /**
+       * Label of the disabled button that will export the records as a spreadsheet in a later version
+       */
+      exportCsv: 'Export as CSV (soon)',
+      /**
+       * Heading of the list of import templates
+       */
+      templatesTitle: 'Import templates',
+      /**
+       * Under the templates heading, explaining what a template is
+       */
+      templatesDescription:
+        'How you read a file is remembered, so the next file from the same bank imports in one step. Templates are yours alone and work in all your wallets.',
+      /**
+       * Shown in the list in place of the name of a template the user didn't name, with the name of the sheet it reads as {sheet}
+       */
+      unnamedTemplate: 'Unnamed template ({sheet})',
+      /**
+       * Tooltip of the button that renames a template, and title of the modal doing it
+       */
+      rename: 'Rename template',
+      /**
+       * Label of the button that saves the new name of a template
+       */
+      save: 'Save',
+      /**
+       * Title of the error notification shown when a template could not be renamed or deleted
+       */
+      templateFailed: 'Changing the template failed',
+    },
   },
   components: {
     accountFormModal: {
@@ -2105,6 +2183,230 @@ export default {
        * Title of the error notification shown when the wallet could not be written to a file
        */
       failed: 'Exporting the wallet failed',
+    },
+    importRowsModal: {
+      steps: {
+        /**
+         * Title of the import modal while the user says what each column of the file holds
+         */
+        columns: 'Columns',
+        /**
+         * Title of the import modal while the user maps the file's accounts, categories and labels to the wallet's
+         */
+        mapping: 'Accounts, categories and labels',
+        /**
+         * Title of the import modal while the user picks the rows to import
+         */
+        rows: 'Rows',
+      },
+      /**
+       * Label of the field picking which sheet of a workbook to import
+       */
+      sheet: 'Sheet',
+      /**
+       * Shown above the columns when a template the user saved before reads this file
+       */
+      templateUsed: 'Read with your template for files like this one.',
+      /**
+       * Label of the switch that picks a category for each row from its text and the wallet's history
+       */
+      autoCategorise: 'Pick categories automatically',
+      /**
+       * Under the switch picking categories automatically
+       */
+      autoCategoriseDescription:
+        'From the categories you used before for the same payee, then from keywords. Other rows go to "Missing".',
+      /**
+       * Shown when the columns hold no date or no amount yet, so the user can't go on
+       */
+      needsColumns:
+        'Pick a column holding the date and one holding the amount.',
+      /**
+       * Name of the account created for the rows of a file that names no account
+       */
+      unnamedAccount: 'Imported account',
+      /**
+       * Label of the field naming the template saved with the import
+       */
+      templateName: 'Template name',
+      /**
+       * Under the template name field
+       */
+      templateNameDescription: 'Optional, to find it in the list of templates',
+      /**
+       * Label of the switch that updates the template the file was read with, instead of saving another
+       */
+      updateTemplate: 'Update the template',
+      /**
+       * Shown when some picked rows have no category, because the wallet has no "Missing" category. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      uncategorised:
+        'Pick a category for {count} row | Pick a category for {count} rows',
+      /**
+       * Label of the button going back one step
+       */
+      back: 'Back',
+      /**
+       * Label of the button going to the next step
+       */
+      next: 'Next',
+      /**
+       * Label of the button importing the picked rows. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      import: 'Import {count} row | Import {count} rows',
+      /**
+       * Title of the notification shown once the rows are imported. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      imported: '{count} row imported | {count} rows imported',
+      /**
+       * Title of the error notification shown when the file could not be read or imported
+       */
+      failed: 'Importing the file failed',
+      /**
+       * Title of the error notification shown when the rows were imported, but remembering how the file was read for next time failed
+       */
+      templateFailed: 'Could not remember how this file was read',
+    },
+    importColumns: {
+      /**
+       * Above the columns of the file
+       */
+      description:
+        'Check what each column holds. Columns set to "Ignore" are not imported.',
+      /**
+       * Shown above a column whose file has no header, with the column's position as {n}
+       */
+      column: 'Column {n}',
+      /**
+       * What a column of the file holds, picked above each column
+       */
+      roles: {
+        ignore: 'Ignore',
+        date: 'Date',
+        amount: 'Amount',
+        credit: 'Money in',
+        debit: 'Money out',
+        payee: 'Payee',
+        description: 'Description',
+        account: 'Account',
+        category: 'Category',
+        labels: 'Labels',
+        currency: 'Currency',
+      },
+      /**
+       * Label of the field holding which row of the file names the columns
+       */
+      header: 'Header row',
+      /**
+       * Under the header row field
+       */
+      headerDescription: '0 if the file has none',
+      /**
+       * Label of the field picking in which order the file writes dates
+       */
+      dateOrder: 'Date order',
+      /**
+       * Orders a file can write dates in, shown as examples of the 3rd of November 2026
+       */
+      dateOrders: {
+        dmy: 'Day first (03.11.2026)',
+        mdy: 'Month first (11/03/2026)',
+        ymd: 'Year first (2026-11-03)',
+      },
+      /**
+       * Label of the field picking which mark separates the cents in the file's amounts
+       */
+      decimal: 'Decimal mark',
+      /**
+       * Decimal marks a file can use, shown as examples
+       */
+      decimals: {
+        dot: 'Dot (1,234.50)',
+        comma: 'Comma (1.234,50)',
+      },
+      /**
+       * Label of the switch that reads the payee out of the description and removes card numbers and references from it
+       */
+      cleanText: 'Find the payee in the description',
+      /**
+       * Under the switch finding the payee
+       */
+      cleanTextDescription:
+        'Moves the merchant to the payee and drops card numbers, references and dates from the description.',
+    },
+    importMapping: {
+      /**
+       * Above the lists of accounts, categories and labels the file names
+       */
+      description:
+        'Pick what each value of the file becomes in this wallet. Values matching by name are already picked.',
+      /**
+       * Heading of the accounts the file names
+       */
+      accounts: 'Accounts',
+      /**
+       * Heading of the categories the file names
+       */
+      categories: 'Categories',
+      /**
+       * Heading of the labels the file names
+       */
+      labels: 'Labels',
+      /**
+       * Shown in place of an account name, for the rows of a file that names no account
+       */
+      unnamedAccount: 'Rows without an account',
+      /**
+       * Choice that creates the value in the wallet
+       */
+      create: 'Create it',
+      /**
+       * Choice that leaves the value out. An ignored category leaves the row to the automatic categories
+       */
+      ignore: 'Ignore',
+    },
+    importRows: {
+      /**
+       * Buttons showing only the rows of one kind, with how many there are as {count}
+       */
+      filters: {
+        all: 'All ({count})',
+        new: 'New ({count})',
+        duplicate: 'Possible duplicates ({count})',
+        imported: 'Already imported ({count})',
+        deleted: 'Deleted ({count})',
+        unreadable: 'Unreadable ({count})',
+      },
+      /**
+       * Label of the button that picks every row shown
+       */
+      checkAll: 'Select all',
+      /**
+       * Label of the button that unpicks every row shown
+       */
+      checkNone: 'Select none',
+      /**
+       * Accessible name of the checkbox picking a row
+       */
+      check: 'Import this row',
+      /**
+       * Shown in place of the date of a row whose date could not be read
+       */
+      noDate: 'No date',
+      /**
+       * Badge on a row, saying why it is not picked
+       */
+      statuses: {
+        duplicate: 'Possible duplicate',
+        imported: 'Already imported',
+        deleted: 'Deleted before',
+        unreadable: 'Unreadable',
+      },
+      /**
+       * Tooltip of the warning on a row whose currency is not its account's
+       */
+      currencyMismatch:
+        'The file gives another currency than the account’s. The amount is imported as it is.',
     },
     walletEditModal: {
       /**

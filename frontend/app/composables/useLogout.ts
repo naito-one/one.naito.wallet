@@ -1,18 +1,17 @@
 import { logout, pendingChanges, revokedWallets } from '~/lib/session'
 import { runAfterRedraw } from '~/utils'
 
-const { $rotation } = useNuxtApp()
-const localePath = useLocalePath()
-
 const open = ref(false)
 const busy = ref(false)
 // counted when the modal opens, not live
 const pending = ref(0)
 const revoked = ref(0)
-// only this session can complete its rotation (docs/security-whitepaper.md, Section 8.3)
-const rotating = computed(() => $rotation.status.rotating.length > 0)
-
 export default function useLogout() {
+  const { $rotation } = useNuxtApp()
+  const localePath = useLocalePath()
+  // only this session can complete its rotation (docs/security-whitepaper.md, Section 8.3)
+  const rotating = computed(() => $rotation.status.rotating.length > 0)
+
   return {
     open,
     busy,

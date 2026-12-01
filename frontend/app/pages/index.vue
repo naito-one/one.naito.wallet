@@ -128,12 +128,8 @@ async function copy(item: WalletItem) {
   <div
     class="flex w-full grow flex-col items-center p-7 pt-16 sm:mx-auto sm:max-w-lg md:max-w-xl"
   >
-    <div class="text-highlighted flex items-center gap-2">
-      <Icon
-        name="material-symbols:account-balance-wallet-outline"
-        class="text-4xl"
-      />
-      <h1 class="text-3xl font-medium">{{ $t('nuxtSiteConfig.name') }}</h1>
+    <div class="flex items-center gap-2">
+      <h1 class="font-logo text-7xl">naito wallet</h1>
     </div>
     <h2 class="text-muted mt-2 text-center text-lg">
       {{ $t('nuxtSiteConfig.description') }}
@@ -188,31 +184,40 @@ async function copy(item: WalletItem) {
         $t('general.createWallet')
       }}</UButton>
     </UTooltip>
+    <p class="noscript-only text-muted mb-6 text-center">
+      {{ $t('general.noScript') }}
+    </p>
 
-    <AlertUsingOffline class="mt-auto" />
+    <!-- it depends on the session. prerendered at build time, it would flash for every logged-in user -->
+    <ClientOnly>
+      <AlertUsingOffline class="mt-auto" />
+    </ClientOnly>
   </div>
-  <WalletCreateModal v-model:open="creating" />
-  <WalletEditModal v-model="editing" />
-  <WalletShareModal
-    v-model="sharing"
-    :peers="peers"
-    @revoke="startRevoke"
-    @share-again="startShareAgain"
-  />
-  <WalletAccessModal
-    v-model="access"
-    :peers="peers"
-    @confirmed="sharing = null"
-  />
-  <WalletDeleteModal v-model="deleting" />
-  <WalletExportModal
-    v-model="exporting"
-    :kept-offline="exporting ? keptOffline.has(exporting.wallet.id) : false"
-  />
-  <WalletForkModal
-    v-model="incomplete"
-    :busy="forking !== null"
-    @confirm="copy"
-  />
-  <WalletTakeOverRotationModal v-model="takingOver" :peers="peers" />
+  <!-- these need the sync engine. a page prerendered at build time has none, and the modals start closed anyway -->
+  <ClientOnly>
+    <WalletCreateModal v-model:open="creating" />
+    <WalletEditModal v-model="editing" />
+    <WalletShareModal
+      v-model="sharing"
+      :peers="peers"
+      @revoke="startRevoke"
+      @share-again="startShareAgain"
+    />
+    <WalletAccessModal
+      v-model="access"
+      :peers="peers"
+      @confirmed="sharing = null"
+    />
+    <WalletDeleteModal v-model="deleting" />
+    <WalletExportModal
+      v-model="exporting"
+      :kept-offline="exporting ? keptOffline.has(exporting.wallet.id) : false"
+    />
+    <WalletForkModal
+      v-model="incomplete"
+      :busy="forking !== null"
+      @confirm="copy"
+    />
+    <WalletTakeOverRotationModal v-model="takingOver" :peers="peers" />
+  </ClientOnly>
 </template>

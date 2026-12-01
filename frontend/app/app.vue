@@ -1,9 +1,12 @@
 <script setup lang="ts">
-useRemoteLogout()
-useLeavingBlocked()
-useChangesRefused()
-useClockAhead()
-useServiceWorker()
+// these watch the sync engine and the browser. a page prerendered at build time has neither
+if (import.meta.client) {
+  useRemoteLogout()
+  useLeavingBlocked()
+  useChangesRefused()
+  useClockAhead()
+  useServiceWorker()
+}
 
 // the browser's and the installed app's title bar match the page background, mauve-50 and mauve-900. site.webmanifest's theme_color only holds the light one
 const colorMode = useColorMode()

@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import type { AppEnv } from './appEnv'
+import en from './i18n/locales/en'
 
-const appName = 'Naito Wallet'
+const appName = en.nuxtSiteConfig.name
 
 type DeployedEnv = Exclude<AppEnv, 'local'>
 
@@ -19,8 +20,16 @@ const baseUrls: Record<DeployedEnv, string> = {
  */
 const envConfig = (appEnv: DeployedEnv) => ({
   vite: { define: { 'import.meta.appEnv': JSON.stringify(appEnv) } },
-  site: { url: baseUrls[appEnv] },
+  site: { url: baseUrls[appEnv], indexable: appEnv === 'prod' },
   i18n: { baseUrl: baseUrls[appEnv] },
+  // link previews only load an image from an absolute URL
+  app: {
+    head: {
+      meta: [
+        { property: 'og:image', content: `${baseUrls[appEnv]}/og-card.png` },
+      ],
+    },
+  },
 })
 
 // the single canonical version for the whole app lives in the repo root's package.json
@@ -39,8 +48,16 @@ export default defineNuxtConfig({
   },
 
   modules: ['@nuxt/ui', '@nuxtjs/i18n', '@nuxtjs/seo', '@vueuse/nuxt'],
-  // PGlite lives in the browser, so nothing can render on the server
-  ssr: false,
+  routeRules: {
+    // pages need PGlite, which only runs in the browser, so they render there from 200.html. search engines don't list them
+    '/**': { ssr: false, robots: false },
+    // these need no data, so we prerender them at build time for search engines and browsers without JavaScript
+    '/': { ssr: true, prerender: true, robots: true },
+    '/login': { ssr: true, prerender: true, robots: true },
+    '/signup': { ssr: true, prerender: true, robots: true },
+  },
+  // we prerender only the pages listed above, not the pages they link to
+  nitro: { prerender: { crawlLinks: false } },
   css: ['~/assets/css/main.css'],
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
@@ -144,7 +161,8 @@ export default defineNuxtConfig({
     enabled: false,
   },
 
-  site: { name: appName },
+  // the server redirects `/login` to `/login/`, the folder holding the prerendered page. canonical links and the sitemap use the URL that answers directly
+  site: { name: appName, trailingSlash: true },
 
   icon: {
     provider: 'none',
@@ -228,6 +246,7 @@ export default defineNuxtConfig({
         'material-symbols:handshake-outline-rounded',
         'material-symbols:category-outline-rounded',
         'material-symbols:label-outline-rounded',
+        'material-symbols:swap-vert-rounded',
         'material-symbols:home-outline-rounded',
         'material-symbols:question-mark-rounded',
         'material-symbols:folder-zip-outline-rounded',
@@ -264,14 +283,9 @@ export default defineNuxtConfig({
       viewport:
         'width=device-width, initial-scale=1, interactive-widget=resizes-content',
       link: [
-        {
-          rel: 'icon',
-          type: 'image/png',
-          href: '/favicon-32x32.png',
-          sizes: '32x32',
-        },
+        { rel: 'icon', href: '/favicon.ico', sizes: '32x32' },
+        // the SVG switches its colour with the browser's theme. a `media` attribute on this link would follow the app's theme instead, because the app sets the page's color-scheme
         { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
-        { rel: 'shortcut icon', href: '/favicon.ico' },
         {
           rel: 'apple-touch-icon',
           sizes: '180x180',
@@ -279,9 +293,27 @@ export default defineNuxtConfig({
         },
         { rel: 'manifest', href: '/site.webmanifest' },
       ],
+      noscript: [
+        {
+          innerHTML: '<style>html .noscript-only{display:revert-layer}</style>',
+        },
+      ],
+      // a link preview of a page that isn't prerendered, such as a wallet, reads these from 200.html
       meta: [
         { name: 'apple-mobile-web-app-title', content: appName },
         { name: 'color-scheme', content: 'light dark' },
+        { name: 'description', content: en.nuxtSiteConfig.description },
+        {
+          name: 'keywords',
+          content:
+            'money tracking, expense tracker, budget, personal finance, shared expenses, debts, end-to-end encrypted, local-first, privacy, offline, self-hosted',
+        },
+        { property: 'og:site_name', content: appName },
+        { property: 'og:title', content: appName },
+        { property: 'og:description', content: en.nuxtSiteConfig.description },
+        { property: 'og:image:width', content: '1200' },
+        { property: 'og:image:height', content: '630' },
+        { property: 'og:image:alt', content: appName },
       ],
     },
   },

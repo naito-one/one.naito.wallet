@@ -23,8 +23,6 @@ if (session.value) {
 
 const isDev = useIsDev()
 
-const client = getRequestClient()
-
 const passwordSchema = usePasswordSchema()
 
 const schema = computed(() =>
@@ -61,6 +59,8 @@ const state = reactive<Schema>({
 })
 
 const busy = ref(false)
+// this page is prerendered. until the app takes over the form, the browser would submit it to the server, password included
+const mounted = useMounted()
 
 async function onSubmit(event: FormSubmitEvent<Schema>) {
   if (busy.value) {
@@ -89,7 +89,7 @@ async function refreshUsername() {
   generating.value = true
   try {
     state.username = ''
-    const res = await client.users.generateUsername()
+    const res = await getRequestClient().users.generateUsername()
     state.username = res.username
   } catch (e) {
     failed(t('pages.signup.generateFailed'), e)
@@ -107,12 +107,8 @@ onMounted(() => {
   <div
     class="flex h-full w-full flex-col items-center p-7 pt-16 sm:mx-auto sm:w-md"
   >
-    <div class="text-highlighted flex items-center gap-2">
-      <Icon
-        name="material-symbols:account-balance-wallet-outline"
-        class="text-4xl"
-      />
-      <h1 class="text-3xl font-medium">{{ $t('nuxtSiteConfig.name') }}</h1>
+    <div class="flex items-center gap-2">
+      <h1 class="font-logo text-7xl">naito wallet</h1>
     </div>
     <h2 class="text-muted mt-2 text-center text-lg">
       {{ $t('nuxtSiteConfig.description') }}
@@ -123,7 +119,7 @@ onMounted(() => {
       @submit="onSubmit"
       class="mt-8 w-full"
     >
-      <h3 class="text-highlighted text-center text-xl font-medium">
+      <h3 class="text-toned font-header text-center text-xl">
         {{ $t('pages.signup.signup') }}
       </h3>
       <UFormField
@@ -219,9 +215,17 @@ onMounted(() => {
         </UCheckbox>
       </UFormField>
 
-      <UButton :loading="busy" block type="submit" class="mt-6">{{
-        $t('pages.signup.signup')
-      }}</UButton>
+      <UButton
+        :loading="busy"
+        :disabled="!mounted"
+        block
+        type="submit"
+        class="mt-6"
+        >{{ $t('pages.signup.signup') }}</UButton
+      >
+      <p class="noscript-only text-muted mt-2 text-center">
+        {{ $t('general.noScript') }}
+      </p>
     </UForm>
 
     <div class="mt-6 flex gap-2 text-center">

@@ -43,23 +43,36 @@ useHead({
       class="fixed top-0 left-0 z-20 flex w-full items-center justify-between gap-6 p-6"
     >
       <SettingsAccessibilityVertical />
-      <BusyIndicator class="ms-auto" />
-      <NavLogout v-if="session" />
-      <NavLogin v-else />
+      <!-- these show the state of the sync engine and the session. a page prerendered at build time has neither -->
+      <ClientOnly>
+        <BusyIndicator class="ms-auto" />
+        <NavLogout v-if="session" />
+        <NavLogin v-else />
+        <!-- without JavaScript nobody is logged in -->
+        <template #fallback>
+          <div class="noscript-only"><NavLogin /></div>
+        </template>
+      </ClientOnly>
     </header>
     <slot />
     <details v-if="showDevTools">
       <summary @click="toggleRepl">Open REPL</summary>
       <pglite-repl v-if="openRepl" class="flex h-96" :pg="pg" />
     </details>
-    <div
-      v-if="routeName !== 'subscription'"
-      class="pointer-events-none sticky bottom-18 z-10 mb-6 flex w-full justify-center"
-    >
-      <AlertSubscription class="pointer-events-auto mx-4 w-full sm:w-xl" />
-    </div>
+    <!-- it depends on the account's subscription. a page prerendered at build time has no account -->
+    <ClientOnly>
+      <div
+        v-if="routeName !== 'subscription'"
+        class="pointer-events-none sticky bottom-18 z-10 mb-6 flex w-full justify-center"
+      >
+        <AlertSubscription class="pointer-events-auto mx-4 w-full sm:w-xl" />
+      </div>
+    </ClientOnly>
     <NavBar />
   </main>
-  <UnlockModal />
-  <LogoutModal />
+  <!-- they use the session and the sync engine. a page prerendered at build time has neither -->
+  <ClientOnly>
+    <UnlockModal />
+    <LogoutModal />
+  </ClientOnly>
 </template>
