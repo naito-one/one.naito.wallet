@@ -8,7 +8,8 @@ if (import.meta.client) {
   useServiceWorker()
 }
 
-// the browser's and the installed app's title bar match the page background, mauve-50 and mauve-900. site.webmanifest's theme_color only holds the light one
+// the browser's and the installed app's title bar match the page background, mauve-50 and mauve-900
+// site.webmanifest has no theme_color on purpose. Firefox on Android would use it instead of this tag, and the manifest can hold only one colour
 const colorMode = useColorMode()
 useHead({
   meta: [
