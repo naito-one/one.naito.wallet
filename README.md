@@ -153,8 +153,10 @@ Deleting or rewriting a migration that has already run breaks every database tha
   ```sql
   DROP SCHEMA public CASCADE;
   DROP SCHEMA drizzle CASCADE; -- where the migrator records what it applied
-  CREATE SCHEMA public;
+  CREATE SCHEMA public AUTHORIZATION wallet; -- the user the app connects as, so it can create its tables
   ```
+
+  For the `dev` deployment, `pnpm reset:dev` from the repo root does it over SSH and redeploys the app, once CI has pushed the new image. It reads the SSH destination and key from `VPS` and `SSH_KEY`.
 
 ### Upgrading PGlite
 

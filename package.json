@@ -13,7 +13,8 @@
   },
   "scripts": {
     "format": "prettier --write .",
-    "prepare": "husky"
+    "prepare": "husky",
+    "reset:dev": "scripts/reset-dev.sh"
   },
   "devDependencies": {
     "husky": "^9.1.7",
