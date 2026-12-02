@@ -91,9 +91,7 @@ const elementBaseClass = 'w-1/2 p-1 sm:w-1/3'
             ]"
             @click="toggle(account.id)"
           >
-            <span class="w-full truncate text-sm font-light">{{
-              account.name
-            }}</span>
+            <span class="w-full truncate text-sm">{{ account.name }}</span>
             <Money
               :colored="false"
               :amount="account.balance"

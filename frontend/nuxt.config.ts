@@ -48,6 +48,8 @@ export default defineNuxtConfig({
   },
 
   modules: ['@nuxt/ui', '@nuxtjs/i18n', '@nuxtjs/seo', '@vueuse/nuxt'],
+  // @nuxt/fonts would download the fonts from Google. main.css imports them from npm packages instead
+  ui: { fonts: false },
   routeRules: {
     // pages need PGlite, which only runs in the browser, so they render there from 200.html. search engines don't list them
     '/**': { ssr: false, robots: false },

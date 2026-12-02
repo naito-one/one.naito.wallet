@@ -1,5 +1,10 @@
 @import 'tailwindcss';
 @import '@nuxt/ui';
+/* we bundle every font from npm, so the app never fetches a font from another origin */
+@import '@fontsource/bokor';
+@import '@fontsource-variable/momo-trust-sans';
+@import '@fontsource/momo-trust-display';
+@import '@fontsource-variable/jetbrains-mono';
 
 /* the color mode script sets `.light` or `.dark` on the page. without JavaScript it sets neither, so we follow the system theme */
 @custom-variant dark {
@@ -15,9 +20,9 @@
 
 @theme {
   --font-logo: 'Bokor', sans-serif;
-  --font-sans: 'Momo Trust Sans', sans-serif;
+  --font-sans: 'Momo Trust Sans Variable', sans-serif;
   --font-header: 'Momo Trust Display', sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
+  --font-mono: 'JetBrains Mono Variable', monospace;
 
   --breakpoint-xs: 31.25rem;
 }
