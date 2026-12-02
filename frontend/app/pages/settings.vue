@@ -476,7 +476,9 @@ async function onConfirm() {
       </UForm>
     </section>
 
-    <section class="mb-6 w-full">
+    <AlertUntrustedDevice class="mb-6" v-if="untrusted" />
+
+    <section class="w-full">
       <h2 class="text-center text-2xl">
         {{ $t('pages.settings.links.title') }}
       </h2>
@@ -513,8 +515,6 @@ async function onConfirm() {
         </li>
       </ul>
     </section>
-
-    <AlertUntrustedDevice v-if="untrusted" class="mt-auto" />
   </div>
   <UModal
     v-model:open="open"
@@ -553,7 +553,7 @@ async function onConfirm() {
         <template v-if="takingOver.length > 0">
           <UAlert
             color="warning"
-            variant="subtle"
+            variant="soft"
             icon="material-symbols:warning-outline-rounded"
           >
             <template #description>

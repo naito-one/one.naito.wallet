@@ -13,7 +13,12 @@ import {
 
 export { analyseSheet, type Layout } from './columns'
 export { ROLES, type Role } from './keywords'
-export { readSheets, type Sheet } from './read'
+export {
+  SPREADSHEET_EXTENSIONS,
+  SPREADSHEET_FORMATS,
+  readSheets,
+  type Sheet,
+} from './read'
 export type { Cell, DateOrder, DecimalMark } from './values'
 
 /**

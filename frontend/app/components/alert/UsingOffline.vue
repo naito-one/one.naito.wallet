@@ -22,6 +22,7 @@ const priceFormatted = computed(() =>
     :title="$t('components.alertUsingOffline.title')"
     color="neutral"
     variant="soft"
+    icon="material-symbols:info-outline-rounded"
     close
     @update:open="dismissed = true"
     :actions="[
@@ -29,7 +30,6 @@ const priceFormatted = computed(() =>
         label: $t('components.alertUsingOffline.createAccount'),
         to: $localePath('/signup'),
         color: 'neutral',
-        variant: 'soft',
         size: 'md',
         block: true,
       },

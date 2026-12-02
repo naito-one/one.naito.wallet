@@ -1,7 +1,10 @@
 <template>
-  <UAlert color="neutral" variant="soft">
+  <UAlert
+    color="warning"
+    variant="soft"
+    icon="material-symbols:warning-outline-rounded"
+  >
     <template #description>
-      <UIcon name="material-symbols:error-outline-rounded" class="me-1" />
       <i18n-t keypath="components.alertSecureChannel.base" tag="span">
         <template v-slot:more>
           <NaitoOneLink

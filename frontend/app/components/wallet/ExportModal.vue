@@ -131,14 +131,14 @@ function patch(fields: Partial<RecordFilter>) {
 
 const busy = ref(false)
 
-async function onDownload() {
+async function onExport() {
   const target = item.value
   const written = selection.value
   if (busy.value || !target || !written) {
     return
   }
   busy.value = true
-  // draw the download button as loading before serializing possibly many rows
+  // draw the export button as loading before serializing possibly many rows
   await runAfterRedraw()
   try {
     downloadWalletExport(target.wallet, written)
@@ -156,7 +156,7 @@ async function onDownload() {
       <UAlert
         v-if="incomplete && item"
         color="warning"
-        variant="subtle"
+        variant="soft"
         icon="material-symbols:warning-outline-rounded"
         class="mb-4"
         :description="
@@ -221,9 +221,9 @@ async function onDownload() {
           block
           icon="material-symbols:download-rounded"
           :loading="busy || loading"
-          @click="onDownload()"
+          @click="onExport()"
         >
-          {{ $t('components.walletExportModal.download') }}
+          {{ $t('components.walletExportModal.export') }}
         </UButton>
       </div>
     </template>

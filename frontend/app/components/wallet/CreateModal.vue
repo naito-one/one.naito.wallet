@@ -3,9 +3,7 @@ import * as z from 'zod'
 import { CURRENCIES, DEFAULT_CURRENCY } from '~/lib/accounts'
 import { TRANSFERS } from '~/lib/categories'
 import {
-  IMPORT_FORMATS,
   MAX_IMPORT_BYTES,
-  PLANNED_IMPORT_FORMATS,
   detectImport,
   importFormatLabel,
 } from '~/lib/import/registry'
@@ -14,7 +12,6 @@ import {
   type ImportDetection,
   type ImportFailure,
 } from '~/lib/import/types'
-import { naitoOne } from '~/lib/naitoOne'
 import { createWallet, importWallet } from '~/lib/wallet'
 import { coercedString, runAfterRedraw } from '~/utils'
 
@@ -142,18 +139,6 @@ const formatName = computed(() => {
       })
 })
 
-/**
- * Every format on one line, marking those we don't support yet
- */
-const formats = computed(() =>
-  [
-    ...IMPORT_FORMATS.map((format) => format.label),
-    ...PLANNED_IMPORT_FORMATS.map((label) =>
-      t('components.walletCreateModal.plannedFormat', { format: label }),
-    ),
-  ].join(', '),
-)
-
 const busy = ref(false)
 
 async function onSubmit() {
@@ -242,30 +227,15 @@ async function onSubmit() {
               @click="clear()"
             />
           </div>
-          <UFileUpload
+          <ImportDropzone
             v-else
             v-model="file"
-            class="mt-2 w-full"
+            class="mt-2"
             accept=".json,application/json"
-            :disabled="reading"
-            :label="$t('components.walletCreateModal.dropzone')"
-            :description="
-              reading ? $t('components.walletCreateModal.reading') : undefined
-            "
+            :reading="reading"
           />
 
-          <p v-if="failure === 'unsupported'" class="text-error mt-2 text-sm">
-            {{ $t('components.walletCreateModal.failures.unsupported') }}
-            <ULink :to="naitoOne.support" target="_blank" class="underline">
-              {{ $t('components.walletCreateModal.support') }}
-            </ULink>
-          </p>
-          <p v-else-if="failure" class="text-error mt-2 text-sm">
-            {{ $t(`components.walletCreateModal.failures.${failure}`) }}
-          </p>
-          <p v-else class="text-muted mt-2 text-sm">
-            {{ $t('components.walletCreateModal.formats', { formats }) }}
-          </p>
+          <ImportDropzoneNote class="mt-2" :failure="failure" />
         </div>
 
         <div class="mt-6 flex gap-2">

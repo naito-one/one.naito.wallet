@@ -50,8 +50,26 @@ const { t } = useI18n()
 const failed = useErrorToast()
 const toast = useToast()
 
-const open = useTargetModal(file)
+// true while we ask the user to confirm discarding the import
+const discarding = ref(false)
+const open = computed({
+  get: () => file.value !== null,
+  set: (value: boolean) => {
+    // every way of closing the modal asks first, so a misclick doesn't lose the user's mapping
+    if (!value) {
+      discarding.value = true
+    }
+  },
+})
+// false while we prepare a new file, so the modal shows a loader instead of a step that isn't filled yet
+const ready = ref(false)
 useModalHistory(open, () => !busy.value)
+useModalHistory(discarding)
+
+function discard() {
+  discarding.value = false
+  file.value = null
+}
 
 const { accounts } = useWalletAccounts(() => wallet.id)
 const { categories } = useWalletCategories(() => wallet.id)
@@ -60,6 +78,18 @@ const { labels } = useWalletLabels(() => wallet.id)
 type Step = 'columns' | 'mapping' | 'rows'
 
 const step = ref<Step>('columns')
+// a wallet export has no columns to read
+const steps = computed<Step[]>(() =>
+  file.value?.kind === 'sheet'
+    ? ['columns', 'mapping', 'rows']
+    : ['mapping', 'rows'],
+)
+const stepIndex = computed(() => steps.value.indexOf(step.value))
+// lowest step the user has seen of this file. A template can skip the steps before it
+const reached = ref(0)
+watch(stepIndex, (index) => {
+  reached.value = Math.min(reached.value, index)
+})
 const busy = ref(false)
 
 // spreadsheet only
@@ -200,6 +230,7 @@ async function useSheet(
 watch(
   file,
   async (chosen) => {
+    ready.value = false
     review.value = null
     template.value = null
     forgetRows()
@@ -220,6 +251,8 @@ watch(
         )
         step.value = 'mapping'
       }
+      reached.value = stepIndex.value
+      ready.value = true
     } catch (e) {
       failed(t('components.importRowsModal.failed'), e)
       file.value = null
@@ -315,12 +348,7 @@ async function advance(next: () => Promise<void>) {
 }
 
 function back() {
-  step.value =
-    step.value === 'rows'
-      ? 'mapping'
-      : file.value?.kind === 'sheet'
-        ? 'columns'
-        : 'mapping'
+  step.value = steps.value[stepIndex.value - 1]!
 }
 
 const rowAccounts = computed(() => {
@@ -357,6 +385,16 @@ const toImport = computed(() =>
 const uncategorised = computed(
   () => toImport.value.filter((row) => !row.categoryId).length,
 )
+
+const blocker = computed(() => {
+  if (step.value === 'columns' && !readable.value) {
+    return t('components.importRowsModal.needsColumns')
+  }
+  if (step.value === 'rows' && uncategorised.value > 0) {
+    return t('components.importRowsModal.uncategorised', uncategorised.value)
+  }
+  return undefined
+})
 
 /**
  * Remember how this file was read, so the next file like it imports in one step
@@ -410,25 +448,54 @@ async function onImport() {
     file.value = null
   })
 }
+
+// a media query can't read a `var()`, so we resolve the `md` breakpoint from the root element, where `main.css` exposes it
+const lg = useMediaQuery(
+  () =>
+    `(min-width: ${getComputedStyle(document.documentElement).getPropertyValue('--breakpoint-lg')})`,
+)
 </script>
 
 <template>
   <UModal
     v-model:open="open"
-    fullscreen
+    :fullscreen="!lg"
     :dismissible="!busy"
-    :title="$t(`components.importRowsModal.steps.${step}`)"
-    :ui="{ body: 'flex flex-col' }"
+    :title="
+      ready
+        ? `${$t('components.importRowsModal.title')}: ${$t('components.importRowsModal.stepNumber', { step: $t(`components.importRowsModal.steps.${step}`), current: stepIndex + 1, total: steps.length })}`
+        : $t('components.importRowsModal.title')
+    "
+    :ui="{
+      body: 'flex flex-col',
+      content: 'lg:max-w-4xl lg:h-[calc(100dvh-4rem)]',
+    }"
   >
     <template #body>
-      <div class="mx-auto flex w-full max-w-4xl grow flex-col gap-4">
+      <div
+        v-if="!ready"
+        class="animate-delayed-fade-in flex grow flex-col items-center justify-center gap-3"
+      >
+        <UIcon
+          name="material-symbols:progress-activity"
+          class="text-primary size-10 animate-spin"
+        />
+        <p class="text-muted">
+          {{ $t('components.importRowsModal.preparing') }}
+        </p>
+      </div>
+      <div v-else class="mx-auto flex w-full grow flex-col gap-4">
         <template v-if="step === 'columns' && sheet">
           <UAlert
-            v-if="template"
-            color="info"
-            variant="subtle"
-            :description="$t('components.importRowsModal.templateUsed')"
+            color="success"
+            variant="soft"
+            icon="material-symbols:check-circle-outline-rounded"
+            :description="$t('components.importColumns.description')"
           />
+
+          <h3 class="text-highlighted font-medium">
+            {{ $t('components.importRowsModal.mappingTitle') }}
+          </h3>
           <UFormField
             v-if="sheetItems.length > 1"
             :label="$t('components.importRowsModal.sheet')"
@@ -440,7 +507,9 @@ async function onImport() {
               @update:model-value="advance(() => useSheet($event))"
             />
           </UFormField>
+
           <ImportColumns v-model="settings" :sheet="sheet" />
+
           <USwitch
             v-model="autoCategorise"
             :label="$t('components.importRowsModal.autoCategorise')"
@@ -489,68 +558,100 @@ async function onImport() {
           />
         </div>
 
-        <p v-if="step === 'columns' && !readable" class="text-error text-sm">
-          {{ $t('components.importRowsModal.needsColumns') }}
-        </p>
-        <p
-          v-if="step === 'rows' && uncategorised > 0"
-          class="text-error text-sm"
-        >
-          {{ $t('components.importRowsModal.uncategorised', uncategorised) }}
-        </p>
+        <div class="sticky bottom-0 mt-auto flex flex-col gap-4">
+          <UAlert
+            v-if="step === 'columns' && template"
+            color="success"
+            variant="soft"
+            icon="material-symbols:check-circle-outline-rounded"
+            :description="$t('components.importRowsModal.templateUsed')"
+          />
+          <UAlert
+            v-else-if="template && stepIndex > 0 && stepIndex === reached"
+            color="success"
+            variant="soft"
+            icon="material-symbols:check-circle-outline-rounded"
+            :description="$t(`components.importRowsModal.skipped.${step}`)"
+          />
+          <UAlert
+            v-if="blocker"
+            color="error"
+            variant="soft"
+            icon="material-symbols:error-outline-rounded"
+            :description="blocker"
+          />
 
-        <div class="mt-auto flex gap-2">
-          <UButton
-            v-if="
-              step !== 'columns' &&
-              !(step === 'mapping' && file?.kind === 'merge')
-            "
-            color="neutral"
-            variant="soft"
-            block
-            :disabled="busy"
-            @click="back()"
-          >
-            {{ $t('components.importRowsModal.back') }}
-          </UButton>
-          <UButton
-            v-else
-            color="neutral"
-            variant="soft"
-            block
-            :disabled="busy"
-            @click="file = null"
-          >
-            {{ $t('general.cancel') }}
-          </UButton>
-          <UButton
-            v-if="step === 'columns'"
-            block
-            :loading="busy"
-            :disabled="!readable"
-            @click="advance(toMapping)"
-          >
-            {{ $t('components.importRowsModal.next') }}
-          </UButton>
-          <UButton
-            v-else-if="step === 'mapping'"
-            block
-            :loading="busy"
-            @click="advance(toRows)"
-          >
-            {{ $t('components.importRowsModal.next') }}
-          </UButton>
-          <UButton
-            v-else
-            block
-            icon="material-symbols:upload-rounded"
-            :loading="busy"
-            :disabled="toImport.length === 0 || uncategorised > 0"
-            @click="onImport()"
-          >
-            {{ $t('components.importRowsModal.import', toImport.length) }}
-          </UButton>
+          <div class="flex gap-2">
+            <UButton
+              v-if="stepIndex > 0"
+              color="neutral"
+              variant="soft"
+              block
+              :disabled="busy"
+              @click="back()"
+            >
+              {{ $t('components.importRowsModal.back') }}
+            </UButton>
+            <UButton
+              v-else
+              color="neutral"
+              variant="soft"
+              block
+              :disabled="busy"
+              @click="open = false"
+            >
+              {{ $t('general.cancel') }}
+            </UButton>
+            <UButton
+              v-if="step === 'columns'"
+              block
+              :loading="busy"
+              :disabled="!readable"
+              @click="advance(toMapping)"
+            >
+              {{ $t('components.importRowsModal.next') }}
+            </UButton>
+            <UButton
+              v-else-if="step === 'mapping'"
+              block
+              :loading="busy"
+              @click="advance(toRows)"
+            >
+              {{ $t('components.importRowsModal.next') }}
+            </UButton>
+            <UButton
+              v-else
+              block
+              icon="material-symbols:upload-rounded"
+              :loading="busy"
+              :disabled="toImport.length === 0 || uncategorised > 0"
+              @click="onImport()"
+            >
+              {{ $t('components.importRowsModal.import', toImport.length) }}
+            </UButton>
+          </div>
         </div>
+      </div>
+    </template>
+  </UModal>
+  <UModal
+    v-model:open="discarding"
+    :title="$t('components.importRowsModal.discardTitle')"
+  >
+    <template #body>
+      <p>{{ $t('components.importRowsModal.discardDescription') }}</p>
+      <div class="mt-6 flex gap-2">
+        <UButton
+          color="neutral"
+          variant="soft"
+          block
+          @click="discarding = false"
+        >
+          {{ $t('components.importRowsModal.keepImporting') }}
+        </UButton>
+        <UButton color="error" block @click="discard()">
+          {{ $t('components.importRowsModal.discard') }}
+        </UButton>
       </div>
     </template>
   </UModal>

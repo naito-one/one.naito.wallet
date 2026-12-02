@@ -1,3 +1,5 @@
+const boxedButtonVariants = ['solid', 'outline', 'soft', 'subtle', 'ghost']
+
 export default defineAppConfig({
   ui: {
     colors: {
@@ -54,14 +56,10 @@ export default defineAppConfig({
     },
     button: {
       slots: {
-        base: 'font-normal transition-[background-position,color] disabled:opacity-50 aria-disabled:opacity-50',
+        base: 'relative font-normal transition-[background-position,color] disabled:opacity-100 aria-disabled:opacity-100 disabled:faded aria-disabled:faded',
         leadingIcon: 'size-4!',
       },
       variants: {
-        color: {
-          primary: 'wallet-primary hover:wallet-primary-hover',
-          secondary: 'wallet-secondary hover:wallet-secondary-hover',
-        },
         size: {
           md: {
             base: 'px-4 py-2 text-base gap-1.5 leading-5',
@@ -71,11 +69,30 @@ export default defineAppConfig({
           soft: 'hover:bg-accented!',
         },
       },
+      // link buttons keep Nuxt UI's look. UInputNumber uses them for its plus and minus, inside the input
       compoundVariants: [
+        {
+          color: 'primary',
+          variant: boxedButtonVariants,
+          class: 'wallet-primary hover:wallet-primary-hover',
+        },
+        {
+          color: 'secondary',
+          variant: boxedButtonVariants,
+          class: 'wallet-secondary hover:wallet-secondary-hover',
+        },
         {
           size: 'md',
           square: true,
+          variant: boxedButtonVariants,
           class: 'p-2.5',
+        },
+        // in light mode, neutral-900 reads as black
+        {
+          color: 'neutral',
+          variant: 'solid',
+          class:
+            '[--ui-bg-inverted:var(--ui-color-neutral-500)] dark:[--ui-bg-inverted:var(--ui-color-neutral-100)]',
         },
         {
           color: 'neutral',
@@ -157,12 +174,43 @@ export default defineAppConfig({
           color: 'neutral',
           class: { root: '[--alert-color:var(--ui-text-highlighted)]' },
         },
+        // opaque, so an alert over other content doesn't show it through
         {
-          variant: 'soft',
+          variant: ['soft', 'subtle'],
           class: {
             root: 'bg-[color-mix(in_oklab,var(--alert-color)_10%,var(--ui-bg))] text-(--alert-color)',
           },
         },
+        // in light mode, the 500 shades are too pale to read on the tinted background
+        {
+          color: 'success',
+          variant: ['soft', 'subtle'],
+          class: {
+            root: 'text-success-700 dark:text-(--alert-color)',
+          },
+        },
+        {
+          color: 'warning',
+          variant: ['soft', 'subtle'],
+          class: {
+            root: 'text-warning-700 dark:text-(--alert-color)',
+          },
+        },
+        {
+          color: 'error',
+          variant: ['soft', 'subtle'],
+          class: {
+            root: 'text-error-700 dark:text-(--alert-color)',
+          },
+        },
+        {
+          color: 'neutral',
+          variant: ['soft', 'subtle'],
+          class: {
+            root: 'bg-accented',
+          },
+        },
+        { variant: 'outline', class: { root: 'bg-default' } },
       ],
     },
     badge: {

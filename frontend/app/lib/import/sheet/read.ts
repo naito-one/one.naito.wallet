@@ -9,6 +9,16 @@ export interface Sheet {
   rows: Cell[][]
 }
 
+/**
+ * User-facing names of the spreadsheet formats we read
+ */
+export const SPREADSHEET_FORMATS = ['CSV', 'Excel', 'OpenDocument']
+
+/**
+ * Matches the file names we read as a spreadsheet rather than as a wallet export
+ */
+export const SPREADSHEET_EXTENSIONS = /\.(csv|tsv|txt|xls|xlsx|ods)$/i
+
 const TEXT_EXTENSIONS = /\.(csv|tsv|txt)$/i
 
 /**

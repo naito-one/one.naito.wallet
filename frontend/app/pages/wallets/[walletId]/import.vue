@@ -4,7 +4,11 @@ import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
 import { prepareMerge } from '~/lib/import/merge'
 import { MAX_IMPORT_BYTES, detectImport } from '~/lib/import/registry'
-import { readSheets } from '~/lib/import/sheet'
+import {
+  SPREADSHEET_EXTENSIONS,
+  SPREADSHEET_FORMATS,
+  readSheets,
+} from '~/lib/import/sheet'
 import { ImportError, type ImportFailure } from '~/lib/import/types'
 import type { WalletItem } from '~/lib/walletItem'
 import { runAfterRedraw } from '~/utils'
@@ -26,8 +30,6 @@ const item = computed(() =>
   items.value?.find((one) => one.wallet.id === walletId.value),
 )
 
-const SPREADSHEET = /\.(csv|tsv|txt|xls|xlsx|ods)$/i
-
 const file = ref<File | null>(null)
 const importing = shallowRef<ImportFile | null>(null)
 const failure = ref<ImportFailure | null>(null)
@@ -37,11 +39,12 @@ const reading = ref(false)
  * Read the chosen file: a spreadsheet to import rows from, or a wallet export to merge
  */
 async function read(chosen: File | null | undefined) {
-  failure.value = null
   const wallet = item.value?.wallet
+  // we clear the file once read, which must not clear its failure
   if (!chosen || !wallet) {
     return
   }
+  failure.value = null
   if (chosen.size > MAX_IMPORT_BYTES) {
     failure.value = 'tooLarge'
     file.value = null
@@ -51,7 +54,7 @@ async function read(chosen: File | null | undefined) {
   // draw the dropzone as loading before reading a possibly large file
   await runAfterRedraw()
   try {
-    importing.value = SPREADSHEET.test(chosen.name)
+    importing.value = SPREADSHEET_EXTENSIONS.test(chosen.name)
       ? {
           kind: 'sheet',
           sheets: await readSheets(
@@ -78,7 +81,6 @@ async function read(chosen: File | null | undefined) {
 
 watch(file, read)
 
-const creating = ref(false)
 const exporting = ref<WalletItem | null>(null)
 
 const templates = liveIncrementalQuery(
@@ -115,16 +117,7 @@ async function rename() {
   }
 }
 
-async function remove(template: schema.ImportTemplate) {
-  try {
-    await db
-      .update(schema.importTemplates)
-      .set({ deleted: true })
-      .where(eq(schema.importTemplates.id, template.id))
-  } catch (e) {
-    failed(t('pages.wallets-walletId-import.templateFailed'), e)
-  }
-}
+const deleting = ref<schema.ImportTemplate | null>(null)
 </script>
 
 <template>
@@ -136,12 +129,20 @@ async function remove(template: schema.ImportTemplate) {
     </h2>
 
     <UAlert
-      v-if="item && !item.canWrite"
-      color="warning"
-      variant="subtle"
-      icon="material-symbols:warning-outline-rounded"
-      :description="$t('pages.wallets-walletId-import.readOnly')"
-    />
+      color="neutral"
+      variant="soft"
+      icon="material-symbols:info-outline-rounded"
+    >
+      <template #description>
+        <i18n-t keypath="pages.wallets-walletId-import.newWallet" tag="span">
+          <template v-slot:home>
+            <ULink class="text-primary underline" to="/">{{
+              $t('pages.wallets-walletId-import.homePage')
+            }}</ULink>
+          </template>
+        </i18n-t>
+      </template>
+    </UAlert>
 
     <section>
       <h3 class="text-highlighted font-medium">
@@ -150,25 +151,18 @@ async function remove(template: schema.ImportTemplate) {
       <p class="text-muted text-sm">
         {{ $t('pages.wallets-walletId-import.importDescription') }}
       </p>
-      <UFileUpload
+      <ImportDropzone
         v-model="file"
-        class="mt-2 w-full"
+        class="mt-2"
         accept=".csv,.tsv,.txt,.xls,.xlsx,.ods,.json,application/json"
-        :disabled="reading || !item?.canWrite"
-        :label="$t('pages.wallets-walletId-import.dropzone')"
-        :description="
-          reading ? $t('pages.wallets-walletId-import.reading') : undefined
-        "
+        :reading="reading"
+        :disabled="!item?.canWrite"
       />
-      <p v-if="failure" class="text-error mt-2 text-sm">
-        {{ $t(`components.walletCreateModal.failures.${failure}`) }}
-      </p>
-      <p class="text-muted mt-2 text-sm">
-        {{ $t('pages.wallets-walletId-import.newWallet') }}
-        <ULink class="underline" @click="creating = true">
-          {{ $t('general.createWallet') }}
-        </ULink>
-      </p>
+      <ImportDropzoneNote
+        class="mt-2"
+        :failure="failure"
+        :first="SPREADSHEET_FORMATS"
+      />
     </section>
 
     <section>
@@ -183,6 +177,7 @@ async function remove(template: schema.ImportTemplate) {
           icon="material-symbols:download-rounded"
           :disabled="!item"
           @click="exporting = item ?? null"
+          block
         >
           {{ $t('pages.wallets-walletId-import.exportWallet') }}
         </UButton>
@@ -191,6 +186,7 @@ async function remove(template: schema.ImportTemplate) {
           color="neutral"
           variant="soft"
           disabled
+          block
         >
           {{ $t('pages.wallets-walletId-import.exportCsv') }}
         </UButton>
@@ -208,15 +204,15 @@ async function remove(template: schema.ImportTemplate) {
         <li
           v-for="template of templates.rows.value"
           :key="template.id"
-          class="bg-elevated flex items-center rounded-md"
+          class="bg-elevated flex rounded-md"
         >
           <span
-            class="w-0 grow truncate ps-4"
+            class="w-0 grow truncate p-4"
             :class="{ 'text-muted italic': !template.name }"
           >
             {{
               template.name ??
-              $t('pages.wallets-walletId-import.unnamedTemplate', {
+              $t('general.unnamedTemplate', {
                 sheet: template.mapping.sheet,
               })
             }}
@@ -235,7 +231,7 @@ async function remove(template: schema.ImportTemplate) {
             class="w-13 justify-center"
             color="neutral"
             variant="ghost"
-            @click="remove(template)"
+            @click="deleting = template"
           />
         </li>
       </ul>
@@ -243,7 +239,7 @@ async function remove(template: schema.ImportTemplate) {
   </div>
 
   <ImportRowsModal v-if="item" v-model="importing" :wallet="item.wallet" />
-  <WalletCreateModal v-model:open="creating" />
+  <ImportTemplateDeleteModal v-model="deleting" />
   <WalletExportModal
     v-model="exporting"
     :kept-offline="keptOffline.has(walletId)"

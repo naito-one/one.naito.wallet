@@ -102,6 +102,15 @@ export default {
      * Tooltip of the button that opens the menu holding the actions a narrow screen has no room for
      */
     more: 'More actions',
+    /**
+     * Offer shown after the user picks a category for a record, in the record form and on the import page. Accepting gives {category} to the {count} other records of the same {payee}, with money going the same way
+     */
+    samePayee:
+      'Also set the other record from {payee} to {category}? | Also set the {count} other records from {payee} to {category}?',
+    /**
+     * Button accepting the offer to give the picked category to the other records of the same payee
+     */
+    setSamePayee: 'Set',
     recurrences: {
       /**
        * How often a planned payment repeats, in the recurrence field of the record form and in the list of planned payments. {n} is the number of days between two payments
@@ -442,6 +451,10 @@ export default {
      * Label of every button that creates a wallet: the one on the home page, the title of the modal it opens
      */
     createWallet: 'Create wallet',
+    /**
+     * Shown in place of the name of an import template the user didn't name, with the name of the sheet it reads as {sheet}
+     */
+    unnamedTemplate: 'Unnamed template ({sheet})',
     /**
      * Label of every button that creates an account: the one at the end of the accounts page, the one on a wallet's overview, and the title and submit button of the modal they open
      */
@@ -1348,10 +1361,6 @@ export default {
        */
       'wallets-walletId-import': 'Import/Export',
       /**
-       * Shown at the top of the import page when the user may only read the wallet, so importing is disabled
-       */
-      readOnly: 'You can only read this wallet, so you can’t import into it.',
-      /**
        * Heading of the import section
        */
       importTitle: 'Import',
@@ -1359,19 +1368,18 @@ export default {
        * Under the import heading, saying which files the dropzone takes
        */
       importDescription:
-        'Add records from a bank statement (CSV, Excel or OpenDocument spreadsheet), or merge a wallet exported from Naito Wallet or another app.',
+        'Add records from spreadsheets and other money tracking apps into this wallet',
       /**
-       * Label of the dropzone that takes the file to import
+       * Info box at the top of the import page, pointing to the home page, where a wallet can be created from a file
+       *
+       * A link to the home page, named "home page", is interpolated as {home}
        */
-      dropzone: 'Drop a file or click to choose one',
+      newWallet:
+        'To import as a new wallet instead, use the "Create wallet" modal from the {home}.',
       /**
-       * Shown in the dropzone while the chosen file is being read
+       * Name of the link to the home page, interpolated in the info box at the top of the import page
        */
-      reading: 'Reading the file...',
-      /**
-       * Start of the sentence under the dropzone, followed by a link that opens the modal creating a wallet
-       */
-      newWallet: 'Want the file in a wallet of its own instead?',
+      homePage: 'home page',
       /**
        * Heading of the export section
        */
@@ -1380,7 +1388,7 @@ export default {
        * Under the export heading
        */
       exportDescription:
-        'Download the wallet as a file, to keep a backup or to move it elsewhere.',
+        'Export this wallet to make a backup or to use it in another app',
       /**
        * Label of the button that opens the modal exporting the wallet to a file
        */
@@ -1392,16 +1400,12 @@ export default {
       /**
        * Heading of the list of import templates
        */
-      templatesTitle: 'Import templates',
+      templatesTitle: 'Templates',
       /**
        * Under the templates heading, explaining what a template is
        */
       templatesDescription:
-        'How you read a file is remembered, so the next file from the same bank imports in one step. Templates are yours alone and work in all your wallets.',
-      /**
-       * Shown in the list in place of the name of a template the user didn't name, with the name of the sheet it reads as {sheet}
-       */
-      unnamedTemplate: 'Unnamed template ({sheet})',
+        "The app remembers how you read a spreadsheet, so the next file laid out the same way is read the same way. Templates are designed so you don't have to think about them",
       /**
        * Tooltip of the button that renames a template, and title of the modal doing it
        */
@@ -1411,7 +1415,7 @@ export default {
        */
       save: 'Save',
       /**
-       * Title of the error notification shown when a template could not be renamed or deleted
+       * Title of the error notification shown when a template could not be renamed
        */
       templateFailed: 'Changing the template failed',
     },
@@ -1635,15 +1639,6 @@ export default {
       clear: 'Clear',
     },
     recordFormModal: {
-      /**
-       * Toast shown after the user changes the category of a record. It offers to move the {count} other records of the same {payee}, with money going the same way, to {category}
-       */
-      samePayee:
-        'Also move the other record from {payee} to {category}? | Also move the {count} other records from {payee} to {category}?',
-      /**
-       * Button of the toast accepting to move the other records of the same payee
-       */
-      moveSamePayee: 'Move',
       /**
        * Title and submit button of the form when the new entry creates a debt and is a planned payment at the same time
        */
@@ -2087,23 +2082,7 @@ export default {
        * Description under the heading of the import section of the wallet creation form, saying what choosing a file is for
        */
       importDescription:
-        'Migrate from another money trackings app or restore a backup',
-      /**
-       * Label of the box of the wallet creation form a file to import is dropped on or chosen through
-       */
-      dropzone: 'Drop or browse file',
-      /**
-       * Shown under the import box of the wallet creation form while the chosen file is being read, which takes a moment for a file holding years of records
-       */
-      reading: 'Reading the file...',
-      /**
-       * Shown under the import box of the wallet creation form, listing every app a file can be read from. The list is interpolated as {formats}, each app named the way it names itself
-       */
-      formats: 'Supported formats: {formats}',
-      /**
-       * How an app we don't read a file from yet is named in the list of formats, where its name is interpolated as {format}
-       */
-      plannedFormat: '{format} (soon)',
+        'Migrate from another money tracking app or restore a backup',
       /**
        * Name of the detected format of the chosen file, where the format is interpolated as {format} and the version of it the file was written in as {version}
        */
@@ -2116,29 +2095,6 @@ export default {
        * Tooltip of the button that forgets the chosen file, so another one can be chosen
        */
       clear: 'Choose another file',
-      /**
-       * Label of the link to the support page, shown in the wallet creation form after the message saying the chosen file is of no format the app can read
-       */
-      support: 'Ask us to support it',
-      failures: {
-        /**
-         * Shown in the wallet creation form when no format recognises the file chosen for import, followed by a link to the support page
-         */
-        unsupported: 'This file is of no format we can read yet.',
-        /**
-         * Shown in the wallet creation form when the file chosen for import is one of our own backups, written by a newer version of the app than this one
-         */
-        newerVersion:
-          'This backup was written by a newer version of the app. Update the app to import it',
-        /**
-         * Shown in the wallet creation form when the file chosen for import is of a format we read and is damaged, so there is nothing we can take out of it
-         */
-        malformed: 'This file is damaged and cannot be read',
-        /**
-         * Shown in the wallet creation form when the file chosen for import is too large for the app to read at all
-         */
-        tooLarge: 'This file is too large to read',
-      },
     },
     walletExportModal: {
       /**
@@ -2181,15 +2137,76 @@ export default {
       records:
         '{count} record will be exported | {count} records will be exported',
       /**
-       * Label of the button that downloads the file
+       * Label of the button that saves the wallet to a file
        */
-      download: 'Download',
+      export: 'Export',
       /**
        * Title of the error notification shown when the wallet could not be written to a file
        */
       failed: 'Exporting the wallet failed',
     },
+    importDropzone: {
+      /**
+       * Label of the box where the user drops or chooses a file to import, in the wallet creation form and on the import page
+       */
+      label: 'Drop or browse file',
+      /**
+       * Shown in the file import box in place of its label while the chosen file is being read. Reading a file of years of records takes a moment
+       */
+      reading: 'Reading the file...',
+    },
+    importDropzoneNote: {
+      /**
+       * Shown under the file import box, listing every kind of file and app we read. The list is interpolated as {formats}. Each app is spelled the way the app spells its own name
+       */
+      formats: 'Supported formats: {formats}',
+      /**
+       * How an app we don't read a file from yet is named in the list of supported formats, where its name is interpolated as {format}
+       */
+      planned: '{format} (soon)',
+      /**
+       * Label of the link to the support page, shown under the file import box after the message saying the chosen file is of no format the app can read
+       */
+      support: 'Ask us to support it',
+      failures: {
+        /**
+         * Shown under the file import box when no format recognises the chosen file, followed by a link to the support page
+         */
+        unsupported: 'We do not know this file format yet.',
+        /**
+         * Shown under the file import box when the chosen file was exported from a newer version of the app than this one
+         */
+        newerVersion:
+          'This file was exported from a newer version of the app. Update the app to import it',
+        /**
+         * Shown under the file import box when the chosen file is of a format we read, but damaged, so there is nothing we can take out of it
+         */
+        malformed: 'This file is damaged and cannot be read',
+        /**
+         * Shown under the file import box when the chosen file is too large for the app to read at all
+         */
+        tooLarge: 'This file is too large to read',
+      },
+    },
+    importTemplateDeleteModal: {
+      /**
+       * Title of the modal to confirm the deletion of an import template. The name of the template is interpolated as {name}
+       */
+      title: 'Delete the template "{name}"?',
+      /**
+       * Paragraph of the modal saying what deleting an import template changes
+       */
+      deleting: 'Previous decisions on how to import its files will be lost.',
+      /**
+       * Title of the error notification shown when deleting the import template fails
+       */
+      failed: 'Could not delete the template',
+    },
     importRowsModal: {
+      /**
+       * Title of the import modal, followed by the name of the current step once the chosen file is ready
+       */
+      title: 'Importer',
       steps: {
         /**
          * Title of the import modal while the user says what each column of the file holds
@@ -2205,13 +2222,35 @@ export default {
         rows: 'Rows',
       },
       /**
+       * Shown with a spinner when the import modal opens, while it gets the chosen file ready. Reading a template and the wallet's accounts, categories and labels can take a moment
+       */
+      preparing: 'Preparing your import...',
+      /**
+       * Name of the current step in the title of the import modal, followed by its position. The step name is interpolated as {step}, its number as {current} and the number of steps as {total}
+       */
+      stepNumber: '{step} ({current}/{total})',
+      /**
+       * Heading on the first step of the import modal, above the table where the user says what each column of the file holds
+       */
+      mappingTitle: 'Mapping',
+      /**
        * Label of the field picking which sheet of a workbook to import
        */
       sheet: 'Sheet',
       /**
-       * Shown above the columns when a template the user saved before reads this file
+       * Shown under the columns when a template the user saved before reads this file
        */
-      templateUsed: 'Read with your template for files like this one.',
+      templateUsed: 'Read with a template for files like this one.',
+      skipped: {
+        /**
+         * Shown on the second step of the import modal when it opened there, because a template the user saved before read the columns
+         */
+        mapping: 'Step 1 was skipped because a template was used.',
+        /**
+         * Shown on the third step of the import modal when it opened there, because a template the user saved before read the columns and every account, category and label
+         */
+        rows: 'Steps 1 and 2 were skipped because a template was used.',
+      },
       /**
        * Label of the switch that picks a category for each row from its text and the wallet's history
        */
@@ -2220,7 +2259,7 @@ export default {
        * Under the switch picking categories automatically
        */
       autoCategoriseDescription:
-        'From the categories you used before for the same payee, then from keywords. Other rows go to "Missing".',
+        'From the categories you used before for the same payee, then from keywords. Other money coming in goes to "Income", or to "Refunds" when it looks like a purchase, and other money going out goes to "Missing".',
       /**
        * Shown when the columns hold no date or no amount yet, so the user can't go on
        */
@@ -2271,13 +2310,30 @@ export default {
        * Title of the error notification shown when the rows were imported, but remembering how the file was read for next time failed
        */
       templateFailed: 'Could not remember how this file was read',
+      /**
+       * Title of the confirmation shown when the user closes the import modal before importing
+       */
+      discardTitle: 'Discard the import?',
+      /**
+       * Body of the confirmation shown when the user closes the import modal before importing
+       */
+      discardDescription:
+        'The columns, mapping and rows you chose for this file will be lost.',
+      /**
+       * Button of the confirmation that closes it and returns to the import modal
+       */
+      keepImporting: 'Keep importing',
+      /**
+       * Button of the confirmation that closes the import modal without importing
+       */
+      discard: 'Discard',
     },
     importColumns: {
       /**
        * Above the columns of the file
        */
       description:
-        'Check what each column holds. Columns set to "Ignore" are not imported.',
+        'We tried to choose the best parameters automatically. Check that the columns are mapped correctly. Columns set to "Ignore" are not imported.',
       /**
        * Shown above a column whose file has no header, with the column's position as {n}
        */
@@ -2299,17 +2355,21 @@ export default {
         currency: 'Currency',
       },
       /**
+       * Heading above the fields saying how to read the file: which rows are headers, and how it writes dates and numbers
+       */
+      parsingTitle: 'Parsing',
+      /**
+       * Heading above the switches that find the payee in the description and pick a category for each row
+       */
+      smartImportTitle: 'Smart import options',
+      /**
        * Label of the field holding which row of the file names the columns
        */
-      header: 'Header row',
-      /**
-       * Under the header row field
-       */
-      headerDescription: '0 if the file has none',
+      header: 'Header rows',
       /**
        * Label of the field picking in which order the file writes dates
        */
-      dateOrder: 'Date order',
+      dateOrder: 'Date format',
       /**
        * Orders a file can write dates in, shown as examples of the 3rd of November 2026
        */
@@ -2321,7 +2381,7 @@ export default {
       /**
        * Label of the field picking which mark separates the cents in the file's amounts
        */
-      decimal: 'Decimal mark',
+      decimal: 'Number format',
       /**
        * Decimal marks a file can use, shown as examples
        */
@@ -2332,19 +2392,19 @@ export default {
       /**
        * Label of the switch that reads the payee out of the description and removes card numbers and references from it
        */
-      cleanText: 'Find the payee in the description',
+      cleanText: 'Separate the payee from the description',
       /**
        * Under the switch finding the payee
        */
       cleanTextDescription:
-        'Moves the merchant to the payee and drops card numbers, references and dates from the description.',
+        'Moves the merchant to the payee field. Also drops card numbers, references and dates from the description. If turned off, the raw column chosen above is used as description and payee is empty.',
     },
     importMapping: {
       /**
        * Above the lists of accounts, categories and labels the file names
        */
       description:
-        'Pick what each value of the file becomes in this wallet. Values matching by name are already picked.',
+        "We tried to map automatically to existing elements. Check that the elements are mapped correctly. If they don't exist, you can set them to create new ones.",
       /**
        * Heading of the accounts the file names
        */
@@ -2411,16 +2471,7 @@ export default {
        * Tooltip of the warning on a row whose currency is not its account's
        */
       currencyMismatch:
-        'The file gives another currency than the account’s. The amount is imported as it is.',
-      /**
-       * Offer shown after the user picks a category for a row. Accepting gives {category} to the {count} other rows of the same {payee}, with money going the same way
-       */
-      samePayee:
-        'Also file the other row from {payee} under {category}? | Also file the {count} other rows from {payee} under {category}?',
-      /**
-       * Button accepting the offer to give the picked category to the other rows of the same payee
-       */
-      applySamePayee: 'Apply',
+        "The currency from the file does not match the account's currency. The value will be imported as-is, and might be wrong.",
     },
     walletEditModal: {
       /**
@@ -3043,7 +3094,7 @@ export default {
        *
        * A link to the page explaining Naito Wallet's commitments, named "forever", is interpolated as {forever}, and the price of the service as {price}
        */
-      base: "Free, {forever}. The only thing you're missing out on is realtime encrypted syncing and sharing. Want it? Create an account and pay for as many months as you like, at {price}. We will remind you to backup, read security announcements, and tell you when a new version was released. Otherwise, this is the only annoying message you'll see across the entire app. Now enjoy!",
+      base: "Free, {forever}. The only thing you're missing out on is realtime encrypted syncing and sharing. Want it? Create an account and pay for as many months as you like, at {price}. We will remind you to make a backup, read security announcements, and tell you when a new version was released. Otherwise, this is the only annoying message you'll see across the entire app. Now enjoy!",
       /**
        * Name of the link to the page explaining Naito Wallet's commitments, interpolated in the notice shown on the home page when the app is used without an account, which starts with "Free, forever"
        */
@@ -3498,10 +3549,10 @@ export default {
        */
       paidTime: 'Any time left on your account is lost.',
       /**
-       * Paragraph of the account deletion modal, above the button that downloads every wallet. A link to the documentation about portability, named "in another app", is interpolated as {portability}
+       * Paragraph of the account deletion modal, above the button that exports every wallet. A link to the documentation about portability, named "in another app", is interpolated as {portability}
        */
       backup:
-        'Download your wallets first to keep a copy. You can import them again into a new account, use them offline or {portability}.',
+        'Export your wallets first to keep a copy. You can import them again into a new account, use them offline or {portability}.',
       /**
        * Name of the link to the documentation about portability, interpolated in the paragraph of the account deletion modal, which ends with "use them offline or in another app"
        */
@@ -3511,19 +3562,19 @@ export default {
        */
       portabilityTooltip: 'Read about Naito Wallet portability',
       /**
-       * Label of the button in the account deletion modal that downloads every wallet on this device, one file each
+       * Label of the button in the account deletion modal that exports every wallet on this device, one file each
        */
-      download: 'Download all wallets',
+      export: 'Export all wallets',
       /**
-       * Label of the download button in the account deletion modal once the wallets were downloaded, when it can't be pressed again
+       * Label of the export button in the account deletion modal once the wallets were exported. The button can't be pressed again
        */
-      downloaded: 'Wallets downloaded',
+      exported: 'Wallets exported',
       /**
-       * Title of the error notification shown when downloading the wallets from the account deletion modal fails
+       * Title of the error notification shown when exporting the wallets from the account deletion modal fails
        */
-      downloadFailed: 'Downloading the wallets failed',
+      exportFailed: 'Exporting the wallets failed',
       /**
-       * Warning in the account deletion modal after the download, when this device doesn't hold all of some wallets and cannot download the rest. Their names are interpolated as {names}
+       * Warning in the account deletion modal after the export, when this device doesn't hold all of some wallets and cannot download the rest. Their names are interpolated as {names}
        */
       incomplete:
         "This device doesn't hold all of {names}, and cannot download the rest, so their files are incomplete. There is nothing you can do about this.",

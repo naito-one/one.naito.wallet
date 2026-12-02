@@ -928,7 +928,7 @@ async function offerSamePayee(before: schema.Record) {
   }
   toast.add({
     title: t(
-      'components.recordFormModal.samePayee',
+      'general.samePayee',
       {
         count,
         payee: record.payee ?? record.description,
@@ -938,7 +938,7 @@ async function offerSamePayee(before: schema.Record) {
     ),
     actions: [
       {
-        label: t('components.recordFormModal.moveSamePayee'),
+        label: t('general.setSamePayee'),
         onClick: () =>
           db
             .transaction((tx) =>

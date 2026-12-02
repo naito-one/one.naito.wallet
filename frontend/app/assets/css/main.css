@@ -57,6 +57,8 @@
   --color-problem: #e9c8d3;
 
   --animate-small-ping: small-ping 1s cubic-bezier(0, 0, 0.2, 1) forwards;
+  /* the delay keeps a loader hidden when the work finishes quickly, so it never flashes */
+  --animate-delayed-fade-in: fade-in 300ms ease-out 200ms both;
 }
 @utility wallet-primary {
   @apply bg-linear-to-r from-emerald-600 via-green-500 to-teal-400 bg-size-[200%] bg-top-left font-medium text-emerald-50! transition-[background-position,color] duration-300;
@@ -72,6 +74,18 @@
 
 @utility wallet-secondary-hover {
   @apply bg-bottom-right text-black;
+}
+
+/* unlike opacity, stays opaque, so a disabled button over other content doesn't show it through */
+@utility faded {
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: color-mix(in oklab, var(--ui-bg) 50%, transparent);
+    pointer-events: none;
+  }
 }
 
 @utility stripes {
@@ -199,6 +213,12 @@ body {
       width: 1em;
       height: 1em;
     }
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
   }
 }
 

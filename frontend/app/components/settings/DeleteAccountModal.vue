@@ -20,9 +20,9 @@ const { items, keptOffline } = useWalletItems('')
 const exportable = computed(() => items.value?.filter((item) => !item.unopened))
 
 const busy = ref(false)
-const downloading = ref(false)
+const exporting = ref(false)
 /**
- * Names of the wallets the last download couldn't complete. Null before the user downloaded
+ * Names of the wallets the last export couldn't complete. Null before the user exported
  */
 const incomplete = ref<string[] | null>(null)
 const incompleteNames = computed(() =>
@@ -30,29 +30,29 @@ const incompleteNames = computed(() =>
 )
 const username = ref('')
 
-useModalHistory(open, () => !busy.value && !downloading.value)
+useModalHistory(open, () => !busy.value && !exporting.value)
 
 watch(open, (value) => {
   if (!value) {
     incomplete.value = null
     username.value = ''
-    downloaded.value = false
+    exported.value = false
   }
 })
 
-const downloaded = ref(false)
+const exported = ref(false)
 
 /**
- * Download every wallet this device holds, one file per wallet
+ * Export every wallet this device holds, one file per wallet
  *
  * We first download the missing rows of each wallet when we can
  */
-async function onDownload() {
+async function onExport() {
   const all = exportable.value
-  if (downloading.value || !all) {
+  if (exporting.value || !all) {
     return
   }
-  downloading.value = true
+  exporting.value = true
   await runAfterRedraw()
   try {
     const missing: string[] = []
@@ -66,11 +66,11 @@ async function onDownload() {
       }
     }
     incomplete.value = missing
-    downloaded.value = true
+    exported.value = true
   } catch (e) {
-    failed(t('components.settingsDeleteAccountModal.downloadFailed'), e)
+    failed(t('components.settingsDeleteAccountModal.exportFailed'), e)
   } finally {
-    downloading.value = false
+    exporting.value = false
   }
 }
 
@@ -143,27 +143,27 @@ async function onDelete() {
             block
             variant="soft"
             :icon="
-              downloaded
+              exported
                 ? 'material-symbols:check-rounded'
                 : 'material-symbols:download-rounded'
             "
-            :loading="downloading"
-            :disabled="busy || downloaded"
-            @click="onDownload"
+            :loading="exporting"
+            :disabled="busy || exported"
+            @click="onExport"
             color="secondary"
             class="mt-6"
           >
             {{
-              downloaded
-                ? $t('components.settingsDeleteAccountModal.downloaded')
-                : $t('components.settingsDeleteAccountModal.download')
+              exported
+                ? $t('components.settingsDeleteAccountModal.exported')
+                : $t('components.settingsDeleteAccountModal.export')
             }}
           </UButton>
         </template>
         <UAlert
           v-if="incomplete && incomplete.length > 0"
           color="warning"
-          variant="subtle"
+          variant="soft"
           icon="material-symbols:warning-outline-rounded"
           :description="
             $t('components.settingsDeleteAccountModal.incomplete', {
@@ -201,7 +201,7 @@ async function onDelete() {
             block
             icon="material-symbols:delete-outline-rounded"
             :loading="busy"
-            :disabled="downloading || username !== session?.username"
+            :disabled="exporting || username !== session?.username"
             @click="onDelete"
           >
             {{ $t('components.settingsDeleteAccountModal.delete') }}

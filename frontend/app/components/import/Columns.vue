@@ -70,10 +70,6 @@ function patch(fields: Partial<ReadSettings>) {
 
 <template>
   <div class="flex flex-col gap-4">
-    <p class="text-muted text-sm">
-      {{ $t('components.importColumns.description') }}
-    </p>
-
     <div class="overflow-x-auto">
       <table class="text-sm">
         <thead>
@@ -124,11 +120,11 @@ function patch(fields: Partial<ReadSettings>) {
       </table>
     </div>
 
+    <h3 class="text-highlighted font-medium">
+      {{ $t('components.importColumns.parsingTitle') }}
+    </h3>
     <div class="grid gap-4 sm:grid-cols-3">
-      <UFormField
-        :label="$t('components.importColumns.header')"
-        :description="$t('components.importColumns.headerDescription')"
-      >
+      <UFormField :label="$t('components.importColumns.header')">
         <UInputNumber
           v-model="headerNumber"
           :min="0"
@@ -153,6 +149,9 @@ function patch(fields: Partial<ReadSettings>) {
       </UFormField>
     </div>
 
+    <h3 class="text-highlighted font-medium">
+      {{ $t('components.importColumns.smartImportTitle') }}
+    </h3>
     <USwitch
       :model-value="settings.cleanText"
       :label="$t('components.importColumns.cleanText')"

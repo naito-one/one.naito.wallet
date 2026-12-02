@@ -76,9 +76,13 @@ function decide(kind: keyof Sources, source: string, decision: string) {
 
 <template>
   <div class="flex flex-col gap-6">
-    <p class="text-muted text-sm">
-      {{ $t('components.importMapping.description') }}
-    </p>
+    <UAlert
+      color="success"
+      variant="soft"
+      icon="material-symbols:check-circle-outline-rounded"
+      :description="$t('components.importMapping.description')"
+    />
+
     <section v-for="group in groups" :key="group.kind">
       <h3 class="text-highlighted mb-2 font-medium">
         {{ $t(`components.importMapping.${group.kind}`) }}

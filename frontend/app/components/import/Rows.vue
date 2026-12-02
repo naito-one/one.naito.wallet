@@ -141,7 +141,7 @@ const samePayeeOffer = computed(() => {
   const source = offered.value
   return source
     ? t(
-        'components.importRows.samePayee',
+        'general.samePayee',
         {
           count,
           payee: source.shown.payee ?? source.shown.description,
@@ -201,7 +201,26 @@ function statusBadge(row: ReviewedRow) {
 </script>
 
 <template>
-  <div class="flex min-h-0 grow flex-col gap-3">
+  <div class="relative flex min-h-0 grow flex-col gap-3">
+    <UAlert
+      v-if="samePayeeRows.length > 0"
+      color="warning"
+      variant="soft"
+      orientation="horizontal"
+      icon="material-symbols:category-outline-rounded"
+      :title="samePayeeOffer"
+      class="sticky top-0 z-10 mx-auto w-5/6"
+      :actions="[
+        {
+          label: $t('general.setSamePayee'),
+          onClick: applyToSamePayee,
+          size: 'md',
+          color: 'warning',
+        },
+      ]"
+      close
+      @update:open="offered = null"
+    />
     <div class="flex flex-wrap gap-2">
       <UButton
         v-for="item in filters"
@@ -232,22 +251,6 @@ function statusBadge(row: ReviewedRow) {
         {{ $t('components.importRows.checkNone') }}
       </UButton>
     </div>
-
-    <UAlert
-      v-if="samePayeeRows.length > 0"
-      color="primary"
-      variant="subtle"
-      orientation="horizontal"
-      :title="samePayeeOffer"
-      :actions="[
-        {
-          label: $t('components.importRows.applySamePayee'),
-          onClick: applyToSamePayee,
-        },
-      ]"
-      close
-      @update:open="offered = null"
-    />
 
     <UScrollArea
       v-slot="{ item: row }"
