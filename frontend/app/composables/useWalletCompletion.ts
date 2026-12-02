@@ -14,12 +14,13 @@ export default function useWalletCompletion() {
   /**
    * Returns true if the server can still send us the rest of the wallet
    *
-   * Not if access is revoked, if we have no key or an unverified issuer, or if a rotation blocks the streams
+   * Not if the app is offline, if access is revoked, if we have no key or an unverified issuer, or if a rotation blocks the streams
    */
   function canDownload(item: WalletItem): boolean {
     return Boolean(
       session.value &&
       $sync.status.online &&
+      !$sync.status.offline &&
       !item.revoked &&
       !item.unopened &&
       item.hasKey &&
