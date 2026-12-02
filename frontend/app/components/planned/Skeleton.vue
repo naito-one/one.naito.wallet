@@ -5,7 +5,7 @@
       <div class="flex grow flex-col items-start">
         <USkeleton class="my-1 h-4 w-40" />
         <USkeleton
-          class="my-1 h-8 w-[min(100%,15rem)] min-[450px]:h-4 min-[450px]:w-[min(100%,20rem)]"
+          class="xs:h-4 xs:w-[min(100%,20rem)] my-1 h-8 w-[min(100%,15rem)]"
         />
       </div>
       <div class="flex shrink-0 flex-col items-end">

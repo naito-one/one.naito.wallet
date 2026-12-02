@@ -126,16 +126,11 @@ async function copy(item: WalletItem) {
 
 <template>
   <div
-    class="flex w-full grow flex-col items-center p-7 pt-16 sm:mx-auto sm:max-w-lg md:max-w-xl"
+    class="flex w-full grow flex-col items-center p-7 sm:mx-auto sm:max-w-lg md:max-w-xl"
   >
-    <div class="flex items-center gap-2">
-      <h1 class="font-logo text-7xl">naito wallet</h1>
-    </div>
-    <h2 class="text-muted mt-2 text-center text-lg">
-      {{ $t('nuxtSiteConfig.description') }}
-    </h2>
+    <LogoHeader />
 
-    <ul class="mt-8 flex w-full flex-col gap-2">
+    <ul class="flex w-full flex-col gap-2">
       <li
         v-if="!items || (loading && items.length === 0)"
         class="bg-elevated flex animate-pulse items-center rounded-md"

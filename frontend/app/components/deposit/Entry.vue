@@ -119,7 +119,7 @@ const date = computed(() => {
 })
 
 /**
- * Action on the deposit. Shown as a button, or in the overflow menu below the `sm` breakpoint
+ * Action on the deposit. Shown as a button, or in the overflow menu below the `xs` breakpoint
  */
 interface Action {
   icon: string
@@ -203,14 +203,14 @@ const menu = computed<DropdownMenuItem[]>(() =>
         v-for="action of actions"
         :key="action.icon"
         :label="action.text"
-        class="w-13 justify-center max-[500px]:hidden"
+        class="max-xs:hidden w-13 justify-center"
         color="neutral"
         variant="ghost"
         :loading="action.loading"
         :icon="action.icon"
         @click="action.select()"
       />
-      <!-- below 500px, every action goes in the overflow menu -->
+      <!-- below the `xs` breakpoint, every action goes in the overflow menu -->
       <UDropdownMenu arrow :items="menu">
         <IconButton
           :label="t('general.more')"
@@ -219,7 +219,7 @@ const menu = computed<DropdownMenuItem[]>(() =>
           color="neutral"
           variant="ghost"
           :loading="cancelling"
-          class="w-13 justify-center min-[500px]:hidden"
+          class="xs:hidden w-13 justify-center"
         />
       </UDropdownMenu>
     </div>

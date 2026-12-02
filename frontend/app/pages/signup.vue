@@ -104,21 +104,9 @@ onMounted(() => {
 </script>
 
 <template>
-  <div
-    class="flex h-full w-full flex-col items-center p-7 pt-16 sm:mx-auto sm:w-md"
-  >
-    <div class="flex items-center gap-2">
-      <h1 class="font-logo text-7xl">naito wallet</h1>
-    </div>
-    <h2 class="text-muted mt-2 text-center text-lg">
-      {{ $t('nuxtSiteConfig.description') }}
-    </h2>
-    <UForm
-      :schema="schema"
-      :state="state"
-      @submit="onSubmit"
-      class="mt-8 w-full"
-    >
+  <div class="flex h-full w-full flex-col items-center p-7 sm:mx-auto sm:w-md">
+    <LogoHeader />
+    <UForm :schema="schema" :state="state" @submit="onSubmit" class="w-full">
       <h3 class="text-toned font-header text-center text-xl">
         {{ $t('pages.signup.signup') }}
       </h3>

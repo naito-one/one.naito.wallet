@@ -35,6 +35,8 @@ export default function useServiceWorker() {
         ]),
       icon: 'material-symbols:rocket-launch-outline-rounded',
       duration: 0,
+      // the user can delay the update, but not dismiss it
+      close: false,
       actions: [
         {
           label: t('general.appUpdate.reload'),
@@ -62,5 +64,9 @@ export default function useServiceWorker() {
       })
     })
     setInterval(() => registration.update(), UPDATE_CHECK_INTERVAL)
+    // the browser freezes or slows the timers of a hidden page. We check again when the app comes back to the front
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') registration.update()
+    })
   })
 }

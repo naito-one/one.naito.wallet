@@ -858,10 +858,6 @@ export default {
          */
         tagline: 'Single price',
         /**
-         * Shown under the heading of the card presenting the subscription
-         */
-        description: 'Cheap and sustainable',
-        /**
          * Shown right after the monthly price of the subscription, such as "CHF 3"
          */
         perMonth: '/month',

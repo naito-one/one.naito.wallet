@@ -186,7 +186,7 @@ async function onDelete() {
             class="w-full"
           />
         </UFormField>
-        <div class="mt-3 flex gap-2">
+        <div class="xs:flex-row mt-3 flex flex-col gap-2">
           <UButton
             color="neutral"
             block

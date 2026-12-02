@@ -76,7 +76,10 @@ async function createLink() {
       <h3 class="text-muted mt-2 text-center text-lg">
         {{ $t('pages.share.greetingLink.description') }}
       </h3>
-      <form class="mt-6 flex items-end gap-2" @submit.prevent="createLink">
+      <form
+        class="xs:flex-row xs:items-end mt-6 flex flex-col gap-2"
+        @submit.prevent="createLink"
+      >
         <UFormField
           :label="$t('pages.share.greetingLink.nickname')"
           name="nickname"
@@ -93,6 +96,7 @@ async function createLink() {
             :loading="busyCreatingLink"
             type="submit"
             leading-icon="material-symbols:ar-stickers-outline"
+            :ui="{ base: 'justify-center' }"
             >{{ $t('pages.share.greetingLink.create') }}</UButton
           >
         </UTooltip>

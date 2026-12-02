@@ -68,6 +68,8 @@ AdminToken: "<token>"
 
 The bank account shown for bank and cash deposits is built into the frontend from `NUXT_PUBLIC_DEPOSIT_*` variables. Copy `frontend/.env.example` to `frontend/.env`, whose placeholders are enough to develop with.
 
+`scripts/seed-deposits.sh <username>` replaces the deposits of a local account with one deposit in each state the subscription page shows, without going through PostFinance.
+
 ### Browser debugging scripts
 
 Four scripts in `scripts/` drive a real Chrome over the DevTools protocol, for the things a tab only does when it is frozen, restored or sharing a database with another tab. None of them runs automatically, and none is a test. Each takes `CHROME` for the browser binary and needs Node 22 or later for its global `WebSocket`; each one's own comment says what its output means.

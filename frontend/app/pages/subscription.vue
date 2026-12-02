@@ -149,9 +149,6 @@ function onCancelled(id: string) {
         <h4 class="mb-1 text-2xl font-medium">
           {{ t('pages.subscription.offer.tagline') }}
         </h4>
-        <p class="text-muted mb-3">
-          {{ t('pages.subscription.offer.description') }}
-        </p>
         <p>
           <span class="text-highlighted text-4xl font-bold">{{
             priceFormatted
