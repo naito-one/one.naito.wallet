@@ -35,6 +35,10 @@ function defaults(): Preferences {
 }
 
 function read(): Preferences {
+  // prerendering runs in Node. Reading Node's experimental localStorage prints a warning
+  if (import.meta.server) {
+    return defaults()
+  }
   try {
     const stored = localStorage.getItem(STORAGE_KEY)
     if (!stored) {
@@ -44,7 +48,7 @@ function read(): Preferences {
     // if any setting is invalid, we fall back to the defaults for all of them
     return parsed.success ? parsed.data : defaults()
   } catch {
-    // no storage outside a browser, and a browser may refuse access
+    // a browser may refuse access
     return defaults()
   }
 }

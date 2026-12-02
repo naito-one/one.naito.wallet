@@ -125,6 +125,9 @@ export default defineNuxtConfig({
       ],
       exclude: ['@electric-sql/pglite'],
     },
+    // the timing report only lists plugins we expect to be slow: i18n, the Vue compiler and the PGlite worker
+    build: { rolldownOptions: { checks: { pluginTimings: false } } },
+    worker: { rolldownOptions: { checks: { pluginTimings: false } } },
   },
 
   hooks: {
@@ -308,7 +311,6 @@ export default defineNuxtConfig({
           content:
             'money tracking, expense tracker, budget, personal finance, shared expenses, debts, end-to-end encrypted, local-first, privacy, offline, self-hosted',
         },
-        { property: 'og:site_name', content: appName },
         { property: 'og:title', content: appName },
         { property: 'og:description', content: en.nuxtSiteConfig.description },
         { property: 'og:image:width', content: '1200' },

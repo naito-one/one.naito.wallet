@@ -114,6 +114,10 @@ interface PeerKeys {
 const STORAGE_KEY = 'nt1:wallet:session'
 
 function read(): Session | null {
+  // prerendering runs in Node. Reading Node's experimental localStorage prints a warning
+  if (import.meta.server) {
+    return null
+  }
   try {
     const stored = localStorage.getItem(STORAGE_KEY)
     const session = stored ? (JSON.parse(stored) as Session) : null
