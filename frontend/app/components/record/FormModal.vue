@@ -948,15 +948,21 @@ async function offerSamePayee(before: schema.Record) {
       },
       count,
     ),
+    close: false,
     actions: [
       {
-        label: t('general.setSamePayee'),
+        label: t('general.acceptSamePayee'),
         onClick: () =>
           db
             .transaction((tx) =>
               moveSamePayee(tx, props.walletId, record.id, record.categoryId!),
             )
             .catch((e) => failed(t('components.recordFormModal.failed'), e)),
+      },
+      {
+        label: t('general.declineSamePayee'),
+        color: 'neutral',
+        variant: 'outline',
       },
     ],
   })

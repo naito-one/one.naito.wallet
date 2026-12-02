@@ -250,6 +250,7 @@ export default defineNuxtConfig({
         'material-symbols:date-range-outline-rounded',
         'material-symbols:handshake-outline-rounded',
         'material-symbols:category-outline-rounded',
+        'material-symbols:celebration-outline-rounded',
         'material-symbols:label-outline-rounded',
         'material-symbols:home-outline-rounded',
         'material-symbols:question-mark-rounded',

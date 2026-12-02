@@ -110,7 +110,11 @@ export default {
     /**
      * Button accepting the offer to give the picked category to the other records of the same payee
      */
-    setSamePayee: 'Set',
+    acceptSamePayee: 'Yes',
+    /**
+     * Button dismissing the offer to give the picked category to the other records of the same payee
+     */
+    declineSamePayee: 'No',
     recurrences: {
       /**
        * How often a planned payment repeats, in the recurrence field of the record form and in the list of planned payments. {n} is the number of days between two payments
@@ -2272,15 +2276,11 @@ export default {
       /**
        * Label of the field naming the template saved with the import
        */
-      templateName: 'Template name',
+      templateName: 'Custom template name',
       /**
        * Under the template name field
        */
-      templateNameDescription: 'Optional, to find it in the list of templates',
-      /**
-       * Label of the switch that updates the template the file was read with, instead of saving another
-       */
-      updateTemplate: 'Update the template',
+      templateNameDescription: 'Optional, to recognize it later',
       /**
        * Shown when some picked rows have no category, because the wallet has no "Missing" category. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
        */
@@ -2327,6 +2327,11 @@ export default {
        * Button of the confirmation that closes the import modal without importing
        */
       discard: 'Discard',
+      /**
+       * Above the tabs of the import's rows step, saying what will be imported and what is worth checking first. Categorised, Missing, Warnings and Skipped are the names of the tabs
+       */
+      rowsDescription:
+        'Every row except the Skipped ones will be imported. We picked a category wherever we could, and you can fix the rest now or later. Before importing, check Warnings for rows that look odd, and Skipped for rows we left out by mistake.',
     },
     importColumns: {
       /**
@@ -2432,24 +2437,47 @@ export default {
     },
     importRows: {
       /**
-       * Buttons showing only the rows of one kind, with how many there are as {count}
+       * Tabs of the import's rows step. Each tab shows how many rows it lists. The first three tabs list rows to import, and Skipped lists the rows left out
        */
-      filters: {
-        all: 'All ({count})',
-        new: 'New ({count})',
-        duplicate: 'Possible duplicates ({count})',
-        imported: 'Already imported ({count})',
-        deleted: 'Deleted ({count})',
-        unreadable: 'Unreadable ({count})',
+      tabs: {
+        categorised: 'Categorised',
+        missing: 'Missing',
+        warnings: 'Warnings',
+        skipped: 'Skipped',
       },
       /**
-       * Label of the button that picks every row shown
+       * Under the tabs, telling the user what to do with the rows of the selected tab
        */
-      checkAll: 'Select all',
+      hints: {
+        categorised:
+          'We picked these from your past records and from keywords. Change any that look wrong.',
+        missing:
+          'Once you pick a category, the row leaves this list. To do it later, filter the records page by the "Missing" category.',
+        warnings:
+          'Check the reason on each row, and remove those you do not want to import.',
+        skipped: 'Add the ones you want, except unreadable rows.',
+      },
       /**
-       * Label of the button that unpicks every row shown
+       * Shown with a celebration icon in place of the rows when the selected tab holds none
        */
-      checkNone: 'Select none',
+      empty: {
+        categorised: 'No row to import has a category yet.',
+        missing: 'Every row to import has a category!',
+        warnings: 'No row to import needs a second look!',
+        skipped: 'Every row will be imported!',
+      },
+      /**
+       * Shown with a celebration icon under the last row of a long list
+       */
+      end: 'That was the last of them!',
+      /**
+       * Label of the button adding every row of the skipped tab to the import
+       */
+      addAll: 'Add all to the import',
+      /**
+       * Label of the button removing every row of the selected tab from the import
+       */
+      removeAll: 'Remove all from the import',
       /**
        * Accessible name of the checkbox picking a row
        */
@@ -2459,7 +2487,7 @@ export default {
        */
       noDate: 'No date',
       /**
-       * Badge on a row, saying why it is not picked
+       * Badge on a row, saying why it was left out of the import at first
        */
       statuses: {
         duplicate: 'Possible duplicate',
@@ -2468,7 +2496,11 @@ export default {
         unreadable: 'Unreadable',
       },
       /**
-       * Tooltip of the warning on a row whose currency is not its account's
+       * Badge on a row whose currency is not its account's
+       */
+      otherCurrency: 'Other currency',
+      /**
+       * Tooltip of the badge on a row whose currency is not its account's
        */
       currencyMismatch:
         "The currency from the file does not match the account's currency. The value will be imported as-is, and might be wrong.",
@@ -3469,6 +3501,12 @@ export default {
        * Title of the error notification shown when storing the label fails
        */
       failed: 'Could not store the label',
+    },
+    labelPicker: {
+      /**
+       * Shown in the dropdown of the labels field of the record form when no label has the typed name, before a preview of the label it creates and selects
+       */
+      create: 'Create',
     },
     labelDeleteModal: {
       /**

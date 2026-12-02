@@ -2,13 +2,9 @@
 import { DateTime } from 'luxon'
 import * as schema from '~/db/schema'
 import { samePayee, type CategorisedRow } from '~/lib/import/categorise'
-import type {
-  PickedCategory,
-  ReviewedRow,
-  RowStatus,
-} from '~/lib/import/review'
+import type { PickedCategory, ReviewedRow } from '~/lib/import/review'
 
-const { rows, accounts, categories } = defineProps<{
+const { rows, accounts, categories, missingId, scroller } = defineProps<{
   rows: ReviewedRow[]
   /**
    * Name and currency of every account a row can go into, created ones included
@@ -18,6 +14,14 @@ const { rows, accounts, categories } = defineProps<{
    * Categories a row can be booked under, created ones included
    */
   categories: schema.Category[]
+  /**
+   * Id of the wallet's Missing category. Rows we could not categorise are put there
+   */
+  missingId: string
+  /**
+   * Element whose scrolling moves the list. Null until it is mounted
+   */
+  scroller: HTMLElement | null
 }>()
 
 /**
@@ -34,33 +38,76 @@ const picked = defineModel<Map<number, PickedCategory>>('picked', {
 
 const { t, locale } = useI18n()
 
-type Filter = 'all' | RowStatus
+const TABS = ['categorised', 'missing', 'warnings', 'skipped'] as const
+type Tab = (typeof TABS)[number]
 
-const filter = ref<Filter>('all')
+function categoryOf(row: ReviewedRow) {
+  return picked.value.get(row.key)?.categoryId ?? row.categoryId
+}
 
-const counts = computed(() => {
-  const byStatus = new Map<Filter, number>([['all', rows.length]])
-  for (const row of rows) {
-    byStatus.set(row.status, (byStatus.get(row.status) ?? 0) + 1)
+function isMissing(row: ReviewedRow) {
+  const id = categoryOf(row)
+  return id === null || id === missingId
+}
+
+/**
+ * Returns true if `tab` lists `row`. Only the skipped tab lists rows left out of the import
+ */
+function inTab(row: ReviewedRow, tab: Tab) {
+  const on = checked.value.has(row.key)
+  if (tab === 'skipped') {
+    return !on
   }
-  return byStatus
-})
+  if (!on) {
+    return false
+  }
+  if (tab === 'missing') {
+    return isMissing(row)
+  }
+  if (tab === 'warnings') {
+    return row.currencyMismatch || row.status === 'duplicate'
+  }
+  return !isMissing(row)
+}
 
-const filters = computed(() =>
-  (['all', 'new', 'duplicate', 'imported', 'deleted', 'unreadable'] as const)
-    .filter((value) => value === 'all' || counts.value.has(value))
-    .map((value) => ({
-      value,
-      label: t(`components.importRows.filters.${value}`, {
-        count: counts.value.get(value) ?? 0,
-      }),
-    })),
+const counts = computed(
+  () =>
+    new Map(
+      TABS.map((tab) => [tab, rows.filter((row) => inTab(row, tab)).length]),
+    ),
 )
 
-const shown = computed(() =>
-  filter.value === 'all'
-    ? rows
-    : rows.filter((row) => row.status === filter.value),
+// fixing the rows we could not categorise is the user's main job
+const tab = ref<Tab>(counts.value.get('missing') ? 'missing' : 'categorised')
+
+// the missing and warning counts tell the user whether the import is ready. They stand out until they reach zero
+const tabs = computed(() =>
+  TABS.map((value) => {
+    const count = counts.value.get(value)!
+    return {
+      value,
+      label: t(`components.importRows.tabs.${value}`),
+      badge: {
+        label: String(count),
+        variant: 'subtle',
+        color: 'neutral',
+        size: 'md',
+      },
+    } as const
+  }),
+)
+
+const shown = computed(() => rows.filter((row) => inTab(row, tab.value)))
+
+// rows the bulk button can add or remove. An unreadable row can't be imported
+const toggleable = computed(() =>
+  shown.value.filter((row) => row.status !== 'unreadable'),
+)
+
+// a long list ends with a note telling the user they went through all of it
+const END = 'end'
+const items = computed<(ReviewedRow | typeof END)[]>(() =>
+  shown.value.length > 20 ? [...shown.value, END] : shown.value,
 )
 
 // a single account doesn't need repeating on every row
@@ -68,36 +115,16 @@ const manyAccounts = computed(
   () => new Set(rows.map((row) => row.shown.accountId)).size > 1,
 )
 
-function toggle(row: ReviewedRow, on: boolean) {
+function toggle(keys: number[], on: boolean) {
   const next = new Set(checked.value)
-  if (on) {
-    next.add(row.key)
-  } else {
-    next.delete(row.key)
-  }
-  checked.value = next
-}
-
-/**
- * Check or uncheck every row the filter shows, except unreadable ones
- */
-function checkShown(on: boolean) {
-  const next = new Set(checked.value)
-  for (const row of shown.value) {
-    if (row.status === 'unreadable') {
-      continue
-    }
+  for (const key of keys) {
     if (on) {
-      next.add(row.key)
+      next.add(key)
     } else {
-      next.delete(row.key)
+      next.delete(key)
     }
   }
   checked.value = next
-}
-
-function categoryOf(row: ReviewedRow) {
-  return picked.value.get(row.key)?.categoryId ?? row.categoryId
 }
 
 // the row the user last picked a category for. We offer its category to the other rows of its payee
@@ -201,7 +228,7 @@ function statusBadge(row: ReviewedRow) {
 </script>
 
 <template>
-  <div class="relative flex min-h-0 grow flex-col gap-3">
+  <div class="relative flex grow flex-col gap-3">
     <UAlert
       v-if="samePayeeRows.length > 0"
       color="warning"
@@ -209,112 +236,153 @@ function statusBadge(row: ReviewedRow) {
       orientation="horizontal"
       icon="material-symbols:category-outline-rounded"
       :title="samePayeeOffer"
-      class="fixed inset-x-0 z-10 mx-auto w-5/6"
+      class="fixed inset-x-0 top-20 z-10 mx-auto w-5/6"
       :actions="[
         {
-          label: $t('general.setSamePayee'),
+          label: $t('general.acceptSamePayee'),
           onClick: applyToSamePayee,
           size: 'md',
           color: 'warning',
         },
+        {
+          label: $t('general.declineSamePayee'),
+          onClick: () => (offered = null),
+          size: 'md',
+          color: 'warning',
+          variant: 'outline',
+        },
       ]"
-      close
-      @update:open="offered = null"
     />
-    <div class="flex flex-wrap gap-2">
+
+    <UTabs
+      v-model="tab"
+      :items="tabs"
+      :content="false"
+      color="secondary"
+      class="w-full"
+      :ui="{
+        list: 'overflow-x-auto overflow-y-hidden flex-nowrap',
+        trigger: 'shrink-0',
+      }"
+    />
+
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <p class="grow basis-64">
+        {{ $t(`components.importRows.hints.${tab}`) }}
+      </p>
       <UButton
-        v-for="item in filters"
-        :key="item.value"
-        size="sm"
-        :color="filter === item.value ? 'primary' : 'neutral'"
-        :variant="filter === item.value ? 'solid' : 'soft'"
-        @click="filter = item.value"
-      >
-        {{ item.label }}
-      </UButton>
-    </div>
-    <div class="flex gap-2">
-      <UButton
-        size="sm"
+        v-if="toggleable.length > 0"
         color="neutral"
-        variant="ghost"
-        @click="checkShown(true)"
+        variant="soft"
+        :icon="
+          tab === 'skipped'
+            ? 'material-symbols:add-rounded'
+            : 'material-symbols:remove-rounded'
+        "
+        @click="
+          toggle(
+            toggleable.map((row) => row.key),
+            tab === 'skipped',
+          )
+        "
       >
-        {{ $t('components.importRows.checkAll') }}
-      </UButton>
-      <UButton
-        size="sm"
-        color="neutral"
-        variant="ghost"
-        @click="checkShown(false)"
-      >
-        {{ $t('components.importRows.checkNone') }}
+        {{
+          tab === 'skipped'
+            ? $t('components.importRows.addAll')
+            : $t('components.importRows.removeAll')
+        }}
       </UButton>
     </div>
 
-    <UScrollArea
-      v-slot="{ item: row }"
-      :items="shown"
-      :virtualize="{ estimateSize: 88, gap: 8 }"
-      class="min-h-64 grow"
+    <div
+      v-if="shown.length === 0"
+      class="text-muted flex grow flex-col items-center justify-center gap-2 p-6 text-center"
+    >
+      <UIcon
+        name="material-symbols:celebration-outline-rounded"
+        class="text-highlighted size-8"
+        v-if="tab !== 'categorised'"
+      />
+      {{ $t(`components.importRows.empty.${tab}`) }}
+    </div>
+
+    <!-- 112 is the height of a row with a category picker -->
+    <VirtualList
+      v-else
+      v-slot="{ item }"
+      :items="items"
+      :key-of="(item) => (item === END ? END : item.key)"
+      :scroller="scroller"
+      :estimate-size="112"
+      :gap="8"
     >
       <div
-        class="bg-elevated flex items-center gap-3 rounded-md p-3"
-        :class="{ 'opacity-60': !checked.has(row.key) }"
+        v-if="item === END"
+        class="text-muted flex flex-col items-center gap-2 p-6 text-center"
       >
+        <UIcon
+          name="material-symbols:celebration-outline-rounded"
+          class="text-highlighted size-8"
+        />
+        {{ $t('components.importRows.end') }}
+      </div>
+      <div v-else class="bg-elevated flex items-center gap-3 rounded-md p-3">
         <UCheckbox
-          :model-value="checked.has(row.key)"
-          :disabled="row.status === 'unreadable'"
+          :model-value="checked.has(item.key)"
+          :disabled="item.status === 'unreadable'"
           :aria-label="$t('components.importRows.check')"
-          @update:model-value="toggle(row, $event === true)"
+          @update:model-value="toggle([item.key], $event === true)"
         />
         <div class="flex w-0 grow flex-col gap-1">
           <div class="flex items-center gap-2">
             <span class="truncate font-medium">
-              {{ row.shown.payee ?? row.shown.description ?? '' }}
+              {{ item.shown.payee ?? item.shown.description ?? '' }}
             </span>
             <UBadge
-              v-if="statusBadge(row)"
+              v-if="statusBadge(item)"
               size="sm"
               variant="subtle"
-              :color="statusBadge(row)!.color"
-              :label="statusBadge(row)!.label"
+              :color="statusBadge(item)!.color"
+              :label="statusBadge(item)!.label"
               class="shrink-0"
             />
             <UTooltip
-              v-if="row.currencyMismatch"
+              v-if="item.currencyMismatch"
               :text="$t('components.importRows.currencyMismatch')"
             >
-              <UIcon
-                name="material-symbols:warning-outline-rounded"
-                class="text-warning shrink-0"
+              <UBadge
+                size="sm"
+                variant="subtle"
+                color="warning"
+                :label="$t('components.importRows.otherCurrency')"
+                class="shrink-0"
               />
             </UTooltip>
           </div>
           <span class="text-muted truncate text-sm">
-            {{ date(row) }}
+            {{ date(item) }}
             <template v-if="manyAccounts">
-              · {{ accounts.get(row.shown.accountId)?.name }}
+              · {{ accounts.get(item.shown.accountId)?.name }}
             </template>
-            <template v-if="row.shown.payee && row.shown.description">
-              · {{ row.shown.description }}
+            <template v-if="item.shown.payee && item.shown.description">
+              · {{ item.shown.description }}
             </template>
           </span>
-          <div v-if="row.status !== 'unreadable'" class="w-full sm:w-64">
+          <div v-if="item.status !== 'unreadable'" class="w-full sm:w-64">
             <CategoryPicker
               :categories="categories"
-              :model-value="categoryOf(row)"
-              @update:model-value="pick(row, $event)"
+              :model-value="categoryOf(item)"
+              @update:model-value="pick(item, $event)"
             />
           </div>
         </div>
         <Money
-          v-if="row.shown.value !== null"
-          :amount="row.shown.value"
-          :currency="accounts.get(row.shown.accountId)?.currency ?? ''"
+          v-if="item.shown.value !== null"
+          :amount="item.shown.value"
+          :currency="accounts.get(item.shown.accountId)?.currency ?? ''"
           class="shrink-0"
         />
       </div>
-    </UScrollArea>
+    </VirtualList>
   </div>
 </template>

@@ -20,7 +20,7 @@ export interface CategorisedRow {
 export type Categoriser = (row: CategorisedRow) => string | null
 
 // categories the fallbacks pick, by path
-const MISSING_PATH = 'Others/Missing'
+export const MISSING_PATH = 'Others/Missing'
 const INCOME_PATH = 'Income'
 const REFUNDS_PATH = 'Income/Refunds (tax, purchase)'
 

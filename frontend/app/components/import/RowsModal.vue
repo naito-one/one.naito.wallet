@@ -13,6 +13,8 @@ export type ImportFile =
 <script setup lang="ts">
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
+import { defaultCategoryId } from '~/lib/categories'
+import { MISSING_PATH } from '~/lib/import/categorise'
 import { reviewMerge, suggestMergeDecisions } from '~/lib/import/merge'
 import {
   reviewSheet,
@@ -103,7 +105,6 @@ const settings = ref<ReadSettings>({
 })
 const autoCategorise = ref(true)
 const template = shallowRef<schema.ImportTemplate | null>(null)
-const updateTemplate = ref(true)
 const templateName = ref('')
 // shallow, because a file can hold thousands of rows
 const sourceRows = shallowRef<SourceRow[]>([])
@@ -196,7 +197,6 @@ async function useSheet(
   autoCategorise.value = true
   template.value = found
   templateName.value = found?.name ?? ''
-  updateTemplate.value = true
   if (!template.value) {
     step.value = 'columns'
     return
@@ -420,7 +420,7 @@ async function remember() {
   )
   await saveTemplate(db, {
     ownerId,
-    id: updateTemplate.value ? template.value?.id : undefined,
+    id: template.value?.id,
     name: templateName.value.trim() || null,
     signature: sheetSignature(chosen, settings.value.header),
     mapping,
@@ -448,6 +448,12 @@ async function onImport() {
     file.value = null
   })
 }
+
+// the modal body, which is the column's parent, scrolls every step
+const column = useTemplateRef<HTMLElement>('column')
+
+// each step starts at its top, rather than where the user scrolled the step before
+watch(step, () => column.value?.parentElement?.scrollTo({ top: 0 }))
 
 // a media query can't read a `var()`, so we resolve the `md` breakpoint from the root element, where `main.css` exposes it
 const lg = useMediaQuery(
@@ -484,7 +490,7 @@ const lg = useMediaQuery(
           {{ $t('components.importRowsModal.preparing') }}
         </p>
       </div>
-      <div v-else class="mx-auto flex w-full grow flex-col gap-4">
+      <div v-else ref="column" class="mx-auto flex w-full grow flex-col gap-4">
         <template v-if="step === 'columns' && sheet">
           <UAlert
             color="success"
@@ -529,34 +535,38 @@ const lg = useMediaQuery(
           :merge="file?.kind === 'merge'"
         />
 
-        <ImportRows
-          v-else-if="step === 'rows' && review"
-          v-model:checked="checked"
-          v-model:picked="picked"
-          :rows="review.rows"
-          :accounts="rowAccounts"
-          :categories="rowCategories"
-        />
+        <template v-else-if="step === 'rows' && review">
+          <UAlert
+            color="success"
+            variant="soft"
+            icon="material-symbols:check-circle-outline-rounded"
+            :description="$t('components.importRowsModal.rowsDescription')"
+          />
 
-        <div
-          v-if="step === 'rows' && file?.kind === 'sheet' && session"
-          class="flex flex-wrap items-end gap-4"
-        >
           <UFormField
+            v-if="file?.kind === 'sheet' && session"
             :label="$t('components.importRowsModal.templateName')"
             :description="
               $t('components.importRowsModal.templateNameDescription')
             "
-            class="w-full sm:w-64"
+            :ui="{
+              root: 'sm:flex sm:items-center sm:gap-4',
+              container: 'grow sm:mt-0',
+            }"
           >
             <UInput v-model="templateName" class="w-full" />
           </UFormField>
-          <USwitch
-            v-if="template"
-            v-model="updateTemplate"
-            :label="$t('components.importRowsModal.updateTemplate')"
+
+          <ImportRows
+            v-model:checked="checked"
+            v-model:picked="picked"
+            :rows="review.rows"
+            :accounts="rowAccounts"
+            :categories="rowCategories"
+            :missing-id="defaultCategoryId(wallet.idKey, MISSING_PATH)"
+            :scroller="column?.parentElement ?? null"
           />
-        </div>
+        </template>
 
         <div class="sticky bottom-0 mt-auto flex flex-col gap-4">
           <UAlert
@@ -585,7 +595,7 @@ const lg = useMediaQuery(
             <UButton
               v-if="stepIndex > 0"
               color="neutral"
-              variant="soft"
+              variant="subtle"
               block
               :disabled="busy"
               @click="back()"
@@ -595,7 +605,7 @@ const lg = useMediaQuery(
             <UButton
               v-else
               color="neutral"
-              variant="soft"
+              variant="subtle"
               block
               :disabled="busy"
               @click="open = false"
