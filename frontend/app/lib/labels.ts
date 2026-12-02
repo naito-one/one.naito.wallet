@@ -1,15 +1,52 @@
+import Color from 'colorjs.io'
 import { eq } from 'drizzle-orm'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
+import type { LocalTx } from '~/sync/store'
+
+export const LABEL_NAME_MAX = 25
 
 /**
- * Default colour for new labels and imported labels without a colour
+ * Get a colour for a new label from its name. The same name always gets the same colour
  */
-export const DEFAULT_LABEL_COLOR = '#206270'
+export function labelColor(name: string) {
+  // FNV-1a
+  let hash = 0x811c9dc5
+  for (const char of name) {
+    hash = Math.imul(hash ^ char.codePointAt(0)!, 0x01000193)
+  }
+  const hue = (hash >>> 0) % 360
+  return new Color('oklch', [0.6, 0.15, hue])
+    .to('srgb')
+    .toGamut()
+    .toString({ format: 'hex' })
+}
 
 export interface LabelInput {
   name: string
   color: string
+}
+
+/**
+ * A label the user typed in a form, stored only when the form is saved
+ */
+export type NewLabel = LabelInput & { id: string }
+
+/**
+ * Store labels inside the caller's transaction
+ */
+export async function insertLabels(
+  tx: LocalTx,
+  walletId: string,
+  labels: NewLabel[],
+) {
+  if (labels.length === 0) {
+    return
+  }
+  const created = new Date()
+  await tx
+    .insert(schema.labels)
+    .values(labels.map((label) => ({ ...label, walletId, created })))
 }
 
 /**

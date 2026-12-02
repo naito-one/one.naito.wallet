@@ -5,7 +5,7 @@ import type { ClientSyncTable, Row } from '~/sync/registry'
 import type { LocalDb, LocalTx } from '~/sync/store'
 import { DEFAULT_ACCOUNT_COLOR } from '../accounts'
 import { categoryDepth, MAX_CATEGORY_DEPTH } from '../categories'
-import { DEFAULT_LABEL_COLOR } from '../labels'
+import { labelColor } from '../labels'
 import { moneyToNumber, type Money } from '../money'
 import { insertRecord } from '../records'
 import { derivedId } from '../uuid'
@@ -409,7 +409,7 @@ async function resolve(
       id,
       walletId: wallet.id,
       name: source.name,
-      color: source.color ?? DEFAULT_LABEL_COLOR,
+      color: source.color ?? labelColor(source.name),
       created: source.created ?? now,
     })
   }

@@ -12,11 +12,12 @@ import {
 } from '~/lib/categories'
 import { db } from '~/db/database'
 import {
-  createDebt,
-  createDebtRecord,
   type DebtRecordInput,
+  insertDebtWithRecord,
+  insertRecordOnDebt,
   linkDebt,
 } from '~/lib/debts'
+import { insertLabels, labelColor, type NewLabel } from '~/lib/labels'
 import { moneyToNumber, negateMoney, toMoney } from '~/lib/money'
 import {
   deletePlanned,
@@ -30,9 +31,9 @@ import {
   writeRecordAndMakeRecurring,
 } from '~/lib/planned'
 import {
-  createRecord,
-  createTransfer,
   deleteRecord,
+  insertRecord,
+  insertTransfer,
   loadRecordPair,
   moveSamePayee,
   samePayeeRecords,
@@ -55,6 +56,7 @@ import {
   useBlackText,
 } from '~/utils'
 import { type TabsItem } from '@nuxt/ui'
+import type { LocalTx } from '~/sync/store'
 
 const props = defineProps<{
   walletId: string
@@ -422,8 +424,22 @@ function fill(source: {
  */
 const filling = ref(false)
 
+/**
+ * Labels the user created in the labels field. Stored with the record, if still selected
+ */
+const newLabels = ref<NewLabel[]>([])
+
+const pickableLabels = computed(() => [...props.labels, ...newLabels.value])
+
+function addLabel(name: string) {
+  const id = crypto.randomUUID()
+  newLabels.value.push({ id, name, color: labelColor(name) })
+  state.labelIds.push(id)
+}
+
 watch(open, () => {
   Object.assign(state, blank())
+  newLabels.value = []
   filling.value = false
   startDateError.value = undefined
 
@@ -823,85 +839,81 @@ async function save(alreadyCounted: boolean) {
 }
 
 async function store(alreadyCounted: boolean) {
+  const record = props.record
+  await db.transaction(async (tx) => {
+    await insertLabels(
+      tx,
+      props.walletId,
+      newLabels.value.filter((label) => state.labelIds.includes(label.id)),
+    )
+    await write(tx, alreadyCounted)
+  })
+  if (props.occurrence || record?.plannedId) {
+    await syncSchedule()
+  }
+  if (record) {
+    await offerSamePayee(record)
+  }
+}
+
+async function write(tx: LocalTx, alreadyCounted: boolean) {
   const link = onNewDebt.value
     ? { payee: state.payee, description: state.description || null }
     : debtLink.value
 
   if (props.planned) {
-    const planned = props.planned
-    const fields = plannedFields()
-    await db.transaction(async (tx) =>
-      writePlanned(tx, planned, {
-        ...fields,
-        debtId: await linkDebt(tx, props.walletId, link),
-      }),
-    )
+    await writePlanned(tx, props.planned, {
+      ...plannedFields(),
+      debtId: await linkDebt(tx, props.walletId, link),
+    })
     return
   }
 
   if (props.occurrence) {
     const { planned, date } = props.occurrence
-    const fields = recordFields()
-    const toAccountId = sides.value.toAccountId
-    await db.transaction(async (tx) =>
-      validateOccurrence(tx, planned, date, fields, {
-        debtId: await linkDebt(tx, props.walletId, link),
-        toAccountId,
-      }),
-    )
-    await syncSchedule()
+    await validateOccurrence(tx, planned, date, recordFields(), {
+      debtId: await linkDebt(tx, props.walletId, link),
+      toAccountId: sides.value.toAccountId,
+    })
     return
   }
 
   if (props.record) {
     const record = props.record
     const fields = recordFields()
-    const toAccountId = sides.value.toAccountId
-    // the record becomes the first occurrence of a new planned payment
-    const recurring =
-      !record.plannedId && state.recurring
-        ? {
-            name: state.description || t('components.plannedItem.unnamed'),
-            recurrenceRule: rule.value,
-            autoValidate: state.autoValidate,
-          }
-        : null
-    await db.transaction(async (tx) => {
-      const links = {
-        debtId: await linkDebt(tx, props.walletId, link),
-        toAccountId,
-      }
-      if (recurring) {
-        await writeRecordAndMakeRecurring(tx, record, fields, links, recurring)
-        return
-      }
-      await writeRecord(tx, record, fields, links)
-    })
-    if (record.plannedId) {
-      await syncSchedule()
+    const links = {
+      debtId: await linkDebt(tx, props.walletId, link),
+      toAccountId: sides.value.toAccountId,
     }
-    await offerSamePayee(record)
+    // the record becomes the first occurrence of a new planned payment
+    if (!record.plannedId && state.recurring) {
+      await writeRecordAndMakeRecurring(tx, record, fields, links, {
+        name: state.description || t('components.plannedItem.unnamed'),
+        recurrenceRule: rule.value,
+        autoValidate: state.autoValidate,
+      })
+      return
+    }
+    await writeRecord(tx, record, fields, links)
     return
   }
 
   if (planning.value) {
-    const fields = plannedFields()
-    await db.transaction(async (tx) =>
-      insertPlanned(tx, {
-        ...fields,
-        debtId: await linkDebt(tx, props.walletId, link),
-      }),
-    )
+    await insertPlanned(tx, {
+      ...plannedFields(),
+      debtId: await linkDebt(tx, props.walletId, link),
+    })
     return
   }
 
   const debt = props.debts.find((one) => one.id === debtLink.value)
   if (debt) {
-    await createDebtRecord(debt, debtRecordFields())
+    await insertRecordOnDebt(tx, debt, debtRecordFields())
     return
   }
   if (onNewDebt.value) {
-    await createDebt(
+    await insertDebtWithRecord(
+      tx,
       props.walletId,
       { payee: state.payee, description: state.description || null },
       debtRecordFields(),
@@ -911,10 +923,10 @@ async function store(alreadyCounted: boolean) {
   }
   const fields = recordFields()
   if (transfer.value && sides.value.toAccountId) {
-    await createTransfer(fields, sides.value.toAccountId)
+    await insertTransfer(tx, fields, sides.value.toAccountId)
     return
   }
-  await createRecord(fields)
+  await insertRecord(tx, fields)
 }
 
 /**
@@ -1408,7 +1420,8 @@ watch(
           >
             <LabelPicker
               v-model="state.labelIds"
-              :labels="labels"
+              :labels="pickableLabels"
+              @create="addLabel"
               class="w-full"
               :placeholder="$t('general.choose')"
             />

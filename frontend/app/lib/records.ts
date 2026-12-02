@@ -139,26 +139,6 @@ export async function hasRecord(tx: LocalTx, id: string): Promise<boolean> {
 }
 
 /**
- * Store a record
- *
- * @returns The new record's id
- */
-export async function createRecord(input: RecordInput) {
-  return db.transaction((tx) => insertRecord(tx, input))
-}
-
-/**
- * Store a transfer as two records referencing each other, with `value` on `input.accountId` and its opposite on `toAccountId`
- *
- * Both records use the `transfers` category, which statistics exclude
- *
- * @returns The id of the outgoing record
- */
-export async function createTransfer(input: RecordInput, toAccountId: string) {
-  return db.transaction((tx) => insertTransfer(tx, input, toAccountId))
-}
-
-/**
  * Store a transfer as two records referencing each other, inside the caller's transaction
  *
  * `value` goes on `input.accountId` and its opposite on `toAccountId`

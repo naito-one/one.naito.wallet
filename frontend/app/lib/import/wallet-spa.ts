@@ -9,7 +9,7 @@ import {
   KEYED_CATEGORY_PATHS,
   TRANSFERS,
 } from '../categories'
-import { DEFAULT_LABEL_COLOR } from '../labels'
+import { labelColor } from '../labels'
 import { toMoney } from '../money'
 import {
   deviceZone,
@@ -251,11 +251,12 @@ function buildWalletSpa(
     }
     const copy = sourceIds.id(id)
     labelIds.set(id, copy)
+    const name = text(label.name) ?? 'Label'
     push('labels', {
       id: copy,
       walletId,
-      name: text(label.name) ?? 'Label',
-      color: text(label.color) ?? DEFAULT_LABEL_COLOR,
+      name,
+      color: text(label.color) ?? labelColor(name),
       created: moment(label.createdAt) ?? now,
     })
   }

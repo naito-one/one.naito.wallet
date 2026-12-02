@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import * as z from 'zod'
 import * as schema from '~/db/schema'
-import { createLabel, DEFAULT_LABEL_COLOR, updateLabel } from '~/lib/labels'
+import {
+  createLabel,
+  LABEL_NAME_MAX,
+  labelColor,
+  updateLabel,
+} from '~/lib/labels'
 import { coercedString, noOpenAutoFocus, runAfterRedraw } from '~/utils'
 
 const props = defineProps<{
@@ -23,15 +28,14 @@ const creating = computed(() => props.label === null)
 const formSchema = computed(() =>
   z.object({
     name: coercedString.pipe(
-      z.string().max(25, {
+      z.string().max(LABEL_NAME_MAX, {
         error: t('validation.maxLength', {
-          max: 25,
+          max: LABEL_NAME_MAX,
         }),
       }),
     ),
-    color: coercedString.pipe(
-      z.string().nonempty({ error: t('validation.nonempty') }),
-    ),
+    // empty while the colour follows the name
+    color: z.string(),
   }),
 )
 
@@ -40,7 +44,7 @@ type Schema = z.output<typeof formSchema.value>
 const state = reactive<Schema>(blank())
 
 function blank(): Schema {
-  return { name: '', color: DEFAULT_LABEL_COLOR }
+  return { name: '', color: '' }
 }
 
 watch(open, () => {
@@ -61,7 +65,10 @@ async function onSubmit() {
   // make sure we draw the submit button as loading before we start doing the work
   await runAfterRedraw()
   try {
-    const input = { name: state.name, color: state.color }
+    const input = {
+      name: state.name,
+      color: state.color || labelColor(state.name),
+    }
     if (props.label) {
       await updateLabel(props.label.id, input)
     } else {
@@ -92,13 +99,11 @@ async function onSubmit() {
           />
         </UFormField>
 
-        <UFormField
-          required
-          :label="$t('general.color')"
-          name="color"
-          class="mt-2"
-        >
-          <ColorInput v-model="state.color" />
+        <UFormField :label="$t('general.color')" name="color" class="mt-2">
+          <ColorInput
+            v-model="state.color"
+            :fallback="labelColor(state.name)"
+          />
         </UFormField>
 
         <div class="mt-6 flex gap-2">

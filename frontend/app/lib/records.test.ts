@@ -84,7 +84,7 @@ const read = (id: string) =>
     .then((rows) => rows[0])
 
 /**
- * Insert two records pointing at each other, as `createTransfer` does
+ * Insert two records pointing at each other, as `insertTransfer` does
  */
 async function paired(transfers: string) {
   return db.transaction(async (tx) => {

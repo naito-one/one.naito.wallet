@@ -10,7 +10,7 @@ import {
   MAX_CATEGORY_DEPTH,
   TRANSFERS,
 } from '../categories'
-import { DEFAULT_LABEL_COLOR } from '../labels'
+import { labelColor } from '../labels'
 import type { Money } from '../money'
 import { deviceZone, normaliseRule, occurrenceId } from '../recurrence'
 import { newIdKey } from '../uuid'
@@ -281,11 +281,12 @@ function buildBudgetBakers(
     }
     const copy = sourceIds.id(id)
     labelIds.set(id, copy)
+    const name = text(label.name) ?? 'Label'
     push('labels', {
       id: copy,
       walletId,
-      name: text(label.name) ?? 'Label',
-      color: text(label.color) ?? DEFAULT_LABEL_COLOR,
+      name,
+      color: text(label.color) ?? labelColor(name),
       created,
     })
   }

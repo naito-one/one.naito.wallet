@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { type Label } from '~/db/schema'
 import { useBlackText } from '~/utils'
-defineProps<{ label: Label }>()
+defineProps<{ label: Pick<Label, 'name' | 'color'> }>()
 </script>
 <template>
   <UBadge

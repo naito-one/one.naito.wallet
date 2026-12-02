@@ -104,39 +104,22 @@ export async function insertDebtWithRecord(
 }
 
 /**
- * Store a debt together with the record that opens it
- *
- * @returns The new debt's id
- */
-export async function createDebt(
-  walletId: string,
-  input: DebtInput,
-  first: DebtRecordInput,
-  alreadyCounted: boolean,
-) {
-  return db.transaction((tx) =>
-    insertDebtWithRecord(tx, walletId, input, first, alreadyCounted),
-  )
-}
-
-/**
- * Add a record to a debt. A record with the opposite sign of the debt is a repayment
+ * Add a record to a debt, inside the caller's transaction. A record with the opposite sign of the debt is a repayment
  *
  * Opens the debt again if it is closed
  */
-export async function createDebtRecord(
+export async function insertRecordOnDebt(
+  tx: LocalTx,
   debt: schema.Debt,
   input: DebtRecordInput,
 ) {
-  await db.transaction(async (tx) => {
-    await insertDebtRecord(tx, debt.walletId, debt.id, debt.payee, input)
-    if (debt.closed) {
-      await tx
-        .update(schema.debts)
-        .set({ closed: false })
-        .where(eq(schema.debts.id, debt.id))
-    }
-  })
+  await insertDebtRecord(tx, debt.walletId, debt.id, debt.payee, input)
+  if (debt.closed) {
+    await tx
+      .update(schema.debts)
+      .set({ closed: false })
+      .where(eq(schema.debts.id, debt.id))
+  }
 }
 
 async function insertDebtRecord(
