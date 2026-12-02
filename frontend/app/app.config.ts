@@ -65,8 +65,11 @@ export default defineAppConfig({
             base: 'px-4 py-2 text-base gap-1.5 leading-5',
           },
         },
-        variant: {
-          soft: 'hover:bg-accented!',
+        color: {
+          success: '[--button-color:var(--ui-success)]',
+          info: '[--button-color:var(--ui-info)]',
+          warning: '[--button-color:var(--ui-warning)]',
+          error: '[--button-color:var(--ui-error)]',
         },
       },
       // link buttons keep Nuxt UI's look. UInputNumber uses them for its plus and minus, inside the input
@@ -87,12 +90,30 @@ export default defineAppConfig({
           variant: boxedButtonVariants,
           class: 'p-2.5',
         },
+        // opaque, so a button over other content doesn't show it through
+        {
+          color: ['success', 'info', 'warning', 'error'],
+          variant: 'solid',
+          class:
+            'hover:bg-[color-mix(in_oklab,var(--button-color)_75%,var(--ui-bg))] active:bg-[color-mix(in_oklab,var(--button-color)_75%,var(--ui-bg))]',
+        },
+        {
+          color: ['success', 'info', 'warning', 'error'],
+          variant: ['soft', 'subtle'],
+          class:
+            'bg-[color-mix(in_oklab,var(--button-color)_10%,var(--ui-bg))] hover:bg-[color-mix(in_oklab,var(--button-color)_15%,var(--ui-bg))] active:bg-[color-mix(in_oklab,var(--button-color)_15%,var(--ui-bg))] disabled:bg-[color-mix(in_oklab,var(--button-color)_10%,var(--ui-bg))] aria-disabled:bg-[color-mix(in_oklab,var(--button-color)_10%,var(--ui-bg))]',
+        },
         // in light mode, neutral-900 reads as black
         {
           color: 'neutral',
           variant: 'solid',
           class:
-            '[--ui-bg-inverted:var(--ui-color-neutral-500)] dark:[--ui-bg-inverted:var(--ui-color-neutral-100)]',
+            '[--ui-bg-inverted:var(--ui-color-neutral-500)] dark:[--ui-bg-inverted:var(--ui-color-neutral-100)] hover:bg-[color-mix(in_oklab,var(--ui-bg-inverted)_90%,var(--ui-bg))] active:bg-[color-mix(in_oklab,var(--ui-bg-inverted)_90%,var(--ui-bg))]',
+        },
+        {
+          color: 'neutral',
+          variant: ['soft', 'subtle'],
+          class: 'hover:bg-accented active:bg-accented',
         },
         {
           color: 'neutral',
