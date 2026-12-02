@@ -1346,7 +1346,7 @@ export default {
       /**
        * Title of the page of a wallet that imports files into it and exports it, also shown as label in the sidebar
        */
-      'wallets-walletId-import': 'Import & export',
+      'wallets-walletId-import': 'Import/Export',
       /**
        * Shown at the top of the import page when the user may only read the wallet, so importing is disabled
        */

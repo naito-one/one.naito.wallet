@@ -152,7 +152,7 @@ const base = computed(() => [
   },
   {
     rel: 'import',
-    icon: 'material-symbols:swap-vert-rounded',
+    icon: 'material-symbols:database-outline',
   },
 ])
 

@@ -33,7 +33,7 @@ const kindIcons = {
   all: 'material-symbols:filter-alt-off-outline-rounded',
   income: 'material-symbols:add-rounded',
   expense: 'material-symbols:remove-rounded',
-  transfer: 'material-symbols:swap-horiz-rounded',
+  transfer: 'material-symbols:sync-alt-rounded',
 }
 
 // same colours as Money
