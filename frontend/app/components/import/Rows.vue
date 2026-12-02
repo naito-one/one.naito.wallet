@@ -209,7 +209,7 @@ function statusBadge(row: ReviewedRow) {
       orientation="horizontal"
       icon="material-symbols:category-outline-rounded"
       :title="samePayeeOffer"
-      class="sticky top-0 z-10 mx-auto w-5/6"
+      class="fixed inset-x-0 z-10 mx-auto w-5/6"
       :actions="[
         {
           label: $t('general.setSamePayee'),

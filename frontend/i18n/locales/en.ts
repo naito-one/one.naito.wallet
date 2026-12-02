@@ -106,7 +106,7 @@ export default {
      * Offer shown after the user picks a category for a record, in the record form and on the import page. Accepting gives {category} to the {count} other records of the same {payee}, with money going the same way
      */
     samePayee:
-      'Also set the other record from {payee} to {category}? | Also set the {count} other records from {payee} to {category}?',
+      'Also set the other record from "{payee}" to "{category}"? | Also set the {count} other records from "{payee}" to "{category}"?',
     /**
      * Button accepting the offer to give the picked category to the other records of the same payee
      */
