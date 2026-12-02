@@ -211,81 +211,82 @@ async function onToggleArchived() {
       </li>
     </ul>
 
-    <ul class="w-full">
-      <li
-        v-for="occurrence of occurrences"
-        :key="occurrence.record?.id ?? occurrence.date.toISOString()"
-      >
-        <!-- an occurrence that became a record is shown as that record -->
-        <template v-if="occurrence.record">
-          <UTooltip arrow :text="$t('general.editRecord')">
-            <button
-              class="hover:bg-elevated w-full rounded-md p-2"
-              @click="editingRecord = occurrence.record"
-            >
-              <RecordItem
-                v-if="accountsById.get(occurrence.record.accountId)"
-                :record="occurrence.record"
-                :account="accountsById.get(occurrence.record.accountId)!"
-                :category="categoriesById.get(occurrence.record.categoryId)"
-                :labels="labelsByRecord.get(occurrence.record.id) ?? []"
-              />
-            </button>
-          </UTooltip>
-        </template>
+    <!-- 64 is the height of an occurrence without a description -->
+    <VirtualList
+      v-slot="{ item: occurrence }"
+      :items="occurrences"
+      :key-of="
+        (occurrence) => occurrence.record?.id ?? occurrence.date.toISOString()
+      "
+      :estimate-size="64"
+    >
+      <!-- an occurrence that became a record is shown as that record -->
+      <template v-if="occurrence.record">
+        <UTooltip arrow :text="$t('general.editRecord')">
+          <button
+            class="hover:bg-elevated w-full rounded-md p-2"
+            @click="editingRecord = occurrence.record"
+          >
+            <RecordItem
+              v-if="accountsById.get(occurrence.record.accountId)"
+              :record="occurrence.record"
+              :account="accountsById.get(occurrence.record.accountId)!"
+              :category="categoriesById.get(occurrence.record.categoryId)"
+              :labels="labelsByRecord.get(occurrence.record.id) ?? []"
+            />
+          </button>
+        </UTooltip>
+      </template>
 
-        <div
-          v-else
-          class="hover:bg-elevated flex w-full items-center gap-2 rounded-md p-2"
-        >
-          <div class="flex grow flex-col text-start">
-            <span
-              :class="occurrence.dismissed ? 'text-muted line-through' : ''"
-            >
-              {{ dateLabel(occurrence.date) }}
-            </span>
-            <span class="text-muted">
-              {{
-                occurrence.dismissed
-                  ? $t('pages.wallets-walletId-planned-plannedId.dismissed')
-                  : occurrence.future
-                    ? $t('pages.wallets-walletId-planned-plannedId.upcoming')
-                    : $t('pages.wallets-walletId-planned-plannedId.waiting')
-              }}
-            </span>
-          </div>
+      <div
+        v-else
+        class="hover:bg-elevated flex w-full items-center gap-2 rounded-md p-2"
+      >
+        <div class="flex grow flex-col text-start">
+          <span :class="occurrence.dismissed ? 'text-muted line-through' : ''">
+            {{ dateLabel(occurrence.date) }}
+          </span>
+          <span class="text-muted">
+            {{
+              occurrence.dismissed
+                ? $t('pages.wallets-walletId-planned-plannedId.dismissed')
+                : occurrence.future
+                  ? $t('pages.wallets-walletId-planned-plannedId.upcoming')
+                  : $t('pages.wallets-walletId-planned-plannedId.waiting')
+            }}
+          </span>
+        </div>
+        <IconButton
+          v-if="occurrence.dismissed"
+          :label="$t('pages.wallets-walletId-planned-plannedId.restore')"
+          color="neutral"
+          variant="soft"
+          square
+          :loading="busy"
+          icon="material-symbols:undo-rounded"
+          @click="onDismiss(occurrence, false)"
+        />
+        <template v-else>
           <IconButton
-            v-if="occurrence.dismissed"
-            :label="$t('pages.wallets-walletId-planned-plannedId.restore')"
+            :label="$t('pages.wallets-walletId-planned-plannedId.validate')"
+            square
+            variant="soft"
+            :disabled="!payment"
+            icon="material-symbols:check-rounded"
+            @click="validating = occurrence"
+          />
+          <IconButton
+            :label="$t('pages.wallets-walletId-planned-plannedId.dismiss')"
             color="neutral"
             variant="soft"
             square
             :loading="busy"
-            icon="material-symbols:undo-rounded"
-            @click="onDismiss(occurrence, false)"
+            icon="material-symbols:close-rounded"
+            @click="onDismiss(occurrence, true)"
           />
-          <template v-else>
-            <IconButton
-              :label="$t('pages.wallets-walletId-planned-plannedId.validate')"
-              square
-              variant="soft"
-              :disabled="!payment"
-              icon="material-symbols:check-rounded"
-              @click="validating = occurrence"
-            />
-            <IconButton
-              :label="$t('pages.wallets-walletId-planned-plannedId.dismiss')"
-              color="neutral"
-              variant="soft"
-              square
-              :loading="busy"
-              icon="material-symbols:close-rounded"
-              @click="onDismiss(occurrence, true)"
-            />
-          </template>
-        </div>
-      </li>
-    </ul>
+        </template>
+      </div>
+    </VirtualList>
 
     <p
       v-if="!loading && occurrences.length === 0"
