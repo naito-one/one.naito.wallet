@@ -18,6 +18,10 @@ export interface Payment {
    * See `users.readableUntil`
    */
   readableUntil: Date | null
+  /**
+   * See `users.createdAt`
+   */
+  createdAt: Date | null
 }
 
 export async function findPayment(
@@ -29,6 +33,7 @@ export async function findPayment(
       paidUntil: users.paidUntil,
       lifetime: users.lifetime,
       readableUntil: users.readableUntil,
+      createdAt: users.createdAt,
     })
     .from(users)
     .where(eq(users.id, userId))

@@ -21,7 +21,7 @@ import {
   walletGrants,
   wallets,
 } from '../db/schema'
-import { ACCOUNT_RETENTION } from '../lib/shared'
+import { ACCOUNT_RETENTION, NEVER_PAID_RETENTION } from '../lib/shared'
 import { forgetGoneDomains, recountWallets } from '../sync/storage'
 import { PROOF_RETENTION, removeAccount } from '../users/users.service'
 
@@ -38,7 +38,7 @@ export const RETENTION = Duration.fromObject({ days: 90 }).toMillis()
 export const CLEANUP_LOCK = 0x6e74_3163 // "nt1c"
 
 /**
- * Hard delete the rows no client can bring back, the expired sessions, the deposits nobody pays any more, the support proofs nobody took, and the accounts whose paid time ended `ACCOUNT_RETENTION` ago
+ * Hard delete the rows no client can bring back, the expired sessions, the deposits nobody pays any more, the support proofs nobody took, and the accounts that stopped paying. An account is deleted `ACCOUNT_RETENTION` after its paid time ended, or `NEVER_PAID_RETENTION` after it signed up if it never paid and has no deposit
  *
  * A deleted row whose parent isn't deleted stays as a tombstone, so last-write-wins can still refuse a stale edit of it. Every step is idempotent
  *
@@ -59,13 +59,27 @@ export async function cleanUp(
 
     // we lock the accounts and check them again under the lock, so a payment arriving meanwhile keeps its account
     // removeAccount also deletes the wallets each account owns, shared ones included. the PostFinance tokens stay queued, and the renewal timer deletes them
+    // an account that lost its lifetime to a refund has a `paidUntil`, even if it never paid
     const expiredAccounts = await tx
       .select({ id: users.id })
       .from(users)
       .where(
         and(
           eq(users.lifetime, false),
-          lt(users.paidUntil, new Date(Date.now() - ACCOUNT_RETENTION)),
+          or(
+            lt(users.paidUntil, new Date(Date.now() - ACCOUNT_RETENTION)),
+            // a deposit may be a payment on its way, such as a bank transfer
+            and(
+              isNull(users.paidUntil),
+              lt(users.createdAt, new Date(Date.now() - NEVER_PAID_RETENTION)),
+              notExists(
+                tx
+                  .select({ id: deposits.id })
+                  .from(deposits)
+                  .where(eq(deposits.userId, users.id)),
+              ),
+            ),
+          ),
           or(isNull(users.readableUntil), lt(users.readableUntil, new Date())),
         ),
       )

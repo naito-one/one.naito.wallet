@@ -66,6 +66,7 @@ const priceFormatted = computed(() =>
 )
 
 const makingDeposit = ref(false)
+const switchingOffline = ref(false)
 const showingPending = ref(false)
 const instructions = ref<Instructions | null>(null)
 
@@ -213,6 +214,16 @@ function onCancelled(id: string) {
           >{{ t('pages.subscription.offer.addTime') }}</UButton
         >
       </section>
+      <UTooltip arrow :text="t('pages.subscription.switchOfflineTooltip')">
+        <UButton
+          variant="outline"
+          color="neutral"
+          class="mt-6 xl:mt-12"
+          icon="material-symbols:cloud-off-outline-rounded"
+          @click="switchingOffline = true"
+          >{{ t('general.switchOffline') }}</UButton
+        >
+      </UTooltip>
     </template>
   </div>
   <DepositModal v-model:open="makingDeposit" @created="onCreated" />
@@ -224,4 +235,5 @@ function onCancelled(id: string) {
   />
   <DepositInstructionsModal v-model="instructions" />
   <DepositResult />
+  <SubscriptionOfflineModal v-model:open="switchingOffline" />
 </template>

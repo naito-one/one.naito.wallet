@@ -399,14 +399,49 @@ describe('cleanUp', () => {
         paidUntil: ago(366),
         readableUntil: DateTime.utc().plus({ days: 1 }).toJSDate(),
       })
-      // we can't tell how old an account that never paid is, since users have no creation date
-      const neverPaid = await fixtures.user({})
 
       await cleanUp(tx, await now(tx))
 
       expect(
-        await ids(tx, users, [expired, recent, lifetime, reading, neverPaid]),
-      ).toEqual([recent, lifetime, reading, neverPaid].sort())
+        await ids(tx, users, [expired, recent, lifetime, reading]),
+      ).toEqual([recent, lifetime, reading].sort())
+      expect(await ids(tx, wallets, [owned])).toEqual([])
+    })
+  })
+
+  it('deletes an account that never paid 30 days after it signed up, with the wallets it owns, unless a payment is on its way', async () => {
+    await rolledBack(async (tx) => {
+      const fixtures = createFixtures(tx)
+      const ago = (days: number) => DateTime.utc().minus({ days }).toJSDate()
+      const neverPaid = await fixtures.user({ createdAt: ago(31) })
+      // such as an account that had lifetime, then lost it to a refund
+      const owned = await fixtures.wallet()
+      await fixtures.grant({
+        userId: neverPaid,
+        walletId: owned,
+        grantedBy: neverPaid,
+      })
+      const recent = await fixtures.user({ createdAt: ago(29) })
+      const lifetime = await fixtures.user({
+        createdAt: ago(31),
+        lifetime: true,
+      })
+      // an account that lost its lifetime to a refund has a `paidUntil`, so the cleanup deletes it a year after that date
+      const refunded = await fixtures.user({
+        createdAt: ago(31),
+        paidUntil: ago(8),
+      })
+      // such as a bank transfer still on its way
+      const paying = await fixtures.user({ createdAt: ago(31) })
+      await tx
+        .insert(deposits)
+        .values({ userId: paying, transactionId: 'transfer on its way' })
+
+      await cleanUp(tx, await now(tx))
+
+      expect(
+        await ids(tx, users, [neverPaid, recent, lifetime, refunded, paying]),
+      ).toEqual([recent, lifetime, refunded, paying].sort())
       expect(await ids(tx, wallets, [owned])).toEqual([])
     })
   })

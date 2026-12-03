@@ -135,7 +135,10 @@ export function createFixtures(executor: Executor = db) {
      */
     async user(
       payment: Partial<
-        Pick<User, 'paidUntil' | 'lifetime' | 'readableUntil' | 'username'>
+        Pick<
+          User,
+          'paidUntil' | 'lifetime' | 'readableUntil' | 'username' | 'createdAt'
+        >
       > = {
         lifetime: true,
       },

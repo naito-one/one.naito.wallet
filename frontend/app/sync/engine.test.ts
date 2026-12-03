@@ -49,6 +49,7 @@ import {
   createWallet,
   deleteWallet,
   forkWallet,
+  detachWalletsFromAccount,
 } from '../lib/wallet'
 import { fromBase64 } from '../utils'
 import * as codec from './codec'
@@ -4416,6 +4417,115 @@ describe('forking', () => {
       .from(schema.wallets)
       .where(eq(schema.wallets.id, forkId))
     expect(copy).toMatchObject({ name: 'Copy', currency: 'EUR' })
+  })
+})
+
+describe('keeping the wallets once the account is gone', () => {
+  /**
+   * Store a wallet as received, with an account, a category and a record in it
+   */
+  async function receivedWallet(id: string, name: string, deleted = false) {
+    const store = createLocalStore(db)
+    await store.applyRemote(syncTables.wallets, [
+      {
+        id,
+        name,
+        currency: 'CHF',
+        idKey: ID_KEY,
+        created: JANUARY,
+        opTime: JANUARY,
+        deleted,
+      },
+    ])
+    const cash = account({ walletId: id })
+    const food: schema.Category = {
+      id: crypto.randomUUID(),
+      walletId: id,
+      categoryId: null,
+      name: 'Food',
+      color: 'red',
+      icon: 'food',
+      key: null,
+      opTime: JANUARY,
+      deleted: false,
+    }
+    await store.applyRemote(syncTables.accounts, [cash])
+    await store.applyRemote(syncTables.categories, [food])
+    await store.applyRemote(syncTables.records, [
+      record({ accountId: cash.id, categoryId: food.id }),
+    ])
+  }
+
+  it('copies each wallet into a wallet of this device only, and forgets everything else the account synced', async () => {
+    const SHARED = crypto.randomUUID()
+    const DELETED = crypto.randomUUID()
+    const UNOPENED = crypto.randomUUID()
+    await receivedWallet(WALLET, 'Home')
+    await receivedWallet(SHARED, 'Shared')
+    await receivedWallet(DELETED, 'Gone', true)
+    await createLocalStore(db).applyRemote(syncTables.wallet_grants_held, [
+      grant(),
+      peerGrant(SHARED, PRG(32)),
+      grant({ walletId: DELETED }),
+      peerGrant(UNOPENED, PRG(32)),
+    ])
+    await createLocalStore(db).applyRemote(syncTables.known_users, [
+      knownPeer(),
+    ])
+    // a wallet created on this device and never claimed, or one whose grant hadn't arrived yet
+    const local = await db
+      .insert(schema.wallets)
+      .values({
+        id: crypto.randomUUID(),
+        name: 'Local',
+        currency: 'CHF',
+        idKey: ID_KEY,
+        created: JANUARY,
+      })
+      .returning()
+
+    await detachWalletsFromAccount()
+
+    const wallets = await db.select().from(schema.wallets)
+    expect(wallets.map((w) => w.name).sort()).toEqual([
+      'Home',
+      'Local',
+      'Shared',
+    ])
+    // a server id could clash with the claim of a later signup
+    expect(wallets.map((w) => w.id)).not.toContain(WALLET)
+    expect(wallets.map((w) => w.id)).not.toContain(SHARED)
+    expect(wallets.map((w) => w.id)).not.toContain(local[0]!.id)
+    const home = wallets.find((w) => w.name === 'Home')!
+    const [copy] = await db
+      .select()
+      .from(schema.accounts)
+      .where(eq(schema.accounts.walletId, home.id))
+    expect(
+      await db
+        .select()
+        .from(schema.records)
+        .where(eq(schema.records.accountId, copy!.id)),
+    ).toHaveLength(1)
+    expect(await db.select().from(schema.walletGrants)).toEqual([])
+    expect(await db.select().from(schema.knownUsers)).toEqual([])
+    expect(await db.select().from(schema.keySources)).toEqual([])
+    // the copies wait for a new account to upload them
+    expect(
+      (await outbox()).filter(
+        (row) => row.tableName === 'wallets' && row.rowId === home.id,
+      ),
+    ).toHaveLength(1)
+
+    // another tab doing the same adds nothing
+    await detachWalletsFromAccount()
+
+    expect(await db.select().from(schema.wallets)).toHaveLength(3)
+
+    loginAgain()
+    await claimLocalWallets()
+
+    expect(await db.select().from(schema.walletGrants)).toHaveLength(3)
   })
 })
 

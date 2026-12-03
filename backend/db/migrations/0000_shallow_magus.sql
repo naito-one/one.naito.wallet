@@ -175,6 +175,7 @@ CREATE TABLE "users" (
 	"lifetime" boolean DEFAULT false NOT NULL,
 	"storage_limit_mb" integer,
 	"readable_until" timestamp with time zone,
+	"created_at" timestamp with time zone DEFAULT now(),
 	CONSTRAINT "users_username_unique" UNIQUE("username")
 );
 --> statement-breakpoint

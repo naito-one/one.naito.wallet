@@ -248,6 +248,51 @@ export default {
       failing:
         'Saving your changes to this device keeps failing. Your most recent changes exist only in this tab, and closing it would lose them.',
     },
+    /**
+     * Label of the buttons that open the window to delete the account and keep its wallets on this device
+     */
+    switchOffline: 'Switch to offline version',
+    accountDeletion: {
+      /**
+       * Item of the list of warnings in the modals that delete the account, saying everyone the user shared their wallets with is asked whether to delete them or keep a copy
+       */
+      shared:
+        'Everyone you shared your wallets with will be prompted to delete them or keep a copy.',
+      /**
+       * Item of the list of warnings in the modals that delete the account, saying the paid time left on the account is not refunded
+       */
+      paidTime: 'Any time left on your account is lost.',
+      /**
+       * Label of the text field in the modals that delete the account, where the user types their username, interpolated as {username}, to enable the button
+       */
+      confirmUsername: 'To confirm, type "{username}" in the box below',
+      /**
+       * Title of the error notification shown when deleting the account fails
+       */
+      failed: 'Failed to delete your account',
+      cardNotDeleted: {
+        /**
+         * Title of the notification shown after the account was deleted, when the card stored for its recurring payment could not be deleted at the payment provider
+         */
+        title: 'Your card may still be stored',
+        /**
+         * Description of the notification shown after the account was deleted, when the card stored for its recurring payment could not be deleted at the payment provider
+         */
+        description:
+          'Your account is deleted, but we could not delete the card stored for your recurring payment. We will keep trying. Contact us if you want to be sure it is never charged again.',
+      },
+    },
+    accountDeleted: {
+      /**
+       * Title of the toast shown when this device found its account deleted, such as after a year without payment, and kept the wallets as wallets without an account
+       */
+      title: 'Your account no longer exists',
+      /**
+       * Description of the toast shown when this device found its account deleted and kept the wallets as wallets without an account
+       */
+      description:
+        'You are now using the offline version. Your wallets where kept on this device.',
+    },
     loggedOutElsewhere: {
       /**
        * Title of the toast shown when the server no longer accepts this session. The user is sent to the login page at the same time
@@ -625,6 +670,11 @@ export default {
          * Check official documentation name in the corresponding language
          */
         trustTooltip: 'Trusted and untrusted devices',
+        /**
+         * Shown under the trust checkbox in the login and signup forms when it is checked and locked, because the wallets created on this device without an account move to the account
+         */
+        trustForced:
+          'Required to keep the wallets already on this device, which move to your account.',
       },
       /**
        * Label of the password forgotten button. Ends with a sad ASCII smiley
@@ -858,6 +908,11 @@ export default {
        * Subtitle of the subscription page
        */
       description: 'Add time to your account',
+      /**
+       * Tooltip of the button that switches to the offline version
+       */
+      switchOfflineTooltip:
+        'Stop paying and delete your account. Your wallets stay on this device',
       status: {
         /**
          * Heading of the state of the user's account on the subscription page
@@ -2034,6 +2089,11 @@ export default {
       /**
        * Paragraph of the logout modal shown while a wallet is getting a new key on this device
        */
+      /**
+       * Warning in the logout modal for an account with no paid time, which the server deletes on a date interpolated as {date}. A button below it opens the window that switches to the offline version
+       */
+      deletion:
+        'Your account is not paid, so it will be deleted on {date}, with every wallet stored on the server. To keep your wallets on this device, switch to the offline version instead.',
       rotating:
         'The key of a wallet is rotating on this device. Logging out now would corrupt it. It could only be recovered if you have another trusted device with a full copy of that wallet.',
       /**
@@ -2187,10 +2247,10 @@ export default {
           'The file holds the records you choose here, and everything they name.',
       },
       /**
-       * Warning at the top of the export modal, shown when this device doesn't hold the whole wallet, whose name is interpolated as {name}, and cannot download the rest, so the file will be incomplete
+       * Warning at the top of the export modal, shown when we can't confirm this device holds the whole wallet, whose name is interpolated as {name}, and couldn't download what may be missing, so the file may be incomplete
        */
       incomplete:
-        'This device doesn\'t hold all of "{name}", and cannot download the rest, so the file will be incomplete. There is nothing you can do about this.',
+        'This device may not hold all of "{name}", and could not download what may be missing, so the file may be incomplete.',
       /**
        * Shown in the export modal in place of the number of records to export while the wallet is still being read
        */
@@ -2589,10 +2649,10 @@ export default {
        */
       title: 'Fork an incomplete wallet?',
       /**
-       * Paragraph of the fork modal explaining that this device doesn't hold the whole wallet, whose name is interpolated as {name}, so the fork might be incomplete
+       * Paragraph of the fork modal, shown when we can't confirm this device holds the whole wallet, whose name is interpolated as {name}, and couldn't download what may be missing, so the fork may be incomplete
        */
       incomplete:
-        'This device doesn\'t hold all of "{name}", and cannot download the rest, so the fork will be incomplete. There is nothing you can do about this.',
+        'This device may not hold all of "{name}", and could not download what may be missing, so the fork may be incomplete.',
       /**
        * Label of the button that forks the wallet despite the copy being incomplete
        */
@@ -2992,10 +3052,10 @@ export default {
          */
         title: 'Make use of your account',
         /**
-         * Body of the notice shown at the top of every page when the account never paid
+         * Body of the notice shown at the top of every page when the account never paid. The day we delete the account if it still hasn't paid is interpolated as {date}
          */
         description:
-          'Pay for as many months as you like to sync and share your wallets. Nothing renews on its own.',
+          "Pay for as many months as you like to sync and share your wallets. Nothing renews on its own. If you don't add time before {date}, your device goes back to the offline version.",
       },
       expired: {
         /**
@@ -3684,6 +3744,11 @@ export default {
     },
     settingsDeleteAccountModal: {
       /**
+       * Notice at the top of the account deletion modal, proposing to switch to the offline version instead, which keeps the wallets on this device
+       */
+      offline:
+        'Want to delete your account but keep using the app offline? Switch to offline version instead!',
+      /**
        * Title of the modal that confirms deleting the account
        */
       title: 'Delete your account?',
@@ -3692,15 +3757,6 @@ export default {
        */
       permanent:
         'This is permanent. Nobody can recover your account or its wallets afterwards.',
-      /**
-       * Item of the list of warnings in the account deletion modal, saying everyone the user shared their wallets with is asked whether to delete them or keep a copy
-       */
-      shared:
-        'Everyone you shared your wallets with will be prompted to delete them or keep a copy.',
-      /**
-       * Item of the list of warnings in the account deletion modal, saying the paid time left on the account is not refunded
-       */
-      paidTime: 'Any time left on your account is lost.',
       /**
        * Paragraph of the account deletion modal, above the button that exports every wallet. A link to the documentation about portability, named "in another app", is interpolated as {portability}
        */
@@ -3727,33 +3783,38 @@ export default {
        */
       exportFailed: 'Exporting the wallets failed',
       /**
-       * Warning in the account deletion modal after the export, when this device doesn't hold all of some wallets and cannot download the rest. Their names are interpolated as {names}
+       * Warning in the account deletion modal after the export, when we can't confirm this device holds all of some wallets, and couldn't download what may be missing. Their names are interpolated as {names}
        */
       incomplete:
-        "This device doesn't hold all of {names}, and cannot download the rest, so their files are incomplete. There is nothing you can do about this.",
-      /**
-       * Label of the text field in the account deletion modal where the user types their username, interpolated as {username}, to enable the delete button
-       */
-      confirmUsername: 'To confirm, type "{username}" in the box below',
+        'This device may not hold all of {names}, and could not download what may be missing, so their files may be incomplete.',
       /**
        * Label of the button that deletes the account
        */
       delete: 'Delete my account',
+    },
+    subscriptionOfflineModal: {
       /**
-       * Title of the error notification shown when deleting the account fails
+       * Title of the modal that deletes the account and keeps its wallets on this device, to use the app without an account
        */
-      failed: 'Failed to delete your account',
-      cardNotDeleted: {
-        /**
-         * Title of the notification shown after the account was deleted, when the card stored for its recurring payment could not be deleted at the payment provider
-         */
-        title: 'Your card may still be stored',
-        /**
-         * Description of the notification shown after the account was deleted, when the card stored for its recurring payment could not be deleted at the payment provider
-         */
-        description:
-          'Your account is deleted, but we could not delete the card stored for your recurring payment. We will keep trying. Contact us if you want to be sure it is never charged again.',
-      },
+      title: 'Switch to offline version?',
+      /**
+       * Item of the list in the switch to offline modal, saying every wallet on this device stays, shared ones included, as wallets only the user has
+       */
+      kept: 'Every wallet on this device stays here, including those shared with you, as wallets only you have.',
+      /**
+       * Item of the list in the switch to offline modal, saying the account is deleted, and the other trusted devices of the account keep their own copy once they notice
+       */
+      account:
+        'Your account is deleted. Your other trusted devices keep their own copy.',
+      /**
+       * Warning in the switch to offline modal, when we can't confirm this device holds all of some wallets, and couldn't download what may be missing. Their names are interpolated as {names}
+       */
+      incomplete:
+        'This device may not hold all of {names}, and could not download what may be missing. Switch anyway to keep what it holds.',
+      /**
+       * Label of the button that deletes the account and keeps the wallets on this device
+       */
+      switch: 'Switch to offline',
     },
     settingsSupportProof: {
       /**

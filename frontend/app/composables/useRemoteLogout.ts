@@ -1,9 +1,14 @@
-import { loggedOutElsewhere, session } from '~/lib/session'
+import { accountDeleted, loggedOutElsewhere, session } from '~/lib/session'
 
-const TOAST_ID = 'logged-out-elsewhere'
+// one id for both messages, so logging in again removes either
+const TOAST_ID = 'session-ended'
 
 /**
- * Tell the user their session was ended on another device, and send them to the login page. The message stays until they log in again
+ * Tell the user their session was ended on another device, and send them to the login page
+ *
+ * Tell the user their account no longer exists, and send them to their wallets. The wallets stay on this device
+ *
+ * Either message stays until the user logs in again
  *
  * Called from `app.vue`, so it works on every page
  */
@@ -29,6 +34,26 @@ export default function useRemoteLogout() {
         duration: 0,
       })
       await navigateTo(localePath('/login'))
+    },
+    { immediate: true },
+  )
+
+  watch(
+    accountDeleted,
+    async (deleted) => {
+      if (!deleted) {
+        return
+      }
+      accountDeleted.value = false
+      toast.add({
+        id: TOAST_ID,
+        title: t('general.accountDeleted.title'),
+        description: t('general.accountDeleted.description'),
+        color: 'warning',
+        icon: 'i-material-symbols-warning-outline-rounded',
+        duration: 0,
+      })
+      await navigateTo(localePath('/'))
     },
     { immediate: true },
   )

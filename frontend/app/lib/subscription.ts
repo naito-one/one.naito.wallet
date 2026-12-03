@@ -1,6 +1,7 @@
 import { computed, shallowRef } from 'vue'
 import type { users } from './client'
 import { NetworkError } from './errors'
+import { ACCOUNT_RETENTION, NEVER_PAID_RETENTION } from './shared'
 import { authenticatedClient, lockedSession, session } from './session'
 
 /**
@@ -16,6 +17,21 @@ export const subscription = shallowRef<users.CurrentUser | null>(null)
  * False until the server answers, so a control isn't blocked by a check that hasn't run. The server refuses the change anyway
  */
 export const unpaid = computed(() => subscription.value?.paid === false)
+
+/**
+ * When the cleanup deletes the account, unless a payment arrives first. Null for an account with lifetime or paid time, and until the server answers
+ */
+export const deletionDate = computed(() => {
+  const value = subscription.value
+  if (!value || value.lifetime || value.active) {
+    return null
+  }
+  if (value.paidUntil) {
+    return new Date(new Date(value.paidUntil).getTime() + ACCOUNT_RETENTION)
+  }
+  // only a payment clears `createdAt`, and it sets `paidUntil`
+  return new Date(new Date(value.createdAt!).getTime() + NEVER_PAID_RETENTION)
+})
 
 /**
  * `sessionStorage` key of `paidUntil` from before the user left to pay on PostFinance. The page they come back to waits for the webhook to change it

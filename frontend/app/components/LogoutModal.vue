@@ -1,6 +1,16 @@
 <script setup lang="ts">
+import { deletionDate } from '~/lib/subscription'
+
 const { open, busy, pending, revoked, rotating, onConfirm } = useLogout()
 useModalHistory(open)
+
+const { localeProperties } = useI18n()
+const switchingOffline = ref(false)
+
+function onSwitchOffline() {
+  open.value = false
+  switchingOffline.value = true
+}
 </script>
 <template>
   <UModal v-model:open="open" :title="$t('components.logoutModal.title')">
@@ -14,6 +24,16 @@ useModalHistory(open)
         <p v-if="revoked > 0">
           {{ $t('components.logoutModal.revoked', revoked) }}
         </p>
+        <SubscriptionOfflineAlert
+          v-if="deletionDate"
+          :description="
+            $t('components.logoutModal.deletion', {
+              date: deletionDate.toLocaleDateString(localeProperties.language),
+            })
+          "
+          :disabled="busy"
+          @switch="onSwitchOffline"
+        />
         <div class="mt-3 flex justify-end gap-2">
           <UButton color="neutral" block variant="soft" @click="open = false">
             {{ $t('general.cancel') }}
@@ -25,4 +45,5 @@ useModalHistory(open)
       </div>
     </template>
   </UModal>
+  <SubscriptionOfflineModal v-model:open="switchingOffline" />
 </template>

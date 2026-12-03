@@ -343,7 +343,7 @@ function addDays(day: string, days: number): string {
 }
 
 /**
- * Set the `paidUntil` of the user of `deposit`, then delete the deposit, unless it is recurring
+ * Set the `paidUntil` of the user of `deposit` and forget when the user signed up, then delete the deposit, unless it is recurring
  *
  * A recurring deposit starts its interval again today. With a token, its next charge is due at the end of that interval
  *
@@ -358,7 +358,10 @@ async function credit(
   paidUntil: Date,
   tokenId = deposit.tokenId,
 ): Promise<void> {
-  await tx.update(users).set({ paidUntil }).where(eq(users.id, deposit.userId))
+  await tx
+    .update(users)
+    .set({ paidUntil, createdAt: null })
+    .where(eq(users.id, deposit.userId))
   if (deposit.recurringInterval === null) {
     await tx.delete(deposits).where(eq(deposits.id, deposit.id))
     return

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { naitoOne } from '~/lib/naitoOne'
-import { ACCOUNT_RETENTION, GRACE_PERIOD } from '~/lib/shared'
+import { GRACE_PERIOD } from '~/lib/shared'
 import { session } from '~/lib/session'
-import { subscription } from '~/lib/subscription'
+import { deletionDate, subscription } from '~/lib/subscription'
 
 const { t, localeProperties } = useI18n()
 const localePath = useLocalePath()
@@ -42,7 +42,9 @@ const notice = computed(() => {
   if (!value.lifetime && !value.paidUntil) {
     return {
       title: t('components.alertSubscription.neverPaid.title'),
-      description: t('components.alertSubscription.neverPaid.description'),
+      description: t('components.alertSubscription.neverPaid.description', {
+        date: formatDate(deletionDate.value!),
+      }),
       icon: 'material-symbols:sim-card-outline-rounded',
       color: 'info' as const,
       action: addTime,
@@ -54,9 +56,7 @@ const notice = computed(() => {
         date: formatDate(new Date(value.paidUntil)),
       }),
       description: t('components.alertSubscription.expired.description', {
-        date: formatDate(
-          new Date(new Date(value.paidUntil).getTime() + ACCOUNT_RETENTION),
-        ),
+        date: formatDate(deletionDate.value!),
       }),
       icon: 'material-symbols:cloud-off-outline-rounded',
       color: 'error' as const,

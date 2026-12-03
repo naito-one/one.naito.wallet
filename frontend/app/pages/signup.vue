@@ -58,6 +58,8 @@ const state = reactive<Schema>({
   acceptTerms: false,
 })
 
+const trustForced = useForcedTrust(toRef(state, 'trusted'))
+
 const busy = ref(false)
 // this page is prerendered. until the app takes over the form, the browser would submit it to the server, password included
 const mounted = useMounted()
@@ -191,7 +193,15 @@ onMounted(() => {
       </UFormField>
 
       <UFormField name="trusted">
-        <UCheckbox v-model="state.trusted" size="xl" class="mt-2">
+        <UCheckbox
+          v-model="state.trusted"
+          :disabled="trustForced"
+          :description="
+            trustForced ? $t('pages.login.form.trustForced') : undefined
+          "
+          size="xl"
+          class="mt-2"
+        >
           <template #label>
             {{ $t('pages.login.form.trust') }}
             <NaitoOneLink

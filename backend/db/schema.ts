@@ -122,6 +122,11 @@ export const users = p.pgTable('users', {
    * Until when support lets the account read after its paid time and grace period ended, so its owner can export their data. Uploads stay refused
    */
   readableUntil: p.timestamp('readable_until', { withTimezone: true }),
+
+  /**
+   * When the account signed up. Null once it paid, since we only keep it to delete the accounts that never paid
+   */
+  createdAt: p.timestamp('created_at', { withTimezone: true }).defaultNow(),
 })
 
 /**

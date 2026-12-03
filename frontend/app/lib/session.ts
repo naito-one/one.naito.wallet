@@ -82,6 +82,10 @@ export interface LocalData {
    * Stop syncing, and delete every synced row, cursor and queued change
    */
   clear(): Promise<void>
+  /**
+   * Stop syncing, copy every wallet the account held into a wallet of this device only, and delete everything else the account synced
+   */
+  detachFromAccount(): Promise<void>
 }
 
 /**
@@ -266,10 +270,47 @@ export async function startSession(
  * We forget the session last. If clearing the database fails, the session stays, so the next logout or login clears the database again
  */
 export async function endSession() {
+  await forgetSession(async () => {
+    await localData?.clear()
+    resetPreferences()
+  })
+}
+
+/**
+ * Keep the wallets on this device as wallets without an account, and forget every key, everything else the account synced and the session. Called once the account is deleted on the server
+ *
+ * The preferences stay, since the user goes on using this device
+ */
+export async function switchToOffline() {
+  await forgetSession(async () => {
+    await localData?.detachFromAccount()
+  })
+}
+
+/**
+ * Delete the account through `deleteAccount`, then switch to offline
+ *
+ * Deleting the account ends the session, and the server refuses the requests still running. `endRefusedSession` ignores those refusals while we delete, so we switch only once
+ */
+export async function deleteAndSwitchToOffline(
+  deleteAccount: () => Promise<void>,
+) {
+  refusing = true
+  try {
+    await deleteAccount()
+    await switchToOffline()
+  } finally {
+    refusing = false
+  }
+}
+
+/**
+ * Forget the keys, run `forgetLocal`, then forget the session. If `forgetLocal` fails, the session stays, so the next try runs it again
+ */
+async function forgetSession(forgetLocal: () => Promise<void>) {
   account.value = null
   clearDomainKeys()
-  await localData?.clear()
-  resetPreferences()
+  await forgetLocal()
   stored.value = null
   persist(null)
 }
@@ -281,12 +322,21 @@ export async function endSession() {
  */
 export const loggedOutElsewhere = ref(false)
 
+/**
+ * True once the account was deleted, such as by the cleanup, and this device switched to offline
+ *
+ * Whoever tells the user sets it back to false
+ */
+export const accountDeleted = ref(false)
+
 let refusing = false
 
 /**
  * Forget a session the server refused, and set `loggedOutElsewhere` so the user learns why they are logged out
  *
  * Changes not uploaded yet are lost with the database. They can't be uploaded anyway, because the keys of this device are outdated
+ *
+ * When the account no longer exists, a trusted device switches to offline instead and sets `accountDeleted`. While the server can't say whether it exists, we keep everything, and the next refused request asks again
  */
 export async function endRefusedSession() {
   // several requests can get a 401 before the session is forgotten
@@ -296,10 +346,41 @@ export async function endRefusedSession() {
   }
   refusing = true
   try {
-    await endSession()
-    loggedOutElsewhere.value = true
+    const { userId, trusted } = stored.value
+    // an untrusted device keeps nothing once its session ends
+    const exists = trusted ? await accountExists(userId) : true
+    if (exists === undefined) {
+      return
+    }
+    if (exists) {
+      await endSession()
+      loggedOutElsewhere.value = true
+    } else {
+      await switchToOffline()
+      accountDeleted.value = true
+    }
   } finally {
     refusing = false
+  }
+}
+
+/**
+ * Ask the server whether the account `userId` still exists. Undefined if it didn't answer either way
+ */
+async function accountExists(userId: string): Promise<boolean | undefined> {
+  try {
+    await getRequestClient().users.getPublishedKeys(userId)
+    return true
+  } catch (err) {
+    // a proxy answering 404 for a server that is down sends no details, so only our server's answer means deleted
+    if (
+      err instanceof APIError &&
+      err.code === ErrCode.NotFound &&
+      err.details?.i18n === 'userNotFound'
+    ) {
+      return false
+    }
+    return undefined
   }
 }
 

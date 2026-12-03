@@ -259,6 +259,11 @@ export function accountReadable(
 export const ACCOUNT_RETENTION = Duration.fromObject({ years: 1 }).toMillis()
 
 /**
+ * How long we keep an account that never paid after it signed up, in ms. The cleanup then deletes it
+ */
+export const NEVER_PAID_RETENTION = Duration.fromObject({ days: 30 }).toMillis()
+
+/**
  * `detail` of the `failed_precondition` refusal that ends every stream of an account that may not download. A refusal without it only refuses uploads
  */
 export const ACCOUNT_SUSPENDED = 'suspended'

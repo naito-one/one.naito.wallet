@@ -431,7 +431,7 @@ describe('the PostFinance webhook', () => {
     ).toBe(200)
   })
 
-  it('credits a fulfilled payment and deletes its deposit', async () => {
+  it('credits a fulfilled payment, deletes its deposit and forgets when the account signed up', async () => {
     const userId = await fixtures.user({})
     const { id, transactionId } = await deposit(userId, CARD)
 
@@ -441,6 +441,11 @@ describe('the PostFinance webhook', () => {
 
     expect((await payment(userId)).paidUntil).not.toBeNull()
     expect(await stored(id)).toBeUndefined()
+    const [user] = await db
+      .select({ createdAt: users.createdAt })
+      .from(users)
+      .where(eq(users.id, userId))
+    expect(user!.createdAt).toBeNull()
   })
 
   it.each(['PROCESSING', 'AUTHORIZED', 'COMPLETED', 'DECLINE', 'VOIDED'])(

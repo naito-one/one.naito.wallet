@@ -550,15 +550,8 @@ export namespace users {
          */
         storageLimitMb: number | null
 
-        /**
-         * End of the time paid for. Null if the user never paid
-         */
         paidUntil: string | null
-
         lifetime: boolean
-        /**
-         * See `users.readableUntil`
-         */
         readableUntil: string | null
     }
 
@@ -604,6 +597,11 @@ export namespace users {
          * See `users.readableUntil`
          */
         readableUntil: string | null
+
+        /**
+         * See `users.createdAt`
+         */
+        createdAt: string | null
     }
 
     export interface DeleteAccountResponse {

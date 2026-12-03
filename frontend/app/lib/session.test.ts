@@ -30,11 +30,13 @@ import {
 } from './crypto/grant'
 import {
   acceptGreeting,
+  accountDeleted,
   attachLocalData,
   authenticatedFetch,
   checkPeer,
   checkSession,
   changePassword,
+  deleteAndSwitchToOffline,
   claimWallet,
   discardUntrusted,
   endRefusedSession,
@@ -149,7 +151,11 @@ function fakeServer() {
           reach()
           const account = byId(userId)
           if (!account) {
-            throw new Error('user not found')
+            throw new APIError(404, {
+              code: ErrCode.NotFound,
+              message: 'user not found',
+              details: { i18n: 'userNotFound' },
+            })
           }
           return {
             encryptionPublicKey: account.encryptionPublicKey,
@@ -222,6 +228,7 @@ let local: {
   revoked: number
   unflushed: boolean
   clear: Mock<() => Promise<void>>
+  detachFromAccount: Mock<() => Promise<void>>
 }
 
 const USERNAME = 'brave-otter-42'
@@ -287,19 +294,22 @@ beforeEach(() => {
     revoked: 0,
     unflushed: false,
     clear: vi.fn(async () => {}),
+    detachFromAccount: vi.fn(async () => {}),
   }
   attachLocalData({
     pending: () => local.pending,
     revoked: () => local.revoked,
     unflushed: () => local.unflushed,
     clear: local.clear,
+    detachFromAccount: local.detachFromAccount,
   })
 })
 
 afterEach(async () => {
   await endSession()
-  // the app resets it after telling the user
+  // the app resets them after telling the user
   loggedOutElsewhere.value = false
+  accountDeleted.value = false
   storage.clear()
   vi.restoreAllMocks()
 })
@@ -421,6 +431,7 @@ describe('login', () => {
       revoked: () => 0,
       unflushed: () => false,
       clear: local.clear,
+      detachFromAccount: local.detachFromAccount,
     })
 
     await reloaded.login(PEER_USERNAME, PASSWORD)
@@ -514,6 +525,72 @@ describe('endRefusedSession', () => {
     expect(loggedOutElsewhere.value).toBe(true)
     expect(local.clear).toHaveBeenCalledOnce()
   })
+
+  it('keeps the wallets of a trusted device whose account no longer exists', async () => {
+    await signup(USERNAME, PASSWORD)
+    server.accounts.delete(USERNAME)
+
+    await endRefusedSession()
+
+    expect(local.detachFromAccount).toHaveBeenCalledOnce()
+    expect(local.clear).not.toHaveBeenCalled()
+    expect(session.value).toBeNull()
+    expect(lockedSession.value).toBeNull()
+    expect(storage.size).toBe(0)
+    expect(accountDeleted.value).toBe(true)
+    expect(loggedOutElsewhere.value).toBe(false)
+  })
+
+  it('clears an untrusted device whose account no longer exists', async () => {
+    await signup(USERNAME, PASSWORD, false) // not trusted
+    server.accounts.delete(USERNAME)
+
+    await endRefusedSession()
+
+    expect(local.clear).toHaveBeenCalledOnce()
+    expect(local.detachFromAccount).not.toHaveBeenCalled()
+    expect(session.value).toBeNull()
+  })
+
+  it.each([
+    [
+      'a proxy answers 404 in its place',
+      new APIError(404, { code: ErrCode.NotFound, message: 'Not Found' }),
+    ],
+    [
+      'it cannot be reached',
+      new NetworkError(new TypeError('Failed to fetch')),
+    ],
+  ])(
+    'keeps the session and the local data while the server cannot say whether the account exists, such as when %s',
+    async (_, error) => {
+      await signup(USERNAME, PASSWORD)
+      server.failWith(error)
+
+      await endRefusedSession()
+
+      expect(session.value?.username).toBe(USERNAME)
+      expect(local.clear).not.toHaveBeenCalled()
+      expect(local.detachFromAccount).not.toHaveBeenCalled()
+      expect(loggedOutElsewhere.value).toBe(false)
+    },
+  )
+})
+
+describe('deleteAndSwitchToOffline', () => {
+  it('switches once, without telling the user their account was deleted, when the deletion ends the session meanwhile', async () => {
+    await signup(USERNAME, PASSWORD)
+
+    await deleteAndSwitchToOffline(async () => {
+      server.accounts.delete(USERNAME)
+      // like the sync stream the deletion ends
+      await endRefusedSession()
+    })
+
+    expect(local.detachFromAccount).toHaveBeenCalledOnce()
+    expect(accountDeleted.value).toBe(false)
+    expect(session.value).toBeNull()
+  })
 })
 
 describe('checkSession', () => {
@@ -526,6 +603,7 @@ describe('checkSession', () => {
       revoked: () => 0,
       unflushed: () => false,
       clear: local.clear,
+      detachFromAccount: local.detachFromAccount,
     })
     expect(reloaded.lockedSession.value?.username).toBe(USERNAME)
     // another device ended the session by replacing the account keys
@@ -536,6 +614,10 @@ describe('checkSession', () => {
         code: ErrCode.Unauthenticated,
         message: 'invalid or expired session',
       }),
+    )
+    // the account still exists
+    vi.spyOn(server.client.users, 'getPublishedKeys').mockResolvedValue(
+      server.accounts.get(USERNAME)!,
     )
 
     await expect(reloaded.checkSession()).resolves.toBe(false)
@@ -567,6 +649,7 @@ describe('discardUntrusted', () => {
       revoked: () => 0,
       unflushed: () => false,
       clear: local.clear,
+      detachFromAccount: local.detachFromAccount,
     })
 
     await reloaded.discardUntrusted()

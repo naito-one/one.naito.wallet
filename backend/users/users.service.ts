@@ -481,7 +481,7 @@ export const PROOF_RETENTION = Duration.fromObject({ days: 30 }).toMillis()
 /**
  * What support sees of an account, once its owner proved it is theirs
  */
-export interface AccountStatus extends Payment {
+export interface AccountStatus extends Omit<Payment, 'createdAt'> {
   username: string
   /**
    * See `users.storageLimitMb`

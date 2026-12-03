@@ -63,6 +63,22 @@ const queued = (table: ClientSyncTable) =>
     eq(schema.syncOutbox.rowId, table.id),
   )
 
+/**
+ * Delete every synced row, cursor, queued change and unopened row through `tx`
+ */
+export async function clearSynced(tx: LocalTx) {
+  for (const table of new Set(syncTableList.map((t) => t.table))) {
+    await tx.delete(table)
+  }
+  await tx.delete(schema.syncCursors)
+  await tx.delete(schema.syncOutbox)
+  await tx.delete(schema.syncUndecoded)
+  await tx.delete(schema.keyRotations)
+  await tx.delete(schema.keySources)
+  await tx.delete(schema.walletRotations)
+  await tx.delete(schema.offlineWallets)
+}
+
 export function createLocalStore(db: LocalDb) {
   const { syncCursors, syncOutbox, syncUndecoded } = schema
 
@@ -429,18 +445,7 @@ export function createLocalStore(db: LocalDb) {
      * Delete every synced row, cursor, queued change and unopened row
      */
     async clear() {
-      await db.transaction(async (tx) => {
-        for (const table of new Set(syncTableList.map((t) => t.table))) {
-          await tx.delete(table)
-        }
-        await tx.delete(syncCursors)
-        await tx.delete(syncOutbox)
-        await tx.delete(syncUndecoded)
-        await tx.delete(schema.keyRotations)
-        await tx.delete(schema.keySources)
-        await tx.delete(schema.walletRotations)
-        await tx.delete(schema.offlineWallets)
-      })
+      await db.transaction(clearSynced)
     },
 
     /**
@@ -571,12 +576,13 @@ export function createLocalStore(db: LocalDb) {
      */
     async walletContents(
       walletId: string,
+      executor: LocalDb | LocalTx = db,
     ): Promise<Map<ClientSyncTable, Row[]>> {
       const contents = new Map<ClientSyncTable, Row[]>()
       for (const table of tablesOf('wallet')) {
         const columns = getTableColumns(table.table)
         const rows = await table
-          .joinDomain(db.select(columns).from(table.table).$dynamic())
+          .joinDomain(executor.select(columns).from(table.table).$dynamic())
           .where(and(eq(table.wallet!, walletId), not(columns.deleted!)))
         contents.set(table, rows as Row[])
       }

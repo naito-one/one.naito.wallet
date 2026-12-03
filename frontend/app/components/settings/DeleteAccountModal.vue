@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { downloadWalletExport, selectWholeWallet } from '~/lib/export'
-import { authenticatedClient, logout, session } from '~/lib/session'
+import { logout, session } from '~/lib/session'
 import { walletContents } from '~/lib/wallet'
 import { runAfterRedraw } from '~/utils'
 
 const open = defineModel<boolean>('open', { required: true })
 
 const { t } = useI18n()
-const toast = useToast()
+const deleteAccount = useDeleteAccount()
 const failed = useErrorToast()
 const localePath = useLocalePath()
 const { completeWallet } = useWalletCompletion()
@@ -20,6 +20,12 @@ const { items, keptOffline } = useWalletItems('')
 const exportable = computed(() => items.value?.filter((item) => !item.unopened))
 
 const busy = ref(false)
+const switchingOffline = ref(false)
+
+function onSwitchOffline() {
+  open.value = false
+  switchingOffline.value = true
+}
 const exporting = ref(false)
 /**
  * Names of the wallets the last export couldn't complete. Null before the user exported
@@ -84,24 +90,12 @@ async function onDelete() {
   busy.value = true
   await runAfterRedraw()
   try {
-    const { tokensDeleted } = await authenticatedClient().users.deleteCurrent()
-    if (!tokensDeleted) {
-      toast.add({
-        title: t('components.settingsDeleteAccountModal.cardNotDeleted.title'),
-        description: t(
-          'components.settingsDeleteAccountModal.cardNotDeleted.description',
-        ),
-        color: 'warning',
-        icon: 'material-symbols:warning-outline-rounded',
-        // the user has to read it, so it stays until they close it
-        duration: Infinity,
-      })
-    }
+    await deleteAccount()
     await logout()
     open.value = false
     await navigateTo(localePath('/login'))
   } catch (e) {
-    failed(t('components.settingsDeleteAccountModal.failed'), e)
+    failed(t('general.accountDeletion.failed'), e)
   } finally {
     busy.value = false
   }
@@ -116,50 +110,51 @@ async function onDelete() {
   >
     <template #body>
       <div class="flex flex-col gap-3">
+        <SubscriptionOfflineAlert
+          :description="$t('components.settingsDeleteAccountModal.offline')"
+          :disabled="busy || exporting"
+          class="mb-3"
+          @switch="onSwitchOffline"
+        />
         <ul class="list-disc ps-5">
           <li>{{ $t('components.settingsDeleteAccountModal.permanent') }}</li>
-          <li>{{ $t('components.settingsDeleteAccountModal.shared') }}</li>
-          <li>{{ $t('components.settingsDeleteAccountModal.paidTime') }}</li>
+          <li>{{ $t('general.accountDeletion.shared') }}</li>
+          <li>{{ $t('general.accountDeletion.paidTime') }}</li>
         </ul>
-        <template v-if="exportable && exportable.length > 0">
-          <i18n-t
-            keypath="components.settingsDeleteAccountModal.backup"
-            tag="p"
-          >
-            <template v-slot:portability>
-              <NaitoOneLink
-                page="leaving"
-                :tooltip="
-                  $t('components.settingsDeleteAccountModal.portabilityTooltip')
-                "
-                >{{
-                  $t('components.settingsDeleteAccountModal.portability')
-                }}</NaitoOneLink
-              >
-            </template>
-          </i18n-t>
+        <i18n-t keypath="components.settingsDeleteAccountModal.backup" tag="p">
+          <template v-slot:portability>
+            <NaitoOneLink
+              page="leaving"
+              :tooltip="
+                $t('components.settingsDeleteAccountModal.portabilityTooltip')
+              "
+              >{{
+                $t('components.settingsDeleteAccountModal.portability')
+              }}</NaitoOneLink
+            >
+          </template>
+        </i18n-t>
 
-          <UButton
-            block
-            variant="soft"
-            :icon="
-              exported
-                ? 'material-symbols:check-rounded'
-                : 'material-symbols:download-rounded'
-            "
-            :loading="exporting"
-            :disabled="busy || exported"
-            @click="onExport"
-            color="secondary"
-            class="mt-6"
-          >
-            {{
-              exported
-                ? $t('components.settingsDeleteAccountModal.exported')
-                : $t('components.settingsDeleteAccountModal.export')
-            }}
-          </UButton>
-        </template>
+        <UButton
+          block
+          variant="soft"
+          :icon="
+            exported
+              ? 'material-symbols:check-rounded'
+              : 'material-symbols:download-rounded'
+          "
+          :loading="exporting || !exportable"
+          :disabled="busy || exported || exportable?.length === 0"
+          @click="onExport"
+          color="secondary"
+          class="mt-6"
+        >
+          {{
+            exported
+              ? $t('components.settingsDeleteAccountModal.exported')
+              : $t('components.settingsDeleteAccountModal.export')
+          }}
+        </UButton>
         <UAlert
           v-if="incomplete && incomplete.length > 0"
           color="warning"
@@ -173,7 +168,7 @@ async function onDelete() {
         />
         <UFormField
           :label="
-            $t('components.settingsDeleteAccountModal.confirmUsername', {
+            $t('general.accountDeletion.confirmUsername', {
               username: session?.username,
             })
           "
@@ -210,4 +205,5 @@ async function onDelete() {
       </div>
     </template>
   </UModal>
+  <SubscriptionOfflineModal v-model:open="switchingOffline" />
 </template>

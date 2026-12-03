@@ -7,7 +7,7 @@ import {
   type ClientSyncTable,
   type Row,
 } from '~/sync/registry'
-import { createLocalStore, type LocalTx } from '~/sync/store'
+import { clearSynced, createLocalStore, type LocalTx } from '~/sync/store'
 import {
   DEFAULT_CATEGORY_PATHS,
   defaultCategoryId,
@@ -249,10 +249,10 @@ export async function keepWalletOffline(walletId: string, keep: boolean) {
 }
 
 /**
- * Claim every wallet created without an account, when a session opens, so it syncs
+ * Get the ids of the wallets created on this device without an account
  */
-export async function claimLocalWallets() {
-  const unclaimed = await db
+export async function unclaimedWallets(): Promise<string[]> {
+  const rows = await db
     .select({ id: schema.wallets.id })
     .from(schema.wallets)
     .leftJoin(
@@ -260,12 +260,15 @@ export async function claimLocalWallets() {
       eq(schema.walletGrants.walletId, schema.wallets.id),
     )
     .where(isNull(schema.walletGrants.id))
-  await db.transaction((tx) =>
-    claim(
-      tx,
-      unclaimed.map((wallet) => wallet.id),
-    ),
-  )
+  return rows.map((wallet) => wallet.id)
+}
+
+/**
+ * Claim every wallet created without an account, when a session opens, so it syncs
+ */
+export async function claimLocalWallets() {
+  const unclaimed = await unclaimedWallets()
+  await db.transaction((tx) => claim(tx, unclaimed))
 }
 
 /**
@@ -365,6 +368,33 @@ export async function forkWallet(walletId: string, name: string) {
     ),
   )
   return fork.id
+}
+
+/**
+ * Replace every wallet on this device with a copy under new ids, and delete everything else the account synced. Called once the account is deleted, with the sync engine stopped
+ *
+ * The copies get new ids because the server may still hold the old ones, such as for a wallet someone else shared. They upload like any wallet created without an account, once the user signs up again
+ */
+export async function detachWalletsFromAccount() {
+  await db.transaction(async (tx) => {
+    // a wallet never opened has no row, so there is nothing of it to keep
+    const stored = await tx
+      .select()
+      .from(schema.wallets)
+      .where(not(schema.wallets.deleted))
+    const store = createLocalStore(db)
+    const copies = []
+    for (const wallet of stored) {
+      const copy = { ...wallet, ...newWallet() }
+      const contents = await store.walletContents(wallet.id, tx)
+      copies.push({ copy, contents: remapWallet(contents, wallet, copy) })
+    }
+    await clearSynced(tx)
+    for (const { copy, contents } of copies) {
+      await tx.insert(schema.wallets).values(copy)
+      await writeContents(tx, contents)
+    }
+  })
 }
 
 /**

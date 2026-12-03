@@ -25,7 +25,7 @@ import {
   untrustedSession,
 } from '~/lib/session'
 import { refreshSubscription, subscription } from '~/lib/subscription'
-import { claimLocalWallets } from '~/lib/wallet'
+import { claimLocalWallets, detachWalletsFromAccount } from '~/lib/wallet'
 import * as codec from '~/sync/codec'
 import { SyncEngine } from '~/sync/engine'
 import { KeyRotation, PaymentRequiredError } from '~/sync/rotation'
@@ -105,6 +105,10 @@ export default defineNuxtPlugin(async () => {
     revoked: () => rules.revoked.value.length,
     unflushed: () => unflushed.value,
     clear: () => engine.clear(),
+    async detachFromAccount() {
+      await engine.stop()
+      await detachWalletsFromAccount()
+    },
   })
   await discardUntrusted()
 

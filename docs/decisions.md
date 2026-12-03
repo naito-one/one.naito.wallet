@@ -320,7 +320,11 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Keeping a refunded account syncing until its paid time would have ended.** Refunding the remaining paid time ends it at once: `paidUntil` moves to the end of the grace period, so the account is suspended, `lifetime` and any read window go, and its recurring deposits are cancelled. The retention year then counts from that date, never later than it did before.
 
-**Deleting the accounts that never paid** with the expired ones. They store nothing, since uploading needs paid time, so they are left for later.
+**Keeping an account that never paid for a year**, like an expired one. It stores nothing, since uploading needs paid time, and its devices keep the wallets when it goes, so 30 days is enough. `created_at` is cleared at the first payment, since nothing else needs the signup date.
+
+**Keeping the wallet ids when switching to offline**, and only dropping the grants. Two devices of the account would then hold the same ids without the same key, and the second to join a new account would have its claims refused, as would the claim of a wallet someone else shared, which the server still holds. Copying under new ids costs a duplicate when both join one account, which the user can delete.
+
+**Taking any 404 on the existence check as a deleted account.** A proxy in front of a server that is down can answer 404, and switching to offline can't be undone, so only the `userNotFound` detail our server sends counts.
 
 **Letting a rotation hold an unpaid account syncing until it finishes.** A modified client could hold a rotation lock forever and keep uploading for free. Instead, the grace period only lets a rotation finish: the session holding the lock may take it again while `accountActive`, and a new lock or a takeover needs `paidUp`, which excludes the grace period. A rotation interrupted after the grace period stays stored on its device and resumes once the account pays again. Changing who a wallet is shared with and changing the password start a rotation, so both need `paidUp` too. `wallet_grants_issued` refuses a grant issued to someone else unless the issuer is `paidUp`, except a rewrap at the same access level by the session holding the wallet's lock, which is the rotation finishing. Dropping a grant is always allowed, since leaving a wallet and the rotation itself need it. **A separate deadline for an unpaid rotation**, such as 48 hours from its start, was rejected as a second grace period on top of the first.
 

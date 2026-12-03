@@ -1,6 +1,6 @@
 {
-  "id": "e35c328b-6cbc-471b-8920-4561b3aa1c11",
-  "prevId": "dda1301b-ff67-47ae-8429-5ac037a7a1ad",
+  "id": "9e610555-59f7-4dbb-a2ca-90d7654df4ea",
+  "prevId": "77ed38d6-cb22-415d-8e9d-f1d11aaf6afe",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1644,6 +1644,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "now()"
         }
       },
       "indexes": {},
