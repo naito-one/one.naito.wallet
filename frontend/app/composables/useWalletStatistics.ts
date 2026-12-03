@@ -83,9 +83,9 @@ export default function useWalletStatistics(
   const { range, text } = recordQueryInputs(filter)
 
   /**
-   * Selected span. Null for custom dates
+   * Selected span. `parseRecordFilter` always returns a valid index
    */
-  const span = computed(() => SPANS[filter().spanIndex] ?? null)
+  const span = computed(() => SPANS[filter().spanIndex]!)
 
   const previous = computed(() => previousRange(span.value, range.value))
   const lastYear = computed(() => lastYearRange(range.value))

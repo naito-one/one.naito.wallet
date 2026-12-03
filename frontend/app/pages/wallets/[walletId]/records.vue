@@ -170,10 +170,5 @@ const dates = computed(() => {
       :debts="debts"
     />
   </div>
-  <RecordSpanPicker
-    :span-index="filter.spanIndex"
-    :page="filter.page"
-    @update:span-index="setFilter({ spanIndex: $event, page: 0 })"
-    @update:page="setFilter({ page: $event })"
-  />
+  <RecordSpanPicker :filter="filter" @update="setFilter($event)" />
 </template>

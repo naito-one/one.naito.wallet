@@ -1,11 +1,12 @@
 import { DateTime, Duration, type DateTimeUnit } from 'luxon'
 
 /**
- * Time span to filter a list: a duration ending now, a calendar period, or all time
+ * Time span to filter a list: a duration ending now, a calendar period, days the user picks, or all time
  */
 export type Span =
   | { type: 'duration'; duration: Duration }
   | { type: 'period'; unit: DateTimeUnit }
+  | { type: 'custom' }
   | { type: 'all' }
 
 /**
@@ -51,14 +52,29 @@ export function durationParts(span: Span & { type: 'duration' }): {
 }
 
 /**
+ * Span covering the days the user picks. The days themselves are stored outside the span, such as in `RecordFilter`
+ */
+export const CUSTOM_SPAN: Span = { type: 'custom' }
+
+/**
  * Span covering all time. Only offered by the export, because a page would load the whole wallet
  */
 export const ALL_TIME_SPAN: Span = { type: 'all' }
 
 /**
- * Every span offered to the user, durations first and all time last. The picker stores an index into this array
+ * Every span offered to the user, durations first, then periods, custom and all time. The picker stores an index into this array
  */
-export const SPANS: Span[] = [...DURATION_SPANS, ...PERIOD_SPANS, ALL_TIME_SPAN]
+export const SPANS: Span[] = [
+  ...DURATION_SPANS,
+  ...PERIOD_SPANS,
+  CUSTOM_SPAN,
+  ALL_TIME_SPAN,
+]
+
+/**
+ * Index of the custom span in `SPANS`
+ */
+export const CUSTOM = SPANS.indexOf(CUSTOM_SPAN)
 
 /**
  * Index of the all-time span in `SPANS`
@@ -77,11 +93,24 @@ const ALL_TIME_FROM = new Date(Date.UTC(1900, 0, 1))
 const ALL_TIME_TO = new Date(Date.UTC(2200, 0, 1))
 
 /**
- * Get the range of a span
+ * First day a custom range may start on, as an ISO date
+ */
+export const FIRST_DAY = '1900-01-01'
+
+/**
+ * Last day a custom range may end on, as an ISO date. Keeps a chart of the range to a few thousand points
+ */
+export const LAST_DAY = '2199-12-31'
+
+/**
+ * Get the range of a span other than custom
  *
  * @param page How many periods back from the current one. Ignored by durations and all time
  */
-export function spanRange(span: Span, page: number): Range {
+export function spanRange(
+  span: Exclude<Span, { type: 'custom' }>,
+  page: number,
+): Range {
   const now = DateTime.now()
   if (span.type === 'all') {
     return { from: ALL_TIME_FROM, to: ALL_TIME_TO }
@@ -103,8 +132,8 @@ export function spanRange(span: Span, page: number): Range {
  * Never an index into `SPANS`, so reordering it doesn't break links
  */
 export function spanKey(span: Span): string {
-  if (span.type === 'all') {
-    return 'all'
+  if (span.type === 'all' || span.type === 'custom') {
+    return span.type
   }
   if (span.type === 'period') {
     return span.unit
@@ -119,6 +148,30 @@ export function spanKey(span: Span): string {
 export function spanIndexFromKey(key: string): number | null {
   const index = SPANS.findIndex((span) => spanKey(span) === key)
   return index === -1 ? null : index
+}
+
+/**
+ * Get the range of a custom span, covering both days in full in the device's time zone
+ *
+ * @param from First day, as an ISO date
+ * @param to Last day, as an ISO date
+ */
+export function customRange(from: string, to: string): Range {
+  return {
+    from: DateTime.fromISO(from).startOf('day').toJSDate(),
+    to: DateTime.fromISO(to).plus({ days: 1 }).startOf('day').toJSDate(),
+  }
+}
+
+/**
+ * Get the days `range` covers, as ISO dates, the last one included
+ */
+export function rangeDates(range: Range): { from: string; to: string } {
+  return {
+    from: DateTime.fromJSDate(range.from).toISODate()!,
+    // the end is exclusive, so the last day is the one before it
+    to: DateTime.fromJSDate(range.to).minus({ milliseconds: 1 }).toISODate()!,
+  }
 }
 
 /**
@@ -141,12 +194,10 @@ export function rangeDays(range: Range): number {
  * Get the range to compare `range` against
  *
  * A period span shifts back by one unit, so March 1st compares with February 1st. Other ranges shift back by their own length
- *
- * @param span Span of `range`. Null for a custom range
  */
-export function previousRange(span: Span | null, range: Range): Range {
+export function previousRange(span: Span, range: Range): Range {
   const shift =
-    span === null || span.type === 'all'
+    span.type === 'custom' || span.type === 'all'
       ? rangeLength(range)
       : span.type === 'duration'
         ? span.duration
@@ -168,12 +219,10 @@ export function lastYearRange(range: Range): Range {
 }
 
 /**
- * Get the range of a projection: the whole next period, or the same length after a custom range
- *
- * @param span Span of `range`. Null for a custom range
+ * Get the range of a projection: the whole next period, or the same length after any other range
  */
-export function nextRange(span: Span | null, range: Range): Range {
-  if (span !== null && span.type === 'period') {
+export function nextRange(span: Span, range: Range): Range {
+  if (span.type === 'period') {
     const start = DateTime.fromJSDate(range.from)
       .startOf(span.unit)
       .plus({ [span.unit]: 1 })
@@ -182,8 +231,7 @@ export function nextRange(span: Span | null, range: Range): Range {
       to: start.plus({ [span.unit]: 1 }).toJSDate(),
     }
   }
-  const length =
-    span === null || span.type === 'all' ? rangeLength(range) : span.duration
+  const length = span.type === 'duration' ? span.duration : rangeLength(range)
   const start = DateTime.fromJSDate(range.to)
   return { from: start.toJSDate(), to: start.plus(length).toJSDate() }
 }

@@ -3,12 +3,20 @@ import { computed, type ComputedRef } from 'vue'
 import type { LocationQuery } from 'vue-router'
 import * as schema from '~/db/schema'
 import { moneySign } from './money'
+import { DateTime } from 'luxon'
 import {
+  ALL_TIME,
+  CUSTOM,
+  customRange,
   DEFAULT_SPAN,
+  FIRST_DAY,
+  LAST_DAY,
+  rangeDates,
   SPANS,
   spanIndexFromKey,
   spanKey,
   spanRange,
+  type Range,
 } from './spans'
 
 /**
@@ -65,6 +73,14 @@ export interface RecordFilter {
    * How many periods back from the current one. Only for a period span
    */
   page: number
+  /**
+   * First day of a custom span, as an ISO date. Empty for other spans
+   */
+  from: string
+  /**
+   * Last day of a custom span, included, as an ISO date. Empty for other spans
+   */
+  to: string
 }
 
 /**
@@ -79,6 +95,8 @@ export function defaultRecordFilter(): RecordFilter {
     text: '',
     spanIndex: DEFAULT_SPAN,
     page: 0,
+    from: '',
+    to: '',
   }
 }
 
@@ -129,10 +147,40 @@ function spanIndexOf(key: string): number {
 }
 
 /**
+ * Parse an ISO date between `FIRST_DAY` and `LAST_DAY`. Null for anything else, such as February 31st or a six-digit year
+ */
+function day(value: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !DateTime.fromISO(value).isValid) {
+    return null
+  }
+  return value >= FIRST_DAY && value <= LAST_DAY ? value : null
+}
+
+/**
+ * Get the days of a custom range in order. A start picked after the end swaps with it
+ */
+export function chooseDates(
+  from: string,
+  to: string,
+): Pick<RecordFilter, 'from' | 'to'> {
+  return from <= to ? { from, to } : { from: to, to: from }
+}
+
+/**
  * Parsed filters from the route's query params. Invalid values fall back to their default
  */
 export function parseRecordFilter(query: LocationQuery): RecordFilter {
-  const spanIndex = spanIndexOf(single(query, 'span'))
+  let spanIndex = spanIndexOf(single(query, 'span'))
+  let dates = { from: '', to: '' }
+  if (spanIndex === CUSTOM) {
+    const from = day(single(query, 'from'))
+    const to = day(single(query, 'to'))
+    if (from && to) {
+      dates = chooseDates(from, to)
+    } else {
+      spanIndex = DEFAULT_SPAN
+    }
+  }
   const sign = single(query, 'sign')
   return {
     accountIds: ids(single(query, 'accounts')),
@@ -143,6 +191,7 @@ export function parseRecordFilter(query: LocationQuery): RecordFilter {
     spanIndex,
     // a duration always ends now, so it has no pages
     page: SPANS[spanIndex]?.type === 'period' ? page(single(query, 'page')) : 0,
+    ...dates,
   }
 }
 
@@ -173,6 +222,10 @@ export function recordFilterQuery(filter: RecordFilter): LocationQuery {
   if (span?.type === 'period' && filter.page > 0) {
     query.page = String(filter.page)
   }
+  if (span?.type === 'custom') {
+    query.from = filter.from
+    query.to = filter.to
+  }
   return query
 }
 
@@ -193,8 +246,37 @@ export function recordFilterActive(filter: RecordFilter): boolean {
  * Get the filters reset by the clear control, without the span
  */
 export function clearedRecordFilter(): Partial<RecordFilter> {
-  const { spanIndex, page, ...cleared } = defaultRecordFilter()
+  const { spanIndex, page, from, to, ...cleared } = defaultRecordFilter()
   return cleared
+}
+
+function filterRange(
+  filter: Pick<RecordFilter, 'spanIndex' | 'page' | 'from' | 'to'>,
+): Range {
+  // `parseRecordFilter` always returns a valid index
+  const span = SPANS[filter.spanIndex]!
+  return span.type === 'custom'
+    ? customRange(filter.from, filter.to)
+    : spanRange(span, filter.page)
+}
+
+/**
+ * Get the filters to change when the user chooses the span at `spanIndex`
+ *
+ * A custom span starts on the days shown, or on the default span when coming from all time. Other spans start on their current period
+ */
+export function chooseSpan(
+  filter: RecordFilter,
+  spanIndex: number,
+): Partial<RecordFilter> {
+  if (spanIndex !== CUSTOM) {
+    return { spanIndex, page: 0, from: '', to: '' }
+  }
+  const shown =
+    filter.spanIndex === ALL_TIME
+      ? filterRange({ ...filter, spanIndex: DEFAULT_SPAN, page: 0 })
+      : filterRange(filter)
+  return { spanIndex, page: 0, ...rangeDates(shown) }
 }
 
 // escape \, % and _ in one pass, so a search for "50%" finds that text. separate passes would escape the escapes
@@ -240,9 +322,17 @@ export function recordQueryInputs(filter: () => RecordFilter): {
 } {
   const spanIndex = computed(() => filter().spanIndex)
   const page = computed(() => filter().page)
+  const from = computed(() => filter().from)
+  const to = computed(() => filter().to)
   return {
-    // `parseRecordFilter` always returns a valid index
-    range: computed(() => spanRange(SPANS[spanIndex.value]!, page.value)),
+    range: computed(() =>
+      filterRange({
+        spanIndex: spanIndex.value,
+        page: page.value,
+        from: from.value,
+        to: to.value,
+      }),
+    ),
     text: computed(() => filter().text),
   }
 }

@@ -3,6 +3,8 @@ import { DateTime, Settings } from 'luxon'
 import {
   bucketUnit,
   bucketsOf,
+  CUSTOM_SPAN,
+  customRange,
   DEFAULT_SPAN,
   DURATION_SPANS,
   lastYearRange,
@@ -58,6 +60,28 @@ describe('spanIndexFromKey', () => {
   })
 })
 
+describe('customRange', () => {
+  it('covers both days in full, from the first moment of the start to the first moment after the end', () => {
+    const range = customRange('2026-03-05', '2026-03-25')
+
+    expect(iso(range.from)).toBe('2026-03-05T00:00:00+01:00')
+    expect(iso(range.to)).toBe('2026-03-26T00:00:00+01:00')
+  })
+
+  it('covers a single day when the start and the end are the same', () => {
+    const range = customRange('2026-03-05', '2026-03-05')
+
+    expect(iso(range.to)).toBe('2026-03-06T00:00:00+01:00')
+  })
+
+  it('ends on midnight across a clock change rather than 24 hours later', () => {
+    // clocks go forward on 29 March 2026 in Zurich
+    const range = customRange('2026-03-28', '2026-03-29')
+
+    expect(iso(range.to)).toBe('2026-03-30T00:00:00+02:00')
+  })
+})
+
 describe('previousRange', () => {
   it('gives a period span the same days of the previous period, however long that period is', () => {
     // shifting March back by 31 days would give Feb 1 to Mar 4, and overlap March
@@ -99,8 +123,11 @@ describe('previousRange', () => {
     expect(iso(previous.to)).toBe('2026-03-10T00:00:00+01:00')
   })
 
-  it('shifts any other range back by its own length', () => {
-    const previous = previousRange(null, range('2026-03-05', '2026-03-25'))
+  it('shifts a custom range back by its own length', () => {
+    const previous = previousRange(
+      CUSTOM_SPAN,
+      range('2026-03-05', '2026-03-25'),
+    )
 
     expect(iso(previous.from)).toBe('2026-02-13T00:00:00+01:00')
     expect(iso(previous.to)).toBe('2026-03-05T00:00:00+01:00')
@@ -138,8 +165,8 @@ describe('nextRange', () => {
     expect(iso(next.to)).toBe('2026-03-24T00:00:00+01:00')
   })
 
-  it('shifts any other range forward by its own length', () => {
-    const next = nextRange(null, range('2026-03-05', '2026-03-25'))
+  it('shifts a custom range forward by its own length', () => {
+    const next = nextRange(CUSTOM_SPAN, range('2026-03-05', '2026-03-25'))
 
     expect(iso(next.from)).toBe('2026-03-25T00:00:00+01:00')
     expect(iso(next.to)).toBe('2026-04-14T00:00:00+02:00')

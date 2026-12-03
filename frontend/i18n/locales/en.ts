@@ -3263,6 +3263,18 @@ export default {
        */
       allTime: 'All time',
       /**
+       * Name of the span covering the days the user picks, in the span selector
+       */
+      custom: 'Custom',
+      /**
+       * Accessible name of the field choosing the first day of a custom span
+       */
+      from: 'Start date',
+      /**
+       * Accessible name of the field choosing the last day of a custom span, which is included
+       */
+      to: 'End date',
+      /**
        * Tooltip and accessible name of the button moving to the period before the one shown
        */
       older: 'Earlier period',

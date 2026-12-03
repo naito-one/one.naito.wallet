@@ -16,7 +16,7 @@ import { buildWalletExport } from './import/one.naito.wallet'
 import { detectImport } from './import/registry'
 import { defaultRecordFilter, type RecordFilter } from './recordFilter'
 import { occurrenceId } from './recurrence'
-import { ALL_TIME, spanRange, SPANS, type Range } from './spans'
+import { spanRange, type Range } from './spans'
 import { writeWallet } from './wallet'
 
 let database: TestDatabase
@@ -395,7 +395,7 @@ describe('selectWholeWallet', () => {
 
 describe('the all-time span', () => {
   it('covers every record of the wallet, however it is dated', () => {
-    const range = spanRange(SPANS[ALL_TIME]!, 0)
+    const range = spanRange({ type: 'all' }, 0)
 
     const selection = selectForExport(fixture(), filterOf(), range)
 

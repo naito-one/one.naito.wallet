@@ -115,16 +115,6 @@ const accounts = computed(() => named('accounts') as schema.Account[])
 const categories = computed(() => named('categories') as schema.Category[])
 const labels = computed(() => named('labels') as schema.Label[])
 
-const spanIndex = computed({
-  get: () => filter.value.spanIndex,
-  set: (next) => patch({ spanIndex: next, page: 0 }),
-})
-
-const page = computed({
-  get: () => filter.value.page,
-  set: (next) => patch({ page: next }),
-})
-
 function patch(fields: Partial<RecordFilter>) {
   filter.value = { ...filter.value, ...fields }
 }
@@ -189,8 +179,8 @@ async function onExport() {
         <RecordSpanPicker
           inline
           all-time
-          v-model:span-index="spanIndex"
-          v-model:page="page"
+          :filter="filter"
+          @update="patch($event)"
         />
       </div>
 

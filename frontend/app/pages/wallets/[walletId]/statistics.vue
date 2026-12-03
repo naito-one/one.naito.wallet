@@ -242,10 +242,5 @@ const dates = computed(() => {
 
     <StatisticsReports v-else :view="view" />
   </div>
-  <RecordSpanPicker
-    :span-index="filter.spanIndex"
-    :page="filter.page"
-    @update:span-index="setQuery({ spanIndex: $event, page: 0 })"
-    @update:page="setQuery({ page: $event })"
-  />
+  <RecordSpanPicker :filter="filter" @update="setQuery($event)" />
 </template>

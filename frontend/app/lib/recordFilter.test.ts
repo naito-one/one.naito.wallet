@@ -4,6 +4,8 @@ import { computed, ref, type Ref } from 'vue'
 import * as schema from '~/db/schema'
 import { createTestDatabase, type TestDatabase } from '~/db/testing'
 import {
+  chooseDates,
+  chooseSpan,
   clearedRecordFilter,
   defaultRecordFilter,
   matchesRecordFilter,
@@ -14,7 +16,8 @@ import {
   recordQueryInputs,
   type RecordFilter,
 } from './recordFilter'
-import { DEFAULT_SPAN, spanIndexFromKey } from './spans'
+import { DateTime, Settings } from 'luxon'
+import { ALL_TIME, CUSTOM, DEFAULT_SPAN, spanIndexFromKey } from './spans'
 import type { Money } from './money'
 
 const ACCOUNT = '00000000-0000-4000-8000-00000000000a'
@@ -113,6 +116,59 @@ describe('parseRecordFilter', () => {
     }
   })
 
+  it('reads the first and the last day of a custom range', () => {
+    const parsed = parseRecordFilter({
+      span: 'custom',
+      from: '2026-09-01',
+      to: '2026-11-30',
+      page: '2',
+    })
+
+    expect(parsed).toMatchObject({
+      spanIndex: CUSTOM,
+      from: '2026-09-01',
+      to: '2026-11-30',
+      page: 0,
+    })
+  })
+
+  it('puts the days of a custom range back in order', () => {
+    const parsed = parseRecordFilter({
+      span: 'custom',
+      from: '2026-11-30',
+      to: '2026-09-01',
+    })
+
+    expect(parsed).toMatchObject({ from: '2026-09-01', to: '2026-11-30' })
+  })
+
+  it('falls back to the default span when a day of a custom range is missing or not a real day', () => {
+    for (const [from, to] of [
+      ['2026-09-01', ''],
+      ['2026-02-31', '2026-03-31'],
+      ['2026-09-01', '+275760-09-13'],
+      ['2026-9-1', '2026-11-30'],
+      ['1899-12-31', '2026-11-30'],
+      ['2026-09-01', '2200-01-01'],
+    ] as [string, string][]) {
+      expect(parseRecordFilter({ span: 'custom', from, to })).toMatchObject({
+        spanIndex: DEFAULT_SPAN,
+        from: '',
+        to: '',
+      })
+    }
+  })
+
+  it('ignores the days of a span that is not custom', () => {
+    expect(
+      parseRecordFilter({
+        span: 'month',
+        from: '2026-09-01',
+        to: '2026-11-30',
+      }),
+    ).toMatchObject({ from: '', to: '' })
+  })
+
   it('always starts a duration span on the current period', () => {
     expect(parseRecordFilter({ span: '30days', page: '3' }).page).toBe(0)
   })
@@ -152,6 +208,21 @@ describe('recordFilterQuery', () => {
       page: 2,
     })
 
+    expect(parseRecordFilter(recordFilterQuery(original))).toEqual(original)
+  })
+
+  it('round-trips a custom range', () => {
+    const original = filter({
+      spanIndex: CUSTOM,
+      from: '2026-09-01',
+      to: '2026-11-30',
+    })
+
+    expect(recordFilterQuery(original)).toEqual({
+      span: 'custom',
+      from: '2026-09-01',
+      to: '2026-11-30',
+    })
     expect(parseRecordFilter(recordFilterQuery(original))).toEqual(original)
   })
 
@@ -228,11 +299,95 @@ describe('clearedRecordFilter', () => {
     })
   })
 
-  it('leaves the span and the page out, so clearing keeps the span the user chose', () => {
+  it('leaves the span, the page and the days out, so clearing keeps the span the user chose', () => {
     const cleared = clearedRecordFilter()
 
     expect('spanIndex' in cleared).toBe(false)
     expect('page' in cleared).toBe(false)
+    expect('from' in cleared).toBe(false)
+    expect('to' in cleared).toBe(false)
+  })
+})
+
+describe('chooseSpan', () => {
+  // the custom range starts on the days shown, which depend on today and the time zone
+  beforeAll(() => {
+    Settings.defaultZone = 'Europe/Zurich'
+    const now = DateTime.fromISO('2026-12-03T15:00').toMillis()
+    Settings.now = () => now
+  })
+
+  afterAll(() => {
+    Settings.defaultZone = 'system'
+    Settings.now = () => Date.now()
+  })
+
+  it('starts a custom range on the days of the period shown, so the list does not move', () => {
+    const shown = filter({ spanIndex: MONTH, page: 2 })
+
+    expect(chooseSpan(shown, CUSTOM)).toEqual({
+      spanIndex: CUSTOM,
+      page: 0,
+      from: '2026-10-01',
+      to: '2026-10-31',
+    })
+  })
+
+  it('ends a custom range started from a duration today', () => {
+    const shown = filter({ spanIndex: THIRTY_DAYS })
+
+    expect(chooseSpan(shown, CUSTOM)).toMatchObject({
+      from: '2026-11-03',
+      to: '2026-12-03',
+    })
+  })
+
+  it('starts a custom range from all time on the default span, rather than across centuries', () => {
+    const shown = filter({ spanIndex: ALL_TIME })
+
+    expect(chooseSpan(shown, CUSTOM)).toMatchObject({
+      from: '2026-01-01',
+      to: '2026-12-03',
+    })
+  })
+
+  it('forgets the days of a custom range when another span is chosen', () => {
+    const shown = filter({
+      spanIndex: CUSTOM,
+      from: '2026-09-01',
+      to: '2026-11-30',
+    })
+
+    expect(chooseSpan(shown, MONTH)).toEqual({
+      spanIndex: MONTH,
+      page: 0,
+      from: '',
+      to: '',
+    })
+  })
+
+  it('goes back to the current period when another span is chosen', () => {
+    expect(
+      chooseSpan(filter({ spanIndex: MONTH, page: 3 }), THIRTY_DAYS),
+    ).toMatchObject({
+      page: 0,
+    })
+  })
+})
+
+describe('chooseDates', () => {
+  it('keeps days already in order', () => {
+    expect(chooseDates('2026-09-01', '2026-11-30')).toEqual({
+      from: '2026-09-01',
+      to: '2026-11-30',
+    })
+  })
+
+  it('swaps a start after the end', () => {
+    expect(chooseDates('2026-11-30', '2026-09-01')).toEqual({
+      from: '2026-09-01',
+      to: '2026-11-30',
+    })
   })
 })
 
@@ -502,6 +657,20 @@ describe('recordQueryInputs', () => {
     const rebuilds = countRebuilds(filter)
 
     filter.value = { ...filter.value, page: 1 }
+
+    expect(rebuilds.count).toBe(2)
+  })
+
+  it('builds the query again when a day of the custom range changes', () => {
+    const filter = ref({
+      ...defaultRecordFilter(),
+      spanIndex: CUSTOM,
+      from: '2026-09-01',
+      to: '2026-11-30',
+    })
+    const rebuilds = countRebuilds(filter)
+
+    filter.value = { ...filter.value, to: '2026-12-01' }
 
     expect(rebuilds.count).toBe(2)
   })
