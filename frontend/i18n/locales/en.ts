@@ -830,6 +830,10 @@ export default {
         description:
           'Generate a shareable link so others can verify your identity and share wallets with you',
         /**
+         * Shown above the nickname field to explain where it will be seen and what it defaults to
+         */
+        hint: 'The name others see when they open your link. Defaults to your username',
+        /**
          * Label of the field naming the nickname a greeting link introduces the current user under
          */
         nickname: 'Nickname',

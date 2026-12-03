@@ -76,30 +76,34 @@ async function createLink() {
       <h3 class="text-muted mt-2 text-center text-lg">
         {{ $t('pages.share.greetingLink.description') }}
       </h3>
-      <form
-        class="xs:flex-row xs:items-end mt-6 flex flex-col gap-2"
-        @submit.prevent="createLink"
-      >
+      <form class="mt-6" @submit.prevent="createLink">
         <UFormField
           :label="$t('pages.share.greetingLink.nickname')"
+          :description="$t('pages.share.greetingLink.hint')"
           name="nickname"
-          class="grow"
         >
-          <UInput
-            v-model="nickname"
-            :maxlength="GREETING_NICKNAME_MAX_LENGTH"
-            :placeholder="defaultNickname"
-          />
+          <div class="xs:flex-row xs:items-end flex flex-col gap-2">
+            <UInput
+              v-model="nickname"
+              :maxlength="GREETING_NICKNAME_MAX_LENGTH"
+              :placeholder="defaultNickname"
+              class="grow"
+            />
+            <UTooltip
+              arrow
+              :text="$t('pages.share.greetingLink.createTooltip')"
+            >
+              <UButton
+                :loading="busyCreatingLink"
+                type="submit"
+                leading-icon="material-symbols:ar-stickers-outline"
+                class="shrink-0"
+                :ui="{ base: 'justify-center' }"
+                >{{ $t('pages.share.greetingLink.create') }}</UButton
+              >
+            </UTooltip>
+          </div>
         </UFormField>
-        <UTooltip arrow :text="$t('pages.share.greetingLink.createTooltip')">
-          <UButton
-            :loading="busyCreatingLink"
-            type="submit"
-            leading-icon="material-symbols:ar-stickers-outline"
-            :ui="{ base: 'justify-center' }"
-            >{{ $t('pages.share.greetingLink.create') }}</UButton
-          >
-        </UTooltip>
       </form>
     </section>
 
