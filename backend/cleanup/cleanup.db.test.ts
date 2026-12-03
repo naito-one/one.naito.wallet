@@ -1,12 +1,14 @@
 import { eq, inArray, sql, TransactionRollbackError } from 'drizzle-orm'
 import { DateTime } from 'luxon'
+import { randomBytes } from 'node:crypto'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
-import { describe, expect, it } from 'vitest'
-import { db, type Executor } from '../db/database'
+import { afterAll, describe, expect, it } from 'vitest'
+import { db, subscriber, type Executor } from '../db/database'
 import {
   accounts,
   categories,
   deposits,
+  domainStorage,
   postFinanceTransactions,
   labels,
   planned,
@@ -18,7 +20,17 @@ import {
   walletGrants,
   wallets,
 } from '../db/schema'
-import { createFixtures, LATER } from '../sync/tables/fixtures'
+import { acceptWrites } from '../sync/engine'
+import { storageUsage } from '../sync/storage'
+import { createDrizzleSyncStore } from '../sync/store'
+import { categoriesSync } from '../sync/tables/categories'
+import { walletDomain } from '../sync/tables/domains'
+import {
+  caller,
+  createFixtures,
+  LATER,
+  untilBlocked,
+} from '../sync/tables/fixtures'
 import { CLEANUP_LOCK, cleanUp } from './cleanup.service'
 
 /**
@@ -86,6 +98,11 @@ async function ownedWallet(fixtures: ReturnType<typeof createFixtures>) {
   const category = await fixtures.category(walletId)
   return { owner, walletId, account, category }
 }
+
+// importing the database module opens a listener connection. It would keep the process running after the last test
+afterAll(async () => {
+  await subscriber.close()
+})
 
 describe('cleanUp', () => {
   it('hard deletes a wallet deleted more than 90 days ago, with everything in it', async () => {
@@ -379,6 +396,106 @@ describe('cleanUp', () => {
         .from(postFinanceTransactions)
         .where(inArray(postFinanceTransactions.id, [900001, 900002]))
       expect(kept).toEqual([{ id: 900002 }])
+    })
+  })
+
+  it('counts the storage of a wallet again after hard deleting some of its rows', async () => {
+    await rolledBack(async (tx) => {
+      const fixtures = createFixtures(tx)
+      const { walletId, account, category } = await ownedWallet(fixtures)
+      await fixtures.record(account.id, category.id)
+      await softDelete(tx, accounts, account.id)
+      // the trigger counted the records. The cleanup deletes them without counting
+      await tx.insert(domainStorage).values({ domainId: walletId, bytes: 1e7 })
+      const cutoff = await now(tx)
+
+      await cleanUp(tx, cutoff)
+
+      const { rows } = await tx.execute<{ bytes: number }>(sql`
+        SELECT (SELECT sum(pg_column_size(a.*)) FROM accounts a WHERE wallet_id = ${walletId})
+          + (SELECT sum(pg_column_size(c.*)) FROM categories c WHERE wallet_id = ${walletId}) AS bytes
+      `)
+      const [counted] = await tx
+        .select({ bytes: domainStorage.bytes })
+        .from(domainStorage)
+        .where(eq(domainStorage.domainId, walletId))
+      expect(counted!.bytes).toBe(Number(rows[0]!.bytes))
+    })
+  })
+
+  it('includes the rows of a batch that commits while it counts the wallet again', async () => {
+    // committed, so the batch's connection sees them
+    const fixtures = createFixtures()
+    try {
+      const { owner, walletId, account, category } = await ownedWallet(fixtures)
+      await fixtures.record(account.id, category.id)
+      await softDelete(db, accounts, account.id)
+      const cutoff = await now(db)
+      let cleaning: Promise<boolean> | undefined
+
+      await db.transaction(async (tx) => {
+        await acceptWrites(
+          walletDomain,
+          caller(owner),
+          walletId,
+          [
+            {
+              table: categoriesSync.name,
+              rows: [
+                {
+                  id: crypto.randomUUID(),
+                  walletId,
+                  payload: randomBytes(2000).toString('base64'),
+                  cipherSuite: 'suite',
+                  opTime: LATER,
+                  deleted: false,
+                },
+              ],
+            },
+          ],
+          createDrizzleSyncStore(tx),
+          { storageUsage },
+        )
+        cleaning = cleanUp(db, cutoff)
+        // the batch holds the wallet's counter until it commits
+        await untilBlocked()
+      })
+      await cleaning
+
+      const { rows } = await db.execute<{ bytes: number }>(sql`
+        SELECT (SELECT sum(pg_column_size(a.*)) FROM accounts a WHERE wallet_id = ${walletId})
+          + (SELECT sum(pg_column_size(c.*)) FROM categories c WHERE wallet_id = ${walletId}) AS bytes
+      `)
+      const [counted] = await db
+        .select({ bytes: domainStorage.bytes })
+        .from(domainStorage)
+        .where(eq(domainStorage.domainId, walletId))
+      expect(counted!.bytes).toBe(Number(rows[0]!.bytes))
+    } finally {
+      await fixtures.cleanup()
+    }
+  })
+
+  it('deletes the storage counter of a wallet or user that no longer exists', async () => {
+    await rolledBack(async (tx) => {
+      const fixtures = createFixtures(tx)
+      const { owner, walletId } = await ownedWallet(fixtures)
+      const gone = crypto.randomUUID()
+      await tx.insert(domainStorage).values([
+        { domainId: walletId, bytes: 1 },
+        { domainId: owner, bytes: 1 },
+        { domainId: gone, bytes: 1 },
+      ])
+
+      await cleanUp(tx, await now(tx))
+
+      const kept = await tx
+        .select({ domainId: domainStorage.domainId })
+        .from(domainStorage)
+        .where(inArray(domainStorage.domainId, [walletId, owner, gone]))
+      expect(kept.map(({ domainId }) => domainId).sort()).toEqual(
+        [walletId, owner].sort(),
+      )
     })
   })
 

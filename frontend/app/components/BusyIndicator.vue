@@ -23,6 +23,12 @@ const state = computed(() => {
       label: t('components.busyIndicator.expired'),
     }
   }
+  if (Object.keys(status.storageFull).length) {
+    return {
+      icon: 'material-symbols:cloud-download-outline-rounded',
+      label: t('components.busyIndicator.storageFull'),
+    }
+  }
   return {
     icon: 'material-symbols:cloud-done-outline-rounded',
     label: t('components.busyIndicator.online'),

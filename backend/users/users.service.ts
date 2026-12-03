@@ -18,6 +18,7 @@ import { sHASH, verifySHASH } from '../lib/crypto'
 import { paidUp } from '../lib/shared'
 import { acceptWrites } from '../sync/engine'
 import { getSyncTable } from '../sync/registry'
+import { storageUsage } from '../sync/storage'
 import { createDrizzleSyncStore } from '../sync/store'
 import { importTemplatesSync } from '../sync/tables/importTemplates'
 import { knownUsersSync } from '../sync/tables/knownUsers'
@@ -160,6 +161,7 @@ export interface UserRows {
  * @param authKey The current `authKey` of the account
  * @throws InvalidRowError if a row is left out
  * @throws StaleRowError if a row wasn't newer than the stored version
+ * @throws StorageFullError if the rows grow past the user's storage limit
  * @throws The error of the first row a stream would refuse, such as a ProtectionError
  */
 export async function replaceKeys(
@@ -189,6 +191,8 @@ export async function replaceKeys(
       return 'payment_required'
     }
     const authKeyHash = await sHASH(keys.authKey)
+    // before writing anything, so we wait for the batches of other sessions instead of holding a row they wait for
+    await deleteOtherSessions(userId, caller.sessionId, tx)
 
     await assertComplete(
       rows.grants,
@@ -240,6 +244,7 @@ export async function replaceKeys(
         { table: importTemplatesSync.name, rows: rows.importTemplates },
       ],
       store,
+      { storageUsage },
     )
     // the keys change for every row or for none
     if (refused[0]) {
@@ -264,7 +269,6 @@ export async function replaceKeys(
       }
     }
 
-    await deleteOtherSessions(userId, caller.sessionId, tx)
     return 'replaced'
   })
 }
@@ -403,4 +407,22 @@ export async function getUniqueRandomUsername(): Promise<string> {
   throw new Error(
     `no free username in ${ROUNDS * CANDIDATES_PER_ROUND} candidates`,
   )
+}
+
+/**
+ * Set how much the account `username` may store, in MB, or `null` for the default
+ *
+ * @returns False if no account has this username
+ */
+export async function setStorageLimit(
+  username: string,
+  limitMb: number | null,
+  executor: Executor = db,
+): Promise<boolean> {
+  const updated = await executor
+    .update(users)
+    .set({ storageLimitMb: limitMb })
+    .where(eq(users.username, username))
+    .returning({ id: users.id })
+  return updated.length > 0
 }

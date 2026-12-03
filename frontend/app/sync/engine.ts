@@ -193,6 +193,10 @@ export class SyncEngine {
      */
     accountInactive: false,
     /**
+     * The owner of each domain whose uploads the server refused because that owner's storage is full. Downloads go on, and nothing uploads to these domains until the engine starts again
+     */
+    storageFull: {} as Record<string, string>,
+    /**
      * True while the engine has work: a pass running or due, a stream opening or handling a message, or background work
      *
      * Waiting for the server or for a reconnection backoff doesn't count. `idle` resolves when it is false
@@ -380,6 +384,8 @@ export class SyncEngine {
     this.status.caughtUp = []
     this.status.sessionEnded = false
     this.status.accountInactive = false
+    // support may have raised the limit since
+    this.status.storageFull = {}
     const hooked = await this.deps.hooks.start(userId, this)
     if (this.userId === userId) {
       await this.retryUndecoded()
@@ -871,6 +877,7 @@ export class SyncEngine {
     const stuck =
       userId !== null &&
       (this.status.accountInactive ||
+        userId in this.status.storageFull ||
         backingOff.includes(userId) ||
         (this.uploadHolds.get(userId)?.at ?? 0) > now)
     return stuck ? this.unclaimed : []
@@ -1162,6 +1169,12 @@ export class SyncEngine {
     if (code === 'failed_precondition') {
       this.status.accountInactive = true
     }
+    if (code === 'resource_exhausted') {
+      this.status.storageFull = {
+        ...this.status.storageFull,
+        [domainId]: connection.error?.detail ?? '',
+      }
+    }
     if (code === undefined && !connection.wasLive) {
       // closed without an error, like a refused WebSocket upgrade. only HTTP tells an ended session from a network failure
       void this.track(this.probeSession())
@@ -1248,6 +1261,7 @@ export class SyncEngine {
       connection.status === 'closed' ||
       !this.userId ||
       this.status.accountInactive ||
+      domainId in this.status.storageFull ||
       (this.uploadHolds.get(domainId)?.at ?? 0) > Date.now()
     ) {
       return false

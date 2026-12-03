@@ -67,6 +67,7 @@ describe('an upsert', () => {
 
       await createDrizzleSyncStore().upsert(
         config(),
+        walletId,
         [{ ...account, payload: 'AQ==', opTime: LATER }],
         origin,
       )
@@ -83,9 +84,11 @@ describe('an upsert', () => {
       const walletId = await fixtures.wallet()
       const account = await fixtures.account(walletId)
 
-      const syncedAt = await createDrizzleSyncStore(tx).upsert(config(), [
-        { ...account, payload: 'AQ==', opTime: LATER },
-      ])
+      const syncedAt = await createDrizzleSyncStore(tx).upsert(
+        config(),
+        walletId,
+        [{ ...account, payload: 'AQ==', opTime: LATER }],
+      )
 
       const [stored] = await tx
         .select({ syncedAt: accounts.syncedAt })
@@ -101,9 +104,11 @@ describe('an upsert', () => {
       const walletId = await fixtures.wallet()
       const account = await fixtures.account(walletId)
 
-      const syncedAt = await createDrizzleSyncStore(tx).upsert(config(), [
-        { ...account, payload: 'AQ==' },
-      ])
+      const syncedAt = await createDrizzleSyncStore(tx).upsert(
+        config(),
+        walletId,
+        [{ ...account, payload: 'AQ==' }],
+      )
 
       expect(syncedAt).toBeUndefined()
     })

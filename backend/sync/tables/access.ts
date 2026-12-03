@@ -246,6 +246,26 @@ export async function ownsWallet(
 }
 
 /**
+ * Get the owner of `walletId`, meaning the user who issued their own grant on it, even if they dropped it since
+ */
+export async function walletOwner(
+  walletId: string,
+  executor: Executor,
+): Promise<string | undefined> {
+  const [grant] = await executor
+    .select({ userId: walletGrants.userId })
+    .from(walletGrants)
+    .where(
+      and(
+        eq(walletGrants.walletId, walletId),
+        eq(walletGrants.userId, walletGrants.grantedBy),
+      ),
+    )
+    .limit(1)
+  return grant?.userId
+}
+
+/**
  * Returns true if `domainId` is the caller's user id. Used by tables scoped to a user
  */
 export async function isOwnDomain(

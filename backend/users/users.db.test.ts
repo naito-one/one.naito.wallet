@@ -12,6 +12,7 @@ import { db, subscriber } from '../db/database'
 import { deleteToken, postFinanceConfigured } from '../deposits/postfinance'
 import {
   deposits,
+  domainStorage,
   postFinanceTokenDeletions,
   sessions,
   users,
@@ -20,14 +21,26 @@ import {
 } from '../db/schema'
 import { sHASH } from '../lib/crypto'
 import { GRACE_PERIOD, SALT_LENGTH } from '../lib/shared'
+import { checkWriter } from '../sessions/sessions.service'
+import { acceptWrites } from '../sync/engine'
+import { storageUsage } from '../sync/storage'
+import { createDrizzleSyncStore } from '../sync/store'
+import { userDomain } from '../sync/tables/domains'
+import { knownUsersSync } from '../sync/tables/knownUsers'
 import {
   BEFORE,
   caller,
   createFixtures,
   LATER,
+  untilBlocked,
   type Fixtures,
 } from '../sync/tables/fixtures'
-import { InvalidRowError, Row } from '../sync/types'
+import {
+  InvalidRowError,
+  Row,
+  SessionEndedError,
+  StorageFullError,
+} from '../sync/types'
 import {
   AccountKeys,
   countPaidUsers,
@@ -244,6 +257,103 @@ describe('replaceKeys', () => {
 
     expect(results.filter((result) => result === 'replaced')).toHaveLength(1)
   })
+
+  it("refuses a change that grows the user's rows past their storage limit", async () => {
+    const { userId, rows } = await account()
+    const sessionId = await fixtures.session(userId)
+    await db
+      .update(users)
+      .set({ storageLimitMb: 0 })
+      .where(eq(users.id, userId))
+    const resealed = rekeyed(rows)
+
+    await expect(
+      replaceKeys(
+        caller(userId, sessionId),
+        AUTH_KEY,
+        newKeys('next-auth-key'),
+        {
+          ...resealed,
+          knownUsers: resealed.knownUsers.map((row) => ({
+            ...row,
+            payload: Buffer.alloc(1000, 1).toString('base64'),
+          })),
+        },
+      ),
+    ).rejects.toBeInstanceOf(StorageFullError)
+  })
+
+  it('accepts a change from a user over their storage limit when the rows keep their size', async () => {
+    const { userId, rows } = await account()
+    const sessionId = await fixtures.session(userId)
+    await db
+      .update(users)
+      .set({ storageLimitMb: 0 })
+      .where(eq(users.id, userId))
+
+    expect(
+      await replaceKeys(
+        caller(userId, sessionId),
+        AUTH_KEY,
+        newKeys('next-auth-key'),
+        rekeyed(rows),
+      ),
+    ).toBe('replaced')
+  })
+
+  it('ends a session that uploads at the same time, rather than deadlocking with it', async () => {
+    const { userId, rows } = await account()
+    const sessionId = await fixtures.session(userId)
+    const otherId = await fixtures.session(userId)
+    let changing: Promise<unknown> | undefined
+    let uploading: Promise<unknown> | undefined
+
+    // we hold the user's storage counter, so the password change stops at its first write
+    await db.transaction(async (holder) => {
+      await holder
+        .insert(domainStorage)
+        .values({ domainId: userId })
+        .onConflictDoNothing()
+      const resealed = rekeyed(rows)
+      changing = replaceKeys(
+        caller(userId, sessionId),
+        AUTH_KEY,
+        newKeys('next-auth-key'),
+        {
+          ...resealed,
+          // a row that grows makes the change write the counter
+          knownUsers: resealed.knownUsers.map((row) => ({
+            ...row,
+            payload: 'AQIDBA==',
+          })),
+        },
+      )
+      await untilBlocked(1)
+      uploading = db.transaction((tx) =>
+        acceptWrites(
+          userDomain,
+          caller(userId, otherId),
+          userId,
+          [
+            {
+              table: knownUsersSync.name,
+              rows: [{ ...rows.knownUsers[0]!, id: crypto.randomUUID() }],
+            },
+          ],
+          createDrizzleSyncStore(tx),
+          {
+            checkWriter: (executor) => checkWriter(otherId, executor),
+            storageUsage,
+          },
+        ),
+      )
+      await untilBlocked(2)
+    })
+
+    expect(await changing).toBe('replaced')
+    await expect(uploading).rejects.toBeInstanceOf(SessionEndedError)
+  })
+
   it('refuses an account in its grace period, since the change starts a rotation of every wallet it owns', async () => {
     const { userId, rows } = await account()
     const sessionId = await fixtures.session(userId)

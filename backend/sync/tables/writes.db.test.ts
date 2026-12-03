@@ -1,8 +1,8 @@
-import { eq, sql } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db, subscriber } from '../../db/database'
 import { accounts, users, walletGrants, walletRotations } from '../../db/schema'
-import { delay, MAX_CLOCK_SKEW } from '../../lib/shared'
+import { MAX_CLOCK_SKEW } from '../../lib/shared'
 import { lockWallet, type LockResult } from '../../wallets/wallets.service'
 import { acceptWrites } from '../engine'
 import { getSyncTable } from '../registry'
@@ -24,44 +24,14 @@ import {
   LATER,
   OTHER_SESSION,
   SESSION,
+  untilBlocked,
   write,
   type Fixtures,
 } from './fixtures'
 import { recordsSync } from './records'
 import { heldWalletGrantsSync, issuedWalletGrantsSync } from './walletGrants'
 import { walletsSync } from './wallets'
-import { DateTime, Duration } from 'luxon'
-
-/**
- * Returns true if another connection is blocked on a lock in a query on `wallet_grants`. Both a write and a rotation lock query that table
- */
-async function blockedOnAGrant(): Promise<boolean> {
-  const { rows } = await db.execute<{ waiting: number }>(sql`
-    SELECT count(*)::int AS waiting
-    FROM pg_stat_activity
-    WHERE pid <> pg_backend_pid()
-      AND cardinality(pg_blocking_pids(pid)) > 0
-      AND query ILIKE '%wallet_grants%'
-  `)
-  return (rows[0]?.waiting ?? 0) > 0
-}
-
-/**
- * Wait until another connection is blocked on a lock over `wallet_grants`
- *
- * Postgres pushes no event when a query starts waiting, so we poll. The blocked state lasts until the lock is released, so we can't miss it. The deadline is below vitest's, so a hung test reports what it waited for
- */
-async function untilBlocked(
-  timeoutMs = Duration.fromObject({ seconds: 3 }).toMillis(),
-) {
-  const deadline = Date.now() + timeoutMs
-  while (!(await blockedOnAGrant())) {
-    if (Date.now() > deadline) {
-      throw new Error('timed out waiting for a query to block on a lock')
-    }
-    await delay(5)
-  }
-}
+import { DateTime } from 'luxon'
 
 // runs the server's whole write path against Postgres: the access check, the merge onto the stored row and each table's `protect`
 // fixtures are committed and deleted after each test, because the row lock tests need a second connection to see them

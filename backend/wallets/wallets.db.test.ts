@@ -203,16 +203,20 @@ describe('the rotation flag on the wallet row', () => {
     const lock = await lockWallet(caller(ownerId), walletId)
     const before = await stored(walletId)
 
-    await createDrizzleSyncStore().upsert(getSyncTable(walletsSync.name), [
-      {
-        id: walletId,
-        rotationLease: null,
-        payload: before.payload,
-        cipherSuite: before.cipherSuite,
-        opTime: new Date(),
-        deleted: false,
-      },
-    ])
+    await createDrizzleSyncStore().upsert(
+      getSyncTable(walletsSync.name),
+      ownerId,
+      [
+        {
+          id: walletId,
+          rotationLease: null,
+          payload: before.payload,
+          cipherSuite: before.cipherSuite,
+          opTime: new Date(),
+          deleted: false,
+        },
+      ],
+    )
 
     expect((await stored(walletId)).rotationLease).toBe(leaseOf(lock))
   })

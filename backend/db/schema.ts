@@ -112,6 +112,21 @@ export const users = p.pgTable('users', {
    * A separate column from `paidUntil`, because Postgres `infinity` doesn't fit a JS `Date`
    */
   lifetime: p.boolean().notNull().default(false),
+
+  /**
+   * How much this account may store on the server, in MB, as set by support. If null, dynamically uses `STORAGE_LIMIT_MB`
+   */
+  storageLimitMb: p.integer('storage_limit_mb'),
+})
+
+/**
+ * Bytes the rows of each sync domain take on the server, kept by the `count_storage` trigger. Never synced
+ *
+ * Keyed by a wallet id or a user id, so it has no foreign key. The cleanup deletes the counter of a domain that no longer exists
+ */
+export const domainStorage = p.pgTable('domain_storage', {
+  domainId: p.uuid('domain_id').primaryKey(),
+  bytes: p.bigint({ mode: 'number' }).notNull().default(0),
 })
 
 /**

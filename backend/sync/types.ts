@@ -85,11 +85,13 @@ export interface SyncStore {
    *
    * An implementation must keep the existing row when its opTime is >= the incoming one, like the `replace_if_newer` trigger
    *
+   * @param domainId Domain of the stream writing. The `count_storage` trigger adds the bytes stored to its counter
    * @param origin Id of the stream writing. The change notification carries it, so that stream skips its own rows
    * @returns The `syncedAt` of the newest row stored. Undefined when last-write-wins kept every stored row
    */
   upsert(
     config: SyncTableConfig,
+    domainId: string,
     rows: Row[],
     origin?: string,
   ): Promise<Date | undefined>
@@ -171,6 +173,25 @@ export class SessionEndedError extends Error {}
 export class AccountInactiveError extends Error {}
 
 /**
+ * Ends a stream whose batch took the storage of the domain's owner over their limit. The batch is not stored
+ *
+ * In a wallet shared with the caller, the owner is someone else
+ */
+export class StorageFullError extends Error {
+  constructor(readonly ownerId: string) {
+    super('The storage of the owner of this domain is full')
+  }
+}
+
+/**
+ * How much a user stores on the server, and how much they may, in bytes
+ */
+export interface StorageUsage {
+  used: number
+  limit: number
+}
+
+/**
  * Refuses a row, or ends a stream, with `error`. A rule outside the engine, such as a domain type's access check, throws a subclass carrying its own code
  */
 export class SyncRefusalError extends Error {
@@ -201,10 +222,11 @@ export interface SyncError {
     | 'aborted'
     | 'unauthenticated'
     | 'failed_precondition'
+    | 'resource_exhausted'
     | 'internal'
   message: string
   /**
-   * Value the client compares with its own state, such as the lease of the rotation lock behind an `unavailable` refusal. Set by a rule of the domain type
+   * Value the client compares with its own state, such as the lease of the rotation lock behind an `unavailable` refusal, or the owner whose storage is full behind `resource_exhausted`
    */
   detail?: string
 }
@@ -273,6 +295,10 @@ export interface SyncDomainTypeInput {
     domainId: string,
     executor: Executor,
   ) => Promise<boolean>
+  /**
+   * Get the user whose storage the rows of `domainId` count against. Undefined when nobody owns the domain yet
+   */
+  owner: (domainId: string, executor: Executor) => Promise<string | undefined>
   /**
    * Get the rows to refuse for a rule that holds for every table of the domain type, such as a rotation the session lost. Runs in the transaction storing the rows, after `protect`
    *

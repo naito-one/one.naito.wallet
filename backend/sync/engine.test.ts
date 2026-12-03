@@ -26,6 +26,7 @@ import {
   Row,
   AccountInactiveError,
   SessionEndedError,
+  StorageFullError,
   SyncEvents,
   SyncDomainType,
   SyncStore,
@@ -65,6 +66,13 @@ class FakeSyncStore implements SyncStore {
 
   get(id: string): Row | undefined {
     return this.rows.get(id)
+  }
+
+  /**
+   * How many rows the store holds. The fake storage usage counts one byte per row
+   */
+  get size(): number {
+    return this.rows.size
   }
 
   async selectInitial(
@@ -113,6 +121,7 @@ class FakeSyncStore implements SyncStore {
 
   async upsert(
     { keys }: SyncTableConfig,
+    _domainId: string,
     rows: Row[],
     origin?: string,
   ): Promise<Date | undefined> {
@@ -205,6 +214,7 @@ const testDomain = defineSyncDomainType({
   name: 'test',
   canAccess: async () => true,
   canWrite: async () => true,
+  owner: async () => OWNER,
 })
 
 /**
@@ -234,6 +244,7 @@ defineSyncTable({
 const DOMAIN = '11111111-1111-1111-1111-111111111111'
 const OTHER_DOMAIN = '22222222-2222-2222-2222-222222222222'
 const CALLER: Caller = { userId: 'user-1', sessionId: 'session-1' }
+const OWNER = 'user-2'
 const LEASE = '33333333-3333-4333-8333-333333333333'
 
 function makeRow(overrides: Partial<Row> = {}): Row {
@@ -273,12 +284,15 @@ describe('sync engine', () => {
   let callerError: Error | undefined
   // what only `checkWriter` throws, such as an `AccountInactiveError`
   let writerError: Error | undefined
+  // storage limit of the domain's owner, in rows
+  let storageLimit: number
 
   beforeEach(() => {
     events = new FakeSyncEvents()
     store = new FakeSyncStore(events)
     callerError = undefined
     writerError = undefined
+    storageLimit = Infinity
     deps = {
       store,
       events,
@@ -292,6 +306,7 @@ describe('sync engine', () => {
           throw callerError ?? writerError
         }
       },
+      storageUsage: async () => ({ used: store.size, limit: storageLimit }),
     }
     stream = new TestStream()
     handshake = { domainType: testDomain.name, domainId: DOMAIN }
@@ -856,6 +871,26 @@ describe('sync engine', () => {
     await expect(run).rejects.toThrow(writerError)
     expect(store.get(row.id as string)).toBeUndefined()
     expect(stream.sent.at(-1)?.error?.code).toBe('failed_precondition')
+  })
+
+  it("ends the stream as resource_exhausted with the owner's id when a batch would take the owner over their limit", async () => {
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
+    await events.listening
+
+    storageLimit = 0
+    const row = makeRow()
+    await stream.push(
+      batch(
+        [{ ...row, opTime: (row.opTime as Date).toISOString() }],
+        'batch-storage',
+      ),
+    )
+
+    await expect(run).rejects.toBeInstanceOf(StorageFullError)
+    expect(stream.sent.at(-1)?.error).toMatchObject({
+      code: 'resource_exhausted',
+      detail: OWNER,
+    })
   })
 
   it('ends the stream as unauthenticated when the session ended before a live push', async () => {

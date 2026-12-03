@@ -76,6 +76,32 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;--> statement-breakpoint
 
+-- add how many bytes the rows of a statement gained or lost to the counter of their domain in `domain_storage`
+-- the store's upsert names the domain in `nt1.domain`. A write outside it counts nowhere, and so does a deletion: the cleanup counts again what it deletes
+-- `old_table` only exists for an update
+CREATE FUNCTION count_storage()
+RETURNS TRIGGER AS $$
+DECLARE
+    target UUID := nullif(current_setting('nt1.domain', true), '')::uuid;
+    delta BIGINT;
+BEGIN
+    IF target IS NULL THEN
+        RETURN NULL;
+    END IF;
+
+    SELECT coalesce(sum(pg_column_size(n.*)), 0) INTO delta FROM new_table n;
+    IF TG_OP = 'UPDATE' THEN
+        delta := delta - (SELECT coalesce(sum(pg_column_size(o.*)), 0) FROM old_table o);
+    END IF;
+
+    IF delta <> 0 THEN
+        INSERT INTO domain_storage (domain_id, bytes) VALUES (target, delta)
+        ON CONFLICT (domain_id) DO UPDATE SET bytes = domain_storage.bytes + EXCLUDED.bytes;
+    END IF;
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;--> statement-breakpoint
+
 -- every table registered with the sync engine (backend/sync/tables/)
 DO $$
 DECLARE
@@ -101,6 +127,22 @@ BEGIN
              REFERENCING NEW TABLE AS new_table
              FOR EACH STATEMENT
              EXECUTE FUNCTION notify_table_change()',
+            t, t
+        );
+        EXECUTE format(
+            'CREATE TRIGGER %I_storage_insert
+             AFTER INSERT ON %I
+             REFERENCING NEW TABLE AS new_table
+             FOR EACH STATEMENT
+             EXECUTE FUNCTION count_storage()',
+            t, t
+        );
+        EXECUTE format(
+            'CREATE TRIGGER %I_storage_update
+             AFTER UPDATE ON %I
+             REFERENCING OLD TABLE AS old_table NEW TABLE AS new_table
+             FOR EACH STATEMENT
+             EXECUTE FUNCTION count_storage()',
             t, t
         );
         EXECUTE format(

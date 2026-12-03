@@ -1,6 +1,7 @@
 import { api, APIError, ErrCode } from 'encore.dev/api'
 import { Duration } from 'luxon'
 import { getAuthData } from '~encore/auth'
+import { AdminParams, checkAdmin } from '../lib/admin'
 import { orBadRequest, paymentRequired, translated } from '../lib/errors'
 import { rateLimiter } from './rateLimit'
 import { accountActive, paidUp, SALT_LENGTH } from '../lib/shared'
@@ -20,6 +21,7 @@ import {
   PublishedKeys,
   replaceKeys as replaceAccountKeys,
   type ReplaceKeysResult,
+  setStorageLimit as setAccountStorageLimit,
   StaleRowError,
 } from './users.service'
 import { findPayment, type Payment } from './payments'
@@ -242,4 +244,36 @@ export const getCurrent = api(
 export const countUsers = api(
   { expose: true, method: 'GET', path: '/api/users/count' },
   async (): Promise<UserCount> => ({ count: await countPaidUsers() }),
+)
+
+interface StorageLimitParams extends AdminParams {
+  username: string
+  /**
+   * How much the account may store, in MB. Null for the default every other account follows
+   */
+  limitMb: number | null
+}
+
+/**
+ * Set how much one account may store, from the admin interface on the Naito One website
+ */
+export const setStorageLimit = api(
+  {
+    expose: true,
+    method: 'PUT',
+    path: '/api/users/:username/storage-limit',
+  },
+  async ({
+    adminToken,
+    username,
+    limitMb,
+  }: StorageLimitParams): Promise<void> => {
+    checkAdmin(adminToken)
+    if (limitMb !== null && (!Number.isInteger(limitMb) || limitMb < 0)) {
+      throw APIError.invalidArgument('the limit has to be a whole number of MB')
+    }
+    if (!(await setAccountStorageLimit(username, limitMb))) {
+      throw APIError.notFound('no account has this username')
+    }
+  },
 )

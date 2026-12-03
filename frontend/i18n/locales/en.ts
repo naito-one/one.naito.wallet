@@ -1491,6 +1491,10 @@ export default {
        * Tooltip of the sync indicator in the header when the server refuses uploads because the account has no paid time left. Changes from the server still download, but the changes made on this device don't upload
        */
       expired: 'Read-only: no time left',
+      /**
+       * Tooltip of the sync indicator in the header when the server refuses uploads because the storage of the user, or of the owner of a wallet shared with them, is full. Changes from the server still download
+       */
+      storageFull: 'Read-only: storage full',
     },
     categoryPicker: {
       /**
@@ -2992,6 +2996,32 @@ export default {
          * Body of the notice shown at the top of every page when the paid time ended, but the account still syncs for a few days. The day it stops syncing is interpolated as {date}
          */
         description: 'Your account keeps syncing until {date}.',
+      },
+      storageFull: {
+        /**
+         * Title of the notice shown at the top of every page when the account used all of its storage, so changes made on this device no longer upload
+         */
+        title: 'Your storage is full',
+        /**
+         * Body of the notice shown at the top of every page when the account used all of its storage. Deleting data barely frees any, so only support can help
+         */
+        description:
+          'We are sorry for the inconvenience. Contact support to keep syncing.',
+        /**
+         * Button of that notice, which opens the support page
+         */
+        action: 'Contact support',
+      },
+      ownerStorageFull: {
+        /**
+         * Title of the notice shown on the pages of a wallet someone else shared with the user, when that person used all of their storage, so changes to the wallet no longer upload
+         */
+        title: "The wallet's owner has no storage left",
+        /**
+         * Body of that notice
+         */
+        description:
+          'Your changes to this wallet stay on this device until its owner gets more storage.',
       },
     },
     copyButton: {

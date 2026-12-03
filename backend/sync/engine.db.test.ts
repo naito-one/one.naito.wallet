@@ -5,6 +5,7 @@ import { accounts, records, walletGrants } from '../db/schema'
 import { MAX_CLOCK_SKEW } from '../lib/shared'
 import { runSyncStream, SyncOutMessage } from './engine'
 import { pgSyncEvents } from './events'
+import { storageUsage } from './storage'
 import { createDrizzleSyncStore } from './store'
 import { userDomain, walletDomain } from './tables/domains'
 import { caller, createFixtures, LATER } from './tables/fixtures'
@@ -46,6 +47,7 @@ function open(
       events: pgSyncEvents,
       checkCaller: async () => {},
       checkWriter: async () => {},
+      storageUsage,
     },
   ).catch(() => {})
   return { stream, run }

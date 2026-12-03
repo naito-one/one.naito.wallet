@@ -412,10 +412,10 @@ export namespace sync {
      * `code` is one of Encore's `ErrCode` values, so the client handles it like any other API error
      */
     export interface SyncError {
-        code: "permission_denied" | "invalid_argument" | "unavailable" | "not_found" | "out_of_range" | "aborted" | "unauthenticated" | "failed_precondition" | "internal"
+        code: "permission_denied" | "invalid_argument" | "unavailable" | "not_found" | "out_of_range" | "aborted" | "unauthenticated" | "failed_precondition" | "resource_exhausted" | "internal"
         message: string
         /**
-         * Value the client compares with its own state, such as the lease of the rotation lock behind an `unavailable` refusal. Set by a rule of the domain type
+         * Value the client compares with its own state, such as the lease of the rotation lock behind an `unavailable` refusal, or the owner whose storage is full behind `resource_exhausted`
          */
         detail?: string
     }
@@ -632,6 +632,15 @@ export namespace users {
         importTemplates: sync.Row[]
     }
 
+    export interface StorageLimitParams {
+        /**
+         * How much the account may store, in MB. Null for the default every other account follows
+         */
+        limitMb: number | null
+
+        adminToken: string
+    }
+
     export interface UserCount {
         count: number
     }
@@ -648,6 +657,7 @@ export namespace users {
             this.getKeyDerivation = this.getKeyDerivation.bind(this)
             this.getPublishedKeys = this.getPublishedKeys.bind(this)
             this.replaceKeys = this.replaceKeys.bind(this)
+            this.setStorageLimit = this.setStorageLimit.bind(this)
             this.signup = this.signup.bind(this)
         }
 
@@ -718,6 +728,23 @@ export namespace users {
          */
         public async replaceKeys(params: ReplaceKeysParams): Promise<void> {
             await this.baseClient.callTypedAPI("PUT", `/api/users/current/keys`, JSON.stringify(params))
+        }
+
+        /**
+         * Set how much one account may store, from the admin interface on the Naito One website
+         */
+        public async setStorageLimit(username: string, params: StorageLimitParams): Promise<void> {
+            // Convert our params into the objects we need for the request
+            const headers = makeRecord<string, string>({
+                "x-admin-token": params.adminToken,
+            })
+
+            // Construct the body with only the fields which we want encoded within the body (excluding query string or header fields)
+            const body: Record<string, any> = {
+                limitMb: params.limitMb,
+            }
+
+            await this.baseClient.callTypedAPI("PUT", `/api/users/${encodeURIComponent(username)}/storage-limit`, JSON.stringify(body), {headers})
         }
 
         /**

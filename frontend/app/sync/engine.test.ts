@@ -249,6 +249,8 @@ class FakeServer {
   releasedLocks = new Set<string>()
   // the lease of the rotation lock another session holds, per wallet. Like the real server, an `unavailable` refusal carries it
   leases = new Map<string, string>()
+  // the owner of each domain. Like the real server, a `resource_exhausted` refusal names it
+  owners = new Map<string, string>()
   // the code the server refuses a row with, if any. The acknowledgement lists the refused rows
   refuse?: (row: Row) => sync.SyncError['code'] | undefined
   wallets: Row[] = []
@@ -359,9 +361,13 @@ class FakeServer {
    * Create the error the server refuses with. An `unavailable` one carries the lease of the lock on `walletId`, if any
    */
   error(code: sync.SyncError['code'], walletId: string): sync.SyncError {
-    const leaseId =
-      code === 'unavailable' ? this.leases.get(walletId) : undefined
-    return { code, message: code, ...(leaseId ? { detail: leaseId } : {}) }
+    const detail =
+      code === 'unavailable'
+        ? this.leases.get(walletId)
+        : code === 'resource_exhausted'
+          ? this.owners.get(walletId)
+          : undefined
+    return { code, message: code, ...(detail ? { detail } : {}) }
   }
 
   /**
@@ -2904,6 +2910,37 @@ describe('sync engine', () => {
     await engine.idle()
     expect(await outbox()).toEqual([])
     expect(engine.status.accountInactive).toBe(false)
+  })
+
+  it("keeps downloading while a domain's owner has no storage left, and uploads the waiting rows once the engine starts again", async () => {
+    await engine.start(USER)
+    engine.setDemand('test', [WALLET])
+    await synced(WALLET)
+    server.batchFailures.set(WALLET, 'resource_exhausted')
+    server.owners.set(WALLET, PEER)
+
+    await db.insert(schema.accounts).values(account())
+    await until(() => WALLET in engine.status.storageFull)
+    await server.until(() => server.opened(WALLET).length === 2)
+    await synced(WALLET)
+    await engine.idle()
+    // the reopened stream stays open to download, and the row waits in the outbox
+    expect(engine.status.storageFull).toEqual({ [WALLET]: PEER })
+    expect(server.current(WALLET)).toBeDefined()
+    expect(
+      server.log.filter((entry) => entry === `send ${WALLET}`),
+    ).toHaveLength(1)
+    expect(await outbox()).toHaveLength(1)
+
+    // such as after support raised the owner's limit, and the app was opened again
+    server.batchFailures.clear()
+    await engine.stop()
+    await engine.start(USER)
+    engine.setDemand('test', [WALLET])
+    await server.until(() => server.stored.length === 1)
+    await engine.idle()
+    expect(await outbox()).toEqual([])
+    expect(engine.status.storageFull).toEqual({})
   })
 
   it('asks whether the session is still valid when a handshake never opens, and stops reconnecting if it is not', async () => {

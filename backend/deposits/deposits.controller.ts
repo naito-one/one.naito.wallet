@@ -1,5 +1,6 @@
-import { api, APIError, Header } from 'encore.dev/api'
+import { api, APIError } from 'encore.dev/api'
 import { getAuthData } from '~encore/auth'
+import { AdminParams, checkAdmin } from '../lib/admin'
 import { orBadRequest } from '../lib/errors'
 import {
   cancelDeposit,
@@ -7,7 +8,6 @@ import {
   creditManualDeposit,
   handlePostFinanceWebhook,
   listDeposits,
-  adminTokenValid,
   type CreatedDeposit,
   type DepositRequest,
   type DepositView,
@@ -27,10 +27,6 @@ interface DepositList {
   deposits: DepositView[]
 }
 
-interface AdminParams {
-  adminToken: Header<'X-Admin-Token'>
-}
-
 interface ManualCreditParams extends AdminParams {
   /**
    * As the payer wrote it, spaces included
@@ -40,17 +36,6 @@ interface ManualCreditParams extends AdminParams {
    * The amount that arrived, in centimes
    */
   amount: number
-}
-
-/**
- * Throw unless the request carries the admin token
- *
- * Admin routes read their own header, because `Authorization` would go through the session's auth handler
- */
-function checkAdmin(token: string) {
-  if (!adminTokenValid(token)) {
-    throw APIError.permissionDenied('invalid admin token')
-  }
 }
 
 /**

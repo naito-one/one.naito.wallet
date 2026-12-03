@@ -1,6 +1,6 @@
 {
-  "id": "1ccda205-99ab-4dba-835c-a15b3983443e",
-  "prevId": "6c3c322c-f504-47a6-bf55-c8192219754e",
+  "id": "7e4e379e-615e-456a-971e-0ff5884437aa",
+  "prevId": "e9a9ddb2-bcdd-493f-b749-06e9752e62bb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -393,6 +393,32 @@
           "nullsNotDistinct": false
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.domain_storage": {
+      "name": "domain_storage",
+      "schema": "",
+      "columns": {
+        "domain_id": {
+          "name": "domain_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -1560,6 +1586,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "storage_limit_mb": {
+          "name": "storage_limit_mb",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},

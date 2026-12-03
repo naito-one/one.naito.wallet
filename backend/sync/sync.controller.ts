@@ -9,6 +9,7 @@ import {
   SyncOutMessage,
   toSyncError,
 } from './engine'
+import { storageUsage } from './storage'
 import { createDrizzleSyncStore } from './store'
 import { pgSyncEvents } from './events'
 import { checkCaller, checkWriter } from '../sessions/sessions.service'
@@ -42,6 +43,7 @@ export const syncStream = api.streamInOut<
       events: pgSyncEvents,
       checkCaller: (executor: Executor) => checkCaller(sessionId, executor),
       checkWriter: (executor: Executor) => checkWriter(sessionId, executor),
+      storageUsage,
     }
     try {
       await runSyncStream(

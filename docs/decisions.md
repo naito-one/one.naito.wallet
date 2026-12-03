@@ -238,6 +238,12 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Encore's `CronJob` for the cleanup.** Only Encore Cloud triggers it, and the app is self-hosted. **`pg_cron`** depends on what the Postgres host allows. A timer on every node and an advisory lock work anywhere, with any number of nodes.
 
+**Measuring a user's storage with `pg_column_size` over their tables on each batch**, instead of counters kept by triggers. It costs a scan of every row the owner stores, per batch, which grows with the very data the limit bounds. The counters cost one upsert per statement, and cleanup measures again only the wallets it deleted rows from.
+
+**Counting the payload length the client sends**, rather than the stored row. It is cheaper than a trigger, but misses the plaintext columns and the row overhead, and would need its own bookkeeping for updates and last-write-wins drops, which the trigger sees for free.
+
+**Charging the user who writes a row** rather than the wallet's owner. A writer could then fill someone else's wallet past what its owner pays for, and a shared wallet would have no single limit to hit.
+
 ### Payments
 
 **Charging the payer the fee of their payment method.** Swiss price display law requires a surcharge for one method to be announced before the payer picks it. Naito One pays the fees instead, and every centime paid is credited.
@@ -371,6 +377,8 @@ Each entry names a design someone could reasonably reach for again, and says wha
 ## Known gaps and accepted costs
 
 Things the design does not defend against, or pays for, on purpose. None of these is a bug.
+
+**A user's storage count is approximate.** Rows are measured before Postgres compresses them, so compressible data counts for more than it takes until cleanup measures the wallet again. A grant counts for the stream that wrote it, which may be the grantee's rather than the wallet owner's. None of these moves the count by more than a few megabytes, which is all the limit needs.
 
 **On VPS Lite, the Bitcoin node can slow the wallet's database for an hour at a time.** Two 4-hour benchmarks in November 2026 ran a wallet load of 20 commits and 20 reads a second next to the node. That is about twice the busiest-hour bursts we expect at 5,000 accounts. In quiet periods, commits took 2 ms at p50 and 6 ms at p99, but on 3 to 10 % of seconds a commit took over 100 ms, and some took several seconds. The host's own noise explains part of that, since VPS Lite guarantees no resources. The rest is the node: its 14 GB chainstate doesn't fit in the page cache, so a block spending uncached coins makes it read 20 to 44 GB. One such run of blocks saturated the disk for 40 minutes, with blocks taking up to 12 minutes and commits up to 7 s. We accept this while BTCPay takes no payments, cap the node's reads and raise its `dbcache` as `self-hosting.md` describes, and move to VPS Cloud, with 12 GB and guaranteed resources, at 20 active users. Those settings and the kernel's readahead, reclaim and TRIM settings were chosen to suit both machines, since production can't be stress-tested.
 

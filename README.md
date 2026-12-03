@@ -68,6 +68,8 @@ AdminToken: "<token>"
 
 The bank account shown for bank and cash deposits is built into the frontend from `NUXT_PUBLIC_DEPOSIT_*` variables. Copy `frontend/.env.example` to `frontend/.env`, whose placeholders are enough to develop with.
 
+`STORAGE_LIMIT_MB` sets how many MB an account may store, 100 when unset, unless support gave it a limit of its own through `PUT /api/users/:username/storage-limit`.
+
 `scripts/seed-deposits.sh <username>` replaces the deposits of a local account with one deposit in each state the subscription page shows, without going through PostFinance.
 
 ### Browser debugging scripts

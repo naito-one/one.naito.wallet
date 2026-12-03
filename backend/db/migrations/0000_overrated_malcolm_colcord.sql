@@ -42,6 +42,11 @@ CREATE TABLE "deposits" (
 	CONSTRAINT "deposits_transaction_id_unique" UNIQUE("transaction_id")
 );
 --> statement-breakpoint
+CREATE TABLE "domain_storage" (
+	"domain_id" uuid PRIMARY KEY NOT NULL,
+	"bytes" bigint DEFAULT 0 NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "import_templates" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"owner_id" uuid NOT NULL,
@@ -162,6 +167,7 @@ CREATE TABLE "users" (
 	"cipher_suite" text NOT NULL,
 	"paid_until" timestamp with time zone,
 	"lifetime" boolean DEFAULT false NOT NULL,
+	"storage_limit_mb" integer,
 	CONSTRAINT "users_username_unique" UNIQUE("username")
 );
 --> statement-breakpoint

@@ -19,6 +19,7 @@ import {
   walletGrants,
   wallets,
 } from '../db/schema'
+import { forgetGoneDomains, recountWallets } from '../sync/storage'
 
 /**
  * How long a deleted parent keeps its children, and an unclaimed wallet waits for its claim, in ms
@@ -75,15 +76,19 @@ export async function cleanUp(
     // the children of a deleted account, planned payment, record or label. clients hide a row under a deleted parent, so a stale edit of one stays out of sight
     // a deleted category's children stay. deleting a category moves them, and a record left in it shows as an unknown category
     // a deleted account's planned payments stay too. the other half of a transfer made from one still references it, and nulling that reference would break the record's seal
-    await tx
+    // the deleted rows return their parents, through which we find the wallets to count again
+    // a label link's label is in the same wallet as its record or planned payment
+    const deletedRecords = await tx
       .delete(records)
       .where(inArray(records.accountId, expired(tx, accounts, cutoff)))
+      .returning({ accountId: records.accountId })
     const deletedPlanned = expired(tx, planned, cutoff)
     const deletedLabels = expired(tx, labels, cutoff)
-    await tx
+    const deletedEntries = await tx
       .delete(plannedEntries)
       .where(inArray(plannedEntries.plannedId, deletedPlanned))
-    await tx
+      .returning({ plannedId: plannedEntries.plannedId })
+    const deletedPlannedLabels = await tx
       .delete(plannedLabels)
       .where(
         or(
@@ -91,7 +96,8 @@ export async function cleanUp(
           inArray(plannedLabels.labelId, deletedLabels),
         ),
       )
-    await tx
+      .returning({ labelId: plannedLabels.labelId })
+    const deletedRecordLabels = await tx
       .delete(recordLabels)
       .where(
         or(
@@ -99,6 +105,18 @@ export async function cleanUp(
           inArray(recordLabels.labelId, deletedLabels),
         ),
       )
+      .returning({ labelId: recordLabels.labelId })
+    await recountWallets(
+      await walletsOf(tx, {
+        accountIds: deletedRecords.map(({ accountId }) => accountId),
+        plannedIds: deletedEntries.map(({ plannedId }) => plannedId),
+        labelIds: [...deletedPlannedLabels, ...deletedRecordLabels].map(
+          ({ labelId }) => labelId,
+        ),
+      }),
+      tx,
+    )
+    await forgetGoneDomains(tx)
 
     await tx.delete(sessions).where(lt(sessions.expiresAt, new Date()))
 
@@ -107,16 +125,14 @@ export async function cleanUp(
     const now = Date.now()
     // the next payment is due `recurringInterval` months after `updatedOn` once a payment was credited, and on `updatedOn` before
     // raw SQL, because Drizzle can't add an interval to a date
-    await tx
-      .delete(deposits)
-      .where(
-        lt(
-          sql`(${deposits.updatedOn} + make_interval(months => CASE WHEN ${deposits.credited} THEN ${deposits.recurringInterval} ELSE 0 END))::date`,
-          DateTime.fromMillis(now - DEPOSIT_RETENTION, {
-            zone: 'utc',
-          }).toISODate(),
-        ),
-      )
+    await tx.delete(deposits).where(
+      lt(
+        sql`(${deposits.updatedOn} + make_interval(months => CASE WHEN ${deposits.credited} THEN ${deposits.recurringInterval} ELSE 0 END))::date`,
+        DateTime.fromMillis(now - DEPOSIT_RETENTION, {
+          zone: 'utc',
+        }).toISODate(),
+      ),
+    )
     await tx
       .delete(postFinanceTransactions)
       .where(
@@ -130,6 +146,34 @@ export async function cleanUp(
     // need to think about what happens if that account was still sharing wallets with subscribed users
     return true
   })
+}
+
+/**
+ * Get the wallets of the accounts, planned payments and labels given, without repeats
+ */
+async function walletsOf(
+  executor: Executor,
+  parents: { accountIds: string[]; plannedIds: string[]; labelIds: string[] },
+): Promise<string[]> {
+  const unique = (ids: string[]) => [...new Set(ids)]
+  const rows = await executor
+    .select({ walletId: accounts.walletId })
+    .from(accounts)
+    .where(inArray(accounts.id, unique(parents.accountIds)))
+    .union(
+      executor
+        .select({ walletId: accounts.walletId })
+        .from(planned)
+        .innerJoin(accounts, eq(accounts.id, planned.accountId))
+        .where(inArray(planned.id, unique(parents.plannedIds))),
+    )
+    .union(
+      executor
+        .select({ walletId: labels.walletId })
+        .from(labels)
+        .where(inArray(labels.id, unique(parents.labelIds))),
+    )
+  return rows.map(({ walletId }) => walletId)
 }
 
 /**

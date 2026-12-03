@@ -11,7 +11,13 @@ import {
 } from 'drizzle-orm'
 import { db, type Executor } from '../db/database'
 import { buildConflictUpdateColumns } from '../lib/shared'
-import { InitialSyncFilter, Row, SyncStore, SyncTableConfig } from './types'
+import {
+  InitialSyncFilter,
+  Row,
+  SyncDomainType,
+  SyncStore,
+  SyncTableConfig,
+} from './types'
 
 /**
  * How many rows we insert per statement. Each statement sends its own NOTIFY
@@ -92,7 +98,7 @@ export function createDrizzleSyncStore(executor: Executor = db): SyncStore {
       return (rows as { id: unknown }[]).map((r) => r.id as string)
     },
 
-    async upsert(config, rows, origin) {
+    async upsert(config, domainId, rows, origin) {
       if (rows.length === 0) {
         return undefined
       }
@@ -100,9 +106,9 @@ export function createDrizzleSyncStore(executor: Executor = db): SyncStore {
       // the `replace_if_newer` trigger enforces last-write-wins, not this query
       // one transaction stores these rows as a whole, so a refused row rolls back every chunk. Postgres sends the notifications on commit
       return executor.transaction(async (tx) => {
-        // `notify_table_change` reads it into the notification. Local to the transaction
+        // `notify_table_change` reads the origin into the notification, and `count_storage` counts the bytes stored for the domain. Local to the transaction
         await tx.execute(
-          sql`SELECT set_config('nt1.origin', ${origin ?? ''}, true)`,
+          sql`SELECT set_config('nt1.origin', ${origin ?? ''}, true), set_config('nt1.domain', ${domainId}, true)`,
         )
         let newest: Date | undefined
         for (let i = 0; i < rows.length; i += UPSERT_CHUNK_SIZE) {
@@ -125,4 +131,32 @@ export function createDrizzleSyncStore(executor: Executor = db): SyncStore {
       })
     },
   }
+}
+
+/**
+ * Get the bytes the rows of `domainId` take, measured like the `count_storage` trigger measures them
+ */
+export async function measureDomain(
+  domainType: SyncDomainType,
+  domainId: string,
+  executor: Executor,
+): Promise<number> {
+  let bytes = 0
+  for (const config of domainType.registrations) {
+    const [measured] = await config
+      .joinDomain(
+        executor
+          .select({
+            bytes:
+              sql`coalesce(sum(pg_column_size(${config.table}.*)), 0)`.mapWith(
+                Number,
+              ),
+          })
+          .from(config.table)
+          .$dynamic(),
+      )
+      .where(inDomain(config, domainId))
+    bytes += (measured as { bytes: number } | undefined)?.bytes ?? 0
+  }
+  return bytes
 }

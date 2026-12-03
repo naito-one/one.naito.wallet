@@ -14,6 +14,8 @@ import {
   Row,
   AccountInactiveError,
   SessionEndedError,
+  StorageFullError,
+  StorageUsage,
   SyncDomainType,
   SyncError,
   SyncEvents,
@@ -156,6 +158,10 @@ export interface SyncDeps {
    * @throws AccountInactiveError when the account hasn't paid
    */
   checkWriter: (executor: Executor) => Promise<void>
+  /**
+   * Get how much `ownerId` stores and may store. Locks the owner until the transaction ends, so the batches counting against one owner are checked one at a time
+   */
+  storageUsage: (ownerId: string, executor: Executor) => Promise<StorageUsage>
 }
 
 /**
@@ -205,6 +211,13 @@ export function toSyncError(err: unknown): SyncError {
   }
   if (err instanceof AccountInactiveError) {
     return { code: 'failed_precondition', message: err.message }
+  }
+  if (err instanceof StorageFullError) {
+    return {
+      code: 'resource_exhausted',
+      message: err.message,
+      detail: err.ownerId,
+    }
   }
   return { code: 'internal', message: 'Internal error' }
 }
@@ -333,6 +346,10 @@ export interface AcceptOptions {
    */
   checkWriter?: SyncDeps['checkWriter']
   /**
+   * For a stream, refuses a batch that takes the storage of the domain's owner over their limit. When not given, nothing is refused for its size
+   */
+  storageUsage?: SyncDeps['storageUsage']
+  /**
    * Id of the stream writing. Its listener skips the notifications of these rows
    */
   origin?: string
@@ -413,7 +430,7 @@ async function storeRows(
   const kept = prepared.filter(
     (row) => !refused.some(({ id }) => id === row[keys.id]),
   )
-  const syncedAt = await store.upsert(config, kept, options.origin)
+  const syncedAt = await store.upsert(config, domainId, kept, options.origin)
   return { rows: kept, syncedAt, refused }
 }
 
@@ -517,6 +534,7 @@ function refuseOrphans(
  * We store the segments in order, and every row we don't refuse. We return the refused rows with the reason. A row whose parent was refused earlier in the batch is refused as `aborted`. An error about the whole batch, such as an ended session or lost access, is thrown and stores nothing
  *
  * @throws SessionEndedError or AccountInactiveError from `options.checkWriter`
+ * @throws StorageFullError when the batch takes the storage of the domain's owner over their limit
  * @throws SyncPermissionError when `caller` has no access to `domainId`
  * @throws InvalidRowError when a row has no id, or a segment names a table outside `domainType`
  * @throws SyncRefusalError from the domain type's access checks, such as while another session rotates the wallet of a wallet domain
@@ -529,7 +547,7 @@ export function acceptWrites(
   store: SyncStore,
   options: AcceptOptions = {},
 ): Promise<Accepted> {
-  const { checkWriter } = options
+  const { checkWriter, storageUsage } = options
   return store.transaction(async (tx) => {
     await checkWriter?.(tx.executor)
     const read = segments.map(({ table, rows }) => {
@@ -553,6 +571,12 @@ export function acceptWrites(
       }
     }
 
+    // a domain nobody owns yet is checked against the caller's limit
+    const ownerId =
+      storageUsage &&
+      ((await domainType.owner(domainId, tx.executor)) ?? caller.userId)
+    const before = ownerId && (await storageUsage!(ownerId, tx.executor))
+
     const accepted: Accepted = { stored: [], syncedAt: undefined, refused: [] }
     const refusedIds = new Map<string, Set<string>>()
     for (const { config, rows: readable, refused: unreadable } of read) {
@@ -574,6 +598,14 @@ export function acceptWrites(
       accepted.stored.push({ table: config.name, rows: stored.rows })
       accepted.syncedAt = newest(accepted.syncedAt, stored.syncedAt)
       accepted.refused.push(...refused)
+    }
+
+    if (ownerId && before) {
+      const after = await storageUsage!(ownerId, tx.executor)
+      // a batch that grows nothing passes, so a deletion or a rotation still goes through once the storage is full
+      if (after.used > before.used && after.used > after.limit) {
+        throw new StorageFullError(ownerId)
+      }
     }
     return accepted
   })
@@ -793,6 +825,7 @@ export async function runSyncStream(
         store,
         {
           checkWriter: deps.checkWriter,
+          storageUsage: deps.storageUsage,
           origin,
         },
       )

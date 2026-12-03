@@ -1,9 +1,13 @@
 <script setup lang="ts">
+import { naitoOne } from '~/lib/naitoOne'
 import { GRACE_PERIOD } from '~/lib/shared'
+import { session } from '~/lib/session'
 import { subscription } from '~/lib/subscription'
 
 const { t, localeProperties } = useI18n()
 const localePath = useLocalePath()
+const route = useRoute()
+const { $sync } = useNuxtApp()
 
 function formatDate(date: Date) {
   return date.toLocaleDateString(localeProperties.value.language)
@@ -12,35 +16,70 @@ function formatDate(date: Date) {
 const dismissed = ref(false)
 
 /**
- * The notice for an account that can't sync, or soon won't. Null for an active or lifetime account, and without a session
+ * The notice for an account that can't upload, or soon won't. A missing subscription means no session, so nothing to upload. Null for an account that uploads with nothing to warn about
  */
 const notice = computed(() => {
   const value = subscription.value
-  if (dismissed.value || !value || value.lifetime) {
+  if (!value) {
     return null
   }
-  if (!value.paidUntil) {
+  const addTime = {
+    label: t('pages.subscription.offer.addTime'),
+    to: localePath('/subscription'),
+  }
+  if (!value.lifetime && !value.paidUntil) {
     return {
       title: t('components.alertSubscription.neverPaid.title'),
       description: t('components.alertSubscription.neverPaid.description'),
       icon: 'material-symbols:sim-card-outline-rounded',
       color: 'info' as const,
-      action: t('pages.subscription.offer.addTime'),
+      action: addTime,
     }
   }
-  const paidUntil = new Date(value.paidUntil)
-  if (!value.active) {
+  if (value.paidUntil && !value.active) {
     return {
       title: t('components.alertSubscription.expired.title', {
-        date: formatDate(paidUntil),
+        date: formatDate(new Date(value.paidUntil)),
       }),
       description: t('components.alertSubscription.expired.description'),
       icon: 'material-symbols:cloud-off-outline-rounded',
       color: 'error' as const,
-      action: t('pages.subscription.offer.addTime'),
+      action: addTime,
     }
   }
-  if (paidUntil.getTime() <= Date.now()) {
+  const storageFull = $sync.status.storageFull
+  const userId = session.value?.userId
+  if (userId && Object.values(storageFull).includes(userId)) {
+    return {
+      title: t('components.alertSubscription.storageFull.title'),
+      description: t('components.alertSubscription.storageFull.description'),
+      icon: 'material-symbols:database-outline',
+      color: 'warning' as const,
+      action: {
+        label: t('components.alertSubscription.storageFull.action'),
+        to: naitoOne.support,
+        target: '_blank',
+      },
+    }
+  }
+  const walletId = route.params.walletId
+  if (typeof walletId === 'string' && walletId in storageFull) {
+    return {
+      title: t('components.alertSubscription.ownerStorageFull.title'),
+      description: t(
+        'components.alertSubscription.ownerStorageFull.description',
+      ),
+      icon: 'material-symbols:database-outline',
+      color: 'warning' as const,
+    }
+  }
+  const paidUntil = value.paidUntil ? new Date(value.paidUntil) : null
+  if (
+    !dismissed.value &&
+    !value.lifetime &&
+    paidUntil &&
+    paidUntil.getTime() <= Date.now()
+  ) {
     return {
       title: t('components.alertSubscription.grace.title'),
       description: t('components.alertSubscription.grace.description', {
@@ -48,7 +87,8 @@ const notice = computed(() => {
       }),
       icon: 'material-symbols:warning-outline-rounded',
       color: 'warning' as const,
-      action: t('pages.subscription.offer.addTime'),
+      action: addTime,
+      closable: true,
     }
   }
   return null
@@ -71,15 +111,12 @@ const notice = computed(() => {
       actions:
         'sm:col-start-2 sm:row-start-1 sm:row-span-2 sm:mt-0 sm:items-center',
     }"
-    :close="subscription?.active"
+    :close="'closable' in notice"
     @update:open="dismissed = true"
-    :actions="[
-      {
-        label: notice.action,
-        to: localePath('/subscription'),
-        color: notice.color,
-        size: 'md',
-      },
-    ]"
+    :actions="
+      'action' in notice
+        ? [{ ...notice.action, color: notice.color, size: 'md' }]
+        : []
+    "
   />
 </template>

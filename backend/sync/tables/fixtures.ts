@@ -1,9 +1,10 @@
-import { eq, inArray, TransactionRollbackError } from 'drizzle-orm'
+import { eq, inArray, sql, TransactionRollbackError } from 'drizzle-orm'
 import { db, type Executor } from '../../db/database'
 import {
   accounts,
   categories,
   debts,
+  domainStorage,
   importTemplates,
   knownUsers,
   labels,
@@ -22,7 +23,8 @@ import {
 import { acceptWrites } from '../engine'
 import { createDrizzleSyncStore } from '../store'
 import { Caller, Refusal, Row, SyncTableConfig } from '../types'
-import { DateTime } from 'luxon'
+import { DateTime, Duration } from 'luxon'
+import { delay } from '../../lib/shared'
 
 // fixtures for the `*.db.test.ts` suites
 // nothing reads key material, so binary columns hold one byte and cipher suites are placeholders
@@ -330,8 +332,43 @@ export function createFixtures(executor: Executor = db) {
       if (userIds.length > 0) {
         await executor.delete(users).where(inArray(users.id, userIds))
       }
+      const domainIds = [...walletIds, ...userIds]
+      if (domainIds.length > 0) {
+        await executor
+          .delete(domainStorage)
+          .where(inArray(domainStorage.domainId, domainIds))
+      }
     },
   }
 }
 
 export type Fixtures = ReturnType<typeof createFixtures>
+
+/**
+ * Wait until `count` other connections are blocked on a lock
+ *
+ * Postgres pushes no event when a query starts waiting, so we poll. The blocked state lasts until the lock is released, so we can't miss it. The deadline is below vitest's, so a hung test reports what it waited for
+ */
+export async function untilBlocked(
+  count = 1,
+  timeoutMs = Duration.fromObject({ seconds: 3 }).toMillis(),
+) {
+  const deadline = Date.now() + timeoutMs
+  while ((await blockedConnections()) < count) {
+    if (Date.now() > deadline) {
+      throw new Error(
+        `timed out waiting for ${count} queries to block on a lock`,
+      )
+    }
+    await delay(5)
+  }
+}
+
+async function blockedConnections(): Promise<number> {
+  const { rows } = await db.execute<{ waiting: number }>(sql`
+    SELECT count(*)::int AS waiting
+    FROM pg_stat_activity
+    WHERE pid <> pg_backend_pid() AND cardinality(pg_blocking_pids(pid)) > 0
+  `)
+  return rows[0]!.waiting
+}
