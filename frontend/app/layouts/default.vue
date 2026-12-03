@@ -43,6 +43,7 @@ useHead({
       class="fixed top-0 left-0 z-20 flex w-full items-center justify-between gap-6 p-6"
     >
       <SettingsAccessibilityVertical />
+      <ClientOnly><NavFeedback /></ClientOnly>
       <!-- these show the state of the sync engine and the session. a page prerendered at build time has neither -->
       <ClientOnly>
         <BusyIndicator class="ms-auto" />

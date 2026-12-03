@@ -2,6 +2,8 @@ import { and, eq, inArray, not } from 'drizzle-orm'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import type { LocalDb, LocalTx } from '~/sync/store'
+import { queryChunks } from '~/utils'
+import { buildConflictUpdateColumns } from './shared'
 import {
   debtCategory,
   findKeyedCategory,
@@ -27,41 +29,49 @@ export interface RecordInput {
 }
 
 /**
- * Set the labels of `recordId` to exactly `labelIds`. Removed labels are soft deleted, so every device learns about it
+ * Set the labels of each record to exactly the label ids given for it. Removed labels are soft deleted, so every device learns about it
  */
-async function setLabels(tx: LocalTx, recordId: string, labelIds: string[]) {
-  const existing = await tx
-    .select()
-    .from(schema.recordLabels)
-    .where(eq(schema.recordLabels.recordId, recordId))
-  const wanted = new Set(labelIds)
+async function setLabels(tx: LocalTx, labelsByRecord: Map<string, string[]>) {
+  const existing: schema.RecordLabel[] = []
+  for (const chunk of queryChunks([...labelsByRecord.keys()])) {
+    existing.push(
+      ...(await tx
+        .select()
+        .from(schema.recordLabels)
+        .where(inArray(schema.recordLabels.recordId, chunk))),
+    )
+  }
+  const wanted = (row: schema.RecordLabel) =>
+    labelsByRecord.get(row.recordId)!.includes(row.labelId)
 
   const revived = existing
-    .filter((row) => wanted.has(row.labelId) && row.deleted)
+    .filter((row) => wanted(row) && row.deleted)
     .map((row) => row.id)
-  if (revived.length > 0) {
+  for (const chunk of queryChunks(revived)) {
     await tx
       .update(schema.recordLabels)
       .set({ deleted: false })
-      .where(inArray(schema.recordLabels.id, revived))
+      .where(inArray(schema.recordLabels.id, chunk))
   }
 
   const removed = existing
-    .filter((row) => !wanted.has(row.labelId) && !row.deleted)
+    .filter((row) => !wanted(row) && !row.deleted)
     .map((row) => row.id)
-  if (removed.length > 0) {
+  for (const chunk of queryChunks(removed)) {
     await tx
       .update(schema.recordLabels)
       .set({ deleted: true })
-      .where(inArray(schema.recordLabels.id, removed))
+      .where(inArray(schema.recordLabels.id, chunk))
   }
 
-  const held = new Set(existing.map((row) => row.labelId))
-  const added = labelIds.filter((labelId) => !held.has(labelId))
-  if (added.length > 0) {
-    await tx
-      .insert(schema.recordLabels)
-      .values(added.map((labelId) => ({ recordId, labelId })))
+  const held = new Set(existing.map((row) => `${row.recordId}:${row.labelId}`))
+  const added = [...labelsByRecord].flatMap(([recordId, labelIds]) =>
+    labelIds
+      .filter((labelId) => !held.has(`${recordId}:${labelId}`))
+      .map((labelId) => ({ recordId, labelId })),
+  )
+  for (const chunk of queryChunks(added, 2)) {
+    await tx.insert(schema.recordLabels).values(chunk)
   }
 }
 
@@ -92,9 +102,24 @@ export async function insertRecord(
   input: RecordInput,
   links: RecordLinks = {},
 ) {
-  const id = links.id ?? crypto.randomUUID()
-  const values = {
-    id,
+  const [id] = await insertRecords(tx, [{ input, links }], links.ifAbsent)
+  return id!
+}
+
+/**
+ * Store many records inside the caller's transaction, using a few queries for all of them
+ *
+ * @param ifAbsent True to keep each existing record unchanged instead of failing
+ * @returns The records' ids, in order, even those that already existed
+ */
+export async function insertRecords(
+  tx: LocalTx,
+  records: { input: RecordInput; links?: Omit<RecordLinks, 'ifAbsent'> }[],
+  ifAbsent = false,
+) {
+  const created = new Date()
+  const rows = records.map(({ input, links = {} }) => ({
+    id: links.id ?? crypto.randomUUID(),
     accountId: input.accountId,
     categoryId: input.categoryId,
     debtId: links.debtId ?? null,
@@ -104,28 +129,43 @@ export async function insertRecord(
     payee: input.payee,
     description: input.description,
     datetime: input.datetime,
-    created: new Date(),
+    created,
+  }))
+  const stored = new Set<string>()
+  for (const chunk of queryChunks(rows, Object.keys(rows[0] ?? {}).length)) {
+    if (!ifAbsent) {
+      await tx.insert(schema.records).values(chunk)
+      chunk.forEach((row) => stored.add(row.id))
+      continue
+    }
+    // only set the labels on a row we stored, an existing row keeps its own
+    const written = await tx
+      .insert(schema.records)
+      .values(chunk)
+      .onConflictDoUpdate({
+        target: schema.records.id,
+        set: {
+          ...buildConflictUpdateColumns(
+            schema.records,
+            Object.keys(chunk[0]!) as (keyof (typeof chunk)[0])[],
+          ),
+          deleted: false,
+        },
+        // overwrite a deleted row, because its occurrence is offered again
+        setWhere: eq(schema.records.deleted, true),
+      })
+      .returning({ id: schema.records.id })
+    written.forEach((row) => stored.add(row.id))
   }
-  if (!links.ifAbsent) {
-    await tx.insert(schema.records).values(values)
-    await setLabels(tx, id, input.labelIds)
-    return id
-  }
-  // only set the labels on a row we stored, an existing row keeps its own
-  const stored = await tx
-    .insert(schema.records)
-    .values(values)
-    .onConflictDoUpdate({
-      target: schema.records.id,
-      set: { ...values, deleted: false },
-      // overwrite a deleted row, because its occurrence is offered again
-      setWhere: eq(schema.records.deleted, true),
-    })
-    .returning({ id: schema.records.id })
-  if (stored.length > 0) {
-    await setLabels(tx, id, input.labelIds)
-  }
-  return id
+  await setLabels(
+    tx,
+    new Map(
+      records
+        .map(({ input }, i) => [rows[i]!.id, input.labelIds] as const)
+        .filter(([id]) => stored.has(id)),
+    ),
+  )
+  return rows.map((row) => row.id)
 }
 
 /**
@@ -290,7 +330,7 @@ export async function writeRecord(
       datetime: fields.datetime,
     })
     .where(eq(schema.records.id, record.id))
-  await setLabels(tx, record.id, fields.labelIds)
+  await setLabels(tx, new Map([[record.id, fields.labelIds]]))
 
   if (links.toAccountId !== undefined || !transferId) {
     return
@@ -326,7 +366,7 @@ export async function writeRecord(
         eq(schema.records.transferId, record.id),
       ),
     )
-  await setLabels(tx, transferId, fields.labelIds)
+  await setLabels(tx, new Map([[transferId, fields.labelIds]]))
 }
 
 /**
@@ -423,7 +463,7 @@ async function writePair(
       datetime: input.datetime,
     })
     .where(eq(schema.records.id, held.id))
-  await setLabels(tx, held.id, input.labelIds)
+  await setLabels(tx, new Map([[held.id, input.labelIds]]))
   return held.id
 }
 

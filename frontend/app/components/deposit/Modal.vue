@@ -6,7 +6,7 @@ import type { Component } from 'vue'
 import z from 'zod'
 import { formatMoney } from '~/lib/money'
 import {
-  amountToPaidUntil,
+  extendedPaidUntil,
   MONTHLY_PRICE,
   paidTime,
   PAYMENT_METHODS,
@@ -172,9 +172,9 @@ const amountCentimes = computed(() => Math.round((state.amount ?? 0) * 100))
 const nextExpiration = computed(() => {
   const paidUntil = subscription.value?.paidUntil
   return DateTime.fromJSDate(
-    amountToPaidUntil(
+    extendedPaidUntil(
       paidUntil ? new Date(paidUntil) : null,
-      amountCentimes.value,
+      paidTime(amountCentimes.value),
       0,
     ),
     { zone: 'utc' },

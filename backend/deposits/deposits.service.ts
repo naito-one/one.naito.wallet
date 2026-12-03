@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNotNull, isNull, lte, type SQL } from 'drizzle-orm'
 import log from 'encore.dev/log'
 import { DateTime, Duration } from 'luxon'
-import { randomInt, verify } from 'node:crypto'
+import { verify } from 'node:crypto'
 import { db, type Executor } from '../db/database'
 import {
   deposits,
@@ -10,12 +10,13 @@ import {
   users,
 } from '../db/schema'
 import { PRG, sameSecret } from '../lib/crypto'
+import { creditedPaidUntil } from '../lib/paidUntil'
 import {
   depositAllowed,
-  amountToPaidUntil,
   isUuid,
   MONTHLY_PRICE,
   normalizeTransactionId,
+  paidTime,
   PAYMENT_METHODS,
   RECURRING_INTERVALS,
   renewalInterval,
@@ -39,11 +40,6 @@ import { AdminToken } from './secrets'
  * Bytes of `PRG` per group of five digits of a transaction id
  */
 const CHUNK_BYTES = 5
-
-/**
- * Most days of paid time a payment adds on top of what it pays for
- */
-export const MAX_EXTRA_DAYS = 6
 
 /**
  * How long we remember a handled PostFinance transaction, in ms. We ignore a transaction completed longer ago, since it may have been handled already
@@ -180,15 +176,6 @@ export function generateTransactionId(): string {
     digits += String(x % 10 ** CHUNK_BYTES).padStart(CHUNK_BYTES, '0')
   }
   return digits
-}
-
-/**
- * Get the new `paidUntil` after a payment of `amount` centimes
- *
- * We add up to `MAX_EXTRA_DAYS` random days, so `paidUntil` doesn't reveal the time or the amount of the payment
- */
-function creditedPaidUntil(paidUntil: Date | null, amount: number): Date {
-  return amountToPaidUntil(paidUntil, amount, randomInt(MAX_EXTRA_DAYS + 1))
 }
 
 /**
@@ -424,7 +411,7 @@ async function settle(transaction: PostFinanceTransaction): Promise<void> {
       await credit(
         tx,
         deposit,
-        creditedPaidUntil(deposit.paidUntil, transaction.amount),
+        creditedPaidUntil(deposit.paidUntil, paidTime(transaction.amount)),
         tokenId,
       )
       // nothing can charge it again
@@ -771,7 +758,11 @@ export async function creditManualDeposit(
     if (deposit.lifetime) {
       return 'lifetime'
     }
-    await credit(tx, deposit, creditedPaidUntil(deposit.paidUntil, amount))
+    await credit(
+      tx,
+      deposit,
+      creditedPaidUntil(deposit.paidUntil, paidTime(amount)),
+    )
     return 'credited'
   })
 }

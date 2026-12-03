@@ -131,6 +131,36 @@
   width: -moz-available;
 }
 
+/* the classes useScrollVeil sets. the mask fades the content into whatever is behind it, so it needs no background colour */
+@property --veil-left {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --veil-right {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+.scroll-veil {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--veil-left),
+    #000 calc(100% - var(--veil-right)),
+    transparent
+  );
+  transition:
+    --veil-left 300ms,
+    --veil-right 300ms;
+}
+.scroll-veil-left {
+  --veil-left: calc(var(--spacing) * 12);
+}
+.scroll-veil-right {
+  --veil-right: calc(var(--spacing) * 12);
+}
+
 @keyframes stripes-scroll {
   to {
     /* shift by exactly one horizontal period */

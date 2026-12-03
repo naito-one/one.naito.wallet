@@ -102,6 +102,8 @@ useHead({
 })
 
 const open = ref(true)
+// set on the sidebar too, since its own root sets a default that would hide the inherited one
+const sidebarWidth = { '--sidebar-width': '18rem' }
 // a media query can't read a `var()`, so we resolve the `lg` breakpoint from the root element, where `main.css` exposes it
 const lg = useMediaQuery(
   () =>
@@ -167,13 +169,13 @@ const items = computed<NavigationMenuItem[]>(() =>
 )
 </script>
 <template>
-  <div class="flex">
+  <div class="flex" :style="sidebarWidth">
     <USidebar
       v-if="!backTo"
       v-model:open="open"
       mode="drawer"
       class="z-100"
-      :style="{ '--sidebar-width': '18rem' }"
+      :style="sidebarWidth"
     >
       <ul>
         <li v-for="item in items">
@@ -215,15 +217,22 @@ const items = computed<NavigationMenuItem[]>(() =>
           color="neutral"
           variant="soft"
         />
-        <IconButton
+        <!-- the open sidebar covers this button on desktop, so it widens to push the next button past the sidebar's edge -->
+        <div
           v-else
-          :label="$t('general.toggleSidebar')"
-          icon="material-symbols:menu-rounded"
-          square
-          color="neutral"
-          variant="soft"
-          @click="open = !open"
-        />
+          class="w-8 transition-[width] duration-200 ease-out motion-reduce:transition-none"
+          :class="{ 'lg:w-[calc(var(--sidebar-width)-1.5rem)]': open }"
+        >
+          <IconButton
+            :label="$t('general.toggleSidebar')"
+            icon="material-symbols:menu-rounded"
+            square
+            color="neutral"
+            variant="soft"
+            @click="open = !open"
+          />
+        </div>
+        <NavFeedback />
 
         <BusyIndicator class="ms-auto" />
         <IconButton

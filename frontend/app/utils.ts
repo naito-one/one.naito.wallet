@@ -73,6 +73,41 @@ export const noOpenAutoFocus = {
   onOpenAutoFocus: (event: Event) => event.preventDefault(),
 }
 
+/**
+ * Convert any colour `colorjs.io` parses to the lowercase `#rrggbb` we store. Null if it can't parse the value
+ *
+ * We drop transparency, and bring a colour outside sRGB to the closest one inside it
+ */
+export function hexColor(value: unknown): string | null {
+  if (typeof value !== 'string') {
+    return null
+  }
+  let color: Color
+  try {
+    color = new Color(value).to('srgb').toGamut()
+  } catch {
+    return null
+  }
+  color.alpha = 1
+  return color.toString({ format: 'hex', collapse: false })
+}
+
+/**
+ * Get a colour for a new account or label from its name. The same name always gets the same colour
+ */
+export function nameColor(name: string) {
+  // FNV-1a
+  let hash = 0x811c9dc5
+  for (const char of name) {
+    hash = Math.imul(hash ^ char.codePointAt(0)!, 0x01000193)
+  }
+  const hue = (hash >>> 0) % 360
+  return new Color('oklch', [0.6, 0.15, hue])
+    .to('srgb')
+    .toGamut()
+    .toString({ format: 'hex' })
+}
+
 const black = new Color('black')
 const white = new Color('white')
 
@@ -178,4 +213,17 @@ export function downloadFile(text: string, type: string, name: string) {
   link.download = name
   link.click()
   setTimeout(() => URL.revokeObjectURL(url))
+}
+
+// bind parameters per query, far under Postgres's limit of 65535
+const QUERY_PARAMS = 30_000
+
+/**
+ * Split `items` into parts that fit in one query. Each item takes `paramsPerItem` bind parameters
+ */
+export function queryChunks<T>(items: T[], paramsPerItem = 1): T[][] {
+  const size = Math.floor(QUERY_PARAMS / paramsPerItem)
+  return Array.from({ length: Math.ceil(items.length / size) }, (_, i) =>
+    items.slice(i * size, (i + 1) * size),
+  )
 }

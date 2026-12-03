@@ -1,5 +1,5 @@
+import { hexColor, nameColor } from '~/utils'
 import type * as schema from '~/db/schema'
-import { DEFAULT_ACCOUNT_COLOR } from '../accounts'
 import { DEFAULT_CURRENCY, parseCurrency } from '../currencies'
 import {
   ADJUSTMENTS,
@@ -11,7 +11,6 @@ import {
   MAX_CATEGORY_DEPTH,
   TRANSFERS,
 } from '../categories'
-import { labelColor } from '../labels'
 import type { Money } from '../money'
 import { deviceZone, normaliseRule, occurrenceId } from '../recurrence'
 import { newIdKey } from '../uuid'
@@ -159,19 +158,10 @@ function text(value: unknown): string | null {
 }
 
 /**
- * Get a budgetbakers colour as we store it. Null if it isn't a `#rrggbb` colour
- */
-function colorOf(value: unknown): string | null {
-  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
-    ? value.toLowerCase()
-    : null
-}
-
-/**
  * Get the colour the user picked for a budgetbakers category. Null if they kept the default one
  */
 function customColorOf(category: Doc): string | null {
-  return category.customColor === true ? colorOf(category.color) : null
+  return category.customColor === true ? hexColor(category.color) : null
 }
 
 function moment(value: unknown): Date | null {
@@ -261,11 +251,12 @@ function buildBudgetBakers(
     }
     const copy = sourceIds.id(id)
     accountIds.set(id, copy)
+    const name = text(account.name) ?? 'Account'
     push('accounts', {
       id: copy,
       walletId,
-      name: text(account.name) ?? 'Account',
-      color: text(account.color) ?? DEFAULT_ACCOUNT_COLOR,
+      name,
+      color: hexColor(account.color) ?? nameColor(name),
       currency: currencyOf(account.currency, currency),
       created,
     })
@@ -287,7 +278,7 @@ function buildBudgetBakers(
       id: copy,
       walletId,
       name,
-      color: text(label.color) ?? labelColor(name),
+      color: hexColor(label.color) ?? nameColor(name),
       created,
     })
   }
@@ -371,7 +362,7 @@ function buildBudgetBakers(
       id,
       parent,
       text(category.name) ?? 'Category',
-      colorOf(category.color),
+      hexColor(category.color),
     )
     categoryIds.set(id, row.id)
   }

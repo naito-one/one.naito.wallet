@@ -254,17 +254,7 @@ function statusBadge(row: ReviewedRow) {
       ]"
     />
 
-    <UTabs
-      v-model="tab"
-      :items="tabs"
-      :content="false"
-      color="secondary"
-      class="w-full"
-      :ui="{
-        list: 'overflow-x-auto overflow-y-hidden flex-nowrap',
-        trigger: 'shrink-0',
-      }"
-    />
+    <ScrollTabs v-model="tab" :items="tabs" color="secondary" class="w-full" />
 
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
       <p class="grow basis-64">

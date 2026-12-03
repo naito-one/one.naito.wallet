@@ -3,6 +3,7 @@ import { and, eq, gt, ne } from 'drizzle-orm'
 import { db, type Executor } from '../db/database'
 import { sessions, users } from '../db/schema'
 import { HASH, PRG } from '../lib/crypto'
+import { openBetaEnd } from '../users/openBeta'
 import { accountActive, accountReadable } from '../lib/shared'
 import {
   AccountInactiveError,
@@ -26,6 +27,10 @@ export interface IssuedSession {
    */
   token: string
   userId: string
+  /**
+   * When the open beta ends, so the app can tell the user they are part of it. Null outside the open beta
+   */
+  openBetaEnd: Date | null
 }
 
 /**
@@ -41,7 +46,7 @@ export async function createSession(userId: string): Promise<IssuedSession> {
     expiresAt: new Date(Date.now() + SESSION_TTL),
   })
 
-  return { token, userId }
+  return { token, userId, openBetaEnd: openBetaEnd() }
 }
 
 /**

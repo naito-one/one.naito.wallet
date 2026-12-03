@@ -57,6 +57,8 @@ const status = computed(() => {
   }
 })
 
+const paymentsOff = computed(() => subscription.value?.payments === false)
+
 const priceFormatted = computed(() =>
   (MONTHLY_PRICE / 100).toLocaleString(numberLocale.value, {
     style: 'currency',
@@ -121,7 +123,7 @@ function onCancelled(id: string) {
       <h4 class="mt-6 text-center">
         {{ t('pages.subscription.status.title') }}
       </h4>
-      <div class="relative flex items-center">
+      <div class="relative flex items-center" v-if="!paymentsOff">
         <UBadge
           :icon="status.icon"
           :color="status.color"
@@ -143,9 +145,20 @@ function onCancelled(id: string) {
         />
       </div>
 
+      <UAlert
+        v-else
+        icon="material-symbols:info-outline-rounded"
+        color="neutral"
+        variant="subtle"
+        :title="t('pages.subscription.paymentsOff.title')"
+        :description="t('pages.subscription.paymentsOff.description')"
+        class="mt-1 max-w-sm"
+      />
       <section
-        v-if="!subscription!.lifetime"
+        v-if="!subscription!.lifetime || paymentsOff"
+        :inert="paymentsOff"
         class="border-accented dark:bg-elevated mt-6 w-full max-w-sm rounded-xl border p-6 xl:mt-12"
+        :class="paymentsOff ? 'opacity-50' : ''"
       >
         <h4 class="mb-1 text-2xl font-medium">
           {{ t('pages.subscription.offer.tagline') }}
@@ -210,6 +223,7 @@ function onCancelled(id: string) {
           variant="soft"
           block
           class="mt-6"
+          :disabled="paymentsOff"
           @click="makingDeposit = true"
           >{{ t('pages.subscription.offer.addTime') }}</UButton
         >

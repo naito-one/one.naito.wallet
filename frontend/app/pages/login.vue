@@ -12,6 +12,7 @@ definePageMeta({
 
 const { t } = useI18n()
 const failed = useErrorToast()
+const welcome = useOpenBetaToast()
 const route = useRoute()
 const afterLogin = useAfterLogin()
 
@@ -55,17 +56,19 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
   // make sure we draw the submit button as loading before we start doing the work
   await runAfterRedraw()
   try {
+    let openBetaEnd: string | null = null
     // a session that survived a reload only needs its keys back, which works offline
     if (lockedSession.value?.username === state.username) {
       await unlock(state.password)
     } else {
-      await login(state.username, state.password, state.trusted)
+      openBetaEnd = await login(state.username, state.password, state.trusted)
     }
 
     // asked in the submit handler, because browsers favour a request made in a click. not awaited, so a prompt doesn't delay the redirect
     void requestPersistence()
 
     await navigateTo(afterLogin.value)
+    welcome(openBetaEnd)
   } catch (e) {
     failed(t('pages.login.failed'), e)
   } finally {

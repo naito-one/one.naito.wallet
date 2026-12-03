@@ -7,6 +7,17 @@ import { moneyToNumber, type Money } from './money'
 import { derivedId } from './uuid'
 
 /**
+ * Colour of a category an import creates. The same as the default Missing category
+ */
+export const NEW_CATEGORY_COLOR = '#707070'
+
+/**
+ * Icon of a category an import creates. The same as the default Missing category
+ */
+export const NEW_CATEGORY_ICON =
+  'material-symbols:unknown-document-outline-rounded'
+
+/**
  * Key of the category of transfers
  */
 export const TRANSFERS = 'transfers'

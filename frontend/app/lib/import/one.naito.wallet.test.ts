@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { contentRows, syncTables } from '~/sync/registry'
-import { defaultCategoryId } from '../categories'
+import { nameColor } from '~/utils'
+import { defaultCategoryId, NEW_CATEGORY_COLOR } from '../categories'
 import {
   buildWalletExport,
   FORMAT_NAME,
@@ -135,6 +136,31 @@ describe('the app’s own format', () => {
 
     expect(category!.id).toBe(
       defaultCategoryId(created.idKey, 'Others/Missing'),
+    )
+  })
+
+  it("replaces a colour we can't read with the colour of a new row", () => {
+    const contents = detectImport(
+      file({
+        data: {
+          wallet: {
+            id: WALLET,
+            name: 'Household',
+            currency: 'CHF',
+            created: '2026-01-01T00:00:00.000Z',
+          },
+          contents: {
+            accounts: [{ ...ACCOUNT_ROW, color: 'url(x)' }],
+            categories: [
+              { id: uuid(3), name: 'Food', color: '', icon: 'x', key: null },
+            ],
+          },
+        },
+      }),
+    ).build({ id: uuid(9), idKey: new Uint8Array(32) }, 'CHF')
+    expect(contentRows(contents, 'accounts')[0]!.color).toBe(nameColor('Cash'))
+    expect(contentRows(contents, 'categories')[0]!.color).toBe(
+      NEW_CATEGORY_COLOR,
     )
   })
 

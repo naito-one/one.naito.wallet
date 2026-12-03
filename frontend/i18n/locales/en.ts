@@ -51,6 +51,16 @@ export default {
      */
     tooManyRequests: 'Too many attempts. Try again in a few minutes.',
     /**
+     * Shown when signing up without an invite link on a server that only takes accounts with one
+     */
+    registrationClosed:
+      'This server only takes new accounts through an invite link. Ask its administrator for one.',
+    /**
+     * Shown when signing up with an invite link that was already used, has expired, or was made for another username
+     */
+    inviteInvalid:
+      'This invite link was already used, has expired, or is for another username. Ask for a new one.',
+    /**
      * Shown when logging in with a username that has no account, or with the wrong password
      */
     wrongCredentials: 'Wrong username or password',
@@ -110,6 +120,28 @@ export default {
     unknown: 'Something went wrong',
   } satisfies Record<ErrorKey, string>,
   general: {
+    openBetaToast: {
+      /**
+       * Title of the toast shown after signing up or logging in during the open beta
+       */
+      title: "You're part of the open beta!",
+      /**
+       * Body of the toast shown after signing up or logging in during the open beta. The feedback button is a square icon button at the top of the screen, which opens the support page. {date} is when the open beta ends
+       */
+      description:
+        'Until {date}, please report any issues or share comments with the feedback button at the top left. Enjoy Naito Wallet!',
+    },
+    seatToast: {
+      /**
+       * Title of the toast shown once after signing up, to one of the first accounts of the open beta, which got free months
+       */
+      title: 'Thanks for being one of our first testers!',
+      /**
+       * Body of the toast shown once after signing up, to one of the first accounts of the open beta. {n} is how many months the account got for free
+       */
+      description:
+        'As thanks, your account is free for {n} month. | As thanks, your account is free for {n} months.',
+    },
     /**
      * Tooltip of the link to the Naito Wallet documentation about sharing safely, section about secure channels, on the greeting page and in the greeting link modal
      *
@@ -904,6 +936,17 @@ export default {
        * Title of the page where the user pays for their account, also shown as label in the nav
        */
       subscription: 'Subscription',
+      paymentsOff: {
+        /**
+         * Title of the alert on the subscription page when the server the app syncs with takes no payments, such as a self-hosted one
+         */
+        title: 'Payments are off',
+        /**
+         * Text of the alert on the subscription page when the server takes no payments. Its accounts never expire, so the offer below is greyed out
+         */
+        description:
+          "This server doesn't take payments. Its accounts don't expire.",
+      },
       /**
        * Subtitle of the subscription page
        */
@@ -3019,6 +3062,12 @@ export default {
        */
       photo: 'Pick a photo',
     },
+    navFeedback: {
+      /**
+       * Tooltip of the header button shown during the open beta, which opens the support page in a new tab so the user can send feedback
+       */
+      tooltip: 'Send us feedback during the beta!',
+    },
     navLogin: {
       /**
        * Tooltip of the header button that redirects to the login page
@@ -3055,7 +3104,7 @@ export default {
          * Body of the notice shown at the top of every page when the account never paid. The day we delete the account if it still hasn't paid is interpolated as {date}
          */
         description:
-          "Pay for as many months as you like to sync and share your wallets. Nothing renews on its own. If you don't add time before {date}, your device goes back to the offline version.",
+          "If you don't add time before {date}, your device goes back to the offline version.",
       },
       expired: {
         /**

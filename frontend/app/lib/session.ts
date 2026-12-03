@@ -252,7 +252,7 @@ function remember(
  * Store a session the server issued, with its keys. Clears the local database first if it holds another user's data
  */
 export async function startSession(
-  issued: sessions.IssuedSession,
+  issued: Pick<sessions.IssuedSession, 'token' | 'userId'>,
   username: string,
   keys: AccountKeys,
   trusted = true,
@@ -261,7 +261,10 @@ export async function startSession(
     await localData?.clear()
   }
   clearDomainKeys()
-  remember({ ...issued, username, trusted }, keys)
+  remember(
+    { token: issued.token, userId: issued.userId, username, trusted },
+    keys,
+  )
 }
 
 /**
@@ -454,11 +457,13 @@ function registration(keys: AccountKeys): users.AccountKeys {
  * Register an account and log into it (docs/security-whitepaper.md, Section 5.2)
  *
  * @param trusted True if the session and the local database outlive the tab
+ * @returns When the open beta ends, null outside it, and how many months the account got with an open beta seat, null without one
  */
 export async function signup(
   username: string,
   password: string,
   trusted = true,
+  invite?: string,
 ) {
   const keys = deriveAccountKeys(
     new TextEncoder().encode(password),
@@ -468,14 +473,17 @@ export async function signup(
   const issued = await getRequestClient().users.signup({
     username,
     ...registration(keys),
+    invite,
   })
   await startSession(issued, username, keys, trusted)
+  return { openBetaEnd: issued.openBetaEnd, freeMonths: issued.freeMonths }
 }
 
 /**
  * Log in with the account suite of the user (docs/security-whitepaper.md, Section 5.3)
  *
  * @param trusted True if the session and the local database outlive the tab
+ * @returns When the open beta ends, or null outside it
  * @throws Error if the server sends a salt that isn't `SALT_LENGTH` bytes, or a suite `resolveLoginSuite` refuses
  */
 export async function login(
@@ -500,6 +508,7 @@ export async function login(
     authKey: toBase64(keys.authKey),
   })
   await startSession(issued, username, keys, trusted)
+  return issued.openBetaEnd
 }
 
 /**

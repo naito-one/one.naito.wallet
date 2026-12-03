@@ -6,7 +6,6 @@ import {
   createAccount,
   updateAccount,
   sharedCurrencies,
-  DEFAULT_ACCOUNT_COLOR,
   type BalanceInput,
 } from '~/lib/accounts'
 import { standardDecimals } from '~/lib/currencies'
@@ -17,6 +16,7 @@ import {
   noOpenAutoFocus,
   runAfterRedraw,
   isPositive,
+  nameColor,
 } from '~/utils'
 
 const props = defineProps<{
@@ -51,9 +51,8 @@ const formSchema = computed(() =>
       name: coercedString.pipe(
         z.string().nonempty({ error: t('validation.nonempty') }),
       ),
-      color: coercedString.pipe(
-        z.string().nonempty({ error: t('validation.nonempty') }),
-      ),
+      // empty while the colour follows the name
+      color: z.string(),
       // not an enum, so editing an account keeps a currency this version doesn't offer
       currency: coercedString.pipe(
         z.string().nonempty({ error: t('validation.nonempty') }),
@@ -87,7 +86,7 @@ const state = reactive<Schema>(blank())
 function blank(): Schema {
   return {
     name: '',
-    color: DEFAULT_ACCOUNT_COLOR,
+    color: '',
     // the modal is mounted with its page, so the currency answered long before it opens
     currency: main.value?.currency ?? '',
     rate: '1',
@@ -159,7 +158,7 @@ async function onSubmit() {
   try {
     const input = {
       name: state.name,
-      color: state.color,
+      color: state.color || nameColor(state.name),
       currency: state.currency,
       rate: foreign.value ? Number(rateText(state.rate)) : 1,
       decimals: state.decimals,
@@ -201,13 +200,8 @@ async function onSubmit() {
           />
         </UFormField>
 
-        <UFormField
-          required
-          :label="$t('general.color')"
-          name="color"
-          class="mt-2"
-        >
-          <ColorInput v-model="state.color" />
+        <UFormField :label="$t('general.color')" name="color" class="mt-2">
+          <ColorInput v-model="state.color" :fallback="nameColor(state.name)" />
         </UFormField>
 
         <UFormField

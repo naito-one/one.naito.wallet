@@ -90,6 +90,8 @@ export const ERROR_KEYS = [
   'proofCodeMalformed',
   'proofCodeTaken',
   'tooManyRequests',
+  'registrationClosed',
+  'inviteInvalid',
   'network',
   'unknown',
 ] as const
@@ -140,13 +142,13 @@ export function paidTime(amount: number): Duration {
 }
 
 /**
- * Get the new `paidUntil` after adding `amount` centimes and `extraDays` days to the current `paidUntil`
+ * Get the new `paidUntil` after adding `time` and `extraDays` days to the current `paidUntil`
  *
  * We count from now if `paidUntil` has passed. We round up to the next UTC midnight, and stop at `LATEST_PAID_UNTIL`
  */
-export function amountToPaidUntil(
+export function extendedPaidUntil(
   paidUntil: Date | null,
-  amount: number,
+  time: Duration,
   extraDays: number,
 ): Date {
   const now = DateTime.utc()
@@ -154,7 +156,7 @@ export function amountToPaidUntil(
     paidUntil && paidUntil > now.toJSDate()
       ? DateTime.fromJSDate(paidUntil, { zone: 'utc' })
       : now
-  const end = from.plus(paidTime(amount).plus({ days: extraDays }))
+  const end = from.plus(time.plus({ days: extraDays }))
   const midnight = end.startOf('day')
   const roundedUp = midnight < end ? midnight.plus({ days: 1 }) : midnight
   // past the largest Date, Luxon gives an invalid DateTime. Its value is NaN, so the comparison fails and we return LATEST_PAID_UNTIL

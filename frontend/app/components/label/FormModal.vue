@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import * as z from 'zod'
 import * as schema from '~/db/schema'
+import { createLabel, LABEL_NAME_MAX, updateLabel } from '~/lib/labels'
 import {
-  createLabel,
-  LABEL_NAME_MAX,
-  labelColor,
-  updateLabel,
-} from '~/lib/labels'
-import { coercedString, noOpenAutoFocus, runAfterRedraw } from '~/utils'
+  coercedString,
+  nameColor,
+  noOpenAutoFocus,
+  runAfterRedraw,
+} from '~/utils'
 
 const props = defineProps<{
   walletId: string
@@ -67,7 +67,7 @@ async function onSubmit() {
   try {
     const input = {
       name: state.name,
-      color: state.color || labelColor(state.name),
+      color: state.color || nameColor(state.name),
     }
     if (props.label) {
       await updateLabel(props.label.id, input)
@@ -100,10 +100,7 @@ async function onSubmit() {
         </UFormField>
 
         <UFormField :label="$t('general.color')" name="color" class="mt-2">
-          <ColorInput
-            v-model="state.color"
-            :fallback="labelColor(state.name)"
-          />
+          <ColorInput v-model="state.color" :fallback="nameColor(state.name)" />
         </UFormField>
 
         <div class="mt-6 flex gap-2">

@@ -100,7 +100,7 @@ vi.mock('@noble/hashes/scrypt.js', async (importOriginal) => {
   }
 })
 
-type Account = users.NewUser & { userId: string }
+type Account = users.SignupParams & { userId: string }
 
 /**
  * Create a fake of backend/users and backend/sessions. A login needs the authentication key registered at signup
@@ -136,7 +136,7 @@ function fakeServer() {
     return {
       with: (options: { auth: typeof auth }) => client(options.auth),
       users: {
-        async signup(params: users.NewUser) {
+        async signup(params: users.SignupParams) {
           reach()
           const userId = crypto.randomUUID()
           accounts.set(params.username, { ...params, userId })

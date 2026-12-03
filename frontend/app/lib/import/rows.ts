@@ -1,8 +1,9 @@
 import { getTableColumns } from 'drizzle-orm'
 import type { PgColumn } from 'drizzle-orm/pg-core'
 import { contentRows, type ClientSyncTable, type Row } from '~/sync/registry'
-import { fromBase64, toBase64 } from '~/utils'
+import { fromBase64, hexColor, nameColor, toBase64 } from '~/utils'
 import { isUuid } from '~/lib/shared'
+import { NEW_CATEGORY_COLOR } from '../categories'
 import { standardDecimals } from '../currencies'
 import { moneyDecimals, type Money } from '../money'
 import { ImportError } from './types'
@@ -202,6 +203,14 @@ export function parseRow(
   }
   if (table.keys.includes(WALLET_KEY)) {
     row[WALLET_KEY] = walletId
+  }
+  // a colour we can't draw falls back to the colour of a new row
+  if ('color' in row) {
+    row.color =
+      hexColor(row.color) ??
+      (table.name === 'categories'
+        ? NEW_CATEGORY_COLOR
+        : nameColor(row.name as string))
   }
   return row
 }

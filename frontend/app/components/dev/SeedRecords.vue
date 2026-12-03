@@ -4,7 +4,7 @@ import type { AccountWithBalance } from '~/lib/accounts'
 import * as schema from '~/db/schema'
 import { recordCategories } from '~/lib/categories'
 import { toMoney } from '~/lib/money'
-import { insertRecord } from '~/lib/records'
+import { insertRecords } from '~/lib/records'
 import { db } from '~/db/database'
 import { runAfterRedraw } from '~/utils'
 
@@ -57,20 +57,23 @@ async function seed() {
       const span = Duration.fromObject({ years: 3 })
       const start = DateTime.now().minus(span)
       const spanMillis = span.toMillis()
-      for (let i = 0; i < COUNT; i++) {
-        await insertRecord(tx, {
-          accountId: choose(props.accounts).id,
-          categoryId: choose(chosenCategories.value).id,
-          labelIds: chooseMany(
-            props.labels,
-            Math.round(Math.random() * props.labels.length),
-          ).map((label) => label.id),
-          value: toMoney(Math.random() * 1000 - 500),
-          payee: null,
-          description: randomText(),
-          datetime: start.plus(Math.random() * spanMillis).toJSDate(),
-        })
-      }
+      await insertRecords(
+        tx,
+        Array.from({ length: COUNT }, () => ({
+          input: {
+            accountId: choose(props.accounts).id,
+            categoryId: choose(chosenCategories.value).id,
+            labelIds: chooseMany(
+              props.labels,
+              Math.round(Math.random() * props.labels.length),
+            ).map((label) => label.id),
+            value: toMoney(Math.random() * 1000 - 500),
+            payee: null,
+            description: randomText(),
+            datetime: start.plus(Math.random() * spanMillis).toJSDate(),
+          },
+        })),
+      )
     } catch (e) {
       tx.rollback()
       failed('Failed to add test data', e)

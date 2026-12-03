@@ -277,6 +277,7 @@ export default defineNuxtConfig({
         'material-symbols:money-bag-outline-rounded',
         'material-symbols:rocket-launch-outline-rounded',
         'material-symbols:currency-exchange-rounded',
+        'material-symbols:forum-outline-rounded',
         // dev UI icons
         'material-symbols:data-object-rounded',
       ],

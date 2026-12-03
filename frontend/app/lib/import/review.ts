@@ -3,12 +3,16 @@ import { Duration } from 'luxon'
 import * as schema from '~/db/schema'
 import type { ClientSyncTable, Row } from '~/sync/registry'
 import type { LocalDb, LocalTx } from '~/sync/store'
-import { DEFAULT_ACCOUNT_COLOR } from '../accounts'
-import { categoryDepth, MAX_CATEGORY_DEPTH } from '../categories'
+import { nameColor, queryChunks } from '~/utils'
+import {
+  categoryDepth,
+  MAX_CATEGORY_DEPTH,
+  NEW_CATEGORY_COLOR,
+  NEW_CATEGORY_ICON,
+} from '../categories'
 import { parseCurrency, standardDecimals } from '../currencies'
-import { labelColor } from '../labels'
 import { moneyDecimals, moneyToNumber, type Money } from '../money'
-import { insertRecord } from '../records'
+import { insertRecords } from '../records'
 import { derivedId } from '../uuid'
 import { createCategoriser, type Categoriser } from './categorise'
 import type { SourceRow } from './sheet'
@@ -202,22 +206,6 @@ export interface Review {
 // a record entered by hand matches a row this many days away
 const DUPLICATE_WINDOW = Duration.fromObject({ days: 3 }).toMillis()
 
-// ids per query, far under Postgres's limit of 65535 bind parameters
-const ID_CHUNK_SIZE = 10_000
-
-/**
- * Split `ids` so each part fits in one query
- */
-function idChunks(ids: string[]): string[][] {
-  return Array.from({ length: Math.ceil(ids.length / ID_CHUNK_SIZE) }, (_, i) =>
-    ids.slice(i * ID_CHUNK_SIZE, (i + 1) * ID_CHUNK_SIZE),
-  )
-}
-
-// the colour and icon of a category the import creates, the same as the default Missing category
-const NEW_CATEGORY_COLOR = '#707070'
-const NEW_CATEGORY_ICON = 'material-symbols:unknown-document-outline-rounded'
-
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 function sameName(a: string, b: string): boolean {
@@ -351,7 +339,7 @@ async function resolve(
     .map((source) => source.id)
     .filter((id) => UUID.test(id))
   const held = new Set<string>()
-  for (const chunk of idChunks(sourceIds)) {
+  for (const chunk of queryChunks(sourceIds)) {
     for (const table of [schema.accounts, schema.categories, schema.labels]) {
       const rows = await tx
         .select({ id: table.id })
@@ -403,7 +391,7 @@ async function resolve(
       id,
       walletId: wallet.id,
       name: source.name,
-      color: source.color ?? DEFAULT_ACCOUNT_COLOR,
+      color: source.color ?? nameColor(source.name),
       currency,
       // a currency new to the wallet starts at one unit of the main currency. The user corrects it on the account
       rate: shared?.rate ?? wallet.rate,
@@ -436,7 +424,7 @@ async function resolve(
       id,
       walletId: wallet.id,
       name: source.name,
-      color: source.color ?? labelColor(source.name),
+      color: source.color ?? nameColor(source.name),
       created: source.created ?? now,
     })
   }
@@ -663,7 +651,7 @@ async function markStored(tx: LocalDb | LocalTx, rows: ReviewedRow[]) {
     return
   }
   const byId = new Map<string, boolean>()
-  for (const chunk of idChunks(readable.map((row) => row.records[0]!.id))) {
+  for (const chunk of queryChunks(readable.map((row) => row.records[0]!.id))) {
     const stored = await tx
       .select({ id: schema.records.id, deleted: schema.records.deleted })
       .from(schema.records)
@@ -844,10 +832,10 @@ export async function writeImport(
           .onConflictDoNothing()
       }
     }
-    for (const record of records) {
-      await insertRecord(
-        inner,
-        {
+    await insertRecords(
+      inner,
+      records.map((record) => ({
+        input: {
           accountId: record.accountId,
           categoryId: record.categoryId!,
           labelIds: record.labelIds,
@@ -856,15 +844,15 @@ export async function writeImport(
           description: record.description,
           datetime: record.datetime,
         },
-        {
+        links: {
           id: record.id,
-          ifAbsent: true,
           transferId: record.transferId,
           debtId: record.debtId,
           plannedId: record.plannedId,
         },
-      )
-    }
+      })),
+      true,
+    )
   })
 }
 

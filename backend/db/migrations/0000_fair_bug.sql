@@ -77,6 +77,11 @@ CREATE TABLE "labels" (
 	"synced_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "open_beta" (
+	"id" integer PRIMARY KEY NOT NULL,
+	"seats_taken" integer NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "planned" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"account_id" uuid NOT NULL,
@@ -154,6 +159,15 @@ CREATE TABLE "sessions" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"expires_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "sessions_token_hash_unique" UNIQUE("token_hash")
+);
+--> statement-breakpoint
+CREATE TABLE "signup_invites" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"token_hash" "bytea" NOT NULL,
+	"username" text,
+	"expires_at" timestamp with time zone NOT NULL,
+	CONSTRAINT "signup_invites_token_hash_unique" UNIQUE("token_hash"),
+	CONSTRAINT "signup_invites_username_unique" UNIQUE("username")
 );
 --> statement-breakpoint
 CREATE TABLE "support_proofs" (

@@ -1,6 +1,6 @@
 {
-  "id": "9e610555-59f7-4dbb-a2ca-90d7654df4ea",
-  "prevId": "77ed38d6-cb22-415d-8e9d-f1d11aaf6afe",
+  "id": "0412649d-b80c-4f0a-b91a-47385a716fd6",
+  "prevId": "2ca572dd-3edf-43aa-8a7e-b1b4bb2a5ca1",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -681,6 +681,31 @@
           "onDelete": "cascade"
         }
       },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.open_beta": {
+      "name": "open_beta",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "seats_taken": {
+          "name": "seats_taken",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -1513,6 +1538,59 @@
           "name": "sessions_token_hash_unique",
           "columns": [
             "token_hash"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.signup_invites": {
+      "name": "signup_invites",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv4()"
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "username": {
+          "name": "username",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "signup_invites_token_hash_unique": {
+          "name": "signup_invites_token_hash_unique",
+          "columns": [
+            "token_hash"
+          ],
+          "nullsNotDistinct": false
+        },
+        "signup_invites_username_unique": {
+          "name": "signup_invites_username_unique",
+          "columns": [
+            "username"
           ],
           "nullsNotDistinct": false
         }

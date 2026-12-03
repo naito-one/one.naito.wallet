@@ -1,5 +1,5 @@
+import { hexColor, nameColor } from '~/utils'
 import type * as schema from '~/db/schema'
-import { DEFAULT_ACCOUNT_COLOR } from '../accounts'
 import { DEFAULT_CURRENCY, parseCurrency } from '../currencies'
 import {
   ADJUSTMENTS,
@@ -10,7 +10,6 @@ import {
   KEYED_CATEGORY_PATHS,
   TRANSFERS,
 } from '../categories'
-import { labelColor } from '../labels'
 import { toMoney } from '../money'
 import {
   deviceZone,
@@ -214,11 +213,12 @@ function buildWalletSpa(
     const copy = sourceIds.id(id)
     accountIds.set(id, copy)
     const created = moment(account.createdAt) ?? now
+    const name = text(account.name) ?? 'Account'
     push('accounts', {
       id: copy,
       walletId,
-      name: text(account.name) ?? 'Account',
-      color: text(account.color) ?? DEFAULT_ACCOUNT_COLOR,
+      name,
+      color: hexColor(account.color) ?? nameColor(name),
       currency: currencyOf(account.currency, currency),
       created,
     })
@@ -256,7 +256,7 @@ function buildWalletSpa(
       id: copy,
       walletId,
       name,
-      color: text(label.color) ?? labelColor(name),
+      color: hexColor(label.color) ?? nameColor(name),
       created: moment(label.createdAt) ?? now,
     })
   }

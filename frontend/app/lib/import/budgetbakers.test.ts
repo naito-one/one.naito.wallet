@@ -16,6 +16,7 @@ import {
 } from '../categories'
 import { occurrenceId } from '../recurrence'
 import { ENVELOPE_PATHS } from './budgetbakers'
+import { nameColor } from '~/utils'
 import { detectImport } from './registry'
 import { ImportError } from './types'
 
@@ -112,6 +113,17 @@ describe('the budgetbakers format', () => {
 })
 
 describe('a budgetbakers account', () => {
+  it("and a label take the colour of their name when we can't read the file's colour", () => {
+    const contents = contentsOf(
+      file({
+        Account: [account(ACCOUNT, { color: 'not a colour' })],
+        HashTag: [doc(LABEL, { name: 'Holiday', color: '' })],
+      }),
+    )
+    expect(contentRows(contents, 'accounts')[0]!.color).toBe(nameColor('Cash'))
+    expect(contentRows(contents, 'labels')[0]!.color).toBe(nameColor('Holiday'))
+  })
+
   it('keeps its name and colour', () => {
     const row = oneOf(file(), 'accounts')
     expect(row.name).toBe('Cash')
@@ -544,7 +556,7 @@ describe('the categories of a budgetbakers import', () => {
       doc(GROCERIES, {
         name: 'Épicerie',
         envelopeId: 1000,
-        color: 'teal',
+        color: 'not a colour',
         customColor: true,
       }),
     ])

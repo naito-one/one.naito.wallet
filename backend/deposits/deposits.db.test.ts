@@ -17,6 +17,7 @@ import {
   PROVIDER_MINIMUM,
   RECURRING_INTERVALS,
 } from '../lib/shared'
+import { MAX_EXTRA_DAYS } from '../lib/paidUntil'
 import { createFixtures, type Fixtures } from '../sync/tables/fixtures'
 import {
   adminTokenValid,
@@ -26,7 +27,6 @@ import {
   creditManualDeposit,
   handlePostFinanceWebhook,
   listDeposits,
-  MAX_EXTRA_DAYS,
   type DepositRequest,
   type DepositView,
 } from './deposits.service'

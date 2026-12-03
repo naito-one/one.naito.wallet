@@ -1,5 +1,12 @@
 import log from 'encore.dev/log'
-import { and, count, eq, gt, inArray, not, or, sql } from 'drizzle-orm'
+import {
+  and,
+  eq,
+  inArray,
+  not,
+  sql,
+  TransactionRollbackError,
+} from 'drizzle-orm'
 import { Duration } from 'luxon'
 import { randomInt } from 'node:crypto'
 import { db, type Executor } from '../db/database'
@@ -14,6 +21,9 @@ import {
   wallets,
 } from '../db/schema'
 import { deleteQueuedTokens } from '../deposits/deposits.service'
+import { takeSeat } from './openBeta'
+import { creditedPaidUntil } from '../lib/paidUntil'
+import { claimInvite, inviteReserves } from '../invites/invites.service'
 import { postFinanceConfigured } from '../deposits/postfinance'
 import { deleteOtherSessions } from '../sessions/sessions.service'
 import { sHASH, verifySHASH } from '../lib/crypto'
@@ -71,26 +81,86 @@ export interface NewUser extends AccountKeys {
 export class StaleRowError extends Error {}
 
 /**
- * Create a user and return their id. Returns undefined if `username` is taken
+ * Why `createUser` refused an account. A refusal changes nothing in the database
+ */
+export type SignupRefusal =
+  'registrationClosed' | 'inviteInvalid' | 'usernameTaken'
+
+/**
+ * Returns true if anyone may sign up without an invite. Only `OPEN_REGISTRATION=true` opens registration, so a server without configuration is closed
+ */
+function registrationOpen(): boolean {
+  return process.env.OPEN_REGISTRATION === 'true'
+}
+
+/**
+ * Create a user and return their id, and the months they got for free if they took an open beta seat. `invite` is the token of their invite link, needed while registration is closed
  *
  * Without a payment provider nobody can pay, so the account gets lifetime. This is the default for someone self-hosting for personal or internal use
  */
-export async function createUser(user: NewUser): Promise<string | undefined> {
-  const [created] = await db
-    .insert(users)
-    .values({
-      username: user.username,
-      salt: user.salt,
-      authKeyHash: await sHASH(user.authKey),
-      encryptionPublicKey: user.encryptionPublicKey,
-      signingPublicKey: user.signingPublicKey,
-      encryptionPublicKeySignature: user.encryptionPublicKeySignature,
-      cipherSuite: user.cipherSuite,
-      lifetime: !postFinanceConfigured(),
+export async function createUser(
+  user: NewUser,
+  invite?: string,
+  now = new Date(),
+): Promise<{ userId: string; freeMonths: number | null } | SignupRefusal> {
+  if (invite === undefined && !registrationOpen()) {
+    return 'registrationClosed'
+  }
+  const authKeyHash = await sHASH(user.authKey)
+  try {
+    return await db.transaction(async (tx) => {
+      if (
+        invite !== undefined &&
+        !(await claimInvite(tx, invite, user.username, now))
+      ) {
+        return 'inviteInvalid'
+      }
+      if (await inviteReserves(tx, user.username, now)) {
+        tx.rollback()
+      }
+      const [created] = await tx
+        .insert(users)
+        .values({
+          username: user.username,
+          salt: user.salt,
+          authKeyHash,
+          encryptionPublicKey: user.encryptionPublicKey,
+          signingPublicKey: user.signingPublicKey,
+          encryptionPublicKeySignature: user.encryptionPublicKeySignature,
+          cipherSuite: user.cipherSuite,
+          lifetime: !postFinanceConfigured(),
+        })
+        .onConflictDoNothing({ target: users.username })
+        .returning({ id: users.id })
+      if (!created) {
+        tx.rollback()
+      }
+      // after the insert, so a taken username never waits for the seat row
+      const freeMonths = postFinanceConfigured()
+        ? await takeSeat(tx, now)
+        : null
+      if (freeMonths !== null) {
+        await tx
+          .update(users)
+          .set({
+            paidUntil: creditedPaidUntil(
+              null,
+              Duration.fromObject({ months: freeMonths }),
+            ),
+            // as a payment does, so nothing keeps when the account signed up
+            createdAt: null,
+          })
+          .where(eq(users.id, created!.id))
+      }
+      return { userId: created!.id, freeMonths }
     })
-    .onConflictDoNothing({ target: users.username })
-    .returning({ id: users.id })
-  return created?.id
+  } catch (err) {
+    // rolling back gives back the invite we claimed
+    if (err instanceof TransactionRollbackError) {
+      return 'usernameTaken'
+    }
+    throw err
+  }
 }
 
 /**
@@ -108,20 +178,6 @@ export async function authenticateUser(
     return undefined
   }
   return user.id
-}
-
-/**
- * Count the accounts with lifetime or with time paid beyond `now`. An account in its grace period doesn't count
- */
-export async function countPaidUsers(
-  executor: Executor = db,
-  now = new Date(),
-): Promise<number> {
-  const [row] = await executor
-    .select({ count: count() })
-    .from(users)
-    .where(or(users.lifetime, gt(users.paidUntil, now)))
-  return row!.count
 }
 
 export async function findPublishedKeys(

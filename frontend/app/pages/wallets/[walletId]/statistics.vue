@@ -184,16 +184,11 @@ const dates = computed(() => {
   <div
     class="flex w-full grow flex-col items-center p-3 pt-0! sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6 lg:max-w-2xl xl:max-w-4xl"
   >
-    <UTabs
+    <ScrollTabs
       color="secondary"
-      :content="false"
       :model-value="tab"
       :items="tabItems"
       class="mb-2 w-full"
-      :ui="{
-        list: 'overflow-x-auto overflow-y-hidden flex-nowrap',
-        trigger: 'shrink-0',
-      }"
       @update:model-value="setQuery({}, $event as Tab)"
     />
     <span class="mb-4">{{ dates }}</span>

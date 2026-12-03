@@ -12,6 +12,7 @@ definePageMeta({
 
 const { t } = useI18n()
 const failed = useErrorToast()
+const welcome = useOpenBetaToast()
 const route = useRoute()
 const afterLogin = useAfterLogin()
 
@@ -22,6 +23,12 @@ if (session.value) {
 }
 
 const isDev = useIsDev()
+
+// from an invite link. The invite lets the user sign up while registration is closed, and may force the username
+const invite =
+  typeof route.query.invite === 'string' ? route.query.invite : undefined
+const forcedUsername =
+  typeof route.query.username === 'string' ? route.query.username : undefined
 
 const passwordSchema = usePasswordSchema()
 
@@ -50,7 +57,7 @@ const schema = computed(() =>
 type Schema = z.output<typeof schema.value>
 
 const state = reactive<Schema>({
-  username: '',
+  username: forcedUsername ?? '',
   password: '',
   confirmPassword: '',
   trusted: false,
@@ -72,12 +79,18 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
   // make sure we draw the submit button as loading before we start doing the work
   await runAfterRedraw()
   try {
-    await signup(state.username, state.password, state.trusted)
+    const { openBetaEnd, freeMonths } = await signup(
+      state.username,
+      state.password,
+      state.trusted,
+      invite,
+    )
 
     // asked in the submit handler, because browsers favour a request made in a click. not awaited, so a prompt doesn't delay the redirect
     void requestPersistence()
 
     await navigateTo(afterLogin.value)
+    welcome(openBetaEnd, freeMonths)
   } catch (e) {
     failed(t('pages.signup.failed'), e)
   } finally {
@@ -101,7 +114,9 @@ async function refreshUsername() {
 }
 
 onMounted(() => {
-  void refreshUsername()
+  if (forcedUsername === undefined) {
+    void refreshUsername()
+  }
 })
 </script>
 
@@ -124,11 +139,12 @@ onMounted(() => {
           variant="subtle"
           v-model="state.username"
           :placeholder="generating ? $t('pages.signup.form.generating') : ''"
-          :disabled="!isDev"
+          :disabled="!isDev || forcedUsername !== undefined"
         >
           <template #trailing>
             <IconButton
               :label="$t('pages.signup.form.generate')"
+              :disabled="forcedUsername !== undefined"
               color="neutral"
               variant="link"
               size="sm"

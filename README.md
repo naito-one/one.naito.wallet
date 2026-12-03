@@ -68,6 +68,10 @@ AdminToken: "<token>"
 
 The bank account shown for bank and cash deposits is built into the frontend from `NUXT_PUBLIC_DEPOSIT_*` variables. Copy `frontend/.env.example` to `frontend/.env`, whose placeholders are enough to develop with.
 
+`OPEN_REGISTRATION=true` lets anyone sign up. Unset, only an invite link from `POST /api/invites` can create an account, so set it before `encore run` to sign up locally: `OPEN_REGISTRATION=true encore run`.
+
+`OPEN_BETA=true` runs an open beta until `OPEN_BETA_END_DATE`, an ISO 8601 date such as `2027-04-01T12:00:00Z`. Until then, the app shows a feedback button and a toast at signup and login. The first `OPEN_BETA_SEATS` accounts that sign up get `OPEN_BETA_FREE_MONTHS` months for free, on a server with a payment provider. The `open_beta` table counts the seats taken, so a redeploy doesn't give them out again. The server refuses to boot when `OPEN_BETA=true` comes with a missing or invalid setting.
+
 `STORAGE_LIMIT_MB` sets how many MB an account may store, 100 when unset, unless support gave it a limit of its own through `PUT /api/users/:username/storage-limit`.
 
 `scripts/seed-deposits.sh <username>` replaces the deposits of a local account with one deposit in each state the subscription page shows, without going through PostFinance.

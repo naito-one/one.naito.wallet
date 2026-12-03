@@ -63,6 +63,9 @@ function setRole(column: number, role: ReadSettings['roles'][number]) {
   patch({ roles })
 }
 
+const scroller = useTemplateRef('scroller')
+const veil = useScrollVeil(scroller)
+
 function patch(fields: Partial<ReadSettings>) {
   settings.value = { ...settings.value, ...fields }
 }
@@ -70,7 +73,7 @@ function patch(fields: Partial<ReadSettings>) {
 
 <template>
   <div class="flex flex-col gap-4">
-    <div class="overflow-x-auto">
+    <div ref="scroller" class="overflow-x-auto" :class="veil">
       <table class="text-sm">
         <thead>
           <tr>

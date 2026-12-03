@@ -39,11 +39,6 @@ export interface BalanceInput {
   datetime: Date
 }
 
-/**
- * Default colour for new accounts and imported accounts without a colour
- */
-export const DEFAULT_ACCOUNT_COLOR = '#bf1e4e'
-
 export interface AccountInput {
   name: string
   color: string

@@ -8,6 +8,7 @@ import {
 } from '~/sync/registry'
 import { defaultCategoryId } from '../categories'
 import { occurrenceId } from '../recurrence'
+import { nameColor } from '~/utils'
 import { detectImport } from './registry'
 import { shareDecimals } from './rows'
 import { ImportError } from './types'
@@ -264,6 +265,16 @@ describe('the wallet-spa format', () => {
 })
 
 describe('a wallet-spa account', () => {
+  it('stores any CSS colour of the file as #rrggbb', () => {
+    const text = file([], [walletDoc(), account(ACCOUNT, { color: 'teal' })])
+    expect(oneOf(text, 'accounts').color).toBe('#008080')
+  })
+
+  it("takes the colour of its name when we can't read the file's colour", () => {
+    const text = file([], [walletDoc(), account(ACCOUNT, { color: 'url(x)' })])
+    expect(oneOf(text, 'accounts').color).toBe(nameColor('Cash'))
+  })
+
   it('keeps its name, colour, currency and creation date', () => {
     const row = oneOf(file(), 'accounts')
     expect(row.name).toBe('Cash')

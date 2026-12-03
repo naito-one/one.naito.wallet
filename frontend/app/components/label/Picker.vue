@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { type Label } from '~/db/schema'
-import { labelColor, LABEL_NAME_MAX } from '~/lib/labels'
+import { LABEL_NAME_MAX } from '~/lib/labels'
+import { nameColor } from '~/utils'
 
 const props = defineProps<{
   labels: Pick<Label, 'id' | 'name' | 'color'>[]
@@ -68,7 +69,7 @@ function create() {
     <template #create-item-label>
       <span class="flex items-center gap-2">
         {{ $t('components.labelPicker.create') }}
-        <LabelBadge :label="{ name: newName, color: labelColor(newName) }" />
+        <LabelBadge :label="{ name: newName, color: nameColor(newName) }" />
       </span>
     </template>
     <template #empty>{{ $t('general.noLabels') }}</template>

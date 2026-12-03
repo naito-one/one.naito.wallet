@@ -34,6 +34,7 @@ const BROWSER = typeof globalThis === "object" && ("window" in globalThis);
 export default class Client {
     public readonly deposits: deposits.ServiceClient
     public readonly health: health.ServiceClient
+    public readonly invites: invites.ServiceClient
     public readonly sessions: sessions.ServiceClient
     public readonly spa: spa.ServiceClient
     public readonly sync: sync.ServiceClient
@@ -55,6 +56,7 @@ export default class Client {
         const base = new BaseClient(this.target, this.options)
         this.deposits = new deposits.ServiceClient(base)
         this.health = new health.ServiceClient(base)
+        this.invites = new invites.ServiceClient(base)
         this.sessions = new sessions.ServiceClient(base)
         this.spa = new spa.ServiceClient(base)
         this.sync = new sync.ServiceClient(base)
@@ -280,6 +282,59 @@ export namespace health {
 }
 
 /**
+ * Invite links, which let someone sign up while the server's registration is closed
+ * 
+ * The admin interface creates them. An invite works once, may force the username it signs up, and expires after 14 days
+ */
+export namespace invites {
+    export interface CreateInviteParams {
+        /**
+         * The only username the invite signs up. Leave it out for any username
+         */
+        username?: string
+
+        adminToken: string
+    }
+
+    export interface Invite {
+        /**
+         * Goes in the link. We only store its hash, so it can't be returned again
+         */
+        token: string
+
+        expiresAt: string
+    }
+
+    export class ServiceClient {
+        private baseClient: BaseClient
+
+        constructor(baseClient: BaseClient) {
+            this.baseClient = baseClient
+            this.createInvite = this.createInvite.bind(this)
+        }
+
+        /**
+         * Create an invite link's token, from the admin interface on the Naito One website
+         */
+        public async createInvite(params: CreateInviteParams): Promise<Invite> {
+            // Convert our params into the objects we need for the request
+            const headers = makeRecord<string, string>({
+                "x-admin-token": params.adminToken,
+            })
+
+            // Construct the body with only the fields which we want encoded within the body (excluding query string or header fields)
+            const body: Record<string, any> = {
+                username: params.username,
+            }
+
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI("POST", `/api/invites`, JSON.stringify(body), {headers})
+            return await resp.json() as Invite
+        }
+    }
+}
+
+/**
  * Logging in and out with session tokens. A client sends its token as `Authorization: Bearer <token>`
  * 
  * We only store the hash of a token. A token expires when it goes unused for too long
@@ -296,6 +351,10 @@ export namespace sessions {
         token: string
 
         userId: string
+        /**
+         * When the open beta ends, so the app can tell the user they are part of it. Null outside the open beta
+         */
+        openBetaEnd: string | null
     }
 
     export interface LoginParams {
@@ -588,6 +647,16 @@ export namespace users {
         readable: boolean
 
         /**
+         * True if the server takes payments. A server without a payment provider gives every account lifetime
+         */
+        payments: boolean
+
+        /**
+         * When the open beta ends. Null outside the open beta
+         */
+        openBetaEnd: string | null
+
+        /**
          * End of the time paid for. Null if the user never paid
          */
         paidUntil: string | null
@@ -617,23 +686,6 @@ export namespace users {
 
     export interface KeyDerivation {
         salt: string
-        cipherSuite: string
-    }
-
-    export interface NewUser {
-        username: string
-        /**
-         * Salt of the account, as base64
-         */
-        salt: string
-
-        authKey: string
-        encryptionPublicKey: string
-        signingPublicKey: string
-        encryptionPublicKeySignature: string
-        /**
-         * Account suite as `PBKDF_KDF_KGenE_KGenS` (docs/security-whitepaper.md, Section 4)
-         */
         cipherSuite: string
     }
 
@@ -688,6 +740,46 @@ export namespace users {
         importTemplates: sync.Row[]
     }
 
+    export interface SignedUp {
+        /**
+         * How many months the account got for free with an open beta seat. Null without a seat
+         */
+        freeMonths: number | null
+
+        /**
+         * Sent as `Authorization: Bearer <token>`. The server only stores its hash, so it can't return the token again
+         */
+        token: string
+
+        userId: string
+        /**
+         * When the open beta ends, so the app can tell the user they are part of it. Null outside the open beta
+         */
+        openBetaEnd: string | null
+    }
+
+    export interface SignupParams {
+        /**
+         * The token of the invite link, which lets the account sign up while registration is closed
+         */
+        invite?: string
+
+        username: string
+        /**
+         * Salt of the account, as base64
+         */
+        salt: string
+
+        authKey: string
+        encryptionPublicKey: string
+        signingPublicKey: string
+        encryptionPublicKeySignature: string
+        /**
+         * Account suite as `PBKDF_KDF_KGenE_KGenS` (docs/security-whitepaper.md, Section 4)
+         */
+        cipherSuite: string
+    }
+
     export interface StorageLimitParams {
         /**
          * How much the account may store, in MB. Null for the default every other account follows
@@ -697,16 +789,11 @@ export namespace users {
         adminToken: string
     }
 
-    export interface UserCount {
-        count: number
-    }
-
     export class ServiceClient {
         private baseClient: BaseClient
 
         constructor(baseClient: BaseClient) {
             this.baseClient = baseClient
-            this.countUsers = this.countUsers.bind(this)
             this.deleteCurrent = this.deleteCurrent.bind(this)
             this.endPaidTime = this.endPaidTime.bind(this)
             this.generateUsername = this.generateUsername.bind(this)
@@ -720,17 +807,6 @@ export namespace users {
             this.setStorageLimit = this.setStorageLimit.bind(this)
             this.signup = this.signup.bind(this)
             this.takeProof = this.takeProof.bind(this)
-        }
-
-        /**
-         * Count the accounts with lifetime or with time paid beyond now
-         * 
-         * Public, because the Naito One website shows it as the progress towards a price drop
-         */
-        public async countUsers(): Promise<UserCount> {
-            // Now make the actual call to the API
-            const resp = await this.baseClient.callTypedAPI("GET", `/api/users/count`)
-            return await resp.json() as UserCount
         }
 
         /**
@@ -860,10 +936,10 @@ export namespace users {
         /**
          * Register a new account and log it in
          */
-        public async signup(params: NewUser): Promise<sessions.IssuedSession> {
+        public async signup(params: SignupParams): Promise<SignedUp> {
             // Now make the actual call to the API
             const resp = await this.baseClient.callTypedAPI("POST", `/api/users`, JSON.stringify(params))
-            return await resp.json() as sessions.IssuedSession
+            return await resp.json() as SignedUp
         }
 
         /**

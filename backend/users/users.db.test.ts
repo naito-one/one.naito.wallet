@@ -1,4 +1,4 @@
-import { eq, inArray, sql, TransactionRollbackError } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { randomBytes } from 'node:crypto'
 import {
   afterAll,
@@ -47,7 +47,6 @@ import {
 import {
   AccountKeys,
   claimProof,
-  countPaidUsers,
   createUser,
   deleteAccount,
   endPaidTime,
@@ -591,36 +590,6 @@ describe('deleteAccount', () => {
   })
 })
 
-describe('countPaidUsers', () => {
-  it('counts lifetime accounts and accounts paid beyond now, but not unpaid, expired or grace-period ones', async () => {
-    let added: number | undefined
-    try {
-      await db.transaction(async (tx) => {
-        // other suites create users at the same time. the lock keeps them out between the two counts
-        await tx.execute(sql`LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE`)
-        const before = await countPaidUsers(tx)
-        const rows = createFixtures(tx)
-        const now = DateTime.utc()
-        await rows.user({ lifetime: true })
-        await rows.user({ paidUntil: now.plus({ minutes: 1 }).toJSDate() })
-        await rows.user({})
-        await rows.user({ paidUntil: now.minus({ minutes: 1 }).toJSDate() })
-        await rows.user({
-          paidUntil: now.minus(GRACE_PERIOD).minus({ seconds: 1 }).toJSDate(),
-        })
-        added = (await countPaidUsers(tx)) - before
-        tx.rollback()
-      })
-    } catch (err) {
-      if (!(err instanceof TransactionRollbackError)) {
-        throw err
-      }
-    }
-
-    expect(added).toBe(2)
-  })
-})
-
 describe('createUser', () => {
   it.each([
     [
@@ -631,20 +600,23 @@ describe('createUser', () => {
     ['makes an account pay once a payment provider is configured', true, false],
   ])('%s', async (_, configured, lifetime) => {
     vi.mocked(postFinanceConfigured).mockReturnValue(configured)
+    vi.stubEnv('OPEN_REGISTRATION', 'true')
 
-    const userId = await createUser({
+    const created = await createUser({
       ...newKeys(AUTH_KEY),
       username: `user-${crypto.randomUUID()}`,
     })
+    vi.unstubAllEnvs()
+    const { userId } = created as { userId: string }
 
     try {
       const [created] = await db
         .select({ lifetime: users.lifetime })
         .from(users)
-        .where(eq(users.id, userId!))
+        .where(eq(users.id, userId))
       expect(created).toEqual({ lifetime })
     } finally {
-      await db.delete(users).where(eq(users.id, userId!))
+      await db.delete(users).where(eq(users.id, userId))
     }
   })
 })

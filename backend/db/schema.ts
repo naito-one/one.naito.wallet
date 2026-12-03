@@ -102,7 +102,7 @@ export const users = p.pgTable('users', {
   cipherSuite: p.text('cipher_suite').notNull(),
 
   /**
-   * End of the time paid for. Null until the user first pays (docs/security-whitepaper.md, Section 9)
+   * End of the time paid for. Null until the user first pays, or they took an open beta seat (docs/security-whitepaper.md, Section 9)
    */
   paidUntil: p.timestamp('paid_until', { withTimezone: true }),
 
@@ -258,6 +258,30 @@ export const sessions = p.pgTable(
   },
   (table) => [p.index().on(table.userId)],
 )
+
+/**
+ * How many accounts got free months in the open beta. A single row, so a redeploy doesn't reset the count. Never synced
+ */
+export const openBeta = p.pgTable('open_beta', {
+  id: p.integer().primaryKey(),
+  seatsTaken: p.integer('seats_taken').notNull(),
+})
+
+/**
+ * Invite links, which let someone sign up while registration is closed. Signing up deletes the invite. Never synced
+ */
+export const signupInvites = p.pgTable('signup_invites', {
+  id: p.uuid().primaryKey().default(defaultUuid),
+  /**
+   * HASH(token). The token is only in the link
+   */
+  tokenHash: rawBytea('token_hash').notNull().unique(),
+  /**
+   * The only username the invite signs up. Null for any username. No account may take it while the invite lives
+   */
+  username: p.text().unique(),
+  expiresAt: p.timestamp('expires_at', { withTimezone: true }).notNull(),
+})
 
 /**
  * Signed grants of a user's access to a wallet (docs/security-whitepaper.md, Section 8.1)

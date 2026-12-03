@@ -17,7 +17,6 @@ import {
   AccountKeys,
   type AccountStatus,
   claimProof,
-  countPaidUsers,
   createUser,
   deleteAccount,
   endPaidTime as endAccountPaidTime,
@@ -36,6 +35,8 @@ import {
   takeProof as takeAccountProof,
 } from './users.service'
 import { findPayment, type Payment } from './payments'
+import { postFinanceConfigured } from '../deposits/postfinance'
+import { openBetaEnd } from './openBeta'
 import { db } from '../db/database'
 
 const minutes = (minutes: number) => Duration.fromObject({ minutes }).toMillis()
@@ -67,10 +68,14 @@ interface CurrentUser extends Payment {
    * The server's verdict on whether the account may download: it is active, or support lets it read
    */
   readable: boolean
-}
-
-interface UserCount {
-  count: number
+  /**
+   * True if the server takes payments. A server without a payment provider gives every account lifetime
+   */
+  payments: boolean
+  /**
+   * When the open beta ends. Null outside the open beta
+   */
+  openBetaEnd: Date | null
 }
 
 interface PublishedKeysParams {
@@ -106,23 +111,52 @@ function checkSalt(salt: string) {
   }
 }
 
+interface SignupParams extends NewUser {
+  /**
+   * The token of the invite link, which lets the account sign up while registration is closed
+   */
+  invite?: string
+}
+
+interface SignedUp extends IssuedSession {
+  /**
+   * How many months the account got for free with an open beta seat. Null without a seat
+   */
+  freeMonths: number | null
+}
+
 /**
  * Register a new account and log it in
  */
 export const signup = api(
   { expose: true, method: 'POST', path: '/api/users' },
-  async (params: NewUser): Promise<IssuedSession> => {
+  async ({ invite, ...user }: SignupParams): Promise<SignedUp> => {
     signupLimit.check()
-    checkSalt(params.salt)
+    checkSalt(user.salt)
 
-    const userId = await createUser(params)
-    if (!userId) {
+    const created = await createUser(user, invite)
+    if (created === 'registrationClosed') {
+      throw translated(
+        APIError.permissionDenied('registration is closed'),
+        'registrationClosed',
+      )
+    }
+    if (created === 'inviteInvalid') {
+      throw translated(
+        APIError.permissionDenied('the invite is unknown, used or expired'),
+        'inviteInvalid',
+      )
+    }
+    if (created === 'usernameTaken') {
       throw translated(
         APIError.alreadyExists('username is taken'),
         'usernameTaken',
       )
     }
-    return createSession(userId)
+    return {
+      ...(await createSession(created.userId)),
+      freeMonths: created.freeMonths,
+    }
   },
 )
 
@@ -253,18 +287,10 @@ export const getCurrent = api(
         payment.readableUntil,
         now,
       ),
+      payments: postFinanceConfigured(),
+      openBetaEnd: openBetaEnd(now),
     }
   },
-)
-
-/**
- * Count the accounts with lifetime or with time paid beyond now
- *
- * Public, because the Naito One website shows it as the progress towards a price drop
- */
-export const countUsers = api(
-  { expose: true, method: 'GET', path: '/api/users/count' },
-  async (): Promise<UserCount> => ({ count: await countPaidUsers() }),
 )
 
 interface StorageLimitParams extends AdminParams {

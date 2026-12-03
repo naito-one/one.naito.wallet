@@ -1,26 +1,9 @@
-import Color from 'colorjs.io'
 import { eq } from 'drizzle-orm'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import type { LocalTx } from '~/sync/store'
 
 export const LABEL_NAME_MAX = 25
-
-/**
- * Get a colour for a new label from its name. The same name always gets the same colour
- */
-export function labelColor(name: string) {
-  // FNV-1a
-  let hash = 0x811c9dc5
-  for (const char of name) {
-    hash = Math.imul(hash ^ char.codePointAt(0)!, 0x01000193)
-  }
-  const hue = (hash >>> 0) % 360
-  return new Color('oklch', [0.6, 0.15, hue])
-    .to('srgb')
-    .toGamut()
-    .toString({ format: 'hex' })
-}
 
 export interface LabelInput {
   name: string

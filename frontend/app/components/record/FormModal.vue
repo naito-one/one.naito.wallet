@@ -17,7 +17,7 @@ import {
   insertRecordOnDebt,
   linkDebt,
 } from '~/lib/debts'
-import { insertLabels, labelColor, type NewLabel } from '~/lib/labels'
+import { insertLabels, type NewLabel } from '~/lib/labels'
 import {
   isZeroMoney,
   type Money,
@@ -68,6 +68,7 @@ import {
   isPositive,
   getControlColors,
   matchesSearch,
+  nameColor,
   runAfterRedraw,
   toSRGB,
   useBlackText,
@@ -575,7 +576,7 @@ const pickableLabels = computed(() => [...props.labels, ...newLabels.value])
 
 function addLabel(name: string) {
   const id = crypto.randomUUID()
-  newLabels.value.push({ id, name, color: labelColor(name) })
+  newLabels.value.push({ id, name, color: nameColor(name) })
   state.labelIds.push(id)
 }
 
