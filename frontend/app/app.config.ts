@@ -1,4 +1,7 @@
 const boxedButtonVariants = ['solid', 'outline', 'soft', 'subtle', 'ghost']
+// only for buttons with a background of their own, since on a transparent one the overlay shows as a box
+const opaqueDisabled =
+  'disabled:opacity-100 aria-disabled:opacity-100 disabled:faded aria-disabled:faded'
 
 export default defineAppConfig({
   ui: {
@@ -56,7 +59,7 @@ export default defineAppConfig({
     },
     button: {
       slots: {
-        base: 'relative font-normal transition-[background-position,color] disabled:opacity-100 aria-disabled:opacity-100 disabled:faded aria-disabled:faded',
+        base: 'relative font-normal transition-[background-position,color]',
         leadingIcon: 'size-4!',
       },
       variants: {
@@ -77,12 +80,21 @@ export default defineAppConfig({
         {
           color: 'primary',
           variant: boxedButtonVariants,
-          class: 'wallet-primary hover:wallet-primary-hover',
+          class: `wallet-primary hover:wallet-primary-hover ${opaqueDisabled}`,
         },
         {
           color: 'secondary',
           variant: boxedButtonVariants,
-          class: 'wallet-secondary hover:wallet-secondary-hover',
+          class: `wallet-secondary hover:wallet-secondary-hover ${opaqueDisabled}`,
+        },
+        {
+          variant: ['solid', 'soft', 'subtle'],
+          class: opaqueDisabled,
+        },
+        {
+          color: 'neutral',
+          variant: 'outline',
+          class: opaqueDisabled,
         },
         {
           size: 'md',
