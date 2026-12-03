@@ -3895,14 +3895,10 @@ export default {
       continue: 'I understand, continue',
       warning: {
         /**
-         * Title of the warning above the form proving the account to support
-         */
-        title: 'Only when support asks you to',
-        /**
          * Description of the warning above the form proving the account to support. Proving it lets support restore access to the data or refund paid time
          */
         description:
-          "Naito One Support gives you a code in your ticket when they need to know which account is yours. This is needed only for a refund or to allow you to access your wallets after your subscription has expired. Never enter a code someone sends you any other way. Support still can't see your wallets, it only proves which account is yours, but you are not anonymous anymore.",
+          "Naito One Support only needs to know which account is yours to refund your paid time, or to let you download your wallets again after your subscription expired. In those cases, they give you a code in your ticket. Entering it links your account to that ticket, so you are not anonymous anymore, but support still can't see your wallets. Never enter a code you got any other way.",
       },
       /**
        * Label of the field where the user types the code support gave them

@@ -75,7 +75,6 @@ async function onSubmit() {
             color="warning"
             variant="soft"
             icon="material-symbols:warning-outline-rounded"
-            :title="$t('components.settingsSupportProof.warning.title')"
             :description="
               $t('components.settingsSupportProof.warning.description')
             "
