@@ -14,6 +14,10 @@ export interface Payment {
    */
   paidUntil: Date | null
   lifetime: boolean
+  /**
+   * See `users.readableUntil`
+   */
+  readableUntil: Date | null
 }
 
 export async function findPayment(
@@ -21,7 +25,11 @@ export async function findPayment(
   executor: Executor,
 ): Promise<Payment | undefined> {
   const [user] = await executor
-    .select({ paidUntil: users.paidUntil, lifetime: users.lifetime })
+    .select({
+      paidUntil: users.paidUntil,
+      lifetime: users.lifetime,
+      readableUntil: users.readableUntil,
+    })
     .from(users)
     .where(eq(users.id, userId))
   return user

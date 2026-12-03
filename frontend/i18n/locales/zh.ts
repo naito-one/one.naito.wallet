@@ -25,6 +25,12 @@ export default {
   },
   general: {
     /**
+     * Tooltip of the link to the Naito Wallet documentation about sharing safely, section about secure channels, on the greeting page and in the greeting link modal
+     *
+     * Check official documentation name in the corresponding language
+     */
+    secureChannelsTooltip: '如何安全地分享钱包：安全渠道',
+    /**
      * Tooltip of the button that opens the menu holding the actions a narrow screen has no room for
      */
     more: '更多操作',
@@ -1173,12 +1179,6 @@ export default {
        * Base text in which the content below is interpolated as a link
        */
       base: '只接受你认识的人通过安全渠道发来的问候。{more}',
-      /**
-       * Tooltip of the link to the Naito Wallet documentation about sharing safely, section about secure channels
-       *
-       * Check official documentation name in the corresponding language
-       */
-      moreTooltip: '如何安全地分享钱包：安全渠道',
     },
     alertUntrustedDevice: {
       /**

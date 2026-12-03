@@ -238,11 +238,12 @@ export default defineNuxtPlugin(async () => {
     { immediate: true },
   )
 
-  // the server refusing the account may mean it just expired, so the banner needs a fresh answer
+  // the server refusing the account may mean it just expired, or that its read window ended, so the banner needs a fresh answer
+  // an account in a read window is already inactive, so the end of the window only shows as suspended
   watch(
-    () => engine.status.accountInactive,
-    (inactive) => {
-      if (inactive) {
+    [() => engine.status.accountInactive, () => engine.status.accountSuspended],
+    (refused, before) => {
+      if (refused.some((value, i) => value && !before[i])) {
         refreshSubscription().catch((err) =>
           console.error('Failed to load the subscription', err),
         )
@@ -265,6 +266,8 @@ export default defineNuxtPlugin(async () => {
   watch(subscription, (value) => {
     if (value?.active && engine.status.accountInactive) {
       engine.resumeAccount()
+    } else if (value?.readable && engine.status.accountSuspended) {
+      engine.resumeDownloads()
     }
   })
 

@@ -1,5 +1,5 @@
 {
-  "id": "e9a9ddb2-bcdd-493f-b749-06e9752e62bb",
+  "id": "dda1301b-ff67-47ae-8429-5ac037a7a1ad",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1521,6 +1521,52 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.support_proofs": {
+      "name": "support_proofs",
+      "schema": "",
+      "columns": {
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "support_proofs_user_id_users_id_fk": {
+          "name": "support_proofs_user_id_users_id_fk",
+          "tableFrom": "support_proofs",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.users": {
       "name": "users",
       "schema": "",
@@ -1590,6 +1636,12 @@
         "storage_limit_mb": {
           "name": "storage_limit_mb",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "readable_until": {
+          "name": "readable_until",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         }

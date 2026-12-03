@@ -9,7 +9,7 @@
         <template v-slot:more>
           <NaitoOneLink
             page="secureChannels"
-            :tooltip="$t('components.alertSecureChannel.moreTooltip')"
+            :tooltip="$t('general.secureChannelsTooltip')"
             >{{ $t('general.learnMore') }}</NaitoOneLink
           >
         </template>

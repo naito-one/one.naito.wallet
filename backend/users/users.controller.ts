@@ -4,25 +4,36 @@ import { getAuthData } from '~encore/auth'
 import { AdminParams, checkAdmin } from '../lib/admin'
 import { orBadRequest, paymentRequired, translated } from '../lib/errors'
 import { rateLimiter } from './rateLimit'
-import { accountActive, paidUp, SALT_LENGTH } from '../lib/shared'
+import {
+  accountActive,
+  accountReadable,
+  paidUp,
+  SALT_LENGTH,
+} from '../lib/shared'
 import { createSession, IssuedSession } from '../sessions/sessions.service'
 import { toSyncError } from '../sync/engine'
 import { Row } from '../sync/types'
 import {
   AccountKeys,
+  type AccountStatus,
+  claimProof,
   countPaidUsers,
   createUser,
   deleteAccount,
+  endPaidTime as endAccountPaidTime,
+  findAccountStatus,
   findKeyDerivation,
   type KeyDerivation,
   findPublishedKeys,
   getUniqueRandomUsername,
   NewUser,
+  openReadWindow as openAccountReadWindow,
   PublishedKeys,
   replaceKeys as replaceAccountKeys,
   type ReplaceKeysResult,
   setStorageLimit as setAccountStorageLimit,
   StaleRowError,
+  takeProof as takeAccountProof,
 } from './users.service'
 import { findPayment, type Payment } from './payments'
 import { db } from '../db/database'
@@ -52,6 +63,10 @@ interface CurrentUser extends Payment {
    * The server's verdict on whether the account has time paid, grace period excluded. Only then may it share wallets, change its password or start a key rotation
    */
   paid: boolean
+  /**
+   * The server's verdict on whether the account may download: it is active, or support lets it read
+   */
+  readable: boolean
 }
 
 interface UserCount {
@@ -232,6 +247,12 @@ export const getCurrent = api(
       ...payment,
       active: accountActive(payment.paidUntil, payment.lifetime, now),
       paid: paidUp(payment.paidUntil, payment.lifetime, now),
+      readable: accountReadable(
+        payment.paidUntil,
+        payment.lifetime,
+        payment.readableUntil,
+        now,
+      ),
     }
   },
 )
@@ -273,6 +294,116 @@ export const setStorageLimit = api(
       throw APIError.invalidArgument('the limit has to be a whole number of MB')
     }
     if (!(await setAccountStorageLimit(username, limitMb))) {
+      throw APIError.notFound('no account has this username')
+    }
+  },
+)
+
+interface ProofParams {
+  /**
+   * As support gave it out, however the user typed it
+   */
+  code: string
+}
+
+interface AdminProofParams extends AdminParams {
+  code: string
+}
+
+interface AdminAccountParams extends AdminParams {
+  username: string
+}
+
+interface ReadWindow {
+  readableUntil: Date
+}
+
+/**
+ * Prove to support that the caller's account is theirs, by entering the code support gave them in a ticket
+ *
+ * Only needs a session, so a suspended account can prove itself to get its data back
+ */
+export const proveAccount = api(
+  {
+    expose: true,
+    auth: true,
+    method: 'POST',
+    path: '/api/users/current/proofs',
+  },
+  async ({ code }: ProofParams): Promise<void> => {
+    // auth: true guarantees auth data
+    const claimed = await claimProof(getAuthData()!.userID, code)
+    if (claimed === 'malformed') {
+      throw translated(
+        APIError.invalidArgument('this is not a code support gives out'),
+        'proofCodeMalformed',
+      )
+    }
+    if (claimed === 'taken') {
+      throw translated(
+        APIError.alreadyExists('another account entered this code'),
+        'proofCodeTaken',
+      )
+    }
+  },
+)
+
+/**
+ * Get the account that entered a support proof code, from the admin interface on the Naito One website. The proof is deleted, so a code works once
+ */
+export const takeProof = api(
+  { expose: true, method: 'DELETE', path: '/api/users/proofs/:code' },
+  async ({ adminToken, code }: AdminProofParams): Promise<AccountStatus> => {
+    checkAdmin(adminToken)
+    const account = await takeAccountProof(code)
+    if (!account) {
+      throw APIError.notFound('no account entered this code')
+    }
+    return account
+  },
+)
+
+/**
+ * Get what an account paid for and may store, from the admin interface on the Naito One website
+ */
+export const getAccountStatus = api(
+  { expose: true, method: 'GET', path: '/api/users/:username/status' },
+  async ({
+    adminToken,
+    username,
+  }: AdminAccountParams): Promise<AccountStatus> => {
+    checkAdmin(adminToken)
+    const account = await findAccountStatus(username)
+    if (!account) {
+      throw APIError.notFound('no account has this username')
+    }
+    return account
+  },
+)
+
+/**
+ * Let an expired account read for two weeks, so its owner can export their data, from the admin interface on the Naito One website
+ */
+export const openReadWindow = api(
+  { expose: true, method: 'POST', path: '/api/users/:username/read-window' },
+  async ({ adminToken, username }: AdminAccountParams): Promise<ReadWindow> => {
+    checkAdmin(adminToken)
+    const readableUntil = await openAccountReadWindow(username)
+    if (!readableUntil) {
+      throw APIError.notFound('no account has this username')
+    }
+    return { readableUntil }
+  },
+)
+
+/**
+ * End the paid time of an account at once, and cancel its recurring payments, from the admin interface on the Naito One website. Support refunds the money separately
+ */
+export const endPaidTime = api(
+  { expose: true, method: 'DELETE', path: '/api/users/:username/paid-time' },
+  async ({ adminToken, username }: AdminAccountParams): Promise<void> => {
+    checkAdmin(adminToken)
+    if (!(await endAccountPaidTime(username))) {
       throw APIError.notFound('no account has this username')
     }
   },

@@ -1,7 +1,12 @@
 import { Duration } from 'luxon'
 import type { Executor } from '../db/database'
 import { isRefusedValue } from '../lib/postgres'
-import { FINAL_REFUSALS, isUuid, MAX_CLOCK_SKEW } from '../lib/shared'
+import {
+  ACCOUNT_SUSPENDED,
+  FINAL_REFUSALS,
+  isUuid,
+  MAX_CLOCK_SKEW,
+} from '../lib/shared'
 import { getRegistration } from './registry'
 import {
   Caller,
@@ -13,6 +18,7 @@ import {
   Refusal,
   Row,
   AccountInactiveError,
+  AccountSuspendedError,
   SessionEndedError,
   StorageFullError,
   StorageUsage,
@@ -146,16 +152,18 @@ export interface SyncDeps {
   store: SyncStore
   events: SyncEvents
   /**
-   * Checks that the session that opened the stream still exists and hasn't expired. Reads through `executor`
+   * Checks that the session that opened the stream still exists and hasn't expired, and that its account may download. Reads through `executor`
    *
    * @throws SessionEndedError when the session ended
+   * @throws AccountSuspendedError when the account may not download
    */
   checkCaller: (executor: Executor) => Promise<void>
   /**
    * Checks like `checkCaller`, and that the account may upload. Reads through `executor`
    *
    * @throws SessionEndedError when the session ended
-   * @throws AccountInactiveError when the account hasn't paid
+   * @throws AccountSuspendedError when the account may not download
+   * @throws AccountInactiveError when the account hasn't paid, but may download
    */
   checkWriter: (executor: Executor) => Promise<void>
   /**
@@ -208,6 +216,13 @@ export function toSyncError(err: unknown): SyncError {
   }
   if (err instanceof SessionEndedError) {
     return { code: 'unauthenticated', message: err.message }
+  }
+  if (err instanceof AccountSuspendedError) {
+    return {
+      code: 'failed_precondition',
+      message: err.message,
+      detail: ACCOUNT_SUSPENDED,
+    }
   }
   if (err instanceof AccountInactiveError) {
     return { code: 'failed_precondition', message: err.message }

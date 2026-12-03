@@ -9,6 +9,7 @@ import {
   categories,
   deposits,
   domainStorage,
+  postFinanceTokenDeletions,
   postFinanceTransactions,
   labels,
   planned,
@@ -17,6 +18,8 @@ import {
   records,
   recordLabels,
   sessions,
+  supportProofs,
+  users,
   walletGrants,
   wallets,
 } from '../db/schema'
@@ -373,6 +376,88 @@ describe('cleanUp', () => {
           waiting,
         ]),
       ).toEqual([fresh, running, slow, waiting].sort())
+    })
+  })
+
+  it('deletes an account a year after its paid time ended, with the wallets it owns, unless support lets it read', async () => {
+    await rolledBack(async (tx) => {
+      const fixtures = createFixtures(tx)
+      const ago = (days: number) => DateTime.utc().minus({ days }).toJSDate()
+      const expired = await fixtures.user({ paidUntil: ago(366) })
+      const owned = await fixtures.wallet()
+      await fixtures.grant({
+        userId: expired,
+        walletId: owned,
+        grantedBy: expired,
+      })
+      const recent = await fixtures.user({ paidUntil: ago(364) })
+      const lifetime = await fixtures.user({
+        paidUntil: ago(366),
+        lifetime: true,
+      })
+      const reading = await fixtures.user({
+        paidUntil: ago(366),
+        readableUntil: DateTime.utc().plus({ days: 1 }).toJSDate(),
+      })
+      // we can't tell how old an account that never paid is, since users have no creation date
+      const neverPaid = await fixtures.user({})
+
+      await cleanUp(tx, await now(tx))
+
+      expect(
+        await ids(tx, users, [expired, recent, lifetime, reading, neverPaid]),
+      ).toEqual([recent, lifetime, reading, neverPaid].sort())
+      expect(await ids(tx, wallets, [owned])).toEqual([])
+    })
+  })
+
+  it('queues the PostFinance tokens of the accounts it deletes', async () => {
+    await rolledBack(async (tx) => {
+      const userId = await createFixtures(tx).user({
+        paidUntil: DateTime.utc().minus({ days: 366 }).toJSDate(),
+      })
+      const tokenId = 900003
+      await tx.insert(deposits).values({
+        userId,
+        transactionId: 'expired account',
+        recurringInterval: 3,
+        tokenId,
+      })
+
+      await cleanUp(tx, await now(tx))
+
+      expect(
+        await tx
+          .select()
+          .from(postFinanceTokenDeletions)
+          .where(eq(postFinanceTokenDeletions.tokenId, tokenId)),
+      ).toEqual([{ tokenId }])
+    })
+  })
+
+  it('forgets the support proofs nobody took within 30 days', async () => {
+    await rolledBack(async (tx) => {
+      const userId = await createFixtures(tx).user()
+      await tx.insert(supportProofs).values([
+        {
+          code: 'OLD',
+          userId,
+          createdAt: DateTime.utc().minus({ days: 31 }).toJSDate(),
+        },
+        {
+          code: 'FRESH',
+          userId,
+          createdAt: DateTime.utc().minus({ days: 29 }).toJSDate(),
+        },
+      ])
+
+      await cleanUp(tx, await now(tx))
+
+      const kept = await tx
+        .select({ code: supportProofs.code })
+        .from(supportProofs)
+        .where(eq(supportProofs.userId, userId))
+      expect(kept).toEqual([{ code: 'FRESH' }])
     })
   })
 

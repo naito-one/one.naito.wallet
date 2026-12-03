@@ -25,6 +25,13 @@ export default {
   },
   general: {
     /**
+     * Tooltip of the link to the Naito Wallet documentation about sharing safely, section about secure channels, on the greeting page and in the greeting link modal
+     *
+     * Check official documentation name in the corresponding language
+     */
+    secureChannelsTooltip:
+      'वॉलेट सुरक्षित तरीके से कैसे साझा करें: सुरक्षित चैनल',
+    /**
      * Tooltip of the button that opens the menu holding the actions a narrow screen has no room for
      */
     more: 'अधिक कार्रवाइयाँ',
@@ -1199,12 +1206,6 @@ export default {
        * Base text in which the content below is interpolated as a link
        */
       base: 'ग्रीटिंग सिर्फ़ उन लोगों से स्वीकार करें जिन्हें आप जानते हैं, और सिर्फ़ सुरक्षित चैनलों से आई हुई। {more}',
-      /**
-       * Tooltip of the link to the Naito Wallet documentation about sharing safely, section about secure channels
-       *
-       * Check official documentation name in the corresponding language
-       */
-      moreTooltip: 'वॉलेट सुरक्षित तरीके से कैसे साझा करें: सुरक्षित चैनल',
     },
     alertUntrustedDevice: {
       /**

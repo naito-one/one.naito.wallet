@@ -38,7 +38,12 @@ import {
   setDomainKey,
   unverifiedIssuer,
 } from '../lib/keyring'
-import { FINAL_REFUSALS, MAX_CLOCK_SKEW, SALT_LENGTH } from '../lib/shared'
+import {
+  ACCOUNT_SUSPENDED,
+  FINAL_REFUSALS,
+  MAX_CLOCK_SKEW,
+  SALT_LENGTH,
+} from '../lib/shared'
 import {
   claimLocalWallets,
   createWallet,
@@ -251,6 +256,8 @@ class FakeServer {
   leases = new Map<string, string>()
   // the owner of each domain. Like the real server, a `resource_exhausted` refusal names it
   owners = new Map<string, string>()
+  // true while the account may not download. A `failed_precondition` refusal then carries the `ACCOUNT_SUSPENDED` detail, like the real server's
+  suspended = false
   // the code the server refuses a row with, if any. The acknowledgement lists the refused rows
   refuse?: (row: Row) => sync.SyncError['code'] | undefined
   wallets: Row[] = []
@@ -366,7 +373,9 @@ class FakeServer {
         ? this.leases.get(walletId)
         : code === 'resource_exhausted'
           ? this.owners.get(walletId)
-          : undefined
+          : code === 'failed_precondition' && this.suspended
+            ? ACCOUNT_SUSPENDED
+            : undefined
     return { code, message: code, ...(detail ? { detail } : {}) }
   }
 
@@ -2910,6 +2919,34 @@ describe('sync engine', () => {
     await engine.idle()
     expect(await outbox()).toEqual([])
     expect(engine.status.accountInactive).toBe(false)
+  })
+
+  it('closes every stream while the account is suspended, and downloads again once it may read', async () => {
+    server.suspended = true
+    server.failures.set(USER, 'failed_precondition')
+    engine.setDemand('test', [WALLET])
+
+    await engine.start(USER)
+    await until(() => engine.status.accountSuspended)
+    await engine.idle()
+    // nothing reconnects, and the wallet's stream closes even though the server never refused it
+    expect(server.opened(USER)).toHaveLength(1)
+    expect(server.current(WALLET)).toBeUndefined()
+    expect(engine.status.busy).toBe(false)
+    expect(engine.status.offline).toBe(false)
+    await expect(engine.settle(['wallet_grants_held'])).rejects.toThrow(
+      /suspended/,
+    )
+
+    // support lets the account read
+    server.suspended = false
+    server.failures.clear()
+    engine.resumeDownloads()
+    await synced(USER)
+    await synced(WALLET)
+    expect(engine.status.accountSuspended).toBe(false)
+    // uploads still wait for a payment
+    expect(engine.status.accountInactive).toBe(true)
   })
 
   it("keeps downloading while a domain's owner has no storage left, and uploads the waiting rows once the engine starts again", async () => {

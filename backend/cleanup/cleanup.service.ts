@@ -1,4 +1,4 @@
-import { and, eq, inArray, lt, notExists, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, lt, notExists, or, sql } from 'drizzle-orm'
 import { DateTime, Duration } from 'luxon'
 import { db, type Executor } from '../db/database'
 import {
@@ -16,10 +16,14 @@ import {
   records,
   recordLabels,
   sessions,
+  supportProofs,
+  users,
   walletGrants,
   wallets,
 } from '../db/schema'
+import { ACCOUNT_RETENTION } from '../lib/shared'
 import { forgetGoneDomains, recountWallets } from '../sync/storage'
+import { PROOF_RETENTION, removeAccount } from '../users/users.service'
 
 /**
  * How long a deleted parent keeps its children, and an unclaimed wallet waits for its claim, in ms
@@ -34,7 +38,7 @@ export const RETENTION = Duration.fromObject({ days: 90 }).toMillis()
 export const CLEANUP_LOCK = 0x6e74_3163 // "nt1c"
 
 /**
- * Hard delete the rows no client can bring back, the expired sessions, and the deposits nobody pays any more
+ * Hard delete the rows no client can bring back, the expired sessions, the deposits nobody pays any more, the support proofs nobody took, and the accounts whose paid time ended `ACCOUNT_RETENTION` ago
  *
  * A deleted row whose parent isn't deleted stays as a tombstone, so last-write-wins can still refuse a stale edit of it. Every step is idempotent
  *
@@ -51,6 +55,23 @@ export async function cleanUp(
     )
     if (!rows[0]?.locked) {
       return false
+    }
+
+    // we lock the accounts and check them again under the lock, so a payment arriving meanwhile keeps its account
+    // removeAccount also deletes the wallets each account owns, shared ones included. the PostFinance tokens stay queued, and the renewal timer deletes them
+    const expiredAccounts = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(
+        and(
+          eq(users.lifetime, false),
+          lt(users.paidUntil, new Date(Date.now() - ACCOUNT_RETENTION)),
+          or(isNull(users.readableUntil), lt(users.readableUntil, new Date())),
+        ),
+      )
+      .for('update')
+    for (const { id } of expiredAccounts) {
+      await removeAccount(tx, id)
     }
 
     // a deleted wallet can't come back. a write to it needs a live grant, and uploading its row again only creates an unclaimed wallet
@@ -142,8 +163,10 @@ export async function cleanUp(
         ),
       )
 
-    // TODO: hard delete users who's subscription ended 365 days ago, when subscriptions exist
-    // need to think about what happens if that account was still sharing wallets with subscribed users
+    await tx
+      .delete(supportProofs)
+      .where(lt(supportProofs.createdAt, new Date(now - PROOF_RETENTION)))
+
     return true
   })
 }

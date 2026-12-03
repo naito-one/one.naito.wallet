@@ -161,6 +161,8 @@ The `cleanup` service hard deletes what no client can bring back. Every backend 
 - every wallet with no grant at all, stored more than 90 days ago, such as one whose client stopped between uploading it and claiming it.
 - the children of an account, planned payment, record or label deleted more than 90 days ago, deleted or not. A stale edit of one lands under its deleted parent, which clients hide, and the next run deletes it again. The parent itself stays as a tombstone. A category is not a parent here: deleting one moves its contents, and a record left in it by a merge on another device shows as an unknown category the user can fix. An account's planned payments stay too, since the other half of a transfer made from one, in another account, references it: the cascade would null that reference, which is in the record's associated data, and break its seal.
 - every expired session.
+- every account whose paid time ended `ACCOUNT_RETENTION` ago, a year, that has no lifetime and no read window open, with the wallets it owns and its deposits, as `DELETE /api/users/current` would. The accounts are locked and checked again inside the run, so a payment arriving meanwhile keeps its account. The tokens of their recurring deposits stay queued in `postfinance_token_deletions` for the renewal timer.
+- every support proof older than `PROOF_RETENTION`, 30 days, that support never read.
 
 "90 days" is measured on the parent's `synced_at`, the server's clock, never on `op_time`, which a client stamps: a deletion made offline and uploaded months later would otherwise be hard deleted before any other device saw it.
 
@@ -177,6 +179,21 @@ The auth data is read once, at the handshake, so the stream checks that its sess
 ### Storage limit
 
 Each user may store 100 MB, or what `STORAGE_LIMIT_MB` sets, read at boot. Support can give one account a limit of its own with `PUT /api/users/:username/storage-limit`, sending `{ limitMb }` with the `X-Admin-Token` header, and `null` puts the account back on the default. Only that custom limit is stored, in `users.storage_limit_mb`, so changing the variable changes the limit of every other account. The count is not precise to the megabyte, and needs not be.
+
+### Expired accounts and support
+
+`accountActive` holds while the account has lifetime, or until `GRACE_PERIOD` after `paidUntil`. `accountReadable` also holds while `readableUntil` is in the future, which support sets. `checkWriter` refuses an account that is not active, and `checkCaller`, which every read goes through, one that is not readable. Both throw `AccountSuspendedError` for an account that may not read, which the stream reports as `failed_precondition` with `detail: ACCOUNT_SUSPENDED` and `GET /api/wallets` as `failed_precondition`. An account that may read but not write gets `AccountInactiveError`, a `failed_precondition` without the detail, and goes on downloading.
+
+On the client, any `failed_precondition` sets `status.accountInactive`, and the detail also sets `status.accountSuspended`, which closes every stream and keeps them closed without a backoff. The sync plugin loads the subscription again when the server refuses, and calls `resumeAccount()` once it says the account is active, or `resumeDownloads()` once it is readable again. `AlertSubscription` tells an expired account on which day it is deleted, and a notice about a read window wins over every other.
+
+Support finds an account through a code it gives the user in a ticket, 20 characters which `normalizeProofCode` reads whatever the dashes and case. The user enters it under Settings, which calls `POST /api/users/current/proofs`, and a code another account already claimed is refused. Every admin route sends the `X-Admin-Token` header and names the account by username:
+
+- `DELETE /api/users/proofs/:code` returns the account that entered the code and deletes the proof.
+- `GET /api/users/:username/status` returns its paid time, read window and storage limit.
+- `POST /api/users/:username/read-window` lets it download for `READ_WINDOW`, 14 days.
+- `DELETE /api/users/:username/paid-time` ends its paid time before a refund: `paidUntil` moves to the end of the grace period if it was later, `lifetime` and the read window go, and its deposits are deleted with their tokens queued, as an account deletion does.
+
+The support console on the Naito One website calls them, and keeps the username with the ticket.
 
 A user's storage is the rows of their own stream plus those of every wallet they own, the one whose grant they issued to themselves, whoever writes them. `domain_storage` keeps one counter per domain. The store's upsert sets `nt1.domain` next to `nt1.origin`, and statement triggers from `0001_triggers.sql` add the `pg_column_size` of the rows each insert stored, and the difference for each update, to that domain's counter. A row is measured before Postgres compresses it, so compressible data counts for more than it takes, which ciphertext isn't. A grant counts for the domain whose stream wrote it.
 

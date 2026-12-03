@@ -2,7 +2,11 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { subscriber } from '../db/database'
 import { GRACE_PERIOD } from '../lib/shared'
 import { createFixtures, type Fixtures } from '../sync/tables/fixtures'
-import { AccountInactiveError, SessionEndedError } from '../sync/types'
+import {
+  AccountInactiveError,
+  AccountSuspendedError,
+  SessionEndedError,
+} from '../sync/types'
 import {
   checkCaller,
   checkWriter,
@@ -29,6 +33,13 @@ afterAll(async () => {
   await subscriber.close()
 })
 
+/**
+ * A `paidUntil` whose grace period ended a second ago
+ */
+function afterGrace(): Date {
+  return DateTime.utc().minus(GRACE_PERIOD).minus({ seconds: 1 }).toJSDate()
+}
+
 describe('checkCaller', () => {
   it("passes a session that exists and hasn't expired", async () => {
     const sessionId = await fixtures.session(await fixtures.user())
@@ -52,10 +63,40 @@ describe('checkCaller', () => {
     await expect(checkCaller(sessionId)).rejects.toThrow(SessionEndedError)
   })
 
-  it('passes an account that never paid, since reading needs no payment', async () => {
+  it('refuses an account that never paid, since reading needs time paid', async () => {
     const sessionId = await fixtures.session(await fixtures.user({}))
 
+    await expect(checkCaller(sessionId)).rejects.toThrow(AccountSuspendedError)
+  })
+
+  it('refuses an account whose grace period ended', async () => {
+    const sessionId = await fixtures.session(
+      await fixtures.user({ paidUntil: afterGrace() }),
+    )
+
+    await expect(checkCaller(sessionId)).rejects.toThrow(AccountSuspendedError)
+  })
+
+  it('passes an account whose grace period ended while support lets it read', async () => {
+    const sessionId = await fixtures.session(
+      await fixtures.user({
+        paidUntil: afterGrace(),
+        readableUntil: DateTime.utc().plus({ days: 1 }).toJSDate(),
+      }),
+    )
+
     await expect(checkCaller(sessionId)).resolves.toBeUndefined()
+  })
+
+  it('refuses an account whose read window ended', async () => {
+    const sessionId = await fixtures.session(
+      await fixtures.user({
+        paidUntil: afterGrace(),
+        readableUntil: DateTime.utc().minus({ seconds: 1 }).toJSDate(),
+      }),
+    )
+
+    await expect(checkCaller(sessionId)).rejects.toThrow(AccountSuspendedError)
   })
 })
 
@@ -69,25 +110,33 @@ describe('checkWriter', () => {
     await expect(checkWriter(sessionId)).rejects.toThrow(SessionEndedError)
   })
 
-  it('refuses an account that never paid', async () => {
+  it('refuses an account that never paid as suspended', async () => {
     const sessionId = await fixtures.session(await fixtures.user({}))
 
-    await expect(checkWriter(sessionId)).rejects.toThrow(AccountInactiveError)
+    await expect(checkWriter(sessionId)).rejects.toThrow(AccountSuspendedError)
   })
 
-  it('refuses an account whose grace period ended, even while its session holds a rotation lock', async () => {
-    const userId = await fixtures.user({
-      paidUntil: DateTime.utc()
-        .minus(GRACE_PERIOD)
-        .minus({ seconds: 1 })
-        .toJSDate(),
-    })
+  it('refuses an account whose grace period ended as suspended, even while its session holds a rotation lock', async () => {
+    const userId = await fixtures.user({ paidUntil: afterGrace() })
     const sessionId = await fixtures.session(userId)
     const walletId = await fixtures.wallet()
     await fixtures.grant({ userId, walletId, grantedBy: userId })
     await fixtures.lockRow(walletId, sessionId)
 
-    await expect(checkWriter(sessionId)).rejects.toThrow(AccountInactiveError)
+    await expect(checkWriter(sessionId)).rejects.toThrow(AccountSuspendedError)
+  })
+
+  it('refuses uploads, but not as suspended, while support lets an expired account read', async () => {
+    const sessionId = await fixtures.session(
+      await fixtures.user({
+        paidUntil: afterGrace(),
+        readableUntil: DateTime.utc().plus({ days: 1 }).toJSDate(),
+      }),
+    )
+
+    const refusal = await checkWriter(sessionId).catch((err: unknown) => err)
+    expect(refusal).toBeInstanceOf(AccountInactiveError)
+    expect(refusal).not.toBeInstanceOf(AccountSuspendedError)
   })
 
   it('passes an account during its grace period', async () => {

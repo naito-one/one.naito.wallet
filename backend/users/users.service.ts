@@ -1,5 +1,6 @@
 import log from 'encore.dev/log'
-import { and, count, eq, gt, inArray, not, or } from 'drizzle-orm'
+import { and, count, eq, gt, inArray, not, or, sql } from 'drizzle-orm'
+import { Duration } from 'luxon'
 import { randomInt } from 'node:crypto'
 import { db, type Executor } from '../db/database'
 import {
@@ -7,6 +8,7 @@ import {
   importTemplates,
   knownUsers,
   postFinanceTokenDeletions,
+  supportProofs,
   users,
   walletGrants,
   wallets,
@@ -15,7 +17,12 @@ import { deleteQueuedTokens } from '../deposits/deposits.service'
 import { postFinanceConfigured } from '../deposits/postfinance'
 import { deleteOtherSessions } from '../sessions/sessions.service'
 import { sHASH, verifySHASH } from '../lib/crypto'
-import { paidUp } from '../lib/shared'
+import {
+  GRACE_PERIOD,
+  normalizeProofCode,
+  paidUp,
+  PROOF_CODE_LENGTH,
+} from '../lib/shared'
 import { acceptWrites } from '../sync/engine'
 import { getSyncTable } from '../sync/registry'
 import { storageUsage } from '../sync/storage'
@@ -25,6 +32,7 @@ import { knownUsersSync } from '../sync/tables/knownUsers'
 import { userDomain } from '../sync/tables/domains'
 import { issuedWalletGrantsSync } from '../sync/tables/walletGrants'
 import { Caller, InvalidRowError, Row } from '../sync/types'
+import { type Payment } from './payments'
 import { WORDS } from './words'
 
 /**
@@ -281,48 +289,81 @@ export async function replaceKeys(
  * @returns False if PostFinance failed to delete a token. The user may have to ask us to cancel their recurring payment
  */
 export async function deleteAccount(userId: string): Promise<boolean> {
-  const tokenIds = await db.transaction(async (tx) => {
-    // a write referencing the user, such as a new grant, waits for us and then fails, instead of making our delete of the user fail
-    await tx
-      .select({ id: users.id })
-      .from(users)
-      .where(eq(users.id, userId))
-      .for('update')
-    // locked, so a payment being credited finishes first. A payment arriving later matches no deposit, and is refunded
-    const held = await tx
-      .select({ tokenId: deposits.tokenId })
-      .from(deposits)
-      .where(eq(deposits.userId, userId))
-      .for('update')
-    const ids = held.flatMap(({ tokenId }) =>
-      tokenId === null ? [] : [tokenId],
+  const tokenIds = await db.transaction((tx) => removeAccount(tx, userId))
+  return deleteTokensNow(tokenIds)
+}
+
+/**
+ * Delete the account of `userId` through `executor`, like `deleteAccount`, but only queue its PostFinance tokens
+ *
+ * @returns The queued tokens
+ */
+export async function removeAccount(
+  executor: Executor,
+  userId: string,
+): Promise<number[]> {
+  // a write referencing the user, such as a new grant, waits for us and then fails, instead of making our delete of the user fail
+  await executor
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.id, userId))
+    .for('update')
+  const tokenIds = await cancelDeposits(executor, userId)
+  // a wallet has no owner column. Only its owner issues grants on it, and their grants reference the user without ON DELETE
+  await executor
+    .delete(wallets)
+    .where(
+      inArray(
+        wallets.id,
+        executor
+          .select({ id: walletGrants.walletId })
+          .from(walletGrants)
+          .where(eq(walletGrants.grantedBy, userId)),
+      ),
     )
-    if (ids.length > 0) {
-      await tx
-        .insert(postFinanceTokenDeletions)
-        .values(ids.map((tokenId) => ({ tokenId })))
-        .onConflictDoNothing()
-    }
-    // a wallet has no owner column. Only its owner issues grants on it, and their grants reference the user without ON DELETE
-    await tx
-      .delete(wallets)
-      .where(
-        inArray(
-          wallets.id,
-          tx
-            .select({ id: walletGrants.walletId })
-            .from(walletGrants)
-            .where(eq(walletGrants.grantedBy, userId)),
-        ),
-      )
-    await tx.delete(users).where(eq(users.id, userId))
-    return ids
-  })
-  // the account is gone, so a failure here must not fail the request. The renewal timer retries every queued token
+  await executor.delete(users).where(eq(users.id, userId))
+  return tokenIds
+}
+
+/**
+ * Delete the deposits of `userId`, and queue the PostFinance tokens their renewals charge
+ *
+ * A payment being credited finishes first. A payment arriving later matches no deposit, and is refunded
+ *
+ * @returns The queued tokens
+ */
+async function cancelDeposits(
+  executor: Executor,
+  userId: string,
+): Promise<number[]> {
+  const cancelled = await executor
+    .delete(deposits)
+    .where(eq(deposits.userId, userId))
+    .returning({ tokenId: deposits.tokenId })
+  const tokenIds = cancelled.flatMap(({ tokenId }) =>
+    tokenId === null ? [] : [tokenId],
+  )
+  if (tokenIds.length > 0) {
+    await executor
+      .insert(postFinanceTokenDeletions)
+      .values(tokenIds.map((tokenId) => ({ tokenId })))
+      .onConflictDoNothing()
+  }
+  return tokenIds
+}
+
+/**
+ * Delete the queued `tokenIds` at PostFinance, once the change that queued them is committed
+ *
+ * The change is done, so a failure here must not fail the request. The renewal timer retries every queued token
+ *
+ * @returns False if PostFinance failed to delete one
+ */
+async function deleteTokensNow(tokenIds: number[]): Promise<boolean> {
   try {
     return (await deleteQueuedTokens(tokenIds)).length === 0
   } catch (err) {
-    log.error(err, 'Failed to delete the tokens of a deleted account')
+    log.error(err, 'Failed to delete the tokens of cancelled deposits')
     return false
   }
 }
@@ -425,4 +466,136 @@ export async function setStorageLimit(
     .where(eq(users.username, username))
     .returning({ id: users.id })
   return updated.length > 0
+}
+
+/**
+ * How long support lets an expired account read, in ms. Long enough for its owner to log in and export their wallets
+ */
+export const READ_WINDOW = Duration.fromObject({ days: 14 }).toMillis()
+
+/**
+ * How long a support proof waits for support to take it, in ms. The cleanup then deletes it
+ */
+export const PROOF_RETENTION = Duration.fromObject({ days: 30 }).toMillis()
+
+/**
+ * What support sees of an account, once its owner proved it is theirs
+ */
+export interface AccountStatus extends Payment {
+  username: string
+  /**
+   * See `users.storageLimitMb`
+   */
+  storageLimitMb: number | null
+}
+
+const accountStatus = {
+  username: users.username,
+  paidUntil: users.paidUntil,
+  lifetime: users.lifetime,
+  readableUntil: users.readableUntil,
+  storageLimitMb: users.storageLimitMb,
+}
+
+/**
+ * Link the support proof code `typed` to `userId`, so support can learn which account is theirs
+ *
+ * - `claimed`: the code is linked to `userId`, now or by an earlier call
+ * - `taken`: another account entered the code first
+ * - `malformed`: the code doesn't have the length support gives out
+ */
+export async function claimProof(
+  userId: string,
+  typed: string,
+): Promise<'claimed' | 'taken' | 'malformed'> {
+  const code = normalizeProofCode(typed)
+  if (code.length !== PROOF_CODE_LENGTH) {
+    return 'malformed'
+  }
+  await db.insert(supportProofs).values({ code, userId }).onConflictDoNothing()
+  const [proof] = await db
+    .select({ userId: supportProofs.userId })
+    .from(supportProofs)
+    .where(eq(supportProofs.code, code))
+  return proof?.userId === userId ? 'claimed' : 'taken'
+}
+
+/**
+ * Delete the proof of the code `typed`, and return the account that entered it. Undefined if no account did
+ */
+export async function takeProof(
+  typed: string,
+): Promise<AccountStatus | undefined> {
+  return db.transaction(async (tx) => {
+    const [proof] = await tx
+      .delete(supportProofs)
+      .where(eq(supportProofs.code, normalizeProofCode(typed)))
+      .returning({ userId: supportProofs.userId })
+    if (!proof) {
+      return undefined
+    }
+    const [account] = await tx
+      .select(accountStatus)
+      .from(users)
+      .where(eq(users.id, proof.userId))
+    return account
+  })
+}
+
+/**
+ * Get the account of `username`, as support sees it
+ */
+export async function findAccountStatus(
+  username: string,
+): Promise<AccountStatus | undefined> {
+  const [account] = await db
+    .select(accountStatus)
+    .from(users)
+    .where(eq(users.username, username))
+  return account
+}
+
+/**
+ * Let the account of `username` read for `READ_WINDOW` from now, whatever it paid
+ *
+ * @returns When the window ends. Undefined if no account has this username
+ */
+export async function openReadWindow(
+  username: string,
+): Promise<Date | undefined> {
+  const [updated] = await db
+    .update(users)
+    .set({ readableUntil: new Date(Date.now() + READ_WINDOW) })
+    .where(eq(users.username, username))
+    .returning({ readableUntil: users.readableUntil })
+  return updated?.readableUntil ?? undefined
+}
+
+/**
+ * End the paid time of the account of `username` at once, for a refund: its grace period and read window end too, it loses lifetime, and its deposits are cancelled
+ *
+ * A `paidUntil` already further in the past stays, so the account's deletion date doesn't move
+ *
+ * @returns False if no account has this username
+ */
+export async function endPaidTime(username: string): Promise<boolean> {
+  const tokenIds = await db.transaction(async (tx) => {
+    const ended = new Date(Date.now() - GRACE_PERIOD)
+    const [user] = await tx
+      .update(users)
+      .set({
+        // raw SQL, because Drizzle has no LEAST. LEAST skips a null `paid_until`, so an account that never paid gets the end of its grace period
+        paidUntil: sql`LEAST(${users.paidUntil}, ${ended.toISOString()}::timestamptz)`,
+        lifetime: false,
+        readableUntil: null,
+      })
+      .where(eq(users.username, username))
+      .returning({ id: users.id })
+    return user ? cancelDeposits(tx, user.id) : undefined
+  })
+  if (!tokenIds) {
+    return false
+  }
+  await deleteTokensNow(tokenIds)
+  return true
 }

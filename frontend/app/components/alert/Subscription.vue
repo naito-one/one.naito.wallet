@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { naitoOne } from '~/lib/naitoOne'
-import { GRACE_PERIOD } from '~/lib/shared'
+import { ACCOUNT_RETENTION, GRACE_PERIOD } from '~/lib/shared'
 import { session } from '~/lib/session'
 import { subscription } from '~/lib/subscription'
 
@@ -27,6 +27,18 @@ const notice = computed(() => {
     label: t('pages.subscription.offer.addTime'),
     to: localePath('/subscription'),
   }
+  // support opened a read window for this account, so its notice overrides every other
+  if (!value.active && value.readable && value.readableUntil) {
+    return {
+      title: t('components.alertSubscription.readWindow.title'),
+      description: t('components.alertSubscription.readWindow.description', {
+        date: formatDate(new Date(value.readableUntil)),
+      }),
+      icon: 'material-symbols:cloud-download-outline-rounded',
+      color: 'warning' as const,
+      action: addTime,
+    }
+  }
   if (!value.lifetime && !value.paidUntil) {
     return {
       title: t('components.alertSubscription.neverPaid.title'),
@@ -41,7 +53,11 @@ const notice = computed(() => {
       title: t('components.alertSubscription.expired.title', {
         date: formatDate(new Date(value.paidUntil)),
       }),
-      description: t('components.alertSubscription.expired.description'),
+      description: t('components.alertSubscription.expired.description', {
+        date: formatDate(
+          new Date(new Date(value.paidUntil).getTime() + ACCOUNT_RETENTION),
+        ),
+      }),
       icon: 'material-symbols:cloud-off-outline-rounded',
       color: 'error' as const,
       action: addTime,

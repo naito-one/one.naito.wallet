@@ -87,6 +87,8 @@ export const ERROR_KEYS = [
   'publishedKeysInvalid',
   'peerKeysChanged',
   'paymentRequired',
+  'proofCodeMalformed',
+  'proofCodeTaken',
   'tooManyRequests',
   'network',
   'unknown',
@@ -224,8 +226,6 @@ export function depositAllowed(
 
 /**
  * Returns true if an account may upload: it has lifetime, or `paidUntil` plus `GRACE_PERIOD` is later than `now`
- *
- * Reading needs no payment, so a user can always download their data
  */
 export function accountActive(
   paidUntil: Date | null,
@@ -236,6 +236,43 @@ export function accountActive(
     lifetime ||
     (paidUntil !== null && paidUntil.getTime() + GRACE_PERIOD > now.getTime())
   )
+}
+
+/**
+ * Returns true if an account may download: it may upload, or support lets it read until after `now`
+ */
+export function accountReadable(
+  paidUntil: Date | null,
+  lifetime: boolean,
+  readableUntil: Date | null,
+  now: Date,
+): boolean {
+  return (
+    accountActive(paidUntil, lifetime, now) ||
+    (readableUntil !== null && readableUntil > now)
+  )
+}
+
+/**
+ * How long we keep an account after its paid time ends, in ms. The cleanup then deletes it, with the wallets it owns
+ */
+export const ACCOUNT_RETENTION = Duration.fromObject({ years: 1 }).toMillis()
+
+/**
+ * `detail` of the `failed_precondition` refusal that ends every stream of an account that may not download. A refusal without it only refuses uploads
+ */
+export const ACCOUNT_SUSPENDED = 'suspended'
+
+/**
+ * Number of characters of a support proof code, once normalised
+ */
+export const PROOF_CODE_LENGTH = 20
+
+/**
+ * Get a support proof code in upper case, without the spaces and dashes a person may type in it
+ */
+export function normalizeProofCode(typed: string): string {
+  return typed.toUpperCase().replace(/[^A-Z0-9]/g, '')
 }
 
 /**

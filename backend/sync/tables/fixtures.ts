@@ -134,15 +134,17 @@ export function createFixtures(executor: Executor = db) {
      * Create a user. A lifetime account unless `payment` says otherwise, so it may sync
      */
     async user(
-      payment: Partial<Pick<User, 'paidUntil' | 'lifetime'>> = {
+      payment: Partial<
+        Pick<User, 'paidUntil' | 'lifetime' | 'readableUntil' | 'username'>
+      > = {
         lifetime: true,
       },
     ): Promise<string> {
       const [user] = await executor
         .insert(users)
         .values({
-          ...payment,
           username: crypto.randomUUID(),
+          ...payment,
           salt: MATERIAL,
           authKeyHash: 'hash',
           encryptionPublicKey: MATERIAL,

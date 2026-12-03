@@ -3,8 +3,12 @@ import { and, eq, gt, ne } from 'drizzle-orm'
 import { db, type Executor } from '../db/database'
 import { sessions, users } from '../db/schema'
 import { HASH, PRG } from '../lib/crypto'
-import { accountActive } from '../lib/shared'
-import { AccountInactiveError, SessionEndedError } from '../sync/types'
+import { accountActive, accountReadable } from '../lib/shared'
+import {
+  AccountInactiveError,
+  AccountSuspendedError,
+  SessionEndedError,
+} from '../sync/types'
 
 /**
  * How long a session lives after its last use, in ms
@@ -82,7 +86,11 @@ export async function findSession(token: string) {
  */
 async function lockCaller(id: string, executor: Executor) {
   const [found] = await executor
-    .select({ paidUntil: users.paidUntil, lifetime: users.lifetime })
+    .select({
+      paidUntil: users.paidUntil,
+      lifetime: users.lifetime,
+      readableUntil: users.readableUntil,
+    })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .where(and(eq(sessions.id, id), gt(sessions.expiresAt, new Date())))
@@ -94,31 +102,40 @@ async function lockCaller(id: string, executor: Executor) {
 }
 
 /**
- * Check that the session `id` exists and hasn't expired. Enough to read, whatever the account paid
+ * Check that the session `id` exists and hasn't expired, and that its account may download
  *
  * Unlike `findSession`, we don't push back the expiry, because a stream calls this on every batch and push
  *
  * @throws SessionEndedError when the session doesn't exist or expired
+ * @throws AccountSuspendedError when the account's grace period ended, and support doesn't let it read
  */
 export async function checkCaller(
   id: string,
   executor: Executor = db,
 ): Promise<void> {
-  await lockCaller(id, executor)
+  const { paidUntil, lifetime, readableUntil } = await lockCaller(id, executor)
+  if (!accountReadable(paidUntil, lifetime, readableUntil, new Date())) {
+    throw new AccountSuspendedError('This account is suspended')
+  }
 }
 
 /**
  * Check that the session `id` exists and hasn't expired, and that its account may upload
  *
  * @throws SessionEndedError when the session doesn't exist or expired
- * @throws AccountInactiveError when the account hasn't paid, and its grace period ended
+ * @throws AccountSuspendedError when the account may not download either, so the client stops reconnecting
+ * @throws AccountInactiveError when the account hasn't paid, and its grace period ended, but support lets it read
  */
 export async function checkWriter(
   id: string,
   executor: Executor = db,
 ): Promise<void> {
-  const { paidUntil, lifetime } = await lockCaller(id, executor)
-  if (!accountActive(paidUntil, lifetime, new Date())) {
+  const { paidUntil, lifetime, readableUntil } = await lockCaller(id, executor)
+  const now = new Date()
+  if (!accountReadable(paidUntil, lifetime, readableUntil, now)) {
+    throw new AccountSuspendedError('This account is suspended')
+  }
+  if (!accountActive(paidUntil, lifetime, now)) {
     throw new AccountInactiveError('This account has no active subscription')
   }
 }

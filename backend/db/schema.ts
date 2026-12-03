@@ -117,6 +117,31 @@ export const users = p.pgTable('users', {
    * How much this account may store on the server, in MB, as set by support. If null, dynamically uses `STORAGE_LIMIT_MB`
    */
   storageLimitMb: p.integer('storage_limit_mb'),
+
+  /**
+   * Until when support lets the account read after its paid time and grace period ended, so its owner can export their data. Uploads stay refused
+   */
+  readableUntil: p.timestamp('readable_until', { withTimezone: true }),
+})
+
+/**
+ * Codes support gave out in a ticket, each entered in the app by a logged-in user to prove which account is theirs. Never synced
+ *
+ * Support takes a proof once, which deletes it. The cleanup deletes the proofs nobody took
+ */
+export const supportProofs = p.pgTable('support_proofs', {
+  /**
+   * As `normalizeProofCode` returns it
+   */
+  code: p.text().primaryKey(),
+  userId: p
+    .uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: p
+    .timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
 })
 
 /**

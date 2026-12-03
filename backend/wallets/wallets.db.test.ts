@@ -14,6 +14,7 @@ import {
 } from '../sync/tables/fixtures'
 import { GRACE_PERIOD } from '../lib/shared'
 import { walletsSync } from '../sync/tables/wallets'
+import { AccountSuspendedError } from '../sync/types'
 import {
   findWallets,
   lockWallet,
@@ -248,16 +249,14 @@ describe('an account without time paid', () => {
     .minus({ minutes: 1 })
     .toJSDate()
 
-  it('gets its wallets from findWallets, since reading needs no payment', async () => {
+  it('gets no wallets from findWallets once its grace period ended', async () => {
     const { holderId, walletId } = await shared()
     const sessionId = await fixtures.session(holderId)
-    await setPaidUntil(holderId, null)
+    await setPaidUntil(holderId, GRACE_ENDED)
 
-    expect(
-      (await findWallets(caller(holderId, sessionId), [walletId])).map(
-        (row) => row.id,
-      ),
-    ).toEqual([walletId])
+    await expect(
+      findWallets(caller(holderId, sessionId), [walletId]),
+    ).rejects.toBeInstanceOf(AccountSuspendedError)
   })
 
   it('starts no rotation during its grace period', async () => {

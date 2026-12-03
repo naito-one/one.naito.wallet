@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Executor } from '../db/database'
 import { accounts } from '../db/schema'
-import { MAX_CLOCK_SKEW } from '../lib/shared'
+import { ACCOUNT_SUSPENDED, MAX_CLOCK_SKEW } from '../lib/shared'
 import {
   INITIAL_PAGE_SIZE,
   LAST_ONLINE_MARGIN,
@@ -25,6 +25,7 @@ import {
   InvalidRowError,
   Row,
   AccountInactiveError,
+  AccountSuspendedError,
   SessionEndedError,
   StorageFullError,
   SyncEvents,
@@ -871,6 +872,20 @@ describe('sync engine', () => {
     await expect(run).rejects.toThrow(writerError)
     expect(store.get(row.id as string)).toBeUndefined()
     expect(stream.sent.at(-1)?.error?.code).toBe('failed_precondition')
+  })
+
+  it('refuses to open the stream of a suspended account, marked as suspended so the client stops reconnecting', async () => {
+    callerError = new AccountSuspendedError('suspended')
+    store.seed(makeRow())
+
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
+
+    await expect(run).rejects.toThrow(callerError)
+    expect(stream.sent.flatMap((m) => m.rows)).toEqual([])
+    expect(stream.sent.at(-1)?.error).toMatchObject({
+      code: 'failed_precondition',
+      detail: ACCOUNT_SUSPENDED,
+    })
   })
 
   it("ends the stream as resource_exhausted with the owner's id when a batch would take the owner over their limit", async () => {

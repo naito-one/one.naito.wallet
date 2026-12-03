@@ -14,6 +14,7 @@ import { findPayment } from '../users/payments'
  * Get the wallets among `ids` that `caller` holds a grant on
  *
  * @throws SessionEndedError if the session of `caller` ended
+ * @throws AccountSuspendedError if the account of `caller` may not download
  */
 // checks the caller and reads through the `wallets` sync registration like the stream, so it never returns a wallet the stream wouldn't
 export async function findWallets(

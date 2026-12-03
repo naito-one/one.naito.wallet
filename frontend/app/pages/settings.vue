@@ -478,6 +478,8 @@ async function onConfirm() {
 
     <AlertUntrustedDevice class="mb-6" v-if="untrusted" />
 
+    <SettingsSupportProof class="mb-6" />
+
     <section class="w-full">
       <h2 class="text-center text-2xl">
         {{ $t('pages.settings.links.title') }}

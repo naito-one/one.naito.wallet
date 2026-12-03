@@ -173,6 +173,11 @@ export class SessionEndedError extends Error {}
 export class AccountInactiveError extends Error {}
 
 /**
+ * Ends every stream of an account that may not download: its grace period ended, and support doesn't let it read. Clients stop reconnecting until the account pays (docs/security-whitepaper.md, Section 9)
+ */
+export class AccountSuspendedError extends Error {}
+
+/**
  * Ends a stream whose batch took the storage of the domain's owner over their limit. The batch is not stored
  *
  * In a wallet shared with the caller, the owner is someone else

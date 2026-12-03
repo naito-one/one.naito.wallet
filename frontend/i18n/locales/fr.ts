@@ -25,6 +25,13 @@ export default {
   },
   general: {
     /**
+     * Tooltip of the link to the Naito Wallet documentation about sharing safely, section about secure channels, on the greeting page and in the greeting link modal
+     *
+     * Check official documentation name in the corresponding language
+     */
+    secureChannelsTooltip:
+      'Comment partager un portefeuille en sécurité : les canaux sécurisés',
+    /**
      * Tooltip of the button that opens the menu holding the actions a narrow screen has no room for
      */
     more: "Plus d'actions",
@@ -1205,13 +1212,6 @@ export default {
        * Base text in which the content below is interpolated as a link
        */
       base: "N'acceptez que les présentations de personnes que vous connaissez, transmises par des canaux sécurisés. {more}",
-      /**
-       * Tooltip of the link to the Naito Wallet documentation about sharing safely, section about secure channels
-       *
-       * Check official documentation name in the corresponding language
-       */
-      moreTooltip:
-        'Comment partager un portefeuille en sécurité : les canaux sécurisés',
     },
     alertUntrustedDevice: {
       /**

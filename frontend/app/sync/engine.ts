@@ -3,7 +3,7 @@ import type { PGliteWithLive } from '@electric-sql/pglite/live'
 import { computed, reactive, toRaw, watch } from 'vue'
 import type { SyncCursor, SyncUndecoded } from '../db/schema'
 import type { sync } from '../lib/client'
-import { FINAL_REFUSALS } from '../lib/shared'
+import { ACCOUNT_SUSPENDED, FINAL_REFUSALS } from '../lib/shared'
 import type { decodeAll, encode } from './codec'
 import { Connection, cursorKey, type OpenStream } from './connection'
 import {
@@ -192,6 +192,10 @@ export class SyncEngine {
      * True if the server refused an upload because the account has no active subscription. Downloads go on, and nothing uploads until `resumeAccount` is called
      */
     accountInactive: false,
+    /**
+     * True if the server refused to sync the account at all, because its grace period ended and support doesn't let it read. Every stream stays closed until `resumeDownloads` or `resumeAccount` is called. Implies `accountInactive`
+     */
+    accountSuspended: false,
     /**
      * The owner of each domain whose uploads the server refused because that owner's storage is full. Downloads go on, and nothing uploads to these domains until the engine starts again
      */
@@ -384,6 +388,7 @@ export class SyncEngine {
     this.status.caughtUp = []
     this.status.sessionEnded = false
     this.status.accountInactive = false
+    this.status.accountSuspended = false
     // support may have raised the limit since
     this.status.storageFull = {}
     const hooked = await this.deps.hooks.start(userId, this)
@@ -442,10 +447,19 @@ export class SyncEngine {
   }
 
   /**
-   * Upload again after the account became active again, such as after a payment
+   * Download and upload again after the account became active again, such as after a payment
    */
   resumeAccount() {
     this.status.accountInactive = false
+    this.status.accountSuspended = false
+    this.schedule()
+  }
+
+  /**
+   * Download again after support let a suspended account read. Uploads wait for `resumeAccount`
+   */
+  resumeDownloads() {
+    this.status.accountSuspended = false
     this.schedule()
   }
 
@@ -637,7 +651,7 @@ export class SyncEngine {
   /**
    * Returns true if `tables` may still deliver missing rows, to show a loading indicator
    *
-   * A table stays caught up after its first initial sync, even when its stream reconnects. A table whose stream is refused, stalled or held counts as caught up. Also false while offline or not syncing
+   * A table stays caught up after its first initial sync, even when its stream reconnects. A table whose stream is refused, stalled or held counts as caught up. Also false while offline, not syncing or suspended
    *
    * @param walletIds Wallets to check for wallet tables
    */
@@ -647,7 +661,12 @@ export class SyncEngine {
       return true
     }
     const userId = this.status.syncing
-    if (!userId || !this.status.online || this.status.sessionEnded) {
+    if (
+      !userId ||
+      !this.status.online ||
+      this.status.sessionEnded ||
+      this.status.accountSuspended
+    ) {
       return false
     }
     return tables.some((name) => {
@@ -677,6 +696,9 @@ export class SyncEngine {
     const userId = this.userId
     if (!userId) {
       throw new Error('Not syncing')
+    }
+    if (this.status.accountSuspended) {
+      throw new Error('The account is suspended')
     }
     for (const name of tables) {
       const table = syncTables[name]
@@ -846,7 +868,9 @@ export class SyncEngine {
       )
     this.status.working = working
     const expectsServer =
-      this.status.syncing !== null && !this.status.sessionEnded
+      this.status.syncing !== null &&
+      !this.status.sessionEnded &&
+      !this.status.accountSuspended
     // a stream in backoff has no connection, so a connection that isn't live waits for its initial sync
     this.status.busy =
       this.status.starting ||
@@ -914,7 +938,7 @@ export class SyncEngine {
   private async pass() {
     const userId = this.userId
     const wanted =
-      userId && this.status.online
+      userId && this.status.online && !this.status.accountSuspended
         ? await this.wanted(userId)
         : new Map<string, DomainType>()
 
@@ -1165,9 +1189,15 @@ export class SyncEngine {
       this.status.sessionEnded = true
       return
     }
-    // the stream reconnects below, so downloads go on
     if (code === 'failed_precondition') {
       this.status.accountInactive = true
+      if (connection.error?.detail === ACCOUNT_SUSPENDED) {
+        this.status.accountSuspended = true
+        // the pass closes the other streams
+        this.schedule()
+        return
+      }
+      // the stream reconnects below, so downloads go on
     }
     if (code === 'resource_exhausted') {
       this.status.storageFull = {

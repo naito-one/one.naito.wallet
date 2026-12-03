@@ -1,7 +1,7 @@
 import { api, APIError, Query } from 'encore.dev/api'
 import { getAuthData } from '~encore/auth'
 import { orBadRequest, paymentRequired, translated } from '../lib/errors'
-import { Caller, Row } from '../sync/types'
+import { AccountSuspendedError, Caller, Row } from '../sync/types'
 import {
   findWallets,
   lockWallet,
@@ -68,7 +68,14 @@ function heldElsewhere() {
 export const find = api(
   { expose: true, auth: true, method: 'GET', path: '/api/wallets' },
   async ({ ids }: FindParams): Promise<FindResponse> => {
-    return { rows: await orBadRequest(findWallets(caller(), ids)) }
+    try {
+      return { rows: await orBadRequest(findWallets(caller(), ids)) }
+    } catch (err) {
+      if (err instanceof AccountSuspendedError) {
+        throw APIError.failedPrecondition(err.message)
+      }
+      throw err
+    }
   },
 )
 

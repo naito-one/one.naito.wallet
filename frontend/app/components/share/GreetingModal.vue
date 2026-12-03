@@ -26,7 +26,20 @@ async function copyLink() {
   >
     <template #body>
       <section class="flex flex-col gap-6">
-        <p>{{ $t('components.shareGreetingModal.description') }}</p>
+        <i18n-t
+          keypath="components.shareGreetingModal.description.base"
+          tag="p"
+        >
+          <template v-slot:channel>
+            <NaitoOneLink
+              page="secureChannels"
+              :tooltip="$t('general.secureChannelsTooltip')"
+              >{{
+                $t('components.shareGreetingModal.description.channel')
+              }}</NaitoOneLink
+            >
+          </template>
+        </i18n-t>
         <!-- black on white in both themes, because cameras expect that contrast -->
         <div
           class="w-full overflow-hidden rounded-md bg-white [&>svg]:w-full"

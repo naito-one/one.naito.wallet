@@ -1,4 +1,5 @@
 import { eq, inArray, sql, TransactionRollbackError } from 'drizzle-orm'
+import { randomBytes } from 'node:crypto'
 import {
   afterAll,
   afterEach,
@@ -21,7 +22,7 @@ import {
 } from '../db/schema'
 import { sHASH } from '../lib/crypto'
 import { GRACE_PERIOD, SALT_LENGTH } from '../lib/shared'
-import { checkWriter } from '../sessions/sessions.service'
+import { checkCaller, checkWriter } from '../sessions/sessions.service'
 import { acceptWrites } from '../sync/engine'
 import { storageUsage } from '../sync/storage'
 import { createDrizzleSyncStore } from '../sync/store'
@@ -36,6 +37,8 @@ import {
   type Fixtures,
 } from '../sync/tables/fixtures'
 import {
+  AccountInactiveError,
+  AccountSuspendedError,
   InvalidRowError,
   Row,
   SessionEndedError,
@@ -43,11 +46,15 @@ import {
 } from '../sync/types'
 import {
   AccountKeys,
+  claimProof,
   countPaidUsers,
   createUser,
   deleteAccount,
+  endPaidTime,
+  openReadWindow,
   replaceKeys,
   StaleRowError,
+  takeProof,
 } from './users.service'
 import { DateTime } from 'luxon'
 
@@ -376,30 +383,151 @@ describe('replaceKeys', () => {
   })
 })
 
-describe('deleteAccount', () => {
-  /**
-   * Give `userId` a recurring card deposit, and return its token id
-   */
-  async function recurringDeposit(userId: string): Promise<number> {
-    const tokenId = Math.floor(Math.random() * 1e12)
-    await db.insert(deposits).values({
-      userId,
-      transactionId: crypto.randomUUID(),
-      recurringInterval: 3,
-      tokenId,
-      nextChargeOn: '2099-01-01',
+/**
+ * Give `userId` a recurring card deposit, and return its token id
+ */
+async function recurringDeposit(userId: string): Promise<number> {
+  const tokenId = Math.floor(Math.random() * 1e12)
+  await db.insert(deposits).values({
+    userId,
+    transactionId: crypto.randomUUID(),
+    recurringInterval: 3,
+    tokenId,
+    nextChargeOn: '2099-01-01',
+  })
+  return tokenId
+}
+
+async function queued(tokenIds: number[]) {
+  const rows = await db
+    .select({ tokenId: postFinanceTokenDeletions.tokenId })
+    .from(postFinanceTokenDeletions)
+    .where(inArray(postFinanceTokenDeletions.tokenId, tokenIds))
+  return rows.map((row) => row.tokenId)
+}
+
+/**
+ * A `paidUntil` whose grace period ended `days` days ago
+ */
+function expired(days = 1): Date {
+  return DateTime.utc().minus(GRACE_PERIOD).minus({ days }).toJSDate()
+}
+
+/**
+ * A fresh proof code, as support gives it out
+ */
+function proofCode(): string {
+  return randomBytes(10).toString('hex').toUpperCase()
+}
+
+describe('support proofs', () => {
+  it('links a code to the account that entered it, however it was typed, until support takes it', async () => {
+    const paidUntil = DateTime.utc().plus({ days: 3 }).toJSDate()
+    const userId = await fixtures.user({ paidUntil, username: 'proven-user' })
+    const code = proofCode()
+    const typed = ` ${code.slice(0, 4)}-${code.slice(4).toLowerCase()} `
+
+    expect(await claimProof(userId, typed)).toBe('claimed')
+
+    expect(await takeProof(code)).toEqual({
+      username: 'proven-user',
+      paidUntil,
+      lifetime: false,
+      readableUntil: null,
+      storageLimitMb: null,
     })
-    return tokenId
-  }
+    expect(await takeProof(code)).toBeUndefined()
+  })
 
-  async function queued(tokenIds: number[]) {
-    const rows = await db
-      .select({ tokenId: postFinanceTokenDeletions.tokenId })
-      .from(postFinanceTokenDeletions)
-      .where(inArray(postFinanceTokenDeletions.tokenId, tokenIds))
-    return rows.map((row) => row.tokenId)
-  }
+  it('accepts a code again from the account that entered it, and refuses it from any other', async () => {
+    const userId = await fixtures.user()
+    const code = proofCode()
+    await claimProof(userId, code)
 
+    expect(await claimProof(userId, code)).toBe('claimed')
+    expect(await claimProof(await fixtures.user(), code)).toBe('taken')
+  })
+
+  it('refuses a code of another length than support gives out', async () => {
+    const userId = await fixtures.user()
+
+    expect(await claimProof(userId, proofCode().slice(1))).toBe('malformed')
+  })
+})
+
+describe('openReadWindow', () => {
+  it('lets an expired account read, but not upload, for two weeks', async () => {
+    const username = crypto.randomUUID()
+    const sessionId = await fixtures.session(
+      await fixtures.user({ paidUntil: expired(), username }),
+    )
+
+    const until = await openReadWindow(username)
+
+    expect(until!.getTime()).toBeGreaterThan(
+      DateTime.utc().plus({ days: 13 }).toMillis(),
+    )
+    await expect(checkCaller(sessionId)).resolves.toBeUndefined()
+    await expect(checkWriter(sessionId)).rejects.toThrow(AccountInactiveError)
+  })
+})
+
+describe('endPaidTime', () => {
+  it('suspends a paid or lifetime account at once, closing its read window', async () => {
+    const paid = crypto.randomUUID()
+    const paidSession = await fixtures.session(
+      await fixtures.user({
+        username: paid,
+        paidUntil: DateTime.utc().plus({ years: 1 }).toJSDate(),
+        readableUntil: DateTime.utc().plus({ days: 3 }).toJSDate(),
+      }),
+    )
+    const lifetime = crypto.randomUUID()
+    const lifetimeSession = await fixtures.session(
+      await fixtures.user({ username: lifetime, lifetime: true }),
+    )
+
+    expect(await endPaidTime(paid)).toBe(true)
+    expect(await endPaidTime(lifetime)).toBe(true)
+
+    await expect(checkCaller(paidSession)).rejects.toThrow(
+      AccountSuspendedError,
+    )
+    await expect(checkCaller(lifetimeSession)).rejects.toThrow(
+      AccountSuspendedError,
+    )
+  })
+
+  it('keeps the paid time of an account that already expired, so its deletion date stays', async () => {
+    const username = crypto.randomUUID()
+    const paidUntil = expired(200)
+    const userId = await fixtures.user({ username, paidUntil })
+
+    await endPaidTime(username)
+
+    const [user] = await db
+      .select({ paidUntil: users.paidUntil })
+      .from(users)
+      .where(eq(users.id, userId))
+    expect(user!.paidUntil).toEqual(paidUntil)
+  })
+
+  it('cancels the recurring payments of the account and deletes their PostFinance tokens', async () => {
+    const username = crypto.randomUUID()
+    const userId = await fixtures.user({ username, paidUntil: new Date() })
+    const tokenId = await recurringDeposit(userId)
+
+    await endPaidTime(username)
+
+    expect(deleteToken).toHaveBeenCalledWith(tokenId)
+    expect(await queued([tokenId])).toEqual([])
+    expect(
+      await db.select().from(deposits).where(eq(deposits.userId, userId)),
+    ).toEqual([])
+  })
+})
+
+describe('deleteAccount', () => {
   it('deletes the wallets the user owns for everyone, and only their own access to wallets others shared with them', async () => {
     const userId = await fixtures.user()
     const peerId = await fixtures.user()

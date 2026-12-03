@@ -92,6 +92,15 @@ export default {
     paymentRequired:
       'Sharing wallets and updating your password need time on your account.',
     /**
+     * Shown when the code the user typed to prove the account to support doesn't have the shape of one
+     */
+    proofCodeMalformed:
+      'This is not a code from support. Copy it again from your ticket.',
+    /**
+     * Shown when the code the user typed to prove the account to support was already used by another account
+     */
+    proofCodeTaken: 'This code was already used. Ask support for a new one.',
+    /**
      * Shown when a request could not reach the server
      */
     network: "Couldn't reach the server. Check your connection and try again.",
@@ -101,6 +110,12 @@ export default {
     unknown: 'Something went wrong',
   } satisfies Record<ErrorKey, string>,
   general: {
+    /**
+     * Tooltip of the link to the Naito Wallet documentation about sharing safely, section about secure channels, on the greeting page and in the greeting link modal
+     *
+     * Check official documentation name in the corresponding language
+     */
+    secureChannelsTooltip: 'How to safely share a wallet: Secure channels',
     /**
      * Shown on the login, signup and home pages to a browser that doesn't run JavaScript
      */
@@ -1488,9 +1503,13 @@ export default {
        */
       online: 'Up to date',
       /**
-       * Tooltip of the sync indicator in the header when the server refuses uploads because the account has no paid time left. Changes from the server still download, but the changes made on this device don't upload
+       * Tooltip of the sync indicator in the header when the account has no paid time left, but support lets it download for a while so the user can export their data. The changes made on this device don't upload
        */
       expired: 'Read-only: no time left',
+      /**
+       * Tooltip of the sync indicator in the header when the account has no paid time left, so nothing downloads or uploads
+       */
+      suspended: 'Not syncing: no time left',
       /**
        * Tooltip of the sync indicator in the header when the server refuses uploads because the storage of the user, or of the owner of a wallet shared with them, is full. Changes from the server still download
        */
@@ -2869,11 +2888,18 @@ export default {
        * Title of the modal showing a greeting link that was just created
        */
       title: 'Your greeting link',
-      /**
-       * Paragraph of the greeting link modal explaining how to hand the link over
-       */
-      description:
-        'Have the person you trust scan this QR code in person, or send them the link below through a secure channel.',
+      description: {
+        /**
+         * Paragraph of the greeting link modal explaining how to hand the link over
+         *
+         * A link to the Naito Wallet documentation about secure channels, named "secure channel", is interpolated as {channel}
+         */
+        base: 'Have the person you trust scan this QR code in person, or send them the link below through a {channel}.',
+        /**
+         * Name of the link to the Naito Wallet documentation about secure channels, interpolated in the paragraph of the greeting link modal that starts with "Have the person you trust scan this QR code"
+         */
+        channel: 'secure channel',
+      },
       /**
        * Label of the button that copies the greeting link to the clipboard
        */
@@ -2958,12 +2984,6 @@ export default {
        * A link to the Naito Wallet documentation about secure channels, named "Learn more", is interpolated as {more}
        */
       base: 'Only accept greetings from people you know, transmitted through secure channels. {more}',
-      /**
-       * Tooltip of the link to the Naito Wallet documentation about sharing safely, section about secure channels
-       *
-       * Check official documentation name in the corresponding language
-       */
-      moreTooltip: 'How to safely share a wallet: Secure channels',
     },
     alertSubscription: {
       neverPaid: {
@@ -2983,9 +3003,21 @@ export default {
          */
         title: 'Your time ran out on {date}',
         /**
-         * Body of the notice shown at the top of every page when the paid time and the grace period after it ended
+         * Body of the notice shown at the top of every page when the paid time and the grace period after it ended, so nothing syncs. The day we delete the account and the wallets it owns is interpolated as {date}
          */
-        description: 'Your changes stay on this device until you add time.',
+        description:
+          'Nothing syncs until you add time. We delete your account and its wallets on {date}.',
+      },
+      readWindow: {
+        /**
+         * Title of the notice shown at the top of every page when the paid time ended, but support lets the account download for a while so the user can get their data back
+         */
+        title: 'Your data is available again',
+        /**
+         * Body of that notice. The last day the account can download is interpolated as {date}
+         */
+        description:
+          'Export your wallets before {date}, or add time to sync again.',
       },
       grace: {
         /**
@@ -3710,6 +3742,52 @@ export default {
         description:
           'Your account is deleted, but we could not delete the card stored for your recurring payment. We will keep trying. Contact us if you want to be sure it is never charged again.',
       },
+    },
+    settingsSupportProof: {
+      /**
+       * Title of the settings section where the user enters a code support gave them in a ticket, to prove the account is theirs
+       */
+      title: 'Prove your account to support',
+      /**
+       * Label of the button opening the window where the user enters a code support gave them in a ticket
+       */
+      open: 'Enter a code from support',
+      /**
+       * Label of the button the user presses after reading the warning about proving the account to support, to show the field for the code
+       */
+      continue: 'I understand, continue',
+      warning: {
+        /**
+         * Title of the warning above the form proving the account to support
+         */
+        title: 'Only when support asks you to',
+        /**
+         * Description of the warning above the form proving the account to support. Proving it lets support restore access to the data or refund paid time
+         */
+        description:
+          "Naito One Support gives you a code in your ticket when they need to know which account is yours. This is needed only for a refund or to allow you to access your wallets after your subscription has expired. Never enter a code someone sends you any other way. Support still can't see your wallets, it only proves which account is yours, but you are not anonymous anymore.",
+      },
+      /**
+       * Label of the field where the user types the code support gave them
+       */
+      code: 'Code from support',
+      /**
+       * Label of the checkbox the user has to tick before proving the account to support
+       */
+      understood:
+        'I understand that using this feature breaks the anonymity of my account, but that my data remains readable only by myself.',
+      /**
+       * Label of the button that sends the code to prove the account to support
+       */
+      submit: 'Prove this account is mine',
+      /**
+       * Notification shown once the code was accepted. Support can now see which account the ticket is about
+       */
+      proven: 'The proof has been sent. Ask your support agent to check it.',
+      /**
+       * Title of the error notification when the code could not be sent
+       */
+      failed: "Couldn't send the code",
     },
     settingsPreferences: {
       /**

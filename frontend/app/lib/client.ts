@@ -540,6 +540,44 @@ export namespace users {
         cipherSuite: string
     }
 
+    /**
+     * What support sees of an account, once its owner proved it is theirs
+     */
+    export interface AccountStatus {
+        username: string
+        /**
+         * See `users.storageLimitMb`
+         */
+        storageLimitMb: number | null
+
+        /**
+         * End of the time paid for. Null if the user never paid
+         */
+        paidUntil: string | null
+
+        lifetime: boolean
+        /**
+         * See `users.readableUntil`
+         */
+        readableUntil: string | null
+    }
+
+    export interface AdminAccountParams {
+        adminToken: string
+    }
+
+    export interface AdminAccountParams {
+        adminToken: string
+    }
+
+    export interface AdminAccountParams {
+        adminToken: string
+    }
+
+    export interface AdminProofParams {
+        adminToken: string
+    }
+
     export interface CurrentUser {
         /**
          * The server's verdict on whether the account may upload, grace period included. The client trusts it over its own clock
@@ -552,11 +590,20 @@ export namespace users {
         paid: boolean
 
         /**
+         * The server's verdict on whether the account may download: it is active, or support lets it read
+         */
+        readable: boolean
+
+        /**
          * End of the time paid for. Null if the user never paid
          */
         paidUntil: string | null
 
         lifetime: boolean
+        /**
+         * See `users.readableUntil`
+         */
+        readableUntil: string | null
     }
 
     export interface DeleteAccountResponse {
@@ -592,6 +639,13 @@ export namespace users {
         cipherSuite: string
     }
 
+    export interface ProofParams {
+        /**
+         * As support gave it out, however the user typed it
+         */
+        code: string
+    }
+
     /**
      * Public keys a peer needs to encrypt for a user and verify their signatures, as base64 (docs/security-whitepaper.md, Section 7.1)
      */
@@ -603,6 +657,10 @@ export namespace users {
          * Account suite as `PBKDF_KDF_KGenE_KGenS` (docs/security-whitepaper.md, Section 4)
          */
         cipherSuite: string
+    }
+
+    export interface ReadWindow {
+        readableUntil: string
     }
 
     export interface ReplaceKeysParams {
@@ -652,13 +710,18 @@ export namespace users {
             this.baseClient = baseClient
             this.countUsers = this.countUsers.bind(this)
             this.deleteCurrent = this.deleteCurrent.bind(this)
+            this.endPaidTime = this.endPaidTime.bind(this)
             this.generateUsername = this.generateUsername.bind(this)
+            this.getAccountStatus = this.getAccountStatus.bind(this)
             this.getCurrent = this.getCurrent.bind(this)
             this.getKeyDerivation = this.getKeyDerivation.bind(this)
             this.getPublishedKeys = this.getPublishedKeys.bind(this)
+            this.openReadWindow = this.openReadWindow.bind(this)
+            this.proveAccount = this.proveAccount.bind(this)
             this.replaceKeys = this.replaceKeys.bind(this)
             this.setStorageLimit = this.setStorageLimit.bind(this)
             this.signup = this.signup.bind(this)
+            this.takeProof = this.takeProof.bind(this)
         }
 
         /**
@@ -684,12 +747,38 @@ export namespace users {
         }
 
         /**
+         * End the paid time of an account at once, and cancel its recurring payments, from the admin interface on the Naito One website. Support refunds the money separately
+         */
+        public async endPaidTime(username: string, params: AdminAccountParams): Promise<void> {
+            // Convert our params into the objects we need for the request
+            const headers = makeRecord<string, string>({
+                "x-admin-token": params.adminToken,
+            })
+
+            await this.baseClient.callTypedAPI("DELETE", `/api/users/${encodeURIComponent(username)}/paid-time`, undefined, {headers})
+        }
+
+        /**
          * Get a random free username to register with. Users don't choose their own (docs/security-whitepaper.md, Section 5.6)
          */
         public async generateUsername(): Promise<GeneratedUsername> {
             // Now make the actual call to the API
             const resp = await this.baseClient.callTypedAPI("GET", `/api/users/username`)
             return await resp.json() as GeneratedUsername
+        }
+
+        /**
+         * Get what an account paid for and may store, from the admin interface on the Naito One website
+         */
+        public async getAccountStatus(username: string, params: AdminAccountParams): Promise<AccountStatus> {
+            // Convert our params into the objects we need for the request
+            const headers = makeRecord<string, string>({
+                "x-admin-token": params.adminToken,
+            })
+
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI("GET", `/api/users/${encodeURIComponent(username)}/status`, undefined, {headers})
+            return await resp.json() as AccountStatus
         }
 
         /**
@@ -719,6 +808,29 @@ export namespace users {
             // Now make the actual call to the API
             const resp = await this.baseClient.callTypedAPI("GET", `/api/users/${encodeURIComponent(id)}/keys`)
             return await resp.json() as PublishedKeys
+        }
+
+        /**
+         * Let an expired account read for two weeks, so its owner can export their data, from the admin interface on the Naito One website
+         */
+        public async openReadWindow(username: string, params: AdminAccountParams): Promise<ReadWindow> {
+            // Convert our params into the objects we need for the request
+            const headers = makeRecord<string, string>({
+                "x-admin-token": params.adminToken,
+            })
+
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI("POST", `/api/users/${encodeURIComponent(username)}/read-window`, undefined, {headers})
+            return await resp.json() as ReadWindow
+        }
+
+        /**
+         * Prove to support that the caller's account is theirs, by entering the code support gave them in a ticket
+         * 
+         * Only needs a session, so a suspended account can prove itself to get its data back
+         */
+        public async proveAccount(params: ProofParams): Promise<void> {
+            await this.baseClient.callTypedAPI("POST", `/api/users/current/proofs`, JSON.stringify(params))
         }
 
         /**
@@ -754,6 +866,20 @@ export namespace users {
             // Now make the actual call to the API
             const resp = await this.baseClient.callTypedAPI("POST", `/api/users`, JSON.stringify(params))
             return await resp.json() as sessions.IssuedSession
+        }
+
+        /**
+         * Get the account that entered a support proof code, from the admin interface on the Naito One website. The proof is deleted, so a code works once
+         */
+        public async takeProof(code: string, params: AdminProofParams): Promise<AccountStatus> {
+            // Convert our params into the objects we need for the request
+            const headers = makeRecord<string, string>({
+                "x-admin-token": params.adminToken,
+            })
+
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI("DELETE", `/api/users/proofs/${encodeURIComponent(code)}`, undefined, {headers})
+            return await resp.json() as AccountStatus
         }
     }
 }
