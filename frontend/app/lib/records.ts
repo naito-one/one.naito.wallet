@@ -10,7 +10,8 @@ import {
   TRANSFERS,
 } from './categories'
 import { learnedRecords, samePayee } from './import/categorise'
-import { negateMoney, type Money } from './money'
+import { negateMoney, toMoney, type Money } from './money'
+import { convertMoney, rateInMain } from './rates'
 
 /**
  * Form values of a record
@@ -139,11 +140,46 @@ export async function hasRecord(tx: LocalTx, id: string): Promise<boolean> {
 }
 
 /**
+ * Get the value of the other half of a transfer of `value` from `fromAccountId` to `toAccountId`
+ *
+ * The opposite of `value`, converted at the accounts' rates when their currencies differ, and rounded to the decimals of `toAccountId`
+ */
+async function otherHalf(
+  tx: LocalTx,
+  value: Money,
+  fromAccountId: string,
+  toAccountId: string,
+): Promise<Money> {
+  const accounts = await tx
+    .select({
+      id: schema.accounts.id,
+      currency: schema.accounts.currency,
+      rate: schema.accounts.rate,
+      decimals: schema.accounts.decimals,
+      main: { currency: schema.wallets.currency, rate: schema.wallets.rate },
+    })
+    .from(schema.accounts)
+    .innerJoin(schema.wallets, eq(schema.wallets.id, schema.accounts.walletId))
+    .where(inArray(schema.accounts.id, [fromAccountId, toAccountId]))
+  const from = accounts.find((account) => account.id === fromAccountId)
+  const to = accounts.find((account) => account.id === toAccountId)
+  if (!from || !to || from.currency === to.currency) {
+    return negateMoney(value)
+  }
+  return negateMoney(
+    toMoney(
+      convertMoney(value, rateInMain(from, from.main), rateInMain(to, to.main)),
+      to.decimals,
+    ),
+  )
+}
+
+/**
  * Store a transfer as two records referencing each other, inside the caller's transaction
  *
- * `value` goes on `input.accountId` and its opposite on `toAccountId`
+ * `value` goes on `input.accountId` and `links.toValue` on `toAccountId`
  *
- * @param links Ids and `ifAbsent` for both records, set for an occurrence of a planned transfer
+ * @param links Ids and `ifAbsent` for both records, set for an occurrence of a planned transfer. Without `toValue`, the opposite of `value` at the accounts' rates
  * @returns The id of the outgoing record
  */
 export async function insertTransfer(
@@ -155,6 +191,7 @@ export async function insertTransfer(
     toId?: string
     plannedId?: string | null
     ifAbsent?: boolean
+    toValue?: Money
   } = {},
 ) {
   const fromId = links.fromId ?? crypto.randomUUID()
@@ -163,6 +200,9 @@ export async function insertTransfer(
     return fromId
   }
   const toId = links.toId ?? crypto.randomUUID()
+  const toValue =
+    links.toValue ??
+    (await otherHalf(tx, input.value, input.accountId, toAccountId))
   await insertRecord(tx, input, {
     id: fromId,
     transferId: toId,
@@ -174,7 +214,7 @@ export async function insertTransfer(
     {
       ...input,
       accountId: toAccountId,
-      value: negateMoney(input.value),
+      value: toValue,
     },
     {
       id: toId,
@@ -200,6 +240,10 @@ export interface RecordEdit {
    * An id pairs the record with a record on that account. Null soft deletes the paired record. Undefined keeps the pairing
    */
   toAccountId?: string | null
+  /**
+   * Value of the paired record. Undefined means the opposite of the record's value, at the accounts' rates
+   */
+  toValue?: Money
 }
 
 /**
@@ -231,7 +275,7 @@ export async function writeRecord(
   const transferId =
     links.toAccountId === undefined
       ? record.transferId
-      : await writePair(tx, record, fields, links.toAccountId)
+      : await writePair(tx, record, fields, links.toAccountId, links.toValue)
 
   await tx
     .update(schema.records)
@@ -251,12 +295,27 @@ export async function writeRecord(
   if (links.toAccountId !== undefined || !transferId) {
     return
   }
-  // a transfer can't be on a debt, so the debt checks below don't apply. the paired record keeps its account
+  // the paired record keeps its account. We update it even when it is deleted
+  const [pair] = await tx
+    .select({ accountId: schema.records.accountId })
+    .from(schema.records)
+    .where(
+      and(
+        eq(schema.records.id, transferId),
+        eq(schema.records.transferId, record.id),
+      ),
+    )
+  if (!pair) {
+    return
+  }
+  // a transfer can't be on a debt, so the debt checks below don't apply
   await tx
     .update(schema.records)
     .set({
       categoryId: fields.categoryId,
-      value: negateMoney(fields.value),
+      value:
+        links.toValue ??
+        (await otherHalf(tx, fields.value, fields.accountId, pair.accountId)),
       payee: fields.payee,
       description: fields.description,
       datetime: fields.datetime,
@@ -318,6 +377,7 @@ async function editCategory(
  * Update, create or delete the paired record of a transfer to match the edit
  *
  * @param toAccountId Receiving account. Null for a record without a pair
+ * @param toValue Value of the paired record. Undefined means the opposite of the record's value, at the accounts' rates
  * @returns Id of the paired record. Null if there is none
  */
 async function writePair(
@@ -325,6 +385,7 @@ async function writePair(
   record: schema.Record,
   input: RecordInput,
   toAccountId: string | null,
+  toValue: Money | undefined,
 ): Promise<string | null> {
   const held = await recordPair(tx, record)
   if (!toAccountId) {
@@ -334,6 +395,8 @@ async function writePair(
     }
     return null
   }
+  const value =
+    toValue ?? (await otherHalf(tx, input.value, input.accountId, toAccountId))
   if (!held) {
     // same planned payment as the edited record, so the schedule keeps producing both
     return insertRecord(
@@ -341,7 +404,7 @@ async function writePair(
       {
         ...input,
         accountId: toAccountId,
-        value: negateMoney(input.value),
+        value,
       },
       {
         transferId: record.id,
@@ -354,7 +417,7 @@ async function writePair(
     .set({
       accountId: toAccountId,
       categoryId: input.categoryId,
-      value: negateMoney(input.value),
+      value,
       payee: input.payee,
       description: input.description,
       datetime: input.datetime,

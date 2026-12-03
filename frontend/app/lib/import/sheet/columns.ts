@@ -65,6 +65,11 @@ function isCurrency(cell: Cell): boolean {
   return typeof cell === 'string' && /^[A-Z]{3}$/.test(cell.trim())
 }
 
+// a header names the column, so any short text without digits fits it
+function isCurrencyName(cell: Cell): boolean {
+  return typeof cell === 'string' && /^\D{1,10}$/u.test(cell.trim())
+}
+
 function isText(cell: Cell): boolean {
   return typeof cell === 'string' && !isAmount(cell) && !isDate(cell)
 }
@@ -102,7 +107,7 @@ function fits(meaning: HeaderMeaning, cells: Cell[]): boolean {
     case 'balance':
       return share(cells, isAmount) >= CONFIRMS
     case 'currency':
-      return share(cells, isCurrency) >= CONFIRMS
+      return share(cells, isCurrencyName) >= CONFIRMS
     default:
       return true
   }

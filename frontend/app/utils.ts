@@ -2,6 +2,7 @@ import Color from 'colorjs.io'
 import { Buffer } from 'buffer'
 import { z } from 'zod'
 import { nextTick } from 'vue'
+import { readDecimal } from './lib/money'
 
 export function toBase64(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString('base64')
@@ -42,6 +43,14 @@ export const coercedString = z.preprocess(
   },
   z.string(),
 )
+
+/**
+ * Whether a form field holds a number above zero, such as a rate
+ */
+export function isPositive(value: string): boolean {
+  const text = readDecimal(value)
+  return text !== null && Number(text) > 0
+}
 
 /**
  * Wait until the DOM is updated and painted

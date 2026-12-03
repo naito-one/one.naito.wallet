@@ -8,8 +8,8 @@ import type { TemplateMapping } from '../lib/import/templates'
 
 const defaultUuid = sql`uuidv4()`
 
-// 4 decimals cover every currency's minor unit, without float rounding
-const money = () => p.numeric({ precision: 19, scale: 4 })
+// 18 decimals cover the smallest unit of Ether, without float rounding. a currency's `decimals` only change how amounts are shown
+const money = () => p.numeric({ precision: 38, scale: 18 })
 
 // raw binary key/signature material, as PGlite returns bytea
 const bytea = p.customType<{ data: Uint8Array }>({
@@ -110,10 +110,21 @@ export const wallets = p.pgTable('wallets', {
   id: p.uuid().primaryKey().default(defaultUuid),
   name: p.text().notNull(),
   /**
-   * Currency of the wallet's totals, and default currency of new accounts. Totals don't convert other currencies
+   * Main currency: the currency of the wallet's totals, and default currency of new accounts. Any text, see `parseCurrency`
    */
-  // restricted to CHF/EUR/GBP/USD by the app, not by a constraint
   currency: p.text().notNull(),
+  /**
+   * Value of one unit of `currency`, in the unit every `accounts.rate` of the wallet is expressed in
+   *
+   * Changing the main currency only changes this row, so it needs none of the wallet's accounts on the device
+   */
+  // the default covers rows sealed before the column existed
+  rate: p.numeric().notNull().default('1'),
+  /**
+   * Decimals shown for amounts in `currency`, totals included. The accounts in `currency` hold the same, see `shareCurrency`
+   */
+  // the default covers rows sealed before the column existed
+  decimals: p.integer().notNull().default(2),
   /**
    * Key the ids of the default categories derive from, see `defaultCategoryId`
    */
@@ -132,8 +143,24 @@ export const accounts = p.pgTable('accounts', {
   walletId: p.uuid('wallet_id').notNull(),
   name: p.text().notNull(),
   color: p.text().notNull(),
-  // restricted to CHF/EUR/GBP/USD by the app, not by a constraint
+  /**
+   * Any text, see `parseCurrency`
+   */
   currency: p.text().notNull(),
+  /**
+   * Value of one unit of `currency`, in the same unit as `wallets.rate`. An amount converts to the main currency as `value * rate / wallets.rate`
+   *
+   * Every account of a currency holds the same rate, see `shareCurrency`
+   */
+  // the default covers rows sealed before the column existed
+  rate: p.numeric().notNull().default('1'),
+  /**
+   * Decimals shown for amounts of the account. Amounts are stored with every decimal they have
+   *
+   * Every account of a currency holds the same decimals, see `shareCurrency`
+   */
+  // the default covers rows sealed before the column existed
+  decimals: p.integer().notNull().default(2),
   created: p.timestamp({ withTimezone: true }).notNull(),
   ...syncColumns,
 })

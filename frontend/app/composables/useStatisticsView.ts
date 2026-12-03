@@ -74,8 +74,18 @@ export interface StatisticsView {
    */
   detailIds: string[]
   details: schema.Record[]
-  // totals assume every account uses it, because we don't convert currencies
+  /**
+   * Main currency of the wallet. Every amount of the view is converted to it
+   */
   currency: string
+  /**
+   * Rate of the main currency, to convert what the view doesn't hold, such as planned payments. See `wallets.rate`
+   */
+  rate: string
+  /**
+   * Decimals of the main currency, for every amount of the view
+   */
+  decimals: number
   loading: boolean
 }
 
@@ -94,7 +104,7 @@ export default function useStatisticsView(
   const statistics = useWalletStatistics(walletId, filter, labelsWanted)
   const { categories, categoriesById } = useWalletCategories(walletId)
   const { labels } = useWalletLabels(walletId)
-  const currency = useWalletCurrency(walletId)
+  const main = useMainCurrency(walletId)
 
   const syncing = useFirstSync(
     ['accounts', 'categories', 'records'],
@@ -102,7 +112,7 @@ export default function useStatisticsView(
     statistics.queries.accounts,
   )
   // every amount is shown in the currency, so the charts wait for it too
-  const loading = computed(() => syncing.value || !currency.value)
+  const loading = computed(() => syncing.value || !main.value)
 
   /**
    * Categories in the filter, and their descendants
@@ -172,7 +182,9 @@ export default function useStatisticsView(
       detailIds: statistics.detailIds.value,
       details: statistics.details.value,
       // only read once `loading` is false
-      currency: currency.value ?? '',
+      currency: main.value?.currency ?? '',
+      rate: main.value?.rate ?? '1',
+      decimals: main.value?.decimals ?? 2,
       loading: loading.value,
     }
   }

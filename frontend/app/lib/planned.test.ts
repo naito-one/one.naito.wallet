@@ -49,6 +49,8 @@ const WALLET = '00000000-0000-4000-8000-000000000001'
 const HERE = '00000000-0000-4000-8000-00000000000a'
 const THERE = '00000000-0000-4000-8000-00000000000b'
 const DEBT = '00000000-0000-4000-8000-00000000000c'
+// one EUR is worth two CHF
+const ABROAD = '00000000-0000-4000-8000-00000000000d'
 
 const MONTHLY = 'FREQ=MONTHLY'
 
@@ -62,6 +64,13 @@ const MAY = new Date('2026-05-15T10:00:00.000Z')
  * Create a wallet with two accounts, the keyed categories, one ordinary category, one label and one debt
  */
 async function wallet() {
+  await db.insert(schema.wallets).values({
+    id: WALLET,
+    name: 'Wallet',
+    currency: 'CHF',
+    idKey: new Uint8Array(32),
+    created: new Date(),
+  })
   await db.insert(schema.accounts).values(
     [HERE, THERE].map((id) => ({
       id,
@@ -72,6 +81,15 @@ async function wallet() {
       created: new Date(),
     })),
   )
+  await db.insert(schema.accounts).values({
+    id: ABROAD,
+    walletId: WALLET,
+    name: 'Euro',
+    color: '#fff',
+    currency: 'EUR',
+    rate: '2',
+    created: new Date(),
+  })
   const keyed = {
     transfers: TRANSFERS,
     debtsPaid: DEBTS_PAID,
@@ -124,7 +142,7 @@ const plan = (overrides: Partial<PlannedInput> = {}): PlannedInput => ({
   debtId: null,
   labelIds: [],
   name: 'Rent',
-  value: '-1200.0000',
+  value: '-1200.000000000000000000',
   payee: null,
   description: null,
   startDate: JANUARY,
@@ -137,7 +155,7 @@ const input = (overrides: Partial<RecordInput> = {}): RecordInput => ({
   accountId: HERE,
   categoryId: '',
   labelIds: [],
-  value: '-1200.0000',
+  value: '-1200.000000000000000000',
   payee: null,
   description: null,
   datetime: JANUARY,
@@ -223,14 +241,14 @@ describe('validating an occurrence', () => {
     const recordId = await occurrenceOf(id, FEBRUARY, 'records')
     await db
       .update(schema.records)
-      .set({ value: '-999.0000' })
+      .set({ value: '-999.000000000000000000' })
       .where(eq(schema.records.id, recordId))
 
     await db.transaction((tx) =>
       validateOccurrence(tx, planned, FEBRUARY, fields),
     )
 
-    expect((await readRecord(recordId))?.value).toBe('-999.0000')
+    expect((await readRecord(recordId))?.value).toBe('-999.000000000000000000')
   })
 
   it('writes the record again once the user has deleted the one it wrote before', async () => {
@@ -250,13 +268,13 @@ describe('validating an occurrence', () => {
     await db.transaction((tx) =>
       validateOccurrence(tx, planned, FEBRUARY, {
         ...fields,
-        value: '-7.0000',
+        value: '-7.000000000000000000',
       }),
     )
 
     expect(await readRecord(recordId)).toMatchObject({
       deleted: false,
-      value: '-7.0000',
+      value: '-7.000000000000000000',
     })
   })
 
@@ -265,11 +283,18 @@ describe('validating an occurrence', () => {
     const id = await db.transaction((tx) =>
       insertPlanned(
         tx,
-        plan({ categoryId: transfers, toAccountId: THERE, value: '-50.0000' }),
+        plan({
+          categoryId: transfers,
+          toAccountId: THERE,
+          value: '-50.000000000000000000',
+        }),
       ),
     )
     const planned = await readPlanned(id)
-    const fields = input({ categoryId: transfers, value: '-50.0000' })
+    const fields = input({
+      categoryId: transfers,
+      value: '-50.000000000000000000',
+    })
     await db.transaction((tx) =>
       validateOccurrence(tx, planned, FEBRUARY, fields),
     )
@@ -291,7 +316,11 @@ describe('validating an occurrence', () => {
     const id = await db.transaction((tx) =>
       insertPlanned(
         tx,
-        plan({ categoryId: transfers, toAccountId: THERE, value: '-50.0000' }),
+        plan({
+          categoryId: transfers,
+          toAccountId: THERE,
+          value: '-50.000000000000000000',
+        }),
       ),
     )
 
@@ -301,7 +330,11 @@ describe('validating an occurrence', () => {
         tx,
         planned,
         FEBRUARY,
-        input({ categoryId: transfers, value: '-50.0000', datetime: FEBRUARY }),
+        input({
+          categoryId: transfers,
+          value: '-50.000000000000000000',
+          datetime: FEBRUARY,
+        }),
       ),
     )
 
@@ -323,7 +356,11 @@ describe('validating an occurrence', () => {
     const id = await db.transaction((tx) =>
       insertPlanned(
         tx,
-        plan({ categoryId: transfers, toAccountId: null, value: '-50.0000' }),
+        plan({
+          categoryId: transfers,
+          toAccountId: null,
+          value: '-50.000000000000000000',
+        }),
       ),
     )
 
@@ -333,7 +370,11 @@ describe('validating an occurrence', () => {
         tx,
         planned,
         FEBRUARY,
-        input({ categoryId: transfers, value: '-50.0000', datetime: FEBRUARY }),
+        input({
+          categoryId: transfers,
+          value: '-50.000000000000000000',
+          datetime: FEBRUARY,
+        }),
       ),
     )
 
@@ -348,7 +389,11 @@ describe('validating an occurrence', () => {
     const id = await db.transaction((tx) =>
       insertPlanned(
         tx,
-        plan({ categoryId: transfers, toAccountId: THERE, value: '-50.0000' }),
+        plan({
+          categoryId: transfers,
+          toAccountId: THERE,
+          value: '-50.000000000000000000',
+        }),
       ),
     )
 
@@ -358,7 +403,11 @@ describe('validating an occurrence', () => {
         tx,
         planned,
         FEBRUARY,
-        input({ categoryId: groceries, value: '-50.0000', datetime: FEBRUARY }),
+        input({
+          categoryId: groceries,
+          value: '-50.000000000000000000',
+          datetime: FEBRUARY,
+        }),
       ),
     )
 
@@ -373,7 +422,11 @@ describe('validating an occurrence', () => {
     const id = await db.transaction((tx) =>
       insertPlanned(
         tx,
-        plan({ categoryId: groceries, debtId: DEBT, value: '-1200.0000' }),
+        plan({
+          categoryId: groceries,
+          debtId: DEBT,
+          value: '-1200.000000000000000000',
+        }),
       ),
     )
 
@@ -386,7 +439,7 @@ describe('validating an occurrence', () => {
         FEBRUARY,
         input({
           categoryId: groceries,
-          value: '1200.0000',
+          value: '1200.000000000000000000',
           datetime: FEBRUARY,
         }),
       ),
@@ -453,7 +506,11 @@ describe('validating an occurrence', () => {
     const id = await db.transaction((tx) =>
       insertPlanned(
         tx,
-        plan({ categoryId: transfers, toAccountId: THERE, value: '-50.0000' }),
+        plan({
+          categoryId: transfers,
+          toAccountId: THERE,
+          value: '-50.000000000000000000',
+        }),
       ),
     )
 
@@ -463,7 +520,11 @@ describe('validating an occurrence', () => {
         tx,
         planned,
         FEBRUARY,
-        input({ categoryId: groceries, value: '-50.0000', datetime: FEBRUARY }),
+        input({
+          categoryId: groceries,
+          value: '-50.000000000000000000',
+          datetime: FEBRUARY,
+        }),
         { toAccountId: null },
       ),
     )
@@ -476,7 +537,10 @@ describe('validating an occurrence', () => {
   it('writes both halves when the caller turns a planned expense into a transfer within the wallet', async () => {
     const { transfers, groceries } = await wallet()
     const id = await db.transaction((tx) =>
-      insertPlanned(tx, plan({ categoryId: groceries, value: '-50.0000' })),
+      insertPlanned(
+        tx,
+        plan({ categoryId: groceries, value: '-50.000000000000000000' }),
+      ),
     )
 
     const planned = await readPlanned(id)
@@ -485,7 +549,11 @@ describe('validating an occurrence', () => {
         tx,
         planned,
         FEBRUARY,
-        input({ categoryId: groceries, value: '-50.0000', datetime: FEBRUARY }),
+        input({
+          categoryId: groceries,
+          value: '-50.000000000000000000',
+          datetime: FEBRUARY,
+        }),
         { toAccountId: THERE },
       ),
     )
@@ -604,6 +672,33 @@ describe('materialising what has come due', () => {
     )
   })
 
+  it('converts a planned transfer between currencies at the rates of its accounts', async () => {
+    const { transfers } = await wallet()
+    const id = await db.transaction((tx) =>
+      insertPlanned(
+        tx,
+        plan({
+          categoryId: transfers,
+          toAccountId: ABROAD,
+          value: '-100.000000000000000000',
+          autoValidate: true,
+        }),
+      ),
+    )
+
+    await db.transaction((tx) =>
+      materialiseDue(tx, WALLET, new Date('2026-01-20T00:00:00.000Z')),
+    )
+
+    const arriving = await readRecord(
+      await occurrenceOf(id, JANUARY, 'records:in'),
+    )
+    expect(arriving).toMatchObject({
+      accountId: ABROAD,
+      value: '50.000000000000000000',
+    })
+  })
+
   it('leaves a planned payment that does not validate itself untouched', async () => {
     const { groceries } = await wallet()
     const id = await db.transaction((tx) =>
@@ -678,13 +773,13 @@ describe('materialising what has come due', () => {
     const recordId = await occurrenceOf(id, JANUARY, 'records')
     await db
       .update(schema.records)
-      .set({ value: '-1.0000', description: 'paid in cash' })
+      .set({ value: '-1.000000000000000000', description: 'paid in cash' })
       .where(eq(schema.records.id, recordId))
 
     await db.transaction((tx) => materialiseDue(tx, WALLET, now))
 
     const record = await readRecord(recordId)
-    expect(record?.value).toBe('-1.0000')
+    expect(record?.value).toBe('-1.000000000000000000')
     expect(record?.description).toBe('paid in cash')
   })
 
@@ -960,7 +1055,11 @@ describe('making an existing record recurring', () => {
     const leavingId = await db.transaction((tx) =>
       insertTransfer(
         tx,
-        input({ categoryId: transfers, value: '-50.0000', datetime: FEBRUARY }),
+        input({
+          categoryId: transfers,
+          value: '-50.000000000000000000',
+          datetime: FEBRUARY,
+        }),
         THERE,
       ),
     )
@@ -988,7 +1087,11 @@ describe('making an existing record recurring', () => {
     const recordId = await db.transaction((tx) =>
       insertRecord(
         tx,
-        input({ categoryId: transfers, value: '-50.0000', datetime: FEBRUARY }),
+        input({
+          categoryId: transfers,
+          value: '-50.000000000000000000',
+          datetime: FEBRUARY,
+        }),
         { transferId: '00000000-0000-4000-8000-0000000000ee' },
       ),
     )
@@ -1013,7 +1116,11 @@ describe('a planned payment', () => {
     const id = await db.transaction((tx) =>
       insertPlanned(
         tx,
-        plan({ categoryId: null, debtId: DEBT, value: '-50.0000' }),
+        plan({
+          categoryId: null,
+          debtId: DEBT,
+          value: '-50.000000000000000000',
+        }),
       ),
     )
     expect((await readPlanned(id)).categoryId).toBe(debtsPaid)
@@ -1023,7 +1130,11 @@ describe('a planned payment', () => {
       writePlanned(
         tx,
         planned,
-        plan({ categoryId: null, debtId: DEBT, value: '50.0000' }),
+        plan({
+          categoryId: null,
+          debtId: DEBT,
+          value: '50.000000000000000000',
+        }),
       ),
     )
     expect((await readPlanned(id)).categoryId).toBe(debtsReceived)
@@ -1184,7 +1295,11 @@ describe('listing the occurrences of a planned payment', () => {
     const id = await db.transaction((tx) =>
       insertPlanned(
         tx,
-        plan({ categoryId: transfers, toAccountId: THERE, value: '-50.0000' }),
+        plan({
+          categoryId: transfers,
+          toAccountId: THERE,
+          value: '-50.000000000000000000',
+        }),
       ),
     )
     const planned = await readPlanned(id)
@@ -1193,7 +1308,7 @@ describe('listing the occurrences of a planned payment', () => {
         tx,
         planned,
         FEBRUARY,
-        input({ categoryId: transfers, value: '-50.0000' }),
+        input({ categoryId: transfers, value: '-50.000000000000000000' }),
       ),
     )
 
@@ -1386,7 +1501,7 @@ describe('editing a record and putting it on a schedule at once', () => {
         record,
         input({
           categoryId: groceries,
-          value: '-900.0000',
+          value: '-900.000000000000000000',
           datetime: MARCH,
           description: 'Rent',
         }),
@@ -1464,7 +1579,11 @@ describe('validating one occurrence of a planned transfer', () => {
     const id = await db.transaction((tx) =>
       insertPlanned(
         tx,
-        plan({ categoryId: transfers, toAccountId: THERE, value: '-50.0000' }),
+        plan({
+          categoryId: transfers,
+          toAccountId: THERE,
+          value: '-50.000000000000000000',
+        }),
       ),
     )
     const planned = await readPlanned(id)
@@ -1475,7 +1594,7 @@ describe('validating one occurrence of a planned transfer', () => {
         tx,
         planned,
         FEBRUARY,
-        input({ categoryId: transfers, value: '-50.0000' }),
+        input({ categoryId: transfers, value: '-50.000000000000000000' }),
         { toAccountId: null },
       ),
     )

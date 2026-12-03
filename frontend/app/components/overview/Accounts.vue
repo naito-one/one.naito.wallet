@@ -96,6 +96,7 @@ const elementBaseClass = 'w-1/2 p-1 sm:w-1/3'
               :colored="false"
               :amount="account.balance"
               :currency="account.currency"
+              :decimals="account.decimals"
               class="font-medium"
             />
           </button>

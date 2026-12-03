@@ -77,6 +77,8 @@ const WALLET_ROW: schema.Wallet = {
   id: WALLET,
   name: 'Household',
   currency: 'CHF',
+  rate: '1',
+  decimals: 2,
   idKey: new Uint8Array(32).fill(1),
   created: JANUARY,
   opTime: JANUARY,
@@ -195,7 +197,7 @@ function fixture(): Map<ClientSyncTable, Row[]> {
         categoryId: GROCERIES,
         debtId: DEBT,
         name: 'Weekly shop',
-        value: '-40.0000',
+        value: '-40.000000000000000000',
         payee: null,
         description: null,
         startDate: DISMISSED_DATE,
@@ -226,7 +228,7 @@ function fixture(): Map<ClientSyncTable, Row[]> {
         debtId: null,
         transferId: null,
         plannedId: null,
-        value: '-12.3400',
+        value: '-12.340000000000000000',
         payee: 'Shop',
         description: null,
         datetime: new Date('2026-01-15T00:00:00.000Z'),
@@ -240,7 +242,7 @@ function fixture(): Map<ClientSyncTable, Row[]> {
         debtId: null,
         transferId: null,
         plannedId: null,
-        value: '-99.0000',
+        value: '-99.000000000000000000',
         payee: null,
         description: null,
         datetime: new Date('2026-03-15T00:00:00.000Z'),
@@ -453,6 +455,7 @@ describe('a wallet exported and imported again', () => {
     const input = {
       name: detection.wallet.name!,
       currency: detection.wallet.currency!,
+      decimals: detection.wallet.decimals ?? 2,
     }
     await db.transaction((tx) =>
       writeWallet(tx, COPY, input, {
@@ -471,7 +474,7 @@ describe('a wallet exported and imported again', () => {
       'Savings',
     ])
     expect(records).toHaveLength(1)
-    expect(records[0]!.value).toBe('-12.3400')
+    expect(records[0]!.value).toBe('-12.340000000000000000')
     expect(records[0]!.datetime).toEqual(new Date('2026-01-15T00:00:00.000Z'))
     expect(records[0]!.accountId).toBe(
       accounts.find((account) => account.name === 'Cash')!.id,
@@ -488,6 +491,7 @@ describe('a wallet exported and imported again', () => {
     const input = {
       name: detection.wallet.name!,
       currency: detection.wallet.currency!,
+      decimals: detection.wallet.decimals ?? 2,
     }
     await db.transaction((tx) =>
       writeWallet(tx, COPY, input, {
@@ -513,7 +517,7 @@ describe('a wallet exported and imported again', () => {
       writeWallet(
         tx,
         COPY,
-        { name: 'Copy', currency: 'CHF' },
+        { name: 'Copy', currency: 'CHF', decimals: 2 },
         {
           contents: detection.build(COPY, 'CHF'),
           seedDefaults: detection.seedDefaults,
@@ -528,7 +532,7 @@ describe('a wallet exported and imported again', () => {
     const labels = await db.select().from(schema.labels)
     expect(planned).toMatchObject({
       name: 'Weekly shop',
-      value: '-40.0000',
+      value: '-40.000000000000000000',
       recurrenceRule: 'FREQ=MONTHLY',
       timezone: 'UTC',
       startDate: DISMISSED_DATE,

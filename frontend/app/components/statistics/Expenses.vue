@@ -173,7 +173,7 @@ const pie = computed<ChartConfiguration>(() => ({
       tooltip: {
         callbacks: {
           label: (item) =>
-            `${item.label}: ${chartMoney(item.parsed, props.view.currency, numberLocale.value)}`,
+            `${item.label}: ${chartMoney(item.parsed, props.view.currency, props.view.decimals, numberLocale.value)}`,
         },
       },
     },
@@ -248,7 +248,7 @@ const stacks = computed<ChartConfiguration>(() => ({
       tooltip: {
         callbacks: {
           label: (item) =>
-            `${item.dataset.label}: ${chartMoney(item.parsed.y, props.view.currency, numberLocale.value)}`,
+            `${item.dataset.label}: ${chartMoney(item.parsed.y, props.view.currency, props.view.decimals, numberLocale.value)}`,
         },
       },
     },
@@ -339,7 +339,12 @@ const mainChart = computed<ChartConfiguration>(() => ({
       tooltip: {
         callbacks: {
           label: (item) =>
-            chartMoney(item.parsed.x, props.view.currency, numberLocale.value),
+            chartMoney(
+              item.parsed.x,
+              props.view.currency,
+              props.view.decimals,
+              numberLocale.value,
+            ),
         },
       },
     },

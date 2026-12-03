@@ -5,8 +5,9 @@ import type { ClientSyncTable, Row } from '~/sync/registry'
 import type { LocalDb, LocalTx } from '~/sync/store'
 import { DEFAULT_ACCOUNT_COLOR } from '../accounts'
 import { categoryDepth, MAX_CATEGORY_DEPTH } from '../categories'
+import { parseCurrency, standardDecimals } from '../currencies'
 import { labelColor } from '../labels'
-import { moneyToNumber, type Money } from '../money'
+import { moneyDecimals, moneyToNumber, type Money } from '../money'
 import { insertRecord } from '../records'
 import { derivedId } from '../uuid'
 import { createCategoriser, type Categoriser } from './categorise'
@@ -37,6 +38,10 @@ export interface SourceEntity {
    * Currency of an account. Null when the file has none
    */
   currency?: string | null
+  /**
+   * Decimals of an account in a wallet export
+   */
+  decimals?: number
   color?: string
   icon?: string
   /**
@@ -59,7 +64,10 @@ export interface Sources {
 /**
  * The wallet an import writes into
  */
-export type ImportWallet = Pick<schema.Wallet, 'id' | 'idKey' | 'currency'>
+export type ImportWallet = Pick<
+  schema.Wallet,
+  'id' | 'idKey' | 'currency' | 'rate' | 'decimals'
+>
 
 /**
  * One record of the file, with its account, category and labels still the file's
@@ -376,13 +384,20 @@ async function resolve(
       continue
     }
     const id = newId(source)
+    const values = drafts.flat().filter((draft) => draft.account === source.id)
+    const given =
+      source.currency ?? values.find((draft) => draft.currency)?.currency
     const currency =
-      source.currency ??
-      drafts
-        .flat()
-        .find((draft) => draft.account === source.id && draft.currency)
-        ?.currency ??
+      (given &&
+        parseCurrency(given, [
+          wallet.currency,
+          ...own.accounts.map((account) => account.currency),
+        ])) ||
       wallet.currency
+    const shared =
+      currency === wallet.currency
+        ? wallet
+        : own.accounts.find((account) => account.currency === currency)
     targets.accounts.set(source.id, id)
     created.accounts.set(id, {
       id,
@@ -390,6 +405,18 @@ async function resolve(
       name: source.name,
       color: source.color ?? DEFAULT_ACCOUNT_COLOR,
       currency,
+      // a currency new to the wallet starts at one unit of the main currency. The user corrects it on the account
+      rate: shared?.rate ?? wallet.rate,
+      // a currency new to the wallet shows every decimal its rows have
+      decimals:
+        shared?.decimals ??
+        source.decimals ??
+        Math.max(
+          standardDecimals(currency),
+          ...values.map((draft) =>
+            draft.value ? moneyDecimals(draft.value) : 0,
+          ),
+        ),
       created: source.created ?? now,
     })
   }

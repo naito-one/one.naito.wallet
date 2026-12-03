@@ -36,12 +36,20 @@ export default {
      * Generic message for validating a field that counts something, so it has to be a whole number of at least 1
      */
     count: 'Must be a whole number of at least 1',
+    /**
+     * Generic message for validating a field that has to be a number above zero, such as an exchange rate
+     */
+    positive: 'Must be a number above 0',
   },
   errors: {
     /**
      * Shown when signing up with a username another account already has
      */
     usernameTaken: 'This username is already taken. Generate another one.',
+    /**
+     * Shown when a client makes too many signup, login or username requests in a short time, so the server refuses more for a while
+     */
+    tooManyRequests: 'Too many attempts. Try again in a few minutes.',
     /**
      * Shown when logging in with a username that has no account, or with the wrong password
      */
@@ -343,24 +351,6 @@ export default {
      */
     takeOverUnderstand:
       "I understand that changes only the other device holds and rows already rotated that this device doesn't hold are lost for good",
-    currencies: {
-      /**
-       * Name of the CHF currency, shown beside the currency code in the account form
-       */
-      CHF: 'Swiss franc',
-      /**
-       * Name of the EUR currency, shown beside the currency code in the account form
-       */
-      EUR: 'Euro',
-      /**
-       * Name of the GBP currency, shown beside the currency code in the account form
-       */
-      GBP: 'Pound sterling',
-      /**
-       * Name of the USD currency, shown beside the currency code in the account form
-       */
-      USD: 'US dollar',
-    },
     /**
      * Label of the button that closes a modal showing information, where there is nothing to cancel
      */
@@ -540,6 +530,20 @@ export default {
      * Label of the currency field of every form that has one: the wallet and account forms
      */
     currency: 'Currency',
+    /**
+     * Label of the currency field of the wallet forms. The wallet's totals are shown in this currency, converting the accounts in other currencies
+     */
+    mainCurrency: 'Main currency',
+    /**
+     * Description under the main currency field of the wallet forms
+     */
+    mainCurrencyDescription:
+      'Currency in which to show totals, debts and statistics. Can be changed at any time. Accounts can be in any currencies regardless',
+    /**
+     * Warning in the forms importing a file whose accounts are in several currencies, listed as {currencies}. An account in a currency new to the wallet is converted one to one until the user sets its exchange rate
+     */
+    checkRates:
+      'This file holds accounts in {currencies}. Check the exchange rate of each account once imported.',
     /**
      * Label of the colour field of every form that has one: the account and label forms
      */
@@ -1435,6 +1439,15 @@ export default {
        */
       openingBalance: 'Opening balance',
       /**
+       * Label of the exchange rate field of an account in another currency than the wallet's main currency: what one unit of the account's currency, interpolated as {currency}, is worth in the main currency, interpolated as {main}
+       */
+      rate: 'Value of 1 {currency} in {main}',
+      /**
+       * Description under the exchange rate field of the account form. Every account of the currency, interpolated as {currency}, shares one rate
+       */
+      rateDescription:
+        'Every account in {currency} shares this rate, so changing it here changes it for all of them',
+      /**
        * Description under the opening balance field, explaining that it is stored as an ordinary record and is edited there afterwards
        */
       openingBalanceDescription:
@@ -1642,6 +1655,22 @@ export default {
        */
       clear: 'Clear',
     },
+    currencyInput: {
+      /**
+       * Option of the field next to the currency picker, setting how many decimals the amounts of that currency show. The number is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      decimals: '{count} decimal | {count} decimals',
+      /**
+       * Accessible name of the field next to the currency picker, setting how many decimals the amounts of that currency show
+       */
+      decimalsLabel: 'Decimals',
+    },
+    rateSearchButton: {
+      /**
+       * Tooltip and accessible name of the button next to an exchange rate field. It opens a web search for what one unit of {from} is worth in {to}
+       */
+      label: 'Look up the rate of {from} in {to} anonymously',
+    },
     recordFormModal: {
       /**
        * Title and submit button of the form when the new entry creates a debt and is a planned payment at the same time
@@ -1655,6 +1684,14 @@ export default {
        * Label of the account a transfer puts money into
        */
       toAccount: 'To account',
+      /**
+       * Label of the amount arriving on the other account of a transfer between accounts of different currencies
+       */
+      toAmount: 'Received amount',
+      /**
+       * Label of the exchange rate of a transfer between accounts of different currencies: how much arrives for one unit sent. Changing it doesn't change the rate of the accounts
+       */
+      transferRate: 'Exchange rate',
       /**
        * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
        */
@@ -2039,9 +2076,9 @@ export default {
          */
         takeOverRotation: 'Take over the key rotation',
         /**
-         * Tooltip of the button that opens the modal to rename a wallet
+         * Tooltip of the button that opens the modal to rename a wallet and change it's currency
          */
-        rename: 'Rename',
+        edit: 'Edit',
         /**
          * Tooltip of the button that writes a wallet to a file the user downloads, and the label of that action in the overflow menu
          */
@@ -2509,11 +2546,15 @@ export default {
       /**
        * Title of the modal that renames a wallet
        */
-      title: 'Rename wallet',
+      title: 'Edit wallet',
       /**
        * Label of the button that submits the wallet rename form
        */
       save: 'Save',
+      /**
+       * Label of the field shown when the user changes the main currency of a wallet: what one unit of the new main currency, interpolated as {currency}, is worth in the previous one, interpolated as {previous}
+       */
+      rate: 'Value of 1 {currency} in {previous}',
       /**
        * Title of the error notification shown when the wallet could not be renamed
        */

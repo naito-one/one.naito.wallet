@@ -115,6 +115,7 @@ function openWith(account: AccountWithBalance | null) {
               :colored="false"
               :amount="account.balance"
               :currency="account.currency"
+              :decimals="account.decimals"
               class="shrink-0"
             />
             <UIcon class="w-13" name="material-symbols:edit-outline-rounded" />

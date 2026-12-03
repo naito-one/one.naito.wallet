@@ -1,4 +1,16 @@
-import { and, desc, eq, inArray, lte, not, sql, type SQL } from 'drizzle-orm'
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  lte,
+  ne,
+  not,
+  or,
+  sql,
+  type AnyColumn,
+  type SQL,
+} from 'drizzle-orm'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import type { LocalTx } from '~/sync/store'
@@ -6,10 +18,12 @@ import { ADJUSTMENTS, findKeyedCategory } from './categories'
 import {
   addMoney,
   isZeroMoney,
+  MONEY_TYPE,
   subtractMoney,
   ZERO_MONEY,
   type Money,
 } from './money'
+import { toRate } from './rates'
 import { insertRecord } from './records'
 
 /**
@@ -26,16 +40,6 @@ export interface BalanceInput {
 }
 
 /**
- * Currencies offered for accounts. Not enforced by the schema, so a synced row may have another one
- */
-export const CURRENCIES = ['CHF', 'EUR', 'GBP', 'USD'] as const
-
-/**
- * Default currency for new wallets and accounts
- */
-export const DEFAULT_CURRENCY = CURRENCIES[0]
-
-/**
  * Default colour for new accounts and imported accounts without a colour
  */
 export const DEFAULT_ACCOUNT_COLOR = '#bf1e4e'
@@ -44,10 +48,75 @@ export interface AccountInput {
   name: string
   color: string
   currency: string
+  /**
+   * Value of one unit of `currency` in the wallet's main currency. Shared by every account of the currency, see `shareCurrency`
+   */
+  rate: number
+  /**
+   * Decimals shown for amounts in `currency`. Shared by every account of the currency, see `shareCurrency`
+   */
+  decimals: number
+}
+
+/**
+ * Give every account of `currency` in the wallet the rate `rate`, in the wallet's main currency, and the decimals `decimals`
+ *
+ * For the main currency, the wallet gets the decimals too. Shared, so a currency converts and shows the same whichever account it is on. Concurrent edits on two devices can still leave two values, until the next edit of either
+ */
+async function shareCurrency(
+  tx: LocalTx,
+  walletId: string,
+  {
+    currency,
+    rate,
+    decimals,
+  }: Pick<AccountInput, 'currency' | 'rate' | 'decimals'>,
+) {
+  const [wallet] = await tx
+    .select({
+      currency: schema.wallets.currency,
+      rate: schema.wallets.rate,
+      decimals: schema.wallets.decimals,
+    })
+    .from(schema.wallets)
+    .where(eq(schema.wallets.id, walletId))
+  if (!wallet) {
+    throw new Error(`No wallet ${walletId} to value ${currency} against`)
+  }
+  if (wallet.currency === currency && wallet.decimals !== decimals) {
+    await tx
+      .update(schema.wallets)
+      .set({ decimals })
+      .where(eq(schema.wallets.id, walletId))
+  }
+  const shared = toRate(rate * Number(wallet.rate))
+  await tx
+    .update(schema.accounts)
+    .set({ rate: shared, decimals })
+    .where(
+      and(
+        eq(schema.accounts.walletId, walletId),
+        eq(schema.accounts.currency, currency),
+        not(schema.accounts.deleted),
+        // skip accounts already holding these values, because a synced write wins over a concurrent edit of that account
+        // the form shows a rate with 12 significant digits, so a rate it writes back differs by float noise
+        or(
+          sql`abs(${schema.accounts.rate} / ${shared}::numeric - 1) > 1e-9`,
+          ne(schema.accounts.decimals, decimals),
+        ),
+      ),
+    )
+}
+
+/**
+ * Convert an amount of an account to the wallet's main currency, as a column of a query joining `accounts` and `wallets`. See `rateInMain`
+ */
+export function inMainCurrency(value: SQL | AnyColumn): SQL<Money> {
+  return sql<Money>`(case when ${schema.accounts.currency} = ${schema.wallets.currency} then ${value} else ${value} * ${schema.accounts.rate} / ${schema.wallets.rate} end)::${sql.raw(MONEY_TYPE)}`
 }
 
 function balanceWhere(bound: SQL): SQL<Money> {
-  return sql<Money>`coalesce(sum(${schema.records.value}) filter (where not ${schema.records.deleted} and ${bound}), 0)::numeric(19, 4)`
+  return sql<Money>`coalesce(sum(${schema.records.value}) filter (where not ${schema.records.deleted} and ${bound}), 0)::${sql.raw(MONEY_TYPE)}`
 }
 
 /**
@@ -189,6 +258,7 @@ export async function createAccount(
       currency: input.currency,
       created: new Date(),
     })
+    await shareCurrency(tx, walletId, input)
     if (openingBalance) {
       await writeAccountBalance(
         tx,
@@ -210,10 +280,15 @@ export async function writeAccount(
   input: AccountInput,
   balance: BalanceInput | null,
 ): Promise<void> {
-  await tx
+  const [account] = await tx
     .update(schema.accounts)
     .set({ name: input.name, color: input.color, currency: input.currency })
     .where(eq(schema.accounts.id, id))
+    .returning({ walletId: schema.accounts.walletId })
+  if (!account) {
+    throw new Error(`No account ${id} in this device's copy of the wallet`)
+  }
+  await shareCurrency(tx, account.walletId, input)
   if (balance) {
     await writeAccountBalance(tx, id, balance.value, balance.datetime)
   }
@@ -228,6 +303,25 @@ export async function updateAccount(
   balance: BalanceInput | null,
 ) {
   await db.transaction((tx) => writeAccount(tx, id, input, balance))
+}
+
+/**
+ * Get the rate and decimals the accounts of each currency share in a wallet, by currency
+ */
+export async function sharedCurrencies(
+  walletId: string,
+): Promise<Map<string, { rate: string; decimals: number }>> {
+  const rows = await db
+    .selectDistinctOn([schema.accounts.currency], {
+      currency: schema.accounts.currency,
+      rate: schema.accounts.rate,
+      decimals: schema.accounts.decimals,
+    })
+    .from(schema.accounts)
+    .where(
+      and(eq(schema.accounts.walletId, walletId), not(schema.accounts.deleted)),
+    )
+  return new Map(rows.map(({ currency, ...shared }) => [currency, shared]))
 }
 
 /**

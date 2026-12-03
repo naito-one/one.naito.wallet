@@ -31,7 +31,7 @@ const emit = defineEmits<{
   offline: [keep: boolean]
   takeOverRotation: []
   share: []
-  rename: []
+  edit: []
   fork: []
   export: []
   delete: []
@@ -183,10 +183,10 @@ const actions = computed<Action[]>(() => {
     },
     {
       icon: 'material-symbols:edit-outline-rounded',
-      text: t('components.walletEntry.actions.rename'),
+      text: t('components.walletEntry.actions.edit'),
       disabled: !item.canWrite || item.unopened || !canModify(item),
       overflow: true,
-      select: () => emit('rename'),
+      select: () => emit('edit'),
     },
     {
       icon: 'material-symbols:download-rounded',

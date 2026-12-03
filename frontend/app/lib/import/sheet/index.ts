@@ -1,9 +1,10 @@
-import { addMoney, negateMoney, toMoney, type Money } from '../../money'
-import type { Layout } from './columns'
+import { parseCurrency } from '../../currencies'
+import { addMoney, negateMoney, type Money } from '../../money'
 import type { Role } from './keywords'
 import type { Sheet } from './read'
 import { cleanText } from './text'
 import {
+  amountCurrency,
   parseAmount,
   parseDate,
   type Cell,
@@ -88,6 +89,18 @@ export function readRows(sheet: Sheet, settings: ReadSettings): SourceRow[] {
     columnsOf(role)
       .map((c) => parseAmount(cells[c] ?? null, decimal))
       .find((value) => value !== null) ?? null
+  const currencyOf = (cells: Cell[]) => {
+    const written = textOf(cells, 'currency')
+    if (written) {
+      return parseCurrency(written, [])
+    }
+    const amounts = (['amount', 'credit', 'debit'] as const).flatMap(columnsOf)
+    return (
+      amounts
+        .map((c) => amountCurrency(cells[c] ?? null))
+        .find((currency) => currency !== null) ?? null
+    )
+  }
 
   // a bank writes its debits either negative or positive, and a credit can be a negative reversal. Each column follows the sign most of its values have
   const flips = (role: 'credit' | 'debit') => {
@@ -110,7 +123,7 @@ export function readRows(sheet: Sheet, settings: ReadSettings): SourceRow[] {
       const debit = signed(amountOf(cells, 'debit'), flipDebit)
       value =
         credit !== null && debit !== null
-          ? toMoney(addMoney(credit, debit))
+          ? addMoney(credit, debit)
           : (credit ?? debit)
     }
     let payee = textOf(cells, 'payee')
@@ -136,7 +149,7 @@ export function readRows(sheet: Sheet, settings: ReadSettings): SourceRow[] {
         .split(/[,;|\n]/)
         .map((label) => label.trim())
         .filter(Boolean),
-      currency: textOf(cells, 'currency')?.toUpperCase() ?? null,
+      currency: currencyOf(cells),
       text,
     }
   })

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { DateTime } from 'luxon'
-import { CURRENCIES } from '~/lib/accounts'
 import type { Occurrence } from '~/lib/planned'
 import {
   dismissPlannedOccurrence,
@@ -74,12 +73,6 @@ watchEffect(() => {
     void notFound(walletId.value)
   }
 })
-
-const currency = computed(
-  () =>
-    accountsById.value.get(payment.value?.accountId ?? '')?.currency ??
-    CURRENCIES[0],
-)
 
 // occurrences are built from several queries. We wait for all of them, otherwise an occurrence shows as pending before its record loads
 const occurrences = computed(() =>
@@ -182,7 +175,7 @@ async function onToggleArchived() {
         v-else
         :planned="payment"
         :category="categoriesById.get(payment.categoryId)"
-        :currency="currency"
+        :account="accountsById.get(payment.accountId)"
         :pending-known="!loading && materialised"
       />
     </div>

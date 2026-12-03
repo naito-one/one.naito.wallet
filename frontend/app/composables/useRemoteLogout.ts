@@ -1,7 +1,9 @@
-import { loggedOutElsewhere } from '~/lib/session'
+import { loggedOutElsewhere, session } from '~/lib/session'
+
+const TOAST_ID = 'logged-out-elsewhere'
 
 /**
- * Tell the user their session was ended on another device, and send them to the login page
+ * Tell the user their session was ended on another device, and send them to the login page. The message stays until they log in again
  *
  * Called from `app.vue`, so it works on every page
  */
@@ -19,6 +21,7 @@ export default function useRemoteLogout() {
       }
       loggedOutElsewhere.value = false
       toast.add({
+        id: TOAST_ID,
         title: t('general.loggedOutElsewhere.title'),
         description: t('general.loggedOutElsewhere.description'),
         color: 'warning',
@@ -29,4 +32,10 @@ export default function useRemoteLogout() {
     },
     { immediate: true },
   )
+
+  watch(session, (current) => {
+    if (current) {
+      toast.remove(TOAST_ID)
+    }
+  })
 }

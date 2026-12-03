@@ -532,6 +532,8 @@ function account(overrides: Partial<schema.Account> = {}): schema.Account {
     name: 'Cash',
     color: 'green',
     currency: 'CHF',
+    rate: '1',
+    decimals: 2,
     created: JANUARY,
     opTime: JANUARY,
     deleted: false,
@@ -550,7 +552,7 @@ function record(overrides: Partial<schema.Record> = {}): schema.Record {
     debtId: null,
     transferId: null,
     plannedId: null,
-    value: '12.5000',
+    value: '12.500000000000000000',
     payee: null,
     description: null,
     datetime: JANUARY,
@@ -3124,7 +3126,11 @@ describe('status', () => {
     await engine.start(USER)
     await synced(USER)
 
-    const walletId = await createWallet({ name: 'Travel', currency: 'CHF' })
+    const walletId = await createWallet({
+      name: 'Travel',
+      currency: 'CHF',
+      decimals: 2,
+    })
     engine.setDemand('test', [walletId])
     // the upload waits for its acknowledgement, so the engine never goes idle
     await server.until(() => server.log.includes(`send ${USER}`))
@@ -3137,7 +3143,11 @@ describe('status', () => {
     await engine.start(USER)
     await synced(USER)
 
-    const walletId = await createWallet({ name: 'Travel', currency: 'CHF' })
+    const walletId = await createWallet({
+      name: 'Travel',
+      currency: 'CHF',
+      decimals: 2,
+    })
     engine.setDemand('test', [walletId, WALLET])
     await until(() => engine.status.accountInactive)
     await server.until(() => server.opened(USER).length === 2)
@@ -3161,7 +3171,11 @@ describe('status', () => {
     await engine.start(USER)
     await synced(USER)
 
-    const walletId = await createWallet({ name: 'Travel', currency: 'CHF' })
+    const walletId = await createWallet({
+      name: 'Travel',
+      currency: 'CHF',
+      decimals: 2,
+    })
     engine.setDemand('test', [walletId])
     await until(() => engine.status.clockAhead)
     await engine.idle()
@@ -3177,7 +3191,11 @@ describe('status', () => {
     server.unreachable.add(USER)
     await engine.start(USER)
 
-    const walletId = await createWallet({ name: 'Travel', currency: 'CHF' })
+    const walletId = await createWallet({
+      name: 'Travel',
+      currency: 'CHF',
+      decimals: 2,
+    })
     engine.setDemand('test', [walletId])
     await until(() => engine.status.offline)
     await engine.idle()
@@ -4329,7 +4347,11 @@ describe('forking', () => {
 
 describe('creating a wallet', () => {
   it('records the grant claiming a new wallet as its key source in the same write', async () => {
-    const walletId = await createWallet({ name: 'Travel', currency: 'CHF' })
+    const walletId = await createWallet({
+      name: 'Travel',
+      currency: 'CHF',
+      decimals: 2,
+    })
 
     const [grant] = await db
       .select()
@@ -4355,7 +4377,11 @@ describe('a wallet created while logged out', () => {
     })
     await endSession()
 
-    const offline = await createWallet({ name: 'Offline', currency: 'CHF' })
+    const offline = await createWallet({
+      name: 'Offline',
+      currency: 'CHF',
+      decimals: 2,
+    })
 
     expect(
       await db
@@ -4388,7 +4414,11 @@ describe('a wallet created while logged out', () => {
 
   it('is hard deleted', async () => {
     await endSession()
-    const offline = await createWallet({ name: 'Offline', currency: 'CHF' })
+    const offline = await createWallet({
+      name: 'Offline',
+      currency: 'CHF',
+      decimals: 2,
+    })
 
     await deleteWallet(offline)
 

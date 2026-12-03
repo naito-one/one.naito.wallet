@@ -59,7 +59,12 @@ const sides = computed<ChartConfiguration>(() => ({
       tooltip: {
         callbacks: {
           label: (item) =>
-            chartMoney(item.parsed.x, props.view.currency, numberLocale.value),
+            chartMoney(
+              item.parsed.x,
+              props.view.currency,
+              props.view.decimals,
+              numberLocale.value,
+            ),
         },
       },
     },
@@ -104,7 +109,7 @@ const trend = computed<ChartConfiguration>(() => ({
       tooltip: {
         callbacks: {
           label: (item) =>
-            `${item.dataset.label}: ${chartMoney(item.parsed.y, props.view.currency, numberLocale.value)}`,
+            `${item.dataset.label}: ${chartMoney(item.parsed.y, props.view.currency, props.view.decimals, numberLocale.value)}`,
         },
       },
     },
@@ -173,7 +178,7 @@ const comparison = computed<ChartConfiguration>(() => ({
       tooltip: {
         callbacks: {
           label: (item) =>
-            `${item.dataset.label}: ${chartMoney(item.parsed.y, props.view.currency, numberLocale.value)}`,
+            `${item.dataset.label}: ${chartMoney(item.parsed.y, props.view.currency, props.view.decimals, numberLocale.value)}`,
         },
       },
     },
@@ -189,6 +194,7 @@ const comparison = computed<ChartConfiguration>(() => ({
           :title="$t('components.statisticsCashFlow.title')"
           :amount="now.net"
           :currency="view.currency"
+          :decimals="view.decimals"
           :previous="before.net"
           colored
         />
@@ -196,12 +202,14 @@ const comparison = computed<ChartConfiguration>(() => ({
           :title="$t('components.statisticsCashFlow.income')"
           :amount="now.income"
           :currency="view.currency"
+          :decimals="view.decimals"
           :previous="before.income"
         />
         <StatisticsFigure
           :title="$t('components.statisticsCashFlow.expense')"
           :amount="now.expense"
           :currency="view.currency"
+          :decimals="view.decimals"
           :previous="before.expense"
           spending
         />

@@ -1,8 +1,10 @@
 import { getTableColumns } from 'drizzle-orm'
 import type { PgColumn } from 'drizzle-orm/pg-core'
-import type { ClientSyncTable, Row } from '~/sync/registry'
+import { contentRows, type ClientSyncTable, type Row } from '~/sync/registry'
 import { fromBase64, toBase64 } from '~/utils'
 import { isUuid } from '~/lib/shared'
+import { standardDecimals } from '../currencies'
+import { moneyDecimals, type Money } from '../money'
 import { ImportError } from './types'
 
 // set by the triggers on every write, so files don't carry them
@@ -13,6 +15,66 @@ const STAMPED_KEYS = ['opTime', 'deleted']
  */
 // every row belongs to the wallet of the envelope, so repeating its id would only make the file bigger
 const WALLET_KEY = 'walletId'
+
+/**
+ * Get the currencies of the accounts among `contents`, sorted
+ */
+export function accountCurrencies(
+  contents: Map<ClientSyncTable, Row[]>,
+): string[] {
+  const currencies = contentRows(contents, 'accounts').map(
+    (account) => account.currency,
+  )
+  return [
+    ...new Set(
+      currencies.filter((currency): currency is string => Boolean(currency)),
+    ),
+  ].sort()
+}
+
+/**
+ * Give the accounts among `contents` the decimals of their currency, shared like `shareCurrency` does
+ *
+ * The main currency takes the wallet's decimals. Any other currency keeps the decimals a file gave one of its accounts, or shows every decimal its records have
+ */
+export function shareDecimals(
+  contents: Map<ClientSyncTable, Row[]>,
+  main: { currency: string; decimals: number },
+) {
+  const accounts = contentRows(contents, 'accounts')
+  const currencyOf = new Map(
+    accounts.map((account) => [account.id, account.currency as string]),
+  )
+  const decimals = new Map([[main.currency, main.decimals]])
+  for (const account of accounts) {
+    if (
+      typeof account.decimals === 'number' &&
+      !decimals.has(account.currency as string)
+    ) {
+      decimals.set(account.currency as string, account.decimals)
+    }
+  }
+  const needed = new Map<string, number>()
+  for (const record of contentRows(contents, 'records')) {
+    const currency = currencyOf.get(record.accountId as string)
+    if (currency !== undefined && !decimals.has(currency)) {
+      needed.set(
+        currency,
+        Math.max(
+          needed.get(currency) ?? standardDecimals(currency),
+          moneyDecimals(record.value as Money),
+        ),
+      )
+    }
+  }
+  for (const account of accounts) {
+    const currency = account.currency as string
+    account.decimals =
+      decimals.get(currency) ??
+      needed.get(currency) ??
+      standardDecimals(currency)
+  }
+}
 
 /**
  * Returns true if a file carries `key`, instead of the database or the envelope

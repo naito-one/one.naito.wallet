@@ -200,6 +200,7 @@ const billedAmount = computed(() =>
   formatMoney(
     ((state.interval ?? 0) * MONTHLY_PRICE) / 100,
     'CHF',
+    2,
     numberLocale.value,
   ),
 )
@@ -381,7 +382,7 @@ async function onSubmit() {
               :text="
                 !isMethodDisabled(method.id)
                   ? method.name
-                  : `${method.name} - ${t(isMethodDisabled(method.id)!, { min: formatMoney(PROVIDER_MINIMUM / 100, 'CHF', numberLocale) })}`
+                  : `${method.name} - ${t(isMethodDisabled(method.id)!, { min: formatMoney(PROVIDER_MINIMUM / 100, 'CHF', 2, numberLocale) })}`
               "
             >
               <!-- contrast((1-t)/(1+t)), brightness(1+t). The tooltip's sideOffset of -8 cancels the 16px p-4 padding and keeps UTooltip's default 8px gap from the logo -->
@@ -432,7 +433,7 @@ async function onSubmit() {
           arrow
           :text="`${t(
             `components.depositModal.method.${state.method}.name`,
-          )} - ${isMethodDisabled(state.method) ? t(isMethodDisabled(state.method)!, { min: formatMoney(PROVIDER_MINIMUM / 100, 'CHF', numberLocale) }) : ''}`"
+          )} - ${isMethodDisabled(state.method) ? t(isMethodDisabled(state.method)!, { min: formatMoney(PROVIDER_MINIMUM / 100, 'CHF', 2, numberLocale) }) : ''}`"
         >
           <UButton
             type="submit"

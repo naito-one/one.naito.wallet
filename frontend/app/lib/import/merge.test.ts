@@ -41,6 +41,8 @@ const WALLET = {
   id: '00000000-0000-4000-8000-000000000001',
   idKey: new Uint8Array(32).fill(7),
   currency: 'CHF',
+  rate: '1',
+  decimals: 2,
 }
 
 const uuid = (n: number) =>
@@ -72,7 +74,7 @@ const recordRow = (id: string, over: Record<string, unknown> = {}) => ({
   id,
   accountId: CASH,
   categoryId: SHOPPING,
-  value: '-12.0000',
+  value: '-12.000000000000000000',
   payee: 'Bookshop',
   datetime: '2026-03-01T10:00:00.000Z',
   created: CREATED,
@@ -107,7 +109,10 @@ function exportFile(contents: Record<string, unknown[]>) {
 }
 
 const BASIC = exportFile({
-  records: [recordRow(uuid(200)), recordRow(uuid(201), { value: '-3.0000' })],
+  records: [
+    recordRow(uuid(200)),
+    recordRow(uuid(201), { value: '-3.000000000000000000' }),
+  ],
   record_labels: [{ id: uuid(300), recordId: uuid(200), labelId: HOLIDAY }],
 })
 
@@ -213,13 +218,13 @@ describe('merging a wallet export', () => {
         recordRow(uuid(210), {
           categoryId: TRANSFERS_CATEGORY,
           transferId: uuid(211),
-          value: '-50.0000',
+          value: '-50.000000000000000000',
         }),
         recordRow(uuid(211), {
           accountId: SAVINGS,
           categoryId: TRANSFERS_CATEGORY,
           transferId: uuid(210),
-          value: '50.0000',
+          value: '50.000000000000000000',
         }),
       ],
     })
@@ -344,7 +349,7 @@ describe('merging a wallet export', () => {
           accountId: CASH,
           categoryId: SHOPPING,
           name: 'Magazine',
-          value: '-12.0000',
+          value: '-12.000000000000000000',
           startDate: start.toISOString(),
           recurrenceRule: 'FREQ=MONTHLY',
           timezone: 'Europe/Zurich',

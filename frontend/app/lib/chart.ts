@@ -146,7 +146,8 @@ export const CHART_COLORS = {
 export function chartMoney(
   value: number | null,
   currency: string,
+  decimals: number,
   locale: string,
 ): string {
-  return formatMoney(value ?? 0, currency, locale)
+  return formatMoney(value ?? 0, currency, decimals, locale)
 }

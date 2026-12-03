@@ -19,17 +19,17 @@ describe('amounts', () => {
     ['(35.45)', '.', '-35.45'],
     ['35.45-', '.', '-35.45'],
     ['−35.45', '.', '-35.45'],
-    ['+5', '.', '5.00'],
+    ['+5', '.', '5'],
     ['CHF 35.45', '.', '35.45'],
     ['-€12,00', ',', '-12.00'],
-    ['$ 1,000', '.', '1000.00'],
+    ['$ 1,000', '.', '1000'],
   ] as const)('reads %s with %s as decimal mark', (text, decimal, money) => {
     expect(parseAmount(text, decimal)).toBe(money)
   })
 
   it('reads a number cell as is', () => {
     expect(parseAmount(-35.45, '.')).toBe('-35.45')
-    expect(parseAmount(1100, ',')).toBe('1100.00')
+    expect(parseAmount(1100, ',')).toBe('1100')
   })
 
   it('reads an empty or textual cell as no amount', () => {

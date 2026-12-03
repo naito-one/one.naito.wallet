@@ -94,6 +94,7 @@ const date = computed(() =>
       <Money
         :amount="record.value"
         :currency="account.currency"
+        :decimals="account.decimals"
         class="font-medium"
       />
       <!-- TODO maybe: intermediary value -->

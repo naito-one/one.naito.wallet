@@ -13,6 +13,7 @@ import * as schema from '~/db/schema'
 import {
   balanceAsOf,
   balanceBefore,
+  inMainCurrency,
   type AccountWithBalance,
 } from '~/lib/accounts'
 import { ADJUSTMENTS, TRANSFERS } from '~/lib/categories'
@@ -41,7 +42,7 @@ export type StatisticsRow = StatisticsRecord & {
 }
 
 /**
- * Account with its current balance, and its balances at the start and end of the shown period
+ * Account with its current balance, and its balances at the start and end of the shown period, all in the wallet's main currency
  */
 export type AccountBalances = AccountWithBalance & {
   opening: Money
@@ -65,6 +66,8 @@ function sumMoney(values: Iterable<Money>): Money {
 
 /**
  * Query the data of the statistics page, filtered in SQL by the span and the text only
+ *
+ * Every amount is converted to the wallet's main currency, so records and balances of every account add up
  *
  * One query covers the shown period, the period before and the same period a year ago. The other filters work in memory, so changing them runs no query
  *
@@ -105,7 +108,7 @@ export default function useWalletStatistics(
           id: schema.records.id,
           accountId: schema.records.accountId,
           categoryId: schema.records.categoryId,
-          value: schema.records.value,
+          value: inMainCurrency(schema.records.value).as('value'),
           datetime: schema.records.datetime,
           categoryKey: schema.categories.key,
         })
@@ -113,6 +116,10 @@ export default function useWalletStatistics(
         .innerJoin(
           schema.accounts,
           eq(schema.accounts.id, schema.records.accountId),
+        )
+        .innerJoin(
+          schema.wallets,
+          eq(schema.wallets.id, schema.accounts.walletId),
         )
         .innerJoin(
           schema.categories,
@@ -136,12 +143,20 @@ export default function useWalletStatistics(
           ...getTableColumns(schema.accounts),
           // aliased, because the live query's view can't have several columns named `coalesce`
           // exclusive, like the period's records, so a record on the boundary counts once
-          opening: balanceBefore(sql`${range.value.from}`).as('opening'),
-          closing: balanceBefore(sql`${range.value.to}`).as('closing'),
+          opening: inMainCurrency(balanceBefore(sql`${range.value.from}`)).as(
+            'opening',
+          ),
+          closing: inMainCurrency(balanceBefore(sql`${range.value.to}`)).as(
+            'closing',
+          ),
           // leave out future records, so the balance is today's
-          balance: balanceAsOf(sql`now()`).as('balance'),
+          balance: inMainCurrency(balanceAsOf(sql`now()`)).as('balance'),
         })
         .from(schema.accounts)
+        .innerJoin(
+          schema.wallets,
+          eq(schema.wallets.id, schema.accounts.walletId),
+        )
         .leftJoin(
           schema.records,
           eq(schema.records.accountId, schema.accounts.id),
@@ -152,7 +167,7 @@ export default function useWalletStatistics(
             not(schema.accounts.deleted),
           ),
         )
-        .groupBy(schema.accounts.id),
+        .groupBy(schema.accounts.id, schema.wallets.id),
     schema.accounts.id,
   )
 

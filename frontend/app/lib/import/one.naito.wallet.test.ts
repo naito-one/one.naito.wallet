@@ -60,11 +60,33 @@ describe('the app’s own format', () => {
     expect(detection.formatVersion).toBe(FORMAT_VERSION)
   })
 
-  it('reads the wallet name and currency', () => {
-    expect(detectImport(file()).wallet).toEqual({
+  it('reads the wallet name, currency, rate and decimals', () => {
+    const text = file()
+    const parsed = JSON.parse(text)
+    parsed.data.wallet.rate = '2'
+    parsed.data.wallet.decimals = 3
+    expect(detectImport(JSON.stringify(parsed)).wallet).toEqual({
       name: 'Household',
       currency: 'CHF',
+      rate: '2',
+      decimals: 3,
     })
+  })
+
+  it('reads a wallet written before wallets had a rate', () => {
+    expect(detectImport(file()).wallet.rate).toBeNull()
+  })
+
+  it("names the currencies of the file's accounts", () => {
+    const parsed = JSON.parse(file())
+    parsed.data.contents.accounts.push(
+      { ...ACCOUNT_ROW, id: uuid(3), currency: 'EUR' },
+      { ...ACCOUNT_ROW, id: uuid(4), currency: 'EUR' },
+    )
+    expect(detectImport(JSON.stringify(parsed)).currencies).toEqual([
+      'CHF',
+      'EUR',
+    ])
   })
 
   it('points every row it read at the wallet being created', () => {
@@ -83,6 +105,8 @@ describe('the app’s own format', () => {
       idKey: new Uint8Array(32).fill(1),
       name: 'Household',
       currency: 'CHF',
+      rate: '1',
+      decimals: 2,
       created: new Date('2026-01-01T00:00:00.000Z'),
     }
     const missing = {

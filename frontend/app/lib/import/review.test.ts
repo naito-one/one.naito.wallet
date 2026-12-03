@@ -35,6 +35,8 @@ const WALLET = {
   id: '00000000-0000-4000-8000-000000000001',
   idKey: new Uint8Array(32).fill(7),
   currency: 'CHF',
+  rate: '2',
+  decimals: 2,
 }
 
 const category = (path: string) => defaultCategoryId(WALLET.idKey, path)
@@ -43,7 +45,12 @@ async function seedWallet() {
   await db.transaction((tx) => insertDefaultCategories(tx, WALLET))
 }
 
-async function addAccount(name: string, currency = 'CHF') {
+async function addAccount(
+  name: string,
+  currency = 'CHF',
+  rate = '2',
+  decimals = 2,
+) {
   const id = crypto.randomUUID()
   await db.insert(schema.accounts).values({
     id,
@@ -51,6 +58,8 @@ async function addAccount(name: string, currency = 'CHF') {
     name,
     color: '#fff',
     currency,
+    rate,
+    decimals,
     created: new Date(),
   })
   return id
@@ -173,13 +182,13 @@ describe('importing rows', () => {
     ).toEqual([
       {
         accountId: account!.id,
-        value: '-2.4000',
+        value: '-2.400000000000000000',
         payee: 'SBB Mobile',
         categoryId: category('Transportation/Public transport'),
       },
       {
         accountId: account!.id,
-        value: '-35.4500',
+        value: '-35.450000000000000000',
         payee: 'Migros Dorigny',
         categoryId: category('Food, drinks/Groceries'),
       },
@@ -321,6 +330,63 @@ describe('importing rows', () => {
 
     const [account] = await db.select().from(schema.accounts)
     expect(account).toMatchObject({ name: 'Euro', currency: 'EUR' })
+  })
+
+  it('creates an account at the rate the accounts of its currency share', async () => {
+    await seedWallet()
+    await addAccount('Other euros', 'EUR', '3')
+    await importChecked([row({ account: 'Euro', currency: 'EUR' })])
+
+    const [account] = await db
+      .select()
+      .from(schema.accounts)
+      .where(eq(schema.accounts.name, 'Euro'))
+    expect(account?.rate).toBe('3')
+  })
+
+  it('creates an account in a currency the wallet holds no account in at one unit of the main currency', async () => {
+    await seedWallet()
+    await importChecked([row({ account: 'Euro', currency: 'EUR' })])
+
+    const [account] = await db.select().from(schema.accounts)
+    expect(account?.rate).toBe('2')
+  })
+
+  it('creates an account with the decimals the accounts of its currency share', async () => {
+    await seedWallet()
+    await addAccount('Savings', 'BTC', '2', 8)
+    await importChecked([row({ account: 'Cold', currency: 'btc', value: '1' })])
+
+    const [account] = await db
+      .select()
+      .from(schema.accounts)
+      .where(eq(schema.accounts.name, 'Cold'))
+    expect(account).toMatchObject({ currency: 'BTC', decimals: 8 })
+  })
+
+  it('creates an account in a new currency with enough decimals for its rows', async () => {
+    await seedWallet()
+    await importChecked([
+      row({ account: 'Cold', currency: '₿', value: '-0.00012345' }),
+      row({ account: 'Cold', currency: '₿', value: '1.5' }),
+      row({ account: 'Yen', currency: 'JPY', value: '-1200' }),
+    ])
+
+    const accounts = await db
+      .select({
+        name: schema.accounts.name,
+        currency: schema.accounts.currency,
+        decimals: schema.accounts.decimals,
+      })
+      .from(schema.accounts)
+      .orderBy(schema.accounts.name)
+    expect(accounts).toEqual([
+      { name: 'Cold', currency: '₿', decimals: 8 },
+      { name: 'Yen', currency: 'JPY', decimals: 0 },
+    ])
+    expect((await storedRecords()).map((record) => record.value)).toContain(
+      '-0.000123450000000000',
+    )
   })
 
   it('creates only the accounts, categories and labels the imported rows use', async () => {

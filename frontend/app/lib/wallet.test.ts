@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { eq } from 'drizzle-orm'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import * as schema from '~/db/schema'
+import { createTestDatabase, type TestDatabase } from '~/db/testing'
 import {
   contentRows,
   syncTables,
@@ -8,7 +11,7 @@ import {
 } from '~/sync/registry'
 import { defaultCategoryId } from './categories'
 import { occurrenceId, occurrencesFrom } from './recurrence'
-import { remapWallet } from './wallet'
+import { remapWallet, updateWallet } from './wallet'
 
 const uuid = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
@@ -74,7 +77,7 @@ function planned(over: Partial<Row> = {}): Row {
     categoryId: CATEGORY,
     debtId: null,
     name: 'Rent',
-    value: '-100.0000',
+    value: '-100.000000000000000000',
     payee: null,
     description: null,
     startDate: JANUARY,
@@ -97,7 +100,7 @@ function record(over: Partial<Row> = {}): Row {
     debtId: null,
     transferId: null,
     plannedId: null,
-    value: '-100.0000',
+    value: '-100.000000000000000000',
     payee: null,
     description: null,
     datetime: JANUARY,
@@ -330,5 +333,144 @@ describe('remapWallet', () => {
     expect(contentRows(copies, 'records')).toEqual([])
     expect(contentRows(copies, 'record_labels')).toEqual([])
     expect(contentRows(copies, 'labels')).toHaveLength(1)
+  })
+})
+
+describe('changing the main currency of a wallet', () => {
+  let database: TestDatabase
+  let db: TestDatabase['db']
+
+  beforeAll(async () => {
+    database = await createTestDatabase()
+    db = database.db
+  })
+
+  afterAll(async () => {
+    await database.close()
+  })
+
+  afterEach(async () => {
+    await database.truncate()
+  })
+
+  async function wallet() {
+    await db.insert(schema.wallets).values({
+      id: WALLET,
+      name: 'Wallet',
+      currency: 'CHF',
+      rate: '2',
+      idKey: ID_KEY,
+      created: JANUARY,
+    })
+    await db.insert(schema.accounts).values({
+      id: ACCOUNT,
+      walletId: WALLET,
+      name: 'Euro',
+      color: '#fff',
+      currency: 'EUR',
+      rate: '2.2',
+      created: JANUARY,
+    })
+  }
+
+  const rateOf = async <
+    T extends typeof schema.wallets | typeof schema.accounts,
+  >(
+    table: T,
+    id: string,
+  ) =>
+    Number(
+      (
+        await db
+          .select({ rate: table.rate })
+          .from(table as typeof schema.wallets)
+          .where(eq(table.id, id))
+      )[0]!.rate,
+    )
+
+  it('values the new main currency at the rate the user gave against the old one', async () => {
+    await wallet()
+
+    await db.transaction((tx) =>
+      updateWallet(
+        tx,
+        WALLET,
+        { name: 'Wallet', currency: 'USD', decimals: 2 },
+        1.5,
+      ),
+    )
+
+    expect(await rateOf(schema.wallets, WALLET)).toBe(3)
+    expect(await rateOf(schema.accounts, ACCOUNT)).toBe(2.2)
+  })
+
+  it('values the accounts of the new main currency at one unit of it', async () => {
+    await wallet()
+
+    await db.transaction((tx) =>
+      updateWallet(
+        tx,
+        WALLET,
+        { name: 'Wallet', currency: 'EUR', decimals: 2 },
+        1.2,
+      ),
+    )
+
+    expect(await rateOf(schema.wallets, WALLET)).toBe(2.4)
+    expect(await rateOf(schema.accounts, ACCOUNT)).toBe(2.4)
+  })
+
+  it('leaves every rate alone when the main currency stays', async () => {
+    await wallet()
+
+    await db.transaction((tx) =>
+      updateWallet(
+        tx,
+        WALLET,
+        { name: 'Renamed', currency: 'CHF', decimals: 2 },
+        5,
+      ),
+    )
+
+    expect(await rateOf(schema.wallets, WALLET)).toBe(2)
+  })
+
+  it('stores the new rate with 12 significant digits', async () => {
+    await wallet()
+
+    await db.transaction((tx) =>
+      updateWallet(
+        tx,
+        WALLET,
+        { name: 'Wallet', currency: 'USD', decimals: 2 },
+        1 / 3,
+      ),
+    )
+
+    const [row] = await db
+      .select({ rate: schema.wallets.rate })
+      .from(schema.wallets)
+    expect(row?.rate).toBe('0.666666666667')
+  })
+
+  it('gives its decimals to the accounts of the main currency', async () => {
+    await wallet()
+
+    await db.transaction((tx) =>
+      updateWallet(
+        tx,
+        WALLET,
+        { name: 'Wallet', currency: 'EUR', decimals: 3 },
+        1.2,
+      ),
+    )
+
+    const [account] = await db
+      .select({ decimals: schema.accounts.decimals })
+      .from(schema.accounts)
+    const [row] = await db
+      .select({ decimals: schema.wallets.decimals })
+      .from(schema.wallets)
+    expect([row?.decimals, account?.decimals]).toEqual([3, 3])
   })
 })

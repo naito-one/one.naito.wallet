@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { formatMoney, moneyToNumber, type Money } from '~/lib/money'
+import { formatMoney, moneySign, toMoney, type Money } from '~/lib/money'
 
 const props = withDefaults(
   defineProps<{
     amount: Money | number
     currency: string
+    decimals: number
     colored?: boolean
   }>(),
   { colored: true },
@@ -14,11 +15,9 @@ const numberLocale = useNumberLocale()
 
 const hidden = useAmountsHidden()
 
+// an amount that rounds to zero at its decimals isn't negative
 const negative = computed(
-  () =>
-    (typeof props.amount === 'number'
-      ? props.amount
-      : moneyToNumber(props.amount)) < 0,
+  () => moneySign(toMoney(props.amount, props.decimals)) < 0,
 )
 </script>
 
@@ -34,6 +33,6 @@ const negative = computed(
         : '',
       hidden ? 'blur-md' : '',
     ]"
-    >{{ formatMoney(amount, currency, numberLocale) }}</span
+    >{{ formatMoney(amount, currency, decimals, numberLocale) }}</span
   >
 </template>

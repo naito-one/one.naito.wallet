@@ -104,15 +104,6 @@ export default {
      */
     cancel: 'Отмена',
     /**
-     * Names of the currencies an account can be held in, shown beside the currency code in the account form
-     */
-    currencies: {
-      CHF: 'Швейцарский франк',
-      EUR: 'Евро',
-      GBP: 'Фунт стерлингов',
-      USD: 'Доллар США',
-    },
-    /**
      * Label of the button that closes a modal showing information, where there is nothing to cancel
      */
     close: 'Закрыть',

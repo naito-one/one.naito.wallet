@@ -104,15 +104,6 @@ export default {
      */
     cancel: 'إلغاء',
     /**
-     * Names of the currencies an account can be held in, shown beside the currency code in the account form
-     */
-    currencies: {
-      CHF: 'الفرنك السويسري',
-      EUR: 'اليورو',
-      GBP: 'الجنيه الإسترليني',
-      USD: 'الدولار الأمريكي',
-    },
-    /**
      * Label of the button that closes a modal showing information, where there is nothing to cancel
      */
     close: 'إغلاق',

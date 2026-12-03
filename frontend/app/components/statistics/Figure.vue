@@ -5,6 +5,7 @@ defineProps<{
   title: string
   amount: Money
   currency: string
+  decimals: number
   /**
    * Amount of the previous period, to show the change since. Undefined if not compared
    */
@@ -21,6 +22,7 @@ defineProps<{
       <Money
         :amount="amount"
         :currency="currency"
+        :decimals="decimals"
         :colored="colored ?? false"
         class="text-highlighted text-2xl font-bold"
       />

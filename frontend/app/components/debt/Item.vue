@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { DebtWithBalance } from '~/composables/useWalletDebts'
-import { CURRENCIES } from '~/lib/accounts'
 import { moneyToNumber } from '~/lib/money'
 import { DateTime } from 'luxon'
 
@@ -11,9 +10,6 @@ const props = defineProps<{
 const { locale } = useI18n()
 
 const balance = computed(() => moneyToNumber(props.debt.balance))
-
-// a debt without records has no currency yet, so we guess
-const currency = computed(() => props.debt.currency ?? CURRENCIES[0])
 
 const state = computed(() => {
   if (balance.value === 0) {
@@ -60,7 +56,8 @@ const date = computed(() => {
       <Money
         :colored="false"
         :amount="debt.balance"
-        :currency="currency"
+        :currency="debt.currency"
+        :decimals="debt.decimals"
         class="shrink-0 font-medium"
       />
       <span v-if="date" class="text-muted text-sm">{{ date }}</span>

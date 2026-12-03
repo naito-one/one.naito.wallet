@@ -7,9 +7,9 @@ import type { PickedCategory, ReviewedRow } from '~/lib/import/review'
 const { rows, accounts, categories, missingId, scroller } = defineProps<{
   rows: ReviewedRow[]
   /**
-   * Name and currency of every account a row can go into, created ones included
+   * Name, currency and decimals of every account a row can go into, created ones included
    */
-  accounts: Map<string, { name: string; currency: string }>
+  accounts: Map<string, { name: string; currency: string; decimals: number }>
   /**
    * Categories a row can be booked under, created ones included
    */
@@ -380,6 +380,7 @@ function statusBadge(row: ReviewedRow) {
           v-if="item.shown.value !== null"
           :amount="item.shown.value"
           :currency="accounts.get(item.shown.accountId)?.currency ?? ''"
+          :decimals="accounts.get(item.shown.accountId)?.decimals ?? 2"
           class="shrink-0"
         />
       </div>

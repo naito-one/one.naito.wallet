@@ -1,5 +1,5 @@
 {
-  "id": "e458b1ee-d2b3-496a-b146-fc1a48656b02",
+  "id": "f02cdd91-9807-4008-a6a7-9fc215efe7f9",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -38,6 +38,20 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "rate": {
+          "name": "rate",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'1'"
+        },
+        "decimals": {
+          "name": "decimals",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 2
         },
         "created": {
           "name": "created",
@@ -607,7 +621,7 @@
         },
         "value": {
           "name": "value",
-          "type": "numeric(19, 4)",
+          "type": "numeric(38, 18)",
           "primaryKey": false,
           "notNull": true
         },
@@ -864,7 +878,7 @@
         },
         "value": {
           "name": "value",
-          "type": "numeric(19, 4)",
+          "type": "numeric(38, 18)",
           "primaryKey": false,
           "notNull": true
         },
@@ -1194,6 +1208,20 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "rate": {
+          "name": "rate",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'1'"
+        },
+        "decimals": {
+          "name": "decimals",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 2
         },
         "id_key": {
           "name": "id_key",

@@ -11,5 +11,4 @@
     "allow_headers": ["X-Admin-Token"],
     "allow_origins_with_credentials": ["http://localhost:3000"],
   },
-  "build": { "worker_pooling": true },
 }

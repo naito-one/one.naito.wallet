@@ -5,6 +5,7 @@ import { createTestDatabase, type TestDatabase } from '~/db/testing'
 import { ADJUSTMENTS, TRANSFERS } from './categories'
 import {
   insertRecord,
+  insertTransfer,
   moveSamePayee,
   removeRecord,
   writeRecord,
@@ -30,8 +31,17 @@ afterEach(async () => {
 const WALLET = '00000000-0000-4000-8000-000000000001'
 const HERE = '00000000-0000-4000-8000-00000000000a'
 const THERE = '00000000-0000-4000-8000-00000000000b'
+// one EUR is worth two CHF
+const ABROAD = '00000000-0000-4000-8000-00000000000c'
 
 async function wallet() {
+  await db.insert(schema.wallets).values({
+    id: WALLET,
+    name: 'Wallet',
+    currency: 'CHF',
+    idKey: new Uint8Array(32),
+    created: new Date(),
+  })
   await db.insert(schema.accounts).values(
     [HERE, THERE].map((id) => ({
       id,
@@ -42,6 +52,15 @@ async function wallet() {
       created: new Date(),
     })),
   )
+  await db.insert(schema.accounts).values({
+    id: ABROAD,
+    walletId: WALLET,
+    name: 'Euro',
+    color: '#fff',
+    currency: 'EUR',
+    rate: '2',
+    created: new Date(),
+  })
   const transfers = crypto.randomUUID()
   const groceries = crypto.randomUUID()
   await db.insert(schema.categories).values([
@@ -69,7 +88,7 @@ const input = (overrides: Partial<RecordInput> = {}): RecordInput => ({
   accountId: HERE,
   categoryId: '',
   labelIds: [],
-  value: '20.0000',
+  value: '20.000000000000000000',
   payee: null,
   description: null,
   datetime: new Date('2026-03-01T00:00:00.000Z'),
@@ -90,7 +109,7 @@ async function paired(transfers: string) {
   return db.transaction(async (tx) => {
     const from = await insertRecord(
       tx,
-      input({ categoryId: transfers, value: '-20.0000' }),
+      input({ categoryId: transfers, value: '-20.000000000000000000' }),
     )
     const to = await insertRecord(
       tx,
@@ -110,7 +129,10 @@ describe('an outside transfer', () => {
     const { transfers } = await wallet()
 
     const id = await db.transaction((tx) =>
-      insertRecord(tx, input({ categoryId: transfers, value: '-20.0000' })),
+      insertRecord(
+        tx,
+        input({ categoryId: transfers, value: '-20.000000000000000000' }),
+      ),
     )
 
     const stored = await read(id)
@@ -125,7 +147,10 @@ describe('an outside transfer', () => {
       insertRecord(tx, input({ categoryId: transfers })),
     )
     const other = await db.transaction((tx) =>
-      insertRecord(tx, input({ categoryId: groceries, value: '-5.0000' })),
+      insertRecord(
+        tx,
+        input({ categoryId: groceries, value: '-5.000000000000000000' }),
+      ),
     )
 
     const stored = (await read(outside))!
@@ -133,12 +158,12 @@ describe('an outside transfer', () => {
       writeRecord(
         tx,
         stored,
-        input({ categoryId: transfers, value: '-99.0000' }),
+        input({ categoryId: transfers, value: '-99.000000000000000000' }),
       ),
     )
 
-    expect((await read(outside))?.value).toBe('-99.0000')
-    expect((await read(other))?.value).toBe('-5.0000')
+    expect((await read(outside))?.value).toBe('-99.000000000000000000')
+    expect((await read(other))?.value).toBe('-5.000000000000000000')
   })
 
   it('is deleted alone', async () => {
@@ -167,12 +192,12 @@ describe('a transfer between two accounts', () => {
     await db.transaction((tx) =>
       writeRecord(tx, stored, {
         ...input({ categoryId: transfers }),
-        value: '-77.0000',
+        value: '-77.000000000000000000',
       }),
     )
 
-    expect((await read(from))?.value).toBe('-77.0000')
-    expect((await read(to))?.value).toBe('77.0000')
+    expect((await read(from))?.value).toBe('-77.000000000000000000')
+    expect((await read(to))?.value).toBe('77.000000000000000000')
   })
 
   it('deletes both halves together', async () => {
@@ -202,20 +227,113 @@ describe('a transfer between two accounts', () => {
     await db.transaction((tx) =>
       writeRecord(tx, stored, {
         ...input({ categoryId: transfers }),
-        value: '-77.0000',
+        value: '-77.000000000000000000',
       }),
     )
 
-    expect((await read(lonely))?.value).toBe('-77.0000')
-    expect((await read(one))?.value).toBe('20.0000')
+    expect((await read(lonely))?.value).toBe('-77.000000000000000000')
+    expect((await read(one))?.value).toBe('20.000000000000000000')
   })
 })
 
-describe('changing whether a record is a transfer', () => {
-  it('writes the other half when an ordinary record becomes a transfer', async () => {
+describe('a transfer between accounts of different currencies', () => {
+  it('stores the amount the user gave the other half', async () => {
+    const { transfers } = await wallet()
+    const from = await db.transaction((tx) =>
+      insertTransfer(
+        tx,
+        input({ categoryId: transfers, value: '-100.000000000000000000' }),
+        ABROAD,
+        { toValue: '45.000000000000000000' },
+      ),
+    )
+
+    expect((await read((await read(from))!.transferId!))?.value).toBe(
+      '45.000000000000000000',
+    )
+  })
+
+  it("converts the other half at the accounts' rates when the caller gives no amount for it", async () => {
+    const { transfers } = await wallet()
+    const from = await db.transaction((tx) =>
+      insertTransfer(
+        tx,
+        input({ categoryId: transfers, value: '-100.000000000000000000' }),
+        ABROAD,
+      ),
+    )
+
+    expect((await read((await read(from))!.transferId!))?.value).toBe(
+      '50.000000000000000000',
+    )
+  })
+
+  it('rounds the converted half to the decimals of its account', async () => {
+    const { transfers } = await wallet()
+    const from = await db.transaction((tx) =>
+      insertTransfer(
+        tx,
+        input({ categoryId: transfers, value: '-1.0123' }),
+        ABROAD,
+      ),
+    )
+    await db
+      .update(schema.accounts)
+      .set({ decimals: 3 })
+      .where(eq(schema.accounts.id, ABROAD))
+    const precise = await db.transaction((tx) =>
+      insertTransfer(
+        tx,
+        input({ categoryId: transfers, value: '-1.0123' }),
+        ABROAD,
+      ),
+    )
+
+    const otherHalf = async (id: string) =>
+      (await read((await read(id))!.transferId!))?.value
+    expect(await otherHalf(from)).toBe('0.510000000000000000')
+    expect(await otherHalf(precise)).toBe('0.506000000000000000')
+  })
+
+  it('writes the amount the user gave the other half when the transfer is edited', async () => {
+    const { transfers } = await wallet()
+    const from = await db.transaction((tx) =>
+      insertTransfer(
+        tx,
+        input({ categoryId: transfers, value: '-100.000000000000000000' }),
+        ABROAD,
+        { toValue: '45.000000000000000000' },
+      ),
+    )
+
+    const stored = (await read(from))!
+    await db.transaction((tx) =>
+      writeRecord(
+        tx,
+        stored,
+        input({
+          categoryId: transfers,
+          value: '-90.000000000000000000',
+          description: 'x',
+        }),
+        { toValue: '44.000000000000000000' },
+      ),
+    )
+
+    const to = (await read(stored.transferId!))!
+    expect(to).toMatchObject({
+      value: '44.000000000000000000',
+      description: 'x',
+    })
+  })
+
+  it('writes the amount the user gave the other half when an ordinary record becomes a transfer', async () => {
     const { transfers, groceries } = await wallet()
     const id = await db.transaction((tx) =>
-      insertRecord(tx, input({ categoryId: groceries, value: '-20.0000' })),
+      insertRecord(
+        tx,
+        input({ categoryId: groceries, value: '-100.000000000000000000' }),
+      ),
     )
 
     const stored = (await read(id))!
@@ -223,7 +341,35 @@ describe('changing whether a record is a transfer', () => {
       writeRecord(
         tx,
         stored,
-        input({ categoryId: transfers, value: '-20.0000' }),
+        input({ categoryId: transfers, value: '-100.000000000000000000' }),
+        { toAccountId: ABROAD, toValue: '47.000000000000000000' },
+      ),
+    )
+
+    const to = (await read((await read(id))!.transferId!))!
+    expect(to).toMatchObject({
+      accountId: ABROAD,
+      value: '47.000000000000000000',
+    })
+  })
+})
+
+describe('changing whether a record is a transfer', () => {
+  it('writes the other half when an ordinary record becomes a transfer', async () => {
+    const { transfers, groceries } = await wallet()
+    const id = await db.transaction((tx) =>
+      insertRecord(
+        tx,
+        input({ categoryId: groceries, value: '-20.000000000000000000' }),
+      ),
+    )
+
+    const stored = (await read(id))!
+    await db.transaction((tx) =>
+      writeRecord(
+        tx,
+        stored,
+        input({ categoryId: transfers, value: '-20.000000000000000000' }),
         {
           toAccountId: THERE,
         },
@@ -236,7 +382,7 @@ describe('changing whether a record is a transfer', () => {
     expect(to).toMatchObject({
       accountId: THERE,
       categoryId: transfers,
-      value: '20.0000',
+      value: '20.000000000000000000',
       transferId: id,
     })
   })
@@ -244,7 +390,10 @@ describe('changing whether a record is a transfer', () => {
   it("files the record under the wallet's transfers category when it becomes a transfer", async () => {
     const { transfers, groceries } = await wallet()
     const id = await db.transaction((tx) =>
-      insertRecord(tx, input({ categoryId: groceries, value: '-20.0000' })),
+      insertRecord(
+        tx,
+        input({ categoryId: groceries, value: '-20.000000000000000000' }),
+      ),
     )
 
     const stored = (await read(id))!
@@ -253,7 +402,7 @@ describe('changing whether a record is a transfer', () => {
       writeRecord(
         tx,
         stored,
-        input({ categoryId: groceries, value: '-20.0000' }),
+        input({ categoryId: groceries, value: '-20.000000000000000000' }),
         { toAccountId: THERE },
       ),
     )
@@ -281,7 +430,7 @@ describe('changing whether a record is a transfer', () => {
       writeRecord(
         tx,
         stored,
-        input({ categoryId: groceries, value: '-20.0000' }),
+        input({ categoryId: groceries, value: '-20.000000000000000000' }),
         { toAccountId: THERE },
       ),
     )
@@ -299,7 +448,7 @@ describe('changing whether a record is a transfer', () => {
       writeRecord(
         tx,
         stored,
-        input({ categoryId: transfers, value: '-20.0000' }),
+        input({ categoryId: transfers, value: '-20.000000000000000000' }),
         {
           toAccountId: HERE,
         },
@@ -320,7 +469,7 @@ describe('changing whether a record is a transfer', () => {
       writeRecord(
         tx,
         stored,
-        input({ categoryId: groceries, value: '-20.0000' }),
+        input({ categoryId: groceries, value: '-20.000000000000000000' }),
         {
           toAccountId: null,
         },
@@ -374,7 +523,7 @@ describe('changing whether a record is a transfer', () => {
       writeRecord(
         tx,
         stored,
-        input({ categoryId: transfers, value: '-77.0000' }),
+        input({ categoryId: transfers, value: '-77.000000000000000000' }),
       ),
     )
 
@@ -420,27 +569,27 @@ describe('moving the records of a payee', () => {
     const edited = await add({
       payee: 'Café Zürich',
       categoryId: groceries,
-      value: '-4.0000',
+      value: '-4.000000000000000000',
     })
     const same = await add({
       payee: 'CAFE  zurich',
       categoryId: others,
-      value: '-3.0000',
+      value: '-3.000000000000000000',
     })
     const described = await add({
       description: 'cafe-zurich',
       categoryId: others,
-      value: '-2.0000',
+      value: '-2.000000000000000000',
     })
     const incoming = await add({
       payee: 'Cafe Zurich',
       categoryId: others,
-      value: '5.0000',
+      value: '5.000000000000000000',
     })
     const elsewhere = await add({
       payee: 'Cafe Lausanne',
       categoryId: others,
-      value: '-3.0000',
+      value: '-3.000000000000000000',
     })
 
     const moved = await db.transaction((tx) =>

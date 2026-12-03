@@ -1,35 +1,36 @@
+import { isKnownCurrency, MAX_DECIMALS } from './currencies'
+
 /**
- * Amount as an exact decimal string, never a float. Matches the `numeric(19, 4)` columns
+ * Amount as an exact decimal string, never a float. Matches the `numeric(38, 18)` columns
  */
 export type Money = string
 
-// the column keeps 4, so a future currency with more minor units needs no migration
-const USER_DECIMALS = 2
-
-// the scale of the `numeric(19, 4)` columns
-const MONEY_DECIMALS = 4
+/**
+ * SQL type of the amount columns, for casting a computed amount
+ */
+export const MONEY_TYPE = 'numeric(38, 18)'
 
 /**
  * Zero, with the decimals of the amount columns
  */
-export const ZERO_MONEY: Money = '0.0000'
+export const ZERO_MONEY: Money = `0.${'0'.repeat(MAX_DECIMALS)}`
 
 // fewer decimals are allowed, because Postgres writes an empty sum as a bare `0`
-const MONEY_PATTERN = /^-?\d+(\.\d{1,4})?$/
+const MONEY_PATTERN = new RegExp(String.raw`^-?\d+(\.\d{1,${MAX_DECIMALS}})?$`)
 
 /**
- * Convert an amount to hundredths of a cent, for exact arithmetic
+ * Convert an amount to its smallest unit, for exact arithmetic
  */
 function toUnits(value: Money): bigint {
   const text = value.trim()
   if (!MONEY_PATTERN.test(text)) {
     throw new Error(
-      `Not an amount with at most ${MONEY_DECIMALS} decimals: ${value}`,
+      `Not an amount with at most ${MAX_DECIMALS} decimals: ${value}`,
     )
   }
   const negative = text.startsWith('-')
   const [whole, decimals = ''] = (negative ? text.slice(1) : text).split('.')
-  const units = BigInt(whole + decimals.padEnd(MONEY_DECIMALS, '0'))
+  const units = BigInt(whole + decimals.padEnd(MAX_DECIMALS, '0'))
   return negative ? -units : units
 }
 
@@ -37,10 +38,21 @@ function fromUnits(units: bigint): Money {
   const negative = units < 0n
   const digits = (negative ? -units : units)
     .toString()
-    .padStart(MONEY_DECIMALS + 1, '0')
-  const whole = digits.slice(0, -MONEY_DECIMALS)
-  const decimals = digits.slice(-MONEY_DECIMALS)
+    .padStart(MAX_DECIMALS + 1, '0')
+  const whole = digits.slice(0, -MAX_DECIMALS)
+  const decimals = digits.slice(-MAX_DECIMALS)
   return `${negative ? '-' : ''}${whole}.${decimals}`
+}
+
+/**
+ * Divide `units` by `divisor`, rounding a half away from zero
+ */
+function divideRounded(units: bigint, divisor: bigint): bigint {
+  const negative = units < 0n !== divisor < 0n
+  const left = units < 0n ? -units : units
+  const right = divisor < 0n ? -divisor : divisor
+  const rounded = (left * 2n + right) / (right * 2n)
+  return negative ? -rounded : rounded
 }
 
 /**
@@ -58,7 +70,7 @@ export function subtractMoney(a: Money, b: Money): Money {
 }
 
 /**
- * Divide an amount by a count, rounded to a hundredth of a cent
+ * Divide an amount by a count, rounded to the decimals of the amount columns
  *
  * Only used for averages, so the remainder is dropped. Dividing by zero returns zero
  */
@@ -66,15 +78,13 @@ export function divideMoney(value: Money, by: number): Money {
   if (!Number.isFinite(by) || by === 0) {
     return ZERO_MONEY
   }
-  const units = toUnits(value)
-  // bigint division truncates, so we round half away from zero by hand
-  const divisor = BigInt(Math.round(by * 1_000_000))
-  const scaled = units * 1_000_000n
-  const negative = scaled < 0n !== divisor < 0n
-  const left = scaled < 0n ? -scaled : scaled
-  const right = divisor < 0n ? -divisor : divisor
-  const rounded = (left * 2n + right) / (right * 2n)
-  return fromUnits(negative ? -rounded : rounded)
+  // a count has few decimals, so a million keeps it exact
+  return fromUnits(
+    divideRounded(
+      toUnits(value) * 1_000_000n,
+      BigInt(Math.round(by * 1_000_000)),
+    ),
+  )
 }
 
 /**
@@ -96,14 +106,102 @@ export function moneySign(value: Money): -1 | 0 | 1 {
 }
 
 /**
- * Round an amount the user entered to `USER_DECIMALS`
+ * Write a number as a plain decimal, without an exponent
+ *
+ * `String` gives the shortest digits that read back as the same number, so we keep no float noise
  */
-export function toMoney(value: number | string): Money {
-  const amount = typeof value === 'number' ? value : parseFloat(value)
-  if (!Number.isFinite(amount)) {
+export function plainDecimal(value: number): string {
+  const [digits = '', exponentText] = String(value).split('e')
+  const exponent = Number(exponentText ?? 0)
+  if (exponent === 0) {
+    return digits
+  }
+  const negative = digits.startsWith('-')
+  const [whole = '', decimals = ''] = (
+    negative ? digits.slice(1) : digits
+  ).split('.')
+  const point = whole.length + exponent
+  const all = whole + decimals
+  const plain =
+    point <= 0
+      ? `0.${'0'.repeat(-point)}${all}`
+      : point >= all.length
+        ? all.padEnd(point, '0')
+        : `${all.slice(0, point)}.${all.slice(point)}`
+  return `${negative ? '-' : ''}${plain}`
+}
+
+/**
+ * Read a number the user typed or pasted, with a dot or a comma as decimal mark
+ *
+ * When the text holds both marks, the last one is the decimal mark and the other separates thousands. A mark written several times separates thousands too. Spaces and apostrophes, which some languages separate thousands with, are dropped
+ *
+ * @returns the number as plain decimal text, such as `-1234.5`, or null if the text isn't a number
+ */
+export function readDecimal(text: string): string | null {
+  let plain = text.replace(/[\s'’]/g, '')
+  // a number field accepts an exponent, such as 1e5
+  if (/e/i.test(plain)) {
+    const number = Number(plain)
+    return Number.isFinite(number) ? plainDecimal(number) : null
+  }
+  const mark = plain.lastIndexOf('.') > plain.lastIndexOf(',') ? '.' : ','
+  plain = plain.replaceAll(mark === '.' ? ',' : '.', '')
+  plain =
+    plain.split(mark).length > 2
+      ? plain.replaceAll(mark, '')
+      : plain.replace(mark, '.')
+  // the user may still be typing, such as `-` or `12.`
+  plain = plain
+    .replace(/^\+/, '')
+    .replace(/^(-?)\./, '$10.')
+    .replace(/\.$/, '')
+  return /^-?\d+(\.\d+)?$/.test(plain) ? plain : null
+}
+
+/**
+ * Read an amount to store, rounded to `decimals` when it has more
+ *
+ * @param value Text the user typed (see `readDecimal`), a cell of a file, or a computed number
+ * @param decimals Decimals of the amount's currency. Defaults to every decimal the columns hold
+ */
+export function toMoney(
+  value: number | string,
+  decimals: number = MAX_DECIMALS,
+): Money {
+  const text = readDecimal(String(value))
+  if (text === null) {
     throw new Error(`Not an amount: ${value}`)
   }
-  return amount.toFixed(USER_DECIMALS)
+  const [, given = ''] = text.split('.')
+  if (given.length <= decimals) {
+    return text
+  }
+  const negative = text.startsWith('-')
+  const [whole, fraction = ''] = (negative ? text.slice(1) : text).split('.')
+  const kept = BigInt(whole + fraction.slice(0, decimals))
+  const rounded = Number(fraction[decimals]) >= 5 ? kept + 1n : kept
+  const digits = rounded.toString().padStart(decimals + 1, '0')
+  const result =
+    decimals === 0
+      ? digits
+      : `${digits.slice(0, -decimals)}.${digits.slice(-decimals)}`
+  return negative && rounded !== 0n ? `-${result}` : result
+}
+
+/**
+ * Count the decimals of an amount, without its trailing zeros
+ */
+export function moneyDecimals(value: Money): number {
+  const [, decimals = ''] = value.split('.')
+  return decimals.replace(/0+$/, '').length
+}
+
+/**
+ * Write an amount without trailing zeros, to show it in a field
+ */
+export function moneyText(value: Money): string {
+  return value.includes('.') ? value.replace(/\.?0+$/, '') : value
 }
 
 /**
@@ -122,16 +220,44 @@ export function moneyToNumber(value: Money | null | undefined): number {
   return value ? parseFloat(value) : 0
 }
 
+// creating a formatter is slow, and a list formats hundreds of amounts
+const formats = new Map<string, Intl.NumberFormat>()
+
+function numberFormat(
+  locale: string,
+  currency: string,
+  decimals: number,
+): Intl.NumberFormat {
+  const key = `${locale}|${currency}|${decimals}`
+  let format = formats.get(key)
+  if (!format) {
+    format = new Intl.NumberFormat(locale, {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+      // an amount that rounds to zero shows no minus sign
+      signDisplay: 'negative',
+      ...(isKnownCurrency(currency) ? { style: 'currency', currency } : {}),
+    })
+    formats.set(key, format)
+  }
+  return format
+}
+
 /**
- * Format an amount in its currency
+ * Format an amount in its currency, with exactly `decimals` decimals
+ *
+ * The browser formats a currency it knows. Any other currency is written after the amount
  *
  * @param locale BCP 47 tag
  */
 export function formatMoney(
   value: Money | number | null | undefined,
   currency: string,
+  decimals: number,
   locale: string,
 ): string {
-  const amount = typeof value === 'number' ? value : moneyToNumber(value)
-  return amount.toLocaleString(locale, { style: 'currency', currency })
+  // the browser formats a decimal string exactly, where a number would lose digits
+  const amount = (value ?? 0) as number | Intl.StringNumericLiteral
+  const formatted = numberFormat(locale, currency, decimals).format(amount)
+  return isKnownCurrency(currency) ? formatted : `${formatted} ${currency}`
 }

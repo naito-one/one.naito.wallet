@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { CURRENCIES } from '~/lib/accounts'
 import { isTransfer } from '~/lib/categories'
 import { moneyToNumber } from '~/lib/money'
 import { matchesSearch } from '~/utils'
@@ -177,9 +176,7 @@ const creating = ref(false)
           <PlannedItem
             :planned="payment"
             :category="categoriesById.get(payment.categoryId)"
-            :currency="
-              accountsById.get(payment.accountId)?.currency ?? CURRENCIES[0]
-            "
+            :account="accountsById.get(payment.accountId)"
             :pending-known="materialised"
           />
         </NuxtLink>

@@ -58,7 +58,7 @@ async function wallet() {
 const lent: DebtRecordInput = {
   accountId: ACCOUNT,
   labelIds: [],
-  value: '-100.0000',
+  value: '-100.000000000000000000',
   description: null,
   datetime: MARCH,
 }
@@ -134,7 +134,7 @@ describe('linking a debt while editing', () => {
         accountId: ACCOUNT,
         categoryId: GROCERIES,
         labelIds: [],
-        value: '-30.0000',
+        value: '-30.000000000000000000',
         payee: 'Bob',
         description: null,
         datetime: MARCH,
@@ -157,7 +157,7 @@ describe('linking a debt while editing', () => {
           accountId: ACCOUNT,
           categoryId: GROCERIES,
           labelIds: [],
-          value: '-30.0000',
+          value: '-30.000000000000000000',
           payee: 'Bob',
           description: null,
           datetime: MARCH,

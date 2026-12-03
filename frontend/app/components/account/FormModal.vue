@@ -1,15 +1,23 @@
 <script setup lang="ts">
 import { DateTime } from 'luxon'
 import * as z from 'zod'
-import * as schema from '~/db/schema'
+import type * as schema from '~/db/schema'
 import {
   createAccount,
   updateAccount,
+  sharedCurrencies,
   DEFAULT_ACCOUNT_COLOR,
   type BalanceInput,
 } from '~/lib/accounts'
-import { toMoney } from '~/lib/money'
-import { coercedString, noOpenAutoFocus, runAfterRedraw } from '~/utils'
+import { standardDecimals } from '~/lib/currencies'
+import { readDecimal, toMoney } from '~/lib/money'
+import { rateBetween, rateText } from '~/lib/rates'
+import {
+  coercedString,
+  noOpenAutoFocus,
+  runAfterRedraw,
+  isPositive,
+} from '~/utils'
 
 const props = defineProps<{
   walletId: string
@@ -28,32 +36,48 @@ const failed = useErrorToast()
 const creating = computed(() => props.account === null)
 
 // new accounts default to the wallet's currency
-const walletCurrency = useWalletCurrency(() => props.walletId)
+const main = useMainCurrency(() => props.walletId)
+
+/**
+ * Whether the account's currency needs a rate to the main currency
+ */
+const foreign = computed(
+  () => Boolean(main.value) && state.currency !== main.value!.currency,
+)
 
 const formSchema = computed(() =>
-  z.object({
-    name: coercedString.pipe(
-      z.string().nonempty({ error: t('validation.nonempty') }),
+  z
+    .object({
+      name: coercedString.pipe(
+        z.string().nonempty({ error: t('validation.nonempty') }),
+      ),
+      color: coercedString.pipe(
+        z.string().nonempty({ error: t('validation.nonempty') }),
+      ),
+      // not an enum, so editing an account keeps a currency this version doesn't offer
+      currency: coercedString.pipe(
+        z.string().nonempty({ error: t('validation.nonempty') }),
+      ),
+      rate: coercedString,
+      decimals: z.number(),
+      // blank means no opening balance, not zero
+      balance: coercedString.pipe(
+        z
+          .string()
+          .refine((value) => value === '' || readDecimal(value) !== null, {
+            error: t('validation.number'),
+          }),
+      ),
+      balanceDate: coercedString.pipe(
+        z.string().nonempty({ error: t('validation.nonempty') }),
+      ),
+    })
+    // an account in the main currency has no rate to set
+    .refine(
+      (fields) =>
+        fields.currency === main.value?.currency || isPositive(fields.rate),
+      { error: t('validation.positive'), path: ['rate'] },
     ),
-    color: coercedString.pipe(
-      z.string().nonempty({ error: t('validation.nonempty') }),
-    ),
-    // not an enum, so editing an account keeps a currency this version doesn't offer
-    currency: coercedString.pipe(
-      z.string().nonempty({ error: t('validation.nonempty') }),
-    ),
-    // blank means no opening balance, not zero
-    balance: coercedString.pipe(
-      z
-        .string()
-        .refine((value) => value === '' || Number.isFinite(Number(value)), {
-          error: t('validation.number'),
-        }),
-    ),
-    balanceDate: coercedString.pipe(
-      z.string().nonempty({ error: t('validation.nonempty') }),
-    ),
-  }),
 )
 
 type Schema = z.output<typeof formSchema.value>
@@ -65,7 +89,9 @@ function blank(): Schema {
     name: '',
     color: DEFAULT_ACCOUNT_COLOR,
     // the modal is mounted with its page, so the currency answered long before it opens
-    currency: walletCurrency.value ?? '',
+    currency: main.value?.currency ?? '',
+    rate: '1',
+    decimals: main.value?.decimals ?? 2,
     balance: '',
     balanceDate: localInput(DateTime.now()),
   }
@@ -80,16 +106,46 @@ function localInput(moment: DateTime) {
     .toISO({ includeOffset: false, suppressSeconds: true })!
 }
 
-watch(open, () => {
+// rate and decimals the accounts of each currency share, loaded when the form opens
+const shared = ref(new Map<string, { rate: string; decimals: number }>())
+
+/**
+ * Currencies the wallet already uses
+ */
+const used = computed(() => [
+  ...(main.value ? [main.value.currency] : []),
+  ...shared.value.keys(),
+])
+
+watch(open, async (opened) => {
   Object.assign(state, blank())
   if (props.account) {
     state.name = props.account.name
     state.color = props.account.color
     state.currency = props.account.currency
   }
+  if (opened) {
+    shared.value = await sharedCurrencies(props.walletId)
+  }
 })
 
-const currencyItems = useCurrencyItems()
+// prefill the rate and decimals the accounts of the chosen currency share
+watch(
+  [() => state.currency, shared, () => main.value?.currency],
+  ([currency]) => {
+    const wallet = main.value
+    if (!wallet) {
+      return
+    }
+    const found = shared.value.get(currency)
+    state.rate = found ? rateText(rateBetween(found.rate, wallet.rate)) : '1'
+    state.decimals =
+      found?.decimals ??
+      (currency === wallet.currency
+        ? wallet.decimals
+        : standardDecimals(currency))
+  },
+)
 
 const busy = ref(false)
 
@@ -105,12 +161,14 @@ async function onSubmit() {
       name: state.name,
       color: state.color,
       currency: state.currency,
+      rate: foreign.value ? Number(rateText(state.rate)) : 1,
+      decimals: state.decimals,
     }
     const balance: BalanceInput | null =
       state.balance === ''
         ? null
         : {
-            value: toMoney(state.balance),
+            value: toMoney(state.balance, state.decimals),
             datetime: DateTime.fromISO(state.balanceDate).toJSDate(),
           }
     if (props.account) {
@@ -158,7 +216,42 @@ async function onSubmit() {
           name="currency"
           class="mt-2"
         >
-          <USelect v-model="state.currency" :items="currencyItems" />
+          <CurrencyInput
+            v-model:currency="state.currency"
+            v-model:decimals="state.decimals"
+            :used="used"
+          />
+        </UFormField>
+
+        <UFormField
+          v-if="foreign"
+          required
+          :label="
+            $t('components.accountFormModal.rate', {
+              currency: state.currency,
+              main: main?.currency,
+            })
+          "
+          :description="
+            $t('components.accountFormModal.rateDescription', {
+              currency: state.currency,
+            })
+          "
+          name="rate"
+          class="mt-2"
+        >
+          <div class="flex gap-2">
+            <UInput
+              v-model="state.rate"
+              type="text"
+              inputmode="decimal"
+              class="grow"
+            />
+            <RateSearchButton
+              :from="state.currency"
+              :to="main?.currency ?? ''"
+            />
+          </div>
         </UFormField>
 
         <UFormField
@@ -175,7 +268,7 @@ async function onSubmit() {
           name="balance"
           class="mt-2"
         >
-          <UInput v-model="state.balance" type="number" step="0.01" />
+          <UInput v-model="state.balance" type="text" inputmode="decimal" />
         </UFormField>
 
         <UFormField

@@ -124,7 +124,6 @@ async function fromExistingRecord() {
   toast.add({
     title: t('pages.wallets-walletId-debts.pickRecordTitle'),
     description: t('pages.wallets-walletId-debts.pickRecordHelp'),
-    duration: 0,
   })
 }
 </script>

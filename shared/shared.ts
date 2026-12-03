@@ -87,6 +87,7 @@ export const ERROR_KEYS = [
   'publishedKeysInvalid',
   'peerKeysChanged',
   'paymentRequired',
+  'tooManyRequests',
   'network',
   'unknown',
 ] as const

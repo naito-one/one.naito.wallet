@@ -18,7 +18,23 @@ import {
   linkDebt,
 } from '~/lib/debts'
 import { insertLabels, labelColor, type NewLabel } from '~/lib/labels'
-import { moneyToNumber, negateMoney, toMoney } from '~/lib/money'
+import {
+  isZeroMoney,
+  type Money,
+  moneyText,
+  moneyToNumber,
+  negateMoney,
+  plainDecimal,
+  readDecimal,
+  toMoney,
+} from '~/lib/money'
+import {
+  editTransfer,
+  rateBetween,
+  rateInMain,
+  rateText,
+  type TransferField,
+} from '~/lib/rates'
 import {
   deletePlanned,
   insertPlanned,
@@ -49,6 +65,7 @@ import {
 import {
   adjustBackgroundColor,
   coercedString,
+  isPositive,
   getControlColors,
   matchesSearch,
   runAfterRedraw,
@@ -147,7 +164,15 @@ const editingPlanned = computed(() => Boolean(props.planned))
 
 interface FormState {
   kind: 'income' | 'expense' | 'transfer'
-  amount: number | null
+  amount: string | null
+  /**
+   * Amount the receiving account gets, in a transfer between currencies
+   */
+  toAmount: string | null
+  /**
+   * `toAmount` for one unit of `amount`
+   */
+  rate: string | null
   accountId: string
   toAccountId: string
   categoryId: string | null
@@ -170,7 +195,104 @@ interface FormState {
 
 const state = reactive<FormState>(blank())
 
+/**
+ * Amounts of the edited record as we filled them in. An amount the user leaves as it is keeps all its decimals
+ */
+const filled = ref<{ amount: string | null; toAmount: string | null }>({
+  amount: null,
+  toAmount: null,
+})
+
 const transfer = computed(() => state.kind === 'transfer')
+
+/**
+ * Fields of a transfer between currencies, from the one the user changed longest ago to the latest. See `editTransfer`
+ */
+const edited = ref<TransferField[]>([])
+
+/**
+ * Whether the form writes a transfer between accounts of different currencies. Such a transfer stores an amount on each side
+ *
+ * A planned payment stores one amount. Its occurrences get the other amount from the rates when they are validated
+ */
+const exchanging = computed(() => {
+  const from = accountsById.value.get(state.accountId)
+  const to = accountsById.value.get(state.toAccountId)
+  return (
+    transfer.value &&
+    Boolean(from && to) &&
+    from!.currency !== to!.currency &&
+    !editingPlanned.value &&
+    (Boolean(props.record) || !planning.value)
+  )
+})
+
+const main = useMainCurrency(() => props.walletId)
+
+/**
+ * Get the stored rate between the two accounts of the transfer, rounded to 2 decimals. The form starts from it
+ */
+function storedRate(): number | null {
+  const from = accountsById.value.get(state.accountId)
+  const to = accountsById.value.get(state.toAccountId)
+  if (!from || !to || !main.value) {
+    return null
+  }
+  return rateBetween(rateInMain(from, main.value), rateInMain(to, main.value))
+}
+
+/**
+ * Read a number field the user typed in. Null if it's empty or not a number
+ */
+function typedNumber(value: string | null): number | null {
+  const text = readDecimal(value ?? '')
+  return text === null ? null : Number(text)
+}
+
+/**
+ * Apply what the user typed in one field of a transfer between currencies, and compute the field that follows
+ *
+ * The field the user typed in keeps its text, so typing `12.` isn't rewritten to `12`
+ */
+function editExchange(field: TransferField, value: string | null) {
+  const next = editTransfer(
+    {
+      amount: typedNumber(state.amount),
+      toAmount: typedNumber(state.toAmount),
+      rate: typedNumber(state.rate),
+      edited: edited.value,
+    },
+    field,
+    typedNumber(value),
+    {
+      amount: accountsById.value.get(state.accountId)?.decimals ?? 2,
+      toAmount: accountsById.value.get(state.toAccountId)?.decimals ?? 2,
+    },
+  )
+  edited.value = next.edited
+  // an amount we didn't recompute keeps its text, so a filled amount keeps all its decimals
+  for (const key of ['amount', 'toAmount'] as const) {
+    const computed = next[key]
+    if (key !== field && computed !== typedNumber(state[key])) {
+      state[key] = computed === null ? null : plainDecimal(computed)
+    }
+  }
+  // round a rate we computed, so the field shows no float noise
+  if (field !== 'rate') {
+    state.rate = next.rate === null ? null : rateText(next.rate)
+  }
+}
+
+/**
+ * Start a transfer between currencies again from the stored rate, after the user picked an account or the form opened
+ */
+function resetExchange() {
+  // the stored rate and the amount the form holds give the received amount
+  edited.value = ['toAmount', 'amount', 'rate']
+  const rate = storedRate()
+  state.rate = rate === null ? null : rateText(rate)
+  editExchange('rate', state.rate)
+}
 
 /**
  * Debt the entry is booked on. Sets its category and payee
@@ -294,7 +416,24 @@ const formSchema = computed(() =>
           : coercedString.pipe(
               z.string().nonempty({ error: t('validation.nonempty') }),
             ),
-      amount: z.coerce.number({ error: t('validation.number') }),
+      // blank is zero
+      amount: coercedString.pipe(
+        z.string().refine((text) => text === '' || readDecimal(text) !== null, {
+          error: t('validation.number'),
+        }),
+      ),
+      toAmount: exchanging.value
+        ? coercedString.pipe(
+            z.string().refine((text) => readDecimal(text) !== null, {
+              error: t('validation.number'),
+            }),
+          )
+        : z.unknown(),
+      rate: exchanging.value
+        ? coercedString.pipe(
+            z.string().refine(isPositive, { error: t('validation.positive') }),
+          )
+        : z.unknown(),
       // a recurring payment needs a description, its name in the list
       payee: onNewDebt.value
         ? coercedString.pipe(
@@ -360,6 +499,8 @@ function blank(): FormState {
   return {
     kind: props.createTransfer ? 'transfer' : 'expense',
     amount: null,
+    toAmount: null,
+    rate: null,
     accountId: props.accounts[0]?.id ?? '',
     toAccountId: props.accounts[1]?.id ?? OUTSIDE,
     categoryId: null,
@@ -411,7 +552,8 @@ function fill(source: {
     state.accountId = source.accountId
   }
 
-  state.amount = Math.abs(amount)
+  state.amount = moneyText(source.value).replace(/^-/, '')
+  filled.value = { amount: state.amount, toAmount: null }
   state.categoryId = source.categoryId
   state.payee = source.payee ?? ''
   state.description = source.description ?? ''
@@ -439,6 +581,7 @@ function addLabel(name: string) {
 
 watch(open, () => {
   Object.assign(state, blank())
+  filled.value = { amount: null, toAmount: null }
   newLabels.value = []
   filling.value = false
   startDateError.value = undefined
@@ -451,6 +594,7 @@ watch(open, () => {
     state.autoValidate = planned.autoValidate
     // empty keeps the start date. the current one shows as placeholder
     state.datetime = ''
+    resetExchange()
     return
   }
 
@@ -461,11 +605,13 @@ watch(open, () => {
     keepRule(occurrence.planned)
     state.autoValidate = occurrence.planned.autoValidate
     state.datetime = localInput(DateTime.fromJSDate(occurrence.date))
+    resetExchange()
     return
   }
 
   const record = props.record
   if (!record) {
+    resetExchange()
     return
   }
   if (!record.transferId) {
@@ -497,6 +643,14 @@ function fillRecord(record: schema.Record, pair: schema.Record | null) {
   })
   state.recurring = record.plannedId !== null
   state.datetime = localInput(DateTime.fromJSDate(record.datetime))
+  // the halves of a stored transfer hold both amounts, so the rate follows from them
+  resetExchange()
+  if (pair && exchanging.value) {
+    edited.value = ['rate', 'amount', 'toAmount']
+    state.toAmount = moneyText(pair.value).replace(/^-/, '')
+    filled.value.toAmount = state.toAmount
+    editExchange('toAmount', state.toAmount)
+  }
 }
 
 /**
@@ -605,7 +759,7 @@ const form = useTemplateRef('form')
  * Get the validation error of a field set through a picker. The pickers aren't `UFormField`s, so they show it in a tooltip
  */
 function pickerError(
-  name: 'accountId' | 'toAccountId' | 'categoryId',
+  name: 'accountId' | 'toAccountId' | 'categoryId' | 'rate',
 ): string | undefined {
   return form.value?.getErrors(name)[0]?.message
 }
@@ -646,6 +800,7 @@ function sideName(id: string) {
 
 function chooseFrom(id: string) {
   state.accountId = id
+  resetExchange()
   pickingFrom.value = false
   form.value?.clear('accountId')
   // a new source account may fix the same-account error
@@ -654,6 +809,7 @@ function chooseFrom(id: string) {
 
 function chooseTo(id: string) {
   state.toAccountId = id
+  resetExchange()
   pickingTo.value = false
   form.value?.clear('toAccountId')
 }
@@ -685,29 +841,78 @@ const debtLabel = computed(() => {
 })
 
 /**
- * Amount as stored, signed by the kind
+ * Whether money leaves the account on the left of the form, or outside the wallet when the left side is outside
  *
- * A transfer is negative, like an expense, because money leaves its account
+ * A new transfer moves money from left to right. An edited transfer keeps the direction of its record
  */
-const value = computed(() => {
-  if (props.record && transfer.value) {
-    // editing a transfer half keeps its sign, which tells the halves apart
-    return toMoney(
-      moneyToNumber(props.record.value) < 0
-        ? -(state.amount ?? 0)
-        : (state.amount ?? 0),
-    )
+const leftPays = computed(() => {
+  if (!transfer.value) {
+    return state.kind !== 'income'
   }
-  return toMoney(
-    state.kind === 'income' ? (state.amount ?? 0) : -(state.amount ?? 0),
-  )
+  const record = props.record
+  if (!record) {
+    return true
+  }
+  const recordPays = moneyToNumber(record.value) < 0
+  // money from outside the wallet puts the record's account on the right
+  return state.toAccountId === record.accountId ? !recordPays : recordPays
 })
+
+/**
+ * Read an amount field to store, signed by the direction of the money
+ *
+ * An amount the user left as we filled it keeps all its decimals. Any other is rounded to the decimals of its account
+ */
+function amountToStore(
+  typed: string | null,
+  filledText: string | null,
+  accountId: string,
+  negative: boolean,
+): Money {
+  const text = typed || '0'
+  const amount =
+    text === filledText
+      ? toMoney(text)
+      : toMoney(text, accountsById.value.get(accountId)?.decimals)
+  return negative && !isZeroMoney(amount) ? negateMoney(amount) : amount
+}
+
+/**
+ * Amount on the left side of the form, signed by the direction of the money
+ */
+const value = computed(() =>
+  amountToStore(
+    state.amount,
+    filled.value.amount,
+    // money from outside the wallet goes into the account on the right
+    state.accountId === OUTSIDE ? state.toAccountId : state.accountId,
+    leftPays.value,
+  ),
+)
 
 /**
  * Accounts and amount to store
  *
  * Money coming from outside the wallet is stored on the receiving account, with the sign flipped
  */
+/**
+ * Amount the other account of a transfer between currencies gets, with the opposite sign of `value`
+ *
+ * Undefined when the form doesn't show it. The records code then converts at the stored rate
+ */
+const toValue = computed(() => {
+  if (!exchanging.value || typedNumber(state.toAmount) === null) {
+    return undefined
+  }
+  // the sign follows the direction of the money, whatever the user typed
+  return amountToStore(
+    state.toAmount!.replace(/^-/, ''),
+    filled.value.toAmount,
+    state.toAccountId,
+    !leftPays.value,
+  )
+})
+
 const sides = computed(() => {
   if (!transfer.value) {
     return { accountId: state.accountId, toAccountId: null, value: value.value }
@@ -874,6 +1079,7 @@ async function write(tx: LocalTx, alreadyCounted: boolean) {
     await validateOccurrence(tx, planned, date, recordFields(), {
       debtId: await linkDebt(tx, props.walletId, link),
       toAccountId: sides.value.toAccountId,
+      toValue: toValue.value,
     })
     return
   }
@@ -884,6 +1090,7 @@ async function write(tx: LocalTx, alreadyCounted: boolean) {
     const links = {
       debtId: await linkDebt(tx, props.walletId, link),
       toAccountId: sides.value.toAccountId,
+      toValue: toValue.value,
     }
     // the record becomes the first occurrence of a new planned payment
     if (!record.plannedId && state.recurring) {
@@ -923,7 +1130,9 @@ async function write(tx: LocalTx, alreadyCounted: boolean) {
   }
   const fields = recordFields()
   if (transfer.value && sides.value.toAccountId) {
-    await insertTransfer(tx, fields, sides.value.toAccountId)
+    await insertTransfer(tx, fields, sides.value.toAccountId, {
+      toValue: toValue.value,
+    })
     return
   }
   await insertRecord(tx, fields)
@@ -1054,6 +1263,10 @@ const currency = computed(
     )?.currency,
 )
 
+const toCurrency = computed(
+  () => accountsById.value.get(state.toAccountId)?.currency,
+)
+
 // defaults to the same color as the transfers category
 const accentColor = computed(
   () => accountsById.value.get(state.accountId)?.color || '#206270',
@@ -1069,10 +1282,20 @@ const blackText = computed(() => useBlackText(safeBg.value))
 
 const amountInput = useTemplateRef('amountInput')
 
+// a transfer between currencies shows two amounts side by side, so each one is smaller
 const { fontSize } = useAutoFitFontSize({
   target: amountInput,
   text: computed(() => String(state.amount ?? 0)),
-  max: 80,
+  max: () => (exchanging.value ? 48 : 80),
+  min: 20,
+})
+
+const toAmountInput = useTemplateRef('toAmountInput')
+
+const { fontSize: toFontSize } = useAutoFitFontSize({
+  target: toAmountInput,
+  text: computed(() => String(state.toAmount ?? 0)),
+  max: 48,
   min: 20,
 })
 
@@ -1153,26 +1376,117 @@ watch(
             </li>
           </ul>
 
-          <div class="my-12 flex h-24 w-full items-center gap-2 px-8 font-bold">
-            <label
-              for="amount"
-              :style="{ fontSize: `${fontSize}px` }"
-              class="w-10 shrink-0 text-end"
-              >{{ state.kind === 'income' ? '+' : '-' }}</label
-            >
-            <input
-              ref="amountInput"
-              class="min-w-0 grow [appearance:textfield] border-0 border-b-2 border-transparent ps-2 pe-[15%] text-end focus:border-current/50 focus:ring-0 focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-              :style="{ fontSize: `${fontSize}px` }"
-              :aria-label="$t('general.amount')"
-              id="amount"
-              name="amount"
-              v-model="state.amount"
-              type="text"
-              inputmode="numeric"
-              placeholder="0"
-            />
-            <label for="amount" class="text-3xl">{{ currency }}</label>
+          <!-- fixed height, so the form keeps its height when a transfer between currencies shows a second amount -->
+          <div
+            class="grid h-48 w-full content-center items-center gap-x-2 font-bold"
+            :class="
+              exchanging
+                ? 'grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-y-1 px-4'
+                : 'grid-cols-1 px-8'
+            "
+          >
+            <template v-if="exchanging">
+              <label for="amount" class="text-center text-xl">{{
+                currency
+              }}</label>
+              <span class="text-center text-3xl select-none">{{
+                leftPays ? '→' : '←'
+              }}</span>
+              <label for="toAmount" class="text-center text-xl">{{
+                toCurrency
+              }}</label>
+            </template>
+            <div class="flex min-w-0 items-center gap-2">
+              <label
+                for="amount"
+                :style="{ fontSize: `${fontSize}px` }"
+                class="shrink-0 text-end"
+                :class="{ 'w-10': !exchanging }"
+                >{{ leftPays ? '-' : '+' }}</label
+              >
+              <input
+                ref="amountInput"
+                class="min-w-0 grow [appearance:textfield] border-0 border-b-2 border-transparent bg-transparent text-end focus:border-current/50 focus:ring-0 focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                :class="exchanging ? 'px-1' : 'ps-2 pe-[15%]'"
+                :style="{ fontSize: `${fontSize}px` }"
+                :aria-label="$t('general.amount')"
+                id="amount"
+                name="amount"
+                v-model="state.amount"
+                type="text"
+                @input="
+                  editExchange(
+                    'amount',
+                    ($event.target as HTMLInputElement).value,
+                  )
+                "
+                inputmode="decimal"
+                placeholder="0"
+              />
+              <label v-if="!exchanging" for="amount" class="text-3xl">{{
+                currency
+              }}</label>
+            </div>
+            <template v-if="exchanging">
+              <!-- the spacer balances the search button, so the rate stays centred under the arrow -->
+              <div class="flex flex-col items-center gap-1">
+                <UTooltip
+                  :open="Boolean(pickerError('rate'))"
+                  :text="pickerError('rate')"
+                  arrow
+                  :ui="errorTooltipUi"
+                  :content="{ side: 'bottom' }"
+                >
+                  <input
+                    v-model="state.rate"
+                    type="text"
+                    inputmode="decimal"
+                    name="rate"
+                    :aria-label="$t('components.recordFormModal.transferRate')"
+                    class="w-26 border-0 border-b-2 border-transparent bg-transparent p-0 text-center text-base focus:border-current/50 focus:ring-0 focus:outline-none"
+                    @input="
+                      editExchange(
+                        'rate',
+                        ($event.target as HTMLInputElement).value,
+                      )
+                    "
+                  />
+                </UTooltip>
+                <RateSearchButton
+                  :from="currency ?? ''"
+                  :to="toCurrency ?? ''"
+                  size="xs"
+                  variant="ghost"
+                  class="text-current hover:bg-current/10"
+                />
+              </div>
+              <div class="flex min-w-0 items-center gap-2">
+                <label
+                  for="toAmount"
+                  :style="{ fontSize: `${toFontSize}px` }"
+                  class="shrink-0"
+                  >{{ leftPays ? '+' : '-' }}</label
+                >
+                <input
+                  ref="toAmountInput"
+                  id="toAmount"
+                  name="toAmount"
+                  v-model="state.toAmount"
+                  type="text"
+                  inputmode="numeric"
+                  placeholder="0"
+                  :aria-label="$t('components.recordFormModal.toAmount')"
+                  class="min-w-0 grow [appearance:textfield] border-0 border-b-2 border-transparent bg-transparent px-1 text-end focus:border-current/50 focus:ring-0 focus:outline-none"
+                  :style="{ fontSize: `${toFontSize}px` }"
+                  @input="
+                    editExchange(
+                      'toAmount',
+                      ($event.target as HTMLInputElement).value,
+                    )
+                  "
+                />
+              </div>
+            </template>
           </div>
 
           <ul class="flex w-full">
@@ -1199,7 +1513,9 @@ watch(
                   >
                     <span class="text-sm opacity-75">{{
                       transfer
-                        ? $t('components.recordFormModal.fromAccount')
+                        ? $t(
+                            `components.recordFormModal.${leftPays ? 'fromAccount' : 'toAccount'}`,
+                          )
                         : $t('general.account')
                     }}</span>
                     <span class="text-medium">{{
@@ -1252,7 +1568,9 @@ watch(
                   >
                     <span class="text-sm opacity-75">{{
                       transfer
-                        ? $t('components.recordFormModal.toAccount')
+                        ? $t(
+                            `components.recordFormModal.${leftPays ? 'toAccount' : 'fromAccount'}`,
+                          )
                         : $t('components.recordFormModal.category')
                     }}</span>
                     <span class="text-medium">{{
@@ -1585,18 +1903,18 @@ watch(
       <div class="mt-6 flex flex-col gap-2">
         <UTooltip
           arrow
-          :text="$t('components.recordFormModal.alreadyCountedTooltip')"
-        >
-          <UButton block :loading="busy" color="secondary" @click="save(true)">
-            {{ $t('components.recordFormModal.alreadyCounted') }}
-          </UButton>
-        </UTooltip>
-        <UTooltip
-          arrow
           :text="$t('components.recordFormModal.changeBalanceTooltip')"
         >
           <UButton block :loading="busy" color="secondary" @click="save(false)">
             {{ $t('components.recordFormModal.changeBalance') }}
+          </UButton>
+        </UTooltip>
+        <UTooltip
+          arrow
+          :text="$t('components.recordFormModal.alreadyCountedTooltip')"
+        >
+          <UButton block :loading="busy" color="secondary" @click="save(true)">
+            {{ $t('components.recordFormModal.alreadyCounted') }}
           </UButton>
         </UTooltip>
         <UButton

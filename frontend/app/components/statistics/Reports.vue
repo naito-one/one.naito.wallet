@@ -89,12 +89,14 @@ const expenseLines = computed(() => flatten(book.value.expense))
               <Money
                 :amount="report.income.dailyAverage"
                 :currency="view.currency"
+                :decimals="view.decimals"
               />
             </td>
             <td class="py-1 text-end">
               <Money
                 :amount="report.expense.dailyAverage"
                 :currency="view.currency"
+                :decimals="view.decimals"
               />
             </td>
           </tr>
@@ -106,12 +108,14 @@ const expenseLines = computed(() => flatten(book.value.expense))
               <Money
                 :amount="report.income.recordAverage"
                 :currency="view.currency"
+                :decimals="view.decimals"
               />
             </td>
             <td class="py-1 text-end">
               <Money
                 :amount="report.expense.recordAverage"
                 :currency="view.currency"
+                :decimals="view.decimals"
               />
             </td>
           </tr>
@@ -120,10 +124,18 @@ const expenseLines = computed(() => flatten(book.value.expense))
               {{ $t('components.statisticsReports.total') }}
             </th>
             <td class="py-1 text-end">
-              <Money :amount="report.income.total" :currency="view.currency" />
+              <Money
+                :amount="report.income.total"
+                :currency="view.currency"
+                :decimals="view.decimals"
+              />
             </td>
             <td class="py-1 text-end">
-              <Money :amount="report.expense.total" :currency="view.currency" />
+              <Money
+                :amount="report.expense.total"
+                :currency="view.currency"
+                :decimals="view.decimals"
+              />
             </td>
           </tr>
         </tbody>
@@ -132,6 +144,7 @@ const expenseLines = computed(() => flatten(book.value.expense))
         :title="$t('components.statisticsReports.net')"
         :amount="report.net"
         :currency="view.currency"
+        :decimals="view.decimals"
         colored
       />
     </section>
@@ -146,7 +159,11 @@ const expenseLines = computed(() => flatten(book.value.expense))
       >
         <span>{{ $t('components.statisticsReports.grandTotal') }}</span>
         <div class="flex items-center gap-2">
-          <Money :amount="book.grandTotal.total" :currency="view.currency" />
+          <Money
+            :amount="book.grandTotal.total"
+            :currency="view.currency"
+            :decimals="view.decimals"
+          />
           <StatisticsChange
             :current="book.grandTotal.total"
             :previous="book.grandTotal.previous"
@@ -168,6 +185,7 @@ const expenseLines = computed(() => flatten(book.value.expense))
                     : book.expenseTotal.total
                 "
                 :currency="view.currency"
+                :decimals="view.decimals"
               />
               <StatisticsChange
                 :current="
@@ -217,7 +235,11 @@ const expenseLines = computed(() => flatten(book.value.expense))
               <span class="truncate">{{ line.row.category.name }}</span>
             </div>
             <div class="flex shrink-0 items-center gap-2">
-              <Money :amount="line.row.total" :currency="view.currency" />
+              <Money
+                :amount="line.row.total"
+                :currency="view.currency"
+                :decimals="view.decimals"
+              />
               <StatisticsChange
                 :current="line.row.total"
                 :previous="line.row.previous"

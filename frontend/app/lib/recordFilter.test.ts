@@ -35,7 +35,7 @@ function record(overrides: Partial<schema.Record> = {}): schema.Record {
     debtId: null,
     transferId: null,
     plannedId: null,
-    value: '-4.5000' as Money,
+    value: '-4.500000000000000000' as Money,
     payee: 'Cafe',
     description: null,
     datetime: new Date('2026-03-01T12:00:00.000Z'),
@@ -286,7 +286,7 @@ describe('matchesRecordFilter', () => {
 
     expect(
       matchesRecordFilter(
-        record({ value: '12.0000' }),
+        record({ value: '12.000000000000000000' }),
         income,
         every,
         noLabels,
@@ -294,7 +294,7 @@ describe('matchesRecordFilter', () => {
     ).toBe(true)
     expect(
       matchesRecordFilter(
-        record({ value: '-12.0000' }),
+        record({ value: '-12.000000000000000000' }),
         income,
         every,
         noLabels,
@@ -307,7 +307,7 @@ describe('matchesRecordFilter', () => {
 
     expect(
       matchesRecordFilter(
-        record({ value: '-12.0000' }),
+        record({ value: '-12.000000000000000000' }),
         expense,
         every,
         noLabels,
@@ -315,7 +315,7 @@ describe('matchesRecordFilter', () => {
     ).toBe(true)
     expect(
       matchesRecordFilter(
-        record({ value: '12.0000' }),
+        record({ value: '12.000000000000000000' }),
         expense,
         every,
         noLabels,
@@ -327,7 +327,7 @@ describe('matchesRecordFilter', () => {
     // an adjustment of zero is neither income nor expense
     expect(
       matchesRecordFilter(
-        record({ value: '0.0000' }),
+        record({ value: '0.000000000000000000' }),
         filter({ sign: 'income' }),
         every,
         noLabels,
@@ -335,7 +335,7 @@ describe('matchesRecordFilter', () => {
     ).toBe(false)
     expect(
       matchesRecordFilter(
-        record({ value: '0.0000' }),
+        record({ value: '0.000000000000000000' }),
         filter({ sign: 'expense' }),
         every,
         noLabels,
@@ -374,7 +374,7 @@ describe('matchesRecordFilter', () => {
   it('takes a zero record when no sign is filtered', () => {
     expect(
       matchesRecordFilter(
-        record({ value: '0.0000' }),
+        record({ value: '0.000000000000000000' }),
         defaultRecordFilter(),
         every,
         noLabels,

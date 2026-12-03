@@ -24,6 +24,12 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Decoy answers with equalised timing** for unknown usernames and user ids. Usernames, user ids and wallet ids are random and meaningless, so learning one exists reveals nothing, and the adversary holds the database anyway. It made the backend slower and needed crypto libraries duplicated server-side to reproduce deterministic keys.
 
+**A proof of work at signup.** The server can't check that the client derived its keys from a password, since that needs the password, and proving it holds both keypairs costs a bot about 50 ms, since keypairs from random seeds are cheap. A scrypt hashcash on a one-time challenge from the server was built and measured: at 32 tries it takes a browser about half a second, and let one laptop create about 44,000 accounts an hour, at about a quarter of a CPU-second each. A difficulty a slow phone still tolerates doesn't change that order of magnitude, and a free account offers no feature worth abusing. The per-address rate limits are the brake on bulk signups.
+
+**Rate limit counters in Postgres**, keyed by an HMAC of the address under a server secret. Whoever gets into the server holds the secret too, and hashing all 2^32 IPv4 addresses under it reverses every stored address, which breaks SP 2 and the privacy policy. Counters in memory hold an address only until its window ends. They need every request in one process, so Encore's worker pooling is off: it ran one JavaScript worker per core, each with its own memory, which multiplied every limit by the number of cores. Argon2 and scrypt run on native threads, so one JavaScript thread is enough.
+
+**Counting an IPv6 client per /64 only, or per /56.** A /48 is free from a tunnel broker, so a bot would get the limit 65,536 times over per /64, or 256 times per /56. **Counting per /48 only** stops that, but a mobile carrier hands /64s to many devices out of one /48, and they would all share one client's limit. Each /64 gets the full limit and each /48 a share of 16 times it, which caps a free /48 at 16 clients' worth and still leaves room for a carrier's users.
+
 **Signed tokens (JWT)** instead of opaque tokens looked up per request. They cannot be revoked before expiry without reintroducing a server-side list, so logout would mean nothing. One indexed lookup per request is not a cost worth avoiding.
 
 **An HttpOnly cookie** for the session token. It keeps the token from page scripts, but a script running in the page can call the API from there anyway, and the client keeps `MK` within its reach. One header covers HTTP and WebSocket alike, and there is no CSRF to defend against.
@@ -350,11 +356,25 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Reading only the keywords of English and the user's language.** Matching every language costs nothing measurable next to reading the file, and a bank's export is often in another language than the app.
 
+### Currencies
+
+**A table of exchange rates per wallet.** A rate could be missing for a currency an account holds, after an import or a concurrent edit, and every total would then need a rule for an amount it cannot convert. A rate on the account exists whenever the account does, and needs no page of its own to manage it.
+
+**Rates relative to the main currency.** Changing the main currency would rewrite every account's rate, from a modal on the home page where the wallet's accounts may not be on the device. The rates are relative to an unnamed unit instead, and `wallets.rate` places the main currency in it, so the change writes one row.
+
+**Storing amounts at their currency's decimals.** A column holding only as many decimals as the account's currency would have to rewrite every record when the user corrects that currency, such as an account created in CHF that holds bitcoin, and would round away the decimals an imported file carries. Amounts are stored with 18 decimals instead, and the decimals only decide what is shown. Typed and computed amounts are still rounded to the currency's decimals, so what the user sees is what is stored, unless they lower the decimals afterwards.
+
+**A fixed list of currencies.** Users track cryptocurrencies, stablecoins and points that no standard names, so a currency is any short text. Only the codes the browser knows are formatted by it.
+
+**Historical rates.** Converting each record at the rate of its day would need a rate per date, which the user would have to enter by hand. Totals convert at today's rate, and a transfer between currencies keeps the exact amounts the user entered on both sides.
+
 ## Known gaps and accepted costs
 
 Things the design does not defend against, or pays for, on purpose. None of these is a bug.
 
 **On VPS Lite, the Bitcoin node can slow the wallet's database for an hour at a time.** Two 4-hour benchmarks in November 2026 ran a wallet load of 20 commits and 20 reads a second next to the node. That is about twice the busiest-hour bursts we expect at 5,000 accounts. In quiet periods, commits took 2 ms at p50 and 6 ms at p99, but on 3 to 10 % of seconds a commit took over 100 ms, and some took several seconds. The host's own noise explains part of that, since VPS Lite guarantees no resources. The rest is the node: its 14 GB chainstate doesn't fit in the page cache, so a block spending uncached coins makes it read 20 to 44 GB. One such run of blocks saturated the disk for 40 minutes, with blocks taking up to 12 minutes and commits up to 7 s. We accept this while BTCPay takes no payments, cap the node's reads and raise its `dbcache` as `self-hosting.md` describes, and move to VPS Cloud, with 12 GB and guaranteed resources, at 20 active users. Those settings and the kernel's readahead, reclaim and TRIM settings were chosen to suit both machines, since production can't be stress-tested.
+
+**Accounts of one currency can end up with different rates or decimals.** Saving an account sets its rate and decimals on every account of the same currency this device holds, and two devices doing so concurrently, or one that has not yet received an account, leave them apart under last-write-wins. The next save of any of them sets them equal again.
 
 **A planned payment that validates itself can be written twice over a conflicting edit.** Auto-validation waits for the device's first sync to complete, so a device that has just started does not write over what another device validated while it was away. What it does not cover is two devices online at once: one writes the occurrence's record, the other has not been delivered it yet and writes its own, and last-write-wins settles them. Both wrote the same values from the same planned payment, so the row they agree on is the right one — the cost is that an edit made to the first record in the seconds before the second arrives can be lost, as an ordinary concurrent edit.
 
@@ -465,12 +485,6 @@ Everything else was tested against the PostFinance test space. These were not:
 On the server, `protect` checks a batch's foreign keys with one query per referenced table rather than one per row and column. Neither side has been measured end to end since.
 
 Open: what other users should see during the lock, beyond the home page saying its owner is rotating it.
-
-### A debt whose records span currencies
-
-A debt has no currency of its own: what it holds is the sum of its records, and each of those belongs to an account with its own currency. A debt whose records sit on accounts in different currencies is therefore summed as one number and shown in one of them, which is wrong.
-
-Most likely candidate: convert all to a reference currency of the user's choice for displaying totals. Same will apply to the overview page.
 
 ### Inline styles in the Content-Security-Policy
 

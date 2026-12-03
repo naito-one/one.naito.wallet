@@ -363,7 +363,7 @@ async function occurrenceCategory(
  *
  * The record id derives from the occurrence, so two devices validating it write the same row. An existing record is kept unchanged
  *
- * @param links Debt and receiving account of this occurrence. A field left undefined takes the planned payment's value
+ * @param links Debt, receiving account and its value of this occurrence. A debt or account left undefined takes the planned payment's. A value left undefined is converted at the accounts' rates
  */
 export async function validateOccurrence(
   tx: LocalTx,
@@ -396,6 +396,7 @@ export async function validateOccurrence(
       toId: occurrenceId(planned.idKey, date, 'records:in'),
       plannedId: planned.id,
       ifAbsent: true,
+      toValue: links.toValue,
     })
     return
   }

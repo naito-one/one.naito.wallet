@@ -1,4 +1,4 @@
-import { and, eq, getTableColumns, isNull } from 'drizzle-orm'
+import { and, eq, getTableColumns, isNull, ne, not } from 'drizzle-orm'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import {
@@ -13,8 +13,10 @@ import {
   defaultCategoryId,
   insertDefaultCategories,
 } from './categories'
+import { shareDecimals } from './import/rows'
 import { RANDOM_IDS, type IdSource, type ImportDetection } from './import/types'
 import { plannedZone } from './planned'
+import { toRate } from './rates'
 import { occurrenceId, occurrencesThrough } from './recurrence'
 import { claimWallet, session } from './session'
 import { newIdKey } from './uuid'
@@ -35,9 +37,17 @@ function newWallet(): NewWallet {
 export interface WalletInput {
   name: string
   /**
-   * Currency of the wallet's totals, and default currency of its accounts. One of `CURRENCIES`
+   * Main currency: the currency of the wallet's totals, and default currency of its accounts
    */
   currency: string
+  /**
+   * See `wallets.rate`. 1 for a new wallet
+   */
+  rate?: string
+  /**
+   * See `wallets.decimals`
+   */
+  decimals: number
 }
 
 /**
@@ -68,6 +78,8 @@ async function insertWallet(
     ...wallet,
     name: input.name,
     currency: input.currency,
+    rate: input.rate,
+    decimals: input.decimals,
     created: new Date(),
   })
   if (session.value) {
@@ -134,6 +146,51 @@ export async function createWallet(
 }
 
 /**
+ * Update the name, main currency and decimals of a wallet, inside the caller's transaction
+ *
+ * A new main currency only changes the wallet's own rate, so the device needs none of its accounts. Accounts of the main currency it holds are brought to the wallet's rate, worth exactly one unit of it, and to its decimals
+ *
+ * @param rate Value of one unit of the new main currency in the old one. Ignored if the main currency stays
+ */
+export async function updateWallet(
+  tx: LocalTx,
+  walletId: string,
+  input: WalletInput,
+  rate: number,
+) {
+  const [wallet] = await tx
+    .select({ currency: schema.wallets.currency, rate: schema.wallets.rate })
+    .from(schema.wallets)
+    .where(eq(schema.wallets.id, walletId))
+  if (!wallet) {
+    throw new Error(`No wallet ${walletId} to update`)
+  }
+  const moved = wallet.currency !== input.currency
+  const newRate = moved ? toRate(rate * Number(wallet.rate)) : wallet.rate
+  await tx
+    .update(schema.wallets)
+    .set({
+      name: input.name,
+      currency: input.currency,
+      rate: newRate,
+      decimals: input.decimals,
+    })
+    .where(eq(schema.wallets.id, walletId))
+  await tx
+    .update(schema.accounts)
+    .set({ decimals: input.decimals, ...(moved ? { rate: newRate } : {}) })
+    .where(
+      and(
+        eq(schema.accounts.walletId, walletId),
+        eq(schema.accounts.currency, input.currency),
+        not(schema.accounts.deleted),
+        // skip accounts already holding these values, because a synced write wins over a concurrent edit of that account
+        moved ? undefined : ne(schema.accounts.decimals, input.decimals),
+      ),
+    )
+}
+
+/**
  * Create a wallet from an imported file
  *
  * @param categoryNames Translated names of the keyed default categories, by key. Used when the file has no categories of its own
@@ -146,11 +203,19 @@ export async function importWallet(
 ) {
   const wallet = newWallet()
   const contents = detection.build(wallet, input.currency, categoryNames)
+  shareDecimals(contents, input)
+  // an account in the main currency holds the wallet's rate. Without such an account, we keep the file's wallet rate, if it has one
+  const rate =
+    contentRows(contents, 'accounts').find(
+      (account) => account.currency === input.currency,
+    )?.rate ??
+    detection.wallet.rate ??
+    undefined
   await db.transaction((tx) =>
     writeWallet(
       tx,
       wallet,
-      input,
+      { ...input, rate: rate as string | undefined },
       { contents, seedDefaults: detection.seedDefaults },
       categoryNames,
     ),
@@ -266,7 +331,12 @@ export async function walletHasUnopenedRows(walletId: string) {
  */
 export async function forkWallet(walletId: string, name: string) {
   const [wallet] = await db
-    .select({ currency: schema.wallets.currency, idKey: schema.wallets.idKey })
+    .select({
+      currency: schema.wallets.currency,
+      rate: schema.wallets.rate,
+      decimals: schema.wallets.decimals,
+      idKey: schema.wallets.idKey,
+    })
     .from(schema.wallets)
     .where(eq(schema.wallets.id, walletId))
   if (!wallet) {
@@ -278,7 +348,12 @@ export async function forkWallet(walletId: string, name: string) {
     writeWallet(
       tx,
       fork,
-      { name, currency: wallet.currency },
+      {
+        name,
+        currency: wallet.currency,
+        rate: wallet.rate,
+        decimals: wallet.decimals,
+      },
       {
         contents: remapWallet(
           contents,

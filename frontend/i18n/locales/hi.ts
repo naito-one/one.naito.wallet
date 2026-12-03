@@ -104,15 +104,6 @@ export default {
      */
     cancel: 'रद्द करें',
     /**
-     * Names of the currencies an account can be held in, shown beside the currency code in the account form
-     */
-    currencies: {
-      CHF: 'स्विस फ़्रैंक',
-      EUR: 'यूरो',
-      GBP: 'पाउंड स्टर्लिंग',
-      USD: 'अमेरिकी डॉलर',
-    },
-    /**
      * Label of the button that closes a modal showing information, where there is nothing to cancel
      */
     close: 'बंद करें',

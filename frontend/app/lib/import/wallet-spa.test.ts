@@ -9,6 +9,7 @@ import {
 import { defaultCategoryId } from '../categories'
 import { occurrenceId } from '../recurrence'
 import { detectImport } from './registry'
+import { shareDecimals } from './rows'
 import { ImportError } from './types'
 
 const WALLET = {
@@ -230,7 +231,12 @@ describe('the wallet-spa format', () => {
     expect(detection.formatName).toBe('wallet-spa')
     expect(detection.formatVersion).toBe(null)
     expect(detection.recordCount).toBe(1)
-    expect(detection.wallet).toEqual({ name: 'Personnal', currency: null })
+    expect(detection.wallet).toEqual({
+      name: 'Personnal',
+      currency: null,
+      rate: null,
+      decimals: null,
+    })
     expect(detection.seedDefaults).toBe(true)
   })
 
@@ -267,9 +273,39 @@ describe('a wallet-spa account', () => {
     expect(row.walletId).toBe(WALLET.id)
   })
 
-  it('uses the wallet currency when this app does not know its own', () => {
-    const text = file([], [walletDoc(), account(ACCOUNT, { currency: 'JPY' })])
+  it('keeps its own currency, known or not', () => {
+    const text = file([], [walletDoc(), account(ACCOUNT, { currency: 'USDT' })])
+    expect(oneOf(text, 'accounts').currency).toBe('USDT')
+  })
+
+  it('uses the wallet currency when it has none', () => {
+    const text = file([], [walletDoc(), account(ACCOUNT, { currency: '' })])
     expect(oneOf(text, 'accounts').currency).toBe('EUR')
+  })
+
+  it('shows every decimal its records have, or the decimals of the main currency', () => {
+    const contents = contentsOf(
+      file([
+        account(OTHER_ACCOUNT, { currency: 'USDT' }),
+        record('R-USDT', { accountId: OTHER_ACCOUNT, value: -0.12345678 }),
+        record('R-CHF', { value: -0.125 }),
+      ]),
+    )
+
+    shareDecimals(contents, { currency: 'CHF', decimals: 2 })
+
+    expect(
+      contentRows(contents, 'accounts').map(({ currency, decimals }) => ({
+        currency,
+        decimals,
+      })),
+    ).toEqual([
+      { currency: 'CHF', decimals: 2 },
+      { currency: 'USDT', decimals: 8 },
+    ])
+    expect(contentRows(contents, 'records').map((row) => row.value)).toContain(
+      '-0.12345678',
+    )
   })
 
   it('books its start balance as an adjustment on its start balance date', () => {
@@ -428,12 +464,12 @@ describe('a wallet-spa transfer', () => {
     expect(sent).toMatchObject({
       categoryId: transfers,
       transferId: null,
-      value: '-50.00',
+      value: '-50',
     })
     expect(received).toMatchObject({
       categoryId: transfers,
       transferId: null,
-      value: '80.00',
+      value: '80',
     })
     expect(oneOf(text, 'planned')).toMatchObject({
       categoryId: transfers,
@@ -467,13 +503,13 @@ describe('a wallet-spa planned payment', () => {
       record('R-OLD', { plannedId: PLANNED, value: -1400, datetime: JULY }),
       record('R-NEW', { plannedId: PLANNED, value: 1500, datetime: AUGUST }),
     ])
-    expect(oneOf(text, 'planned').value).toBe('1500.00')
+    expect(oneOf(text, 'planned').value).toBe('1500')
   })
 
   it('without records is income under the Income category, and an expense elsewhere', () => {
-    expect(oneOf(file([planned()]), 'planned').value).toBe('-1500.00')
+    expect(oneOf(file([planned()]), 'planned').value).toBe('-1500')
     const income = file([planned({ categoryId: INCOME })])
-    expect(oneOf(income, 'planned').value).toBe('1500.00')
+    expect(oneOf(income, 'planned').value).toBe('1500')
   })
 
   it('keeps a dismissed occurrence', () => {

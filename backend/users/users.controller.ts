@@ -1,6 +1,8 @@
 import { api, APIError, ErrCode } from 'encore.dev/api'
+import { Duration } from 'luxon'
 import { getAuthData } from '~encore/auth'
 import { orBadRequest, paymentRequired, translated } from '../lib/errors'
+import { rateLimiter } from './rateLimit'
 import { accountActive, paidUp, SALT_LENGTH } from '../lib/shared'
 import { createSession, IssuedSession } from '../sessions/sessions.service'
 import { toSyncError } from '../sync/engine'
@@ -22,6 +24,14 @@ import {
 } from './users.service'
 import { findPayment, type Payment } from './payments'
 import { db } from '../db/database'
+
+const minutes = (minutes: number) => Duration.fromObject({ minutes }).toMillis()
+
+// per client address. People generate a few usernames before they like one
+const signupLimit = rateLimiter('signup', 10, minutes(60))
+const usernameLimit = rateLimiter('username', 100, minutes(60))
+// generous, since many people can share one IPv4 address behind their carrier's NAT
+const saltLimit = rateLimiter('salt', 60, minutes(10))
 
 interface SaltParams {
   username: string
@@ -85,6 +95,7 @@ function checkSalt(salt: string) {
 export const signup = api(
   { expose: true, method: 'POST', path: '/api/users' },
   async (params: NewUser): Promise<IssuedSession> => {
+    signupLimit.check()
     checkSalt(params.salt)
 
     const userId = await createUser(params)
@@ -104,6 +115,7 @@ export const signup = api(
 export const getKeyDerivation = api(
   { expose: true, method: 'GET', path: '/api/users/:username/salt' },
   async ({ username }: SaltParams): Promise<KeyDerivation> => {
+    saltLimit.check()
     const derivation = await findKeyDerivation(username)
     if (!derivation) {
       // only the login form asks for a salt, so a missing user means wrong credentials
@@ -196,9 +208,10 @@ export const deleteCurrent = api(
  */
 export const generateUsername = api(
   { expose: true, method: 'GET', path: '/api/users/username' },
-  async (): Promise<GeneratedUsername> => ({
-    username: await getUniqueRandomUsername(),
-  }),
+  async (): Promise<GeneratedUsername> => {
+    usernameLimit.check()
+    return { username: await getUniqueRandomUsername() }
+  },
 )
 
 /**

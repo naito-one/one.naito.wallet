@@ -21,7 +21,7 @@ export interface UseAutoFitFontSizeOptions {
   /**
    * Maximum font size in px. Defaults to 72, the size of `text-7xl`
    */
-  max?: number
+  max?: MaybeRefOrGetter<number>
   /**
    * Minimum font size in px. Defaults to 20
    */
@@ -42,7 +42,7 @@ export function useAutoFitFontSize({
   min = 20,
   padding = 4,
 }: UseAutoFitFontSizeOptions) {
-  const fontSize = ref(max)
+  const fontSize = ref(toValue(max))
   // font size in px the text is measured at
   const REF_SIZE = 100
 
@@ -88,7 +88,7 @@ export function useAutoFitFontSize({
     if (widthAtRef <= 0) return
 
     const ideal = (available / widthAtRef) * REF_SIZE
-    fontSize.value = Math.max(min, Math.min(max, ideal))
+    fontSize.value = Math.max(min, Math.min(toValue(max), ideal))
   }
 
   onMounted(() => {
@@ -104,7 +104,8 @@ export function useAutoFitFontSize({
     probe = null
   })
 
-  watch(() => toValue(text), fit, { flush: 'post' })
+  // a new maximum usually comes with a new layout, so the width changed too
+  watch([() => toValue(text), () => toValue(max)], fit, { flush: 'post' })
 
   return { fontSize, fit }
 }

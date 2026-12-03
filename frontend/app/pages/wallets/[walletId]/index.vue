@@ -18,7 +18,7 @@ useMaterialisePlanned(walletId)
 const { accounts, categories, labels, labelsByRecord, queries } =
   useWalletData(walletId)
 const { debts } = useWalletDebts(walletId)
-const currency = useWalletCurrency(walletId)
+const main = useMainCurrency(walletId)
 
 const loading = useFirstSync(
   ['accounts', 'categories', 'labels'],
@@ -51,11 +51,7 @@ const shown = ref(new Set<string>())
   <div
     class="flex w-full grow flex-col items-center gap-4 p-3 pt-0! sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6 lg:max-w-2xl xl:max-w-4xl"
   >
-    <OverviewTotal
-      :loading="loading"
-      :accounts="accounts"
-      :currency="currency"
-    />
+    <OverviewTotal :loading="loading" :accounts="accounts" :main="main" />
 
     <OverviewAccounts
       v-model:shown="shown"

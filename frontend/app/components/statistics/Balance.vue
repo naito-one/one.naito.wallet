@@ -49,7 +49,12 @@ const trend = computed<ChartConfiguration>(() => ({
       tooltip: {
         callbacks: {
           label: (item) =>
-            chartMoney(item.parsed.y, props.view.currency, numberLocale.value),
+            chartMoney(
+              item.parsed.y,
+              props.view.currency,
+              props.view.decimals,
+              numberLocale.value,
+            ),
         },
       },
     },
@@ -88,7 +93,12 @@ const perAccount = computed<ChartConfiguration>(() => ({
       tooltip: {
         callbacks: {
           label: (item) =>
-            chartMoney(item.parsed.x, props.view.currency, numberLocale.value),
+            chartMoney(
+              item.parsed.x,
+              props.view.currency,
+              props.view.decimals,
+              numberLocale.value,
+            ),
         },
       },
     },
@@ -103,6 +113,7 @@ const perAccount = computed<ChartConfiguration>(() => ({
         :title="$t('components.statisticsBalance.trend')"
         :amount="closing"
         :currency="view.currency"
+        :decimals="view.decimals"
         :previous="view.opening"
       />
       <StatisticsChart

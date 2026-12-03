@@ -9,8 +9,9 @@ import {
   type SyncTableName,
 } from '~/sync/registry'
 import { fromBase64, toBase64 } from '~/utils'
+import { MAX_DECIMALS } from '../currencies'
 import { remapWallet } from '../wallet'
-import { parseRow, serializeRow } from './rows'
+import { accountCurrencies, parseRow, serializeRow } from './rows'
 import {
   ImportError,
   type IdSource,
@@ -41,6 +42,14 @@ const walletSchema = z.object({
   idKey: z.string().optional(),
   name: z.string(),
   currency: z.string(),
+  /**
+   * See `wallets.rate`. Older files don't have it
+   */
+  rate: z.string().optional(),
+  /**
+   * See `wallets.decimals`. Older files don't have it
+   */
+  decimals: z.int().min(0).max(MAX_DECIMALS).optional(),
   created: z.string(),
 })
 
@@ -67,6 +76,8 @@ export type WalletExport = z.infer<typeof envelopeSchema>
 interface ParsedExport {
   wallet: Pick<schema.Wallet, 'id' | 'name' | 'currency'> & {
     idKey: Uint8Array | null
+    rate?: string
+    decimals?: number
   }
   contents: Map<ClientSyncTable, Row[]>
 }
@@ -116,7 +127,10 @@ const PARSERS: Record<number, (envelope: WalletExport) => ParsedExport> = {
  * @param selection Rows to write, from `selectForExport`
  */
 export function buildWalletExport(
-  wallet: Pick<schema.Wallet, 'id' | 'idKey' | 'name' | 'currency' | 'created'>,
+  wallet: Pick<
+    schema.Wallet,
+    'id' | 'idKey' | 'name' | 'currency' | 'rate' | 'decimals' | 'created'
+  >,
   selection: Map<ClientSyncTable, Row[]>,
   exportedAt: Date,
 ): WalletExport {
@@ -130,6 +144,8 @@ export function buildWalletExport(
         idKey: toBase64(wallet.idKey),
         name: wallet.name,
         currency: wallet.currency,
+        rate: wallet.rate,
+        decimals: wallet.decimals,
         created: wallet.created.toISOString(),
       },
       contents: Object.fromEntries(
@@ -180,7 +196,13 @@ export const oneNaitoWalletFormat: ImportFormat = {
       formatName: FORMAT_NAME,
       formatVersion: envelope.data.formatVersion,
       recordCount: contentRows(parsed.contents, 'records').length,
-      wallet: { name: parsed.wallet.name, currency: parsed.wallet.currency },
+      wallet: {
+        name: parsed.wallet.name,
+        currency: parsed.wallet.currency,
+        rate: parsed.wallet.rate ?? null,
+        decimals: parsed.wallet.decimals ?? null,
+      },
+      currencies: accountCurrencies(parsed.contents),
       seedDefaults: false,
       build: (wallet, _currency, _categoryNames, ids?: IdSource) =>
         remapWallet(parsed.contents, parsed.wallet, wallet, ids),

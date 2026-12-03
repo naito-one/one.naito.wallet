@@ -1,5 +1,6 @@
 import type * as schema from '~/db/schema'
-import { CURRENCIES, DEFAULT_ACCOUNT_COLOR } from '../accounts'
+import { DEFAULT_ACCOUNT_COLOR } from '../accounts'
+import { DEFAULT_CURRENCY, parseCurrency } from '../currencies'
 import {
   ADJUSTMENTS,
   DEBTS_PAID,
@@ -31,6 +32,7 @@ import {
   type ImportFormat,
   type ImportSource,
 } from './types'
+import { accountCurrencies } from './rows'
 
 // for every category path missing from the defaults, so we never drop a record
 const FALLBACK_PATH = 'Others'
@@ -147,9 +149,7 @@ function ids(value: unknown): string[] {
 }
 
 function currencyOf(value: unknown, fallback: string): string {
-  return (CURRENCIES as readonly string[]).includes(value as string)
-    ? (value as string)
-    : fallback
+  return (typeof value === 'string' && parseCurrency(value, [])) || fallback
 }
 
 /**
@@ -516,7 +516,7 @@ export const walletSpaFormat: ImportFormat = {
     const counted = buildWalletSpa(
       documents,
       { id: crypto.randomUUID(), idKey: newIdKey() },
-      CURRENCIES[0],
+      DEFAULT_CURRENCY,
     )
     return {
       formatName: 'wallet-spa',
@@ -526,7 +526,11 @@ export const walletSpaFormat: ImportFormat = {
       wallet: {
         name: wallets.length === 1 ? text(wallets[0]![1].name) : null,
         currency: null,
+        rate: null,
+        decimals: null,
       },
+      // an account without a currency got the fake wallet's currency, so that currency can be listed here
+      currencies: accountCurrencies(counted.contents),
       seedDefaults: true,
       build: (wallet, currency, _categoryNames, ids) =>
         buildWalletSpa(documents, wallet, currency, ids).contents,

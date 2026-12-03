@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import * as z from 'zod'
-import { CURRENCIES, DEFAULT_CURRENCY } from '~/lib/accounts'
+import {
+  DEFAULT_CURRENCY,
+  parseCurrency,
+  standardDecimals,
+} from '~/lib/currencies'
 import { TRANSFERS } from '~/lib/categories'
 import {
   MAX_IMPORT_BYTES,
@@ -27,6 +31,7 @@ const formSchema = computed(() =>
       z.string().nonempty({ error: t('validation.nonempty') }),
     ),
     currency: z.string(),
+    decimals: z.number(),
   }),
 )
 
@@ -37,10 +42,10 @@ const form = useTemplateRef('form')
 const state = reactive<Schema>({
   name: '',
   currency: DEFAULT_CURRENCY,
+  decimals: standardDecimals(DEFAULT_CURRENCY),
 })
 
-const currencyItems = useCurrencyItems()
-// whether the user picked the currency, so a file doesn't overwrite it
+// whether the user picked the currency or its decimals, so a file doesn't overwrite them
 const currencyPicked = ref(false)
 
 const file = ref<File | null>(null)
@@ -49,9 +54,18 @@ const detection = shallowRef<ImportDetection | null>(null)
 const failure = ref<ImportFailure | null>(null)
 const reading = ref(false)
 
+function pickCurrency(currency: string) {
+  currencyPicked.value = true
+  const fromFile = detection.value?.wallet
+  state.decimals =
+    (fromFile?.currency === currency ? fromFile.decimals : null) ??
+    standardDecimals(currency)
+}
+
 function reset() {
   state.name = ''
   state.currency = DEFAULT_CURRENCY
+  state.decimals = standardDecimals(DEFAULT_CURRENCY)
   currencyPicked.value = false
   clear()
 }
@@ -96,12 +110,11 @@ async function read(chosen: File | null | undefined) {
       // the form only validates on input events, so we validate the prefilled name ourselves
       await form.value?.validate({ name: 'name', silent: true })
     }
-    if (
-      !currencyPicked.value &&
-      found.wallet.currency &&
-      (CURRENCIES as readonly string[]).includes(found.wallet.currency)
-    ) {
-      state.currency = found.wallet.currency
+    const currency =
+      found.wallet.currency && parseCurrency(found.wallet.currency, [])
+    if (!currencyPicked.value && currency) {
+      state.currency = currency
+      state.decimals = found.wallet.decimals ?? standardDecimals(currency)
     }
   } catch (e) {
     if (file.value !== chosen) {
@@ -121,6 +134,16 @@ async function read(chosen: File | null | undefined) {
 }
 
 watch(file, read)
+
+/**
+ * Currencies of the file's accounts other than the main currency
+ */
+const otherCurrencies = computed(
+  () =>
+    detection.value?.currencies.filter(
+      (currency) => currency !== state.currency,
+    ) ?? [],
+)
 
 /**
  * Name of the detected format, with its version if it has one
@@ -182,14 +205,17 @@ async function onSubmit() {
 
         <UFormField
           required
-          :label="$t('general.currency')"
+          :label="$t('general.mainCurrency')"
+          :description="$t('general.mainCurrencyDescription')"
           name="currency"
           class="mt-2"
         >
-          <USelect
-            v-model="state.currency"
-            :items="currencyItems"
-            @update:model-value="currencyPicked = true"
+          <CurrencyInput
+            v-model:currency="state.currency"
+            v-model:decimals="state.decimals"
+            :used="detection?.currencies ?? []"
+            @update:currency="pickCurrency"
+            @update:decimals="currencyPicked = true"
           />
         </UFormField>
 
@@ -236,6 +262,19 @@ async function onSubmit() {
           />
 
           <ImportDropzoneNote class="mt-2" :failure="failure" />
+
+          <UAlert
+            v-if="otherCurrencies.length > 0"
+            color="warning"
+            variant="soft"
+            icon="material-symbols:warning-outline-rounded"
+            class="mt-2"
+            :description="
+              $t('general.checkRates', {
+                currencies: otherCurrencies.join(', '),
+              })
+            "
+          />
         </div>
 
         <div class="mt-6 flex gap-2">

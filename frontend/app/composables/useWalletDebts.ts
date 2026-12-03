@@ -1,6 +1,7 @@
 import { and, asc, eq, getTableColumns, not, sql } from 'drizzle-orm'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
+import { inMainCurrency } from '~/lib/accounts'
 import type { Money } from '~/lib/money'
 
 /**
@@ -9,12 +10,18 @@ import type { Money } from '~/lib/money'
  * A positive balance means we borrowed the money, a negative one that we lent it
  */
 export type DebtWithBalance = schema.Debt & {
+  /**
+   * In `currency`
+   */
   balance: Money
   /**
-   * Currency of the accounts of the debt's records. Null if it has no records
+   * Currency of the accounts of the debt's records when they share one. Otherwise the wallet's main currency, with every record converted to it
    */
-  // TODO: records in several currencies are summed as one number. we need one currency per debt or a conversion rate
-  currency: string | null
+  currency: string
+  /**
+   * Decimals of `currency`
+   */
+  decimals: number
   /**
    * Datetime of the debt's most recent record. Null if it has no records
    */
@@ -30,18 +37,31 @@ export default function useWalletDebts(walletId: MaybeRefOrGetter<string>) {
   // unlike account balances, future records count
   // a record counts unless it or its account is deleted
   const counted = sql`not ${schema.records.deleted} and not ${schema.accounts.deleted}`
+  const mixed = sql`count(distinct ${schema.accounts.currency}) filter (where ${counted}) > 1`
   const debts = liveIncrementalQuery(
     () =>
       db
         .select({
           ...getTableColumns(schema.debts),
-          balance: sql<Money>`coalesce(sum(${schema.records.value}) filter (where ${counted}), 0)`,
-          currency: sql<
-            string | null
-          >`min(${schema.accounts.currency}) filter (where ${counted})`,
+          balance: sql<Money>`case when ${mixed}
+            then coalesce(sum(${inMainCurrency(schema.records.value)}) filter (where ${counted}), 0)
+            else coalesce(sum(${schema.records.value}) filter (where ${counted}), 0) end`.as(
+            'balance',
+          ),
+          currency: sql<string>`case when ${mixed}
+            then min(${schema.wallets.currency})
+            else coalesce(min(${schema.accounts.currency}) filter (where ${counted}), min(${schema.wallets.currency})) end`.as(
+            'currency',
+          ),
+          decimals: sql<number>`case when ${mixed}
+            then min(${schema.wallets.decimals})
+            else coalesce(max(${schema.accounts.decimals}) filter (where ${counted}), min(${schema.wallets.decimals})) end`.as(
+            'decimals',
+          ),
           updatedAt: sql<Date | null>`max(${schema.records.datetime}) filter (where ${counted})`,
         })
         .from(schema.debts)
+        .innerJoin(schema.wallets, eq(schema.wallets.id, schema.debts.walletId))
         .leftJoin(schema.records, eq(schema.records.debtId, schema.debts.id))
         .leftJoin(
           schema.accounts,

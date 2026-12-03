@@ -123,9 +123,11 @@ describe('a budgetbakers account', () => {
     expect(oneOf(file(), 'accounts').currency).toBe('CHF')
   })
 
-  it('keeps its own currency when this app knows it', () => {
-    const text = file({ Account: [account(ACCOUNT, { currency: 'EUR' })] })
-    expect(oneOf(text, 'accounts').currency).toBe('EUR')
+  it('keeps its own currency, known or not', () => {
+    const known = file({ Account: [account(ACCOUNT, { currency: 'eur' })] })
+    const custom = file({ Account: [account(ACCOUNT, { currency: 'USDT' })] })
+    expect(oneOf(known, 'accounts').currency).toBe('EUR')
+    expect(oneOf(custom, 'accounts').currency).toBe('USDT')
   })
 
   it('books its initial balance as an adjustment, dated on its oldest record', () => {
@@ -135,7 +137,7 @@ describe('a budgetbakers account', () => {
       (row) =>
         row.categoryId === defaultCategoryId(WALLET.idKey, 'Adjustments'),
     )
-    expect(adjustment!.value).toBe('50.0000')
+    expect(adjustment!.value).toBe('50.00')
     expect(adjustment!.datetime).toEqual(new Date('2026-01-15T10:00:00.000Z'))
   })
 
@@ -187,11 +189,11 @@ describe('a budgetbakers record', () => {
   })
 
   it('is an expense unless budgetbakers marked it as income', () => {
-    expect(oneOf(file(), 'records').value).toBe('-12.3400')
+    expect(oneOf(file(), 'records').value).toBe('-12.34')
     const income = file({
       Record: [record('-Record_wage', { type: 0 })],
     })
-    expect(oneOf(income, 'records').value).toBe('12.3400')
+    expect(oneOf(income, 'records').value).toBe('12.34')
   })
 
   it('keeps its payee and note only when it has them', () => {
@@ -309,7 +311,7 @@ describe('a budgetbakers standing order', () => {
     const row = oneOf(withStandingOrder(), 'planned')
     expect(row.timezone).toBe('Europe/Zurich')
     expect(row.name).toBe('Rent')
-    expect(row.value).toBe('-1500.0000')
+    expect(row.value).toBe('-1500.00')
     expect(row.description).toBe('landlord')
     expect(row.startDate).toEqual(new Date(JANUARY))
     expect(row.recurrenceRule).toBe('FREQ=MONTHLY')
@@ -317,7 +319,7 @@ describe('a budgetbakers standing order', () => {
 
   it('is income when budgetbakers types it as income', () => {
     expect(oneOf(withStandingOrder({ type: 0 }), 'planned').value).toBe(
-      '1500.0000',
+      '1500.00',
     )
   })
 

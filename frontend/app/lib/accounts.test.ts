@@ -1,8 +1,13 @@
-import { asc, eq } from 'drizzle-orm'
+import { asc, eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import * as schema from '~/db/schema'
 import { createTestDatabase, type TestDatabase } from '~/db/testing'
-import { accountBalanceAt, writeAccount, writeAccountBalance } from './accounts'
+import {
+  accountBalanceAt,
+  inMainCurrency,
+  writeAccount,
+  writeAccountBalance,
+} from './accounts'
 import { ADJUSTMENTS } from './categories'
 import type { Money } from './money'
 
@@ -32,6 +37,14 @@ const MARCH = new Date('2026-03-01T00:00:00.000Z')
 const JUNE = new Date('2026-06-01T00:00:00.000Z')
 
 async function wallet() {
+  await db.insert(schema.wallets).values({
+    id: WALLET,
+    name: 'Wallet',
+    currency: 'CHF',
+    rate: '2',
+    idKey: new Uint8Array(32),
+    created: new Date(),
+  })
   await db.insert(schema.accounts).values({
     id: ACCOUNT,
     walletId: WALLET,
@@ -96,30 +109,30 @@ describe('the balance at a moment', () => {
     const balance = await db.transaction((tx) =>
       accountBalanceAt(tx, ACCOUNT, MARCH),
     )
-    expect(balance).toBe('0.0000')
+    expect(balance).toBe('0.000000000000000000')
   })
 
   it('sums the live records dated at or before the moment', async () => {
     await wallet()
-    await record(GROCERIES_CATEGORY, '20.5000', JANUARY)
-    await record(GROCERIES_CATEGORY, '-0.2500', MARCH)
-    await record(GROCERIES_CATEGORY, '1000.0000', JUNE)
-    await record(GROCERIES_CATEGORY, '7.0000', JANUARY, true)
+    await record(GROCERIES_CATEGORY, '20.500000000000000000', JANUARY)
+    await record(GROCERIES_CATEGORY, '-0.250000000000000000', MARCH)
+    await record(GROCERIES_CATEGORY, '1000.000000000000000000', JUNE)
+    await record(GROCERIES_CATEGORY, '7.000000000000000000', JANUARY, true)
     const balance = await db.transaction((tx) =>
       accountBalanceAt(tx, ACCOUNT, MARCH),
     )
-    expect(balance).toBe('20.2500')
+    expect(balance).toBe('20.250000000000000000')
   })
 })
 
 describe('setting the balance of an account', () => {
   it('books one adjustment on an account holding no records', async () => {
     await wallet()
-    await setBalance('150.0000', MARCH)
+    await setBalance('150.000000000000000000', MARCH)
     expect(await records()).toMatchObject([
       {
         categoryId: ADJUSTMENTS_CATEGORY,
-        value: '150.0000',
+        value: '150.000000000000000000',
         datetime: MARCH,
       },
     ])
@@ -127,54 +140,86 @@ describe('setting the balance of an account', () => {
 
   it('books the difference between what the account holds and what the user stated', async () => {
     await wallet()
-    await record(GROCERIES_CATEGORY, '20.0000', JANUARY)
-    await setBalance('150.0000', MARCH)
+    await record(GROCERIES_CATEGORY, '20.000000000000000000', JANUARY)
+    await setBalance('150.000000000000000000', MARCH)
     expect(await records()).toMatchObject([
-      { categoryId: GROCERIES_CATEGORY, value: '20.0000' },
-      { categoryId: ADJUSTMENTS_CATEGORY, value: '130.0000', datetime: MARCH },
+      { categoryId: GROCERIES_CATEGORY, value: '20.000000000000000000' },
+      {
+        categoryId: ADJUSTMENTS_CATEGORY,
+        value: '130.000000000000000000',
+        datetime: MARCH,
+      },
     ])
   })
 
   it('changes the newest adjustment rather than booking a second one', async () => {
     await wallet()
-    const adjustment = await record(ADJUSTMENTS_CATEGORY, '100.0000', JANUARY)
-    await setBalance('150.0000', MARCH)
+    const adjustment = await record(
+      ADJUSTMENTS_CATEGORY,
+      '100.000000000000000000',
+      JANUARY,
+    )
+    await setBalance('150.000000000000000000', MARCH)
     expect(await records()).toMatchObject([
-      { id: adjustment, value: '150.0000', datetime: JANUARY },
+      { id: adjustment, value: '150.000000000000000000', datetime: JANUARY },
     ])
   })
 
   it('books a new adjustment when an ordinary record is newer than the last one', async () => {
     await wallet()
-    const adjustment = await record(ADJUSTMENTS_CATEGORY, '100.0000', JANUARY)
-    await record(GROCERIES_CATEGORY, '-20.0000', MARCH)
-    await setBalance('150.0000', JUNE)
+    const adjustment = await record(
+      ADJUSTMENTS_CATEGORY,
+      '100.000000000000000000',
+      JANUARY,
+    )
+    await record(GROCERIES_CATEGORY, '-20.000000000000000000', MARCH)
+    await setBalance('150.000000000000000000', JUNE)
     expect(await records()).toMatchObject([
-      { id: adjustment, value: '100.0000' },
-      { categoryId: GROCERIES_CATEGORY, value: '-20.0000' },
-      { categoryId: ADJUSTMENTS_CATEGORY, value: '70.0000', datetime: JUNE },
+      { id: adjustment, value: '100.000000000000000000' },
+      { categoryId: GROCERIES_CATEGORY, value: '-20.000000000000000000' },
+      {
+        categoryId: ADJUSTMENTS_CATEGORY,
+        value: '70.000000000000000000',
+        datetime: JUNE,
+      },
     ])
   })
 
   it('leaves the records alone when the account already holds the amount', async () => {
     await wallet()
-    const adjustment = await record(ADJUSTMENTS_CATEGORY, '100.0000', JANUARY)
+    const adjustment = await record(
+      ADJUSTMENTS_CATEGORY,
+      '100.000000000000000000',
+      JANUARY,
+    )
     const [before] = await records()
-    await setBalance('100.0000', MARCH)
+    await setBalance('100.000000000000000000', MARCH)
     expect(await records()).toMatchObject([
-      { id: adjustment, value: '100.0000', opTime: before!.opTime },
+      {
+        id: adjustment,
+        value: '100.000000000000000000',
+        opTime: before!.opTime,
+      },
     ])
   })
 
   it('counts neither a record dated after the moment nor a deleted one', async () => {
     await wallet()
-    await record(ADJUSTMENTS_CATEGORY, '100.0000', JUNE)
-    await record(GROCERIES_CATEGORY, '-20.0000', JANUARY, true)
-    await setBalance('150.0000', MARCH)
+    await record(ADJUSTMENTS_CATEGORY, '100.000000000000000000', JUNE)
+    await record(GROCERIES_CATEGORY, '-20.000000000000000000', JANUARY, true)
+    await setBalance('150.000000000000000000', MARCH)
     expect(await records()).toMatchObject([
       { categoryId: GROCERIES_CATEGORY, deleted: true },
-      { categoryId: ADJUSTMENTS_CATEGORY, value: '150.0000', datetime: MARCH },
-      { categoryId: ADJUSTMENTS_CATEGORY, value: '100.0000', datetime: JUNE },
+      {
+        categoryId: ADJUSTMENTS_CATEGORY,
+        value: '150.000000000000000000',
+        datetime: MARCH,
+      },
+      {
+        categoryId: ADJUSTMENTS_CATEGORY,
+        value: '100.000000000000000000',
+        datetime: JUNE,
+      },
     ])
   })
 
@@ -185,7 +230,7 @@ describe('setting the balance of an account', () => {
         writeAccountBalance(
           tx,
           '00000000-0000-4000-8000-0000000000ff',
-          '1.0000',
+          '1.000000000000000000',
           MARCH,
         ),
       ),
@@ -198,7 +243,7 @@ describe('setting the balance of an account', () => {
       .update(schema.accounts)
       .set({ deleted: true })
       .where(eq(schema.accounts.id, ACCOUNT))
-    await expect(setBalance('1.0000', MARCH)).rejects.toThrow()
+    await expect(setBalance('1.000000000000000000', MARCH)).rejects.toThrow()
   })
 
   it('refuses a wallet holding no adjustments category', async () => {
@@ -207,7 +252,7 @@ describe('setting the balance of an account', () => {
       .update(schema.categories)
       .set({ deleted: true })
       .where(eq(schema.categories.id, ADJUSTMENTS_CATEGORY))
-    await expect(setBalance('1.0000', MARCH)).rejects.toThrow()
+    await expect(setBalance('1.000000000000000000', MARCH)).rejects.toThrow()
     expect(await records()).toHaveLength(0)
   })
 })
@@ -223,16 +268,18 @@ describe('two records sharing one datetime', () => {
     await wallet()
     const adjustment = await record(
       ADJUSTMENTS_CATEGORY,
-      '100.0000',
+      '100.000000000000000000',
       MARCH,
       false,
       { created: LATER },
     )
-    await record(GROCERIES_CATEGORY, '-20.0000', MARCH, false, {
+    await record(GROCERIES_CATEGORY, '-20.000000000000000000', MARCH, false, {
       created: EARLIER,
     })
-    await setBalance('150.0000', MARCH)
-    expect(await read(adjustment)).toMatchObject([{ value: '170.0000' }])
+    await setBalance('150.000000000000000000', MARCH)
+    expect(await read(adjustment)).toMatchObject([
+      { value: '170.000000000000000000' },
+    ])
     expect(await records()).toHaveLength(2)
   })
 
@@ -240,20 +287,24 @@ describe('two records sharing one datetime', () => {
     await wallet()
     const adjustment = await record(
       ADJUSTMENTS_CATEGORY,
-      '100.0000',
+      '100.000000000000000000',
       MARCH,
       false,
       { created: EARLIER },
     )
-    await record(GROCERIES_CATEGORY, '-20.0000', MARCH, false, {
+    await record(GROCERIES_CATEGORY, '-20.000000000000000000', MARCH, false, {
       created: LATER,
     })
-    await setBalance('150.0000', MARCH)
-    expect(await read(adjustment)).toMatchObject([{ value: '100.0000' }])
+    await setBalance('150.000000000000000000', MARCH)
+    expect(await read(adjustment)).toMatchObject([
+      { value: '100.000000000000000000' },
+    ])
     const booked = (await records()).filter(
       (row) => row.id !== adjustment && row.categoryId === ADJUSTMENTS_CATEGORY,
     )
-    expect(booked).toMatchObject([{ value: '70.0000', datetime: MARCH }])
+    expect(booked).toMatchObject([
+      { value: '70.000000000000000000', datetime: MARCH },
+    ])
   })
 
   it('are ordered by id when they were also created at the same moment', async () => {
@@ -261,17 +312,19 @@ describe('two records sharing one datetime', () => {
     const created = EARLIER
     const adjustment = await record(
       ADJUSTMENTS_CATEGORY,
-      '100.0000',
+      '100.000000000000000000',
       MARCH,
       false,
       { created, id: '00000000-0000-4000-8000-0000000000f2' },
     )
-    await record(GROCERIES_CATEGORY, '-20.0000', MARCH, false, {
+    await record(GROCERIES_CATEGORY, '-20.000000000000000000', MARCH, false, {
       created,
       id: '00000000-0000-4000-8000-0000000000f1',
     })
-    await setBalance('150.0000', MARCH)
-    expect(await read(adjustment)).toMatchObject([{ value: '170.0000' }])
+    await setBalance('150.000000000000000000', MARCH)
+    expect(await read(adjustment)).toMatchObject([
+      { value: '170.000000000000000000' },
+    ])
     expect(await records()).toHaveLength(2)
   })
 })
@@ -291,8 +344,14 @@ describe('editing an account', () => {
         writeAccount(
           tx,
           ACCOUNT,
-          { name: 'Wallet', color: '#000', currency: 'EUR' },
-          { value: '150.0000', datetime: MARCH },
+          {
+            name: 'Wallet',
+            color: '#000',
+            currency: 'EUR',
+            rate: 1,
+            decimals: 2,
+          },
+          { value: '150.000000000000000000', datetime: MARCH },
         ),
       ),
     ).rejects.toThrow()
@@ -303,16 +362,181 @@ describe('editing an account', () => {
 
   it('leaves the records alone when the user stated no balance', async () => {
     await wallet()
-    await record(ADJUSTMENTS_CATEGORY, '100.0000', JANUARY)
+    await record(ADJUSTMENTS_CATEGORY, '100.000000000000000000', JANUARY)
     await db.transaction((tx) =>
       writeAccount(
         tx,
         ACCOUNT,
-        { name: 'Wallet', color: '#000', currency: 'EUR' },
+        {
+          name: 'Wallet',
+          color: '#000',
+          currency: 'EUR',
+          rate: 1,
+          decimals: 2,
+        },
         null,
       ),
     )
     expect(await account()).toMatchObject([{ name: 'Wallet' }])
-    expect(await records()).toMatchObject([{ value: '100.0000' }])
+    expect(await records()).toMatchObject([{ value: '100.000000000000000000' }])
+  })
+})
+
+describe('the rate of an account', () => {
+  const OTHER = '00000000-0000-4000-8000-00000000000b'
+  const ELSEWHERE = '00000000-0000-4000-8000-00000000000c'
+
+  it('is shared by every account of its currency in the wallet', async () => {
+    await wallet()
+    await db.insert(schema.accounts).values([
+      {
+        id: OTHER,
+        walletId: WALLET,
+        name: 'Euro',
+        color: '#fff',
+        currency: 'EUR',
+        created: new Date(),
+      },
+      {
+        id: ELSEWHERE,
+        walletId: '00000000-0000-4000-8000-000000000002',
+        name: 'Euro',
+        color: '#fff',
+        currency: 'EUR',
+        created: new Date(),
+      },
+    ])
+
+    await db.transaction((tx) =>
+      writeAccount(
+        tx,
+        ACCOUNT,
+        {
+          name: 'Cash',
+          color: '#fff',
+          currency: 'EUR',
+          rate: 1.5,
+          decimals: 2,
+        },
+        null,
+      ),
+    )
+
+    const rates = await db
+      .select({ id: schema.accounts.id, rate: schema.accounts.rate })
+      .from(schema.accounts)
+    expect(
+      Object.fromEntries(rates.map((row) => [row.id, Number(row.rate)])),
+    ).toEqual({ [ACCOUNT]: 3, [OTHER]: 3, [ELSEWHERE]: 1 })
+  })
+
+  it('leaves the other accounts of its currency untouched when it does not change', async () => {
+    await wallet()
+    await db.insert(schema.accounts).values({
+      id: OTHER,
+      walletId: WALLET,
+      name: 'Euro',
+      color: '#fff',
+      currency: 'EUR',
+      rate: '3',
+      created: new Date(),
+    })
+    const other = () =>
+      db
+        .select({ opTime: schema.accounts.opTime })
+        .from(schema.accounts)
+        .where(eq(schema.accounts.id, OTHER))
+    const [before] = await other()
+
+    // the form shows the shared rate with 12 significant digits, so it writes it back with float noise
+    await db.transaction((tx) =>
+      writeAccount(
+        tx,
+        ACCOUNT,
+        {
+          name: 'Cash',
+          color: '#fff',
+          currency: 'EUR',
+          rate: 1.50000000000001,
+          decimals: 2,
+        },
+        null,
+      ),
+    )
+
+    expect(await other()).toEqual([before])
+  })
+
+  it('does not count for an account in the main currency', async () => {
+    await wallet()
+
+    const [row] = await db
+      .select({ value: inMainCurrency(sql`100`) })
+      .from(schema.accounts)
+      .innerJoin(
+        schema.wallets,
+        eq(schema.wallets.id, schema.accounts.walletId),
+      )
+      .where(eq(schema.accounts.id, ACCOUNT))
+
+    expect(row?.value).toBe('100.000000000000000000')
+  })
+})
+
+describe('the decimals of an account', () => {
+  const OTHER = '00000000-0000-4000-8000-00000000000b'
+
+  const decimals = async () =>
+    Object.fromEntries(
+      (
+        await db
+          .select({
+            id: schema.accounts.id,
+            decimals: schema.accounts.decimals,
+          })
+          .from(schema.accounts)
+      ).map((row) => [row.id, row.decimals]),
+    )
+
+  it('are shared by every account of its currency in the wallet', async () => {
+    await wallet()
+    await db.insert(schema.accounts).values({
+      id: OTHER,
+      walletId: WALLET,
+      name: 'Bitcoin',
+      color: '#fff',
+      currency: 'BTC',
+      created: new Date(),
+    })
+
+    await db.transaction((tx) =>
+      writeAccount(
+        tx,
+        ACCOUNT,
+        { name: 'Cold', color: '#fff', currency: 'BTC', rate: 1, decimals: 8 },
+        null,
+      ),
+    )
+
+    expect(await decimals()).toEqual({ [ACCOUNT]: 8, [OTHER]: 8 })
+  })
+
+  it('are the decimals of the wallet for an account in the main currency', async () => {
+    await wallet()
+
+    await db.transaction((tx) =>
+      writeAccount(
+        tx,
+        ACCOUNT,
+        { name: 'Cash', color: '#fff', currency: 'CHF', rate: 1, decimals: 0 },
+        null,
+      ),
+    )
+
+    const [row] = await db
+      .select({ decimals: schema.wallets.decimals })
+      .from(schema.wallets)
+    expect(row?.decimals).toBe(0)
+    expect(await decimals()).toEqual({ [ACCOUNT]: 0 })
   })
 })

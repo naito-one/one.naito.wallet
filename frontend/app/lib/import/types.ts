@@ -72,7 +72,19 @@ export interface ImportDetection {
   wallet: {
     name: string | null
     currency: string | null
+    /**
+     * See `wallets.rate`. Null for a format without one
+     */
+    rate: string | null
+    /**
+     * See `wallets.decimals`. Null for a format without them
+     */
+    decimals: number | null
   }
+  /**
+   * Currencies of the file's accounts, sorted. An account without one takes the wallet's and isn't counted
+   */
+  currencies: string[]
   /**
    * True if the new wallet needs the default categories
    *

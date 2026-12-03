@@ -355,13 +355,34 @@ const rowAccounts = computed(() => {
   const byId = new Map(
     accounts.value.map((row) => [
       row.id,
-      { name: row.name, currency: row.currency },
+      { name: row.name, currency: row.currency, decimals: row.decimals },
     ]),
   )
   for (const row of review.value?.created.accounts.values() ?? []) {
-    byId.set(row.id!, { name: row.name, currency: row.currency })
+    byId.set(row.id!, {
+      name: row.name,
+      currency: row.currency,
+      decimals: row.decimals!,
+    })
   }
   return byId
+})
+
+/**
+ * Currencies of the accounts the import creates that the wallet has no rate for yet. Those accounts start at one unit of the main currency
+ */
+const unratedCurrencies = computed(() => {
+  const rated = new Set([
+    wallet.currency,
+    ...accounts.value.map((row) => row.currency),
+  ])
+  return [
+    ...new Set(
+      [...(review.value?.created.accounts.values() ?? [])]
+        .map((row) => row.currency)
+        .filter((currency) => !rated.has(currency)),
+    ),
+  ].sort()
 })
 
 // a category the import creates is offered too. It has every field the picker reads
@@ -541,6 +562,18 @@ const lg = useMediaQuery(
             variant="soft"
             icon="material-symbols:check-circle-outline-rounded"
             :description="$t('components.importRowsModal.rowsDescription')"
+          />
+
+          <UAlert
+            v-if="unratedCurrencies.length > 0"
+            color="warning"
+            variant="soft"
+            icon="material-symbols:warning-outline-rounded"
+            :description="
+              $t('general.checkRates', {
+                currencies: unratedCurrencies.join(', '),
+              })
+            "
           />
 
           <UFormField

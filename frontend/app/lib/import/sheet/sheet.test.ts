@@ -147,11 +147,11 @@ describe('a bank export', () => {
       },
       {
         datetime: local(2026, 10, 31),
-        value: '-2.40',
+        value: '-2.4',
         account: 'Compte privé',
       },
-      { datetime: local(2026, 10, 21), value: '5.00', account: 'Compte privé' },
-      { datetime: null, value: '-32.85', account: null },
+      { datetime: local(2026, 10, 21), value: '5', account: 'Compte privé' },
+      { datetime: null, value: '-32.850000000000000000', account: null },
     ])
   })
 
@@ -229,6 +229,47 @@ describe('column detection', () => {
       roles: ['date', 'amount', 'description', 'currency'],
     })
     expect(readRows(sheet, detected(sheet))).toHaveLength(3)
+  })
+
+  it('reads the currency written in the amount when no column holds it', async () => {
+    const text = [
+      'Date,Description,Amount',
+      '2026-11-03,Coffee,CHF -4.50',
+      '2026-11-04,Book,-12.00 €',
+      '2026-11-05,Node,₿ -0.00012345',
+      '2026-11-06,Lunch,$ -15.00',
+    ].join('\n')
+    const sheet = await onlySheet(utf8(text), 'statement.csv')
+    expect(
+      readRows(sheet, detected(sheet)).map(({ value, currency }) => ({
+        value,
+        currency,
+      })),
+    ).toEqual([
+      { value: '-4.50', currency: 'CHF' },
+      { value: '-12.00', currency: 'EUR' },
+      { value: '-0.00012345', currency: '₿' },
+      // several currencies write their amounts with a dollar sign
+      { value: '-15.00', currency: null },
+    ])
+  })
+
+  it('takes any short text as currency under a currency header', async () => {
+    const text = [
+      'Date,Description,Amount,Currency',
+      '2026-11-03,Coffee,-4.50,usdt',
+      '2026-11-04,Book,-12.00,eur',
+    ].join('\n')
+    const sheet = await onlySheet(utf8(text), 'statement.csv')
+    expect(analyseSheet(sheet).roles).toEqual([
+      'date',
+      'description',
+      'amount',
+      'currency',
+    ])
+    expect(readRows(sheet, detected(sheet)).map((row) => row.currency)).toEqual(
+      ['usdt', 'EUR'],
+    )
   })
 
   it('does not take a column of whole numbers for the amount', async () => {

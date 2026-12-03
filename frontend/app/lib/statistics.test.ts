@@ -83,55 +83,85 @@ function range(from: string, to: string): Range {
 describe('cashFlow', () => {
   it('sums what came in and what went out, and nets the two', () => {
     const flow = cashFlow([
-      record('100.0000', '2026-03-02'),
-      record('-30.0000', '2026-03-03'),
-      record('-20.0000', '2026-03-04'),
+      record('100.000000000000000000', '2026-03-02'),
+      record('-30.000000000000000000', '2026-03-03'),
+      record('-20.000000000000000000', '2026-03-04'),
     ])
 
-    expect(flow.income).toBe('100.0000')
-    expect(flow.expense).toBe('-50.0000')
-    expect(flow.net).toBe('50.0000')
+    expect(flow.income).toBe('100.000000000000000000')
+    expect(flow.expense).toBe('-50.000000000000000000')
+    expect(flow.net).toBe('50.000000000000000000')
   })
 
   it('counts a record worth nothing on neither side', () => {
-    const flow = cashFlow([record('0.0000', '2026-03-02')])
+    const flow = cashFlow([record('0.000000000000000000', '2026-03-02')])
 
-    expect(flow.income).toBe('0.0000')
-    expect(flow.expense).toBe('0.0000')
+    expect(flow.income).toBe('0.000000000000000000')
+    expect(flow.expense).toBe('0.000000000000000000')
   })
 
   it('gives zero on both sides when there are no records', () => {
     expect(cashFlow([])).toEqual({
-      income: '0.0000',
-      expense: '0.0000',
-      net: '0.0000',
+      income: '0.000000000000000000',
+      expense: '0.000000000000000000',
+      net: '0.000000000000000000',
     })
   })
 })
 
 describe('changeRatio', () => {
   it('gives a rise as a fraction of the previous period', () => {
-    expect(changeRatio('150.0000' as Money, '100.0000' as Money)).toBe(0.5)
+    expect(
+      changeRatio(
+        '150.000000000000000000' as Money,
+        '100.000000000000000000' as Money,
+      ),
+    ).toBe(0.5)
   })
 
   it('gives a fall as a negative fraction', () => {
-    expect(changeRatio('50.0000' as Money, '100.0000' as Money)).toBe(-0.5)
+    expect(
+      changeRatio(
+        '50.000000000000000000' as Money,
+        '100.000000000000000000' as Money,
+      ),
+    ).toBe(-0.5)
   })
 
   it('gives a fall below a negative previous period as a negative fraction of its size', () => {
-    expect(changeRatio('-150.0000' as Money, '-100.0000' as Money)).toBe(-0.5)
+    expect(
+      changeRatio(
+        '-150.000000000000000000' as Money,
+        '-100.000000000000000000' as Money,
+      ),
+    ).toBe(-0.5)
   })
 
   it('gives a rise towards zero from a negative previous period as a positive fraction', () => {
-    expect(changeRatio('-50.0000' as Money, '-100.0000' as Money)).toBe(0.5)
+    expect(
+      changeRatio(
+        '-50.000000000000000000' as Money,
+        '-100.000000000000000000' as Money,
+      ),
+    ).toBe(0.5)
   })
 
   it('has no answer when the previous period is zero', () => {
-    expect(changeRatio('50.0000' as Money, '0.0000' as Money)).toBe(null)
+    expect(
+      changeRatio(
+        '50.000000000000000000' as Money,
+        '0.000000000000000000' as Money,
+      ),
+    ).toBe(null)
   })
 
   it('gives a rise across zero as a positive fraction', () => {
-    expect(changeRatio('50.0000' as Money, '-100.0000' as Money)).toBe(1.5)
+    expect(
+      changeRatio(
+        '50.000000000000000000' as Money,
+        '-100.000000000000000000' as Money,
+      ),
+    ).toBe(1.5)
   })
 })
 
@@ -169,21 +199,27 @@ describe('bucketSums', () => {
   it('sums the records of each bucket, and writes nothing for a bucket with none', () => {
     const sums = bucketSums(
       [
-        record('10.0000', '2026-03-01T08:00'),
-        record('5.0000', '2026-03-01T20:00'),
-        record('-3.0000', '2026-03-03T12:00'),
+        record('10.000000000000000000', '2026-03-01T08:00'),
+        record('5.000000000000000000', '2026-03-01T20:00'),
+        record('-3.000000000000000000', '2026-03-03T12:00'),
       ],
       buckets,
     )
 
-    expect(sums).toEqual(['15.0000', '0.0000', '-3.0000'])
+    expect(sums).toEqual([
+      '15.000000000000000000',
+      '0.000000000000000000',
+      '-3.000000000000000000',
+    ])
   })
 
   it('leaves out a record no bucket covers', () => {
-    expect(bucketSums([record('10.0000', '2026-02-20')], buckets)).toEqual([
-      '0.0000',
-      '0.0000',
-      '0.0000',
+    expect(
+      bucketSums([record('10.000000000000000000', '2026-02-20')], buckets),
+    ).toEqual([
+      '0.000000000000000000',
+      '0.000000000000000000',
+      '0.000000000000000000',
     ])
   })
 })
@@ -194,16 +230,25 @@ describe('bucketCashFlow', () => {
 
     const flow = bucketCashFlow(
       [
-        record('100.0000', '2026-03-01T08:00'),
-        record('-40.0000', '2026-03-01T09:00'),
-        record('-10.0000', '2026-03-02T09:00'),
+        record('100.000000000000000000', '2026-03-01T08:00'),
+        record('-40.000000000000000000', '2026-03-01T09:00'),
+        record('-10.000000000000000000', '2026-03-02T09:00'),
       ],
       buckets,
     )
 
-    expect(flow.income).toEqual(['100.0000', '0.0000'])
-    expect(flow.expense).toEqual(['-40.0000', '-10.0000'])
-    expect(flow.net).toEqual(['60.0000', '-10.0000'])
+    expect(flow.income).toEqual([
+      '100.000000000000000000',
+      '0.000000000000000000',
+    ])
+    expect(flow.expense).toEqual([
+      '-40.000000000000000000',
+      '-10.000000000000000000',
+    ])
+    expect(flow.net).toEqual([
+      '60.000000000000000000',
+      '-10.000000000000000000',
+    ])
   })
 })
 
@@ -212,68 +257,78 @@ describe('balanceSeries', () => {
 
   it('gives the balance at the end of each bucket, starting from the opening balance', () => {
     const series = balanceSeries(
-      '1000.0000' as Money,
+      '1000.000000000000000000' as Money,
       [
-        record('-100.0000', '2026-03-01T08:00'),
-        record('-10.0000', '2026-03-03T08:00'),
+        record('-100.000000000000000000', '2026-03-01T08:00'),
+        record('-10.000000000000000000', '2026-03-03T08:00'),
       ],
       buckets,
     )
 
-    expect(series).toEqual(['900.0000', '900.0000', '890.0000'])
+    expect(series).toEqual([
+      '900.000000000000000000',
+      '900.000000000000000000',
+      '890.000000000000000000',
+    ])
   })
 
   it('repeats the opening balance when there are no records', () => {
-    expect(balanceSeries('250.0000' as Money, [], buckets)).toEqual([
-      '250.0000',
-      '250.0000',
-      '250.0000',
+    expect(
+      balanceSeries('250.000000000000000000' as Money, [], buckets),
+    ).toEqual([
+      '250.000000000000000000',
+      '250.000000000000000000',
+      '250.000000000000000000',
     ])
   })
 
   it('ignores a record no bucket covers', () => {
     const series = balanceSeries(
-      '100.0000' as Money,
-      [record('-50.0000', '2026-02-01')],
+      '100.000000000000000000' as Money,
+      [record('-50.000000000000000000', '2026-02-01')],
       buckets,
     )
 
-    expect(series).toEqual(['100.0000', '100.0000', '100.0000'])
+    expect(series).toEqual([
+      '100.000000000000000000',
+      '100.000000000000000000',
+      '100.000000000000000000',
+    ])
   })
 })
 
 describe('totalsByCategory', () => {
   it('sums the records of each category under that category only', () => {
     const totals = totalsByCategory([
-      record('-10.0000', '2026-03-01'),
-      record('-5.0000', '2026-03-02', { categoryId: GROCERIES }),
-      record('-2.0000', '2026-03-03', { categoryId: GROCERIES }),
+      record('-10.000000000000000000', '2026-03-01'),
+      record('-5.000000000000000000', '2026-03-02', { categoryId: GROCERIES }),
+      record('-2.000000000000000000', '2026-03-03', { categoryId: GROCERIES }),
     ])
 
-    expect(totals.get(FOOD)).toBe('-10.0000')
-    expect(totals.get(GROCERIES)).toBe('-7.0000')
+    expect(totals.get(FOOD)).toBe('-10.000000000000000000')
+    expect(totals.get(GROCERIES)).toBe('-7.000000000000000000')
   })
 })
 
 describe('totalsByBranch', () => {
   const totals = new Map<string, Money>([
-    [FOOD, '-10.0000' as Money],
-    [GROCERIES, '-5.0000' as Money],
-    [RESTAURANTS, '-2.0000' as Money],
-    [SALARY, '100.0000' as Money],
+    [FOOD, '-10.000000000000000000' as Money],
+    [GROCERIES, '-5.000000000000000000' as Money],
+    [RESTAURANTS, '-2.000000000000000000' as Money],
+    [SALARY, '100.000000000000000000' as Money],
   ])
 
   it('sums a whole line into the root it hangs under', () => {
     const roots = totalsByBranch(totals, CATEGORIES, null)
 
-    expect(roots.get(FOOD)).toBe('-17.0000')
-    expect(roots.get(SALARY)).toBe('100.0000')
+    expect(roots.get(FOOD)).toBe('-17.000000000000000000')
+    expect(roots.get(SALARY)).toBe('100.000000000000000000')
   })
 
   it('sums into the children of the given category', () => {
     const under = totalsByBranch(totals, CATEGORIES, FOOD)
 
-    expect([...under]).toEqual([[GROCERIES, '-7.0000']])
+    expect([...under]).toEqual([[GROCERIES, '-7.000000000000000000']])
   })
 
   it('is empty for a category without children', () => {
@@ -281,10 +336,12 @@ describe('totalsByBranch', () => {
   })
 
   it('counts a category the wallet no longer holds as its own branch', () => {
-    const gone = new Map<string, Money>([['gone', '-4.0000' as Money]])
+    const gone = new Map<string, Money>([
+      ['gone', '-4.000000000000000000' as Money],
+    ])
 
     expect([...totalsByBranch(gone, CATEGORIES, null)]).toEqual([
-      ['gone', '-4.0000'],
+      ['gone', '-4.000000000000000000'],
     ])
   })
 })
@@ -292,62 +349,62 @@ describe('totalsByBranch', () => {
 describe('totalsByLabel', () => {
   it('counts a record under each label it carries, and the rest as unlabelled', () => {
     const records = [
-      record('-10.0000', '2026-03-01'),
-      record('-4.0000', '2026-03-02'),
+      record('-10.000000000000000000', '2026-03-01'),
+      record('-4.000000000000000000', '2026-03-02'),
     ]
     const labels = new Map([[records[0]!.id, new Set([LABEL, OTHER_LABEL])]])
 
     const totals = totalsByLabel(records, labels)
 
     // the record has both labels, so the label totals add up to more than the record
-    expect(totals.byLabel.get(LABEL)).toBe('-10.0000')
-    expect(totals.byLabel.get(OTHER_LABEL)).toBe('-10.0000')
-    expect(totals.unlabelled).toBe('-4.0000')
+    expect(totals.byLabel.get(LABEL)).toBe('-10.000000000000000000')
+    expect(totals.byLabel.get(OTHER_LABEL)).toBe('-10.000000000000000000')
+    expect(totals.unlabelled).toBe('-4.000000000000000000')
   })
 })
 
 describe('topTotals', () => {
   it('lists the biggest totals first, up to the count asked for', () => {
     const totals = new Map<string, Money>([
-      ['a', '-10.0000' as Money],
-      ['b', '-30.0000' as Money],
-      ['c', '-20.0000' as Money],
+      ['a', '-10.000000000000000000' as Money],
+      ['b', '-30.000000000000000000' as Money],
+      ['c', '-20.000000000000000000' as Money],
     ])
 
     expect(topTotals(totals, 2)).toEqual([
-      ['b', '-30.0000'],
-      ['c', '-20.0000'],
+      ['b', '-30.000000000000000000'],
+      ['c', '-20.000000000000000000'],
     ])
   })
 
   it('ranks totals by size, ignoring their sign', () => {
     const totals = new Map<string, Money>([
-      ['small', '5.0000' as Money],
-      ['big', '-50.0000' as Money],
+      ['small', '5.000000000000000000' as Money],
+      ['big', '-50.000000000000000000' as Money],
     ])
 
-    expect(topTotals(totals, 1)).toEqual([['big', '-50.0000']])
+    expect(topTotals(totals, 1)).toEqual([['big', '-50.000000000000000000']])
   })
 })
 
 describe('topExpenses', () => {
   it('lists the biggest expenses first and leaves out income', () => {
     const records = [
-      record('-10.0000', '2026-03-01'),
-      record('500.0000', '2026-03-02'),
-      record('-200.0000', '2026-03-03'),
+      record('-10.000000000000000000', '2026-03-01'),
+      record('500.000000000000000000', '2026-03-02'),
+      record('-200.000000000000000000', '2026-03-03'),
     ]
 
     expect(topExpenses(records, 5).map((row) => row.value)).toEqual([
-      '-200.0000',
-      '-10.0000',
+      '-200.000000000000000000',
+      '-10.000000000000000000',
     ])
   })
 
   it('lists no more than the count asked for', () => {
     const records = [
-      record('-10.0000', '2026-03-01'),
-      record('-20.0000', '2026-03-02'),
+      record('-10.000000000000000000', '2026-03-01'),
+      record('-20.000000000000000000', '2026-03-02'),
     ]
 
     expect(topExpenses(records, 1)).toHaveLength(1)
@@ -359,54 +416,54 @@ describe('cashFlowReport', () => {
     // ten days, so a 100 outflow is 10 a day
     const report = cashFlowReport(
       [
-        record('60.0000', '2026-03-02'),
-        record('-60.0000', '2026-03-03'),
-        record('-40.0000', '2026-03-04'),
+        record('60.000000000000000000', '2026-03-02'),
+        record('-60.000000000000000000', '2026-03-03'),
+        record('-40.000000000000000000', '2026-03-04'),
       ],
       range('2026-03-01', '2026-03-11'),
     )
 
     expect(report.income).toEqual({
       count: 1,
-      total: '60.0000',
-      dailyAverage: '6.0000',
-      recordAverage: '60.0000',
+      total: '60.000000000000000000',
+      dailyAverage: '6.000000000000000000',
+      recordAverage: '60.000000000000000000',
     })
     expect(report.expense).toEqual({
       count: 2,
-      total: '-100.0000',
-      dailyAverage: '-10.0000',
-      recordAverage: '-50.0000',
+      total: '-100.000000000000000000',
+      dailyAverage: '-10.000000000000000000',
+      recordAverage: '-50.000000000000000000',
     })
-    expect(report.net).toBe('-40.0000')
+    expect(report.net).toBe('-40.000000000000000000')
   })
 
   it('gives zero averages for a side with no records', () => {
     const report = cashFlowReport([], range('2026-03-01', '2026-03-11'))
 
-    expect(report.income.recordAverage).toBe('0.0000')
-    expect(report.income.dailyAverage).toBe('0.0000')
+    expect(report.income.recordAverage).toBe('0.000000000000000000')
+    expect(report.income.dailyAverage).toBe('0.000000000000000000')
   })
 
   it('keeps the daily average daily however long the period is', () => {
     const report = cashFlowReport(
-      [record('-3650.0000', '2026-03-02')],
+      [record('-3650.000000000000000000', '2026-03-02')],
       range('2026-01-01', '2027-01-01'),
     )
 
-    expect(report.expense.dailyAverage).toBe('-10.0000')
+    expect(report.expense.dailyAverage).toBe('-10.000000000000000000')
   })
 })
 
 describe('recordsBook', () => {
   const current = new Map<string, Money>([
-    [GROCERIES, '-80.0000' as Money],
-    [RESTAURANTS, '-20.0000' as Money],
-    [SALARY, '500.0000' as Money],
+    [GROCERIES, '-80.000000000000000000' as Money],
+    [RESTAURANTS, '-20.000000000000000000' as Money],
+    [SALARY, '500.000000000000000000' as Money],
   ])
   const previous = new Map<string, Money>([
-    [GROCERIES, '-50.0000' as Money],
-    [SALARY, '400.0000' as Money],
+    [GROCERIES, '-50.000000000000000000' as Money],
+    [SALARY, '400.000000000000000000' as Money],
   ])
 
   it('files a line under income or expenses by the sign of its total', () => {
@@ -420,8 +477,8 @@ describe('recordsBook', () => {
     const book = recordsBook(current, previous, CATEGORIES)
     const food = book.expense[0]!
 
-    expect(food.total).toBe('-100.0000')
-    expect(food.previous).toBe('-50.0000')
+    expect(food.total).toBe('-100.000000000000000000')
+    expect(food.previous).toBe('-50.000000000000000000')
   })
 
   it('keeps the categories under a line, so the user can open it', () => {
@@ -429,7 +486,7 @@ describe('recordsBook', () => {
     const groceries = book.expense[0]!.children[0]!
 
     expect(groceries.category.id).toBe(GROCERIES)
-    expect(groceries.total).toBe('-100.0000')
+    expect(groceries.total).toBe('-100.000000000000000000')
     expect(groceries.children.map((row) => row.category.id)).toEqual([
       RESTAURANTS,
     ])
@@ -437,7 +494,7 @@ describe('recordsBook', () => {
 
   it('leaves out a category with nothing in either period', () => {
     const book = recordsBook(
-      new Map([[SALARY, '500.0000' as Money]]),
+      new Map([[SALARY, '500.000000000000000000' as Money]]),
       new Map(),
       CATEGORIES,
     )
@@ -449,32 +506,32 @@ describe('recordsBook', () => {
   it('keeps a category that only had records in the previous period', () => {
     const book = recordsBook(
       new Map(),
-      new Map([[GROCERIES, '-50.0000' as Money]]),
+      new Map([[GROCERIES, '-50.000000000000000000' as Money]]),
       CATEGORIES,
     )
 
     expect(book.expense.map((row) => row.category.id)).toEqual([FOOD])
-    expect(book.expense[0]!.total).toBe('0.0000')
+    expect(book.expense[0]!.total).toBe('0.000000000000000000')
   })
 
   it('subtotals each side and the two together, each against the period before', () => {
     const book = recordsBook(current, previous, CATEGORIES)
 
     expect(book.expenseTotal).toEqual({
-      total: '-100.0000',
-      previous: '-50.0000',
+      total: '-100.000000000000000000',
+      previous: '-50.000000000000000000',
     })
-    expect(book.incomeTotal.total).toBe('500.0000')
+    expect(book.incomeTotal.total).toBe('500.000000000000000000')
     expect(book.grandTotal).toEqual({
-      total: '400.0000',
-      previous: '350.0000',
+      total: '400.000000000000000000',
+      previous: '350.000000000000000000',
     })
   })
 
   it('files a line with a zero total under its side in the previous period', () => {
     const book = recordsBook(
-      new Map([[SALARY, '0.0000' as Money]]),
-      new Map([[SALARY, '400.0000' as Money]]),
+      new Map([[SALARY, '0.000000000000000000' as Money]]),
+      new Map([[SALARY, '400.000000000000000000' as Money]]),
       CATEGORIES,
     )
 

@@ -124,6 +124,8 @@ export default function useWalletItems(placeholderName: string) {
             name: placeholderName,
             // we can't read the currency, and an unopened wallet shows none
             currency: '',
+            rate: '1',
+            decimals: 2,
             // we never write rows to an unopened wallet, so nothing derives from this key
             idKey: new Uint8Array(),
             created: held.grantedAt,

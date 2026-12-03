@@ -9,7 +9,7 @@ const props = defineProps<{
 
 const { t, localeProperties } = useI18n()
 
-const currency = useWalletCurrency(() => props.walletId)
+const main = useMainCurrency(() => props.walletId)
 
 const hideAmounts = computed({
   get: () => preferences.value.hideAmounts,
@@ -18,7 +18,10 @@ const hideAmounts = computed({
 
 // the menu shows a sample amount under each option, because a locale tag alone doesn't tell the user what it looks like
 function sample(locale: string) {
-  return currency.value && formatMoney(1234.56, currency.value, locale)
+  return (
+    main.value &&
+    formatMoney(1234.56, main.value.currency, main.value.decimals, locale)
+  )
 }
 
 const numberLocaleItems = computed<DropdownMenuItem[]>(() =>

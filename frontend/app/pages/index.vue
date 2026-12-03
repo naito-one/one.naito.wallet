@@ -168,7 +168,7 @@ async function copy(item: WalletItem) {
         @offline="setOffline(item, $event)"
         @take-over-rotation="takingOver = item"
         @share="sharing = item"
-        @rename="editing = item.wallet"
+        @edit="editing = item.wallet"
         @fork="fork(item)"
         @export="exporting = item"
         @delete="deleting = item"

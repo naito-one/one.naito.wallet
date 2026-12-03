@@ -1,6 +1,8 @@
 import { api, APIError } from 'encore.dev/api'
 import { getAuthData } from '~encore/auth'
+import { Duration } from 'luxon'
 import { translated } from '../lib/errors'
+import { rateLimiter } from '../users/rateLimit'
 import { authenticateUser } from '../users/users.service'
 import { createSession, deleteSession, IssuedSession } from './sessions.service'
 
@@ -9,12 +11,20 @@ interface LoginParams {
   authKey: string // AK, base64 (docs/security-whitepaper.md, Section 5.3)
 }
 
+// per client address. Generous, since many people can share one IPv4 address behind their carrier's NAT
+const loginLimit = rateLimiter(
+  'login',
+  60,
+  Duration.fromObject({ minutes: 10 }).toMillis(),
+)
+
 /**
  * Log in with the authentication key. The client derives it from the password and the salt returned by `GET /api/users/:username/salt`
  */
 export const login = api(
   { expose: true, method: 'POST', path: '/api/sessions' },
   async ({ username, authKey }: LoginParams): Promise<IssuedSession> => {
+    loginLimit.check()
     const userId = await authenticateUser(username, authKey)
     if (!userId) {
       throw translated(

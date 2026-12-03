@@ -1,3 +1,4 @@
+import { parseCurrency, symbolCurrency } from '../../currencies'
 import { toMoney, type Money } from '../../money'
 
 /**
@@ -54,8 +55,27 @@ function amountParts(
   return { negative, digits: rest.replace(GROUPING, '') }
 }
 
+// a currency written in an amount: the Swiss "Fr.", a symbol or a three-letter code
+const CURRENCY_MARK = /Fr\.|\p{Sc}|\b[A-Za-z]{3}\b/u
+
 /**
- * Read the amount in `cell`, rounded to cents
+ * Get the currency written in an amount, such as CHF in "CHF -4.50"
+ *
+ * @returns null if the cell names none, or names one several currencies share, such as $
+ */
+export function amountCurrency(cell: Cell): string | null {
+  const mark = typeof cell === 'string' ? cell.match(CURRENCY_MARK)?.[0] : null
+  if (!mark) {
+    return null
+  }
+  if (mark === 'Fr.') {
+    return 'CHF'
+  }
+  return /^\p{Sc}$/u.test(mark) ? symbolCurrency(mark) : parseCurrency(mark, [])
+}
+
+/**
+ * Read the amount in `cell`, with every decimal it has
  *
  * @param decimal Decimal mark of a text cell. Number cells need none
  * @returns null if the cell holds no amount

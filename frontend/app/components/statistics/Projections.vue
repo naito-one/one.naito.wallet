@@ -9,6 +9,7 @@ import { categorySubtree } from '~/lib/categories'
 import { addMoney, moneyToNumber, negateMoney, ZERO_MONEY } from '~/lib/money'
 import type { RecordFilter } from '~/lib/recordFilter'
 import { bucketsOf } from '~/lib/spans'
+import { convertMoney, rateInMain } from '~/lib/rates'
 import { bucketSums, projectedBalance } from '~/lib/statistics'
 import type { StatisticsView } from '~/composables/useStatisticsView'
 
@@ -38,6 +39,16 @@ const filteredCategories = computed(() =>
   categorySubtree(props.view.categories, props.filter.categoryIds),
 )
 
+const accountRates = computed(
+  () =>
+    new Map(
+      props.view.allAccounts.map((account) => [
+        account.id,
+        rateInMain(account, props.view),
+      ]),
+    ),
+)
+
 /**
  * Unsettled occurrences of the next period, filtered like the records
  *
@@ -61,7 +72,12 @@ const occurrences = computed(() =>
       id: `${planned.id}:${date.getTime()}`,
       accountId: planned.accountId,
       categoryId: planned.categoryId,
-      value: planned.value,
+      // in the main currency, like the records of the view
+      value: convertMoney(
+        planned.value,
+        accountRates.value.get(planned.accountId) ?? props.view.rate,
+        props.view.rate,
+      ),
       datetime: date,
     })),
 )
@@ -111,7 +127,7 @@ const payments = computed<ChartConfiguration>(() => ({
       tooltip: {
         callbacks: {
           label: (item) =>
-            `${item.dataset.label}: ${chartMoney(item.parsed.y, props.view.currency, numberLocale.value)}`,
+            `${item.dataset.label}: ${chartMoney(item.parsed.y, props.view.currency, props.view.decimals, numberLocale.value)}`,
         },
       },
     },
@@ -158,7 +174,12 @@ const balance = computed<ChartConfiguration>(() => ({
       tooltip: {
         callbacks: {
           label: (item) =>
-            chartMoney(item.parsed.y, props.view.currency, numberLocale.value),
+            chartMoney(
+              item.parsed.y,
+              props.view.currency,
+              props.view.decimals,
+              numberLocale.value,
+            ),
         },
       },
     },
@@ -184,6 +205,7 @@ const total = computed(() =>
         :title="$t('components.statisticsProjections.plannedTotal')"
         :amount="total"
         :currency="view.currency"
+        :decimals="view.decimals"
         colored
       />
       <p v-if="occurrences.length === 0" class="text-muted text-center italic">
@@ -204,6 +226,7 @@ const total = computed(() =>
         :title="$t('components.statisticsProjections.final')"
         :amount="projection.final"
         :currency="view.currency"
+        :decimals="view.decimals"
       />
       <StatisticsChart
         :config="balance"

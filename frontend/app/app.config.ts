@@ -249,6 +249,24 @@ export default defineAppConfig({
         body: 'p-0 gap-6',
       },
     },
+    selectMenu: {
+      defaultVariants: {
+        fixed: true,
+      },
+      slots: {
+        base: 'w-full',
+      },
+      variants: {
+        size: {
+          md: {
+            base: 'text-base',
+            item: 'text-base',
+            empty: 'text-base',
+            input: 'text-base',
+          },
+        },
+      },
+    },
     navigationMenu: {
       slots: {
         link: 'transition-[background-position,color] wallet-secondary hover:wallet-secondary-hover',

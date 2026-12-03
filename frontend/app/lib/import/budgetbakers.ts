@@ -1,5 +1,6 @@
 import type * as schema from '~/db/schema'
-import { CURRENCIES, DEFAULT_ACCOUNT_COLOR } from '../accounts'
+import { DEFAULT_ACCOUNT_COLOR } from '../accounts'
+import { DEFAULT_CURRENCY, parseCurrency } from '../currencies'
 import {
   ADJUSTMENTS,
   DEBTS_PAID,
@@ -27,6 +28,7 @@ import {
   type ImportFormat,
   type ImportSource,
 } from './types'
+import { accountCurrencies } from './rows'
 
 /**
  * Path of the default category for each budgetbakers `envelopeId`
@@ -190,11 +192,11 @@ function ids(value: unknown): string[] {
  * Convert integer cents from budgetbakers to an exact amount
  */
 function centsToMoney(cents: unknown, sign: 1 | -1 = 1): Money {
-  const whole = BigInt(Math.round(typeof cents === 'number' ? cents : 0))
-  const units = whole * 100n * BigInt(sign)
+  const units =
+    BigInt(Math.round(typeof cents === 'number' ? cents : 0)) * BigInt(sign)
   const negative = units < 0n
-  const digits = (negative ? -units : units).toString().padStart(5, '0')
-  return `${negative ? '-' : ''}${digits.slice(0, -4)}.${digits.slice(-4)}`
+  const digits = (negative ? -units : units).toString().padStart(3, '0')
+  return `${negative ? '-' : ''}${digits.slice(0, -2)}.${digits.slice(-2)}`
 }
 
 /**
@@ -207,11 +209,10 @@ function signOf(type: unknown): 1 | -1 {
 /**
  * Get the currency of an imported account. Falls back to the wallet's currency
  *
- * budgetbakers references a currency document instead of a code, so the fallback is the usual case
+ * budgetbakers references a currency document instead of a code, so the fallback is the usual case. Such a reference is longer than a currency, so we never read it as one
  */
 function currencyOf(value: unknown, fallback: string): string {
-  const code = typeof value === 'string' ? value.toUpperCase() : ''
-  return (CURRENCIES as readonly string[]).includes(code) ? code : fallback
+  return (typeof value === 'string' && parseCurrency(value, [])) || fallback
 }
 
 /**
@@ -592,14 +593,16 @@ export const budgetBakersFormat: ImportFormat = {
     const counted = buildBudgetBakers(
       file,
       { id: crypto.randomUUID(), idKey: newIdKey() },
-      CURRENCIES[0],
+      DEFAULT_CURRENCY,
     )
     return {
       formatName: 'budgetbakers',
       formatVersion: null,
       recordCount: counted.recordCount,
       // the file holds every wallet of an account, without naming any
-      wallet: { name: null, currency: null },
+      wallet: { name: null, currency: null, rate: null, decimals: null },
+      // an account without a currency got the fake wallet's currency, so that currency can be listed here
+      currencies: accountCurrencies(counted.contents),
       // the file changes the default categories, so we write them ourselves
       seedDefaults: false,
       build: (wallet, currency, categoryNames, ids) =>

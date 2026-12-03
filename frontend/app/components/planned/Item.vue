@@ -3,12 +3,13 @@ import { DateTime } from 'luxon'
 import type { PlannedWithSchedule } from '~/composables/useWalletPlanned'
 import * as schema from '~/db/schema'
 import { isTransfer } from '~/lib/categories'
+import { DEFAULT_CURRENCY } from '~/lib/currencies'
 import { useBlackText } from '~/utils'
 
 const props = defineProps<{
   planned: PlannedWithSchedule
   category: schema.Category | undefined
-  currency: string
+  account: schema.Account | undefined
   /**
    * True once every record that settles an occurrence is loaded and written. We hide the pending count until then
    */
@@ -107,7 +108,8 @@ const pending = computed(() => Math.min(99, props.planned.pending.length))
       <Money
         :colored="false"
         :amount="planned.value"
-        :currency="currency"
+        :currency="account?.currency ?? DEFAULT_CURRENCY"
+        :decimals="account?.decimals ?? 2"
         class="font-medium"
       />
       <span v-if="date" class="text-muted text-sm">{{ date }}</span>
