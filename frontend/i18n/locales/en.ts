@@ -3741,6 +3741,25 @@ export default {
        * Title of the error notification shown when the password does not unlock the session
        */
       failed: 'Unlocking failed',
+      /**
+       * Label of the button in the unlock modal that exports every wallet this device holds, one file each, without the password
+       */
+      recover: 'Recover my data',
+      /**
+       * Tooltip of the button in the unlock modal that exports every wallet this device holds, for a user who forgot their password. The files hold only what the device downloaded, so some may be incomplete
+       */
+      recoverTooltip:
+        'Forgot your password? Download what this device holds of your wallets',
+    },
+    walletExportAll: {
+      /**
+       * Label of the button that exports every wallet on this device, once the wallets were exported. The button can't be pressed again
+       */
+      exported: 'Wallets exported',
+      /**
+       * Title of the error notification shown when exporting every wallet on this device fails
+       */
+      failed: 'Exporting the wallets failed',
     },
     settingsDeleteAccountModal: {
       /**
@@ -3774,14 +3793,6 @@ export default {
        * Label of the button in the account deletion modal that exports every wallet on this device, one file each
        */
       export: 'Export all wallets',
-      /**
-       * Label of the export button in the account deletion modal once the wallets were exported. The button can't be pressed again
-       */
-      exported: 'Wallets exported',
-      /**
-       * Title of the error notification shown when exporting the wallets from the account deletion modal fails
-       */
-      exportFailed: 'Exporting the wallets failed',
       /**
        * Warning in the account deletion modal after the export, when we can't confirm this device holds all of some wallets, and couldn't download what may be missing. Their names are interpolated as {names}
        */

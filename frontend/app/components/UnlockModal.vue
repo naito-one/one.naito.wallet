@@ -62,6 +62,17 @@ async function onSubmit() {
       $t('components.unlockModal.title', { username: lockedSession?.username })
     "
   >
+    <template #actions>
+      <UTooltip :text="$t('components.unlockModal.recoverTooltip')">
+        <WalletExportAll
+          :label="$t('components.unlockModal.recover')"
+          :disabled="busy"
+          color="neutral"
+          variant="soft"
+          class="ml-auto"
+        />
+      </UTooltip>
+    </template>
     <template #body>
       <UForm :schema="schema" :state="state" @submit="onSubmit" class="w-full">
         <UFormField

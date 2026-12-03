@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import { downloadWalletExport, selectWholeWallet } from '~/lib/export'
 import { logout, session } from '~/lib/session'
-import { walletContents } from '~/lib/wallet'
 import { runAfterRedraw } from '~/utils'
 
 const open = defineModel<boolean>('open', { required: true })
@@ -10,15 +8,6 @@ const { t } = useI18n()
 const deleteAccount = useDeleteAccount()
 const failed = useErrorToast()
 const localePath = useLocalePath()
-const { completeWallet } = useWalletCompletion()
-// unopened wallets are filtered out, so their placeholder name is never shown
-const { items, keptOffline } = useWalletItems('')
-
-/**
- * Wallets with rows on this device. We never held the key of an unopened wallet, so it has nothing to export
- */
-const exportable = computed(() => items.value?.filter((item) => !item.unopened))
-
 const busy = ref(false)
 const switchingOffline = ref(false)
 
@@ -40,45 +29,10 @@ useModalHistory(open, () => !busy.value && !exporting.value)
 
 watch(open, (value) => {
   if (!value) {
-    incomplete.value = null
     username.value = ''
-    exported.value = false
+    incomplete.value = null
   }
 })
-
-const exported = ref(false)
-
-/**
- * Export every wallet this device holds, one file per wallet
- *
- * We first download the missing rows of each wallet when we can
- */
-async function onExport() {
-  const all = exportable.value
-  if (exporting.value || !all) {
-    return
-  }
-  exporting.value = true
-  await runAfterRedraw()
-  try {
-    const missing: string[] = []
-    for (const item of all) {
-      const whole =
-        keptOffline.value.has(item.wallet.id) || (await completeWallet(item))
-      const contents = await walletContents(item.wallet.id)
-      downloadWalletExport(item.wallet, selectWholeWallet(contents))
-      if (!whole) {
-        missing.push(item.wallet.name)
-      }
-    }
-    incomplete.value = missing
-    exported.value = true
-  } catch (e) {
-    failed(t('components.settingsDeleteAccountModal.exportFailed'), e)
-  } finally {
-    exporting.value = false
-  }
-}
 
 /**
  * Delete the account on the server, then log out, which clears this device
@@ -135,26 +89,16 @@ async function onDelete() {
           </template>
         </i18n-t>
 
-        <UButton
+        <WalletExportAll
+          v-model:exporting="exporting"
+          v-model:incomplete="incomplete"
+          :label="$t('components.settingsDeleteAccountModal.export')"
+          :disabled="busy"
           block
           variant="soft"
-          :icon="
-            exported
-              ? 'material-symbols:check-rounded'
-              : 'material-symbols:download-rounded'
-          "
-          :loading="exporting || !exportable"
-          :disabled="busy || exported || exportable?.length === 0"
-          @click="onExport"
           color="secondary"
           class="mt-6"
-        >
-          {{
-            exported
-              ? $t('components.settingsDeleteAccountModal.exported')
-              : $t('components.settingsDeleteAccountModal.export')
-          }}
-        </UButton>
+        />
         <UAlert
           v-if="incomplete && incomplete.length > 0"
           color="warning"
