@@ -8,7 +8,7 @@ import {
   type Row,
   type SyncTableName,
 } from '~/sync/registry'
-import { downloadFile } from '~/utils'
+import type { TextFile } from '~/utils'
 import {
   categoryAncestors,
   categorySubtree,
@@ -242,16 +242,16 @@ export function exportFileName(walletName: string, exportedAt: Date): string {
 }
 
 /**
- * Download the selection as a file
+ * Get the export file of the selection, to hand to `saveFiles`
  */
-export function downloadWalletExport(
+export function walletExportFile(
   wallet: schema.Wallet,
   selection: Map<ClientSyncTable, Row[]>,
-) {
+): TextFile {
   const exportedAt = new Date()
-  downloadFile(
-    JSON.stringify(buildWalletExport(wallet, selection, exportedAt)),
-    'application/json',
-    exportFileName(wallet.name, exportedAt),
-  )
+  return {
+    name: exportFileName(wallet.name, exportedAt),
+    type: 'application/json',
+    text: JSON.stringify(buildWalletExport(wallet, selection, exportedAt)),
+  }
 }

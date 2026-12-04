@@ -38,6 +38,7 @@ The apps add no feature the web app lacks. They integrate what is already there 
 - [x] 🤖 Hide the keyboard from the WebView's own insets, since Capacitor already shrinks the WebView above it.
 - [x] 🤖 The back button goes back in the WebView's history, through `@capacitor/app`, so it closes the overlays `useModalHistory` tracks before leaving pages.
 - [x] 🤖 Declare the camera permission for the QR scanner, and start the camera again when the app comes back from the background.
+- [x] 🤖 Every Android build takes its `versionName` from the root `package.json` and its `versionCode` from the workflow's run number.
 - [x] 🤖 Android app icon and splash screen, rendered by `scripts/icons.mjs` from `favicon.svg` on the web icons' dark tile.
 - [x] 🤖 Refuse to start on an Android WebView older than Chrome 111, which Tailwind 4 needs, through Capacitor's `minWebViewVersion`.
 - [x] 🤖 A device running the app is always trusted, and keeps every wallet offline. Neither is offered as a choice.
@@ -49,7 +50,8 @@ The apps add no feature the web app lacks. They integrate what is already there 
 
 - [ ] 🤖 Unlocking with biometrics on a trusted device. The app keeps the account keys' seed in the Android Keystore or the iOS Keychain, behind the fingerprint or face check, so it never stores the password and skips the key derivation. Changing the password replaces it, and logging out deletes it. The security whitepaper gets the new threat: whoever unlocks the phone's biometrics unlocks the wallet.
 - [ ] 🤖 Lock the wallet again after the app spent a while in the background, and hide its content in the app switcher (`FLAG_SECURE` on Android, a cover view on iOS), as banking apps do.
-- [ ] 🤖 Exports. `downloadFile` clicks a blob link, which the Android WebView ignores. Write the file with `@capacitor/filesystem` and hand it to the share sheet with `@capacitor/share`, so the user saves it or sends it anywhere.
+- [x] 🤖 Exports. The WebView ignores download links, so `saveFiles` writes the files to the app's cache with `@capacitor/filesystem` and hands them to the share sheet with `@capacitor/share`, where the user saves them or sends them anywhere.
+- [x] 🤖 On phones, the sidebar is `NavSheet`, a bottom sheet built on the browser's own scroll snapping, on the web too. A swipe down anywhere on it closes it, and the menu inside never scrolls separately from the sheet.
 - [ ] 🤖 Imports from other apps. Register the app as a target for CSV and spreadsheet files, so "Open with" or "Share" from a bank app or the file manager opens the importer with the file.
 - [ ] 🤖 Sharing greeting links through the system share sheet. The Android WebView has no `navigator.share`.
 - [ ] 🤖 Native date pickers. On phones, show `<input type="date">`, which opens the system's own picker, instead of the calendar popover.
@@ -80,7 +82,7 @@ The apps add no feature the web app lacks. They integrate what is already there 
 - [ ] 👤 Add the GitHub secrets `ANDROID_KEYSTORE_BASE64` (`base64 -w0 upload.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`.
 - [ ] 👤 In Google Cloud, create a service account, give it access to the app in Play Console, and store its JSON key as the secret `PLAY_SERVICE_ACCOUNT_JSON`.
 - [ ] 👤 Create the app in Play Console, upload the first AAB by hand (Play requires it before the API can upload), and fill in the store listing, privacy policy URL, data safety form and content rating.
-- [ ] 🤖 Sign release builds from those secrets, take `versionName` from the root `package.json` and `versionCode` from the run number, and build an AAB.
+- [ ] 🤖 Sign release builds from those secrets, and build an AAB.
 - [ ] 🤖 Upload `dev` builds to the internal testing track and `prod` builds to production, through the Play Developer API.
 
 ## Phase 6: iOS

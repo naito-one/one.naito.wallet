@@ -8,6 +8,8 @@ const config: CapacitorConfig = {
   webDir: '.output/public',
   // Tailwind 4 needs Chrome 111. an older Android WebView gets Capacitor's message asking to update it, instead of a broken page
   android: { minWebViewVersion: 111 },
+  // the splash screen's colour, until the page draws its own background
+  backgroundColor: '#1d161e',
 }
 
 export default config

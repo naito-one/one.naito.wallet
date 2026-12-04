@@ -202,17 +202,54 @@ export function matchesSearch(
 }
 
 /**
- * Hand `text` to the browser as a file the user downloads
- *
- * We release the object URL on the next tick, because Safari reads it after the click returns
+ * A text file the user saves
  */
-export function downloadFile(text: string, type: string, name: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = name
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url))
+export interface TextFile {
+  name: string
+  type: string
+  text: string
+}
+
+/**
+ * Hand the files to the user: the browser downloads them, the apps open the share sheet with all of them
+ *
+ * The apps' WebView ignores download links, so we write the files to the app's cache first. Resolves once the share sheet closes, even when the user cancelled it
+ */
+export async function saveFiles(files: TextFile[]) {
+  if (!import.meta.native) {
+    for (const { name, type, text } of files) {
+      const url = URL.createObjectURL(new Blob([text], { type }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = name
+      link.click()
+      // Safari reads the URL after the click returns
+      setTimeout(() => URL.revokeObjectURL(url))
+    }
+    return
+  }
+  const { Directory, Encoding, Filesystem } =
+    await import('@capacitor/filesystem')
+  const { Share } = await import('@capacitor/share')
+  const uris = await Promise.all(
+    files.map(
+      async ({ name, text }) =>
+        (
+          await Filesystem.writeFile({
+            path: name,
+            data: text,
+            directory: Directory.Cache,
+            encoding: Encoding.UTF8,
+          })
+        ).uri,
+    ),
+  )
+  try {
+    await Share.share({ files: uris })
+  } catch (e) {
+    // the plugin rejects when the user closes the share sheet without picking anything
+    if (!(e instanceof Error && /cancel/i.test(e.message))) throw e
+  }
 }
 
 // bind parameters per query, far under Postgres's limit of 65535

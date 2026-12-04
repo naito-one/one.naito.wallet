@@ -3,6 +3,7 @@ import { not } from 'drizzle-orm'
 import { db, liveIncrementalQuery, pg } from '~/db/database'
 import * as schema from '~/db/schema'
 import type { NavigationMenuItem } from '@nuxt/ui'
+import { createReusableTemplate } from '@vueuse/core'
 
 // `<DevOnly>` only renders under the dev server, so a deployed dev build checks its environment instead
 const showDevTools = useIsDev()
@@ -101,7 +102,6 @@ useHead({
   },
 })
 
-const open = ref(true)
 // set on the sidebar too, since its own root sets a default that would hide the inherited one
 const sidebarWidth = { '--sidebar-width': '18rem' }
 // a media query can't read a `var()`, so we resolve the `lg` breakpoint from the root element, where `main.css` exposes it
@@ -109,15 +109,14 @@ const lg = useMediaQuery(
   () =>
     `(min-width: ${getComputedStyle(document.documentElement).getPropertyValue('--breakpoint-lg')})`,
 )
-// on a large screen the sidebar is part of the page, not an overlay
-useModalHistory(
-  computed({
-    get: () => open.value && !lg.value,
-    set: (value) => {
-      open.value = value
-    },
-  }),
-)
+/**
+ * True if the sidebar is shown. Starts open on a large screen, where it is part of the page, and closed on a phone, where it covers the page
+ */
+const open = ref(lg.value)
+watch(lg, (value) => {
+  open.value = value
+})
+const [DefineMenu, ReuseMenu] = createReusableTemplate()
 
 const base = computed(() => [
   {
@@ -170,13 +169,7 @@ const items = computed<NavigationMenuItem[]>(() =>
 </script>
 <template>
   <div class="flex" :style="sidebarWidth">
-    <USidebar
-      v-if="!backTo"
-      v-model:open="open"
-      mode="drawer"
-      class="z-100"
-      :style="sidebarWidth"
-    >
+    <DefineMenu>
       <ul>
         <li v-for="item in items">
           <UButton
@@ -196,13 +189,26 @@ const items = computed<NavigationMenuItem[]>(() =>
       <SettingsPreferences :wallet-id="walletId" class="px-6" />
       <SettingsAccessibilityHorizontal class="px-6" />
 
-      <div class="mt-auto mb-6 flex items-center justify-center">
+      <div class="mt-auto mb-6 flex items-center justify-center pt-6">
         <p>{{ $t('nuxtSiteConfig.name') }}</p>
         <p class="ms-2 font-mono text-xs">
           v{{ runtimeConfig.public.appVersion }}
         </p>
       </div>
-    </USidebar>
+    </DefineMenu>
+    <template v-if="!backTo">
+      <USidebar
+        v-if="lg"
+        v-model:open="open"
+        class="z-100"
+        :style="sidebarWidth"
+      >
+        <ReuseMenu />
+      </USidebar>
+      <NavSheet v-else v-model:open="open">
+        <ReuseMenu />
+      </NavSheet>
+    </template>
     <main
       class="relative flex min-h-screen w-full grow flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
     >
@@ -225,8 +231,9 @@ const items = computed<NavigationMenuItem[]>(() =>
           class="w-8 transition-[width] duration-200 ease-out motion-reduce:transition-none"
           :class="{ 'lg:w-[calc(var(--sidebar-width)-1.5rem)]': open }"
         >
-          <IconButton
-            :label="$t('general.toggleSidebar')"
+          <!-- no tooltip, unlike other icon-only buttons: on a phone, closing the drawer focused the button and opened its tooltip, which took the next tap -->
+          <UButton
+            :aria-label="$t('general.toggleSidebar')"
             icon="material-symbols:menu-rounded"
             square
             color="neutral"

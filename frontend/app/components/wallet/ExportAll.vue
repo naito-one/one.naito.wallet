@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { downloadWalletExport, selectWholeWallet } from '~/lib/export'
+import { selectWholeWallet, walletExportFile } from '~/lib/export'
 import { session } from '~/lib/session'
 import { walletContents } from '~/lib/wallet'
-import { runAfterRedraw } from '~/utils'
+import { runAfterRedraw, saveFiles, type TextFile } from '~/utils'
 
 defineProps<{ label: string; disabled?: boolean }>()
 
@@ -32,7 +32,7 @@ const loading = computed(
 const exported = ref(false)
 
 /**
- * Export every wallet this device holds, one file per wallet
+ * Export every wallet this device holds, one file per wallet, saved together
  *
  * We first download the missing rows of each wallet when we can
  */
@@ -45,17 +45,19 @@ async function onExport() {
   await runAfterRedraw()
   try {
     const missing: string[] = []
+    const files: TextFile[] = []
     for (const wallet of all) {
       const item = items.value?.find((item) => item.wallet.id === wallet.id)
       const whole =
         keptOffline.value.has(wallet.id) ||
         (item !== undefined && (await completeWallet(item)))
       const contents = await walletContents(wallet.id)
-      downloadWalletExport(wallet, selectWholeWallet(contents))
+      files.push(walletExportFile(wallet, selectWholeWallet(contents)))
       if (!whole) {
         missing.push(wallet.name)
       }
     }
+    await saveFiles(files)
     incomplete.value = missing
     exported.value = true
   } catch (e) {

@@ -3972,7 +3972,7 @@ export default {
       /**
        * Label of the setting, only in the Android app, that lets Android copy the app's data to the user's Google account, so a new phone can restore it. Turning it on opens a modal explaining it first
        */
-      backup: 'Back up to Google',
+      backup: 'Google backup',
       /**
        * Label of the setting that sets the locale used specifically to display numbers
        */

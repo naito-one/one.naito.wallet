@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import * as schema from '~/db/schema'
 import {
-  downloadWalletExport,
   exportedRecordCount,
   selectForExport,
   selectWholeWallet,
+  walletExportFile,
 } from '~/lib/export'
 import {
   defaultRecordFilter,
@@ -14,7 +14,7 @@ import {
 import { walletContents } from '~/lib/wallet'
 import type { WalletItem } from '~/lib/walletItem'
 import { contentRows, type ClientSyncTable, type Row } from '~/sync/registry'
-import { runAfterRedraw } from '~/utils'
+import { runAfterRedraw, saveFiles } from '~/utils'
 import { type TabsItem } from '@nuxt/ui'
 import { lockedSession, session } from '~/lib/session'
 
@@ -131,7 +131,7 @@ async function onExport() {
   // draw the export button as loading before serializing possibly many rows
   await runAfterRedraw()
   try {
-    downloadWalletExport(target.wallet, written)
+    await saveFiles([walletExportFile(target.wallet, written)])
     item.value = null
   } catch (e) {
     failed(t('components.walletExportModal.failed'), e)
