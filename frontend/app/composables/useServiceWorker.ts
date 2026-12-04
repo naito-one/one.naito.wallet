@@ -17,8 +17,9 @@ export default function useServiceWorker() {
   const toast = useToast()
   const { t } = useI18n()
 
-  // the dev server's files change on every edit, so caching them would only serve stale code
-  if (import.meta.dev || !('serviceWorker' in navigator)) return
+  // caching would only serve stale code from the dev server. the native apps already carry their files
+  if (import.meta.dev || import.meta.native || !('serviceWorker' in navigator))
+    return
 
   const offer = (worker: ServiceWorker) =>
     toast.add({

@@ -2,6 +2,7 @@
 import * as schema from '~/db/schema'
 import { GREETING_NICKNAME_MAX_LENGTH } from '~/lib/crypto/greeting'
 import { greetingLink, lockedSession, session } from '~/lib/session'
+import { appOrigin } from '~/lib/origins'
 import { runAfterRedraw } from '~/utils'
 
 const { t } = useI18n()
@@ -56,7 +57,7 @@ async function createLink() {
   }
   busyCreatingLink.value = true
   await runAfterRedraw()
-  const url = new URL(localePath('/greeting'), window.location.origin)
+  const url = new URL(localePath('/greeting'), appOrigin())
   url.hash = greetingLink(nickname.value || defaultNickname.value)
   link.value = url.toString()
   nickname.value = ''

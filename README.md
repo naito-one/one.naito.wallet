@@ -8,6 +8,7 @@ The documentation, including the security whitepaper and the architecture overvi
 
 - [`docs/architecture-verbose.md`](docs/architecture-verbose.md) — temporary verbose docs about every detail of the architecture
 - [`docs/decisions.md`](docs/decisions.md) — why the design is the way it is, and what's still open
+- [`docs/mobile-apps.md`](docs/mobile-apps.md) — the plan for the Android and iOS apps
 - [`CHANGELOG.md`](CHANGELOG.md) — what shipped in each release
 
 ## Stack
@@ -106,6 +107,8 @@ node scripts/icons.mjs frontend/public/favicon.svg frontend/public
 ### Frontend build environment
 
 `import.meta.appEnv` is `'local' | 'dev' | 'prod'`, declared in `frontend/appEnv.d.ts` and replaced at build time. A build picks its value with `nuxt generate --envName dev` or `--envName prod`, which the `$env` overrides in `frontend/nuxt.config.ts` match; those overrides also set the site's base URL per environment. Anything built without `--envName`, the dev server included, is `'local'`. `.github/workflows/build-push-deploy.yml` passes the branch name, so the `dev` branch deploys a `'dev'` build and the `prod` branch a `'prod'` one.
+
+`NATIVE=true` builds the files the Android and iOS apps bundle, where `import.meta.native` is true: a plain SPA with nothing prerendered and no service worker, talking to the server of the environment named by `--envName`. `.github/workflows/build-android.yml` builds the APK from them on GitHub's runners, so no local Android SDK is needed; `frontend/android/` is the Capacitor project it builds.
 
 Development-only interface, such as the PGlite REPL and the test data seeder, is shown when `import.meta.appEnv !== 'prod'`. Nuxt's own `import.meta.dev` and `<DevOnly>` can't carry this: `nuxt build` forces `dev` to false whatever the config says, and the `<DevOnly>` markup is stripped out of every template that is not built by the dev server. So a deployed dev build has to check the environment itself.
 

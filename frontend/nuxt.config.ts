@@ -2,16 +2,15 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import type { AppEnv } from './appEnv'
+import { baseUrls, type DeployedEnv } from './app/lib/origins'
 import en from './i18n/locales/en'
 
 const appName = en.nuxtSiteConfig.name
 
-type DeployedEnv = Exclude<AppEnv, 'local'>
-
-const baseUrls: Record<DeployedEnv, string> = {
-  dev: 'https://dev.wallet.naito.one',
-  prod: 'https://wallet.naito.one',
-}
+/**
+ * `NATIVE=true` builds the files the Android and iOS apps bundle, see `capacitor.config.ts`
+ */
+const native = process.env.NATIVE === 'true'
 
 /**
  * Config overrides of a deployed environment, selected with `nuxt generate --envName <appEnv>`
@@ -50,14 +49,18 @@ export default defineNuxtConfig({
   modules: ['@nuxt/ui', '@nuxtjs/i18n', '@nuxtjs/seo', '@vueuse/nuxt'],
   // @nuxt/fonts would download the fonts from Google. main.css imports them from npm packages instead
   ui: { fonts: false },
-  routeRules: {
-    // pages need PGlite, which only runs in the browser, so they render there from 200.html. search engines don't list them
-    '/**': { ssr: false, robots: false },
-    // these need no data, so we prerender them at build time for search engines and browsers without JavaScript
-    '/': { ssr: true, prerender: true, robots: true },
-    '/login': { ssr: true, prerender: true, robots: true },
-    '/signup': { ssr: true, prerender: true, robots: true },
-  },
+  // the native apps serve their own files. nothing is prerendered, so index.html is the app itself
+  ssr: !native,
+  routeRules: native
+    ? undefined
+    : {
+        // pages need PGlite, which only runs in the browser, so they render there from 200.html. search engines don't list them
+        '/**': { ssr: false, robots: false },
+        // these need no data, so we prerender them at build time for search engines and browsers without JavaScript
+        '/': { ssr: true, prerender: true, robots: true },
+        '/login': { ssr: true, prerender: true, robots: true },
+        '/signup': { ssr: true, prerender: true, robots: true },
+      },
   // we prerender only the pages listed above, not the pages they link to
   nitro: { prerender: { crawlLinks: false } },
   css: ['~/assets/css/main.css'],
@@ -90,7 +93,10 @@ export default defineNuxtConfig({
   },
 
   vite: {
-    define: { 'import.meta.appEnv': JSON.stringify('local' satisfies AppEnv) },
+    define: {
+      'import.meta.appEnv': JSON.stringify('local' satisfies AppEnv),
+      'import.meta.native': JSON.stringify(native),
+    },
     plugins: [tailwindcss()],
     optimizeDeps: {
       include: [
