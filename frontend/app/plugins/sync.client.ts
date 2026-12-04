@@ -57,6 +57,8 @@ export default defineNuxtPlugin(async () => {
     hooks: rules,
     findWallets,
     probeSession: checkSession,
+    // the apps keep every wallet offline, and don't offer the choice
+    keepEveryWallet: import.meta.native,
   })
 
   const rotation = new KeyRotation({
@@ -148,9 +150,10 @@ export default defineNuxtPlugin(async () => {
   }
 
   // we only listen while leaving would lose changes, so the browser warns only then. a `beforeunload` listener doesn't block the back/forward cache
+  // the apps never unload their page: a link to another site opens the browser, and the app keeps running
   let warnOnUnload: ((event: BeforeUnloadEvent) => void) | undefined
   watchEffect(() => {
-    if (unloadLosesChanges()) {
+    if (!import.meta.native && unloadLosesChanges()) {
       if (!warnOnUnload) {
         warnOnUnload = (event) => {
           event.preventDefault()

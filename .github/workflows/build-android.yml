@@ -22,14 +22,14 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: ^26.12.1
 
       - name: Install frontend dependencies
         uses: pnpm/setup@v2
         with:
-          package-json-file: frontend/package.json
+          working-directory: frontend
 
       # Capacitor 8 needs Java 21. The runner already has the Android SDK, and Gradle installs any SDK package it is missing
       - name: Setup Java
@@ -51,7 +51,7 @@ jobs:
         run: cd frontend/android && ./gradlew assembleOpenDebug
 
       - name: Upload APK
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: naito-wallet-${{ github.ref_name }}-${{ github.sha }}
           path: frontend/android/app/build/outputs/apk/open/debug/app-open-debug.apk

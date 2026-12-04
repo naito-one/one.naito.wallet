@@ -1320,7 +1320,7 @@ watch(
     :fullscreen="!md"
     v-model:open="open"
     :close="false"
-    :ui="{ body: 'p-0!' }"
+    :ui="{ body: 'p-0! pb-[env(safe-area-inset-bottom)]!' }"
   >
     <template #body>
       <UForm
@@ -1790,7 +1790,7 @@ watch(
 
           <!-- modal actions -->
           <div
-            class="sticky bottom-4 mt-auto flex justify-between gap-2 pt-6 sm:bottom-6"
+            class="sticky bottom-[calc(1rem+env(safe-area-inset-bottom))] mt-auto flex justify-between gap-2 pt-6 sm:bottom-[calc(1.5rem+env(safe-area-inset-bottom))]"
           >
             <IconButton
               type="button"

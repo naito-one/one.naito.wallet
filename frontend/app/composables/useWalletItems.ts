@@ -44,8 +44,16 @@ export default function useWalletItems(placeholderName: string) {
   const flagged = computed(
     () => new Set((rotationFlags.rows.value ?? []).map((row) => row.walletId)),
   )
+  // the apps keep every wallet offline, see `keepEveryWallet` in the sync engine
   const keptOffline = computed(
-    () => new Set((offline.rows.value ?? []).map((row) => row.walletId)),
+    () =>
+      new Set(
+        import.meta.native
+          ? (grants.rows.value ?? [])
+              .filter((grant) => !grant.deleted)
+              .map((grant) => grant.walletId)
+          : (offline.rows.value ?? []).map((row) => row.walletId),
+      ),
   )
   const latest = computed(() => latestPeers(knownUsers.rows.value ?? []))
   const peers = computed(() =>

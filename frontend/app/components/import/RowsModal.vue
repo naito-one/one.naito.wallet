@@ -601,7 +601,9 @@ const lg = useMediaQuery(
           />
         </template>
 
-        <div class="sticky bottom-0 mt-auto flex flex-col gap-4">
+        <div
+          class="sticky bottom-[env(safe-area-inset-bottom)] mt-auto flex flex-col gap-4"
+        >
           <UAlert
             v-if="step === 'columns' && template"
             color="success"

@@ -93,6 +93,10 @@ export interface SyncEngineDeps {
    */
   probeSession: () => Promise<boolean>
   /**
+   * True to keep every wallet the user can open fully downloaded, instead of only those in `offline_wallets`
+   */
+  keepEveryWallet?: boolean
+  /**
    * First delay in ms before reconnecting a stream or running a failed pass again, doubled on every failure
    */
   retryDelay?: number
@@ -147,6 +151,9 @@ function backoff(attempts: number, base: number): number {
 const QUEUED_QUERY =
   'SELECT table_name, count(*)::int AS count FROM sync_outbox GROUP BY table_name'
 const OFFLINE_QUERY = 'SELECT wallet_id FROM offline_wallets'
+// every wallet the user holds or issued a grant on
+const EVERY_WALLET_QUERY =
+  'SELECT DISTINCT wallet_id FROM wallet_grants WHERE NOT deleted'
 const ROTATIONS_QUERY =
   'SELECT wallet_id, lease_id FROM wallet_rotations WHERE lease_id IS NOT NULL'
 
@@ -404,8 +411,11 @@ export class SyncEngine {
       }>(QUEUED_QUERY, [], (results) => this.onQueued(results.rows)),
       this.deps
         .pg()
-        .live.query<{ wallet_id: string }>(OFFLINE_QUERY, [], (results) =>
-          this.onOffline(results.rows.map((wallet) => wallet.wallet_id)),
+        .live.query<{ wallet_id: string }>(
+          this.deps.keepEveryWallet ? EVERY_WALLET_QUERY : OFFLINE_QUERY,
+          [],
+          (results) =>
+            this.onOffline(results.rows.map((wallet) => wallet.wallet_id)),
         ),
       this.deps.pg().live.query<{
         wallet_id: string

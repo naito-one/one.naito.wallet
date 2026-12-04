@@ -43,6 +43,7 @@ const state = reactive<Schema>({
 })
 
 const trustForced = useForcedTrust(toRef(state, 'trusted'))
+const native = import.meta.native
 
 const busy = ref(false)
 // this page is prerendered. until the app takes over the form, the browser would submit it to the server, password included
@@ -102,7 +103,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
         <UInput v-model="state.password" type="password" />
       </UFormField>
 
-      <UFormField name="trusted">
+      <UFormField v-if="!native" name="trusted">
         <UCheckbox
           v-model="state.trusted"
           :disabled="trustForced"

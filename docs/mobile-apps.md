@@ -31,18 +31,22 @@ The server keeps each store subscription beside the account, takes its expiry da
 
 ## Phase 2: behaving like an app
 
-Must be done before any store release.
+The apps add no feature the web app lacks. They integrate what is already there with the phone. Must be done before any store release.
 
 - [x] 🤖 An `open` and a `play` product flavour of the Android project. The workflow builds `open`.
 - [x] 🤖 Draw under the status bar and the navigation bar (`viewport-fit=cover`), keep the fixed and sticky elements clear of them with `env(safe-area-inset-*)`, and switch the bars' icons with the app's colour mode.
-- [x] 🤖 Declare the camera permission for the QR scanner and receipt photos.
-- [ ] 🤖 A build flag telling the web app which of the three builds it runs in, for the payment pages and the iOS-only rules.
+- [x] 🤖 Hide the keyboard from the WebView's own insets, since Capacitor already shrinks the WebView above it.
+- [x] 🤖 The back button goes back in the WebView's history, through `@capacitor/app`, so it closes the overlays `useModalHistory` tracks before leaving pages.
+- [x] 🤖 Declare the camera permission for the QR scanner, and start the camera again when the app comes back from the background.
 - [x] 🤖 Android app icon and splash screen, rendered by `scripts/icons.mjs` from `favicon.svg` on the web icons' dark tile.
 - [x] 🤖 Refuse to start on an Android WebView older than Chrome 111, which Tailwind 4 needs, through Capacitor's `minWebViewVersion`.
+- [x] 🤖 A device running the app is always trusted, and keeps every wallet offline. Neither is offered as a choice.
+- [x] 🤖 No warning about leaving the page, since opening a link to another site leaves the app running.
+- [x] 🤖 Android backups off, until the user opts in.
+- [ ] 🤖 Opt-in Android backups. Android copies the app's data, the plaintext local database included, to the user's Google Drive and to a new phone, encrypted with the phone's screen lock. A setting turns it on, and a backup agent skips the backup while it is off.
+- [ ] 🤖 A build flag telling the web app which of the three builds it runs in, for the payment pages and the iOS-only rules.
 - [ ] 🤖 Flush the local database when the app goes to the background. Android kills background apps without warning, so the flush that runs on `visibilitychange` today must be checked to run there, or hooked to Capacitor's `pause` event.
 - [ ] 🤖 Keep the session token in the Android Keystore or iOS Keychain instead of `localStorage`, which iOS may clear when the phone runs low on space.
-- [ ] 👤 Check on a phone: the bars in light and dark mode, the icon and splash screen, the back button closing overlays before leaving pages, links to naito.one opening in the browser, the QR scanner, and picking a receipt photo.
-- [ ] ❓ Android backups. `allowBackup` is on, so Android copies the app's data, the plaintext local database included, to the user's Google Drive and to a new phone. Google encrypts it with the phone's screen lock, and for a user without an account it is the only copy of their wallets on another device. Turn it off, keep it, or keep only the device-to-device transfer.
 
 ## Phase 3: native integrations
 
@@ -52,14 +56,9 @@ Must be done before any store release.
 - [ ] 🤖 Imports from other apps. Register the app as a target for CSV and spreadsheet files, so "Open with" or "Share" from a bank app or the file manager opens the importer with the file.
 - [ ] 🤖 Sharing greeting links through the system share sheet. The Android WebView has no `navigator.share`.
 - [ ] 🤖 Native date pickers. On phones, show `<input type="date">`, which opens the system's own picker, instead of the calendar popover.
-- [ ] 🤖 Receipt photos through `@capacitor/camera`, which offers the camera and the gallery with the system's own interface.
-- [ ] 🤖 Reminders for planned payments, through `@capacitor/local-notifications`, scheduled from the local database, so the server learns nothing.
 - [ ] 🤖 Opening greeting and invite links in the app: Android App Links and iOS Universal Links, with `assetlinks.json` and `apple-app-site-association` served by the backend.
-- [ ] 🤖 Haptic feedback on confirmations and long presses, through `@capacitor/haptics`.
-- [ ] 🤖 App shortcuts on the launcher icon, such as "New record".
 - [ ] 🤖 Update notices in the open APK, from GitHub Releases, since no store updates it. The stores update their builds themselves.
 - [ ] 🔬 A faster local database. PGlite keeps the whole database in memory and writes it to IndexedDB on a schedule. In the apps, its OPFS storage, or a file in the app's own folder through a native plugin, could write only what changed and start faster with large wallets. To measure on a phone with a large wallet before choosing.
-- [ ] ❓ A home screen widget showing balances. It needs native code per platform and reads data that only the WebView can decrypt, so it is the costliest item here.
 
 ## Phase 4: store payments
 

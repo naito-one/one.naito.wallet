@@ -43,6 +43,13 @@ const failure = ref<Failure | null>(null)
 
 watch(open, (isOpen) => (isOpen ? scan() : release()))
 onUnmounted(release)
+// the system stops the camera while the app or the tab is in the background, so we start it again when it comes back
+useEventListener(document, 'visibilitychange', () => {
+  if (open.value && document.visibilityState === 'visible') {
+    release()
+    void scan()
+  }
+})
 
 /**
  * Returns true while the modal is open and still shows `camera`

@@ -2147,6 +2147,16 @@ describe('sync engine', () => {
       expect(server.current(WALLET)).toBeDefined()
     })
 
+    it('opens its stream without being marked when the engine keeps every wallet', async () => {
+      engine = new SyncEngine({ ...engineDeps(), keepEveryWallet: true })
+      await db.insert(schema.walletGrants).values(grant())
+
+      await engine.start(USER)
+      await engine.idle()
+
+      expect(server.current(WALLET)).toBeDefined()
+    })
+
     it('closes it again once the wallet is no longer kept offline', async () => {
       await db.insert(schema.walletGrants).values(grant())
       await db.insert(schema.offlineWallets).values({ walletId: WALLET })

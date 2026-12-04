@@ -154,7 +154,8 @@ const actions = computed<Action[]>(() => {
       icon: 'tabler:cloud-down',
       iconClass: `${props.keptOffline ? 'text-primary' : ''} size-5!`,
       text: t('components.walletEntry.actions.offline'),
-      visible: trusted.value,
+      // the apps keep every wallet offline
+      visible: trusted.value && !import.meta.native,
       disabled: item.unopened || item.revoked || item.rotating,
       select: () => emit('offline', !props.keptOffline),
     },

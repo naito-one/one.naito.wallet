@@ -326,10 +326,10 @@ export default defineAppConfig({
     modal: {
       variants: {
         fullscreen: {
-          // the phone's status bar and navigation bar cover the edges of the screen
+          // the phone's status bar covers the top of the screen. the body scrolls behind the navigation bar, and ends with room to scroll its last line past it
           true: {
-            content:
-              'pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]',
+            content: 'pt-[env(safe-area-inset-top)]',
+            body: 'pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))]',
           },
         },
       },

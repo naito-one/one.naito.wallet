@@ -8,8 +8,8 @@ on:
       - synchronize
       - reopened
     paths:
-      - "frontend/**/*"
-      - "shared/**/*"
+      - 'frontend/**/*'
+      - 'shared/**/*'
 
 jobs:
   build-frontend:
@@ -23,7 +23,7 @@ jobs:
       - name: Install frontend dependencies
         uses: pnpm/setup@v2
         with:
-          package-json-file: frontend/package.json
+          working-directory: frontend
 
       - name: Run frontend tests
         run: cd frontend && pnpm test --run
