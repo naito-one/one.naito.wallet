@@ -48,8 +48,7 @@ The apps add no feature the web app lacks. They integrate what is already there 
 
 ## Phase 3: native integrations
 
-- [ ] 🤖 Unlocking with biometrics on a trusted device. The app keeps the account keys' seed in the Android Keystore or the iOS Keychain, behind the fingerprint or face check, so it never stores the password and skips the key derivation. Changing the password replaces it, and logging out deletes it. The security whitepaper gets the new threat: whoever unlocks the phone's biometrics unlocks the wallet.
-- [ ] 🤖 Lock the wallet again after the app spent a while in the background, and hide its content in the app switcher (`FLAG_SECURE` on Android, a cover view on iOS), as banking apps do.
+- [x] 🤖 No unlock step. The apps keep `masterKey` and `authKey` in the phone's secure storage, the Android Keystore or the iOS Keychain, through `@aparajita/capacitor-secure-storage`, and unlock with them at start. The user types their password only at login, or when the phone can't read them back, such as after a backup was restored on another phone. Logging out deletes them.
 - [x] 🤖 Exports. The WebView ignores download links, so `saveFiles` writes the files to the app's cache with `@capacitor/filesystem` and hands them to the share sheet with `@capacitor/share`, where the user saves them or sends them anywhere.
 - [x] 🤖 On phones, the sidebar is `NavSheet`, a bottom sheet built on the browser's own scroll snapping, on the web too. A swipe down anywhere on it closes it, and the menu inside never scrolls separately from the sheet.
 - [ ] 🤖 Imports from other apps. Register the app as a target for CSV and spreadsheet files, so "Open with" or "Share" from a bank app or the file manager opens the importer with the file.

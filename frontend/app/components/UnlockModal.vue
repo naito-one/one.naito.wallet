@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import z from 'zod'
-import { lockedSession, unlock } from '~/lib/session'
+import { lockedSession, unlock, unlockingFromDevice } from '~/lib/session'
 import { runAfterRedraw } from '~/utils'
 const localePath = useLocalePath()
 const route = useRoute()
@@ -14,7 +14,10 @@ const { t } = useI18n()
 const ignoredRoutes = [localePath('/login'), localePath('/signup')]
 
 const showUnlock = computed(
-  () => lockedSession.value !== null && !ignoredRoutes.includes(route.path),
+  () =>
+    lockedSession.value !== null &&
+    !unlockingFromDevice.value &&
+    !ignoredRoutes.includes(route.path),
 )
 
 const passwordInput = useTemplateRef('passwordInput')

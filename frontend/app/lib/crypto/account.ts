@@ -117,13 +117,32 @@ export function deriveAccountKeys(
   suite: AccountSuite = CURRENT_ACCOUNT_SUITE,
 ): AccountKeys {
   const { PBKDF } = suite.pbkdf
-  const { KDF } = suite.kdf
-  // `s` of Section 5.1. the salt has a fixed length, so no delimiter is needed
-  const s = Buffer.concat([Buffer.from(username), salt])
-  const K = PBKDF(password, s, 128)
-  const masterKey = K.slice(0, 64)
-  const authKey = K.slice(64, 128)
+  const K = PBKDF(password, mixedSalt(username, salt), 128)
+  return expandAccountKeys(
+    K.slice(0, 64),
+    K.slice(64, 128),
+    username,
+    salt,
+    suite,
+  )
+}
 
+/**
+ * Derive every key of a user from `masterKey` and `authKey`, the part of `deriveAccountKeys` that comes after the slow password derivation
+ *
+ * @param username Same as given to `deriveAccountKeys`
+ * @param salt Same as given to `deriveAccountKeys`
+ * @param suite Same as given to `deriveAccountKeys`
+ */
+export function expandAccountKeys(
+  masterKey: Uint8Array,
+  authKey: Uint8Array,
+  username: string,
+  salt: Uint8Array,
+  suite: AccountSuite,
+): AccountKeys {
+  const { KDF } = suite.kdf
+  const s = mixedSalt(username, salt)
   const crypt = suite.crypt.KGenE(
     KDF(
       domainSeparate(masterKey, 'encryption-pair'),
@@ -146,6 +165,14 @@ export function deriveAccountKeys(
     sign: { publicKey: sign.publicKey, secretKey: sign.secretKey },
     userKey,
   }
+}
+
+/**
+ * Get `s` of Section 5.1
+ */
+function mixedSalt(username: string, salt: Uint8Array): Buffer {
+  // the salt has a fixed length, so no delimiter is needed
+  return Buffer.concat([Buffer.from(username), salt])
 }
 
 function domainSeparate(key: Uint8Array, label: string): Uint8Array {

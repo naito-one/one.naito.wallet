@@ -1,4 +1,4 @@
-import { equalBytes } from '@noble/ciphers/utils.js'
+import { concatBytes, equalBytes } from '@noble/ciphers/utils.js'
 import { computed, ref } from 'vue'
 import type { KeptGrant, KnownUser, WalletGrant } from '../db/schema'
 import { encode } from '../sync/codec'
@@ -7,6 +7,7 @@ import type { UserRows } from '../sync/store'
 import { APIError, ErrCode, type sessions, type users } from './client'
 import {
   deriveAccountKeys,
+  expandAccountKeys,
   resolveAccountSuite,
   resolveLoginSuite,
   type AccountKeys,
@@ -234,6 +235,77 @@ export function unflushedWrites(): boolean {
 // a count instead of a boolean, so two attempts in a row still change the value twice
 export const leavingBlocked = ref(0)
 
+/**
+ * Key of the secret the apps keep in the phone's secure storage: `masterKey` followed by `authKey`, as base64
+ */
+const DEVICE_SECRET_KEY = 'nt1:wallet:keys'
+
+async function deviceStorage() {
+  const { SecureStorage } = await import('@aparajita/capacitor-secure-storage')
+  return SecureStorage
+}
+
+/**
+ * Hold the keys of the user, and in the apps, keep their secret in the phone so the next start unlocks by itself
+ */
+function openAccount(userId: string, keys: AccountKeys) {
+  account.value = { userId, keys }
+  if (import.meta.native) {
+    const secret = toBase64(concatBytes(keys.masterKey, keys.authKey))
+    deviceStorage()
+      .then((storage) => storage.set(DEVICE_SECRET_KEY, secret))
+      .catch((err) =>
+        console.error('Failed to store the keys on the device', err),
+      )
+  }
+}
+
+/**
+ * True while `unlockFromDevice` reads the phone's secure storage. The unlock modal waits for it
+ */
+export const unlockingFromDevice = ref(false)
+
+/**
+ * In the apps, derive the keys of the stored session again from the secret kept in the phone, without the password
+ *
+ * @returns True if the session is unlocked. False if the phone holds no secret for it, such as after a backup was restored on another phone
+ */
+export async function unlockFromDevice(): Promise<boolean> {
+  const current = stored.value
+  if (!import.meta.native || !current) {
+    return false
+  }
+  let secret: unknown
+  unlockingFromDevice.value = true
+  try {
+    secret = await (await deviceStorage()).get(DEVICE_SECRET_KEY)
+  } catch (err) {
+    // the phone's key that encrypts the storage never leaves it, so data restored from a backup can't be read
+    console.error('Failed to read the keys stored on the device', err)
+    return false
+  } finally {
+    unlockingFromDevice.value = false
+  }
+  if (typeof secret !== 'string' || stored.value !== current || account.value) {
+    return false
+  }
+  const bytes = fromBase64(secret)
+  const keys = expandAccountKeys(
+    bytes.slice(0, 64),
+    bytes.slice(64),
+    current.username,
+    fromBase64(current.salt),
+    resolveAccountSuite(current.cipherSuite),
+  )
+  // the secret of an earlier session, such as before the password changed on another device
+  if (!equalBytes(keys.sign.publicKey, fromBase64(current.signingPublicKey))) {
+    return false
+  }
+  clearDomainKeys()
+  account.value = { userId: current.userId, keys }
+  return true
+}
+
 function remember(
   value: Pick<Session, 'token' | 'userId' | 'username' | 'trusted'>,
   keys: AccountKeys,
@@ -245,7 +317,7 @@ function remember(
     signingPublicKey: toBase64(keys.sign.publicKey),
   }
   persist(stored.value)
-  account.value = { userId: value.userId, keys }
+  openAccount(value.userId, keys)
 }
 
 /**
@@ -316,6 +388,14 @@ async function forgetSession(forgetLocal: () => Promise<void>) {
   await forgetLocal()
   stored.value = null
   persist(null)
+  if (import.meta.native) {
+    // a secret left behind is harmless, since it only unlocks the session it was stored for
+    await deviceStorage()
+      .then((storage) => storage.remove(DEVICE_SECRET_KEY))
+      .catch((err) =>
+        console.error('Failed to delete the keys stored on the device', err),
+      )
+  }
 }
 
 /**
@@ -531,7 +611,7 @@ export async function unlock(password: string): Promise<void> {
     throw new TranslatedError('wrongPassword', 'Wrong password')
   }
   clearDomainKeys()
-  account.value = { userId: current.userId, keys }
+  openAccount(current.userId, keys)
 }
 
 /**
