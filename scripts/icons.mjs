@@ -75,17 +75,17 @@ function logoViewBox(share) {
 }
 
 /**
- * Render one icon. The tile is a square, a rounded square, a circle, or nothing for a transparent background
+ * Render one icon. The tile is a square, a rounded square or a circle
  */
-async function render(file, size, shape, share = LOGO_SIZE) {
+async function render(file, size, shape) {
   const radius = { square: 0, rounded: TILE_RADIUS * size, circle: size / 2 }[
     shape
   ]
   const background = Buffer.from(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">${shape === 'none' ? '' : `<rect width="${size}" height="${size}" rx="${radius}" fill="${tile}"/>`}</svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="${radius}" fill="${tile}"/></svg>`,
   )
   await sharp(background)
-    .composite([{ input: withViewBox(logoViewBox(share), size) }])
+    .composite([{ input: withViewBox(logoViewBox(LOGO_SIZE), size) }])
     .png({ compressionLevel: 9 })
     .toFile(file)
 }
@@ -96,7 +96,7 @@ await render(join(webDir, 'android-chrome-512x512.png'), 512, 'rounded')
 await render(join(webDir, 'android-chrome-maskable-512x512.png'), 512, 'square')
 await render(join(webDir, 'apple-touch-icon.png'), 180, 'square')
 
-// Android scales its icons from 48dp, and an adaptive icon's layers from 108dp
+// Android 7 shows ic_launcher or ic_launcher_round, scaled from 48dp
 for (const [density, scale] of Object.entries({
   mdpi: 1,
   hdpi: 1.5,
@@ -105,16 +105,28 @@ for (const [density, scale] of Object.entries({
   xxxhdpi: 4,
 })) {
   const dir = join(androidDir, `mipmap-${density}`)
-  // Android 7 shows ic_launcher or ic_launcher_round. Android 8 and later build an adaptive icon from the foreground and the background colour below
   await render(join(dir, 'ic_launcher.png'), 48 * scale, 'rounded')
   await render(join(dir, 'ic_launcher_round.png'), 48 * scale, 'circle')
-  await render(
-    join(dir, 'ic_launcher_foreground.png'),
-    108 * scale,
-    'none',
-    ADAPTIVE_LOGO_SIZE,
-  )
 }
+
+// Android 8 and later build an adaptive icon from this foreground and the background colour below. the splash screen shows the foreground too, larger, so it is a vector to stay sharp
+const [fx, fy, fside] = logoViewBox(ADAPTIVE_LOGO_SIZE).map(
+  (n) => +n.toFixed(3),
+)
+writeFileSync(
+  join(androidDir, 'drawable/ic_launcher_foreground.xml'),
+  `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="${fside}"
+    android:viewportHeight="${fside}">
+    <group android:translateX="${-fx}" android:translateY="${-fy}">
+        <path android:fillColor="#FFFFFF" android:pathData="${svg.match(/<path\b[^>]*\sd="([^"]+)"/)[1]}"/>
+    </group>
+</vector>
+`,
+)
 writeFileSync(
   join(androidDir, 'values/ic_launcher_background.xml'),
   `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">${tile}</color>\n</resources>\n`,

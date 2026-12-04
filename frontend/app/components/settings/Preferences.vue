@@ -16,6 +16,31 @@ const hideAmounts = computed({
   set: (value) => setPreferences({ hideAmounts: value }),
 })
 
+/**
+ * Whether the user opted in to Android backups. Null outside the Android app
+ */
+const backup = ref<boolean | null>(null)
+// a native preference, since the backup agent can't read the WebView's storage
+const BACKUP_KEY = 'nt1:wallet:backup'
+onMounted(async () => {
+  if (!import.meta.native) return
+  const { Capacitor } = await import('@capacitor/core')
+  if (Capacitor.getPlatform() !== 'android') return
+  const { Preferences } = await import('@capacitor/preferences')
+  backup.value = (await Preferences.get({ key: BACKUP_KEY })).value === 'true'
+})
+const explainingBackup = ref(false)
+async function setBackup(value: boolean) {
+  const { Preferences } = await import('@capacitor/preferences')
+  await Preferences.set({ key: BACKUP_KEY, value: String(value) })
+  backup.value = value
+}
+// turning backups on goes through the modal explaining them, turning them off doesn't
+function onBackupChange(value: boolean | 'indeterminate') {
+  if (value === true) explainingBackup.value = true
+  else void setBackup(false)
+}
+
 // the menu shows a sample amount under each option, because a locale tag alone doesn't tell the user what it looks like
 function sample(locale: string) {
   return (
@@ -54,6 +79,19 @@ const numberLocaleItems = computed<DropdownMenuItem[]>(() =>
       v-model="hideAmounts"
       class="mb-2 ml-4 w-full"
       :label="$t('components.settingsPreferences.hideAmounts')"
+    />
+    <UCheckbox
+      v-if="backup !== null"
+      size="xl"
+      :model-value="backup"
+      class="mb-2 ml-4 w-full"
+      :label="$t('components.settingsPreferences.backup')"
+      @update:model-value="onBackupChange"
+    />
+    <SettingsBackupModal
+      v-if="backup !== null"
+      v-model:open="explainingBackup"
+      @confirm="setBackup(true)"
     />
     <div class="flex w-full items-center gap-2">
       <UDropdownMenu :items="numberLocaleItems">

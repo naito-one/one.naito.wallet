@@ -44,8 +44,9 @@ const failure = ref<Failure | null>(null)
 watch(open, (isOpen) => (isOpen ? scan() : release()))
 onUnmounted(release)
 // the system stops the camera while the app or the tab is in the background, so we start it again when it comes back
+// only a camera already shown, since a permission prompt also hides the app, and asking again would leave the first request unanswered
 useEventListener(document, 'visibilitychange', () => {
-  if (open.value && document.visibilityState === 'visible') {
+  if (open.value && stream.value && document.visibilityState === 'visible') {
     release()
     void scan()
   }

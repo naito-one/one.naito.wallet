@@ -42,11 +42,8 @@ The apps add no feature the web app lacks. They integrate what is already there 
 - [x] 🤖 Refuse to start on an Android WebView older than Chrome 111, which Tailwind 4 needs, through Capacitor's `minWebViewVersion`.
 - [x] 🤖 A device running the app is always trusted, and keeps every wallet offline. Neither is offered as a choice.
 - [x] 🤖 No warning about leaving the page, since opening a link to another site leaves the app running.
-- [x] 🤖 Android backups off, until the user opts in.
-- [ ] 🤖 Opt-in Android backups. Android copies the app's data, the plaintext local database included, to the user's Google Drive and to a new phone, encrypted with the phone's screen lock. A setting turns it on, and a backup agent skips the backup while it is off.
-- [ ] 🤖 A build flag telling the web app which of the three builds it runs in, for the payment pages and the iOS-only rules.
-- [ ] 🤖 Flush the local database when the app goes to the background. Android kills background apps without warning, so the flush that runs on `visibilitychange` today must be checked to run there, or hooked to Capacitor's `pause` event.
-- [ ] 🤖 Keep the session token in the Android Keystore or iOS Keychain instead of `localStorage`, which iOS may clear when the phone runs low on space.
+- [x] 🤖 Opt-in Android backups. Android copies the app's data, the plaintext local database included, to the user's Google Drive and to a new phone, encrypted with the phone's screen lock. A device preference turns it on, and `OptInBackupAgent` skips the backup while it is off.
+- [x] 🤖 Flush the local database when the app goes to the background, since Android kills background apps without warning. The WebView fires `visibilitychange` there, so the existing flush already runs.
 
 ## Phase 3: native integrations
 
@@ -62,6 +59,7 @@ The apps add no feature the web app lacks. They integrate what is already there 
 
 ## Phase 4: store payments
 
+- [ ] 🤖 A build flag telling the web app which of the three builds it runs in, for the payment pages and the iOS-only rules.
 - [ ] 🤖 Server: a table of store subscriptions, verification of a Google purchase token through the Play Developer API and of an Apple signed transaction through Apple's App Store Server Library, and endpoints for Google's real-time developer notifications and Apple's App Store Server Notifications.
 - [ ] 🤖 Clients: the Play subscription page buying through Google Play Billing, and the iOS paywall buying through StoreKit, through a Capacitor plugin that wraps both.
 - [ ] 🤖 The iOS paywall shows the price, the period, the automatic renewal and links to the terms and privacy policy, as App Store guideline 3.1.2 requires.
@@ -95,5 +93,6 @@ The build runs on GitHub's macOS runners, signing uses an App Store Connect API 
 - [ ] 👤 Add the people testing on their own devices as App Store Connect users and internal testers. Internal testers need no Apple review and get each build minutes after the upload.
 - [ ] 🤖 Add the iOS project, generated once on a macOS runner and committed, and allow `capacitor://localhost` in the backend's CORS config.
 - [ ] 🤖 Add the workflow: build on macOS, sign through `match`, upload to TestFlight.
-- [ ] 🤖 Check PGlite early in WKWebView: its worker, the WebAssembly and IndexedDB persistence. This is the riskiest part of the iOS app, so it gets a TestFlight build before Phase 2 is finished.
+- [ ] 🤖 Check PGlite early in WKWebView: its worker, the WebAssembly and IndexedDB persistence. iOS may clear IndexedDB and `localStorage` when the phone runs low on space, which would lose the session and unsynced changes, so the session token may have to move to the Keychain. This is the riskiest part of the iOS app, so it gets a TestFlight build before Phase 2 is finished.
+- [ ] 🤖 Opt-in iCloud backups: iOS backs app data up by default, so the app excludes it with `NSURLIsExcludedFromBackupKey` until the user opts in, as on Android.
 - [ ] 👤 Store listing, privacy nutrition labels and review notes, including a test account for the reviewer.
