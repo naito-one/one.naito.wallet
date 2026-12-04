@@ -293,7 +293,7 @@ export default defineNuxtConfig({
   app: {
     head: {
       viewport:
-        'width=device-width, initial-scale=1, interactive-widget=resizes-content',
+        'width=device-width, initial-scale=1, interactive-widget=resizes-content, viewport-fit=cover',
       link: [
         { rel: 'icon', href: '/favicon.ico', sizes: '32x32' },
         // the SVG switches its colour with the browser's theme. a `media` attribute on this link would follow the app's theme instead, because the app sets the page's color-scheme

@@ -27,7 +27,7 @@ defineEmits<{ requiresAccount: [] }>()
     "
     :tooltip="{ content: { side: sides.start } }"
     square
-    class="fixed inset-e-8 bottom-18 z-20 rounded-full p-5 shadow-lg print:hidden"
+    class="fixed inset-e-8 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 rounded-full p-5 shadow-lg print:hidden"
     :disabled="accounts.length === 0"
     @click="openForm = true"
     @pointerup="accounts.length === 0 ? $emit('requiresAccount') : undefined"

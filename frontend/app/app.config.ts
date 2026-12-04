@@ -319,6 +319,25 @@ export default defineAppConfig({
     drawer: {
       slots: {
         handle: 'mb-4',
+        // the phone's navigation bar covers the bottom of the screen
+        content: 'pb-[env(safe-area-inset-bottom)]',
+      },
+    },
+    modal: {
+      variants: {
+        fullscreen: {
+          // the phone's status bar and navigation bar cover the edges of the screen
+          true: {
+            content:
+              'pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]',
+          },
+        },
+      },
+    },
+    toaster: {
+      slots: {
+        // the phone's navigation bar covers the bottom of the screen
+        viewport: 'mb-[env(safe-area-inset-bottom)]',
       },
     },
     tabs: {

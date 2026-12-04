@@ -1,22 +1,23 @@
-// render the web app manifest icons and the Apple touch icon from a favicon SVG
+// render the web app's manifest icons, the Apple touch icon and the Android app's icons from the favicon SVG
 // the logo is drawn in white on a dark tile
-// usage: node scripts/icons.mjs <favicon.svg> <output dir> [tile colour, default #1d161e]
-import { readFileSync } from 'node:fs'
+// usage: node scripts/icons.mjs, from the repo root
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import sharp from 'sharp'
 
-const [source, outDir, tile = '#1d161e'] = process.argv.slice(2)
-if (!source || !outDir) {
-  console.error(
-    'Usage: node scripts/icons.mjs <favicon.svg> <output dir> [tile colour]',
-  )
-  process.exit(1)
-}
+const source = 'frontend/public/favicon.svg'
+const webDir = 'frontend/public'
+const androidDir = 'frontend/android/app/src/main/res'
+const tile = '#1d161e'
 
 /**
  * Longest side of the logo, as a share of the icon size
  */
 const LOGO_SIZE = 0.56 // keeps the logo inside the maskable safe zone, a centred circle of 80% diameter
+/**
+ * Longest side of the logo on an Android adaptive icon's foreground, as a share of its size
+ */
+const ADAPTIVE_LOGO_SIZE = (LOGO_SIZE * 72) / 108 // Android shows only the middle 72dp of the 108dp layer, so the logo looks the same size as on the other icons
 /**
  * Corner radius of the rounded tile, as a share of the icon size
  */
@@ -60,31 +61,61 @@ const box = {
   h: probe.info.height * probeScale,
 }
 
-// a square viewBox centred on the drawing, sized so the drawing's longest side takes LOGO_SIZE of the icon
-const side = Math.max(box.w, box.h) / LOGO_SIZE
-const logoViewBox = [
-  box.x + box.w / 2 - side / 2,
-  box.y + box.h / 2 - side / 2,
-  side,
-  side,
-]
-
 /**
- * Render one icon to the output dir. A rounded icon gets a tile with rounded corners, the others fill the whole square
+ * Return a square viewBox centred on the drawing, sized so the drawing's longest side takes `share` of the icon
  */
-async function render(file, size, rounded) {
-  const radius = rounded ? TILE_RADIUS * size : 0
-  const background = Buffer.from(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="${radius}" fill="${tile}"/></svg>`,
-  )
-  await sharp(background)
-    .composite([{ input: withViewBox(logoViewBox, size) }])
-    .png({ compressionLevel: 9 })
-    .toFile(join(outDir, file))
+function logoViewBox(share) {
+  const side = Math.max(box.w, box.h) / share
+  return [
+    box.x + box.w / 2 - side / 2,
+    box.y + box.h / 2 - side / 2,
+    side,
+    side,
+  ]
 }
 
-await render('android-chrome-192x192.png', 192, true)
-await render('android-chrome-512x512.png', 512, true)
+/**
+ * Render one icon. The tile is a square, a rounded square, a circle, or nothing for a transparent background
+ */
+async function render(file, size, shape, share = LOGO_SIZE) {
+  const radius = { square: 0, rounded: TILE_RADIUS * size, circle: size / 2 }[
+    shape
+  ]
+  const background = Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">${shape === 'none' ? '' : `<rect width="${size}" height="${size}" rx="${radius}" fill="${tile}"/>`}</svg>`,
+  )
+  await sharp(background)
+    .composite([{ input: withViewBox(logoViewBox(share), size) }])
+    .png({ compressionLevel: 9 })
+    .toFile(file)
+}
+
+await render(join(webDir, 'android-chrome-192x192.png'), 192, 'rounded')
+await render(join(webDir, 'android-chrome-512x512.png'), 512, 'rounded')
 // the platform crops maskable and Apple icons to its own shape
-await render('android-chrome-maskable-512x512.png', 512, false)
-await render('apple-touch-icon.png', 180, false)
+await render(join(webDir, 'android-chrome-maskable-512x512.png'), 512, 'square')
+await render(join(webDir, 'apple-touch-icon.png'), 180, 'square')
+
+// Android scales its icons from 48dp, and an adaptive icon's layers from 108dp
+for (const [density, scale] of Object.entries({
+  mdpi: 1,
+  hdpi: 1.5,
+  xhdpi: 2,
+  xxhdpi: 3,
+  xxxhdpi: 4,
+})) {
+  const dir = join(androidDir, `mipmap-${density}`)
+  // Android 7 shows ic_launcher or ic_launcher_round. Android 8 and later build an adaptive icon from the foreground and the background colour below
+  await render(join(dir, 'ic_launcher.png'), 48 * scale, 'rounded')
+  await render(join(dir, 'ic_launcher_round.png'), 48 * scale, 'circle')
+  await render(
+    join(dir, 'ic_launcher_foreground.png'),
+    108 * scale,
+    'none',
+    ADAPTIVE_LOGO_SIZE,
+  )
+}
+writeFileSync(
+  join(androidDir, 'values/ic_launcher_background.xml'),
+  `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">${tile}</color>\n</resources>\n`,
+)

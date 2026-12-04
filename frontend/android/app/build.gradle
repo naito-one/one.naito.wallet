@@ -16,6 +16,18 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    flavorDimensions = ["store"]
+    productFlavors {
+        // published on GitHub Releases, taking the website's payment methods
+        open {
+            dimension "store"
+        }
+        // published on Google Play, taking payments through Google Play Billing only
+        play {
+            dimension "store"
+            applicationIdSuffix ".play"
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false

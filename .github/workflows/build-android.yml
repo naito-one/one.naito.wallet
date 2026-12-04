@@ -48,10 +48,10 @@ jobs:
         run: cd frontend && pnpm exec cap sync android
 
       - name: Build APK
-        run: cd frontend/android && ./gradlew assembleDebug
+        run: cd frontend/android && ./gradlew assembleOpenDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v5
         with:
           name: naito-wallet-${{ github.ref_name }}-${{ github.sha }}
-          path: frontend/android/app/build/outputs/apk/debug/app-debug.apk
+          path: frontend/android/app/build/outputs/apk/open/debug/app-open-debug.apk

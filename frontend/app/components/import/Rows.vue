@@ -236,7 +236,7 @@ function statusBadge(row: ReviewedRow) {
       orientation="horizontal"
       icon="material-symbols:category-outline-rounded"
       :title="samePayeeOffer"
-      class="fixed inset-x-0 top-20 z-10 mx-auto w-5/6"
+      class="fixed inset-x-0 top-[calc(5rem+env(safe-area-inset-top))] z-10 mx-auto w-5/6"
       :actions="[
         {
           label: $t('general.acceptSamePayee'),

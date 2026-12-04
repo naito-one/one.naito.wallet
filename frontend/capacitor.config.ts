@@ -6,6 +6,8 @@ const config: CapacitorConfig = {
   appName: en.nuxtSiteConfig.name,
   // built by `NATIVE=true nuxt generate`, see `nuxt.config.ts`
   webDir: '.output/public',
+  // Tailwind 4 needs Chrome 111. an older Android WebView gets Capacitor's message asking to update it, instead of a broken page
+  android: { minWebViewVersion: 111 },
 }
 
 export default config

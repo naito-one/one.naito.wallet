@@ -4,19 +4,19 @@ The Android and iOS apps bundle the frontend with [Capacitor](https://capacitorj
 
 `NATIVE=true nuxt generate --envName <dev|prod>` builds the files the apps bundle: a plain SPA with nothing prerendered, no service worker, and the API and shared links pointed at that environment's server instead of the origin the files are served from. `frontend/android/` is the native project, which we commit and edit like source; `cap sync` copies the built files into it.
 
-Tasks for **Gandalf** are marked 👤, tasks for **Claude** are marked 🤖.
+Tasks for **Gandalf** are marked 👤, tasks for **Claude** are marked 🤖, investigations 🔬 and open questions ❓.
 
 ## Three builds, three ways to pay
 
-| Build                        | Price                        | Without an account           | Payment for an account        |
-| ---------------------------- | ---------------------------- | ---------------------------- | ----------------------------- |
-| Google Play                  | free                         | works offline, as on the web | Google Play Billing only      |
-| App Store                    | 37 CHF a year, auto-renewing | not offered                  | App Store subscription only   |
-| Open APK, on GitHub Releases | free                         | works offline, as on the web | the website's payment methods |
+| Build                        | App id                  | Without an account           | Payment for an account                  |
+| ---------------------------- | ----------------------- | ---------------------------- | --------------------------------------- |
+| Google Play                  | `one.naito.wallet.play` | works offline, as on the web | Google Play Billing only                |
+| App Store                    | `one.naito.wallet`      | not offered                  | a yearly App Store subscription, 37 CHF |
+| Open APK, on GitHub Releases | `one.naito.wallet`      | works offline, as on the web | the website's payment methods           |
 
-The store builds never show or link to the website's payment methods, since both stores forbid steering users to another way to pay. An account paid on the website still logs in to every build.
+All three are free downloads. The store builds never show or link to the website's payment methods, since both stores forbid steering users to another way to pay. An account paid on the website still logs in to every build.
 
-The App Store can't charge a yearly price for the download itself, since a paid app is a one-time purchase. The iOS app is therefore a free download whose signup ends on a paywall selling an auto-renewing yearly subscription, with no way past it. The signup creates the account first, as on the web, and the purchase carries a random token the server maps to that account. An account that never pays is deleted like any unpaid web signup, and StoreKit hands an interrupted purchase back on the next launch, so the app finishes it then.
+The iOS app opens on login and signup only, and a signup ends on the paywall. The subscription starts with Apple's 3-day free trial, which Apple offers once per Apple ID. The trial is the subscription's first period, so the server treats it like any paid one, with no grace period after it. Once an account's paid time ends, the iOS app opens on the paywall again, which sells only the auto-renewing yearly subscription. The unlock modal's data recovery stays reachable, so the user can still export what they entered. The purchase carries a random token the server maps to the account, and StoreKit hands an interrupted purchase back on the next launch, so the app finishes it then.
 
 The server keeps each store subscription beside the account, takes its expiry date from the store, and learns renewals, cancellations and refunds from the stores' notifications. The account is paid until the later of its web `paidUntil` and its store subscription's expiry.
 
@@ -33,20 +33,33 @@ The server keeps each store subscription beside the account, takes its expiry da
 
 Must be done before any store release.
 
-- [ ] 🤖 A build flag for the three builds, and a Play product flavour of the Android project beside the open one.
-- [ ] 🤖 The login page as the app's home page, with the same choice between logging in, signing up and using the app without an account as on the web, except on iOS.
-- [ ] 🤖 The QR scanner and receipt photos. Declare the camera permission in the Android manifest and `Info.plist`, and check that `getUserMedia` works in both WebViews.
-- [ ] 🤖 Icons and splash screen, generated from `favicon.svg` like `scripts/icons.mjs` does for the web, and the status bar colour following the theme.
-- [ ] 🤖 Safe areas: the notch and the gesture bar, through `env(safe-area-inset-*)`.
-- [ ] 🤖 The Android back button closes overlays and goes back, through `useModalHistory`'s history entries. Check it, since Capacitor only goes back in the WebView's history and otherwise exits.
-- [ ] 🤖 Links to other sites, such as the naito.one docs, open in the system browser.
+- [x] 🤖 An `open` and a `play` product flavour of the Android project. The workflow builds `open`.
+- [x] 🤖 Draw under the status bar and the navigation bar (`viewport-fit=cover`), keep the fixed and sticky elements clear of them with `env(safe-area-inset-*)`, and switch the bars' icons with the app's colour mode.
+- [x] 🤖 Declare the camera permission for the QR scanner and receipt photos.
+- [ ] 🤖 A build flag telling the web app which of the three builds it runs in, for the payment pages and the iOS-only rules.
+- [x] 🤖 Android app icon and splash screen, rendered by `scripts/icons.mjs` from `favicon.svg` on the web icons' dark tile.
+- [x] 🤖 Refuse to start on an Android WebView older than Chrome 111, which Tailwind 4 needs, through Capacitor's `minWebViewVersion`.
+- [ ] 🤖 Flush the local database when the app goes to the background. Android kills background apps without warning, so the flush that runs on `visibilitychange` today must be checked to run there, or hooked to Capacitor's `pause` event.
+- [ ] 🤖 Keep the session token in the Android Keystore or iOS Keychain instead of `localStorage`, which iOS may clear when the phone runs low on space.
+- [ ] 👤 Check on a phone: the bars in light and dark mode, the icon and splash screen, the back button closing overlays before leaving pages, links to naito.one opening in the browser, the QR scanner, and picking a receipt photo.
+- [ ] ❓ Android backups. `allowBackup` is on, so Android copies the app's data, the plaintext local database included, to the user's Google Drive and to a new phone. Google encrypts it with the phone's screen lock, and for a user without an account it is the only copy of their wallets on another device. Turn it off, keep it, or keep only the device-to-device transfer.
 
 ## Phase 3: native integrations
 
 - [ ] 🤖 Unlocking with biometrics on a trusted device. The app keeps the account keys' seed in the Android Keystore or the iOS Keychain, behind the fingerprint or face check, so it never stores the password and skips the key derivation. Changing the password replaces it, and logging out deletes it. The security whitepaper gets the new threat: whoever unlocks the phone's biometrics unlocks the wallet.
-- [ ] 🤖 Exports. `downloadFile` clicks a blob link, which the Android WebView ignores. In the native build, write the file with `@capacitor/filesystem` and hand it to the share sheet with `@capacitor/share`.
-
-To decide later: opening greeting links in the app (Android App Links and iOS Universal Links, which need `assetlinks.json` and `apple-app-site-association` served by the backend), and a home screen widget.
+- [ ] 🤖 Lock the wallet again after the app spent a while in the background, and hide its content in the app switcher (`FLAG_SECURE` on Android, a cover view on iOS), as banking apps do.
+- [ ] 🤖 Exports. `downloadFile` clicks a blob link, which the Android WebView ignores. Write the file with `@capacitor/filesystem` and hand it to the share sheet with `@capacitor/share`, so the user saves it or sends it anywhere.
+- [ ] 🤖 Imports from other apps. Register the app as a target for CSV and spreadsheet files, so "Open with" or "Share" from a bank app or the file manager opens the importer with the file.
+- [ ] 🤖 Sharing greeting links through the system share sheet. The Android WebView has no `navigator.share`.
+- [ ] 🤖 Native date pickers. On phones, show `<input type="date">`, which opens the system's own picker, instead of the calendar popover.
+- [ ] 🤖 Receipt photos through `@capacitor/camera`, which offers the camera and the gallery with the system's own interface.
+- [ ] 🤖 Reminders for planned payments, through `@capacitor/local-notifications`, scheduled from the local database, so the server learns nothing.
+- [ ] 🤖 Opening greeting and invite links in the app: Android App Links and iOS Universal Links, with `assetlinks.json` and `apple-app-site-association` served by the backend.
+- [ ] 🤖 Haptic feedback on confirmations and long presses, through `@capacitor/haptics`.
+- [ ] 🤖 App shortcuts on the launcher icon, such as "New record".
+- [ ] 🤖 Update notices in the open APK, from GitHub Releases, since no store updates it. The stores update their builds themselves.
+- [ ] 🔬 A faster local database. PGlite keeps the whole database in memory and writes it to IndexedDB on a schedule. In the apps, its OPFS storage, or a file in the app's own folder through a native plugin, could write only what changed and start faster with large wallets. To measure on a phone with a large wallet before choosing.
+- [ ] ❓ A home screen widget showing balances. It needs native code per platform and reads data that only the WebView can decrypt, so it is the costliest item here.
 
 ## Phase 4: store payments
 

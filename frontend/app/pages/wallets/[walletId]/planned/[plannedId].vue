@@ -288,7 +288,9 @@ async function onToggleArchived() {
       {{ $t('general.noRecords') }}
     </p>
 
-    <ul class="fixed inset-e-8 bottom-16 flex items-end gap-4 print:hidden">
+    <ul
+      class="fixed inset-e-8 bottom-[calc(4rem+env(safe-area-inset-bottom))] flex items-end gap-4 print:hidden"
+    >
       <li>
         <IconButton
           :label="$t('components.recordFormModal.editPlanned')"

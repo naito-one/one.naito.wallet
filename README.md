@@ -98,10 +98,10 @@ node scripts/pglite-leader.mjs
 
 ### App icons
 
-The manifest icons and `apple-touch-icon.png` are rendered from the favicon SVG, after a root `pnpm install`.
+The web app's manifest icons, `apple-touch-icon.png` and the Android app's icons are rendered from `frontend/public/favicon.svg`, after a root `pnpm install`.
 
 ```bash
-node scripts/icons.mjs frontend/public/favicon.svg frontend/public
+node scripts/icons.mjs
 ```
 
 ### Frontend build environment

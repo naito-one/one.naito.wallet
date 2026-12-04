@@ -183,7 +183,9 @@ const creating = ref(false)
       </li>
     </ul>
 
-    <ul class="fixed inset-e-8 bottom-20 flex items-end gap-4 print:hidden">
+    <ul
+      class="fixed inset-e-8 bottom-[calc(5rem+env(safe-area-inset-bottom))] flex items-end gap-4 print:hidden"
+    >
       <li>
         <IconButton
           :label="

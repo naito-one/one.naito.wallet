@@ -38,9 +38,9 @@ useHead({
 })
 </script>
 <template>
-  <main class="flex min-h-screen w-full flex-col">
+  <main class="flex min-h-screen w-full flex-col pt-[env(safe-area-inset-top)]">
     <header
-      class="fixed top-0 left-0 z-20 flex w-full items-center justify-between gap-6 p-6"
+      class="fixed top-[env(safe-area-inset-top)] left-0 z-20 flex w-full items-center justify-between gap-6 p-6"
     >
       <SettingsAccessibilityVertical />
       <ClientOnly><NavFeedback /></ClientOnly>
@@ -64,7 +64,7 @@ useHead({
     <ClientOnly>
       <div
         v-if="routeName !== 'subscription'"
-        class="pointer-events-none sticky bottom-20 z-10 mb-6 flex w-full justify-center"
+        class="pointer-events-none sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 mb-6 flex w-full justify-center"
       >
         <AlertSubscription class="pointer-events-auto mx-4 w-full sm:w-xl" />
       </div>

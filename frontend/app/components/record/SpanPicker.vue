@@ -150,7 +150,11 @@ const current = computed(() => {
 <template>
   <div
     class="flex justify-center"
-    :class="props.inline ? '' : 'bg-elevated w-stretch fixed bottom-0'"
+    :class="
+      props.inline
+        ? ''
+        : 'bg-elevated w-stretch fixed bottom-0 pb-[env(safe-area-inset-bottom)]'
+    "
   >
     <div
       class="flex w-full items-center"
