@@ -56,7 +56,14 @@ The apps add no feature the web app lacks. They integrate what is already there 
 - [x] 🤖 Native date pickers. Every date field is an `<input type="date">` or `datetime-local`, which opens the system's own picker.
 - [x] 🤖 Opening greeting and invite links in the app. The Android app claims `/greeting` and `/signup` on the host of its server as App Links, and opens them on the same page. Android only hands them to the app once it verified `.well-known/assetlinks.json`, which lists the fingerprints of the keys signing the APKs.
 - [x] 🤖 Update notices in the open APK, since no store updates it. At start it asks its server for the version it runs, through `/api/health`, and shows a toast linking to the latest GitHub release when that version is newer.
-- [ ] 🔬 A faster local database. PGlite keeps the whole database in memory and writes it to IndexedDB on a schedule. In the apps, its OPFS storage, or a file in the app's own folder through a native plugin, could write only what changed and start faster with large wallets. To measure on a phone with a large wallet before choosing.
+- [x] 🔬 A faster local database. The apps keep PGlite on IndexedDB, like the web app, which keeps the whole database in memory. Two changes made its flushes cheaper. A flush reads the list of files in IndexedDB once and keeps it in memory, and does nothing when Postgres wrote no file since the last one (`app/db/idbfs.ts`). A new database gets 1 MB WAL files instead of 16 MB, since every flush rewrites the current one whole. A database created before keeps its 16 MB files. Measured on a Pixel 6a with 80,000 records, through the dev server:
+
+  |                                          | Before              | Now          |
+  | ---------------------------------------- | ------------------- | ------------ |
+  | Flushing at start and on the wallet page | about 7.8 s         | 1.6 s, 32 MB |
+  | Flushing after adding 100 records        | 5.1 s, about 630 MB | 2.7 s, 65 MB |
+
+  OPFS was measured too, see `decisions.md`.
 
 ## Phase 4: store payments
 

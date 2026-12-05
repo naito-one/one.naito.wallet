@@ -108,7 +108,18 @@ node scripts/icons.mjs
 
 `import.meta.appEnv` is `'local' | 'dev' | 'prod'`, declared in `frontend/appEnv.d.ts` and replaced at build time. A build picks its value with `nuxt generate --envName dev` or `--envName prod`, which the `$env` overrides in `frontend/nuxt.config.ts` match; those overrides also set the site's base URL per environment. Anything built without `--envName`, the dev server included, is `'local'`. `.github/workflows/build-push-deploy.yml` passes the branch name, so the `dev` branch deploys a `'dev'` build and the `prod` branch a `'prod'` one.
 
-`NATIVE=open`, `NATIVE=play` or `NATIVE=ios` builds the files that app bundles, where `import.meta.native` names the build instead of being false: a plain SPA with nothing prerendered and no service worker, talking to the server of the environment named by `--envName`. `.github/workflows/build-android.yml` builds the APK from them on GitHub's runners, so no local Android SDK is needed; `frontend/android/` is the Capacitor project it builds.
+`NATIVE=open`, `NATIVE=play` or `NATIVE=ios` builds the files that app bundles, where `import.meta.native` names the build instead of being false: a plain SPA with nothing prerendered and no service worker, talking to the server of the environment named by `--envName`. `.github/workflows/build-android.yml` builds the APK from them on GitHub's runners; `frontend/android/` is the Capacitor project it builds.
+
+`scripts/android.sh` builds the same APK on your machine in Docker, so no local Java or Android SDK is needed, and installs it with `adb` on a phone connected over USB or wireless debugging. Its signing key lives in `~/.cache/naito-wallet-android`, so a phone holding an APK from GitHub has to uninstall it once. With `--live`, the app loads its pages from your dev server, and a saved change shows on the phone at once:
+
+```bash
+scripts/android.sh --live    # once, and again after a change under frontend/android/ or to the Capacitor plugins
+cd backend && encore run
+cd frontend && NATIVE=open pnpm dev
+adb reverse tcp:3000 tcp:3000 && adb reverse tcp:4000 tcp:4000    # each time the phone reconnects
+```
+
+`adb reverse` makes the phone's `localhost` reach your machine's, which the WebView treats as a secure context, unlike a LAN address.
 
 Development-only interface, such as the PGlite REPL and the test data seeder, is shown when `import.meta.appEnv !== 'prod'`. Nuxt's own `import.meta.dev` and `<DevOnly>` can't carry this: `nuxt build` forces `dev` to false whatever the config says, and the `<DevOnly>` markup is stripped out of every template that is not built by the dev server. So a deployed dev build has to check the environment itself.
 

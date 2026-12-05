@@ -10,6 +10,10 @@ const config: CapacitorConfig = {
   android: { minWebViewVersion: 111 },
   // the splash screen's colour, until the page draws its own background
   backgroundColor: '#1d161e',
+  // the app loads the dev server instead of its bundled pages. see `scripts/android.sh --live`
+  ...(process.env.LIVE_RELOAD && {
+    server: { url: 'http://localhost:3000', cleartext: true },
+  }),
 }
 
 export default config

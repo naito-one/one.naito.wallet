@@ -10,6 +10,7 @@ import {
   type FlushScheduler,
 } from './flush'
 import migrations from './migrations/export.json'
+import { skipUnchangedFlushes } from './idbfs'
 import { DB_NAME } from './name'
 import * as schema from './schema'
 import { upgrade } from './upgrade'
@@ -34,7 +35,12 @@ addEventListener('message', (event: MessageEvent) => {
 worker({
   async init() {
     // no `relaxedDurability`, because it ignores write failures. we schedule flushes ourselves below
-    const pg = new PGlite(`idb://${DB_NAME}`)
+    // every flush that wrote anything rewrites the current WAL file whole. a new database gets 1 MB WAL files rather than 16 MB
+    const pg = new PGlite(`idb://${DB_NAME}`, {
+      initDbStartParams: ['--wal-segsize=1'],
+    })
+    await pg.waitReady
+    skipUnchangedFlushes(pg)
     // we let a failed upgrade fail the boot. migrating the empty database would mark it as upgraded, and the next boot would delete the old one
     await upgrade(pg)
 

@@ -131,7 +131,7 @@ importers:
         specifier: ^8.0.3
         version: 8.0.3(@capacitor/core@8.6.3)
       '@electric-sql/pglite':
-        specifier: ^0.5.8
+        specifier: 0.5.8
         version: 0.5.8
       '@electric-sql/pglite-repl':
         specifier: ^0.4.8

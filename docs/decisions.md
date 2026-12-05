@@ -358,6 +358,10 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Reloading every tab into a new version as soon as it is downloaded.** It throws away whatever the user was typing. Waiting for every tab to close is the browser's default, but an installed app left open would never update, so a toast offers the reload instead.
 
+### Local database
+
+**PGlite's OPFS storage in the apps.** It writes only what changed and keeps nothing in memory, where IndexedDB keeps the whole database there. On a Pixel 6a with 100,000 records, it opened no faster than IndexedDB, about 2 s either way, spent a tenth of the time flushing, and the WebView used about 550 MB instead of 700 MB. PGlite marks it experimental, and it broke once: a start inside a WebView short of memory created only part of its pool of file handles, and every later start failed with "No more file handles available in the pool" until its folder was deleted. Making IndexedDB's flushes cheaper closed most of the gap. A native plugin storing the files in the app's folder adds nothing over OPFS, which already does, and PGlite's synchronous file calls can't go through Capacitor's asynchronous bridge.
+
 ### Hosting
 
 **Cloudflare's proxy, or a host outside Switzerland such as Hetzner.** Hosting stays in Switzerland. Cloudflare's proxy would also see every user's IP address.

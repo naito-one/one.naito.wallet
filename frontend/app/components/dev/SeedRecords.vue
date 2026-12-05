@@ -16,7 +16,7 @@ const props = defineProps<{
 
 const failed = useErrorToast()
 
-const COUNT = 100
+const COUNTS = [100, 10_000]
 
 const lorem =
   'Minima recusandae minus repudiandae maiores Assumenda omnis nobis facere perspiciatis Hic sint asperiores adipisci quaerat quia Tenetur aut qui dolor aut aut numquam distinctio Laborum consequatur saepe consequatur voluptas magni Aut atque et eligendi ducimus distinctio quo'.split(
@@ -47,10 +47,13 @@ function randomText() {
 // excludes the transfers category, which would make records half transfers
 const chosenCategories = computed(() => recordCategories(props.categories))
 
-const busy = ref(false)
+/**
+ * Number of records being added. Null while idle
+ */
+const busy = ref<number | null>(null)
 
-async function seed() {
-  busy.value = true
+async function seed(count: number) {
+  busy.value = count
   await runAfterRedraw()
   db.transaction(async (tx) => {
     try {
@@ -59,7 +62,7 @@ async function seed() {
       const spanMillis = span.toMillis()
       await insertRecords(
         tx,
-        Array.from({ length: COUNT }, () => ({
+        Array.from({ length: count }, () => ({
           input: {
             accountId: choose(props.accounts).id,
             categoryId: choose(chosenCategories.value).id,
@@ -78,21 +81,27 @@ async function seed() {
       tx.rollback()
       failed('Failed to add test data', e)
     } finally {
-      busy.value = false
+      busy.value = null
     }
   })
 }
 </script>
 
 <template>
-  <UButton
-    color="neutral"
-    variant="soft"
-    icon="material-symbols:data-object-rounded"
-    :loading="busy"
-    :disabled="accounts.length === 0 || categories.length === 0"
-    @click="seed"
-  >
-    Add {{ COUNT }} test records
-  </UButton>
+  <div class="flex flex-wrap gap-2">
+    <UButton
+      v-for="count in COUNTS"
+      :key="count"
+      color="neutral"
+      variant="soft"
+      icon="material-symbols:data-object-rounded"
+      :loading="busy === count"
+      :disabled="
+        busy !== null || accounts.length === 0 || categories.length === 0
+      "
+      @click="seed(count)"
+    >
+      Add {{ count }} test records
+    </UButton>
+  </div>
 </template>

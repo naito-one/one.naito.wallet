@@ -77,7 +77,6 @@ const shown = ref(new Set<string>())
       :categories="categories"
       :labels="labels"
     />
-    <LazyDevDatabaseBenchmark v-if="showDevTools" />
 
     <RecordCreateButton
       :wallet-id="walletId"
