@@ -133,17 +133,31 @@ export default {
     },
     updateToast: {
       /**
-       * Title of the toast shown at start in the Android app downloaded from GitHub, when a newer version is released. {version} is that version, such as 1.2.0
+       * Title of the toast shown at start in the Android and iOS apps, when a newer version is released. {version} is that version, such as 1.2.0
        */
       title: 'Naito Wallet {version} is out',
+      description: {
+        /**
+         * Body of the update toast in the Android app downloaded from GitHub
+         */
+        github: 'Download the new APK from GitHub to update the app.',
+        /**
+         * Body of the update toast in the Android app installed from Google Play
+         */
+        google: 'Update the app on Google Play.',
+        /**
+         * Body of the update toast in the iOS app
+         */
+        apple: 'Update the app on the App Store.',
+      },
       /**
-       * Body of the toast telling the user of the Android app downloaded from GitHub that a newer version is released
-       */
-      description: 'Download the new APK from GitHub to update the app.',
-      /**
-       * Button of the update toast, which opens the release's page on GitHub
+       * Button of the update toast in the Android app downloaded from GitHub, which opens the release's page on GitHub
        */
       download: 'Download',
+      /**
+       * Button of the update toast in the store apps, which opens the app's page in the store
+       */
+      update: 'Update',
     },
     seatToast: {
       /**

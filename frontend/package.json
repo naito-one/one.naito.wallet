@@ -22,6 +22,7 @@
     "@capacitor/filesystem": "^8.1.6",
     "@capacitor/preferences": "^8.0.1",
     "@capacitor/share": "^8.0.3",
+    "@capawesome/capacitor-app-update": "8.1.1",
     "@capgo/native-purchases": "8.9.17",
     "@electric-sql/pglite": "0.5.8",
     "@electric-sql/pglite-repl": "^0.4.8",

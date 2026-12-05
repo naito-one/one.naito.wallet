@@ -20,6 +20,12 @@ export const buildStore: StoreName | null =
       : null
 
 /**
+ * Apple ID of the app in the App Store. Needed to open the app's page there
+ */
+// TODO: fill in once the app exists in App Store Connect
+export const APP_STORE_ID = ''
+
+/**
  * Key of the end of the time a store app works without an account on this device, in browser storage
  */
 const OFFLINE_TRIAL_KEY = 'nt1:wallet:offlineTrialEnd'

@@ -130,6 +130,9 @@ importers:
       '@capacitor/share':
         specifier: ^8.0.3
         version: 8.0.3(@capacitor/core@8.6.3)
+      '@capawesome/capacitor-app-update':
+        specifier: 8.1.1
+        version: 8.1.1(@capacitor/core@8.6.3)
       '@capgo/native-purchases':
         specifier: 8.9.17
         version: 8.9.17(@capacitor/core@8.6.3)
@@ -490,6 +493,11 @@ packages:
 
   '@capacitor/synapse@1.0.4':
     resolution: {integrity: sha512-/C1FUo8/OkKuAT4nCIu/34ny9siNHr9qtFezu4kxm6GY1wNFxrCFWjfYx5C1tUhVGz3fxBABegupkpjXvjCHrw==}
+
+  '@capawesome/capacitor-app-update@8.1.1':
+    resolution: {integrity: sha512-1TzM4hMN4wgCDu3O0UhaIIoVspUFNfNJ+q+K/EKSQRKkfCbG79S1Fn/sXwMdtMO1Me55LQxdjw1I9rctFtKBOQ==}
+    peerDependencies:
+      '@capacitor/core': '>=8.0.0'
 
   '@capgo/native-purchases@8.9.17':
     resolution: {integrity: sha512-Z2i+aRI9DPqdGLybUNeveD/tlkwUSLx7d5UgSA2V8hO96DWEvN4W+X+5kcjh4hXmlE1sd9imA4bCzJq25jhHvA==}
@@ -7215,6 +7223,10 @@ snapshots:
       '@capacitor/core': 8.6.3
 
   '@capacitor/synapse@1.0.4': {}
+
+  '@capawesome/capacitor-app-update@8.1.1(@capacitor/core@8.6.3)':
+    dependencies:
+      '@capacitor/core': 8.6.3
 
   '@capgo/native-purchases@8.9.17(@capacitor/core@8.6.3)':
     dependencies:
