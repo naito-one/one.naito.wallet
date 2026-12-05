@@ -14,13 +14,13 @@
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
         <!-- the splash screen's colour, under the status bar and the navigation bar until the page draws them -->
-        <item name="android:windowBackground">@color/ic_launcher_background</item>
+        <item name="android:windowBackground">@color/splash_background</item>
     </style>
 
 
-    <!-- the app icon on its tile colour, until the app shows its first page -->
+    <!-- the logo on the splash background, until the app shows its first page -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>

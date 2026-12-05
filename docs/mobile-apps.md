@@ -25,7 +25,7 @@ Both stores sell the subscription `naito_wallet`, which on Google Play has two b
 - [x] 🤖 Add Capacitor 8 with `frontend/capacitor.config.ts` and the Android project, with the app id `one.naito.wallet`.
 - [x] 🤖 Add the native build mode: `ssr: false`, no service worker, `appOrigin()` for the API and for greeting links.
 - [x] 🤖 Allow the Android origin `https://localhost` in the backend's CORS config.
-- [x] 🤖 Add `.github/workflows/build-android.yml`, which builds a debug APK on every push to `dev` or `prod` that touches the frontend, and on demand.
+- [x] 🤖 Add `.github/workflows/build-android.yml`, which builds the open APK and the Play AAB on every push to `dev` or `prod`, and on demand.
 - [x] 👤 Push to `dev`, so the backend with the new CORS origin deploys and the workflow runs.
 - [x] 👤 Download the APK from the workflow run's artifacts, install it on an Android phone (allow installs from unknown sources), then log in, sync, and use a wallet offline.
 
@@ -39,7 +39,7 @@ The apps add no feature the web app lacks. They integrate what is already there 
 - [x] 🤖 The back button goes back in the WebView's history, through `@capacitor/app`, so it closes the overlays `useModalHistory` tracks before leaving pages.
 - [x] 🤖 Declare the camera permission for the QR scanner, and start the camera again when the app comes back from the background.
 - [x] 🤖 Every Android build takes its `versionName` from the root `package.json` and its `versionCode` from the workflow's run number.
-- [x] 🤖 Android app icon and splash screen, rendered by `scripts/icons.mjs` from `favicon.svg` on the web icons' dark tile.
+- [x] 🤖 App icons and splash screens, rendered by `scripts/icons.mjs` from `favicon.svg`: the icons on the primary gradient, like the web app's install icons, and the splash screens on the dark background.
 - [x] 🤖 Refuse to start on an Android WebView older than Chrome 111, which Tailwind 4 needs, through Capacitor's `minWebViewVersion`.
 - [x] 🤖 A device running the app is always trusted, and keeps every wallet offline. Neither is offered as a choice.
 - [x] 🤖 No warning about leaving the page, since opening a link to another site leaves the app running.
@@ -90,9 +90,9 @@ The apps add no feature the web app lacks. They integrate what is already there 
 - [ ] 👤 In Google Cloud, create a service account, give it access to the app in Play Console, and store its JSON key as the secret `PLAY_SERVICE_ACCOUNT_JSON`.
 - [ ] 👤 Create the app in Play Console, upload the first AAB by hand (Play requires it before the API can upload), and fill in the store listing, privacy policy URL, data safety form and content rating.
 - [ ] 👤 Fill in `sha256_cert_fingerprints` in `frontend/public/.well-known/assetlinks.json`: the upload key's fingerprint for `one.naito.wallet` (`keytool -list -v -keystore upload.jks`), and the app signing key's from Play Console (Test and release, App integrity) for `one.naito.wallet.play`. Then check that `https://dev.wallet.naito.one/.well-known/assetlinks.json` answers with it.
-- [ ] 🤖 Sign release builds from those secrets, and build an AAB.
-- [ ] 🤖 Attach the signed open APK to the GitHub Release of each `prod` version, where the update notice links.
-- [ ] 🤖 Upload `dev` builds to the internal testing track and `prod` builds to production, through the Play Developer API.
+- [x] 🤖 Sign release builds from those secrets, and build an AAB. Until the secrets exist, release builds are signed with a debug key.
+- [x] 🤖 Attach the signed open APK to the GitHub Release of each `prod` version, where the update notice links.
+- [x] 🤖 Upload `dev` builds to the internal testing track and `prod` builds to production, through the Play Developer API. Skipped until `PLAY_SERVICE_ACCOUNT_JSON` exists.
 
 ## Phase 6: iOS
 
@@ -102,11 +102,11 @@ The build runs on GitHub's macOS runners, signing uses an App Store Connect API 
 - [ ] 👤 In App Store Connect, register the bundle id `one.naito.wallet`, create the app, and create an API key with the App Manager role. Store the issuer id, key id and `.p8` file as the secrets `ASC_ISSUER_ID`, `ASC_KEY_ID` and `ASC_KEY_P8`.
 - [ ] 👤 Create an empty private repo for fastlane `match`, which stores the signing certificate and profile encrypted, and store its password as `MATCH_PASSWORD` plus a deploy key as `MATCH_DEPLOY_KEY`.
 - [ ] 👤 Add the people testing on their own devices as App Store Connect users and internal testers. Internal testers need no Apple review and get each build minutes after the upload.
-- [ ] 🤖 Add the iOS project, generated once on a macOS runner and committed, and allow `capacitor://localhost` in the backend's CORS config.
-- [ ] 🤖 Add the workflow: build on macOS, sign through `match`, upload to TestFlight.
+- [x] 🤖 Add the iOS project, generated with `cap add ios` and committed, and allow `capacitor://localhost` in the backend's CORS config. `.github/workflows/build-ios.yml` builds it for the simulator, without signing, on every push to `dev` or `prod`.
+- [ ] 🤖 Sign the iOS build through `match` and upload it to TestFlight, in `build-ios.yml`.
 - [ ] 🤖 Fill in `APP_STORE_ID` in `frontend/app/lib/store.ts` with the app's Apple ID, which the update toast needs to open the App Store page.
 - [ ] 🤖 Check PGlite early in WKWebView: its worker, the WebAssembly and IndexedDB persistence. iOS may clear IndexedDB and `localStorage` when the phone runs low on space, which would lose the session and unsynced changes, so the session token may have to move to the Keychain. This is the riskiest part of the iOS app, so it gets a TestFlight build before Phase 2 is finished.
-- [ ] 🤖 Opt-in iCloud backups: iOS backs app data up by default, so the app excludes it with `NSURLIsExcludedFromBackupKey` until the user opts in, as on Android.
+- [-] 🤖 Opt-in iCloud backups. iOS backs app data up by default, so `AppDelegate` excludes the web view's data, under `Library/WebKit`, at start and each time the app goes to the background, until the same device preference as on Android turns it on. Not tried on a device yet.
 - [ ] 🤖 Universal Links for greeting and invite links, as on Android, with `apple-app-site-association` served next to `assetlinks.json`.
-- [ ] 🤖 Imports from other apps, as on Android: declare the file types in `Info.plist`, and hand the file iOS opens the app with to the same chooser.
+- [-] 🤖 Imports from other apps, as on Android. `Info.plist` declares the file types, iOS copies a file opened with the app into its storage and hands its URL to `@capacitor/app`, and the app gives it to the same chooser. Not tried on a device yet.
 - [ ] 👤 Store listing, privacy nutrition labels and review notes, including a test account for the reviewer.

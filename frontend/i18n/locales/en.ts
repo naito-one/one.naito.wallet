@@ -200,17 +200,17 @@ export default {
     declineSamePayee: 'No',
     offlineTrialEnded: {
       /**
-       * Title of the notification on the login and signup pages of the Android and iPhone apps, once their 3 days of use without an account ended
+       * Title of the notification on the login and signup pages of the Android and iOS apps, once their 3 days of use without an account ended
        */
       title: 'Your trial without an account ended',
       /**
-       * Body of the notification on the login and signup pages of the Android and iPhone apps, once their 3 days of use without an account ended
+       * Body of the notification on the login and signup pages of the Android and iOS apps, once their 3 days of use without an account ended
        */
       description:
         'Create an account or log in to keep using Naito Wallet. Your wallets will move to your account, or you can recover them and stop using the app.',
     },
     /**
-     * Label of the button that exports every wallet this device holds, one file each. Shown in the unlock modal, where it needs no password, on the paywall of the Android and iPhone apps, and on their login and signup pages once their trial without an account ended
+     * Label of the button that exports every wallet this device holds, one file each. Shown in the unlock modal, where it needs no password, on the paywall of the Android and iOS apps, and on their login and signup pages once their trial without an account ended
      */
     recoverData: 'Recover my data',
     /**
@@ -386,7 +386,7 @@ export default {
        * Item of the list of warnings in the modals that delete the account, shown when the account has an App Store subscription, which we can't cancel for the user
        */
       appleSubscription:
-        "Deleting your account doesn't cancel your App Store subscription. Cancel it in your iPhone's settings first.",
+        "Deleting your account doesn't cancel your App Store subscription. Cancel it in your device's settings first.",
     },
     accountDeleted: {
       /**
@@ -1074,7 +1074,7 @@ export default {
          * Alert on the subscription page of the website, when the account pays through an App Store subscription
          */
         apple:
-          'Your subscription renews through the App Store. Manage or cancel it in your iPhone settings.',
+          "Your subscription renews through the App Store. Manage or cancel it in your device's settings.",
       },
       offer: {
         /**
@@ -1099,7 +1099,7 @@ export default {
     },
     paywall: {
       /**
-       * Title of the page of the Android and iPhone apps that sells the subscription, shown after signup and whenever the account has no paid time
+       * Title of the page of the Android and iOS apps that sells the subscription, shown after signup and whenever the account has no paid time
        */
       paywall: 'Subscribe',
       renewal: {
@@ -1109,10 +1109,10 @@ export default {
         google:
           'The subscription renews automatically. You can cancel it at any time in Google Play.',
         /**
-         * Paragraph under the price on the paywall of the iPhone app. Apple requires that it says the subscription renews automatically and how to cancel it
+         * Paragraph under the price on the paywall of the iOS app. Apple requires that it says the subscription renews automatically and how to cancel it
          */
         apple:
-          'The subscription renews automatically. Cancel it at least 24 hours before the end of the current period in your iPhone settings.',
+          "The subscription renews automatically. Cancel it at least 24 hours before the end of the current period in your device's settings.",
       },
       /**
        * Label of the button on the paywall that buys the subscription
@@ -3510,11 +3510,11 @@ export default {
        */
       createAccount: 'Create an account',
       /**
-       * Title of the notice shown on the home page of the Android and iPhone apps while they are used without an account, which works for 3 days after the first start
+       * Title of the notice shown on the home page of the Android and iOS apps while they are used without an account, which works for 3 days after the first start
        */
       trialTitle: 'Try Naito Wallet without an account',
       /**
-       * Body of the notice shown on the home page of the Android and iPhone apps while they are used without an account. {date} is the day this stops working
+       * Body of the notice shown on the home page of the Android and iOS apps while they are used without an account. {date} is the day this stops working
        */
       trial:
         'You can use Naito Wallet without an account until {date}. After that, create an account to keep your wallets and sync them between your devices.',
@@ -4021,7 +4021,7 @@ export default {
     },
     subscriptionOffer: {
       /**
-       * Heading of the card presenting the subscription, on the subscription page and on the paywall of the iPhone app, saying there is only one plan
+       * Heading of the card presenting the subscription, on the subscription page and on the paywall of the iOS app, saying there is only one plan
        */
       tagline: 'Single price',
       /**
@@ -4120,38 +4120,64 @@ export default {
       failed: "Couldn't send the code",
     },
     settingsBackupModal: {
-      /**
-       * Title of the modal that explains Android backups before the user turns them on, in the Android app
-       */
-      title: 'Google backup',
-      /**
-       * Paragraph of the backup modal saying when Android backs up and how the user gets the data back
-       */
-      what: "Android copies this app's data to your Google account about once a day, while the phone charges on Wi-Fi. A new phone signed in to the same Google account restores it when you set it up.",
+      android: {
+        /**
+         * Title of the modal that explains Android backups before the user turns them on, in the Android app
+         */
+        title: 'Google backup',
+        /**
+         * Paragraph of the Android backup modal saying when Android backs up and how the user gets the data back
+         */
+        what: "Android copies this app's data to your Google account about once a day, while the phone charges on Wi-Fi. A new phone signed in to the same Google account restores it when you set it up.",
+        /**
+         * Paragraph of the Android backup modal saying that Google alone decides how the backup is encrypted, and pointing the user to Google's own explanation. {help} is a link whose text is `help`
+         */
+        encryption:
+          'Google controls how the backup is stored and encrypted, and who can read it. Read how it works in {help} before turning it on.',
+        /**
+         * Text of the link to Google's help page about Android backups, in the Android backup modal's encryption paragraph
+         */
+        help: "Google's help pages",
+        /**
+         * Warning of the Android backup modal saying who the user trusts with the backup, and that it is outside the app's terms
+         */
+        trust:
+          "You trust Google and your screen lock with this copy. It is outside our terms of service and privacy policy: Google's terms apply, and we can't see, delete or restore it.",
+        /**
+         * Note of the Android backup modal for phones without Google services, such as custom Android versions, which may send backups to another service
+         */
+        otherServices:
+          "Phones without Google services may back up to another service instead, under that service's own encryption.",
+      },
+      ios: {
+        /**
+         * Title of the modal that explains iCloud backups before the user turns them on, in the iOS app
+         */
+        title: 'iCloud backup',
+        /**
+         * Paragraph of the iCloud backup modal saying when iOS backs up and how the user gets the data back. iOS also puts the data in backups made with a computer
+         */
+        what: "Your device copies this app's data to iCloud about once a day, while it charges on Wi-Fi with the screen locked, and into backups made with a computer. A new device signed in to the same Apple Account restores it when you set it up.",
+        /**
+         * Paragraph of the iCloud backup modal saying that Apple alone decides how the backup is encrypted, and pointing the user to Apple's own explanation. {help} is a link whose text is `help`
+         */
+        encryption:
+          'Apple controls how the backup is stored and encrypted, and who can read it. Read how it works in {help} before turning it on.',
+        /**
+         * Text of the link to Apple's help page about iCloud data security, in the iCloud backup modal's encryption paragraph
+         */
+        help: "Apple's help pages",
+        /**
+         * Warning of the iCloud backup modal saying who the user trusts with the backup, and that it is outside the app's terms
+         */
+        trust:
+          "You trust Apple and your Apple Account with this copy. It is outside our terms of service and privacy policy: Apple's terms apply, and we can't see, delete or restore it.",
+      },
       /**
        * Paragraph of the backup modal saying what the backup holds. The app stores wallets on the phone without its own end-to-end encryption, and never stores the password or the keys
        */
       contents:
-        "The backup holds your wallets as this phone stores them, without Naito Wallet's end-to-end encryption. It doesn't hold your password or your keys, so you still need your password to unlock your account after restoring.",
-      /**
-       * Paragraph of the backup modal saying that Google alone decides how the backup is encrypted, and pointing the user to Google's own explanation. {help} is a link whose text is `help`
-       */
-      encryption:
-        'Google controls how the backup is stored and encrypted, and who can read it. Read how it works in {help} before turning it on.',
-      /**
-       * Text of the link to Google's help page about Android backups, in the backup modal's encryption paragraph
-       */
-      help: "Google's help pages",
-      /**
-       * Warning of the backup modal saying who the user trusts with the backup, and that it is outside the app's terms
-       */
-      trust:
-        "You trust Google and your screen lock with this copy. It is outside our terms of service and privacy policy: Google's terms apply, and we can't see, delete or restore it.",
-      /**
-       * Note of the backup modal for phones without Google services, such as custom Android versions, which may send backups to another service
-       */
-      otherServices:
-        "Phones without Google services may back up to another service instead, under that service's own encryption.",
+        "The backup holds your wallets as this device stores them, without Naito Wallet's end-to-end encryption. It doesn't hold your password or your keys, so you still need your password to unlock your account after restoring.",
       /**
        * Button of the backup modal that turns backups on
        */
@@ -4166,10 +4192,16 @@ export default {
        * Label of the setting that blurs every amount the app shows, so nobody next to the user can read them
        */
       hideAmounts: 'Hide amounts',
-      /**
-       * Label of the setting, only in the Android app, that lets Android copy the app's data to the user's Google account, so a new phone can restore it. Turning it on opens a modal explaining it first
-       */
-      backup: 'Google backup',
+      backup: {
+        /**
+         * Label of the setting, in the Android app, that lets Android copy the app's data to the user's Google account, so a new phone can restore it. Turning it on opens a modal explaining it first
+         */
+        android: 'Google backup',
+        /**
+         * Label of the setting, in the iOS app, that lets iOS copy the app's data to the user's iCloud, so a new iPhone or iPad can restore it. Turning it on opens a modal explaining it first
+         */
+        ios: 'iCloud backup',
+      },
       /**
        * Label of the setting that sets the locale used specifically to display numbers
        */

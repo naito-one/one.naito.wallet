@@ -1,5 +1,5 @@
-// render the web app's manifest icons, the Apple touch icon and the Android app's icons from the favicon SVG
-// the logo is drawn in white on a dark tile
+// render the web app's manifest icons, the Apple touch icon and the Android and iOS apps' icons from the favicon SVG
+// the logo is drawn in white, on the primary gradient for the app icons and on a dark background for the splash screens
 // usage: node scripts/icons.mjs, from the repo root
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -8,7 +8,16 @@ import sharp from 'sharp'
 const source = 'frontend/public/favicon.svg'
 const webDir = 'frontend/public'
 const androidDir = 'frontend/android/app/src/main/res'
-const tile = '#1d161e'
+const iosIcons = 'frontend/ios/App/App/Assets.xcassets/AppIcon.appiconset'
+const iosSplash = 'frontend/ios/App/App/Assets.xcassets/Splash.imageset'
+/**
+ * Background of the splash screens
+ */
+const SPLASH_BACKGROUND = '#1d161e'
+/**
+ * Colours of the app icons' tile, from its top left corner to its bottom right. The colours of the `wallet-primary` utility in main.css: emerald-600, green-500 and teal-400
+ */
+const GRADIENT = ['#009966', '#00c950', '#00d5be']
 
 /**
  * Longest side of the logo, as a share of the icon size
@@ -22,6 +31,10 @@ const ADAPTIVE_LOGO_SIZE = (LOGO_SIZE * 72) / 108 // Android shows only the midd
  * Corner radius of the rounded tile, as a share of the icon size
  */
 const TILE_RADIUS = 0.215
+/**
+ * Longest side of the logo on the iOS splash screen, as a share of the image size
+ */
+const SPLASH_LOGO_SIZE = 0.115 // iOS fills the screen's height with the square image, so the logo is about as large as on the Android splash screen
 
 // the favicon picks its colour from the theme in its own <style>, so we drop it and draw everything in white
 const svg = readFileSync(source, 'utf8')
@@ -82,12 +95,16 @@ async function render(file, size, shape) {
     shape
   ]
   const background = Buffer.from(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="${radius}" fill="${tile}"/></svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><defs><linearGradient id="tile" x2="1" y2="1">${GRADIENT.map((color, i) => `<stop offset="${i / (GRADIENT.length - 1)}" stop-color="${color}"/>`).join('')}</linearGradient></defs><rect width="${size}" height="${size}" rx="${radius}" fill="url(#tile)"/></svg>`,
   )
-  await sharp(background)
-    .composite([{ input: withViewBox(logoViewBox(LOGO_SIZE), size) }])
-    .png({ compressionLevel: 9 })
-    .toFile(file)
+  const image = sharp(background).composite([
+    { input: withViewBox(logoViewBox(LOGO_SIZE), size) },
+  ])
+  // a square tile covers every pixel, and the App Store refuses an icon with an alpha channel
+  if (shape === 'square') {
+    image.removeAlpha()
+  }
+  await image.png({ compressionLevel: 9 }).toFile(file)
 }
 
 await render(join(webDir, 'android-chrome-192x192.png'), 192, 'rounded')
@@ -95,6 +112,26 @@ await render(join(webDir, 'android-chrome-512x512.png'), 512, 'rounded')
 // the platform crops maskable and Apple icons to its own shape
 await render(join(webDir, 'android-chrome-maskable-512x512.png'), 512, 'square')
 await render(join(webDir, 'apple-touch-icon.png'), 180, 'square')
+await render(join(iosIcons, 'AppIcon-512@2x.png'), 1024, 'square')
+
+// the iOS launch screen lists the same image three times, once per scale
+const splashSize = 2732
+const splash = await sharp({
+  create: {
+    width: splashSize,
+    height: splashSize,
+    channels: 3,
+    background: SPLASH_BACKGROUND,
+  },
+})
+  .composite([
+    { input: withViewBox(logoViewBox(SPLASH_LOGO_SIZE), splashSize) },
+  ])
+  .png({ compressionLevel: 9 })
+  .toBuffer()
+for (const suffix of ['', '-1', '-2']) {
+  writeFileSync(join(iosSplash, `splash-2732x2732${suffix}.png`), splash)
+}
 
 // Android 7 shows ic_launcher or ic_launcher_round, scaled from 48dp
 for (const [density, scale] of Object.entries({
@@ -109,7 +146,7 @@ for (const [density, scale] of Object.entries({
   await render(join(dir, 'ic_launcher_round.png'), 48 * scale, 'circle')
 }
 
-// Android 8 and later build an adaptive icon from this foreground and the background colour below. the splash screen shows the foreground too, larger, so it is a vector to stay sharp
+// Android 8 and later build an adaptive icon from this foreground and the gradient below. the splash screen shows the foreground too, larger, so it is a vector to stay sharp
 const [fx, fy, fside] = logoViewBox(ADAPTIVE_LOGO_SIZE).map(
   (n) => +n.toFixed(3),
 )
@@ -127,7 +164,27 @@ writeFileSync(
 </vector>
 `,
 )
+// the gradient spans the middle 72dp of the 108dp layer, which Android shows, so it looks like the other icons
 writeFileSync(
-  join(androidDir, 'values/ic_launcher_background.xml'),
-  `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">${tile}</color>\n</resources>\n`,
+  join(androidDir, 'drawable/ic_launcher_background.xml'),
+  `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="18" android:startY="18" android:endX="90" android:endY="90">
+${GRADIENT.map((color, i) => `                <item android:offset="${i / (GRADIENT.length - 1)}" android:color="${color}"/>`).join('\n')}
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>
+`,
+)
+writeFileSync(
+  join(androidDir, 'values/splash_background.xml'),
+  `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="splash_background">${SPLASH_BACKGROUND}</color>\n</resources>\n`,
 )

@@ -13,17 +13,21 @@ const hideAmounts = computed({
 })
 
 /**
- * Whether the user opted in to Android backups. Null outside the Android app
+ * Whether the user opted in to the phone's backups. Null outside the apps
  */
 const backup = ref<boolean | null>(null)
-// a native preference, since the backup agent can't read the WebView's storage
+/**
+ * The phone's platform. Decides who stores the backup. Null outside the apps
+ */
+const platform = ref<'android' | 'ios' | null>(null)
+// a native preference, since the code applying it can't read the WebView's storage
 const BACKUP_KEY = 'nt1:wallet:backup'
 onMounted(async () => {
   if (!import.meta.native) return
   const { Capacitor } = await import('@capacitor/core')
-  if (Capacitor.getPlatform() !== 'android') return
   const { Preferences } = await import('@capacitor/preferences')
   backup.value = (await Preferences.get({ key: BACKUP_KEY })).value === 'true'
+  platform.value = Capacitor.getPlatform() as 'android' | 'ios'
 })
 const explainingBackup = ref(false)
 async function setBackup(value: boolean) {
@@ -77,16 +81,17 @@ const numberLocaleItems = computed<DropdownMenuItem[]>(() =>
       :label="$t('components.settingsPreferences.hideAmounts')"
     />
     <UCheckbox
-      v-if="backup !== null"
+      v-if="platform"
       size="xl"
-      :model-value="backup"
+      :model-value="backup!"
       class="mb-2 ml-4 w-full"
-      :label="$t('components.settingsPreferences.backup')"
+      :label="$t(`components.settingsPreferences.backup.${platform}`)"
       @update:model-value="onBackupChange"
     />
     <SettingsBackupModal
-      v-if="backup !== null"
+      v-if="platform"
       v-model:open="explainingBackup"
+      :platform="platform"
       @confirm="setBackup(true)"
     />
     <div class="flex w-full items-center gap-2">

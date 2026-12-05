@@ -1,15 +1,8 @@
-name: Build the Android app
+name: Build the Android apps
 
-# Runs on every push to `dev` or `prod` that touches the app, or by hand from the Actions tab. The APK is attached to the run as an artifact
+# Called by build-push-deploy.yml on every push to `dev` or `prod`, or run by hand from the Actions tab. Each run attaches the open APK and the Play AAB to itself as artifacts
 on:
-  push:
-    branches:
-      - dev
-      - prod
-    paths:
-      - 'frontend/**/*'
-      - 'shared/**/*'
-      - '.github/workflows/build-android.yml'
+  workflow_call:
   workflow_dispatch:
 
 jobs:
@@ -17,6 +10,17 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    strategy:
+      matrix:
+        include:
+          # published on GitHub Releases
+          - native: open
+            task: assembleOpenRelease
+            output: apk/open/release/app-open-release.apk
+          # published on Google Play
+          - native: play
+            task: bundlePlayRelease
+            output: bundle/playRelease/app-play-release.aab
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -41,19 +45,43 @@ jobs:
       # `prod` builds talk to the production server, every other branch to the dev server
       - name: Generate frontend
         env:
-          NATIVE: open
+          NATIVE: ${{ matrix.native }}
         run: cd frontend && pnpm exec nuxt generate --envName ${{ github.ref_name == 'prod' && 'prod' || 'dev' }}
 
       - name: Copy the frontend into the Android project
         run: cd frontend && pnpm exec cap sync android
 
-      - name: Build APK
+      # skipped until the upload key's secrets exist. Gradle then signs with a debug key
+      - name: Decode the upload key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+
+      - name: Build
         env:
           APP_HOST: ${{ github.ref_name == 'prod' && 'wallet.naito.one' || 'dev.wallet.naito.one' }}
-        run: cd frontend/android && ./gradlew assembleOpenDebug
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: cd frontend/android && ./gradlew ${{ matrix.task }}
 
-      - name: Upload APK
+      - name: Upload the build
         uses: actions/upload-artifact@v6
         with:
-          name: naito-wallet-${{ github.ref_name }}-${{ github.sha }}
-          path: frontend/android/app/build/outputs/apk/open/debug/app-open-debug.apk
+          name: naito-wallet-${{ matrix.native }}-${{ github.ref_name }}
+          path: frontend/android/app/build/outputs/${{ matrix.output }}
+
+      # `dev` goes to the internal testing track and `prod` to production. Skipped until the service account's secret exists, and for runs started by hand
+      - name: Upload to Google Play
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        if: matrix.native == 'play' && github.event_name == 'push' && env.PLAY_SERVICE_ACCOUNT_JSON != ''
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: one.naito.wallet.play
+          releaseFiles: frontend/android/app/build/outputs/${{ matrix.output }}
+          track: ${{ github.ref_name == 'prod' && 'production' || 'internal' }}

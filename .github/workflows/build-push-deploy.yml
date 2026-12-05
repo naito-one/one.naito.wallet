@@ -104,9 +104,18 @@ jobs:
         run: |
           curl -fsS -X POST -H "Authorization: Bearer $COOLIFY_TOKEN" "https://coolify.naito.one/api/v1/deploy?uuid=$APP_UUID"
 
-  # Creates a GitHub Release from CHANGELOG.md on push to prod. Skips silently if a release for the current package.json version already exists, so a redeploy without a version bump (a hotfix) doesn't fail — see CHANGELOG.md for the release process.
+  # Builds the Android apps for the same branch, in parallel with the deploy. The release waits for the open APK
+  android:
+    uses: ./.github/workflows/build-android.yml
+    secrets: inherit
+
+  # Builds the iOS app for the same branch, in parallel with the deploy
+  ios:
+    uses: ./.github/workflows/build-ios.yml
+
+  # Creates a GitHub Release from CHANGELOG.md on push to prod, with the open APK attached. Skips silently if a release for the current package.json version already exists, so a redeploy without a version bump (a hotfix) doesn't fail — see CHANGELOG.md for the release process.
   release:
-    needs: build-push-deploy
+    needs: [build-push-deploy, android]
     if: github.ref == 'refs/heads/prod'
     runs-on: ubuntu-latest
     permissions:
@@ -139,8 +148,17 @@ jobs:
         if: steps.existing.outputs.exists == 'false'
         run: node scripts/get-release-notes.mjs "${{ steps.version.outputs.version }}" release-notes.md
 
+      - name: Download the open APK
+        if: steps.existing.outputs.exists == 'false'
+        uses: actions/download-artifact@v7
+        with:
+          name: naito-wallet-open-${{ github.ref_name }}
+
+      # named like the release, since the APK's own name is the same for every version
       - name: Create GitHub release
         if: steps.existing.outputs.exists == 'false'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "v${{ steps.version.outputs.version }}" --repo "${{ github.repository }}" --title "v${{ steps.version.outputs.version }}" --notes-file release-notes.md --target "${{ github.sha }}"
+        run: |
+          mv app-open-release.apk "naito-wallet-${{ steps.version.outputs.version }}.apk"
+          gh release create "v${{ steps.version.outputs.version }}" "naito-wallet-${{ steps.version.outputs.version }}.apk" --repo "${{ github.repository }}" --title "v${{ steps.version.outputs.version }}" --notes-file release-notes.md --target "${{ github.sha }}"

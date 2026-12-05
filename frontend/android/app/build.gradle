@@ -32,8 +32,19 @@ android {
             applicationIdSuffix ".play"
         }
     }
+    signingConfigs {
+        // the upload key. CI decodes it from its secrets, and Google Play signs the store app again with its own key
+        upload {
+            storeFile System.getenv("ANDROID_KEYSTORE_PATH") ? file(System.getenv("ANDROID_KEYSTORE_PATH")) : null
+            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias System.getenv("ANDROID_KEY_ALIAS")
+            keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+        }
+    }
     buildTypes {
         release {
+            // without the upload key, such as before its secrets exist, a release build is signed with the debug key so it still installs
+            signingConfig = System.getenv("ANDROID_KEYSTORE_PATH") ? signingConfigs.upload : signingConfigs.debug
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
