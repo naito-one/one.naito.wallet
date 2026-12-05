@@ -14,7 +14,13 @@ export interface BenchmarkRequest {
    * How many times to copy the records, so a small wallet stands in for a large one
    */
   scale: number
+  /**
+   * The storage to time. Each storage gets a worker of its own, which frees the memory of the last one
+   */
+  storage: StorageName
 }
+
+export type StorageName = 'Memory' | 'IndexedDB' | 'OPFS'
 
 /**
  * Message the worker sends for each result line, then once with `done` when it finished or failed
@@ -24,26 +30,19 @@ export interface BenchmarkReport {
   done?: boolean
 }
 
-interface Storage {
-  name: string
-  /**
-   * Options opening the storage. Null for a storage that keeps nothing, so it is only loaded once
-   */
-  options: ((files: number) => PGliteOptions) | null
-}
-
-const STORAGES: Storage[] = [
-  // tells whether the copy loads at all, apart from any storage
-  { name: 'Memory', options: null },
-  { name: 'IndexedDB', options: () => ({ dataDir: 'idb://nt1-benchmark' }) },
+/**
+ * Options opening each storage. Null for a storage that keeps nothing, so it is only loaded once
+ */
+const STORAGES: Record<StorageName, ((files: number) => PGliteOptions) | null> =
   {
-    name: 'OPFS',
+    // tells whether the copy loads at all, apart from any storage
+    Memory: null,
+    IndexedDB: () => ({ dataDir: 'idb://nt1-benchmark' }),
     // one handle per file, with room for the files the writes add
-    options: (files) => ({
+    OPFS: (files) => ({
       fs: new OpfsAhpFS('nt1-benchmark', { initialPoolSize: files * 2 + 500 }),
     }),
-  },
-]
+  }
 
 const COLD_OPENS = 3
 const SINGLE_WRITES = 10
@@ -51,6 +50,21 @@ const BATCH_SIZE = 100
 
 function log(line: string) {
   postMessage({ line } satisfies BenchmarkReport)
+}
+
+// Postgres writes why it fails to the console, which is hard to reach on a phone. PGlite only forwards it with `debug` on
+for (const level of ['log', 'info', 'warn', 'error'] as const) {
+  const write = console[level].bind(console)
+  console[level] = (...args: unknown[]) => {
+    write(...args)
+    const line = args
+      .map((arg) => (arg instanceof Error ? arg.message : String(arg)))
+      .join(' ')
+    // the messages `debug` adds
+    if (!/\bDEBUG:/.test(line)) {
+      log(`[${level}] ${line}`)
+    }
+  }
 }
 
 async function time<T>(run: () => Promise<T>): Promise<[number, T]> {
@@ -101,14 +115,12 @@ async function countFiles(tar: Blob): Promise<number> {
   return files
 }
 
-async function bench(
-  { name, options }: Storage,
-  files: number,
-  { dump, scale }: BenchmarkRequest,
-) {
-  log(`— ${name}`)
+async function bench({ dump, scale, storage }: BenchmarkRequest) {
+  const files = await countFiles(dump)
+  const options = STORAGES[storage]
+  log(`— ${storage}, ${files} files`)
   const [loadMs, loaded] = await time(() =>
-    PGlite.create({ ...options?.(files), loadDataDir: dump }),
+    PGlite.create({ ...options?.(files), loadDataDir: dump, debug: 1 }),
   )
   log(`load the copy and write it: ${loadMs} ms`)
   if (scale > 1) {
@@ -134,7 +146,9 @@ async function bench(
   for (let i = 1; options && i <= COLD_OPENS; i++) {
     await pg.close()
     let openMs: number
-    ;[openMs, pg] = await time(() => PGlite.create(options(files)))
+    ;[openMs, pg] = await time(() =>
+      PGlite.create({ ...options(files), debug: 1 }),
+    )
     const [countMs] = await time(() => countRecords(pg))
     const [listMs] = await time(() =>
       pg.query('SELECT * FROM records ORDER BY datetime DESC LIMIT 50'),
@@ -176,22 +190,12 @@ async function bench(
 
 addEventListener('message', async (event: MessageEvent<BenchmarkRequest>) => {
   try {
-    const files = await countFiles(event.data.dump)
+    await removeStorages()
+    await bench(event.data)
+  } catch (err) {
     log(
-      `${navigator.userAgent}\ncopy of the local database: ${(event.data.dump.size / 1024 / 1024).toFixed(1)} MB in ${files} files`,
+      `${event.data.storage} failed: ${err instanceof Error ? err.message : err}`,
     )
-    for (const storage of STORAGES) {
-      await removeStorages()
-      try {
-        await bench(storage, files, event.data)
-      } catch (err) {
-        // Postgres writes why it failed to start in the console
-        console.error(err)
-        log(
-          `${storage.name} failed: ${err instanceof Error ? err.message : err}`,
-        )
-      }
-    }
   } finally {
     await removeStorages()
     postMessage({ done: true } satisfies BenchmarkReport)
