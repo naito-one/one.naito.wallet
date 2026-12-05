@@ -10,6 +10,7 @@ import {
   readSheets,
 } from '~/lib/import/sheet'
 import { ImportError, type ImportFailure } from '~/lib/import/types'
+import { incomingFile } from '~/lib/incomingFile'
 import type { WalletItem } from '~/lib/walletItem'
 import { runAfterRedraw } from '~/utils'
 import type { ImportFile } from '~/components/import/RowsModal.vue'
@@ -80,6 +81,18 @@ async function read(chosen: File | null | undefined) {
 }
 
 watch(file, read)
+
+// a file another app opened with the app, for this wallet
+watch(
+  [incomingFile, item],
+  ([incoming, current]) => {
+    if (current && incoming?.target === current.wallet.id) {
+      file.value = incoming.file
+      incomingFile.value = null
+    }
+  },
+  { immediate: true },
+)
 
 const exporting = ref<WalletItem | null>(null)
 

@@ -26,8 +26,8 @@ The server keeps each store subscription beside the account, takes its expiry da
 - [x] 🤖 Add the native build mode: `ssr: false`, no service worker, `appOrigin()` for the API and for greeting links.
 - [x] 🤖 Allow the Android origin `https://localhost` in the backend's CORS config.
 - [x] 🤖 Add `.github/workflows/build-android.yml`, which builds a debug APK on every push to `dev` or `prod` that touches the frontend, and on demand.
-- [ ] 👤 Push to `dev`, so the backend with the new CORS origin deploys and the workflow runs.
-- [ ] 👤 Download the APK from the workflow run's artifacts, install it on an Android phone (allow installs from unknown sources), then log in, sync, and use a wallet offline.
+- [x] 👤 Push to `dev`, so the backend with the new CORS origin deploys and the workflow runs.
+- [x] 👤 Download the APK from the workflow run's artifacts, install it on an Android phone (allow installs from unknown sources), then log in, sync, and use a wallet offline.
 
 ## Phase 2: behaving like an app
 
@@ -51,7 +51,7 @@ The apps add no feature the web app lacks. They integrate what is already there 
 - [x] 🤖 No unlock step. The apps keep `masterKey` and `authKey` in the phone's secure storage, the Android Keystore or the iOS Keychain, through `@aparajita/capacitor-secure-storage`, and unlock with them at start. The user types their password only at login, or when the phone can't read them back, such as after a backup was restored on another phone. Logging out deletes them.
 - [x] 🤖 Exports. The WebView ignores download links, so `saveFiles` writes the files to the app's cache with `@capacitor/filesystem` and hands them to the share sheet with `@capacitor/share`, where the user saves them or sends them anywhere.
 - [x] 🤖 On phones, the sidebar is `NavSheet`, a bottom sheet built on the browser's own scroll snapping, on the web too. A swipe down anywhere on it closes it, and the menu inside never scrolls separately from the sheet.
-- [ ] 🤖 Imports from other apps. Register the app as a target for CSV and spreadsheet files, so "Open with" or "Share" from a bank app or the file manager opens the importer with the file.
+- [x] 🤖 Imports from other apps. The Android app is a target for CSV, spreadsheet and JSON files, so "Open with" or "Share" from a bank app or the file manager hands the file to `IncomingFilePlugin`. The app then asks which wallet to import it into, or offers a new wallet for a wallet export, and opens the importer with the file.
 - [ ] 🤖 Sharing greeting links through the system share sheet. The Android WebView has no `navigator.share`.
 - [ ] 🤖 Native date pickers. On phones, show `<input type="date">`, which opens the system's own picker, instead of the calendar popover.
 - [ ] 🤖 Opening greeting and invite links in the app: Android App Links and iOS Universal Links, with `assetlinks.json` and `apple-app-site-association` served by the backend.
@@ -64,14 +64,14 @@ The apps add no feature the web app lacks. They integrate what is already there 
 - [ ] 🤖 Server: a table of store subscriptions, verification of a Google purchase token through the Play Developer API and of an Apple signed transaction through Apple's App Store Server Library, and endpoints for Google's real-time developer notifications and Apple's App Store Server Notifications.
 - [ ] 🤖 Clients: the Play subscription page buying through Google Play Billing, and the iOS paywall buying through StoreKit, through a Capacitor plugin that wraps both.
 - [ ] 🤖 The iOS paywall shows the price, the period, the automatic renewal and links to the terms and privacy policy, as App Store guideline 3.1.2 requires.
-- [ ] 👤 Accept Apple's Paid Apps Agreement and Google's payments profile, with bank and tax details. Enrol in Apple's Small Business Program and check Google's subscription rate, both 15%.
+- [-] 👤 Accept Apple's Paid Apps Agreement and Google's payments profile, with bank and tax details. Enrol in Apple's Small Business Program and check Google's subscription rate, both 15%.
 - [ ] 👤 Create the yearly subscription product in both stores at 37 CHF.
 - [ ] 👤 Update the terms of service and privacy policy: a store subscription is billed, renewed, cancelled and refunded by that store under its terms, and Apple or Google learn that the store account bought Naito Wallet.
 - [ ] 👤 Test purchases with Google's license testers and Apple's sandbox accounts.
 
 ## Phase 5: Google Play
 
-- [ ] 👤 Create a Google Play developer account ($25, once). A personal account created after November 2023 must run a closed test with at least 12 testers for 14 days before it can publish to production. An organisation account skips that, but needs a D-U-N-S number.
+- [-] 👤 Create a Google Play developer account ($25, once). A personal account created after November 2023 must run a closed test with at least 12 testers for 14 days before it can publish to production. An organisation account skips that, but needs a D-U-N-S number.
 - [ ] 👤 Create the upload key. Keep a copy outside GitHub, since losing it means asking Google to reset it. With Docker and no local Java:
 
   ```bash
@@ -88,7 +88,7 @@ The apps add no feature the web app lacks. They integrate what is already there 
 
 The build runs on GitHub's macOS runners, signing uses an App Store Connect API key, and fastlane uploads to TestFlight. Installing from TestFlight works on iPhone and iPad alike.
 
-- [ ] 👤 Join the Apple Developer Program ($99 a year). As an organisation it needs a D-U-N-S number, and the store shows the organisation's name instead of a personal one.
+- [x] 👤 Join the Apple Developer Program ($99 a year). As an organisation it needs a D-U-N-S number, and the store shows the organisation's name instead of a personal one.
 - [ ] 👤 In App Store Connect, register the bundle id `one.naito.wallet`, create the app, and create an API key with the App Manager role. Store the issuer id, key id and `.p8` file as the secrets `ASC_ISSUER_ID`, `ASC_KEY_ID` and `ASC_KEY_P8`.
 - [ ] 👤 Create an empty private repo for fastlane `match`, which stores the signing certificate and profile encrypted, and store its password as `MATCH_PASSWORD` plus a deploy key as `MATCH_DEPLOY_KEY`.
 - [ ] 👤 Add the people testing on their own devices as App Store Connect users and internal testers. Internal testers need no Apple review and get each build minutes after the upload.
@@ -96,4 +96,5 @@ The build runs on GitHub's macOS runners, signing uses an App Store Connect API 
 - [ ] 🤖 Add the workflow: build on macOS, sign through `match`, upload to TestFlight.
 - [ ] 🤖 Check PGlite early in WKWebView: its worker, the WebAssembly and IndexedDB persistence. iOS may clear IndexedDB and `localStorage` when the phone runs low on space, which would lose the session and unsynced changes, so the session token may have to move to the Keychain. This is the riskiest part of the iOS app, so it gets a TestFlight build before Phase 2 is finished.
 - [ ] 🤖 Opt-in iCloud backups: iOS backs app data up by default, so the app excludes it with `NSURLIsExcludedFromBackupKey` until the user opts in, as on Android.
+- [ ] 🤖 Imports from other apps, as on Android: declare the file types in `Info.plist`, and hand the file iOS opens the app with to the same chooser.
 - [ ] 👤 Store listing, privacy nutrition labels and review notes, including a test account for the reviewer.

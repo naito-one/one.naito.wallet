@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { incomingFile } from '~/lib/incomingFile'
 import { not } from 'drizzle-orm'
 import { db, liveIncrementalQuery, pg } from '~/db/database'
 import * as schema from '~/db/schema'
@@ -273,5 +274,6 @@ const items = computed<NavigationMenuItem[]>(() =>
     </main>
   </div>
   <UnlockModal />
+  <ImportChooserModal v-if="incomingFile" />
   <LogoutModal />
 </template>

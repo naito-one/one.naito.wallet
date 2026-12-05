@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { incomingFile } from '~/lib/incomingFile'
 import { pg } from '~/db/database'
 import { session } from '~/lib/session'
 
@@ -74,6 +75,7 @@ useHead({
   <!-- they use the session and the sync engine. a page prerendered at build time has neither -->
   <ClientOnly>
     <UnlockModal />
+    <ImportChooserModal v-if="incomingFile" />
     <LogoutModal />
   </ClientOnly>
 </template>

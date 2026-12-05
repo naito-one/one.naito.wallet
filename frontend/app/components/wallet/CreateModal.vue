@@ -16,6 +16,7 @@ import {
   type ImportDetection,
   type ImportFailure,
 } from '~/lib/import/types'
+import { incomingFile } from '~/lib/incomingFile'
 import { createWallet, importWallet } from '~/lib/wallet'
 import { coercedString, runAfterRedraw } from '~/utils'
 
@@ -134,6 +135,23 @@ async function read(chosen: File | null | undefined) {
 }
 
 watch(file, read)
+
+// a wallet export another app opened with the app, for a new wallet
+watch(
+  () => incomingFile.value?.target,
+  async (target) => {
+    if (target !== 'new' || !incomingFile.value) {
+      return
+    }
+    const received = incomingFile.value.file
+    incomingFile.value = null
+    open.value = true
+    // after opening resets the form
+    await nextTick()
+    file.value = received
+  },
+  { immediate: true },
+)
 
 /**
  * Currencies of the file's accounts other than the main currency

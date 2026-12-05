@@ -10,6 +10,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(IncomingFilePlugin.class);
         // after Capacitor's own setup, which picks the theme without an action bar. creating the window before it would add a title bar
         super.onCreate(savedInstanceState);
         // Android 15 and later draw the app under the status bar and the navigation bar by default. this does the same on older versions, so the web app handles the insets the same way everywhere

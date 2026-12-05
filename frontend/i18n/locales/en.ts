@@ -2316,6 +2316,24 @@ export default {
        */
       failed: 'Exporting the wallet failed',
     },
+    importChooserModal: {
+      /**
+       * Title of the modal shown in the Android app when another app opens a file with it, through "Open with" or "Share"
+       */
+      title: 'Import file',
+      /**
+       * Below the title of the modal asking which wallet to import a file into. The file's name is interpolated as {name}
+       */
+      description: 'Choose the wallet to import "{name}" into.',
+      /**
+       * Button below the list of wallets that creates a new wallet from the file, shown when the file may be a wallet export
+       */
+      newWallet: 'New wallet from this file',
+      /**
+       * Shown in place of the list of wallets when the user has no wallet they may import into
+       */
+      noWallet: 'You have no wallet to import into. Create one first.',
+    },
     importDropzone: {
       /**
        * Label of the box where the user drops or chooses a file to import, in the wallet creation form and on the import page
