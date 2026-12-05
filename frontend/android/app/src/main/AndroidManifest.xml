@@ -34,8 +34,17 @@
                 <data android:path="/greeting" />
                 <data android:path="/signup" />
             </intent-filter>
+        </activity>
 
-            <!-- "Open with" and "Share" from other apps, for the files the importer reads. see IncomingFilePlugin -->
+        <activity
+            android:name=".FileReceiverActivity"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:exported="true">
+
+            <!-- "Open with" and "Share" from other apps, for the files the importer reads -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <action android:name="android.intent.action.SEND" />
@@ -48,7 +57,6 @@
                 <data android:mimeType="application/vnd.oasis.opendocument.spreadsheet" />
                 <data android:mimeType="application/json" />
             </intent-filter>
-
         </activity>
 
         <provider

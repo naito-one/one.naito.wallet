@@ -329,6 +329,8 @@ export default defineAppConfig({
           // the phone's status bar covers the top of the screen. the body scrolls behind the navigation bar, and ends with room to scroll its last line past it
           true: {
             content: 'pt-[env(safe-area-inset-top)]',
+            // positioned against the content's border, so its padding doesn't move it
+            close: 'top-[calc(1rem+env(safe-area-inset-top))]',
             body: 'pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))]',
           },
         },

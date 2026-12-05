@@ -45,18 +45,6 @@ async function choose(target: string) {
   incomingFile.value = { ...incomingFile.value, target }
   await navigateTo(target === 'new' ? '/' : `/wallets/${target}/import`)
 }
-
-// nothing to choose from
-watchEffect(() => {
-  if (
-    open.value &&
-    !loading.value &&
-    !exported.value &&
-    writable.value.length === 1
-  ) {
-    void choose(writable.value[0]!.wallet.id)
-  }
-})
 </script>
 <template>
   <UModal
@@ -87,8 +75,8 @@ watchEffect(() => {
           @click="choose('new')"
         />
         <template v-if="!writable.length">
-          <!-- the height and corners of one wallet's button -->
-          <USkeleton v-if="loading" class="order-first h-8 w-full rounded-md" />
+          <!-- the height and corners of one wallet's button, which app.config.ts sets to py-2 and leading-5 -->
+          <USkeleton v-if="loading" class="order-first h-9 w-full rounded-md" />
           <p v-else-if="!exported" class="text-muted text-sm">
             {{ $t('components.importChooserModal.noWallet') }}
           </p>

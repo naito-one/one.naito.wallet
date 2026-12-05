@@ -1,5 +1,6 @@
 // dev-only worker comparing PGlite's storages on a copy of the local database. The real database is never opened here
-import { PGlite } from '@electric-sql/pglite'
+import { PGlite, type PGliteOptions } from '@electric-sql/pglite'
+import { OpfsAhpFS } from '@electric-sql/pglite/opfs-ahp'
 
 /**
  * Message the page sends to start the benchmark
@@ -23,9 +24,25 @@ export interface BenchmarkReport {
   done?: boolean
 }
 
-const STORAGES = [
-  { name: 'IndexedDB', dataDir: 'idb://nt1-benchmark' },
-  { name: 'OPFS', dataDir: 'opfs-ahp://nt1-benchmark' },
+interface Storage {
+  name: string
+  /**
+   * Options opening the storage. Null for a storage that keeps nothing, so it is only loaded once
+   */
+  options: ((files: number) => PGliteOptions) | null
+}
+
+const STORAGES: Storage[] = [
+  // tells whether the copy loads at all, apart from any storage
+  { name: 'Memory', options: null },
+  { name: 'IndexedDB', options: () => ({ dataDir: 'idb://nt1-benchmark' }) },
+  {
+    name: 'OPFS',
+    // one handle per file, with room for the files the writes add
+    options: (files) => ({
+      fs: new OpfsAhpFS('nt1-benchmark', { initialPoolSize: files * 2 + 500 }),
+    }),
+  },
 ]
 
 const COLD_OPENS = 3
@@ -60,14 +77,38 @@ async function countRecords(pg: PGlite): Promise<number> {
   return rows[0]!.count
 }
 
+/**
+ * Count the files in a tar archive
+ */
+async function countFiles(tar: Blob): Promise<number> {
+  const bytes = new Uint8Array(await tar.arrayBuffer())
+  const decoder = new TextDecoder()
+  let files = 0
+  let offset = 0
+  // an archive ends with a block of zeros
+  while (offset + 512 <= bytes.length && bytes[offset] !== 0) {
+    const size = parseInt(
+      decoder.decode(bytes.subarray(offset + 124, offset + 136)).trim() || '0',
+      8,
+    )
+    const type = bytes[offset + 156]
+    // '0', or NUL in old archives
+    if (type === 48 || type === 0) {
+      files++
+    }
+    offset += 512 + Math.ceil(size / 512) * 512
+  }
+  return files
+}
+
 async function bench(
-  name: string,
-  dataDir: string,
+  { name, options }: Storage,
+  files: number,
   { dump, scale }: BenchmarkRequest,
 ) {
   log(`— ${name}`)
   const [loadMs, loaded] = await time(() =>
-    PGlite.create(dataDir, { loadDataDir: dump }),
+    PGlite.create({ ...options?.(files), loadDataDir: dump }),
   )
   log(`load the copy and write it: ${loadMs} ms`)
   if (scale > 1) {
@@ -88,12 +129,12 @@ async function bench(
     `SELECT pg_size_pretty(pg_database_size(current_database())) AS size`,
   )
   log(`${await countRecords(loaded)} records, database ${rows[0]!.size}`)
-  await loaded.close()
 
-  let pg!: PGlite
-  for (let i = 1; i <= COLD_OPENS; i++) {
+  let pg = loaded
+  for (let i = 1; options && i <= COLD_OPENS; i++) {
+    await pg.close()
     let openMs: number
-    ;[openMs, pg] = await time(() => PGlite.create(dataDir))
+    ;[openMs, pg] = await time(() => PGlite.create(options(files)))
     const [countMs] = await time(() => countRecords(pg))
     const [listMs] = await time(() =>
       pg.query('SELECT * FROM records ORDER BY datetime DESC LIMIT 50'),
@@ -101,9 +142,6 @@ async function bench(
     log(
       `open ${i}: ${openMs} ms, then count ${countMs} ms, list 50 ${listMs} ms`,
     )
-    if (i < COLD_OPENS) {
-      await pg.close()
-    }
   }
 
   // each query waits for its own write to reach the disk, since nothing here relaxes durability
@@ -138,15 +176,20 @@ async function bench(
 
 addEventListener('message', async (event: MessageEvent<BenchmarkRequest>) => {
   try {
+    const files = await countFiles(event.data.dump)
     log(
-      `${navigator.userAgent}\ncopy of the local database: ${(event.data.dump.size / 1024 / 1024).toFixed(1)} MB`,
+      `${navigator.userAgent}\ncopy of the local database: ${(event.data.dump.size / 1024 / 1024).toFixed(1)} MB in ${files} files`,
     )
-    for (const { name, dataDir } of STORAGES) {
+    for (const storage of STORAGES) {
       await removeStorages()
       try {
-        await bench(name, dataDir, event.data)
+        await bench(storage, files, event.data)
       } catch (err) {
-        log(`${name} failed: ${err instanceof Error ? err.message : err}`)
+        // Postgres writes why it failed to start in the console
+        console.error(err)
+        log(
+          `${storage.name} failed: ${err instanceof Error ? err.message : err}`,
+        )
       }
     }
   } finally {
