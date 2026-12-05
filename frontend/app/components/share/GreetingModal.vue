@@ -75,6 +75,7 @@ async function shareLink() {
             {{ $t('general.close') }}
           </UButton>
           <UTooltip
+            v-if="!canShare"
             arrow
             :text="$t('components.shareGreetingModal.copyTooltip')"
           >
@@ -87,7 +88,7 @@ async function shareLink() {
             </UButton>
           </UTooltip>
           <UButton
-            v-if="canShare"
+            v-else
             leading-icon="material-symbols:share-outline"
             block
             @click="shareLink"

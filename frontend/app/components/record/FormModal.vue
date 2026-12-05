@@ -3,6 +3,7 @@ import { DateTime } from 'luxon'
 import * as z from 'zod'
 import type { AccountWithBalance } from '~/lib/accounts'
 import * as schema from '~/db/schema'
+import { statusBarBackground } from '~/lib/systemBars'
 import {
   type CategoryNode,
   isTransfer,
@@ -1281,6 +1282,15 @@ const controlsColor = computed(() => getControlColors(safeBg.value, 0.05, 2))
 
 const blackText = computed(() => useBlackText(safeBg.value))
 
+// fullscreen, the coloured top of the form runs under the status bar
+watchEffect(() => {
+  statusBarBackground.value =
+    open.value && !md.value ? (blackText.value ? 'light' : 'dark') : null
+})
+onScopeDispose(() => {
+  statusBarBackground.value = null
+})
+
 const amountInput = useTemplateRef('amountInput')
 
 // a transfer between currencies shows two amounts side by side, so each one is smaller
@@ -1320,7 +1330,7 @@ watch(
     :fullscreen="!md"
     v-model:open="open"
     :close="false"
-    :ui="{ body: 'p-0! pb-[env(safe-area-inset-bottom)]!' }"
+    :ui="{ content: 'pt-0', body: 'p-0! pb-[env(safe-area-inset-bottom)]!' }"
   >
     <template #body>
       <UForm
@@ -1341,6 +1351,12 @@ watch(
             backgroundColor: toSRGB(safeBg),
           }"
         >
+          <!-- behind the status bar, the colour of the kind tabs below it -->
+          <div
+            v-if="!md"
+            class="h-[env(safe-area-inset-top)]"
+            :style="{ backgroundColor: controlsColor.darker }"
+          />
           <!-- kind -->
           <ul class="flex w-full font-medium">
             <li
@@ -1790,7 +1806,7 @@ watch(
 
           <!-- modal actions -->
           <div
-            class="sticky bottom-[calc(1rem+env(safe-area-inset-bottom))] mt-auto flex justify-between gap-2 pt-6 sm:bottom-[calc(1.5rem+env(safe-area-inset-bottom))]"
+            class="sticky bottom-4 mt-auto flex justify-between gap-2 pt-6 sm:bottom-6"
           >
             <IconButton
               type="button"

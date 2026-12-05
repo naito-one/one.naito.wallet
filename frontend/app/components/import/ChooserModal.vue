@@ -45,6 +45,18 @@ async function choose(target: string) {
   incomingFile.value = { ...incomingFile.value, target }
   await navigateTo(target === 'new' ? '/' : `/wallets/${target}/import`)
 }
+
+// nothing to choose from
+watchEffect(() => {
+  if (
+    open.value &&
+    !loading.value &&
+    !exported.value &&
+    writable.value.length === 1
+  ) {
+    void choose(writable.value[0]!.wallet.id)
+  }
+})
 </script>
 <template>
   <UModal
@@ -74,12 +86,13 @@ async function choose(target: string) {
           :label="$t('components.importChooserModal.newWallet')"
           @click="choose('new')"
         />
-        <p v-if="loading" class="text-muted text-sm">
-          {{ $t('components.importChooserModal.loading') }}
-        </p>
-        <p v-else-if="!writable.length && !exported" class="text-muted text-sm">
-          {{ $t('components.importChooserModal.noWallet') }}
-        </p>
+        <template v-if="!writable.length">
+          <!-- the height and corners of one wallet's button -->
+          <USkeleton v-if="loading" class="order-first h-8 w-full rounded-md" />
+          <p v-else-if="!exported" class="text-muted text-sm">
+            {{ $t('components.importChooserModal.noWallet') }}
+          </p>
+        </template>
       </div>
     </template>
   </UModal>

@@ -2347,10 +2347,6 @@ export default {
        * Shown in place of the list of wallets when the user has no wallet they may import into
        */
       noWallet: 'You have no wallet to import into. Create one first.',
-      /**
-       * Shown in place of the list of wallets while the wallets are still loading
-       */
-      loading: 'Loading your wallets...',
     },
     importDropzone: {
       /**
