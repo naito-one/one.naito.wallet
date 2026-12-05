@@ -2,7 +2,7 @@
 
 The Android and iOS apps bundle the frontend with [Capacitor](https://capacitorjs.com). Everything builds and ships from GitHub Actions: Android on Ubuntu runners, iOS on macOS runners, so nobody needs a Mac or a local Android SDK. Once the repo is public, both runners cost nothing.
 
-`NATIVE=true nuxt generate --envName <dev|prod>` builds the files the apps bundle: a plain SPA with nothing prerendered, no service worker, and the API and shared links pointed at that environment's server instead of the origin the files are served from. `frontend/android/` is the native project, which we commit and edit like source; `cap sync` copies the built files into it.
+`NATIVE=<open|play|ios> nuxt generate --envName <dev|prod>` builds the files each app bundles: a plain SPA with nothing prerendered, no service worker, and the API and shared links pointed at that environment's server instead of the origin the files are served from. `frontend/android/` is the native project, which we commit and edit like source; `cap sync` copies the built files into it.
 
 Tasks for **Gandalf** are marked 👤, tasks for **Claude** are marked 🤖, investigations 🔬 and open questions ❓.
 
@@ -52,15 +52,15 @@ The apps add no feature the web app lacks. They integrate what is already there 
 - [x] 🤖 Exports. The WebView ignores download links, so `saveFiles` writes the files to the app's cache with `@capacitor/filesystem` and hands them to the share sheet with `@capacitor/share`, where the user saves them or sends them anywhere.
 - [x] 🤖 On phones, the sidebar is `NavSheet`, a bottom sheet built on the browser's own scroll snapping, on the web too. A swipe down anywhere on it closes it, and the menu inside never scrolls separately from the sheet.
 - [x] 🤖 Imports from other apps. The Android app is a target for CSV, spreadsheet and JSON files, so "Open with" or "Share" from a bank app or the file manager hands the file to `IncomingFilePlugin`. The app then asks which wallet to import it into, or offers a new wallet for a wallet export, and opens the importer with the file.
-- [ ] 🤖 Sharing greeting links through the system share sheet. The Android WebView has no `navigator.share`.
-- [ ] 🤖 Native date pickers. On phones, show `<input type="date">`, which opens the system's own picker, instead of the calendar popover.
-- [ ] 🤖 Opening greeting and invite links in the app: Android App Links and iOS Universal Links, with `assetlinks.json` and `apple-app-site-association` served by the backend.
-- [ ] 🤖 Update notices in the open APK, from GitHub Releases, since no store updates it. The stores update their builds themselves.
+- [x] 🤖 Sharing greeting links through the system share sheet, with `@capacitor/share`, since the Android WebView has no `navigator.share`. Phone browsers get the same button through their own `navigator.share`.
+- [x] 🤖 Native date pickers. Every date field is an `<input type="date">` or `datetime-local`, which opens the system's own picker.
+- [x] 🤖 Opening greeting and invite links in the app. The Android app claims `/greeting` and `/signup` on the host of its server as App Links, and opens them on the same page. Android only hands them to the app once it verified `.well-known/assetlinks.json`, which lists the fingerprints of the keys signing the APKs.
+- [x] 🤖 Update notices in the open APK, since no store updates it. At start it asks its server for the version it runs, through `/api/health`, and shows a toast linking to the latest GitHub release when that version is newer.
 - [ ] 🔬 A faster local database. PGlite keeps the whole database in memory and writes it to IndexedDB on a schedule. In the apps, its OPFS storage, or a file in the app's own folder through a native plugin, could write only what changed and start faster with large wallets. To measure on a phone with a large wallet before choosing.
 
 ## Phase 4: store payments
 
-- [ ] 🤖 A build flag telling the web app which of the three builds it runs in, for the payment pages and the iOS-only rules.
+- [x] 🤖 A build flag telling the web app which of the three builds it runs in, for the payment pages and the iOS-only rules: `import.meta.native` is `open`, `play` or `ios`.
 - [ ] 🤖 Server: a table of store subscriptions, verification of a Google purchase token through the Play Developer API and of an Apple signed transaction through Apple's App Store Server Library, and endpoints for Google's real-time developer notifications and Apple's App Store Server Notifications.
 - [ ] 🤖 Clients: the Play subscription page buying through Google Play Billing, and the iOS paywall buying through StoreKit, through a Capacitor plugin that wraps both.
 - [ ] 🤖 The iOS paywall shows the price, the period, the automatic renewal and links to the terms and privacy policy, as App Store guideline 3.1.2 requires.
@@ -81,7 +81,9 @@ The apps add no feature the web app lacks. They integrate what is already there 
 - [ ] 👤 Add the GitHub secrets `ANDROID_KEYSTORE_BASE64` (`base64 -w0 upload.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`.
 - [ ] 👤 In Google Cloud, create a service account, give it access to the app in Play Console, and store its JSON key as the secret `PLAY_SERVICE_ACCOUNT_JSON`.
 - [ ] 👤 Create the app in Play Console, upload the first AAB by hand (Play requires it before the API can upload), and fill in the store listing, privacy policy URL, data safety form and content rating.
+- [ ] 👤 Fill in `sha256_cert_fingerprints` in `frontend/public/.well-known/assetlinks.json`: the upload key's fingerprint for `one.naito.wallet` (`keytool -list -v -keystore upload.jks`), and the app signing key's from Play Console (Test and release, App integrity) for `one.naito.wallet.play`. Then check that `https://dev.wallet.naito.one/.well-known/assetlinks.json` answers with it.
 - [ ] 🤖 Sign release builds from those secrets, and build an AAB.
+- [ ] 🤖 Attach the signed open APK to the GitHub Release of each `prod` version, where the update notice links.
 - [ ] 🤖 Upload `dev` builds to the internal testing track and `prod` builds to production, through the Play Developer API.
 
 ## Phase 6: iOS
@@ -96,5 +98,6 @@ The build runs on GitHub's macOS runners, signing uses an App Store Connect API 
 - [ ] 🤖 Add the workflow: build on macOS, sign through `match`, upload to TestFlight.
 - [ ] 🤖 Check PGlite early in WKWebView: its worker, the WebAssembly and IndexedDB persistence. iOS may clear IndexedDB and `localStorage` when the phone runs low on space, which would lose the session and unsynced changes, so the session token may have to move to the Keychain. This is the riskiest part of the iOS app, so it gets a TestFlight build before Phase 2 is finished.
 - [ ] 🤖 Opt-in iCloud backups: iOS backs app data up by default, so the app excludes it with `NSURLIsExcludedFromBackupKey` until the user opts in, as on Android.
+- [ ] 🤖 Universal Links for greeting and invite links, as on Android, with `apple-app-site-association` served next to `assetlinks.json`.
 - [ ] 🤖 Imports from other apps, as on Android: declare the file types in `Info.plist`, and hand the file iOS opens the app with to the same chooser.
 - [ ] 👤 Store listing, privacy nutrition labels and review notes, including a test account for the reviewer.

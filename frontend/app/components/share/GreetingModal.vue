@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { qrSvg } from '~/lib/qr'
+import { share } from '~/utils'
 
 const toast = useToast()
 const { t } = useI18n()
@@ -17,6 +18,27 @@ async function copyLink() {
     color: 'success',
   })
   open.value = false
+}
+
+/**
+ * True if the device has a share sheet, as in the apps and most phone browsers
+ */
+const canShare = ref(false)
+onMounted(async () => {
+  const { Share } = await import('@capacitor/share')
+  canShare.value = (await Share.canShare()).value
+})
+
+const failed = useErrorToast()
+async function shareLink() {
+  try {
+    await share({
+      url: props.link,
+      dialogTitle: t('components.shareGreetingModal.share'),
+    })
+  } catch (e) {
+    failed(t('components.shareGreetingModal.shareFailed'), e)
+  }
 }
 </script>
 <template>
@@ -64,6 +86,14 @@ async function copyLink() {
               {{ $t('components.shareGreetingModal.copy') }}
             </UButton>
           </UTooltip>
+          <UButton
+            v-if="canShare"
+            leading-icon="material-symbols:share-outline"
+            block
+            @click="shareLink"
+          >
+            {{ $t('components.shareGreetingModal.share') }}
+          </UButton>
         </div>
       </section>
     </template>

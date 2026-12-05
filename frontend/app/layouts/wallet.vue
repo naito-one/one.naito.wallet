@@ -10,6 +10,8 @@ import { createReusableTemplate } from '@vueuse/core'
 const showDevTools = useIsDev()
 
 const runtimeConfig = useRuntimeConfig()
+// shown after the version in the apps. the APK on GitHub Releases is the open source build
+const build = import.meta.native === 'open' ? 'oss' : import.meta.native
 const { t, localeProperties } = useI18n()
 const route = useRoute()
 const router = useRouter()
@@ -193,7 +195,7 @@ const items = computed<NavigationMenuItem[]>(() =>
       <div class="mt-auto mb-6 flex items-center justify-center pt-6">
         <p>{{ $t('nuxtSiteConfig.name') }}</p>
         <p class="ms-2 font-mono text-xs">
-          v{{ runtimeConfig.public.appVersion }}
+          v{{ runtimeConfig.public.appVersion }}{{ build ? ` ${build}` : '' }}
         </p>
       </div>
     </DefineMenu>

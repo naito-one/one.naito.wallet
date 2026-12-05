@@ -261,6 +261,12 @@ export namespace deposits {
  * Tells a container platform when the server is ready. Coolify waits for it before a rolling update switches traffic to the new container
  */
 export namespace health {
+    export interface Health {
+        /**
+         * Version of the app the server runs, from the root package.json
+         */
+        version: string
+    }
 
     export class ServiceClient {
         private baseClient: BaseClient
@@ -271,12 +277,14 @@ export namespace health {
         }
 
         /**
-         * Answer 200 once the server serves requests. Encore serves nothing until every module has loaded, and database.ts migrates while it loads
+         * Answer 200 once the server serves requests, with the version it runs. Encore serves nothing until every module has loaded, and database.ts migrates while it loads
          * 
          * We don't query Postgres. A database outage must not take the container out of the proxy, because the app keeps working offline
          */
-        public async check(): Promise<void> {
-            await this.baseClient.callTypedAPI("GET", `/api/health`)
+        public async check(): Promise<Health> {
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI("GET", `/api/health`)
+            return await resp.json() as Health
         }
     }
 }

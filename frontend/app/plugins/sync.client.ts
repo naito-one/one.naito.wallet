@@ -58,7 +58,7 @@ export default defineNuxtPlugin(async () => {
     findWallets,
     probeSession: checkSession,
     // the apps keep every wallet offline, and don't offer the choice
-    keepEveryWallet: import.meta.native,
+    keepEveryWallet: import.meta.native !== false,
   })
 
   const rotation = new KeyRotation({

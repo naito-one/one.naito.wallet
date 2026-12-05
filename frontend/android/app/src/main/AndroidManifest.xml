@@ -24,6 +24,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- greeting and invite links open in the app, once Android verified the site's assetlinks.json -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="${appHost}" />
+                <data android:path="/greeting" />
+                <data android:path="/signup" />
+            </intent-filter>
+
             <!-- "Open with" and "Share" from other apps, for the files the importer reads. see IncomingFilePlugin -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

@@ -240,9 +240,9 @@ export const leavingBlocked = ref(0)
  */
 const DEVICE_SECRET_KEY = 'nt1:wallet:keys'
 
+// returns the module rather than the plugin. a promise resolving to a Capacitor plugin calls the plugin's `then`, which no plugin implements, so the promise never settles
 async function deviceStorage() {
-  const { SecureStorage } = await import('@aparajita/capacitor-secure-storage')
-  return SecureStorage
+  return import('@aparajita/capacitor-secure-storage')
 }
 
 /**
@@ -253,7 +253,7 @@ function openAccount(userId: string, keys: AccountKeys) {
   if (import.meta.native) {
     const secret = toBase64(concatBytes(keys.masterKey, keys.authKey))
     deviceStorage()
-      .then((storage) => storage.set(DEVICE_SECRET_KEY, secret))
+      .then(({ SecureStorage }) => SecureStorage.set(DEVICE_SECRET_KEY, secret))
       .catch((err) =>
         console.error('Failed to store the keys on the device', err),
       )
@@ -278,7 +278,7 @@ export async function unlockFromDevice(): Promise<boolean> {
   let secret: unknown
   unlockingFromDevice.value = true
   try {
-    secret = await (await deviceStorage()).get(DEVICE_SECRET_KEY)
+    secret = await (await deviceStorage()).SecureStorage.get(DEVICE_SECRET_KEY)
   } catch (err) {
     // the phone's key that encrypts the storage never leaves it, so data restored from a backup can't be read
     console.error('Failed to read the keys stored on the device', err)
@@ -391,7 +391,7 @@ async function forgetSession(forgetLocal: () => Promise<void>) {
   if (import.meta.native) {
     // a secret left behind is harmless, since it only unlocks the session it was stored for
     await deviceStorage()
-      .then((storage) => storage.remove(DEVICE_SECRET_KEY))
+      .then(({ SecureStorage }) => SecureStorage.remove(DEVICE_SECRET_KEY))
       .catch((err) =>
         console.error('Failed to delete the keys stored on the device', err),
       )

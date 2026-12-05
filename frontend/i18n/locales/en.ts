@@ -131,6 +131,20 @@ export default {
       description:
         'Until {date}, please report any issues or share comments with the feedback button at the top left. Enjoy Naito Wallet!',
     },
+    updateToast: {
+      /**
+       * Title of the toast shown at start in the Android app downloaded from GitHub, when a newer version is released. {version} is that version, such as 1.2.0
+       */
+      title: 'Naito Wallet {version} is out',
+      /**
+       * Body of the toast telling the user of the Android app downloaded from GitHub that a newer version is released
+       */
+      description: 'Download the new APK from GitHub to update the app.',
+      /**
+       * Button of the update toast, which opens the release's page on GitHub
+       */
+      download: 'Download',
+    },
     seatToast: {
       /**
        * Title of the toast shown once after signing up, to one of the first accounts of the open beta, which got free months
@@ -2333,6 +2347,10 @@ export default {
        * Shown in place of the list of wallets when the user has no wallet they may import into
        */
       noWallet: 'You have no wallet to import into. Create one first.',
+      /**
+       * Shown in place of the list of wallets while the wallets are still loading
+       */
+      loading: 'Loading your wallets...',
     },
     importDropzone: {
       /**
@@ -3037,6 +3055,14 @@ export default {
        * Title of the notification shown once the greeting link is on the clipboard
        */
       copied: 'Greeting link copied',
+      /**
+       * Label of the button that opens the phone's share sheet with the greeting link, and title of that share sheet
+       */
+      share: 'Share link',
+      /**
+       * Title of the error notification shown when the phone's share sheet could not open
+       */
+      shareFailed: 'Could not share the link',
       /**
        * Accessible name of the QR code holding the greeting link
        */

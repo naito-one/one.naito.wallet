@@ -28,9 +28,9 @@ public class IncomingFilePlugin extends Plugin {
     @Override
     public void load() {
         // the file that started the app. cleared, so recreating the activity doesn't receive it again
-        Intent intent = getActivity().getIntent();
-        receive(intent);
-        getActivity().setIntent(new Intent());
+        if (receive(getActivity().getIntent())) {
+            getActivity().setIntent(new Intent());
+        }
     }
 
     @Override
@@ -49,10 +49,13 @@ public class IncomingFilePlugin extends Plugin {
         call.resolve(file);
     }
 
-    private void receive(Intent intent) {
+    /**
+     * Returns true if the intent carries a file
+     */
+    private boolean receive(Intent intent) {
         Uri uri = fileOf(intent);
         if (uri == null) {
-            return;
+            return false;
         }
         // copied on a background thread, since the file can be large
         new Thread(() -> {
@@ -68,10 +71,12 @@ public class IncomingFilePlugin extends Plugin {
                 android.util.Log.e("IncomingFile", "Failed to receive a file", e);
             }
         }).start();
+        return true;
     }
 
     private static Uri fileOf(Intent intent) {
-        if (Intent.ACTION_VIEW.equals(intent.getAction())) {
+        // a greeting or invite link is a VIEW intent too, handled by the page through @capacitor/app
+        if (Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null && "content".equals(intent.getData().getScheme())) {
             return intent.getData();
         }
         if (Intent.ACTION_SEND.equals(intent.getAction())) {

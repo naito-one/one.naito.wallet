@@ -3,6 +3,7 @@ import { Buffer } from 'buffer'
 import { z } from 'zod'
 import { nextTick } from 'vue'
 import { readDecimal } from './lib/money'
+import type { ShareOptions } from '@capacitor/share'
 
 export function toBase64(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString('base64')
@@ -230,7 +231,6 @@ export async function saveFiles(files: TextFile[]) {
   }
   const { Directory, Encoding, Filesystem } =
     await import('@capacitor/filesystem')
-  const { Share } = await import('@capacitor/share')
   const uris = await Promise.all(
     files.map(
       async ({ name, text }) =>
@@ -244,8 +244,16 @@ export async function saveFiles(files: TextFile[]) {
         ).uri,
     ),
   )
+  await share({ files: uris })
+}
+
+/**
+ * Open the system's share sheet. Resolves when the user closes it without picking anything too
+ */
+export async function share(options: ShareOptions) {
+  const { Share } = await import('@capacitor/share')
   try {
-    await Share.share({ files: uris })
+    await Share.share(options)
   } catch (e) {
     // the plugin rejects when the user closes the share sheet without picking anything
     if (!(e instanceof Error && /cancel/i.test(e.message))) throw e

@@ -3,6 +3,11 @@
  */
 export type AppEnv = 'local' | 'dev' | 'prod'
 
+/**
+ * The app a native build is bundled into: the APK on GitHub Releases, the Google Play app, or the App Store app
+ */
+export type NativeBuild = 'open' | 'play' | 'ios'
+
 declare global {
   interface ImportMeta {
     /**
@@ -12,8 +17,8 @@ declare global {
      */
     readonly appEnv: AppEnv
     /**
-     * Whether this build is bundled into the Android or iOS app, set with `NATIVE=true` at build time
+     * The app this build is bundled into, set with `NATIVE=<build>` at build time. False for the web app
      */
-    readonly native: boolean
+    readonly native: NativeBuild | false
   }
 }

@@ -41,13 +41,15 @@ jobs:
       # `prod` builds talk to the production server, every other branch to the dev server
       - name: Generate frontend
         env:
-          NATIVE: true
+          NATIVE: open
         run: cd frontend && pnpm exec nuxt generate --envName ${{ github.ref_name == 'prod' && 'prod' || 'dev' }}
 
       - name: Copy the frontend into the Android project
         run: cd frontend && pnpm exec cap sync android
 
       - name: Build APK
+        env:
+          APP_HOST: ${{ github.ref_name == 'prod' && 'wallet.naito.one' || 'dev.wallet.naito.one' }}
         run: cd frontend/android && ./gradlew assembleOpenDebug
 
       - name: Upload APK

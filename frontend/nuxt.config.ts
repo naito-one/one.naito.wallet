@@ -1,16 +1,19 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
-import type { AppEnv } from './appEnv'
+import type { AppEnv, NativeBuild } from './appEnv'
 import { baseUrls, type DeployedEnv } from './app/lib/origins'
 import en from './i18n/locales/en'
 
 const appName = en.nuxtSiteConfig.name
 
 /**
- * `NATIVE=true` builds the files the Android and iOS apps bundle, see `capacitor.config.ts`
+ * `NATIVE=open`, `play` or `ios` builds the files that app bundles, see `capacitor.config.ts`. False for the web app
  */
-const native = process.env.NATIVE === 'true'
+const native =
+  (['open', 'play', 'ios'] as const).find(
+    (build): build is NativeBuild => build === process.env.NATIVE,
+  ) ?? false
 
 /**
  * Config overrides of a deployed environment, selected with `nuxt generate --envName <appEnv>`

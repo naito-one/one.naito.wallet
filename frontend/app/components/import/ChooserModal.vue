@@ -4,7 +4,14 @@ import { lockedSession } from '~/lib/session'
 
 const { t } = useI18n()
 
-const { items } = useWalletItems(t('pages.index.sharedWallet'))
+const { items, queries } = useWalletItems(t('pages.index.sharedWallet'))
+// known users too, because a shared wallet is only listed once its issuer's entry is stored
+const loading = useFirstSync(
+  ['wallets', 'wallet_grants_held', 'known_users'],
+  queries.wallets,
+  queries.grants,
+  queries.knownUsers,
+)
 const writable = computed(() =>
   (items.value ?? []).filter((item) => item.canWrite && !item.unopened),
 )
@@ -67,7 +74,10 @@ async function choose(target: string) {
           :label="$t('components.importChooserModal.newWallet')"
           @click="choose('new')"
         />
-        <p v-if="!writable.length && !exported" class="text-muted text-sm">
+        <p v-if="loading" class="text-muted text-sm">
+          {{ $t('components.importChooserModal.loading') }}
+        </p>
+        <p v-else-if="!writable.length && !exported" class="text-muted text-sm">
           {{ $t('components.importChooserModal.noWallet') }}
         </p>
       </div>
