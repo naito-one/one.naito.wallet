@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { buildStore } from '~/lib/store'
+import { subscription } from '~/lib/subscription'
 import { logout, session } from '~/lib/session'
 import { runAfterRedraw } from '~/utils'
 
@@ -65,6 +67,7 @@ async function onDelete() {
     <template #body>
       <div class="flex flex-col gap-3">
         <SubscriptionOfflineAlert
+          v-if="!buildStore"
           :description="$t('components.settingsDeleteAccountModal.offline')"
           :disabled="busy || exporting"
           class="mb-3"
@@ -74,6 +77,9 @@ async function onDelete() {
           <li>{{ $t('components.settingsDeleteAccountModal.permanent') }}</li>
           <li>{{ $t('general.accountDeletion.shared') }}</li>
           <li>{{ $t('general.accountDeletion.paidTime') }}</li>
+          <li v-if="subscription?.store === 'apple'">
+            {{ $t('general.accountDeletion.appleSubscription') }}
+          </li>
         </ul>
         <i18n-t keypath="components.settingsDeleteAccountModal.backup" tag="p">
           <template v-slot:portability>

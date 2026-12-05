@@ -2,6 +2,7 @@
 import { naitoOne } from '~/lib/naitoOne'
 import { GRACE_PERIOD } from '~/lib/shared'
 import { session } from '~/lib/session'
+import { buildStore } from '~/lib/store'
 import { deletionDate, subscription } from '~/lib/subscription'
 
 const { t, localeProperties } = useI18n()
@@ -23,10 +24,13 @@ const notice = computed(() => {
   if (!value) {
     return null
   }
-  const addTime = {
-    label: t('pages.subscription.offer.addTime'),
-    to: localePath('/subscription'),
-  }
+  // the store apps can't point to any other way to pay. their paywall takes over once the account can't read its data
+  const addTime = buildStore
+    ? undefined
+    : {
+        label: t('pages.subscription.offer.addTime'),
+        to: localePath('/subscription'),
+      }
   // support opened a read window for this account, so its notice overrides every other
   if (!value.active && value.readable && value.readableUntil) {
     return {
@@ -90,9 +94,11 @@ const notice = computed(() => {
     }
   }
   const paidUntil = value.paidUntil ? new Date(value.paidUntil) : null
+  // store time has no grace period, and the stores remind the user themselves
   if (
     !dismissed.value &&
     !value.lifetime &&
+    !value.store &&
     paidUntil &&
     paidUntil.getTime() <= Date.now()
   ) {
@@ -130,7 +136,7 @@ const notice = computed(() => {
     :close="'closable' in notice"
     @update:open="dismissed = true"
     :actions="
-      'action' in notice
+      'action' in notice && notice.action
         ? [{ ...notice.action, color: notice.color, size: 'md' }]
         : []
     "

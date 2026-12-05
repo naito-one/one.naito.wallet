@@ -3,13 +3,9 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 import { formatMoney } from '~/lib/money'
 import { NUMBER_LOCALES, preferences, setPreferences } from '~/lib/preferences'
 
-const props = defineProps<{
-  walletId: string
-}>()
-
 const { t, localeProperties } = useI18n()
 
-const main = useMainCurrency(() => props.walletId)
+const main = useMainCurrency()
 
 const hideAmounts = computed({
   get: () => preferences.value.hideAmounts,

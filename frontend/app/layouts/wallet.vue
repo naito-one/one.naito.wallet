@@ -5,6 +5,7 @@ import { db, liveIncrementalQuery, pg } from '~/db/database'
 import * as schema from '~/db/schema'
 import type { NavigationMenuItem } from '@nuxt/ui'
 import { createReusableTemplate } from '@vueuse/core'
+import { routeWalletKey } from '~/composables/useMainCurrency'
 
 // `<DevOnly>` only renders under the dev server, so a deployed dev build checks its environment instead
 const showDevTools = useIsDev()
@@ -57,6 +58,7 @@ const loading = useFirstSync(['wallets'], wallets)
 const wallet = computed(() =>
   (wallets.rows.value ?? []).find((row) => row.id === walletId.value),
 )
+provide(routeWalletKey, wallet)
 
 // a deleted wallet counts as missing, like on the overview
 // adding a toast reads and writes the toast list, so a watchEffect here would run again forever
@@ -189,7 +191,7 @@ const items = computed<NavigationMenuItem[]>(() =>
         </li>
       </ul>
 
-      <SettingsPreferences :wallet-id="walletId" class="px-6" />
+      <SettingsPreferences class="px-6" />
       <SettingsAccessibilityHorizontal class="px-6" />
 
       <div class="mt-auto mb-6 flex items-center justify-center pt-6">

@@ -229,7 +229,7 @@ const exchanging = computed(() => {
   )
 })
 
-const main = useMainCurrency(() => props.walletId)
+const main = useMainCurrency()
 
 /**
  * Get the stored rate between the two accounts of the transfer, rounded to 2 decimals. The form starts from it

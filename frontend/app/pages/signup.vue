@@ -5,6 +5,7 @@ import { coercedString, runAfterRedraw } from '~/utils'
 import { requestPersistence } from '~/db/database'
 import { session, signup } from '~/lib/session'
 import getRequestClient from '~/lib/getRequestClient'
+import { buildStore, offlineAllowed } from '~/lib/store'
 
 definePageMeta({
   layout: 'logged-out',
@@ -14,6 +15,7 @@ const { t } = useI18n()
 const failed = useErrorToast()
 const welcome = useOpenBetaToast()
 const route = useRoute()
+const offlineTrialEnded = useOfflineTrialEnded()
 const afterLogin = useAfterLogin()
 
 if (session.value) {
@@ -90,7 +92,8 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     // asked in the submit handler, because browsers favour a request made in a click. not awaited, so a prompt doesn't delay the redirect
     void requestPersistence()
 
-    await navigateTo(afterLogin.value)
+    // a new account has no paid time, so the store apps would send it to the paywall right after
+    await navigateTo(buildStore ? '/paywall' : afterLogin.value)
     welcome(openBetaEnd, freeMonths)
   } catch (e) {
     failed(t('pages.signup.failed'), e)
@@ -242,6 +245,14 @@ onMounted(() => {
         {{ $t('general.noScript') }}
       </p>
     </UForm>
+    <WalletExportAll
+      v-if="offlineTrialEnded"
+      :label="$t('general.recoverData')"
+      color="neutral"
+      variant="soft"
+      block
+      class="mt-2"
+    />
 
     <div class="mt-6 flex gap-2 text-center">
       <ULink
@@ -249,7 +260,7 @@ onMounted(() => {
         :to="{ path: '/login', query: route.query }"
         >{{ $t('pages.signup.withAccount') }}</ULink
       >
-      <ULink class="text-primary underline" to="/">{{
+      <ULink v-if="offlineAllowed()" class="text-primary underline" to="/">{{
         $t('pages.login.noAccount')
       }}</ULink>
     </div>

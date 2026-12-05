@@ -104,7 +104,7 @@ export default function useStatisticsView(
   const statistics = useWalletStatistics(walletId, filter, labelsWanted)
   const { categories, categoriesById } = useWalletCategories(walletId)
   const { labels } = useWalletLabels(walletId)
-  const main = useMainCurrency(walletId)
+  const main = useMainCurrency()
 
   const syncing = useFirstSync(
     ['accounts', 'categories', 'records'],

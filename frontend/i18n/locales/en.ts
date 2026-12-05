@@ -184,6 +184,25 @@ export default {
      * Button dismissing the offer to give the picked category to the other records of the same payee
      */
     declineSamePayee: 'No',
+    offlineTrialEnded: {
+      /**
+       * Title of the notification on the login and signup pages of the Android and iPhone apps, once their 3 days of use without an account ended
+       */
+      title: 'Your trial without an account ended',
+      /**
+       * Body of the notification on the login and signup pages of the Android and iPhone apps, once their 3 days of use without an account ended
+       */
+      description:
+        'Create an account or log in to keep using Naito Wallet. Your wallets will move to your account, or you can recover them and stop using the app.',
+    },
+    /**
+     * Label of the button that exports every wallet this device holds, one file each. Shown in the unlock modal, where it needs no password, on the paywall of the Android and iPhone apps, and on their login and signup pages once their trial without an account ended
+     */
+    recoverData: 'Recover my data',
+    /**
+     * How long the free trial of the subscription lasts, on the paywall of the store apps. {n} is a number of days
+     */
+    freeTrial: '{n} day free | {n} days free',
     recurrences: {
       /**
        * How often a planned payment repeats, in the recurrence field of the record form and in the list of planned payments. {n} is the number of days between two payments
@@ -298,6 +317,17 @@ export default {
      * Label of the buttons that open the window to delete the account and keep its wallets on this device
      */
     switchOffline: 'Switch to offline version',
+    storeOtherAccount: {
+      /**
+       * Title of the notification shown when the subscription of the user's Google Play or App Store account already pays for another Naito Wallet account
+       */
+      title: 'This subscription belongs to another account',
+      /**
+       * Description of the notification shown when the subscription of the user's Google Play or App Store account already pays for another Naito Wallet account
+       */
+      description:
+        'Your store account already pays for another Naito Wallet account. Log in to that account, or subscribe with another store account.',
+    },
     accountDeletion: {
       /**
        * Item of the list of warnings in the modals that delete the account, saying everyone the user shared their wallets with is asked whether to delete them or keep a copy
@@ -327,6 +357,22 @@ export default {
         description:
           'Your account is deleted, but we could not delete the card stored for your recurring payment. We will keep trying. Contact us if you want to be sure it is never charged again.',
       },
+      subscriptionNotCancelled: {
+        /**
+         * Title of the notification shown after the account was deleted, when Google Play failed to cancel its subscription
+         */
+        title: 'Your subscription may still renew',
+        /**
+         * Description of the notification shown after the account was deleted, when Google Play failed to cancel its subscription
+         */
+        description:
+          'Your account is deleted, but Google Play did not cancel your subscription. We will keep trying. Cancel it in Google Play to be sure it never renews.',
+      },
+      /**
+       * Item of the list of warnings in the modals that delete the account, shown when the account has an App Store subscription, which we can't cancel for the user
+       */
+      appleSubscription:
+        "Deleting your account doesn't cancel your App Store subscription. Cancel it in your iPhone's settings first.",
     },
     accountDeleted: {
       /**
@@ -1004,52 +1050,106 @@ export default {
        * Title of the error shown when the list of the user's top-ups could not be loaded on the subscription page
        */
       loadPendingFailed: 'Could not load your top-ups',
-      offer: {
+      managedInStore: {
         /**
-         * Heading of the card presenting the subscription on the subscription page, saying there is only one plan
+         * Alert on the subscription page of the website, when the account pays through a Google Play subscription
          */
-        tagline: 'Single price',
+        google:
+          'Your subscription renews through Google Play. Manage or cancel it in the Google Play app.',
+        /**
+         * Alert on the subscription page of the website, when the account pays through an App Store subscription
+         */
+        apple:
+          'Your subscription renews through the App Store. Manage or cancel it in your iPhone settings.',
+      },
+      offer: {
         /**
          * Shown right after the monthly price of the subscription, such as "CHF 3"
          */
         perMonth: '/month',
         /**
-         * Shown below the monthly price to indicate that value added tax is included in the price
-         */
-        note: 'VAT included',
-        /**
-         * Item of the list of what the subscription includes, on the card presenting it on the subscription page, saying it includes everything the app does without an account
-         */
-        freeFeatures: 'All free features',
-        /**
-         * Item of the list of what the subscription includes, on the card presenting it on the subscription page, saying the server can't read the user's data and needs no personal details
-         */
-        zeroTrust: 'Zero-trust, anonymous',
-        /**
-         * Item of the list of what the subscription includes, on the card presenting it on the subscription page
-         */
-        e2ee: 'End-to-end encryption',
-        /**
-         * Item of the list of what the subscription includes, on the card presenting it on the subscription page
-         */
-        sync: 'Real-time synchronization',
-        /**
-         * Item of the list of what the subscription includes, on the card presenting it on the subscription page
-         */
-        share: 'Wallet sharing',
-        /**
-         * Item of the list of what the subscription includes, on the card presenting it on the subscription page, saying how much data the server stores for the account
-         */
-        storage: '100MB storage',
-        /**
-         * Tooltip of the info icon beside the storage item. The icon links to the documentation explaining why 100 MB is enough storage
-         */
-        storageDetails: 'Why 100 MB is enough',
-        /**
          * Label of the button that opens the top-up modal. Also the title of that modal, and the action of the notice shown at the top of every page
          */
         addTime: 'Add time',
+        manage: {
+          /**
+           * Label of the button that opens the Google Play page where the user manages or cancels their subscription
+           */
+          google: 'Manage in Google Play',
+          /**
+           * Label of the button that opens the App Store page where the user manages or cancels their subscription
+           */
+          apple: 'Manage in the App Store',
+        },
       },
+    },
+    paywall: {
+      /**
+       * Title of the page of the Android and iPhone apps that sells the subscription, shown after signup and whenever the account has no paid time
+       */
+      paywall: 'Subscribe',
+      renewal: {
+        /**
+         * Paragraph under the price on the paywall of the Android app. Google requires that it says the subscription renews automatically and how to cancel it
+         */
+        google:
+          'The subscription renews automatically. You can cancel it at any time in Google Play.',
+        /**
+         * Paragraph under the price on the paywall of the iPhone app. Apple requires that it says the subscription renews automatically and how to cancel it
+         */
+        apple:
+          'The subscription renews automatically. Cancel it at least 24 hours before the end of the current period in your iPhone settings.',
+      },
+      /**
+       * Label of the button on the paywall that buys the subscription
+       */
+      subscribe: 'Subscribe',
+      /**
+       * Label of the button on the paywall that buys the subscription when it starts with a free trial
+       */
+      startTrial: 'Start free trial',
+      /**
+       * Label of the button on the paywall that looks for a subscription the user's Google or Apple account already holds
+       */
+      restore: 'Restore purchases',
+      /**
+       * Label of the button on the paywall that opens the modal deleting the user's account
+       */
+      deleteAccount: 'Delete account',
+      /**
+       * Title of the error shown when the price of the subscription could not be loaded from Google Play or the App Store
+       */
+      productFailed: 'Could not load the price',
+      /**
+       * Title of the error shown when buying the subscription through Google Play or the App Store failed
+       */
+      buyFailed: 'Could not complete the purchase',
+      nothingRestored: {
+        /**
+         * Title of the notification shown when restoring purchases found no running subscription on the user's Google account
+         */
+        google: 'No subscription found on your Google account',
+        /**
+         * Title of the notification shown when restoring purchases found no running subscription on the user's Apple account
+         */
+        apple: 'No subscription found on your Apple account',
+      },
+      /**
+       * Name of the link to the Naito One Terms of Service, at the bottom of the paywall
+       *
+       * Check official document name in the corresponding language
+       */
+      terms: 'Terms of Service',
+      /**
+       * Name of the link to the Naito One Privacy Policy, at the bottom of the paywall
+       *
+       * Check official document name in the corresponding language
+       */
+      privacy: 'Privacy Policy',
+      /**
+       * Name of the link to the Naito One support page, at the bottom of the paywall
+       */
+      support: 'Support',
     },
     settings: {
       /**
@@ -3143,12 +3243,12 @@ export default {
         /**
          * Title of the notice shown at the top of every page when the account never paid, so changes made on this device don't upload
          */
-        title: 'Make use of your account',
+        title: 'Your account is not activated',
         /**
          * Body of the notice shown at the top of every page when the account never paid. The day we delete the account if it still hasn't paid is interpolated as {date}
          */
         description:
-          "If you don't add time before {date}, your device goes back to the offline version.",
+          'Add time before {date}, or we delete your account and you go back to the offline version.',
       },
       expired: {
         /**
@@ -3395,6 +3495,15 @@ export default {
        * Label of the button that opens the signup page, in the notice shown on the home page when the app is used without an account
        */
       createAccount: 'Create an account',
+      /**
+       * Title of the notice shown on the home page of the Android and iPhone apps while they are used without an account, which works for 3 days after the first start
+       */
+      trialTitle: 'Try Naito Wallet without an account',
+      /**
+       * Body of the notice shown on the home page of the Android and iPhone apps while they are used without an account. {date} is the day this stops working
+       */
+      trial:
+        'You can use Naito Wallet without an account until {date}. After that, create an account to keep your wallets and sync them between your devices.',
     },
     recordSpanPicker: {
       /**
@@ -3835,10 +3944,6 @@ export default {
        */
       failed: 'Unlocking failed',
       /**
-       * Label of the button in the unlock modal that exports every wallet this device holds, one file each, without the password
-       */
-      recover: 'Recover my data',
-      /**
        * Tooltip of the button in the unlock modal that exports every wallet this device holds, for a user who forgot their password. The files hold only what the device downloaded, so some may be incomplete
        */
       recoverTooltip:
@@ -3853,6 +3958,10 @@ export default {
        * Title of the error notification shown when exporting every wallet on this device fails
        */
       failed: 'Exporting the wallets failed',
+      /**
+       * Title of the notification shown when the user asks to export every wallet, but this device holds none
+       */
+      nothing: 'There are no wallets on this device',
     },
     settingsDeleteAccountModal: {
       /**
@@ -3896,6 +4005,44 @@ export default {
        */
       delete: 'Delete my account',
     },
+    subscriptionOffer: {
+      /**
+       * Heading of the card presenting the subscription, on the subscription page and on the paywall of the iPhone app, saying there is only one plan
+       */
+      tagline: 'Single price',
+      /**
+       * Shown below the price to indicate that value added tax is included in the price
+       */
+      note: 'VAT included',
+      /**
+       * Item of the list of what the subscription includes, on the card presenting it, saying it includes everything the app does without an account
+       */
+      freeFeatures: 'All free features',
+      /**
+       * Item of the list of what the subscription includes, on the card presenting it, saying the server can't read the user's data and needs no personal details
+       */
+      zeroTrust: 'Zero-trust, anonymous',
+      /**
+       * Item of the list of what the subscription includes, on the card presenting it
+       */
+      e2ee: 'End-to-end encryption',
+      /**
+       * Item of the list of what the subscription includes, on the card presenting it
+       */
+      sync: 'Real-time synchronization',
+      /**
+       * Item of the list of what the subscription includes, on the card presenting it
+       */
+      share: 'Wallet sharing',
+      /**
+       * Item of the list of what the subscription includes, on the card presenting it, saying how much data the server stores for the account
+       */
+      storage: '100MB storage',
+      /**
+       * Tooltip of the info icon beside the storage item. The icon links to the documentation explaining why 100 MB is enough storage
+       */
+      storageDetails: 'Why 100 MB is enough',
+    },
     subscriptionOfflineModal: {
       /**
        * Title of the modal that deletes the account and keeps its wallets on this device, to use the app without an account
@@ -3922,13 +4069,9 @@ export default {
     },
     settingsSupportProof: {
       /**
-       * Title of the settings section where the user enters a code support gave them in a ticket, to prove the account is theirs
+       * Label of the button opening the window where the user enters a code support gave them in a ticket, to prove the account is theirs
        */
       title: 'Prove your account to support',
-      /**
-       * Label of the button opening the window where the user enters a code support gave them in a ticket
-       */
-      open: 'Enter a code from support',
       /**
        * Label of the button the user presses after reading the warning about proving the account to support, to show the field for the code
        */

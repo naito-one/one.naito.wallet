@@ -179,6 +179,15 @@ export const TRANSACTION_ID_LENGTH = 15
 export type PaymentMethodName =
   'iban' | 'cash' | 'card' | 'twint' | 'postfinance-pay' | 'btcpay'
 
+export type StoreName = 'google' | 'apple'
+
+export const STORES: StoreName[] = ['google', 'apple']
+
+/**
+ * Product id of the subscription, the same in Google Play and the App Store. On Google Play, each period it renews at is a base plan of it
+ */
+export const STORE_PRODUCT = 'naito_wallet'
+
 export interface PaymentMethod {
   /**
    * The PostFinance Checkout payment method, the same in every space. Null for a method an admin credits by hand
@@ -227,30 +236,29 @@ export function depositAllowed(
 }
 
 /**
- * Returns true if an account may upload: it has lifetime, or `paidUntil` plus `GRACE_PERIOD` is later than `now`
+ * Returns true if an account may upload: it has lifetime, or `activeUntil` is later than `now`
+ *
+ * @param activeUntil When the account stops syncing: the end of its web time plus `GRACE_PERIOD`, or the end of its store subscriptions, whichever is later
  */
 export function accountActive(
-  paidUntil: Date | null,
+  activeUntil: Date | null,
   lifetime: boolean,
   now: Date,
 ): boolean {
-  return (
-    lifetime ||
-    (paidUntil !== null && paidUntil.getTime() + GRACE_PERIOD > now.getTime())
-  )
+  return lifetime || (activeUntil !== null && activeUntil > now)
 }
 
 /**
  * Returns true if an account may download: it may upload, or support lets it read until after `now`
  */
 export function accountReadable(
-  paidUntil: Date | null,
+  activeUntil: Date | null,
   lifetime: boolean,
   readableUntil: Date | null,
   now: Date,
 ): boolean {
   return (
-    accountActive(paidUntil, lifetime, now) ||
+    accountActive(activeUntil, lifetime, now) ||
     (readableUntil !== null && readableUntil > now)
   )
 }

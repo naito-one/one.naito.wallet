@@ -383,7 +383,7 @@ async function onConfirm() {
   <div
     class="flex w-full grow flex-col items-center p-7 pt-16 sm:mx-auto sm:max-w-lg md:max-w-xl"
   >
-    <section class="mb-6 w-full">
+    <section class="w-full">
       <h2 class="text-center text-2xl">
         {{ $t('pages.settings.changePassword.title') }}
       </h2>
@@ -476,9 +476,9 @@ async function onConfirm() {
       </UForm>
     </section>
 
-    <AlertUntrustedDevice class="mb-6" v-if="untrusted" />
+    <AlertUntrustedDevice class="mt-6 mb-3" v-if="untrusted" />
 
-    <SettingsSupportProof class="mb-6" />
+    <SettingsSupportProof class="mt-3 mb-6" />
 
     <section class="w-full">
       <h2 class="text-center text-2xl">

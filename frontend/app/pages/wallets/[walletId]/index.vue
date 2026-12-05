@@ -18,7 +18,7 @@ useMaterialisePlanned(walletId)
 const { accounts, categories, labels, labelsByRecord, queries } =
   useWalletData(walletId)
 const { debts } = useWalletDebts(walletId)
-const main = useMainCurrency(walletId)
+const main = useMainCurrency()
 
 const loading = useFirstSync(
   ['accounts', 'categories', 'labels'],

@@ -36,7 +36,7 @@ const failed = useErrorToast()
 const creating = computed(() => props.account === null)
 
 // new accounts default to the wallet's currency
-const main = useMainCurrency(() => props.walletId)
+const main = useMainCurrency()
 
 /**
  * Whether the account's currency needs a rate to the main currency
@@ -87,7 +87,7 @@ function blank(): Schema {
   return {
     name: '',
     color: '',
-    // the modal is mounted with its page, so the currency answered long before it opens
+    // empty when the wallet's row isn't stored yet, until the watch below fills it
     currency: main.value?.currency ?? '',
     rate: '1',
     decimals: main.value?.decimals ?? 2,
@@ -127,6 +127,15 @@ watch(open, async (opened) => {
     shared.value = await sharedCurrencies(props.walletId)
   }
 })
+
+watch(
+  () => main.value?.currency,
+  (currency) => {
+    if (currency && !state.currency) {
+      state.currency = currency
+    }
+  },
+)
 
 // prefill the rate and decimals the accounts of the chosen currency share
 watch(

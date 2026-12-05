@@ -164,6 +164,8 @@ The `cleanup` service hard deletes what no client can bring back. Every backend 
 - every account with no lifetime and no read window open whose paid time ended `ACCOUNT_RETENTION` ago, a year, or that never paid, signed up `NEVER_PAID_RETENTION` ago, 30 days, and has no deposit, which may be a payment on its way, with the wallets it owns and its deposits, as `DELETE /api/users/current` would. `users.created_at` holds the signup date until the first payment credited, which clears it. An account that lost a lifetime it never paid for to a refund has a `paidUntil`, so it counts as expired, not as never paid. The accounts are locked and checked again inside the run, so a payment arriving meanwhile keeps its account. The tokens of their recurring deposits stay queued in `postfinance_token_deletions` for the renewal timer.
 - every support proof older than `PROOF_RETENTION`, 30 days, that support never read.
 
+Before looking for expired accounts, the run forgets every store subscription whose expiry ended more than `GRACE_PERIOD` ago. Its expiry moves into `users.paid_until` if later, rounded down to UTC midnight and moved 0 to 6 random days earlier, so the account keeps its retention clock without the store's exact date. An account that still has a store subscription is never deleted.
+
 "90 days" is measured on the parent's `synced_at`, the server's clock, never on `op_time`, which a client stamps: a deletion made offline and uploaded months later would otherwise be hard deleted before any other device saw it.
 
 Two things guard the domain boundary on writes: rows naming an identifier that already exists outside the connection's domain are rejected — for a wallet held through several grants, outside every one of them — and every incoming row goes through the table's `protect` before it is stored, so a client cannot write into a wallet it did not connect for.
@@ -191,9 +193,21 @@ Support finds an account through a code it gives the user in a ticket, 20 charac
 - `DELETE /api/users/proofs/:code` returns the account that entered the code and deletes the proof.
 - `GET /api/users/:username/status` returns its paid time, read window and storage limit.
 - `POST /api/users/:username/read-window` lets it download for `READ_WINDOW`, 14 days.
-- `DELETE /api/users/:username/paid-time` ends its paid time before a refund: `paidUntil` moves to the end of the grace period if it was later, `lifetime` and the read window go, and its deposits are deleted with their tokens queued, as an account deletion does.
+- `DELETE /api/users/:username/paid-time` ends its paid time before a refund: `paidUntil` moves to the end of the grace period if it was later, `lifetime` and the read window go, and its deposits are deleted with their tokens queued, as an account deletion does. Its store subscriptions keep running, since only their store refunds them.
 
 The support console on the Naito One website calls them, and keeps the username with the ticket.
+
+### Store subscriptions
+
+`backend/stores` sells the subscription through Google Play and the App Store. `store_subscriptions` holds one row per subscription: Google's purchase token or Apple's `originalTransactionId`, the store, the account and the expiry. An account's paid time is the later of `users.paid_until` and its rows' `expires_at` plus one day, a margin for a renewal the server learns about late. The `paidUntil` expression in `users/payments.ts` computes it wherever paid time is read. Syncing stops at `activeUntil`, the later of `users.paid_until` plus the grace period and that same store end, since store time has no grace period.
+
+- `GET /api/stores/token` returns the account token the app passes to the store with a purchase: HMAC-SHA256 of the user id under `StoreAccountKey`, as a version 8 UUID. It is derived, so nothing is stored for an account that never bought through a store.
+- `POST /api/stores/subscriptions` claims a subscription for the caller, by id. The server reads the subscription from the store, and only from there. The first claim stores it if its token is the caller's, or if it carries none, such as one bought with an offer code. Later claims follow the stored row, so a subscription belongs to one account for good. A claim of an expired subscription stores nothing. A Google subscription is acknowledged once claimed, so Google refunds one no account accepted after three days.
+- `POST /api/stores/google` takes Google's real-time developer notifications through a Pub/Sub push, and `POST /api/stores/apple` App Store Server Notifications V2. Both read only the subscription id and refresh a row we already hold from the store, so neither needs a signature check, and an unknown id costs no call to the store.
+
+Google's expiry is `expiryTime` while the subscription is active, in its grace period or cancelled but still running, and now otherwise. Apple's is the revocation date of a refunded subscription, the end of Apple's billing grace period while it retries a payment, and `expiresDate` otherwise. Apple is asked in production first, then in the sandbox.
+
+Deleting an account copies the purchase tokens of its running Google subscriptions into `store_cancellations` in the same transaction and cancels them at Google right after; a timer retries the ones that failed every six hours. Apple offers no cancellation to a developer, so the app warns the user before deletion.
 
 A user's storage is the rows of their own stream plus those of every wallet they own, the one whose grant they issued to themselves, whoever writes them. `domain_storage` keeps one counter per domain. The store's upsert sets `nt1.domain` next to `nt1.origin`, and statement triggers from `0001_triggers.sql` add the `pg_column_size` of the rows each insert stored, and the difference for each update, to that domain's counter. A row is measured before Postgres compresses it, so compressible data counts for more than it takes, which ciphertext isn't. A grant counts for the domain whose stream wrote it.
 

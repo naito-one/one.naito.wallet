@@ -9,6 +9,8 @@ import {
   accountReadable,
   paidUp,
   SALT_LENGTH,
+  STORES,
+  type StoreName,
 } from '../lib/shared'
 import { createSession, IssuedSession } from '../sessions/sessions.service'
 import { toSyncError } from '../sync/engine'
@@ -36,6 +38,7 @@ import {
 } from './users.service'
 import { findPayment, type Payment } from './payments'
 import { postFinanceConfigured } from '../deposits/postfinance'
+import { storeConfigured } from '../stores/stores.service'
 import { openBetaEnd } from './openBeta'
 import { db } from '../db/database'
 
@@ -72,6 +75,10 @@ interface CurrentUser extends Payment {
    * True if the server takes payments. A server without a payment provider gives every account lifetime
    */
   payments: boolean
+  /**
+   * The stores the server can read subscriptions from
+   */
+  stores: StoreName[]
   /**
    * When the open beta ends. Null outside the open beta
    */
@@ -239,6 +246,10 @@ interface DeleteAccountResponse {
    * False if PostFinance failed to delete the card of a recurring payment. We keep trying, but the user may have to ask us to cancel it
    */
   tokensDeleted: boolean
+  /**
+   * False if Google failed to cancel a Google Play subscription. We keep trying, but the user may have to cancel it in Google Play
+   */
+  subscriptionsCancelled: boolean
 }
 
 /**
@@ -248,10 +259,9 @@ interface DeleteAccountResponse {
  */
 export const deleteCurrent = api(
   { expose: true, auth: true, method: 'DELETE', path: '/api/users/current' },
-  async (): Promise<DeleteAccountResponse> => ({
-    // auth: true guarantees auth data
-    tokensDeleted: await deleteAccount(getAuthData()!.userID),
-  }),
+  // auth: true guarantees auth data
+  async (): Promise<DeleteAccountResponse> =>
+    deleteAccount(getAuthData()!.userID),
 )
 
 /**
@@ -279,15 +289,16 @@ export const getCurrent = api(
     const now = new Date()
     return {
       ...payment,
-      active: accountActive(payment.paidUntil, payment.lifetime, now),
+      active: accountActive(payment.activeUntil, payment.lifetime, now),
       paid: paidUp(payment.paidUntil, payment.lifetime, now),
       readable: accountReadable(
-        payment.paidUntil,
+        payment.activeUntil,
         payment.lifetime,
         payment.readableUntil,
         now,
       ),
       payments: postFinanceConfigured(),
+      stores: STORES.filter(storeConfigured),
       openBetaEnd: openBetaEnd(now),
     }
   },

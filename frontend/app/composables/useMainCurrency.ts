@@ -1,38 +1,27 @@
-import { eq } from 'drizzle-orm'
-import { db, liveIncrementalQuery } from '~/db/database'
-import * as schema from '~/db/schema'
+import type { InjectionKey } from 'vue'
+import type * as schema from '~/db/schema'
 import { DEFAULT_CURRENCY } from '~/lib/currencies'
 
 /**
- * Get the main currency of a wallet, with its rate and decimals (see `wallets`). Undefined until the wallet's row is stored
- *
- * The wallet layout declares the `wallets` stream, so pages don't have to
+ * The wallet of the route's walletId, which the wallet layout provides. Undefined until its row arrives
  */
-export default function useMainCurrency(walletId: MaybeRefOrGetter<string>) {
-  const id = toRef(walletId)
+export const routeWalletKey: InjectionKey<Ref<schema.Wallet | undefined>> =
+  Symbol('routeWallet')
 
-  const wallets = liveIncrementalQuery(
+/**
+ * Get the main currency of the route's wallet, with its rate and decimals (see `wallets`). Undefined until the wallet's row is stored
+ *
+ * Reads the row the wallet layout already queries, so the currency is known as soon as the wallet's name is
+ */
+export default function useMainCurrency() {
+  const wallet = inject(routeWalletKey)!
+
+  return computed(
     () =>
-      db
-        .select({
-          id: schema.wallets.id,
-          currency: schema.wallets.currency,
-          rate: schema.wallets.rate,
-          decimals: schema.wallets.decimals,
-        })
-        .from(schema.wallets)
-        .where(eq(schema.wallets.id, id.value)),
-    schema.wallets.id,
+      wallet.value && {
+        currency: wallet.value.currency || DEFAULT_CURRENCY,
+        rate: wallet.value.rate,
+        decimals: wallet.value.decimals,
+      },
   )
-
-  return computed(() => {
-    const wallet = wallets.rows.value?.[0]
-    return (
-      wallet && {
-        currency: wallet.currency || DEFAULT_CURRENCY,
-        rate: wallet.rate,
-        decimals: wallet.decimals,
-      }
-    )
-  })
 }

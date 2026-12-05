@@ -16,6 +16,7 @@ const incomplete = defineModel<string[] | null>('incomplete', {
 
 const { t } = useI18n()
 const failed = useErrorToast()
+const toast = useToast()
 const { completeWallet } = useWalletCompletion()
 // we only export stored wallets, so the placeholder name of unopened wallets is never used
 const { items, keptOffline, queries } = useWalletItems('')
@@ -39,6 +40,15 @@ const exported = ref(false)
 async function onExport() {
   const all = wallets.value
   if (exporting.value || !all) {
+    return
+  }
+  // a disabled button would look like we keep the user from their data
+  if (all.length === 0) {
+    toast.add({
+      title: t('components.walletExportAll.nothing'),
+      color: 'neutral',
+      icon: 'material-symbols:info-outline-rounded',
+    })
     return
   }
   exporting.value = true
@@ -75,7 +85,7 @@ async function onExport() {
         : 'material-symbols:download-rounded'
     "
     :loading="exporting || loading"
-    :disabled="disabled || exported || wallets?.length === 0"
+    :disabled="disabled || exported"
     @click="onExport"
   >
     {{ exported ? $t('components.walletExportAll.exported') : label }}

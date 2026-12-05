@@ -42,7 +42,11 @@ import { knownUsersSync } from '../sync/tables/knownUsers'
 import { userDomain } from '../sync/tables/domains'
 import { issuedWalletGrantsSync } from '../sync/tables/walletGrants'
 import { Caller, InvalidRowError, Row } from '../sync/types'
-import { type Payment } from './payments'
+import { paidUntil, type Payment } from './payments'
+import {
+  cancelQueuedSubscriptions,
+  queueCancellations,
+} from '../stores/stores.service'
 import { WORDS } from './words'
 
 /**
@@ -242,7 +246,7 @@ export async function replaceKeys(
     const [user] = await tx
       .select({
         authKeyHash: users.authKeyHash,
-        paidUntil: users.paidUntil,
+        paidUntil,
         lifetime: users.lifetime,
       })
       .from(users)
@@ -340,24 +344,29 @@ export async function replaceKeys(
 /**
  * Delete the account of `userId`, with every wallet it issued a grant on. So a wallet it shared is deleted for everyone
  *
- * The PostFinance tokens of its deposits are queued, then deleted. Nothing may stop a user from deleting their account, so a token PostFinance fails to delete stays queued for the renewal scheduler
+ * The PostFinance tokens of its deposits and its running Google Play subscriptions are queued, then deleted and cancelled. Nothing may stop a user from deleting their account, so what PostFinance or Google fail to delete or cancel stays queued for the renewal scheduler
  *
- * @returns False if PostFinance failed to delete a token. The user may have to ask us to cancel their recurring payment
+ * @returns Which of PostFinance and Google failed. The user may then have to ask us to stop their recurring payment, or cancel their subscription in Google Play
  */
-export async function deleteAccount(userId: string): Promise<boolean> {
-  const tokenIds = await db.transaction((tx) => removeAccount(tx, userId))
-  return deleteTokensNow(tokenIds)
+export async function deleteAccount(
+  userId: string,
+): Promise<{ tokensDeleted: boolean; subscriptionsCancelled: boolean }> {
+  const queued = await db.transaction((tx) => removeAccount(tx, userId))
+  return {
+    tokensDeleted: await deleteTokensNow(queued.tokenIds),
+    subscriptionsCancelled: await cancelSubscriptionsNow(queued.purchaseTokens),
+  }
 }
 
 /**
- * Delete the account of `userId` through `executor`, like `deleteAccount`, but only queue its PostFinance tokens
+ * Delete the account of `userId` through `executor`, like `deleteAccount`, but only queue its PostFinance tokens and Google Play subscriptions
  *
- * @returns The queued tokens
+ * @returns What we queued
  */
 export async function removeAccount(
   executor: Executor,
   userId: string,
-): Promise<number[]> {
+): Promise<{ tokenIds: number[]; purchaseTokens: string[] }> {
   // a write referencing the user, such as a new grant, waits for us and then fails, instead of making our delete of the user fail
   await executor
     .select({ id: users.id })
@@ -365,6 +374,7 @@ export async function removeAccount(
     .where(eq(users.id, userId))
     .for('update')
   const tokenIds = await cancelDeposits(executor, userId)
+  const purchaseTokens = await queueCancellations(executor, userId)
   // a wallet has no owner column. Only its owner issues grants on it, and their grants reference the user without ON DELETE
   await executor
     .delete(wallets)
@@ -378,7 +388,7 @@ export async function removeAccount(
       ),
     )
   await executor.delete(users).where(eq(users.id, userId))
-  return tokenIds
+  return { tokenIds, purchaseTokens }
 }
 
 /**
@@ -420,6 +430,27 @@ async function deleteTokensNow(tokenIds: number[]): Promise<boolean> {
     return (await deleteQueuedTokens(tokenIds)).length === 0
   } catch (err) {
     log.error(err, 'Failed to delete the tokens of cancelled deposits')
+    return false
+  }
+}
+
+/**
+ * Cancel the queued Google Play subscriptions `purchaseTokens`, once the deletion that queued them is committed
+ *
+ * The deletion is done, so a failure here must not fail the request. The renewal timer retries every queued subscription
+ *
+ * @returns False if Google failed to cancel one
+ */
+async function cancelSubscriptionsNow(
+  purchaseTokens: string[],
+): Promise<boolean> {
+  try {
+    return (await cancelQueuedSubscriptions(purchaseTokens)).length === 0
+  } catch (err) {
+    log.error(
+      err,
+      'Failed to cancel the Google Play subscriptions of a deleted account',
+    )
     return false
   }
 }
@@ -537,7 +568,10 @@ export const PROOF_RETENTION = Duration.fromObject({ days: 30 }).toMillis()
 /**
  * What support sees of an account, once its owner proved it is theirs
  */
-export interface AccountStatus extends Omit<Payment, 'createdAt'> {
+export interface AccountStatus extends Omit<
+  Payment,
+  'createdAt' | 'store' | 'activeUntil'
+> {
   username: string
   /**
    * See `users.storageLimitMb`
@@ -547,7 +581,7 @@ export interface AccountStatus extends Omit<Payment, 'createdAt'> {
 
 const accountStatus = {
   username: users.username,
-  paidUntil: users.paidUntil,
+  paidUntil,
   lifetime: users.lifetime,
   readableUntil: users.readableUntil,
   storageLimitMb: users.storageLimitMb,

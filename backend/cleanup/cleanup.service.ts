@@ -16,12 +16,14 @@ import {
   records,
   recordLabels,
   sessions,
+  storeSubscriptions,
   supportProofs,
   users,
   walletGrants,
   wallets,
 } from '../db/schema'
 import { ACCOUNT_RETENTION, NEVER_PAID_RETENTION } from '../lib/shared'
+import { foldEndedSubscriptions } from '../stores/stores.service'
 import { forgetGoneDomains, recountWallets } from '../sync/storage'
 import { PROOF_RETENTION, removeAccount } from '../users/users.service'
 
@@ -40,6 +42,8 @@ export const CLEANUP_LOCK = 0x6e74_3163 // "nt1c"
 /**
  * Hard delete the rows no client can bring back, the expired sessions, the deposits nobody pays any more, the support proofs nobody took, and the accounts that stopped paying. An account is deleted `ACCOUNT_RETENTION` after its paid time ended, or `NEVER_PAID_RETENTION` after it signed up if it never paid and has no deposit
  *
+ * A store subscription that ended more than `GRACE_PERIOD` ago is forgotten. Its end date moves into `users.paidUntil`, rounded down
+ *
  * A deleted row whose parent isn't deleted stays as a tombstone, so last-write-wins can still refuse a stale edit of it. Every step is idempotent
  *
  * @param cutoff Rows stored before it count as older than `RETENTION`
@@ -57,8 +61,11 @@ export async function cleanUp(
       return false
     }
 
+    // before looking for expired accounts, so an ended store subscription already counts in `paidUntil`
+    await foldEndedSubscriptions(tx)
+
     // we lock the accounts and check them again under the lock, so a payment arriving meanwhile keeps its account
-    // removeAccount also deletes the wallets each account owns, shared ones included. the PostFinance tokens stay queued, and the renewal timer deletes them
+    // removeAccount also deletes the wallets each account owns, shared ones included. the PostFinance tokens and Google Play subscriptions stay queued, and the renewal timer handles them
     // an account that lost its lifetime to a refund has a `paidUntil`, even if it never paid
     const expiredAccounts = await tx
       .select({ id: users.id })
@@ -81,6 +88,12 @@ export async function cleanUp(
             ),
           ),
           or(isNull(users.readableUntil), lt(users.readableUntil, new Date())),
+          notExists(
+            tx
+              .select({ id: storeSubscriptions.id })
+              .from(storeSubscriptions)
+              .where(eq(storeSubscriptions.userId, users.id)),
+          ),
         ),
       )
       .for('update')

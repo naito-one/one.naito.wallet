@@ -1,4 +1,4 @@
-import { Duration } from 'luxon'
+import { DateTime, Duration } from 'luxon'
 import { randomInt } from 'node:crypto'
 import { extendedPaidUntil } from './shared'
 
@@ -17,4 +17,16 @@ export function creditedPaidUntil(
   time: Duration,
 ): Date {
   return extendedPaidUntil(paidUntil, time, randomInt(MAX_EXTRA_DAYS + 1))
+}
+
+/**
+ * Get the `paidUntil` to keep for a store subscription that ended at `expiresAt`, once we forget the subscription
+ *
+ * Rounded down to midnight, then up to `MAX_EXTRA_DAYS` random days earlier, so `paidUntil` doesn't point at the store's records. Never later, so an account doesn't sync again for a few days
+ */
+export function foldedPaidUntil(expiresAt: Date): Date {
+  return DateTime.fromJSDate(expiresAt, { zone: 'utc' })
+    .startOf('day')
+    .minus({ days: randomInt(MAX_EXTRA_DAYS + 1) })
+    .toJSDate()
 }

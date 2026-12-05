@@ -8,17 +8,17 @@ Tasks for **Gandalf** are marked 👤, tasks for **Claude** are marked 🤖, inv
 
 ## Three builds, three ways to pay
 
-| Build                        | App id                  | Without an account           | Payment for an account                  |
-| ---------------------------- | ----------------------- | ---------------------------- | --------------------------------------- |
-| Google Play                  | `one.naito.wallet.play` | works offline, as on the web | Google Play Billing only                |
-| App Store                    | `one.naito.wallet`      | not offered                  | a yearly App Store subscription, 37 CHF |
-| Open APK, on GitHub Releases | `one.naito.wallet`      | works offline, as on the web | the website's payment methods           |
+| Build                        | App id                  | Without an account           | Payment for an account                                                               |
+| ---------------------------- | ----------------------- | ---------------------------- | ------------------------------------------------------------------------------------ |
+| Google Play                  | `one.naito.wallet.play` | 3 days after the first start | a Google Play subscription, renewing every 3 months at 9 CHF or every year at 36 CHF |
+| App Store                    | `one.naito.wallet`      | 3 days after the first start | a yearly App Store subscription, 37 CHF                                              |
+| Open APK, on GitHub Releases | `one.naito.wallet`      | works offline, as on the web | the website's payment methods                                                        |
 
 All three are free downloads. The store builds never show or link to the website's payment methods, since both stores forbid steering users to another way to pay. An account paid on the website still logs in to every build.
 
-The iOS app opens on login and signup only, and a signup ends on the paywall. The subscription starts with Apple's 3-day free trial, which Apple offers once per Apple ID. The trial is the subscription's first period, so the server treats it like any paid one, with no grace period after it. Once an account's paid time ends, the iOS app opens on the paywall again, which sells only the auto-renewing yearly subscription. The unlock modal's data recovery stays reachable, so the user can still export what they entered. The purchase carries a random token the server maps to the account, and StoreKit hands an interrupted purchase back on the next launch, so the app finishes it then.
+The store apps work without an account for 3 days after their first start, counted on the device, so reinstalling the app starts them again. After that, they open on login and signup only, and the wallets made without an account move to the account. Both pages and the paywall let the user export every wallet on the device instead, so not paying never keeps them from their data. Logging in ends those 3 days for good, the store apps never offer to switch to offline, and a signup ends on the paywall. The subscription starts with the store's 3-day free trial, which each store offers once per store account. The trial is the subscription's first period, so the server treats it like any paid one. Store time has no grace period: it counts a day past its end, a margin for a renewal that reaches the server late, and the app never shows a grace notice for it. Once an account can't read its data any more, the store app opens on the paywall again, which sells only the store's subscription and still offers to delete the account. A read window opened by support lets the user past the paywall to export their data. The subscription page of a store app shows the account's status and opens the store's page to manage or cancel its subscription, and sells nothing. StoreKit hands an interrupted purchase back on the next launch, so the app finishes it then.
 
-The server keeps each store subscription beside the account, takes its expiry date from the store, and learns renewals, cancellations and refunds from the stores' notifications. The account is paid until the later of its web `paidUntil` and its store subscription's expiry.
+Both stores sell the subscription `naito_wallet`, which on Google Play has two base plans, `quarterly` and `yearly`, and the user picks one. A purchase carries an account token, Apple's `appAccountToken` and Google's `obfuscatedAccountId`, which the server derives from the user id and never stores. The server keeps each store subscription beside the account and takes its expiry date from the store, at the claim the app sends after a purchase and at each start, and when a store notification names it. The account is paid until the later of its web `paidUntil` and its store subscriptions' expiry plus a day. Deleting an account cancels its Google Play subscriptions; Apple lets no one but the user cancel, so the delete dialog tells them to.
 
 ## Phase 1: first Android build
 
@@ -68,11 +68,12 @@ The apps add no feature the web app lacks. They integrate what is already there 
 ## Phase 4: store payments
 
 - [x] 🤖 A build flag telling the web app which of the three builds it runs in, for the payment pages and the iOS-only rules: `import.meta.native` is `open`, `play` or `ios`.
-- [ ] 🤖 Server: a table of store subscriptions, verification of a Google purchase token through the Play Developer API and of an Apple signed transaction through Apple's App Store Server Library, and endpoints for Google's real-time developer notifications and Apple's App Store Server Notifications.
-- [ ] 🤖 Clients: the Play subscription page buying through Google Play Billing, and the iOS paywall buying through StoreKit, through a Capacitor plugin that wraps both.
-- [ ] 🤖 The iOS paywall shows the price, the period, the automatic renewal and links to the terms and privacy policy, as App Store guideline 3.1.2 requires.
+- [x] 🤖 Server: a table of store subscriptions, read from the Play Developer API and the App Store Server API, and endpoints for Google's real-time developer notifications and Apple's App Store Server Notifications.
+- [x] 🤖 Clients: a paywall in both store apps, buying through Google Play Billing and StoreKit with `@capgo/native-purchases`, and starting with the store's free trial.
+- [x] 🤖 The paywall shows the price, the period, the automatic renewal and links to the terms and privacy policy, as App Store guideline 3.1.2 requires.
 - [-] 👤 Accept Apple's Paid Apps Agreement and Google's payments profile, with bank and tax details. Enrol in Apple's Small Business Program and check Google's subscription rate, both 15%.
-- [ ] 👤 Create the yearly subscription product in both stores at 37 CHF.
+- [ ] 👤 Create the subscription `naito_wallet` in both stores: yearly at 37 CHF in the App Store, and on Google Play two auto-renewing base plans, `quarterly` at 9 CHF and `yearly` at 36 CHF. Give each a 3-day free trial for new subscribers: an introductory offer in the App Store, and on Google Play a free trial offer on each base plan.
+- [ ] 👤 Set the store secrets on the server, as the README describes. In Google Cloud, point a Pub/Sub push subscription at `https://<domain>/api/stores/google` and pick its topic for real-time developer notifications in the Play Console. In App Store Connect, set the V2 server notification URL to `https://<domain>/api/stores/apple`, for production and sandbox.
 - [ ] 👤 Update the terms of service and privacy policy: a store subscription is billed, renewed, cancelled and refunded by that store under its terms, and Apple or Google learn that the store account bought Naito Wallet.
 - [ ] 👤 Test purchases with Google's license testers and Apple's sandbox accounts.
 

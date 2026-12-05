@@ -344,6 +344,30 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Keeping the Bitcoin in anything more than a desktop wallet.** It is only held until the next monthly cash-out, so Sparrow on a desktop is enough.
 
+### Store subscriptions
+
+**A random account token stored per account, or one per purchase.** Either would put a value in the database for every account that ever opened the paywall, and a table to keep. The token is an HMAC of the user id instead, so it exists for nobody and only the server can link a store purchase to an account.
+
+**Checking the token on every claim.** A purchase made without one, such as through an offer code, could then never be claimed. The token decides only the first claim; after that the stored row's account does, so a subscription can't move between accounts.
+
+**Verifying the notifications' signatures, Apple's JWS chain or Google's Pub/Sub OIDC token.** Both endpoints only read a subscription id and ask the store about a subscription we already hold, so a forged notification can only make us refresh a row with the store's own answer.
+
+**Apple's App Store Server Library and Google's API client.** We need one read endpoint from each store and Google's acknowledge and cancel, which a signed JWT and `fetch` cover in a few dozen lines without two large dependencies.
+
+**RevenueCat or another purchase backend.** It would learn every purchase and its account, which our privacy policy would have to name, for verification we can do ourselves.
+
+**Keeping an ended store subscription forever.** Its exact expiry ties the account to a store purchase. The cleanup moves it into `paidUntil`, rounded down and up to 6 days earlier, never later, so an ended account isn't reactivated.
+
+**Cancelling an App Store subscription when the account is deleted.** Apple gives developers no way to, so the delete dialog tells the user to cancel it in their settings.
+
+**A grace period on store time.** Its notice would link to the paywall, which locks the app rather than offering a payment, and the stores already give their own grace while they retry a payment. Store time keeps syncing one day after its end, so a renewal that reaches the server late doesn't lock a paying user out.
+
+**A server-granted trial at signup.** Each store's free trial already gives the first 3 days, once per store account, and lets the store charge at its end. A trial of our own would give a new one to every new account.
+
+**Unlimited offline use in the store apps.** The store apps are a subscription product, so offline use lasts 3 days, counted on the device, and the paywall replaces it after that. The open APK and the web keep it for good. Counting the 3 days on the server would need an account, and a reinstall restarting them costs us nothing. Apple may refuse an app that asks for an account before it can be tried at all (guideline 5.1.1), which is why the 3 days exist.
+
+**Warning a Play user who already has web time before they subscribe.** Store time and web time count side by side, and the Play app can't point to the website's payment methods anyway.
+
 ### Content-Security-Policy
 
 **Allowing Nuxt's inline scripts with nonces or hashes.** WEBCAT signs the policy and refuses a page whose header differs from it, so the header can't change per response, which rules out nonces. Hashes would change with every build, because the scripts carry the build's runtime config, and Encore reads a static endpoint's headers from the source as literals. So the build moves each inline script into a file under `/_nuxt/`, which `script-src 'self'` allows, and the policy stays the same across builds.

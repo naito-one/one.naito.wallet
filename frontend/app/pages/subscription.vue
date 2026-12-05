@@ -2,8 +2,8 @@
 import type { Instructions } from '~/components/deposit/InstructionsModal.vue'
 import type { deposits } from '~/lib/client'
 import { authenticatedClient, lockedSession, session } from '~/lib/session'
-import { naitoOne } from '~/lib/naitoOne'
 import { MONTHLY_PRICE, type PaymentMethodName } from '~/lib/shared'
+import { buildStore, manageStoreSubscription } from '~/lib/store'
 import { subscription } from '~/lib/subscription'
 
 const localePath = useLocalePath()
@@ -57,15 +57,26 @@ const status = computed(() => {
   }
 })
 
-const paymentsOff = computed(() => subscription.value?.payments === false)
+// the store apps sell nothing here. Google and Apple forbid showing any other way to pay, and their paywall sells the store's subscription
+const paymentsOff = computed(
+  () => !buildStore && subscription.value?.payments === false,
+)
 
-const priceFormatted = computed(() =>
+const price = computed(() =>
   (MONTHLY_PRICE / 100).toLocaleString(numberLocale.value, {
     style: 'currency',
     currency: 'CHF',
     maximumFractionDigits: 0,
   }),
 )
+
+/**
+ * Store managing the user's subscription, when it isn't this build's store. Null otherwise
+ */
+const otherStore = computed(() => {
+  const store = subscription.value?.store
+  return store && store !== buildStore ? store : null
+})
 
 const makingDeposit = ref(false)
 const switchingOffline = ref(false)
@@ -88,9 +99,12 @@ async function loadPending() {
   }
 }
 
-onMounted(loadPending)
-// a credited payment changes the subscription, and also deletes or moves its deposit
-watch(subscription, loadPending)
+// a store build takes no deposits
+if (!buildStore) {
+  onMounted(loadPending)
+  // a credited payment changes the subscription, and also deletes or moves its deposit
+  watch(subscription, loadPending)
+}
 
 function onCreated(method: PaymentMethodName, deposit: deposits.DepositView) {
   pending.value = [...(pending.value ?? []), deposit]
@@ -154,71 +168,32 @@ function onCancelled(id: string) {
         :description="t('pages.subscription.paymentsOff.description')"
         class="mt-1 max-w-sm"
       />
-      <section
-        v-if="!subscription!.lifetime || paymentsOff"
+      <UAlert
+        v-if="otherStore"
+        icon="material-symbols:info-outline-rounded"
+        color="neutral"
+        variant="subtle"
+        :description="t(`pages.subscription.managedInStore.${otherStore}`)"
+        class="mt-3 max-w-sm"
+      />
+      <UButton
+        v-if="buildStore && subscription!.store === buildStore"
+        variant="soft"
+        class="mt-6"
+        icon="material-symbols:open-in-new-rounded"
+        @click="manageStoreSubscription"
+        >{{ t(`pages.subscription.offer.manage.${buildStore}`) }}</UButton
+      >
+      <SubscriptionOffer
+        v-if="!buildStore && (!subscription!.lifetime || paymentsOff)"
         :inert="paymentsOff"
-        class="border-accented dark:bg-elevated mt-6 w-full max-w-sm rounded-xl border p-6 xl:mt-12"
+        :amount="price"
+        :period="t('pages.subscription.offer.perMonth')"
+        free-features
+        :tag-line="$t('components.subscriptionOffer.tagline')"
+        class="mt-6 xl:mt-12"
         :class="paymentsOff ? 'opacity-50' : ''"
       >
-        <h4 class="mb-1 text-2xl font-medium">
-          {{ t('pages.subscription.offer.tagline') }}
-        </h4>
-        <p>
-          <span class="text-highlighted text-4xl font-bold">{{
-            priceFormatted
-          }}</span
-          ><span class="text-muted text-2xl">{{
-            t('pages.subscription.offer.perMonth')
-          }}</span>
-        </p>
-        <p class="text-dimmed text-sm">
-          {{ t('pages.subscription.offer.note') }}
-        </p>
-        <div class="border-accented my-6 w-full border-t"></div>
-        <ul class="flex flex-col gap-1.5">
-          <li class="text-muted flex items-center gap-1.5">
-            <UIcon
-              name="material-symbols:account-balance-wallet-outline"
-            /><span>{{ t('pages.subscription.offer.freeFeatures') }}</span>
-          </li>
-          <li class="flex items-center gap-1.5">
-            <UIcon
-              name="material-symbols:domino-mask-outline"
-              class="wallet-primary"
-            /><span>{{ t('pages.subscription.offer.zeroTrust') }}</span>
-          </li>
-          <li class="flex items-center gap-1.5">
-            <UIcon
-              name="material-symbols:encrypted-outline-rounded"
-              class="wallet-primary"
-            /><span>{{ t('pages.subscription.offer.e2ee') }}</span>
-          </li>
-          <li class="flex items-center gap-1.5">
-            <UIcon
-              name="material-symbols:sync-alt-rounded"
-              class="wallet-primary"
-            /><span>{{ t('pages.subscription.offer.sync') }}</span>
-          </li>
-          <li class="flex items-center gap-1.5">
-            <UIcon
-              name="material-symbols:share-outline"
-              class="wallet-primary"
-            /><span>{{ t('pages.subscription.offer.share') }}</span>
-          </li>
-          <li class="flex items-center gap-1.5">
-            <UIcon
-              name="material-symbols:database-outline"
-              class="wallet-primary"
-            /><span>{{ t('pages.subscription.offer.storage') }}</span
-            ><IconLink
-              :label="t('pages.subscription.offer.storageDetails')"
-              class="flex size-6 items-center justify-center"
-              :to="naitoOne.storageLimit"
-              target="_blank"
-              ><UIcon name="material-symbols:info-outline-rounded"
-            /></IconLink>
-          </li>
-        </ul>
         <UButton
           variant="soft"
           block
@@ -227,8 +202,13 @@ function onCancelled(id: string) {
           @click="makingDeposit = true"
           >{{ t('pages.subscription.offer.addTime') }}</UButton
         >
-      </section>
-      <UTooltip arrow :text="t('pages.subscription.switchOfflineTooltip')">
+      </SubscriptionOffer>
+      <!-- the store apps always need an account -->
+      <UTooltip
+        v-if="!buildStore"
+        arrow
+        :text="t('pages.subscription.switchOfflineTooltip')"
+      >
         <UButton
           variant="outline"
           color="neutral"

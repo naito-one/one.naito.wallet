@@ -170,6 +170,17 @@ CREATE TABLE "signup_invites" (
 	CONSTRAINT "signup_invites_username_unique" UNIQUE("username")
 );
 --> statement-breakpoint
+CREATE TABLE "store_cancellations" (
+	"purchase_token" text PRIMARY KEY NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "store_subscriptions" (
+	"id" text PRIMARY KEY NOT NULL,
+	"store" text NOT NULL,
+	"user_id" uuid NOT NULL,
+	"expires_at" timestamp with time zone NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "support_proofs" (
 	"code" text PRIMARY KEY NOT NULL,
 	"user_id" uuid NOT NULL,
@@ -248,6 +259,7 @@ ALTER TABLE "records" ADD CONSTRAINT "records_category_id_categories_id_fk" FORE
 ALTER TABLE "records" ADD CONSTRAINT "records_debt_id_debts_id_fk" FOREIGN KEY ("debt_id") REFERENCES "public"."debts"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "records" ADD CONSTRAINT "records_planned_id_planned_id_fk" FOREIGN KEY ("planned_id") REFERENCES "public"."planned"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "sessions" ADD CONSTRAINT "sessions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "store_subscriptions" ADD CONSTRAINT "store_subscriptions_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "support_proofs" ADD CONSTRAINT "support_proofs_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "wallet_grants" ADD CONSTRAINT "wallet_grants_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "wallet_grants" ADD CONSTRAINT "wallet_grants_wallet_id_wallets_id_fk" FOREIGN KEY ("wallet_id") REFERENCES "public"."wallets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -273,5 +285,7 @@ CREATE INDEX "records_category_id_index" ON "records" USING btree ("category_id"
 CREATE INDEX "records_debt_id_index" ON "records" USING btree ("debt_id");--> statement-breakpoint
 CREATE INDEX "records_planned_id_index" ON "records" USING btree ("planned_id");--> statement-breakpoint
 CREATE INDEX "sessions_user_id_index" ON "sessions" USING btree ("user_id");--> statement-breakpoint
+CREATE INDEX "store_subscriptions_user_id_index" ON "store_subscriptions" USING btree ("user_id");--> statement-breakpoint
+CREATE INDEX "store_subscriptions_expires_at_index" ON "store_subscriptions" USING btree ("expires_at");--> statement-breakpoint
 CREATE INDEX "wallet_grants_wallet_id_index" ON "wallet_grants" USING btree ("wallet_id");--> statement-breakpoint
 CREATE INDEX "wallet_grants_granted_by_index" ON "wallet_grants" USING btree ("granted_by");

@@ -5,6 +5,7 @@ import { coercedString, runAfterRedraw } from '~/utils'
 import { requestPersistence } from '~/db/database'
 import { lockedSession, login, session, unlock } from '~/lib/session'
 import { naitoOne } from '~/lib/naitoOne'
+import { offlineAllowed } from '~/lib/store'
 
 definePageMeta({
   layout: 'logged-out',
@@ -14,6 +15,7 @@ const { t } = useI18n()
 const failed = useErrorToast()
 const welcome = useOpenBetaToast()
 const route = useRoute()
+const offlineTrialEnded = useOfflineTrialEnded()
 const afterLogin = useAfterLogin()
 
 if (session.value) {
@@ -146,6 +148,14 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       target="_blank"
       >{{ $t('pages.login.passwordForgotten') }}</UButton
     >
+    <WalletExportAll
+      v-if="offlineTrialEnded"
+      :label="$t('general.recoverData')"
+      color="neutral"
+      variant="soft"
+      block
+      class="mt-2"
+    />
 
     <div class="mt-6 flex gap-2 text-center">
       <ULink
@@ -153,7 +163,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
         :to="{ path: '/signup', query: route.query }"
         >{{ $t('pages.login.createAccount') }}</ULink
       >
-      <ULink class="text-primary underline" to="/">{{
+      <ULink v-if="offlineAllowed()" class="text-primary underline" to="/">{{
         $t('pages.login.noAccount')
       }}</ULink>
     </div>

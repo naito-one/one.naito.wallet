@@ -122,10 +122,11 @@ export function lockWallet(
     const now = new Date()
     // a rotation that already holds the lock may resume through the grace period, so it releases the lock instead of blocking the other holders
     const allowed =
-      (await lockHolder(tx, walletId)) === caller.sessionId
-        ? accountActive
-        : paidUp
-    if (!payment || !allowed(payment.paidUntil, payment.lifetime, now)) {
+      payment &&
+      ((await lockHolder(tx, walletId)) === caller.sessionId
+        ? accountActive(payment.activeUntil, payment.lifetime, now)
+        : paidUp(payment.paidUntil, payment.lifetime, now))
+    if (!allowed) {
       return 'payment_required'
     }
     const insert = tx

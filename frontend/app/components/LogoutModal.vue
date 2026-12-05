@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { buildStore } from '~/lib/store'
 import { deletionDate } from '~/lib/subscription'
 
 const { open, busy, pending, revoked, rotating, onConfirm } = useLogout()
@@ -25,7 +26,7 @@ function onSwitchOffline() {
           {{ $t('components.logoutModal.revoked', revoked) }}
         </p>
         <SubscriptionOfflineAlert
-          v-if="deletionDate"
+          v-if="deletionDate && !buildStore"
           :description="
             $t('components.logoutModal.deletion', {
               date: deletionDate.toLocaleDateString(localeProperties.language),

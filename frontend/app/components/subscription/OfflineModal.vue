@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { subscription } from '~/lib/subscription'
 import { deleteAndSwitchToOffline, session } from '~/lib/session'
 import { runAfterRedraw } from '~/utils'
 
@@ -82,6 +83,9 @@ async function onSwitch() {
           <li>{{ $t('components.subscriptionOfflineModal.account') }}</li>
           <li>{{ $t('general.accountDeletion.shared') }}</li>
           <li>{{ $t('general.accountDeletion.paidTime') }}</li>
+          <li v-if="subscription?.store === 'apple'">
+            {{ $t('general.accountDeletion.appleSubscription') }}
+          </li>
         </ul>
         <UAlert
           v-if="incomplete && incomplete.length > 0"

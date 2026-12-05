@@ -10,6 +10,10 @@ const config: CapacitorConfig = {
   android: { minWebViewVersion: 111 },
   // the splash screen's colour, until the page draws its own background
   backgroundColor: '#1d161e',
+  plugins: {
+    // StoreKit hands a purchase back until we finish it, which we do once the server claimed it
+    NativePurchases: { autoFinishTransactions: false },
+  },
   // the app loads the dev server instead of its bundled pages. see `scripts/android.sh --live`
   ...(process.env.LIVE_RELOAD && {
     server: { url: 'http://localhost:3000', cleartext: true },

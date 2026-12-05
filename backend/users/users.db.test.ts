@@ -541,7 +541,7 @@ describe('deleteAccount', () => {
     })
     await fixtures.grant({ userId, walletId: theirs, grantedBy: peerId })
 
-    expect(await deleteAccount(userId)).toBe(true)
+    expect((await deleteAccount(userId)).tokensDeleted).toBe(true)
 
     const left = await db
       .select({ id: wallets.id })
@@ -562,7 +562,7 @@ describe('deleteAccount', () => {
     const userId = await fixtures.user()
     const tokenId = await recurringDeposit(userId)
 
-    expect(await deleteAccount(userId)).toBe(true)
+    expect((await deleteAccount(userId)).tokensDeleted).toBe(true)
 
     expect(deleteToken).toHaveBeenCalledWith(tokenId)
     expect(await queued([tokenId])).toEqual([])
@@ -576,7 +576,7 @@ describe('deleteAccount', () => {
     )
 
     try {
-      expect(await deleteAccount(userId)).toBe(false)
+      expect((await deleteAccount(userId)).tokensDeleted).toBe(false)
 
       expect(await db.select().from(users).where(eq(users.id, userId))).toEqual(
         [],

@@ -37,6 +37,7 @@ export default class Client {
     public readonly invites: invites.ServiceClient
     public readonly sessions: sessions.ServiceClient
     public readonly spa: spa.ServiceClient
+    public readonly stores: stores.ServiceClient
     public readonly sync: sync.ServiceClient
     public readonly users: users.ServiceClient
     public readonly wallets: wallets.ServiceClient
@@ -59,6 +60,7 @@ export default class Client {
         this.invites = new invites.ServiceClient(base)
         this.sessions = new sessions.ServiceClient(base)
         this.spa = new spa.ServiceClient(base)
+        this.stores = new stores.ServiceClient(base)
         this.sync = new sync.ServiceClient(base)
         this.users = new users.ServiceClient(base)
         this.wallets = new wallets.ServiceClient(base)
@@ -440,6 +442,68 @@ export namespace spa {
 }
 
 /**
+ * Subscriptions bought in the Google Play and App Store builds: the account token a purchase carries, the claim that counts a subscription towards its account's paid time, and the stores' notifications of renewals, cancellations and refunds (docs/security-whitepaper.md, Section 9)
+ */
+export namespace stores {
+    export interface AccountToken {
+        /**
+         * The token a store purchase of the caller carries, as Apple's `appAccountToken` and Google's `obfuscatedAccountId`
+         */
+        token: string
+    }
+
+    export interface ClaimRequest {
+        store: lib.StoreName
+        /**
+         * Google's `purchaseToken`, or the id of any transaction of the Apple subscription
+         */
+        id: string
+    }
+
+    export class ServiceClient {
+        private baseClient: BaseClient
+
+        constructor(baseClient: BaseClient) {
+            this.baseClient = baseClient
+            this.appleNotification = this.appleNotification.bind(this)
+            this.claim = this.claim.bind(this)
+            this.googleNotification = this.googleNotification.bind(this)
+            this.token = this.token.bind(this)
+        }
+
+        /**
+         * App Store Server Notifications V2
+         */
+        public async appleNotification(method: "POST", body?: RequestInit["body"], options?: CallParameters): Promise<globalThis.Response> {
+            return this.baseClient.callAPI(method, `/api/stores/apple`, body, options)
+        }
+
+        /**
+         * Count a store subscription towards the caller's paid time. Called after a purchase, and at every start of a store build
+         */
+        public async claim(params: ClaimRequest): Promise<void> {
+            await this.baseClient.callTypedAPI("POST", `/api/stores/subscriptions`, JSON.stringify(params))
+        }
+
+        /**
+         * Google Play's real-time developer notifications, pushed by a Pub/Sub push subscription
+         */
+        public async googleNotification(method: "POST", body?: RequestInit["body"], options?: CallParameters): Promise<globalThis.Response> {
+            return this.baseClient.callAPI(method, `/api/stores/google`, body, options)
+        }
+
+        /**
+         * Get the token the caller's store purchases carry, right before a purchase
+         */
+        public async token(): Promise<AccountToken> {
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI("GET", `/api/stores/token`)
+            return await resp.json() as AccountToken
+        }
+    }
+}
+
+/**
  * Realtime synchronisation of every registered table between Postgres and connected clients, over one WebSocket per table and domain
  */
 export namespace sync {
@@ -660,12 +724,17 @@ export namespace users {
         payments: boolean
 
         /**
+         * The stores the server can read subscriptions from
+         */
+        stores: lib.StoreName[]
+
+        /**
          * When the open beta ends. Null outside the open beta
          */
         openBetaEnd: string | null
 
         /**
-         * End of the time paid for. Null if the user never paid
+         * End of the time paid for, through the website or a store. Null if the user never paid
          */
         paidUntil: string | null
 
@@ -679,6 +748,11 @@ export namespace users {
          * See `users.createdAt`
          */
         createdAt: string | null
+
+        /**
+         * The store of the user's subscription that ends last. Null if they have none
+         */
+        store: lib.StoreName | null
     }
 
     export interface DeleteAccountResponse {
@@ -686,6 +760,11 @@ export namespace users {
          * False if PostFinance failed to delete the card of a recurring payment. We keep trying, but the user may have to ask us to cancel it
          */
         tokensDeleted: boolean
+
+        /**
+         * False if Google failed to cancel a Google Play subscription. We keep trying, but the user may have to cancel it in Google Play
+         */
+        subscriptionsCancelled: boolean
     }
 
     export interface GeneratedUsername {
@@ -1064,6 +1143,8 @@ export namespace lib {
      * literal unions, because Encore's parser can't read a type derived from a value in an API type
      */
     export type PaymentMethodName = "iban" | "cash" | "card" | "twint" | "postfinance-pay" | "btcpay"
+
+    export type StoreName = "google" | "apple"
 }
 
 

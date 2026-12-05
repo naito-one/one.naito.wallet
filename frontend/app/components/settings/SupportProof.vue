@@ -53,17 +53,9 @@ async function onSubmit() {
 </script>
 <template>
   <section class="w-full">
-    <h2 class="text-center text-2xl">
-      {{ $t('components.settingsSupportProof.title') }}
-    </h2>
-    <UButton
-      block
-      color="neutral"
-      variant="soft"
-      class="mt-6"
-      @click="open = true"
-      >{{ $t('components.settingsSupportProof.open') }}</UButton
-    >
+    <UButton block color="neutral" variant="soft" @click="open = true">{{
+      $t('components.settingsSupportProof.title')
+    }}</UButton>
     <UModal
       v-model:open="open"
       :dismissible="!busy"

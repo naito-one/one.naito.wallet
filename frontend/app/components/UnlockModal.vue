@@ -68,7 +68,7 @@ async function onSubmit() {
     <template #actions>
       <UTooltip :text="$t('components.unlockModal.recoverTooltip')">
         <WalletExportAll
-          :label="$t('components.unlockModal.recover')"
+          :label="$t('general.recoverData')"
           :disabled="busy"
           color="neutral"
           variant="soft"

@@ -18,6 +18,7 @@ import {
   records,
   recordLabels,
   sessions,
+  storeSubscriptions,
   supportProofs,
   users,
   walletGrants,
@@ -467,6 +468,87 @@ describe('cleanUp', () => {
           .from(postFinanceTokenDeletions)
           .where(eq(postFinanceTokenDeletions.tokenId, tokenId)),
       ).toEqual([{ tokenId }])
+    })
+  })
+
+  it('keeps an account whose store subscription still counts, whatever its web paid time', async () => {
+    await rolledBack(async (tx) => {
+      const userId = await createFixtures(tx).user({
+        paidUntil: DateTime.utc().minus({ days: 400 }).toJSDate(),
+      })
+      await tx.insert(storeSubscriptions).values({
+        id: 'running',
+        store: 'google',
+        userId,
+        expiresAt: DateTime.utc().plus({ days: 30 }).toJSDate(),
+      })
+
+      await cleanUp(tx, await now(tx))
+
+      expect(await ids(tx, users, [userId])).toEqual([userId])
+    })
+  })
+
+  it('moves a store subscription into paidUntil once its grace period ended, a few days earlier and at midnight, and forgets it', async () => {
+    await rolledBack(async (tx) => {
+      const fixtures = createFixtures(tx)
+      const userId = await fixtures.user({ paidUntil: null })
+      const graceUserId = await fixtures.user({ paidUntil: null })
+      const ended = DateTime.utc().minus({ days: 8 }).toJSDate()
+      const inGrace = DateTime.utc().minus({ days: 6 }).toJSDate()
+      await tx.insert(storeSubscriptions).values([
+        { id: 'ended', store: 'apple', userId, expiresAt: ended },
+        {
+          id: 'in grace',
+          store: 'google',
+          userId: graceUserId,
+          expiresAt: inGrace,
+        },
+      ])
+
+      await cleanUp(tx, await now(tx))
+
+      const [user] = await tx
+        .select({ paidUntil: users.paidUntil })
+        .from(users)
+        .where(eq(users.id, userId))
+      const paidUntil = DateTime.fromJSDate(user!.paidUntil!, { zone: 'utc' })
+      expect(paidUntil.equals(paidUntil.startOf('day'))).toBe(true)
+      expect(paidUntil.toJSDate() <= ended).toBe(true)
+      expect(
+        paidUntil.toJSDate() >
+          DateTime.fromJSDate(ended).minus({ days: 8 }).toJSDate(),
+      ).toBe(true)
+      expect(
+        (
+          await tx
+            .select({ id: storeSubscriptions.id })
+            .from(storeSubscriptions)
+        )
+          .map(({ id }) => id)
+          .filter((id) => id === 'ended' || id === 'in grace'),
+      ).toEqual(['in grace'])
+    })
+  })
+
+  it('keeps the later web paid time when it moves a store subscription into paidUntil', async () => {
+    await rolledBack(async (tx) => {
+      const paidUntil = DateTime.utc().plus({ days: 30 }).toJSDate()
+      const userId = await createFixtures(tx).user({ paidUntil })
+      await tx.insert(storeSubscriptions).values({
+        id: 'ended',
+        store: 'apple',
+        userId,
+        expiresAt: DateTime.utc().minus({ days: 8 }).toJSDate(),
+      })
+
+      await cleanUp(tx, await now(tx))
+
+      const [user] = await tx
+        .select({ paidUntil: users.paidUntil })
+        .from(users)
+        .where(eq(users.id, userId))
+      expect(user!.paidUntil).toEqual(paidUntil)
     })
   })
 

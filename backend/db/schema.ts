@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import * as p from 'drizzle-orm/pg-core'
+import type { StoreName } from '../lib/shared'
 
 const defaultUuid = sql`uuidv4()`
 
@@ -231,6 +232,41 @@ export const postFinanceTokenDeletions = p.pgTable(
     tokenId: p.bigint('token_id', { mode: 'number' }).primaryKey(),
   },
 )
+
+/**
+ * Subscriptions bought through Google Play or the App Store, while they still count towards their account's paid time (docs/security-whitepaper.md, Section 9). Never synced
+ *
+ * The cleanup moves an ended subscription into `users.paidUntil` and deletes it, so we don't keep the link between the account and the store's records
+ */
+export const storeSubscriptions = p.pgTable(
+  'store_subscriptions',
+  {
+    /**
+     * Google's `purchaseToken`, or Apple's `originalTransactionId`
+     */
+    id: p.text().primaryKey(),
+    store: p.text().$type<StoreName>().notNull(),
+    userId: p
+      .uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /**
+     * End of the time paid for, as the store last told us
+     */
+    expiresAt: p.timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [p.index().on(table.userId), p.index().on(table.expiresAt)],
+)
+
+/**
+ * Google Play subscriptions of deleted accounts, whose renewals we still have to cancel. Never linked to a user
+ */
+export const storeCancellations = p.pgTable('store_cancellations', {
+  /**
+   * Google's `purchaseToken`
+   */
+  purchaseToken: p.text('purchase_token').primaryKey(),
+})
 
 /**
  * Logged-in clients. We only store a hash of the bearer token, so a database dump can't be used to log in

@@ -58,6 +58,11 @@ PostFinanceSpaceId: "<space id>"
 PostFinanceUserId: "<application user id>"
 PostFinanceAuthKey: "<authentication key>"
 AdminToken: "<token>"
+StoreAccountKey: "<random key>"
+PlayServiceAccount: "<service account JSON key>"
+AppStoreIssuerId: "<issuer id>"
+AppStoreKeyId: "<key id>"
+AppStorePrivateKey: "<PEM text of the .p8 key>"
 ```
 
 - **The PostFinance secrets** come from a PostFinance Checkout test space. Without all three, the server takes no payments and every new account gets lifetime. In the space:
@@ -65,6 +70,7 @@ AdminToken: "<token>"
   2. Activate one payment method configuration for each method the app offers: card (Visa and Mastercard), TWINT and PostFinance Pay.
   3. Add a webhook URL pointing at `https://<domain>/api/deposits/postfinance`, with the domain of the environment that uses the space.
   4. Add two webhook listeners on that URL, both with payload signing on and "Notify Every Change" off: one on the Transaction entity at the states `FULFILL` and `FAILED`, one on the Refund entity at the state `SUCCESSFUL`.
+- **The store secrets** let the server sell the subscription through Google Play and the App Store. `StoreAccountKey` is any random string, such as 32 bytes in base64; changing it later stops older purchases from being restored on a new device. A store sells nothing without `StoreAccountKey` and its own secrets: `PlayServiceAccount` is the JSON key of a Google Cloud service account invited to the Play Console with permission to view financial data and manage orders, and the three `AppStore*` secrets are an App Store Connect in-app purchase key.
 - **`AdminToken`** is what admin requests send in `X-Admin-Token`. Generate one with `npm run admin-token:generate` from `backend/`. A request that reads it while it is missing fails with a 500.
 
 The bank account shown for bank and cash deposits is built into the frontend from `NUXT_PUBLIC_DEPOSIT_*` variables. Copy `frontend/.env.example` to `frontend/.env`, whose placeholders are enough to develop with.
