@@ -225,6 +225,12 @@ html.dark {
   color-scheme: dark;
 }
 
+/* the Android WebView keeps a placeholder's old colour after the colour mode changes, until the input is touched. a selector naming the mode class makes switching it restyle every placeholder */
+html.light ::placeholder,
+html.dark ::placeholder {
+  color: var(--ui-text-dimmed);
+}
+
 /* shown only by a browser without JavaScript, through the `<noscript>` style in nuxt.config.ts. it then takes the display its other classes give it */
 .noscript-only {
   display: none;
