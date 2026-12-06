@@ -16,7 +16,11 @@ import {
 } from '~/lib/shared'
 import type { deposits } from '~/lib/client'
 import { authenticatedClient } from '~/lib/session'
-import { rememberOrder, subscription } from '~/lib/subscription'
+import {
+  refreshSubscription,
+  rememberOrder,
+  subscription,
+} from '~/lib/subscription'
 import { btcpayCheckout, runAfterRedraw } from '~/utils'
 import Iban from './method/iban.vue'
 import Twint from './method/twint.vue'
@@ -232,10 +236,28 @@ const busy = ref(false)
  */
 const redirecting = ref(false)
 
+/**
+ * Close the modal when the user comes back without paying, and ask the server whether a payment arrived meanwhile
+ */
+function onReturn() {
+  if (!redirecting.value) {
+    return
+  }
+  redirecting.value = false
+  open.value = false
+  void refreshSubscription()
+}
+
 // pressing Back on the provider's page can restore this page from the back/forward cache, with the redirect notice still shown
 useEventListener(window, 'pageshow', (event) => {
   if (event.persisted) {
-    redirecting.value = false
+    onReturn()
+  }
+})
+// a native app opens the provider's page in the browser. this page stays loaded and becomes visible again when the user switches back
+useEventListener(document, 'visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    onReturn()
   }
 })
 

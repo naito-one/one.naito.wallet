@@ -59,7 +59,6 @@
     "@electric-sql/pglite-tools": "0.4.8",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@fontsource-variable/momo-trust-sans": "^5.3.0",
-    "@fontsource/bokor": "^5.3.0",
     "@fontsource/momo-trust-display": "^5.3.0",
     "@iconify-json/material-symbols": "^1.2.92",
     "@iconify-json/tabler": "^1.2.41",

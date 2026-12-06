@@ -1,4 +1,4 @@
-// render the web app's manifest icons, the Apple touch icon and the Android and iOS apps' icons from the favicon SVG
+// render the favicon ICO, the web app's manifest icons, the Apple touch icon and the Android and iOS apps' icons from the favicon SVG
 // the logo is drawn in white, on the primary gradient for the app icons and on a dark background for the splash screens
 // usage: node scripts/icons.mjs, from the repo root
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -113,6 +113,34 @@ await render(join(webDir, 'android-chrome-512x512.png'), 512, 'rounded')
 await render(join(webDir, 'android-chrome-maskable-512x512.png'), 512, 'square')
 await render(join(webDir, 'apple-touch-icon.png'), 180, 'square')
 await render(join(iosIcons, 'AppIcon-512@2x.png'), 1024, 'square')
+
+// browsers without SVG favicons, such as Firefox for Android, show the ICO on their own background, so the logo stays white on transparent
+const icoSizes = [16, 32, 48]
+const icoImages = await Promise.all(
+  icoSizes.map((size) =>
+    sharp(withViewBox(logoViewBox(0.9), size))
+      .png({ compressionLevel: 9 })
+      .toBuffer(),
+  ),
+)
+const icoHeader = Buffer.alloc(6 + 16 * icoSizes.length)
+icoHeader.writeUInt16LE(1, 2) // type: icon
+icoHeader.writeUInt16LE(icoSizes.length, 4)
+let icoOffset = icoHeader.length
+icoSizes.forEach((size, i) => {
+  const entry = 6 + 16 * i
+  icoHeader.writeUInt8(size, entry)
+  icoHeader.writeUInt8(size, entry + 1)
+  icoHeader.writeUInt16LE(1, entry + 4) // colour planes
+  icoHeader.writeUInt16LE(32, entry + 6) // bits per pixel
+  icoHeader.writeUInt32LE(icoImages[i].length, entry + 8)
+  icoHeader.writeUInt32LE(icoOffset, entry + 12)
+  icoOffset += icoImages[i].length
+})
+writeFileSync(
+  join(webDir, 'favicon.ico'),
+  Buffer.concat([icoHeader, ...icoImages]),
+)
 
 // the iOS launch screen lists the same image three times, once per scale
 const splashSize = 2732

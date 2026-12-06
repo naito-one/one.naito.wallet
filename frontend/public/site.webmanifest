@@ -1,7 +1,7 @@
 {
   "id": "/",
   "name": "Naito Wallet",
-  "short_name": "Wallet",
+  "short_name": "Naito Wallet",
   "description": "Local-first, end-to-end encrypted money tracking",
   "start_url": "/",
   "scope": "/",

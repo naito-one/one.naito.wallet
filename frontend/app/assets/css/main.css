@@ -1,7 +1,6 @@
 @import 'tailwindcss';
 @import '@nuxt/ui';
 /* we bundle every font from npm, so the app never fetches a font from another origin */
-@import '@fontsource/bokor';
 @import '@fontsource-variable/momo-trust-sans';
 @import '@fontsource/momo-trust-display';
 @import '@fontsource-variable/jetbrains-mono';
@@ -19,7 +18,6 @@
 }
 
 @theme {
-  --font-logo: 'Bokor', sans-serif;
   --font-sans: 'Momo Trust Sans Variable', sans-serif;
   --font-header: 'Momo Trust Display', sans-serif;
   --font-mono: 'JetBrains Mono Variable', monospace;
@@ -223,12 +221,6 @@ html.light {
 }
 html.dark {
   color-scheme: dark;
-}
-
-/* the Android WebView keeps a placeholder's old colour after the colour mode changes, until the input is touched. a selector naming the mode class makes switching it restyle every placeholder */
-html.light ::placeholder,
-html.dark ::placeholder {
-  color: var(--ui-text-dimmed);
 }
 
 /* shown only by a browser without JavaScript, through the `<noscript>` style in nuxt.config.ts. it then takes the display its other classes give it */

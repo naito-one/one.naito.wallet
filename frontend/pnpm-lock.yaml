@@ -236,9 +236,6 @@ importers:
       '@fontsource-variable/momo-trust-sans':
         specifier: ^5.3.0
         version: 5.3.0
-      '@fontsource/bokor':
-        specifier: ^5.3.0
-        version: 5.3.0
       '@fontsource/momo-trust-display':
         specifier: ^5.3.0
         version: 5.3.0
@@ -1283,9 +1280,6 @@ packages:
 
   '@fontsource-variable/momo-trust-sans@5.3.0':
     resolution: {integrity: sha512-XigU/rtPa6745ij6Rlq5XqUSZBFBQiF/4eCVBFPGBo5wtuGHMMsvzyP7NpAQ92Jj1t6oj2oZLiJHit98dmPhnA==}
-
-  '@fontsource/bokor@5.3.0':
-    resolution: {integrity: sha512-VnEXkZ7vh2BLSjdC5fbYWAgJ9/GAu6bZfoFe141keT6E7pjTTiuF3H4UW9HzPF4YhElfHBqVsc5aBYXvEUK3HA==}
 
   '@fontsource/momo-trust-display@5.3.0':
     resolution: {integrity: sha512-4FxFAi9LMSGjLHgRZD4Uqb/WWuTuq9vAAzK+i2Ztiplkn57MYYsIX5GaIhQ2YjqwIxflqD1iOpEAZICbDlKjaw==}
@@ -7799,8 +7793,6 @@ snapshots:
   '@fontsource-variable/jetbrains-mono@5.3.0': {}
 
   '@fontsource-variable/momo-trust-sans@5.3.0': {}
-
-  '@fontsource/bokor@5.3.0': {}
 
   '@fontsource/momo-trust-display@5.3.0': {}
 

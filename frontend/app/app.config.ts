@@ -335,6 +335,17 @@ export default defineAppConfig({
           },
         },
       },
+      compoundVariants: [
+        {
+          // a centred modal stays between the phone's status bar and navigation bar
+          scrollable: false,
+          fullscreen: false,
+          class: {
+            content:
+              'top-[calc(50%+(env(safe-area-inset-top)-env(safe-area-inset-bottom))/2)] max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] sm:max-h-[calc(100dvh-4rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]',
+          },
+        },
+      ],
     },
     toaster: {
       slots: {
