@@ -17,7 +17,7 @@ import {
 import type { deposits } from '~/lib/client'
 import { authenticatedClient } from '~/lib/session'
 import { rememberPaidBefore, subscription } from '~/lib/subscription'
-import { runAfterRedraw } from '~/utils'
+import { btcpayCheckout, runAfterRedraw } from '~/utils'
 import Iban from './method/iban.vue'
 import Twint from './method/twint.vue'
 import PostfinancePay from './method/postfinance-pay.vue'
@@ -38,7 +38,7 @@ const emit = defineEmits<{
 
 const client = authenticatedClient()
 
-const { t, localeProperties } = useI18n()
+const { t, locale, localeProperties } = useI18n()
 const failed = useErrorToast()
 const numberLocale = useNumberLocale()
 
@@ -273,7 +273,10 @@ async function onSubmit() {
       redirecting.value = true
       await runAfterRedraw()
       rememberPaidBefore()
-      window.location.href = created.link
+      window.location.href =
+        state.method === 'btcpay'
+          ? btcpayCheckout(created.link, locale.value)
+          : created.link
       return
     }
     emit('created', state.method, created.deposit)

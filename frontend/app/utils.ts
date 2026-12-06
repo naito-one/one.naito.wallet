@@ -272,3 +272,27 @@ export function queryChunks<T>(items: T[], paramsPerItem = 1): T[][] {
     items.slice(i * size, (i + 1) * size),
   )
 }
+
+/**
+ * BTCPay checkout language for each of our locale codes. BTCPay doesn't use the same codes as our `language` tags
+ */
+const BTCPAY_LANGUAGES: Record<string, string> = {
+  en: 'en',
+  de: 'de-DE',
+  fr: 'fr-FR',
+  es: 'es-ES',
+  zh: 'zh-SP',
+  hi: 'hi',
+  ru: 'ru-RU',
+  ja: 'ja-JP',
+  ar: 'ar',
+}
+
+/**
+ * Add the language of the given locale to a BTCPay checkout link
+ */
+export function btcpayCheckout(link: string, locale: string): string {
+  const url = new URL(link)
+  url.searchParams.set('lang', BTCPAY_LANGUAGES[locale] ?? 'en')
+  return url.toString()
+}

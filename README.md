@@ -76,7 +76,7 @@ BTCPayWebhookSecret: "<webhook secret>"
   4. Add two webhook listeners on that URL, both with payload signing on and "Notify Every Change" off: one on the Transaction entity at the states `FULFILL` and `FAILED`, one on the Refund entity at the state `SUCCESSFUL`.
 - **The BTCPay secrets** let the server take Bitcoin through a BTCPay Server store. Without the first three, the app offers no Bitcoin. In BTCPay:
   1. Create an API key for the store with the permissions to create invoices, view invoices and manage invoice status (`btcpay.store.cancreateinvoice`, `btcpay.store.canviewinvoices`, `btcpay.store.canmanageinvoicestatus`).
-  2. Add a store webhook pointing at `https://<domain>/api/deposits/btcpay`, sending every event, with a secret. That secret is `BTCPayWebhookSecret`.
+  2. Add a store webhook pointing at `https://<domain>/api/deposits/btcpay`, with automatic redelivery on, a secret, and every event whose name starts with "Invoice". That secret is `BTCPayWebhookSecret`.
 - **The store secrets** let the server sell the subscription through Google Play and the App Store. `StoreAccountKey` is any random string, such as 32 bytes in base64; changing it later stops older purchases from being restored on a new device. A store sells nothing without `StoreAccountKey` and its own secrets: `PlayServiceAccount` is the JSON key of a Google Cloud service account invited to the Play Console with permission to view financial data and manage orders, and the three `AppStore*` secrets are an App Store Connect in-app purchase key.
 - **`AdminToken`** is what admin requests send in `X-Admin-Token`. Generate one with `npm run admin-token:generate` from `backend/`. A request that reads it while it is missing fails with a 500.
 

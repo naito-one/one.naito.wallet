@@ -2,6 +2,7 @@
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { DateTime } from 'luxon'
 import type { deposits } from '~/lib/client'
+import { btcpayCheckout } from '~/utils'
 
 const props = defineProps<{
   item: deposits.DepositView
@@ -17,7 +18,7 @@ const emit = defineEmits<{
   delete: []
 }>()
 
-const { t, localeProperties } = useI18n()
+const { t, locale, localeProperties } = useI18n()
 
 const now = useClock()
 
@@ -160,7 +161,7 @@ const actions = computed<Action[]>(() => {
       text: t('components.depositEntry.openPaymentPage'),
       visible: item.link !== null,
       select: () => {
-        window.location.href = item.link!
+        window.location.href = btcpayCheckout(item.link!, locale.value)
       },
     },
     {
