@@ -22,6 +22,15 @@
     "PostFinanceSpaceId": { "$env": "POSTFINANCE_SPACE_ID" },
     "PostFinanceUserId": { "$env": "POSTFINANCE_USER_ID" },
     "PostFinanceAuthKey": { "$env": "POSTFINANCE_AUTH_KEY" },
+    "BTCPayUrl": { "$env": "BTCPAY_URL" },
+    "BTCPayStoreId": { "$env": "BTCPAY_STORE_ID" },
+    "BTCPayApiKey": { "$env": "BTCPAY_API_KEY" },
+    "BTCPayWebhookSecret": { "$env": "BTCPAY_WEBHOOK_SECRET" },
+    "StoreAccountKey": { "$env": "STORE_ACCOUNT_KEY" },
+    "PlayServiceAccount": { "$env": "PLAY_SERVICE_ACCOUNT" },
+    "AppStoreIssuerId": { "$env": "APP_STORE_ISSUER_ID" },
+    "AppStoreKeyId": { "$env": "APP_STORE_KEY_ID" },
+    "AppStorePrivateKey": { "$env": "APP_STORE_PRIVATE_KEY" },
     "AdminToken": { "$env": "ADMIN_TOKEN" }
   },
   "graceful_shutdown": {
