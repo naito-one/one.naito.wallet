@@ -65,7 +65,10 @@ function cellText(cell: Cell | undefined): string | null {
   if (cell === null || cell === undefined) {
     return null
   }
-  const text = String(cell).trim()
+  // a leading ' stops a spreadsheet from running the text as a formula. Our CSV export writes it
+  const text = String(cell)
+    .trim()
+    .replace(/^'(?=[=+\-@\t\r'])/, '')
   return text === '' ? null : text
 }
 

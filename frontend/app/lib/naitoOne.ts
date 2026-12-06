@@ -1,4 +1,9 @@
-const origin = 'https://naito.one'
+import { buildStore } from './store'
+
+/**
+ * Root of the website. The Google Play and App Store apps open its store copy, which never links to the prices or to paying outside the store
+ */
+const origin = buildStore ? 'https://naito.one/store' : 'https://naito.one'
 
 /**
  * Pages of the Naito One website the app links to. The documentation, the legal documents and the support desk live there rather than in the app
@@ -19,6 +24,7 @@ export const naitoOne = {
   terms: `${origin}/legal/terms`,
   privacy: `${origin}/legal/privacy`,
   payment: `${origin}/legal/payment`,
+  storeSubscriptions: `${origin}/legal/store-subscriptions`,
   legalNotice: `${origin}/legal/legal-notice`,
 } as const
 

@@ -13,6 +13,7 @@ import {
   untrustedSession,
 } from '~/lib/session'
 import { latestPeers } from '~/lib/keyring'
+import { buildStore } from '~/lib/store'
 import { unpaid } from '~/lib/subscription'
 import { REKEYED_TABLES } from '~/sync/walletRules'
 import { createLocalStore, flaggedWallets } from '~/sync/store'
@@ -506,7 +507,10 @@ async function onConfirm() {
           }}</NaitoOneLink>
         </li>
         <li>
-          <NaitoOneLink page="payment">{{
+          <NaitoOneLink v-if="buildStore" page="storeSubscriptions">{{
+            $t('pages.settings.links.storeSubscriptions')
+          }}</NaitoOneLink>
+          <NaitoOneLink v-else page="payment">{{
             $t('pages.settings.links.payment')
           }}</NaitoOneLink>
         </li>

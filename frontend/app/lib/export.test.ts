@@ -11,9 +11,15 @@ import {
   type SyncTableName,
 } from '~/sync/registry'
 import { TRANSFERS } from './categories'
-import { exportFileName, selectForExport, selectWholeWallet } from './export'
+import {
+  exportFileName,
+  selectForExport,
+  selectWholeWallet,
+  walletCsvFile,
+} from './export'
 import { buildWalletExport } from './import/one.naito.wallet'
 import { detectImport } from './import/registry'
+import { analyseSheet, readRows, readSheets } from './import/sheet'
 import { defaultRecordFilter, type RecordFilter } from './recordFilter'
 import { occurrenceId } from './recurrence'
 import { spanRange, type Range } from './spans'
@@ -433,15 +439,94 @@ describe('exportFileName', () => {
   const DAY = DateTime.fromJSDate(JANUARY).toISODate()
 
   it('names the file after the wallet and the day it was written', () => {
-    expect(exportFileName('Household budget', JANUARY)).toBe(
+    expect(exportFileName('Household budget', JANUARY, 'json')).toBe(
       `household-budget-${DAY}.one.naito.wallet.json`,
     )
   })
 
   it('falls back to a generic name when the wallet name has no usable characters', () => {
-    expect(exportFileName('???', JANUARY)).toBe(
+    expect(exportFileName('???', JANUARY, 'json')).toBe(
       `wallet-${DAY}.one.naito.wallet.json`,
     )
+  })
+
+  it('names a CSV file with the csv extension only', () => {
+    expect(exportFileName('Household budget', JANUARY, 'csv')).toBe(
+      `household-budget-${DAY}.csv`,
+    )
+  })
+})
+
+/**
+ * Write `contents` as CSV, then read the file back the way the spreadsheet importer does
+ */
+async function csvReadBack(contents: Map<ClientSyncTable, Row[]>) {
+  const file = walletCsvFile(WALLET_ROW, selectWholeWallet(contents))
+  const [sheet] = await readSheets(
+    new TextEncoder().encode(file.text),
+    file.name,
+  )
+  const layout = analyseSheet(sheet!)
+  return readRows(sheet!, {
+    ...layout,
+    dateOrder: layout.dateOrder!,
+    decimal: layout.decimal!,
+    cleanText: false,
+  })
+}
+
+/**
+ * The fixture, with `fields` changed on its record and a second label on it
+ */
+function withRecord(fields: Partial<schema.Record>) {
+  const contents = fixture()
+  const records = contentRows(contents, 'records')
+  records[0] = { ...records[0]!, ...fields }
+  contentRows(contents, 'record_labels').push({
+    id: uuid(23),
+    recordId: RECORD,
+    labelId: PLANNED_LABEL,
+    opTime: JANUARY,
+    deleted: false,
+  })
+  return contents
+}
+
+describe('a wallet exported as CSV', () => {
+  it('reads back as a spreadsheet with every column found by its header', async () => {
+    const datetime = new Date('2026-01-15T10:20:30.000Z')
+    const rows = await csvReadBack(
+      withRecord({ datetime, payee: 'Shop', description: 'Weekly' }),
+    )
+    expect(rows[0]).toMatchObject({
+      datetime,
+      value: '-12.34',
+      currency: 'CHF',
+      account: 'Cash',
+      category: 'Groceries',
+      labels: ['Holiday', 'Rent'],
+      payee: 'Shop',
+      description: 'Weekly',
+    })
+  })
+
+  it('holds one row per record, by date, and nothing of the planned payments', async () => {
+    const rows = await csvReadBack(fixture())
+    expect(rows.map((row) => row.value)).toEqual(['-12.34', '-99'])
+  })
+
+  it('keeps quotes, commas and line breaks inside a text', async () => {
+    const description = 'Said "hi", then\nleft'
+    const rows = await csvReadBack(withRecord({ description }))
+    expect(rows[0]!.description).toBe(description)
+  })
+
+  it('writes a text that would start a spreadsheet formula as plain text, and reads it back unchanged', async () => {
+    const contents = withRecord({ payee: '=1+1', description: "'-note" })
+    const file = walletCsvFile(WALLET_ROW, selectWholeWallet(contents))
+    expect(file.text).toContain("'=1+1")
+    const rows = await csvReadBack(contents)
+    expect(rows[0]).toMatchObject({ payee: '=1+1', description: "'-note" })
   })
 })
 

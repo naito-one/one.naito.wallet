@@ -74,7 +74,7 @@ The apps add no feature the web app lacks. They integrate what is already there 
 - [-] 👤 Accept Apple's Paid Apps Agreement and Google's payments profile, with bank and tax details. Enrol in Apple's Small Business Program and check Google's subscription rate, both 15%.
 - [ ] 👤 Create the subscription `naito_wallet` in both stores: yearly at 37 CHF in the App Store, and on Google Play two auto-renewing base plans, `quarterly` at 9 CHF and `yearly` at 36 CHF. Give each a 3-day free trial for new subscribers: an introductory offer in the App Store, and on Google Play a free trial offer on each base plan.
 - [ ] 👤 Set the store secrets on the server, as the README describes. In Google Cloud, point a Pub/Sub push subscription at `https://<domain>/api/stores/google` and pick its topic for real-time developer notifications in the Play Console. In App Store Connect, set the V2 server notification URL to `https://<domain>/api/stores/apple`, for production and sandbox.
-- [ ] 👤 Update the terms of service and privacy policy: a store subscription is billed, renewed, cancelled and refunded by that store under its terms, and Apple or Google learn that the store account bought Naito Wallet.
+- [x] 👤 Update the terms of service and privacy policy: a store subscription is billed, renewed, cancelled and refunded by that store under its terms, and Apple or Google learn that the store account bought Naito Wallet.
 - [ ] 👤 Test purchases with Google's license testers and Apple's sandbox accounts.
 
 ## Phase 5: Google Play

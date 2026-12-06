@@ -21,6 +21,10 @@ export default defineNuxtPlugin(async () => {
     return
   }
   const { Capacitor, registerPlugin } = await import('@capacitor/core')
+  // a native build can also run in a browser while developing
+  if (!Capacitor.isNativePlatform()) {
+    return
+  }
   const { Filesystem } = await import('@capacitor/filesystem')
 
   /**

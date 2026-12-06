@@ -1166,6 +1166,12 @@ export default {
        */
       privacy: 'Privacy Policy',
       /**
+       * Name of the link to the Naito One Store Subscription Policy, at the bottom of the paywall. It covers paying through Google Play or the App Store
+       *
+       * Check official document name in the corresponding language
+       */
+      storeSubscriptions: 'Store Subscription Policy',
+      /**
        * Name of the link to the Naito One support page, at the bottom of the paywall
        */
       support: 'Support',
@@ -1194,6 +1200,12 @@ export default {
          * Check official document name in the corresponding language
          */
         payment: 'Payment Policy',
+        /**
+         * Name of the link to the Naito One Store Subscription Policy, in the list of links on the settings page. Shown in place of the Payment Policy in the Google Play and App Store apps
+         *
+         * Check official document name in the corresponding language
+         */
+        storeSubscriptions: 'Store Subscription Policy',
         /**
          * Name of the link to the Naito One legal notice, in the list of links on the settings page. The legal notice gives the company's details and how to contact it
          *
@@ -1651,10 +1663,6 @@ export default {
        * Label of the button that opens the modal exporting the wallet to a file
        */
       exportWallet: 'Export wallet',
-      /**
-       * Label of the disabled button that will export the records as a spreadsheet in a later version
-       */
-      exportCsv: 'Export as CSV (soon)',
       /**
        * Heading of the list of import templates
        */
@@ -2415,6 +2423,39 @@ export default {
          */
         filtered: 'Filtered export',
       },
+      formats: {
+        json: {
+          /**
+           * Label of the export modal's choice writing a wallet export file, which the app can import whole
+           */
+          label: 'Wallet file',
+          /**
+           * Under the wallet file choice of the export modal
+           */
+          description: 'A full backup the app can import again',
+        },
+        csv: {
+          /**
+           * Label of the export modal's choice writing a CSV file, holding the records only
+           */
+          label: 'CSV',
+          /**
+           * Under the CSV choice of the export modal
+           */
+          description: 'The records, to open in a spreadsheet',
+        },
+      },
+      csvDescriptions: {
+        /**
+         * Paragraph of the export modal, shown when exporting every record of the wallet as CSV, saying what the file holds
+         */
+        all: 'The file holds every record, one per row, with its account, category and labels written out. Links to planned payments and debts are lost.',
+        /**
+         * Paragraph of the export modal, shown when exporting the records a filter narrows the wallet to as CSV, saying what the file holds
+         */
+        filtered:
+          'The file holds the records you choose here, one per row, with their account, category and labels written out.',
+      },
       descriptions: {
         /**
          * Paragraph of the export modal, shown when exporting the whole wallet, saying what the file holds
@@ -2809,7 +2850,7 @@ export default {
        */
       statuses: {
         duplicate: 'Possible duplicate',
-        imported: 'Already imported',
+        imported: 'Already exists',
         deleted: 'Deleted before',
         unreadable: 'Unreadable',
       },

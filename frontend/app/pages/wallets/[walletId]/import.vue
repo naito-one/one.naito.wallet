@@ -2,6 +2,7 @@
 import { desc, eq, not } from 'drizzle-orm'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
+import type { ExportFormat } from '~/lib/export'
 import { prepareMerge } from '~/lib/import/merge'
 import { MAX_IMPORT_BYTES, detectImport } from '~/lib/import/registry'
 import {
@@ -95,6 +96,12 @@ watch(
 )
 
 const exporting = ref<WalletItem | null>(null)
+const exportFormat = ref<ExportFormat>('json')
+
+function openExport(format: ExportFormat) {
+  exportFormat.value = format
+  exporting.value = item.value ?? null
+}
 
 const templates = liveIncrementalQuery(
   db
@@ -169,7 +176,8 @@ const deleting = ref<schema.ImportTemplate | null>(null)
         class="mt-2"
         accept=".csv,.tsv,.txt,.xls,.xlsx,.ods,.json,application/json"
         :reading="reading"
-        :disabled="!item?.canWrite"
+        :loading="!item"
+        :disabled="item?.canWrite === false"
       />
       <ImportDropzoneNote
         class="mt-2"
@@ -188,20 +196,13 @@ const deleting = ref<schema.ImportTemplate | null>(null)
       <div class="mt-2 flex flex-wrap gap-2">
         <UButton
           icon="material-symbols:download-rounded"
-          :disabled="!item"
-          @click="exporting = item ?? null"
+          :loading="!item"
+          @click="openExport('json')"
           block
-        >
-          {{ $t('pages.wallets-walletId-import.exportWallet') }}
-        </UButton>
-        <UButton
-          icon="material-symbols:download-rounded"
           color="neutral"
           variant="soft"
-          disabled
-          block
         >
-          {{ $t('pages.wallets-walletId-import.exportCsv') }}
+          {{ $t('pages.wallets-walletId-import.exportWallet') }}
         </UButton>
       </div>
     </section>
@@ -255,6 +256,7 @@ const deleting = ref<schema.ImportTemplate | null>(null)
   <ImportTemplateDeleteModal v-model="deleting" />
   <WalletExportModal
     v-model="exporting"
+    v-model:format="exportFormat"
     :kept-offline="keptOffline.has(walletId)"
   />
   <UModal

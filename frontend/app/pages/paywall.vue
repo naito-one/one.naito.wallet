@@ -131,7 +131,7 @@ const planId = computed({
       @click="deleting = true"
       >{{ t('pages.paywall.deleteAccount') }}</UButton
     >
-    <div class="mt-6 flex gap-4 text-sm">
+    <div class="mt-6 flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm">
       <ULink
         class="text-primary underline"
         :to="naitoOne.terms"
@@ -143,6 +143,12 @@ const planId = computed({
         :to="naitoOne.privacy"
         target="_blank"
         >{{ t('pages.paywall.privacy') }}</ULink
+      >
+      <ULink
+        class="text-primary underline"
+        :to="naitoOne.storeSubscriptions"
+        target="_blank"
+        >{{ t('pages.paywall.storeSubscriptions') }}</ULink
       >
       <ULink
         class="text-primary underline"

@@ -15,7 +15,7 @@ import {
   PROTECTED_KEYS,
 } from './categories'
 import { FORMAT_NAME, buildWalletExport } from './import/one.naito.wallet'
-import type { Money } from './money'
+import { moneyText, type Money } from './money'
 import { plannedZone } from './planned'
 import { occurrencesBetween } from './recurrence'
 import {
@@ -228,17 +228,27 @@ export function exportedRecordCount(
 }
 
 /**
+ * Format of an export file. `json` is the full backup the app can import, `csv` holds only the records, for spreadsheets
+ */
+export type ExportFormat = 'json' | 'csv'
+
+/**
  * Get the name of the export file, with the wallet name, the date and the format, so backups sort by wallet then date
  *
  * Falls back to `wallet` when nothing of the wallet name is usable, like a name of only emoji
  */
-export function exportFileName(walletName: string, exportedAt: Date): string {
+export function exportFileName(
+  walletName: string,
+  exportedAt: Date,
+  format: ExportFormat,
+): string {
   const slug = walletName
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
   const day = DateTime.fromJSDate(exportedAt).toISODate()
-  return `${slug || 'wallet'}-${day}.${FORMAT_NAME}.json`
+  const extension = format === 'json' ? `${FORMAT_NAME}.json` : 'csv'
+  return `${slug || 'wallet'}-${day}.${extension}`
 }
 
 /**
@@ -250,8 +260,92 @@ export function walletExportFile(
 ): TextFile {
   const exportedAt = new Date()
   return {
-    name: exportFileName(wallet.name, exportedAt),
+    name: exportFileName(wallet.name, exportedAt, 'json'),
     type: 'application/json',
     text: JSON.stringify(buildWalletExport(wallet, selection, exportedAt)),
+  }
+}
+
+// always in English. The spreadsheet importer recognises each of these headers
+const CSV_HEADERS = [
+  'Date',
+  'Account',
+  'Amount',
+  'Currency',
+  'Category',
+  'Labels',
+  'Payee',
+  'Description',
+]
+
+/**
+ * Write a text as a CSV field
+ *
+ * We prefix a text that a spreadsheet would run as a formula with `'`. We also prefix a text already starting with `'`. The spreadsheet importer drops one leading `'`, so it reads back the original text
+ *
+ * @param formula False for an amount, which has to stay a number
+ */
+function csvField(text: string | null, formula = true): string {
+  let field = text ?? ''
+  if (formula && /^[=+\-@\t\r']/.test(field)) {
+    field = `'${field}`
+  }
+  return /[",\r\n]/.test(field) ? `"${field.replaceAll('"', '""')}"` : field
+}
+
+function namesById(rows: Row[]): Map<string, string> {
+  return new Map(rows.map((row) => [row.id as string, row.name as string]))
+}
+
+/**
+ * Get the CSV file of the records of the selection, to hand to `saveFiles`
+ *
+ * Accounts, categories and labels are written by name. Planned payments and debts are left out. The two records of a transfer become two unlinked rows
+ */
+export function walletCsvFile(
+  wallet: schema.Wallet,
+  selection: Map<ClientSyncTable, Row[]>,
+): TextFile {
+  const accounts = contentRows(selection, 'accounts') as schema.Account[]
+  const accountById = new Map(accounts.map((account) => [account.id, account]))
+  const categoryNames = namesById(contentRows(selection, 'categories'))
+  const labelNames = namesById(contentRows(selection, 'labels'))
+  const recordLabels = labelsByParent(
+    contentRows(selection, 'record_labels'),
+    'recordId',
+  )
+  const records = (
+    contentRows(selection, 'records') as unknown as schema.Record[]
+  ).toSorted(
+    (a, b) =>
+      a.datetime.getTime() - b.datetime.getTime() ||
+      a.created.getTime() - b.created.getTime() ||
+      a.id.localeCompare(b.id),
+  )
+  const lines = records.map((record) => {
+    const account = accountById.get(record.accountId)
+    const labels = [...(recordLabels.get(record.id) ?? [])]
+      .map((id) => labelNames.get(id))
+      .filter((name) => name !== undefined)
+      .sort()
+    return [
+      csvField(
+        DateTime.fromJSDate(record.datetime).toFormat('yyyy-MM-dd HH:mm:ss'),
+      ),
+      csvField(account?.name ?? null),
+      csvField(moneyText(record.value), false),
+      csvField(account?.currency ?? null),
+      csvField(categoryNames.get(record.categoryId) ?? null),
+      csvField(labels.join(', ')),
+      csvField(record.payee),
+      csvField(record.description),
+    ].join(',')
+  })
+  const exportedAt = new Date()
+  return {
+    name: exportFileName(wallet.name, exportedAt, 'csv'),
+    type: 'text/csv',
+    // the byte order mark makes Excel read the file as UTF-8
+    text: `\uFEFF${[CSV_HEADERS.join(','), ...lines].join('\r\n')}\r\n`,
   }
 }

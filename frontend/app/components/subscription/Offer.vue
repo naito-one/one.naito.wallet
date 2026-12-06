@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { naitoOne } from '~/lib/naitoOne'
+import { buildStore } from '~/lib/store'
 
 defineProps<{
   /**
@@ -73,7 +74,9 @@ defineProps<{
           name="material-symbols:database-outline"
           class="wallet-primary"
         /><span>{{ $t('components.subscriptionOffer.storage') }}</span
-        ><IconLink
+        ><!-- the page it opens shows the web price beside the store's, which the stores forbid -->
+        <IconLink
+          v-if="!buildStore"
           :label="$t('components.subscriptionOffer.storageDetails')"
           class="flex size-6 items-center justify-center"
           :to="naitoOne.storageLimit"

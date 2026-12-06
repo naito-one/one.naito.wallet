@@ -4,7 +4,9 @@ import {
   exportedRecordCount,
   selectForExport,
   selectWholeWallet,
+  walletCsvFile,
   walletExportFile,
+  type ExportFormat,
 } from '~/lib/export'
 import {
   defaultRecordFilter,
@@ -15,10 +17,11 @@ import { walletContents } from '~/lib/wallet'
 import type { WalletItem } from '~/lib/walletItem'
 import { contentRows, type ClientSyncTable, type Row } from '~/sync/registry'
 import { runAfterRedraw, saveFiles } from '~/utils'
-import { type TabsItem } from '@nuxt/ui'
+import { type RadioGroupItem, type TabsItem } from '@nuxt/ui'
 import { lockedSession, session } from '~/lib/session'
 
 const item = defineModel<WalletItem | null>({ required: true })
+const format = defineModel<ExportFormat>('format', { default: 'json' })
 
 const { keptOffline } = defineProps<{
   /**
@@ -50,6 +53,24 @@ const modeItems = computed(
     ] satisfies TabsItem[],
 )
 
+const formatItems = computed(
+  () =>
+    [
+      {
+        value: 'json',
+        label: t('components.walletExportModal.formats.json.label'),
+        icon: 'material-symbols:data-object-rounded',
+        description: t('components.walletExportModal.formats.json.description'),
+      },
+      {
+        value: 'csv',
+        label: t('components.walletExportModal.formats.csv.label'),
+        icon: 'material-symbols:table-outline',
+        description: t('components.walletExportModal.formats.csv.description'),
+      },
+    ] satisfies RadioGroupItem[],
+)
+
 const filter = ref<RecordFilter>(defaultRecordFilter())
 const { range } = recordQueryInputs(() => filter.value)
 
@@ -70,6 +91,8 @@ watch(item, async (target) => {
   contents.value = null
   incomplete.value = false
   if (!target) {
+    // the next export starts on the full backup, unless the page opening it picks a format
+    format.value = 'json'
     return
   }
   loading.value = true
@@ -131,7 +154,11 @@ async function onExport() {
   // draw the export button as loading before serializing possibly many rows
   await runAfterRedraw()
   try {
-    await saveFiles([walletExportFile(target.wallet, written)])
+    const file =
+      format.value === 'csv'
+        ? walletCsvFile(target.wallet, written)
+        : walletExportFile(target.wallet, written)
+    await saveFiles([file])
     item.value = null
   } catch (e) {
     failed(t('components.walletExportModal.failed'), e)
@@ -155,6 +182,21 @@ async function onExport() {
           })
         "
       />
+      <URadioGroup
+        v-model="format"
+        :items="formatItems"
+        indicator="hidden"
+        variant="card"
+        orientation="horizontal"
+        :ui="{
+          fieldset: 'grid grid-cols-2',
+          item: 'group min-w-0',
+          wrapper:
+            'grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-0 text-start',
+          icon: 'row-span-2 size-6 bg-inverted group-has-data-[state=checked]:wallet-primary duration-150!',
+        }"
+        class="mb-4"
+      />
       <UTabs
         color="secondary"
         :content="false"
@@ -164,7 +206,11 @@ async function onExport() {
       />
 
       <p class="text-muted mt-4 text-sm">
-        {{ $t(`components.walletExportModal.descriptions.${mode}`) }}
+        {{
+          format === 'csv'
+            ? $t(`components.walletExportModal.csvDescriptions.${mode}`)
+            : $t(`components.walletExportModal.descriptions.${mode}`)
+        }}
       </p>
 
       <div v-if="mode === 'filtered'" class="mt-4">

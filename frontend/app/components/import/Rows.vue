@@ -317,10 +317,12 @@ function statusBadge(row: ReviewedRow) {
         {{ $t('components.importRows.end') }}
       </div>
       <div v-else class="bg-elevated flex items-center gap-3 rounded-md p-3">
+        <!-- the default ring of an unchecked box is barely visible on the elevated row -->
         <UCheckbox
           :model-value="checked.has(item.key)"
           :disabled="item.status === 'unreadable'"
           :aria-label="$t('components.importRows.check')"
+          :ui="{ base: 'ring-(--ui-text-dimmed)' }"
           @update:model-value="toggle([item.key], $event === true)"
         />
         <div class="flex w-0 grow flex-col gap-1">
@@ -330,7 +332,7 @@ function statusBadge(row: ReviewedRow) {
             </span>
             <UBadge
               v-if="statusBadge(item)"
-              size="sm"
+              size="md"
               variant="subtle"
               :color="statusBadge(item)!.color"
               :label="statusBadge(item)!.label"
@@ -341,7 +343,7 @@ function statusBadge(row: ReviewedRow) {
               :text="$t('components.importRows.currencyMismatch')"
             >
               <UBadge
-                size="sm"
+                size="md"
                 variant="subtle"
                 color="warning"
                 :label="$t('components.importRows.otherCurrency')"
