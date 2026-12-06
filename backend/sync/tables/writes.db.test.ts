@@ -151,7 +151,7 @@ describe('a batch', () => {
       locking = lockWallet(caller(ownerId, OTHER_SESSION), walletId)
       void locking.finally(() => (settled = true))
       // the lock request is waiting on the grant this write holds, so it cannot have settled
-      await untilBlocked()
+      await untilBlocked(tx)
       expect(settled).toBe(false)
     })
 
@@ -186,7 +186,7 @@ describe('a batch', () => {
       )
       writing.catch(() => {})
       // the write waits on the grant this transaction locked. It sees the rotation once we commit
-      await untilBlocked()
+      await untilBlocked(tx)
     })
 
     await expect(writing).rejects.toThrow(WalletLockedError)

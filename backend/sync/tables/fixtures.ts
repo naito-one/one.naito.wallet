@@ -350,16 +350,23 @@ export function createFixtures(executor: Executor = db) {
 export type Fixtures = ReturnType<typeof createFixtures>
 
 /**
- * Wait until `count` other connections are blocked on a lock
+ * Wait until `count` connections are blocked by `holder`, directly or behind another blocked connection
  *
- * Postgres pushes no event when a query starts waiting, so we poll. The blocked state lasts until the lock is released, so we can't miss it. The deadline is below vitest's, so a hung test reports what it waited for
+ * Other test files run in parallel and block connections of their own. Only the connections queued behind `holder` count
  */
 export async function untilBlocked(
+  holder: Executor,
   count = 1,
+  // below vitest's timeout, so a hung test reports what it waited for
   timeoutMs = Duration.fromObject({ seconds: 3 }).toMillis(),
 ) {
+  const { rows } = await holder.execute<{ pid: number }>(
+    sql`SELECT pg_backend_pid() AS pid`,
+  )
+  const holderPid = rows[0]!.pid
   const deadline = Date.now() + timeoutMs
-  while ((await blockedConnections()) < count) {
+  // postgres pushes no event when a query starts waiting, so we poll. A query stays blocked until the lock is released, so we can't miss it
+  while ((await blockedBehind(holderPid)) < count) {
     if (Date.now() > deadline) {
       throw new Error(
         `timed out waiting for ${count} queries to block on a lock`,
@@ -369,11 +376,14 @@ export async function untilBlocked(
   }
 }
 
-async function blockedConnections(): Promise<number> {
+async function blockedBehind(holderPid: number): Promise<number> {
   const { rows } = await db.execute<{ waiting: number }>(sql`
-    SELECT count(*)::int AS waiting
-    FROM pg_stat_activity
-    WHERE pid <> pg_backend_pid() AND cardinality(pg_blocking_pids(pid)) > 0
+    WITH RECURSIVE waiting (pid) AS (
+      SELECT pid FROM pg_stat_activity WHERE ${holderPid}::int = ANY (pg_blocking_pids(pid))
+      UNION
+      SELECT a.pid FROM pg_stat_activity a JOIN waiting w ON w.pid = ANY (pg_blocking_pids(a.pid))
+    )
+    SELECT count(*)::int AS waiting FROM waiting
   `)
   return rows[0]!.waiting
 }

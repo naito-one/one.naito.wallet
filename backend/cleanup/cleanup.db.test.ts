@@ -666,7 +666,7 @@ describe('cleanUp', () => {
         )
         cleaning = cleanUp(db, cutoff)
         // the batch holds the wallet's counter until it commits
-        await untilBlocked()
+        await untilBlocked(tx)
       })
       await cleaning
 

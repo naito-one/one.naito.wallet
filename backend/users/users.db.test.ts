@@ -334,7 +334,7 @@ describe('replaceKeys', () => {
           })),
         },
       )
-      await untilBlocked(1)
+      await untilBlocked(holder)
       uploading = db.transaction((tx) =>
         acceptWrites(
           userDomain,
@@ -353,7 +353,7 @@ describe('replaceKeys', () => {
           },
         ),
       )
-      await untilBlocked(2)
+      await untilBlocked(holder, 2)
     })
 
     expect(await changing).toBe('replaced')
