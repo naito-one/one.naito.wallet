@@ -104,8 +104,11 @@ export function useAutoFitFontSize({
     probe = null
   })
 
-  // a new maximum usually comes with a new layout, so the width changed too
-  watch([() => toValue(text), () => toValue(max)], fit, { flush: 'post' })
+  // a new maximum usually comes with a new layout, so the width changed too.
+  // the target is watched too, since an input behind a v-if can mount after its text is set
+  watch([target, () => toValue(text), () => toValue(max)], fit, {
+    flush: 'post',
+  })
 
   return { fontSize, fit }
 }
