@@ -1,6 +1,6 @@
 {
-  "id": "4b445d05-82de-43fe-b7b5-8f7c7ab2995d",
-  "prevId": "5cb17e71-401d-4ab8-8ba4-ed9e07e7aede",
+  "id": "9d024242-f2f2-43d2-baaa-63770ec5f3c1",
+  "prevId": "aba85e46-c142-44aa-8600-1ab46b909fb0",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -86,6 +86,37 @@
           "onDelete": "cascade"
         }
       },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.btcpay_invoices": {
+      "name": "btcpay_invoices",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "settled": {
+          "name": "settled",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "monitoring_end": {
+          "name": "monitoring_end",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -334,6 +365,12 @@
           "type": "bigint",
           "primaryKey": false,
           "notNull": false
+        },
+        "invoice_id": {
+          "name": "invoice_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -389,6 +426,13 @@
           "name": "deposits_transaction_id_unique",
           "columns": [
             "transaction_id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "deposits_invoice_id_unique": {
+          "name": "deposits_invoice_id_unique",
+          "columns": [
+            "invoice_id"
           ],
           "nullsNotDistinct": false
         }

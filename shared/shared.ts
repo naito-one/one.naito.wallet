@@ -92,6 +92,7 @@ export const ERROR_KEYS = [
   'tooManyRequests',
   'registrationClosed',
   'inviteInvalid',
+  'depositPaying',
   'network',
   'unknown',
 ] as const
@@ -104,24 +105,24 @@ export type ErrorKey = (typeof ERROR_KEYS)[number]
 export const MONTHLY_PRICE = 300
 
 /**
- * Smallest payment we take through the payment provider, in centimes, which keeps its fees under control
+ * Smallest payment we take through PostFinance, in centimes, which keeps its fees under control
  */
-export const PROVIDER_MINIMUM = 600
+export const POSTFINANCE_MINIMUM = 600
 
 /**
- * Intervals a recurring payment can choose, in months. Each charge costs `MONTHLY_PRICE` per month of the interval. Intervals that would charge less than `PROVIDER_MINIMUM` are left out
+ * Intervals a recurring payment can choose, in months. Each charge costs `MONTHLY_PRICE` per month of the interval. Intervals that would charge less than `POSTFINANCE_MINIMUM` are left out
  */
 export const RECURRING_INTERVALS = [3, 6, 12, 24, 36].filter(
-  (months) => months * MONTHLY_PRICE >= PROVIDER_MINIMUM,
+  (months) => months * MONTHLY_PRICE >= POSTFINANCE_MINIMUM,
 )
 
 /**
  * Get the months the next charge of a recurring card deposit pays for
  *
- * That is the deposit's own interval, unless it would charge less than `PROVIDER_MINIMUM`, such as after a price drop. Then it is the shortest of `RECURRING_INTERVALS`
+ * That is the deposit's own interval, unless it would charge less than `POSTFINANCE_MINIMUM`, such as after a price drop. Then it is the shortest of `RECURRING_INTERVALS`
  */
 export function renewalInterval(recurringInterval: number): number {
-  return recurringInterval * MONTHLY_PRICE >= PROVIDER_MINIMUM
+  return recurringInterval * MONTHLY_PRICE >= POSTFINANCE_MINIMUM
     ? recurringInterval
     : RECURRING_INTERVALS[0]!
 }
@@ -179,6 +180,10 @@ export const TRANSACTION_ID_LENGTH = 15
 export type PaymentMethodName =
   'iban' | 'cash' | 'card' | 'twint' | 'postfinance-pay' | 'btcpay'
 
+export type ProviderName = 'postfinance' | 'btcpay'
+
+export const PROVIDERS: ProviderName[] = ['postfinance', 'btcpay']
+
 export type StoreName = 'google' | 'apple'
 
 export const STORES: StoreName[] = ['google', 'apple']
@@ -190,7 +195,11 @@ export const STORE_PRODUCT = 'naito_wallet'
 
 export interface PaymentMethod {
   /**
-   * The PostFinance Checkout payment method, the same in every space. Null for a method an admin credits by hand
+   * The payment provider the payer pays through. Null for a method an admin credits by hand
+   */
+  provider: ProviderName | null
+  /**
+   * The PostFinance Checkout payment method, the same in every space. Null for a method PostFinance doesn't handle
    */
   postfinance: number | null
   /**
@@ -200,14 +209,26 @@ export interface PaymentMethod {
 }
 
 export const PAYMENT_METHODS: Record<PaymentMethodName, PaymentMethod> = {
-  iban: { postfinance: null, recurring: true },
-  cash: { postfinance: null, recurring: false },
+  iban: { provider: null, postfinance: null, recurring: true },
+  cash: { provider: null, postfinance: null, recurring: false },
   // Visa and Mastercard, the user picks one on the PostFinance payment page
-  card: { postfinance: 1457546097597, recurring: true },
+  card: {
+    provider: 'postfinance',
+    postfinance: 1457546097597,
+    recurring: true,
+  },
   // their tokens can't be charged, PostFinance answers "No applicable connector"
-  twint: { postfinance: 1457546097639, recurring: false },
-  'postfinance-pay': { postfinance: 1689233132073, recurring: false },
-  btcpay: { postfinance: null, recurring: false },
+  twint: {
+    provider: 'postfinance',
+    postfinance: 1457546097639,
+    recurring: false,
+  },
+  'postfinance-pay': {
+    provider: 'postfinance',
+    postfinance: 1689233132073,
+    recurring: false,
+  },
+  btcpay: { provider: 'btcpay', postfinance: null, recurring: false },
 }
 
 /**
@@ -220,10 +241,10 @@ export function depositAllowed(
   recurringInterval: number | null,
   amount: number,
 ): boolean {
-  const { postfinance, recurring } = PAYMENT_METHODS[method]
+  const { provider, recurring } = PAYMENT_METHODS[method]
   if (
     !Number.isInteger(amount) ||
-    amount < (postfinance ? PROVIDER_MINIMUM : 1)
+    amount < (provider === 'postfinance' ? POSTFINANCE_MINIMUM : 1)
   ) {
     return false
   }

@@ -73,7 +73,8 @@ const note = computed<Note | null>(() => {
     icon: 'material-symbols:schedule-outline-rounded',
   }
   if (!item.credited) {
-    if (!item.provider) {
+    // we don't know whether a Bitcoin payment was sent before it confirms. The deposit goes once BTCPay stops watching its invoice
+    if (!item.provider || item.link) {
       return recurring.value
         ? { ...waiting, text: t('components.depositEntry.status.waitingFirst') }
         : waiting
@@ -153,6 +154,14 @@ const actions = computed<Action[]>(() => {
       text: t('components.depositInstructionsModal.iban.title'),
       visible: !item.provider,
       select: () => emit('iban'),
+    },
+    {
+      icon: 'material-symbols:open-in-new-rounded',
+      text: t('components.depositEntry.openPaymentPage'),
+      visible: item.link !== null,
+      select: () => {
+        window.location.href = item.link!
+      },
     },
     {
       icon: 'material-symbols:delete-outline-rounded',

@@ -10,7 +10,7 @@ import {
   MONTHLY_PRICE,
   paidTime,
   PAYMENT_METHODS,
-  PROVIDER_MINIMUM,
+  POSTFINANCE_MINIMUM,
   RECURRING_INTERVALS,
   type PaymentMethodName,
 } from '~/lib/shared'
@@ -114,6 +114,10 @@ const methods = computed(
  * Returns the reason why the method is disabled, or null if it is enabled
  */
 function isMethodDisabled(id: PaymentMethodName): string | null {
+  const { provider } = PAYMENT_METHODS[id]
+  if (provider !== null && !subscription.value?.providers.includes(provider)) {
+    return 'components.depositModal.unavailable'
+  }
   if (state.type === 'recurring') {
     if (PAYMENT_METHODS[id].recurring) {
       return null
@@ -122,8 +126,8 @@ function isMethodDisabled(id: PaymentMethodName): string | null {
     }
   } else {
     if (
-      !PAYMENT_METHODS[id].postfinance ||
-      (state.amount ?? 0) >= PROVIDER_MINIMUM / 100
+      provider !== 'postfinance' ||
+      (state.amount ?? 0) >= POSTFINANCE_MINIMUM / 100
     ) {
       return null
     } else {
@@ -160,7 +164,7 @@ type Schema = z.output<typeof formSchema.value>
 
 const state = reactive<Schema>({
   type: 'single',
-  amount: PROVIDER_MINIMUM / 100,
+  amount: POSTFINANCE_MINIMUM / 100,
   interval: 3,
   method: 'iban',
   accept: false,
@@ -207,7 +211,7 @@ const billedAmount = computed(() =>
 
 function reset() {
   state.type = 'single'
-  state.amount = PROVIDER_MINIMUM / 100
+  state.amount = POSTFINANCE_MINIMUM / 100
   state.interval = 3
   state.method = 'iban'
   state.accept = false
@@ -255,7 +259,7 @@ async function onSubmit() {
     // the server only learns the amount of a deposit an admin credits when it arrives
     const created = await client.deposits.create({
       recurringInterval,
-      gateway: PAYMENT_METHODS[state.method].postfinance
+      gateway: PAYMENT_METHODS[state.method].provider
         ? {
             method: state.method,
             amount:
@@ -382,7 +386,7 @@ async function onSubmit() {
               :text="
                 !isMethodDisabled(method.id)
                   ? method.name
-                  : `${method.name} - ${t(isMethodDisabled(method.id)!, { min: formatMoney(PROVIDER_MINIMUM / 100, 'CHF', 2, numberLocale) })}`
+                  : `${method.name} - ${t(isMethodDisabled(method.id)!, { min: formatMoney(POSTFINANCE_MINIMUM / 100, 'CHF', 2, numberLocale) })}`
               "
             >
               <!-- contrast((1-t)/(1+t)), brightness(1+t). The tooltip's sideOffset of -8 cancels the 16px p-4 padding and keeps UTooltip's default 8px gap from the logo -->
@@ -433,7 +437,7 @@ async function onSubmit() {
           arrow
           :text="`${t(
             `components.depositModal.method.${state.method}.name`,
-          )} - ${isMethodDisabled(state.method) ? t(isMethodDisabled(state.method)!, { min: formatMoney(PROVIDER_MINIMUM / 100, 'CHF', 2, numberLocale) }) : ''}`"
+          )} - ${isMethodDisabled(state.method) ? t(isMethodDisabled(state.method)!, { min: formatMoney(POSTFINANCE_MINIMUM / 100, 'CHF', 2, numberLocale) }) : ''}`"
         >
           <UButton
             type="submit"

@@ -113,13 +113,13 @@ export namespace auth {
 }
 
 /**
- * Payments: deposits a user announces, the PostFinance webhook that credits them, the scheduler that charges the renewals of card deposits, and the admin routes that credit IBAN and cash deposits by hand (docs/security-whitepaper.md, Section 9)
+ * Payments: deposits a user announces, the PostFinance and BTCPay webhooks that credit them, the scheduler that charges the renewals of card deposits and settles the Bitcoin invoices whose webhook never came, and the admin routes that credit IBAN and cash deposits by hand (docs/security-whitepaper.md, Section 9)
  */
 export namespace deposits {
     export interface CreatedDeposit {
         deposit: DepositView
         /**
-         * The PostFinance page to pay on. Null for a deposit an admin credits
+         * The PostFinance or BTCPay page to pay on. Null for a deposit an admin credits
          */
         link: string | null
     }
@@ -135,7 +135,7 @@ export namespace deposits {
         recurringInterval: number | null
 
         /**
-         * The PostFinance payment to start. A bank transfer or cash payment has none, because an admin credits it by hand
+         * The payment to start at the method's provider. A bank transfer or cash payment has none, because an admin credits it by hand
          */
         gateway?: {
             method: lib.PaymentMethodName
@@ -173,9 +173,14 @@ export namespace deposits {
         expiresOn: string
 
         /**
-         * True for a payment through PostFinance
+         * True for a payment through PostFinance or BTCPay
          */
         provider: boolean
+
+        /**
+         * The BTCPay checkout page the deposit is paid on. Null for any other deposit
+         */
+        link: string | null
 
         /**
          * True once a payment was credited. Only a recurring deposit can be, since a single one is deleted when credited
@@ -197,6 +202,7 @@ export namespace deposits {
 
         constructor(baseClient: BaseClient) {
             this.baseClient = baseClient
+            this.btcpayWebhook = this.btcpayWebhook.bind(this)
             this.cancel = this.cancel.bind(this)
             this.create = this.create.bind(this)
             this.creditManual = this.creditManual.bind(this)
@@ -205,7 +211,16 @@ export namespace deposits {
         }
 
         /**
-         * Cancel one of the caller's deposits, and delete the PostFinance token its renewals charge
+         * BTCPay's webhook for every invoice event. The README's "Local secrets and settings" sets it up
+         * 
+         * Raw, so we can check the signature over the body exactly as sent
+         */
+        public async btcpayWebhook(method: "POST", body?: RequestInit["body"], options?: CallParameters): Promise<globalThis.Response> {
+            return this.baseClient.callAPI(method, `/api/deposits/btcpay`, body, options)
+        }
+
+        /**
+         * Cancel one of the caller's deposits, delete the PostFinance token its renewals charge, and mark its BTCPay invoice invalid
          */
         public async cancel(id: string): Promise<void> {
             await this.baseClient.callTypedAPI("DELETE", `/api/deposits/${encodeURIComponent(id)}`)
@@ -214,7 +229,7 @@ export namespace deposits {
         /**
          * Start a payment (docs/security-whitepaper.md, Section 9)
          * 
-         * A PostFinance payment also returns the page to pay on
+         * A payment through PostFinance or BTCPay also returns the page to pay on
          */
         public async create(params: DepositRequest): Promise<CreatedDeposit> {
             // Now make the actual call to the API
@@ -719,9 +734,9 @@ export namespace users {
         readable: boolean
 
         /**
-         * True if the server takes payments. A server without a payment provider gives every account lifetime
+         * The payment providers the server takes payments through. A server without any gives every account lifetime
          */
-        payments: boolean
+        providers: lib.ProviderName[]
 
         /**
          * The stores the server can read subscriptions from
@@ -737,6 +752,11 @@ export namespace users {
          * End of the time paid for, through the website or a store. Null if the user never paid
          */
         paidUntil: string | null
+
+        /**
+         * When the account stops syncing, grace period included. Null if the user never paid
+         */
+        activeUntil: string | null
 
         lifetime: boolean
         /**
@@ -1143,6 +1163,8 @@ export namespace lib {
      * literal unions, because Encore's parser can't read a type derived from a value in an API type
      */
     export type PaymentMethodName = "iban" | "cash" | "card" | "twint" | "postfinance-pay" | "btcpay"
+
+    export type ProviderName = "postfinance" | "btcpay"
 
     export type StoreName = "google" | "apple"
 }

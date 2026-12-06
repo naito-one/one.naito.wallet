@@ -1,5 +1,6 @@
 import { Duration } from 'luxon'
 import { appMeta } from 'encore.dev'
+import { frontendOrigin, RESULT_PAGE } from './resultPage'
 import log from 'encore.dev/log'
 import { createHmac, createPublicKey, type KeyObject } from 'node:crypto'
 import { PAYMENT_METHODS, type PaymentMethodName } from '../lib/shared'
@@ -13,25 +14,6 @@ import {
 
 const ORIGIN = 'https://checkout.postfinance.ch'
 const API_PATH = '/api/v2.0'
-
-/**
- * Path of the subscription page PostFinance sends the payer back to, followed by `success` or `failed`
- */
-// a deployed backend redirects `/subscription` to `/subscription/` and drops the query, so we keep the trailing slash
-const RESULT_PAGE = '/subscription/?payment='
-
-/**
- * Get the origin serving the frontend's pages
- */
-function frontendOrigin(): string {
-  // under `encore run`, the frontend runs on the Nuxt dev server
-  // we can't check the cloud, because a self-hosted deployment is "local" too
-  if (appMeta().environment.name === 'local') {
-    return 'http://localhost:3000'
-  }
-  // a deployed backend serves the frontend itself, so its pages share the API's base URL
-  return appMeta().apiBaseUrl
-}
 
 /**
  * Least time between two fetches of a signing key we don't know yet, in ms

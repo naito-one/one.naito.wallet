@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { db, subscriber, type Executor } from '../db/database'
 import {
   accounts,
+  btcpayInvoices,
   categories,
   deposits,
   domainStorage,
@@ -578,26 +579,31 @@ describe('cleanUp', () => {
     })
   })
 
-  it('forgets handled PostFinance transactions after 30 days', async () => {
+  it('forgets handled PostFinance transactions after 30 days, and BTCPay invoices 30 days after BTCPay stops watching them', async () => {
     await rolledBack(async (tx) => {
+      const daysAgo = (days: number) =>
+        DateTime.utc().minus({ days }).toJSDate()
       await tx.insert(postFinanceTransactions).values([
-        {
-          id: 900001,
-          handledAt: DateTime.utc().minus({ days: 31 }).toJSDate(),
-        },
-        {
-          id: 900002,
-          handledAt: DateTime.utc().minus({ days: 29 }).toJSDate(),
-        },
+        { id: 900001, handledAt: daysAgo(31) },
+        { id: 900002, handledAt: daysAgo(29) },
+      ])
+      await tx.insert(btcpayInvoices).values([
+        { id: 'forgotten', settled: 1200, monitoringEnd: daysAgo(31) },
+        { id: 'remembered', settled: 1200, monitoringEnd: daysAgo(29) },
       ])
 
       await cleanUp(tx, await now(tx))
 
-      const kept = await tx
+      const transactions = await tx
         .select({ id: postFinanceTransactions.id })
         .from(postFinanceTransactions)
         .where(inArray(postFinanceTransactions.id, [900001, 900002]))
-      expect(kept).toEqual([{ id: 900002 }])
+      expect(transactions).toEqual([{ id: 900002 }])
+      const invoices = await tx
+        .select({ id: btcpayInvoices.id })
+        .from(btcpayInvoices)
+        .where(inArray(btcpayInvoices.id, ['forgotten', 'remembered']))
+      expect(invoices).toEqual([{ id: 'remembered' }])
     })
   })
 

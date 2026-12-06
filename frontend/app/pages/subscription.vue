@@ -59,7 +59,7 @@ const status = computed(() => {
 
 // the store apps sell nothing here. Google and Apple forbid showing any other way to pay, and their paywall sells the store's subscription
 const paymentsOff = computed(
-  () => !buildStore && subscription.value?.payments === false,
+  () => !buildStore && subscription.value?.providers.length === 0,
 )
 
 const price = computed(() =>
@@ -108,7 +108,7 @@ if (!buildStore) {
 
 function onCreated(method: PaymentMethodName, deposit: deposits.DepositView) {
   pending.value = [...(pending.value ?? []), deposit]
-  // btcpay is not implemented yet, so it has no instructions to show
+  // every other method sends the payer to its provider's page instead
   if (method === 'iban' || method === 'cash') {
     instructions.value = { method, deposit }
   }

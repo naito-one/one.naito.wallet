@@ -1,9 +1,19 @@
-import { and, eq, inArray, isNotNull, isNull, lte, type SQL } from 'drizzle-orm'
+import {
+  and,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  type SQL,
+} from 'drizzle-orm'
 import log from 'encore.dev/log'
 import { DateTime, Duration } from 'luxon'
-import { verify } from 'node:crypto'
+import { createHmac, verify } from 'node:crypto'
 import { db, type Executor } from '../db/database'
 import {
+  btcpayInvoices,
   deposits,
   postFinanceTokenDeletions,
   postFinanceTransactions,
@@ -34,7 +44,16 @@ import {
   webhookKey,
   type PostFinanceTransaction,
 } from './postfinance'
-import { AdminToken } from './secrets'
+import {
+  BTCPayError,
+  btcpayConfigured,
+  checkoutLink,
+  createInvoice,
+  invalidateInvoice,
+  readInvoice,
+  type BTCPayInvoice,
+} from './btcpay'
+import { AdminToken, BTCPayWebhookSecret } from './secrets'
 
 /**
  * Bytes of `PRG` per group of five digits of a transaction id
@@ -47,6 +66,11 @@ const CHUNK_BYTES = 5
 export const POSTFINANCE_RETENTION = Duration.fromObject({
   days: 30,
 }).toMillis()
+
+/**
+ * How long we remember a handled BTCPay invoice after BTCPay stops watching it, in ms. BTCPay sends no event about an invoice it no longer watches
+ */
+export const BTCPAY_RETENTION = Duration.fromObject({ days: 30 }).toMillis()
 
 /**
  * How long the cleanup keeps a deposit after its next payment was due, in ms
@@ -74,7 +98,7 @@ export interface DepositRequest {
    */
   recurringInterval: number | null
   /**
-   * The PostFinance payment to start. A bank transfer or cash payment has none, because an admin credits it by hand
+   * The payment to start at the method's provider. A bank transfer or cash payment has none, because an admin credits it by hand
    */
   gateway?: {
     method: PaymentMethodName
@@ -108,9 +132,13 @@ export interface DepositView {
    */
   expiresOn: string
   /**
-   * True for a payment through PostFinance
+   * True for a payment through PostFinance or BTCPay
    */
   provider: boolean
+  /**
+   * The BTCPay checkout page the deposit is paid on. Null for any other deposit
+   */
+  link: string | null
   /**
    * True once a payment was credited. Only a recurring deposit can be, since a single one is deleted when credited
    */
@@ -120,7 +148,7 @@ export interface DepositView {
 export interface CreatedDeposit {
   deposit: DepositView
   /**
-   * The PostFinance page to pay on. Null for a deposit an admin credits
+   * The PostFinance or BTCPay page to pay on. Null for a deposit an admin credits
    */
   link: string | null
 }
@@ -133,6 +161,7 @@ const viewColumns = {
   tokenId: deposits.tokenId,
   chargeTransactionId: deposits.chargeTransactionId,
   credited: deposits.credited,
+  invoiceId: deposits.invoiceId,
 }
 
 type ViewRow = Pick<typeof deposits.$inferSelect, keyof typeof viewColumns>
@@ -140,6 +169,7 @@ type ViewRow = Pick<typeof deposits.$inferSelect, keyof typeof viewColumns>
 function toView({
   tokenId,
   chargeTransactionId,
+  invoiceId,
   ...deposit
 }: ViewRow): DepositView {
   const due = dueOn(deposit)
@@ -154,8 +184,12 @@ function toView({
     expiresOn: DateTime.fromISO(due, { zone: 'utc' })
       .plus(DEPOSIT_RETENTION)
       .toISODate()!,
-    // a bank or cash deposit never holds a PostFinance transaction or token
-    provider: tokenId !== null || chargeTransactionId !== null,
+    // a bank or cash deposit never holds a PostFinance transaction or token, or a BTCPay invoice
+    provider:
+      tokenId !== null || chargeTransactionId !== null || invoiceId !== null,
+    // a server may have unset `BTCPayUrl` after the deposit was created
+    link:
+      invoiceId !== null && btcpayConfigured() ? checkoutLink(invoiceId) : null,
   }
 }
 
@@ -179,17 +213,17 @@ export function generateTransactionId(): string {
 }
 
 /**
- * Create a deposit for `userId`, and its PostFinance payment page when `gateway` is given
+ * Create a deposit for `userId`, and its payment page at the method's provider when `gateway` is given
  *
- * @returns `not_allowed` for an interval not offered, a gateway `depositAllowed` refuses, or a gateway for a method PostFinance doesn't take. `lifetime` for a lifetime account, because it never pays
- * @throws PostFinanceError if the payment page can't be created. We keep no deposit then
+ * @returns `not_allowed` for an interval not offered, a gateway `depositAllowed` refuses, or a gateway for a method no provider takes. `lifetime` for a lifetime account, because it never pays
+ * @throws PostFinanceError or BTCPayError if the payment page can't be created. We keep no deposit then
  */
 export async function createDeposit(
   userId: string,
   { recurringInterval, gateway }: DepositRequest,
 ): Promise<CreatedDeposit | 'not_allowed' | 'lifetime'> {
   const allowed = gateway
-    ? PAYMENT_METHODS[gateway.method].postfinance !== null &&
+    ? PAYMENT_METHODS[gateway.method].provider !== null &&
       depositAllowed(gateway.method, recurringInterval, gateway.amount)
     : recurringInterval === null ||
       RECURRING_INTERVALS.includes(recurringInterval)
@@ -202,6 +236,16 @@ export async function createDeposit(
     .where(eq(users.id, userId))
   if (user?.lifetime) {
     return 'lifetime'
+  }
+  if (gateway && PAYMENT_METHODS[gateway.method].provider === 'btcpay') {
+    // an invoice whose deposit we fail to insert expires unpaid
+    const invoice = await createInvoice(gateway.amount)
+    const deposit = await insertDeposit({
+      userId,
+      recurringInterval,
+      invoiceId: invoice.id,
+    })
+    return { deposit: toView(deposit), link: invoice.link }
   }
   const deposit = await insertDeposit({ userId, recurringInterval })
   if (!gateway) {
@@ -231,7 +275,10 @@ export async function createDeposit(
  * Insert a deposit under a new transaction id, drawing it again while it is taken
  */
 async function insertDeposit(
-  values: Pick<typeof deposits.$inferInsert, 'userId' | 'recurringInterval'>,
+  values: Pick<
+    typeof deposits.$inferInsert,
+    'userId' | 'recurringInterval' | 'invoiceId'
+  >,
 ): Promise<ViewRow> {
   let inserted: ViewRow | undefined
   while (!inserted) {
@@ -256,17 +303,18 @@ export async function listDeposits(userId: string): Promise<DepositView[]> {
 /**
  * Delete the deposit `id` of `userId`, and the PostFinance token renewals charge
  *
- * An open payment page stays payable until it expires. Its payment then matches nothing, so we refund it
+ * An open PostFinance payment page stays payable until it expires. Its payment then matches nothing, so we refund it. A BTCPay invoice is marked invalid, so its checkout page stops taking payments
  *
- * @throws PostFinanceError if PostFinance fails to delete the token. We keep the deposit then
+ * @returns `paying` for a BTCPay deposit whose invoice already received a payment, since we never refund Bitcoin
+ * @throws PostFinanceError if PostFinance fails to delete the token, or BTCPayError if BTCPay fails to read or mark the invoice. We keep the deposit then
  */
 export async function cancelDeposit(
   userId: string,
   id: string,
-): Promise<'cancelled' | 'not_found'> {
+): Promise<'cancelled' | 'not_found' | 'paying'> {
   const owned = and(eq(deposits.id, id), eq(deposits.userId, userId))
   const [deposit] = await db
-    .select({ tokenId: deposits.tokenId })
+    .select({ tokenId: deposits.tokenId, invoiceId: deposits.invoiceId })
     .from(deposits)
     .where(owned)
   if (!deposit) {
@@ -274,6 +322,13 @@ export async function cancelDeposit(
   }
   if (deposit.tokenId !== null) {
     await deleteToken(deposit.tokenId)
+  }
+  if (deposit.invoiceId !== null) {
+    const invoice = await readInvoice(deposit.invoiceId)
+    if (invoice.settled > 0 || invoice.processing) {
+      return 'paying'
+    }
+    await invalidateInvoice(deposit.invoiceId)
   }
   // an admin may have credited it meanwhile
   const deleted = await db
@@ -585,9 +640,137 @@ async function deleteReversedToken(refundId: number): Promise<void> {
 }
 
 /**
+ * Credit the confirmed payments of a BTCPay invoice to its deposit, once BTCPay can add no more to them
+ *
+ * That is when the invoice is settled with no payment still confirming, or when BTCPay stops watching it. Before then, an expired invoice can still receive a late payment, and a payment can still confirm. Bitcoin is never refunded, so a payment we can't credit is left to an admin
+ */
+async function settleInvoice(invoice: BTCPayInvoice): Promise<void> {
+  const watched = invoice.monitoringEnd.getTime() > Date.now()
+  if (watched && (invoice.status !== 'Settled' || invoice.processing)) {
+    return
+  }
+  await db.transaction(async (tx) => {
+    // a concurrent delivery of the same invoice waits here until we commit, then finds it handled
+    const [fresh] = await tx
+      .insert(btcpayInvoices)
+      .values({
+        id: invoice.id,
+        settled: invoice.settled,
+        monitoringEnd: invoice.monitoringEnd,
+      })
+      .onConflictDoNothing()
+      .returning({ id: btcpayInvoices.id })
+    if (!fresh) {
+      const [grown] = await tx
+        .update(btcpayInvoices)
+        .set({ settled: invoice.settled })
+        .where(
+          and(
+            eq(btcpayInvoices.id, invoice.id),
+            lt(btcpayInvoices.settled, invoice.settled),
+          ),
+        )
+        .returning({ id: btcpayInvoices.id })
+      if (grown) {
+        log.error(
+          'More Bitcoin confirmed on a BTCPay invoice after we handled it, an admin has to credit it',
+          { invoiceId: invoice.id, settled: invoice.settled },
+        )
+      }
+      return
+    }
+    const deposit = await lockDeposit(tx, eq(deposits.invoiceId, invoice.id))
+    if (deposit && !deposit.lifetime && invoice.settled > 0) {
+      await credit(
+        tx,
+        deposit,
+        creditedPaidUntil(deposit.paidUntil, paidTime(invoice.settled)),
+      )
+      return
+    }
+    if (deposit) {
+      await tx.delete(deposits).where(eq(deposits.id, deposit.id))
+    }
+    if (invoice.settled > 0) {
+      // this also covers an invoice we forgot after `BTCPAY_RETENTION`. It may have been credited
+      log.error(
+        'Bitcoin confirmed on a BTCPay invoice without a deposit, or for a lifetime account, an admin has to credit or return it',
+        { invoiceId: invoice.id, settled: invoice.settled },
+      )
+    }
+  })
+}
+
+/**
+ * Handle a BTCPay webhook delivery about any invoice event
+ *
+ * We read the invoice back from BTCPay, since a delivery holds no amount and its event can be outdated by the time it arrives
+ *
+ * @param body The raw body. `signature` is computed over it
+ * @param signature The `BTCPay-Sig` header
+ * @returns The HTTP status to answer. BTCPay retries a delivery answered with anything but 2xx
+ */
+export async function handleBTCPayWebhook(
+  body: Buffer,
+  signature: string | undefined,
+): Promise<number> {
+  let secret
+  try {
+    secret = BTCPayWebhookSecret()
+  } catch {
+    // Encore throws when the secret isn't set. Then we never registered a webhook
+    return 401
+  }
+  const expected = `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`
+  if (!signature || !sameSecret(signature, expected)) {
+    return 401
+  }
+  let invoiceId: unknown
+  try {
+    ;({ invoiceId } = JSON.parse(body.toString('utf8')))
+  } catch {
+    // BTCPay signed it, so answering 400 would only make it retry
+  }
+  if (typeof invoiceId !== 'string') {
+    log.error('Ignored a signed BTCPay webhook delivery without an invoice id')
+    return 200
+  }
+  try {
+    await settleInvoice(await readInvoice(invoiceId))
+  } catch (err) {
+    if (err instanceof BTCPayError && err.permanent) {
+      log.error(err, 'BTCPay refused a call for a webhook delivery', {
+        invoiceId,
+      })
+      return 200
+    }
+    log.error(err, 'Failed to handle a BTCPay webhook delivery', { invoiceId })
+    return 500
+  }
+  return 200
+}
+
+/**
+ * Settle the invoice of every open BTCPay deposit. This catches an invoice whose webhook never arrived
+ */
+export async function settleOpenInvoices(): Promise<void> {
+  const open = await db
+    .select({ invoiceId: deposits.invoiceId })
+    .from(deposits)
+    .where(isNotNull(deposits.invoiceId))
+  for (const { invoiceId } of open) {
+    try {
+      await settleInvoice(await readInvoice(invoiceId!))
+    } catch (err) {
+      log.error(err, 'Failed to settle a BTCPay invoice', { invoiceId })
+    }
+  }
+}
+
+/**
  * A recurring card deposit the renewal scheduler looks at
  */
-interface DueDeposit extends ViewRow {
+interface DueDeposit extends Omit<ViewRow, 'invoiceId'> {
   nextChargeOn: string | null
   lifetime: boolean
 }

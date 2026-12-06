@@ -24,7 +24,7 @@ import { deleteQueuedTokens } from '../deposits/deposits.service'
 import { takeSeat } from './openBeta'
 import { creditedPaidUntil } from '../lib/paidUntil'
 import { claimInvite, inviteReserves } from '../invites/invites.service'
-import { postFinanceConfigured } from '../deposits/postfinance'
+import { providerConfigured } from '../deposits/providers'
 import { deleteOtherSessions } from '../sessions/sessions.service'
 import { sHASH, verifySHASH } from '../lib/crypto'
 import {
@@ -32,6 +32,7 @@ import {
   normalizeProofCode,
   paidUp,
   PROOF_CODE_LENGTH,
+  PROVIDERS,
 } from '../lib/shared'
 import { acceptWrites } from '../sync/engine'
 import { getSyncTable } from '../sync/registry'
@@ -132,7 +133,7 @@ export async function createUser(
           signingPublicKey: user.signingPublicKey,
           encryptionPublicKeySignature: user.encryptionPublicKeySignature,
           cipherSuite: user.cipherSuite,
-          lifetime: !postFinanceConfigured(),
+          lifetime: !PROVIDERS.some(providerConfigured),
         })
         .onConflictDoNothing({ target: users.username })
         .returning({ id: users.id })
@@ -140,7 +141,7 @@ export async function createUser(
         tx.rollback()
       }
       // after the insert, so a taken username never waits for the seat row
-      const freeMonths = postFinanceConfigured()
+      const freeMonths = PROVIDERS.some(providerConfigured)
         ? await takeSeat(tx, now)
         : null
       if (freeMonths !== null) {

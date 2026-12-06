@@ -61,6 +61,11 @@ export default {
     inviteInvalid:
       'This invite link was already used, has expired, or is for another username. Ask for a new one.',
     /**
+     * Shown when cancelling a Bitcoin top-up whose payment was already sent
+     */
+    depositPaying:
+      'This payment is on its way. It will be added to your account once confirmed.',
+    /**
      * Shown when logging in with a username that has no account, or with the wrong password
      */
     wrongCredentials: 'Wrong username or password',
@@ -3441,6 +3446,10 @@ export default {
        * Badge on a recurring deposit whose payment did not arrive, where the day it was due is interpolated as {date}
        */
       expired: 'Expired {date}',
+      /**
+       * Tooltip of the button on a Bitcoin deposit that opens its payment page again
+       */
+      openPaymentPage: 'Open the payment page',
       status: {
         /**
          * Note on a recurring card deposit whose renewal charge failed. We try again a few times
@@ -3455,7 +3464,7 @@ export default {
          */
         processing: 'The payment is being processed.',
         /**
-         * Note on a one-time bank transfer or cash deposit whose payment has not arrived yet, or on a recurring bank transfer deposit whose payment is due today
+         * Note on a one-time bank transfer, cash or Bitcoin deposit whose payment has not arrived yet, or on a recurring bank transfer deposit whose payment is due today
          */
         waiting: 'Waiting for the payment to arrive.',
         /**
@@ -4327,6 +4336,10 @@ export default {
        */
       hasMinimum: 'Subject to a minimum of {min} because of fees',
       /**
+       * Shown after the name of a payment method in the tooltip of its logo, when this server isn't set up to take it
+       */
+      unavailable: 'Not available on this server',
+      /**
        * Shown in the top-up modal above the checkbox accepting the payment terms. We want to avoid the user loosing their account after they paid
        */
       saveCredentials:
@@ -4379,6 +4392,11 @@ export default {
        */
       error:
         "We couldn't check the payment. If it went through, it will show up on your account later.",
+      /**
+       * Shown when coming back from the Bitcoin payment page. We credit the payment once the Bitcoin network confirms it, which usually takes up to an hour
+       */
+      btcpay:
+        'Your payment will show up on your account once the Bitcoin network confirms it, usually within an hour.',
     },
   },
 } as const

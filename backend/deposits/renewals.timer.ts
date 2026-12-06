@@ -1,9 +1,13 @@
 import { Duration } from 'luxon'
 import log from 'encore.dev/log'
-import { chargeDueDeposits, deleteQueuedTokens } from './deposits.service'
+import {
+  chargeDueDeposits,
+  deleteQueuedTokens,
+  settleOpenInvoices,
+} from './deposits.service'
 
 /**
- * How often each backend node charges the due renewals and retries deleting the tokens of deleted accounts, in ms
+ * How often each backend node charges the due renewals, settles the BTCPay invoices whose webhook never came and retries deleting the tokens of deleted accounts, in ms
  */
 const RENEWAL_INTERVAL = Duration.fromObject({ hours: 6 }).toMillis()
 
@@ -13,6 +17,11 @@ async function run() {
     await chargeDueDeposits()
   } catch (err) {
     log.error(err, 'Failed to charge the due renewals')
+  }
+  try {
+    await settleOpenInvoices()
+  } catch (err) {
+    log.error(err, 'Failed to settle the open BTCPay invoices')
   }
   try {
     await deleteQueuedTokens()

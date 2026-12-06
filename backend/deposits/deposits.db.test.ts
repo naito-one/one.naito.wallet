@@ -14,7 +14,7 @@ import { db, subscriber } from '../db/database'
 import { deposits, users } from '../db/schema'
 import {
   MONTHLY_PRICE,
-  PROVIDER_MINIMUM,
+  POSTFINANCE_MINIMUM,
   RECURRING_INTERVALS,
 } from '../lib/shared'
 import { MAX_EXTRA_DAYS } from '../lib/paidUntil'
@@ -292,7 +292,7 @@ describe('creating a deposit', () => {
       'a payment below the provider minimum',
       {
         recurringInterval: null,
-        gateway: { method: 'card', amount: PROVIDER_MINIMUM - 1 },
+        gateway: { method: 'card', amount: POSTFINANCE_MINIMUM - 1 },
       },
     ],
     [
@@ -1051,7 +1051,7 @@ describe('charging renewals', () => {
     })
   })
 
-  // a 1-month interval charges less than PROVIDER_MINIMUM. A longer interval does the same after a price drop
+  // a 1-month interval charges less than POSTFINANCE_MINIMUM. A longer interval does the same after a price drop
   it('charges a card deposit for the shortest offered interval when its own would charge less than the provider minimum, and keeps that interval', async () => {
     chargesEnd('FULFILL')
     const { userId, id, transactionId } = await dueCard({

@@ -8,6 +8,12 @@ CREATE TABLE "accounts" (
 	"synced_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "btcpay_invoices" (
+	"id" text PRIMARY KEY NOT NULL,
+	"settled" integer NOT NULL,
+	"monitoring_end" timestamp with time zone NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "categories" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"wallet_id" uuid NOT NULL,
@@ -39,7 +45,9 @@ CREATE TABLE "deposits" (
 	"credited" boolean DEFAULT false NOT NULL,
 	"next_charge_on" date,
 	"charge_transaction_id" bigint,
-	CONSTRAINT "deposits_transaction_id_unique" UNIQUE("transaction_id")
+	"invoice_id" text,
+	CONSTRAINT "deposits_transaction_id_unique" UNIQUE("transaction_id"),
+	CONSTRAINT "deposits_invoice_id_unique" UNIQUE("invoice_id")
 );
 --> statement-breakpoint
 CREATE TABLE "domain_storage" (

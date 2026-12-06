@@ -2,11 +2,13 @@ import { and, eq, inArray, isNull, lt, notExists, or, sql } from 'drizzle-orm'
 import { DateTime, Duration } from 'luxon'
 import { db, type Executor } from '../db/database'
 import {
+  BTCPAY_RETENTION,
   DEPOSIT_RETENTION,
   POSTFINANCE_RETENTION,
 } from '../deposits/deposits.service'
 import {
   accounts,
+  btcpayInvoices,
   deposits,
   labels,
   postFinanceTransactions,
@@ -189,6 +191,9 @@ export async function cleanUp(
           new Date(now - POSTFINANCE_RETENTION),
         ),
       )
+    await tx
+      .delete(btcpayInvoices)
+      .where(lt(btcpayInvoices.monitoringEnd, new Date(now - BTCPAY_RETENTION)))
 
     await tx
       .delete(supportProofs)

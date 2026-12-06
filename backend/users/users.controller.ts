@@ -8,8 +8,10 @@ import {
   accountActive,
   accountReadable,
   paidUp,
+  PROVIDERS,
   SALT_LENGTH,
   STORES,
+  type ProviderName,
   type StoreName,
 } from '../lib/shared'
 import { createSession, IssuedSession } from '../sessions/sessions.service'
@@ -37,7 +39,7 @@ import {
   takeProof as takeAccountProof,
 } from './users.service'
 import { findPayment, type Payment } from './payments'
-import { postFinanceConfigured } from '../deposits/postfinance'
+import { providerConfigured } from '../deposits/providers'
 import { storeConfigured } from '../stores/stores.service'
 import { openBetaEnd } from './openBeta'
 import { db } from '../db/database'
@@ -72,9 +74,9 @@ interface CurrentUser extends Payment {
    */
   readable: boolean
   /**
-   * True if the server takes payments. A server without a payment provider gives every account lifetime
+   * The payment providers the server takes payments through. A server without any gives every account lifetime
    */
-  payments: boolean
+  providers: ProviderName[]
   /**
    * The stores the server can read subscriptions from
    */
@@ -297,7 +299,7 @@ export const getCurrent = api(
         payment.readableUntil,
         now,
       ),
-      payments: postFinanceConfigured(),
+      providers: PROVIDERS.filter(providerConfigured),
       stores: STORES.filter(storeConfigured),
       openBetaEnd: openBetaEnd(now),
     }

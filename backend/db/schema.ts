@@ -208,6 +208,10 @@ export const deposits = p.pgTable(
      * The last PostFinance transaction we started for the deposit, for its payment page or a renewal charge. Cleared when a payment is credited
      */
     chargeTransactionId: p.bigint('charge_transaction_id', { mode: 'number' }),
+    /**
+     * The BTCPay invoice the deposit is paid through. The invoice itself holds nothing that names the deposit
+     */
+    invoiceId: p.text('invoice_id').unique(),
   },
   (table) => [p.index().on(table.nextChargeOn), p.index().on(table.tokenId)],
 )
@@ -221,6 +225,23 @@ export const postFinanceTransactions = p.pgTable('postfinance_transactions', {
     .timestamp('handled_at', { withTimezone: true })
     .notNull()
     .defaultNow(),
+})
+
+/**
+ * BTCPay invoices we already handled, so a later event or the renewal timer credits nothing twice. Never linked to a user
+ */
+export const btcpayInvoices = p.pgTable('btcpay_invoices', {
+  id: p.text().primaryKey(),
+  /**
+   * The confirmed payments the invoice held when we handled it, in centimes. A larger amount later means someone paid again after we credited
+   */
+  settled: p.integer().notNull(),
+  /**
+   * When BTCPay stops watching the invoice. BTCPay sends no event about the invoice after that, and the cleanup forgets it `BTCPAY_RETENTION` later
+   */
+  monitoringEnd: p
+    .timestamp('monitoring_end', { withTimezone: true })
+    .notNull(),
 })
 
 /**

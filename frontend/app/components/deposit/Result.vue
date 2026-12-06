@@ -29,9 +29,11 @@ const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
 
-// PostFinance sends the payer back to `?payment=success` or `?payment=failed`
+// PostFinance sends the payer back to `?payment=success` or `?payment=failed`, BTCPay to `?payment=btcpay`
 const payment = route.query.payment
-const open = ref(payment === 'success' || payment === 'failed')
+const open = ref(
+  payment === 'success' || payment === 'failed' || payment === 'btcpay',
+)
 const waiting = ref(payment === 'success')
 const credited = ref(false)
 const errored = ref(false)
@@ -102,6 +104,14 @@ const notice = computed<Notice>(() => {
       title: t('components.depositResult.failed'),
       icon: 'material-symbols:error-outline-rounded',
       class: 'text-error',
+    }
+  }
+  // the blockchain takes far longer to confirm than we would wait
+  if (payment === 'btcpay') {
+    return {
+      title: t('components.depositResult.btcpay'),
+      icon: 'material-symbols:schedule-outline-rounded',
+      class: 'text-primary',
     }
   }
   if (waiting.value) {
