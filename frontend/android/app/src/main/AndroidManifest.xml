@@ -24,7 +24,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- greeting and invite links open in the app, once Android verified the site's assetlinks.json -->
+            <!-- greeting and invite links, and the payment provider sending the payer back, open in the app once Android verified the site's assetlinks.json -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -33,6 +33,7 @@
                 <data android:host="${appHost}" />
                 <data android:path="/greeting" />
                 <data android:path="/signup" />
+                <data android:path="/subscription/" />
             </intent-filter>
         </activity>
 

@@ -296,3 +296,22 @@ export function btcpayCheckout(link: string, locale: string): string {
   url.searchParams.set('lang', BTCPAY_LANGUAGES[locale] ?? 'en')
   return url.toString()
 }
+
+/**
+ * Split a transaction id in groups of five digits. Groups are easier to copy by hand
+ */
+export function formatTransactionId(transactionId: string): string {
+  return (transactionId.match(/.{1,5}/g) ?? []).join(' ')
+}
+
+/**
+ * Open the print dialog, where the user can also save a PDF. Only what the print styles show is printed, such as the content of a `PrintPage`
+ *
+ * The apps' WebView ignores `window.print()`, so they go through the system's print service instead
+ *
+ * @param name Name of the print job. Also the suggested file name of a saved PDF
+ */
+export async function printPage(name: string) {
+  const { Printer } = await import('@capgo/capacitor-printer')
+  await Printer.printWebView({ name })
+}

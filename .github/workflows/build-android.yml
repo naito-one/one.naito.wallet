@@ -44,8 +44,17 @@ jobs:
 
       # `prod` builds talk to the production server, every other branch to the dev server
       - name: Generate frontend
+        # who takes the payments, as in build-push-deploy.yml
         env:
           NATIVE: ${{ matrix.native }}
+          NUXT_PUBLIC_DEPOSIT_IBAN: ${{ vars.DEPOSIT_IBAN }}
+          NUXT_PUBLIC_DEPOSIT_HOLDER: ${{ vars.DEPOSIT_HOLDER }}
+          NUXT_PUBLIC_DEPOSIT_STREET: ${{ vars.DEPOSIT_STREET }}
+          NUXT_PUBLIC_DEPOSIT_NUMBER: ${{ vars.DEPOSIT_NUMBER }}
+          NUXT_PUBLIC_DEPOSIT_POSTCODE: ${{ vars.DEPOSIT_POSTCODE }}
+          NUXT_PUBLIC_DEPOSIT_CITY: ${{ vars.DEPOSIT_CITY }}
+          NUXT_PUBLIC_DEPOSIT_COUNTRY: ${{ vars.DEPOSIT_COUNTRY }}
+          NUXT_PUBLIC_DEPOSIT_EMAIL: ${{ vars.DEPOSIT_EMAIL }}
         run: cd frontend && pnpm exec nuxt generate --envName ${{ github.ref_name == 'prod' && 'prod' || 'dev' }}
 
       - name: Copy the frontend into the Android project

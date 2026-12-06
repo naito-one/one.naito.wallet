@@ -3405,6 +3405,7 @@ export default {
           3: 'The envelope and its content will be destroyed. Do not put anything else in the envelope.',
           4: 'Use the postal address below to send us the envelope. No in-person delivery possible.',
           5: 'We add time to your account according to the exact amount received, converted to CHF on the day of reception.',
+          6: 'We cannot give you a receipt for cash.',
         },
       },
       showAgain:
@@ -4338,7 +4339,7 @@ export default {
       /**
        * Shown after the name of a payment method in the tooltip of its logo, when this server isn't set up to take it
        */
-      unavailable: 'Not available on this server',
+      unavailable: 'Not available',
       /**
        * Shown in the top-up modal above the checkbox accepting the payment terms. We want to avoid the user loosing their account after they paid
        */
@@ -4397,6 +4398,70 @@ export default {
        */
       btcpay:
         'Your payment will show up on your account once the Bitcoin network confirms it, usually within an hour.',
+      /**
+       * Label of the button that opens the print dialog, where the user can save the payment confirmation as a PDF
+       */
+      save: 'Save as PDF',
+      receipt: {
+        /**
+         * Shown under the notice when the app couldn't confirm a card, TWINT or PostFinance Pay payment. {support} is a link to the support form, with the text of `support`
+         */
+        base: "For technical reasons, you won't be able to get a receipt later in the app. If you need one, please ask {support}.",
+        /**
+         * Text of the link to the support form, inside `base`
+         */
+        support: 'our support',
+      },
+      /**
+       * Title of the printed payment confirmation
+       */
+      printName: 'Naito Wallet payment confirmation',
+      /**
+       * Suggested file name of the payment confirmation saved as a PDF. {date} is the payment date, such as 2026-12-06
+       */
+      fileName: 'Naito Wallet payment confirmation {date}',
+    },
+    depositConfirmation: {
+      /**
+       * Label of the code identifying the payment, shown on the payment confirmation
+       */
+      transactionId: 'Transaction ID',
+      /**
+       * Label of the date and time the payment was received
+       */
+      date: 'Date',
+      /**
+       * Label of the amount paid, in Swiss Francs
+       */
+      amount: 'Amount',
+      /**
+       * Label of the price of one month of subscription when the user paid
+       */
+      monthlyPrice: 'Price per month',
+      /**
+       * Label of how much subscription time the payment adds, such as "3 months"
+       */
+      time: 'Time paid for',
+      /**
+       * Label of how often an automatic top-up charges the user again
+       */
+      renews: 'Renews',
+      /**
+       * How often an automatic top-up charges the user again. {interval} is a duration, such as "3 months"
+       */
+      renewsEvery: 'Every {interval}',
+      /**
+       * Label of the dates the payment pays for
+       */
+      period: 'Period paid',
+      /**
+       * The dates the payment pays for. {from} and {to} are dates
+       */
+      periodRange: '{from} to {to}',
+      /**
+       * Label of who received the payment: name, postal address and email
+       */
+      payee: 'Paid to',
     },
   },
 } as const

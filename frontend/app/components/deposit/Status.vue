@@ -52,7 +52,7 @@ function dismiss() {
   >
     <template #content>
       <div
-        class="flex h-full flex-col items-center justify-center p-7"
+        class="flex h-full flex-col items-center overflow-y-auto p-7"
         @click="dismiss"
       >
         <Transition
@@ -62,12 +62,14 @@ function dismiss() {
           enter-from-class="opacity-0"
           leave-to-class="opacity-0"
         >
+          <!-- `my-auto` rather than centring the column, so content taller than the screen scrolls from its top -->
           <div
             :key="notice.icon"
-            class="flex flex-col items-center gap-6 text-center"
+            class="my-auto flex flex-col items-center gap-6 text-center"
           >
             <UIcon :name="notice.icon" class="size-32" :class="notice.class" />
             <p class="text-xl">{{ notice.title }}</p>
+            <slot />
           </div>
         </Transition>
       </div>

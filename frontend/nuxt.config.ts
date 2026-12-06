@@ -75,7 +75,7 @@ export default defineNuxtConfig({
   runtimeConfig: {
     public: {
       appVersion,
-      // bank account shown for bank and cash deposits. Set at build time with the NUXT_PUBLIC_DEPOSIT_* variables, to keep it out of the repo
+      // who takes the payments. Shown for bank and cash deposits, and on a payment confirmation. Set at build time with the NUXT_PUBLIC_DEPOSIT_* variables, to keep it out of the repo
       deposit: {
         iban: '',
         holder: '',
@@ -84,6 +84,7 @@ export default defineNuxtConfig({
         postcode: '',
         city: '',
         country: '',
+        email: '',
       },
     },
   },

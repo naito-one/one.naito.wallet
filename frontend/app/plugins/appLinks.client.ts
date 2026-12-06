@@ -1,4 +1,4 @@
-// greeting and invite links open the app on the same page, once Android verified the site's assetlinks.json
+// greeting and invite links, and the payment provider sending the payer back, open the app on the same page, once Android verified the site's assetlinks.json
 export default defineNuxtPlugin(async () => {
   if (!import.meta.native) {
     return

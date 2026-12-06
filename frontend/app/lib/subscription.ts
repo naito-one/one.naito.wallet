@@ -34,32 +34,48 @@ export const deletionDate = computed(() => {
 })
 
 /**
- * `sessionStorage` key of `paidUntil` from before the user left to pay on PostFinance. The page they come back to waits for the webhook to change it
+ * `sessionStorage` key of the order the user left to pay on the payment provider's page. The page they come back to waits for it to be credited, then confirms it
  */
-const PAID_BEFORE_KEY = 'nt1:wallet:paidBefore'
+const ORDER_KEY = 'nt1:wallet:order'
 
 /**
- * What the server said about the account before a payment. Null if it hadn't answered yet
+ * A payment the user left to make on the payment provider's page
  */
-export type PaidBefore = Pick<users.CurrentUser, 'paidUntil'> | null
+export interface Order {
+  transactionId: string
+  /**
+   * In centimes
+   */
+  amount: number
+  /**
+   * Months between two charges. Null for a single payment
+   */
+  recurringInterval: number | null
+  /**
+   * `MONTHLY_PRICE` when the order was placed, in centimes
+   */
+  monthlyPrice: number
+  /**
+   * The account's `paidUntil` when the order was placed. Null if it had none, or if the server hadn't answered yet
+   */
+  previousPaidUntil: string | null
+}
 
-export function rememberPaidBefore() {
-  const value = subscription.value
-  const before: PaidBefore = value && { paidUntil: value.paidUntil }
+export function rememberOrder(order: Order) {
   try {
-    sessionStorage.setItem(PAID_BEFORE_KEY, JSON.stringify(before))
+    sessionStorage.setItem(ORDER_KEY, JSON.stringify(order))
   } catch {
-    // without storage, the page we come back to compares with its first answer
+    // without storage, the page we come back to can't confirm the order
   }
 }
 
 /**
- * Returns what `rememberPaidBefore` stored and forgets it, so a reload doesn't compare with it again. Null if nothing was stored
+ * Returns what `rememberOrder` stored and forgets it, so a reload doesn't confirm it again. Null if nothing was stored
  */
-export function takePaidBefore(): PaidBefore {
+export function takeOrder(): Order | null {
   try {
-    const raw = sessionStorage.getItem(PAID_BEFORE_KEY)
-    sessionStorage.removeItem(PAID_BEFORE_KEY)
+    const raw = sessionStorage.getItem(ORDER_KEY)
+    sessionStorage.removeItem(ORDER_KEY)
     return raw ? JSON.parse(raw) : null
   } catch {
     return null

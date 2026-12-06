@@ -16,7 +16,7 @@ import {
 } from '~/lib/shared'
 import type { deposits } from '~/lib/client'
 import { authenticatedClient } from '~/lib/session'
-import { rememberPaidBefore, subscription } from '~/lib/subscription'
+import { rememberOrder, subscription } from '~/lib/subscription'
 import { btcpayCheckout, runAfterRedraw } from '~/utils'
 import Iban from './method/iban.vue'
 import Twint from './method/twint.vue'
@@ -256,23 +256,27 @@ async function onSubmit() {
     // the schema requires an interval for a recurring deposit
     const recurringInterval =
       state.type === 'recurring' ? state.interval! : null
+    const amount =
+      recurringInterval === null
+        ? amountCentimes.value
+        : recurringInterval * MONTHLY_PRICE
     // the server only learns the amount of a deposit an admin credits when it arrives
     const created = await client.deposits.create({
       recurringInterval,
       gateway: PAYMENT_METHODS[state.method].provider
-        ? {
-            method: state.method,
-            amount:
-              recurringInterval === null
-                ? amountCentimes.value
-                : recurringInterval * MONTHLY_PRICE,
-          }
+        ? { method: state.method, amount }
         : undefined,
     })
     if (created.link) {
       redirecting.value = true
       await runAfterRedraw()
-      rememberPaidBefore()
+      rememberOrder({
+        transactionId: created.deposit.transactionId,
+        amount,
+        recurringInterval,
+        monthlyPrice: MONTHLY_PRICE,
+        previousPaidUntil: subscription.value?.paidUntil ?? null,
+      })
       window.location.href =
         state.method === 'btcpay'
           ? btcpayCheckout(created.link, locale.value)

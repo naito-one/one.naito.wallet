@@ -80,7 +80,7 @@ BTCPayWebhookSecret: "<webhook secret>"
 - **The store secrets** let the server sell the subscription through Google Play and the App Store. `StoreAccountKey` is any random string, such as 32 bytes in base64; changing it later stops older purchases from being restored on a new device. A store sells nothing without `StoreAccountKey` and its own secrets: `PlayServiceAccount` is the JSON key of a Google Cloud service account invited to the Play Console with permission to view financial data and manage orders, and the three `AppStore*` secrets are an App Store Connect in-app purchase key.
 - **`AdminToken`** is what admin requests send in `X-Admin-Token`. Generate one with `npm run admin-token:generate` from `backend/`. A request that reads it while it is missing fails with a 500.
 
-The bank account shown for bank and cash deposits is built into the frontend from `NUXT_PUBLIC_DEPOSIT_*` variables. Copy `frontend/.env.example` to `frontend/.env`, whose placeholders are enough to develop with.
+The bank account shown for bank and cash deposits, and the payee and email shown on a payment confirmation, are built into the frontend from `NUXT_PUBLIC_DEPOSIT_*` variables, which CI reads from the `DEPOSIT_*` repository variables. Copy `frontend/.env.example` to `frontend/.env`, whose placeholders are enough to develop with.
 
 `OPEN_REGISTRATION=true` lets anyone sign up. Unset, only an invite link from `POST /api/invites` can create an account, so set it before `encore run` to sign up locally: `OPEN_REGISTRATION=true encore run`.
 

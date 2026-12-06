@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { deposits } from '~/lib/client'
+import { formatTransactionId, printPage } from '~/utils'
 
 /**
  * A deposit paid by hand, and how the user pays it
@@ -26,13 +27,12 @@ const steps = computed(() =>
     : [],
 )
 
-// a transaction id is easier to copy by hand in groups of five digits
 const transactionId = computed(() =>
-  (target.value?.deposit.transactionId.match(/.{1,5}/g) ?? []).join(' '),
+  formatTransactionId(target.value?.deposit.transactionId ?? ''),
 )
 
 function print() {
-  window.print()
+  void printPage(t('components.depositInstructionsModal.cash.title'))
 }
 
 // payment details the user copies into their e-banking
