@@ -2019,21 +2019,21 @@ export default {
         transfer: 'Transfer',
       },
       /**
-       * Label of the switch turning an entry into a normal one-time entry
+       * Option of the recurrence dropdown making an entry a normal one-time entry
        */
       oneTime: 'One-time',
-      /**
-       * Label of the switch turning an entry into a recurring planned payment
-       */
-      recurring: 'Recurring',
       /**
        * Label of the field choosing the interval of a recurring entry
        */
       recurrence: 'Recurrence',
       /**
-       * Shown in the recurrence field of a recurring entry before the user has chosen how often it repeats. Opens the recurrence picker
+       * Option of the recurrence dropdown opening the recurrence picker, to choose how often the entry repeats
        */
       chooseRecurrence: 'Choose recurrence',
+      /**
+       * Option of the recurrence dropdown of a recurring entry, opening the recurrence picker to change how often the entry repeats
+       */
+      editRecurrence: 'Edit recurrence',
       recurrenceFromPlanned: {
         /**
          * Description under the recurrence field when editing a record created from a planned payment, whose recurrence and auto-validation can't be changed from the record

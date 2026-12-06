@@ -74,7 +74,6 @@ import {
   toSRGB,
   useBlackText,
 } from '~/utils'
-import { type TabsItem } from '@nuxt/ui'
 import type { LocalTx } from '~/sync/store'
 
 const props = defineProps<{
@@ -339,21 +338,6 @@ const transferItems = computed(() => [
   ...accountItems.value,
   { value: OUTSIDE, label: t('general.outside') },
 ])
-const recurringItems = computed(
-  () =>
-    [
-      {
-        value: 'off',
-        label: t('components.recordFormModal.oneTime'),
-        disabled: lockedRecurring.value && state.recurring,
-      },
-      {
-        value: 'on',
-        label: t('components.recordFormModal.recurring'),
-        disabled: lockedRecurring.value && !state.recurring,
-      },
-    ] satisfies TabsItem[],
-)
 const kindItems = computed(() =>
   onDebt.value
     ? ([
@@ -381,13 +365,6 @@ const kindItems = computed(() =>
         },
       ] as const),
 )
-const isRecurring = computed({
-  get: () => (state.recurring ? 'on' : 'off'),
-  set: (v) => {
-    state.recurring = v === 'on'
-  },
-})
-
 /**
  * Categories the picker offers, without the transfers category
  */
@@ -458,10 +435,6 @@ const formSchema = computed(() =>
       recurring: z.boolean(),
       kind: z.enum(['income', 'expense', 'transfer']),
       debtId: z.string().nullable(),
-    })
-    .refine(() => !choosingRecurrence.value || rule.value !== null, {
-      error: t('validation.nonempty'),
-      path: ['recurrence'],
     })
     // moving the start date after choosing the recurrence can put it past the last payment
     .refine(
@@ -723,22 +696,55 @@ const rule = computed(() =>
 
 const { describeRecurrence } = useRecurrenceText()
 
+/**
+ * Options of the recurrence dropdown. The second one opens the recurrence picker
+ */
+const recurrenceItems = computed(() => [
+  {
+    value: 'once',
+    label: t('components.recordFormModal.oneTime'),
+    disabled: lockedRecurring.value && state.recurring,
+  },
+  {
+    value: 'pick',
+    label: state.recurring
+      ? t('components.recordFormModal.editRecurrence')
+      : t('components.recordFormModal.chooseRecurrence'),
+    disabled: lockedRecurring.value && !state.recurring,
+  },
+])
+
+/**
+ * Selected option of the recurrence dropdown. A recurring entry matches no option, and the dropdown shows its rule instead
+ */
+const recurrenceChoice = computed({
+  get: () => (state.recurring ? 'recurring' : 'once'),
+  set: (value: string) => {
+    if (value === 'pick') {
+      pickingRecurrence.value = true
+      return
+    }
+    state.recurring = false
+    state.recurrence = null
+    state.keptRule = null
+    state.autoValidate = false
+  },
+})
+
+/**
+ * Text of the recurrence dropdown for a recurring entry
+ */
 function recurrenceText() {
-  if (!state.recurring) {
-    return t('components.recordFormModal.oneTime')
-  }
   if (state.recurrence) {
     return describeRecurrence(state.recurrence, startDate.value, zone.value)
   }
-  if (state.keptRule) {
-    return state.keptRule
-  }
-  return t('components.recordFormModal.chooseRecurrence')
+  return state.keptRule
 }
 
 function chooseRecurrence(recurrence: Recurrence) {
   state.recurrence = recurrence
   state.keptRule = null
+  state.recurring = true
 }
 
 const busy = ref(false)
@@ -1632,20 +1638,10 @@ watch(
 
         <!-- elements that have standard padding -->
         <div class="flex grow flex-col p-4 sm:p-6">
-          <!-- UTabs has no disabled prop, so lockedRecurring disables the other tab in recurringItems -->
-          <UTabs
-            color="secondary"
-            :content="false"
-            v-model="isRecurring"
-            :items="recurringItems"
-            class="w-full"
-          />
-
           <UFormField
             :label="$t('general.description')"
             :required="state.recurring"
             name="description"
-            class="mt-2"
           >
             <!-- the planned payment sets the description of its records -->
             <UInput
@@ -1699,7 +1695,7 @@ watch(
           </UFormField>
 
           <UFormField
-            :required="choosingRecurrence"
+            required
             :label="$t('components.recordFormModal.recurrence')"
             name="recurrence"
             class="mt-2"
@@ -1723,20 +1719,18 @@ watch(
                 </template>
               </i18n-t>
             </template>
-            <div v-if="!recordOfPlanned" class="flex items-center gap-4">
-              <!-- no colour transition: the disabled opacity switches at once, so a fading colour would flash -->
-              <UButton
-                type="button"
-                color="neutral"
-                variant="outline"
-                trailing-icon="i-material-symbols-keyboard-arrow-down-rounded"
-                :disabled="!choosingRecurrence"
-                class="min-w-0 flex-1 transition-none"
-                :ui="{ label: 'truncate', trailingIcon: 'ms-auto' }"
-                @click="pickingRecurrence = true"
+            <div v-if="!recordOfPlanned" class="flex flex-col gap-2">
+              <USelect
+                v-model="recurrenceChoice"
+                :items="recurrenceItems"
+                class="min-w-0 flex-1"
               >
-                {{ recurrenceText() }}
-              </UButton>
+                <template v-if="state.recurring" #default>
+                  <span class="pointer-events-none truncate">{{
+                    recurrenceText()
+                  }}</span>
+                </template>
+              </USelect>
               <RecordRecurrenceModal
                 v-model:open="pickingRecurrence"
                 :recurrence="state.recurrence"
