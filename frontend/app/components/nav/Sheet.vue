@@ -15,25 +15,37 @@ useModalHistory(open)
  */
 const scrolling = ref(false)
 
+/**
+ * Get the scroll position where the sheet is fully open
+ *
+ * The sheet's top is then below the status bar and a small gap. When the sheet is shorter than the screen, the scroller stops earlier, at its end
+ */
+function openTop(scroller: HTMLElement, sheet: HTMLElement) {
+  return Math.min(
+    sheet.offsetTop - parseFloat(getComputedStyle(scroller).scrollPaddingTop),
+    scroller.scrollHeight - scroller.clientHeight,
+  )
+}
+
 watch(open, (value) => {
   if (!scroller.value || !sheet.value) return
-  // the top of the sheet, below the status bar and a small gap. the browser stops earlier when the sheet is shorter than the screen
-  const top =
-    sheet.value.offsetTop -
-    parseFloat(getComputedStyle(scroller.value).scrollPaddingTop)
-  scroller.value.scrollTo({ top: value ? top : 0, behavior: 'smooth' })
+  scroller.value.scrollTo({
+    top: value ? openTop(scroller.value, sheet.value) : 0,
+    behavior: 'smooth',
+  })
   scrolling.value = true
   setTimeout(() => (scrolling.value = false), 500)
 })
 
-// the user pulled the sheet down past half its height
+// the user pulled the sheet more than halfway down from its open position
+// we can't compare with the sheet's height. a sheet taller than the screen opens with less than half of it shown
 const onScroll = useThrottleFn(() => {
   if (
     open.value &&
     !scrolling.value &&
     scroller.value &&
     sheet.value &&
-    scroller.value.scrollTop < sheet.value.scrollHeight / 2
+    scroller.value.scrollTop < openTop(scroller.value, sheet.value) / 2
   ) {
     open.value = false
   }
