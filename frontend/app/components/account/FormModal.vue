@@ -284,7 +284,7 @@ async function onSubmit() {
           name="balanceDate"
           class="mt-2"
         >
-          <UInput
+          <DateInput
             v-model="state.balanceDate"
             type="datetime-local"
             :disabled="state.balance === ''"

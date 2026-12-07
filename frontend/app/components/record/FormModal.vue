@@ -1683,7 +1683,7 @@ watch(
             name="datetime"
             class="mt-2"
           >
-            <UInput
+            <DateInput
               v-model="state.datetime"
               type="datetime-local"
               :placeholder="

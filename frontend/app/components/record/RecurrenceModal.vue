@@ -192,7 +192,7 @@ function onSubmit() {
               :ui="{ content: 'w-max min-w-(--reka-select-trigger-width)' }"
               class="h-9 min-w-0 flex-1"
             />
-            <UInput
+            <DateInput
               v-if="state.ending === 'until'"
               v-model.nullable="state.until"
               type="date"

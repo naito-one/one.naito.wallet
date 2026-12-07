@@ -13,6 +13,7 @@ import {
   type Span,
 } from '~/lib/spans'
 import { type SelectItem } from '@nuxt/ui'
+import { openPicker } from '~/utils'
 
 const emit = defineEmits<{
   /**
@@ -101,17 +102,6 @@ function short(day: string) {
   return DateTime.fromISO(day)
     .reconfigure({ locale: locale.value })
     .toLocaleString(DateTime.DATE_SHORT)
-}
-
-/**
- * Open the date picker on a click, since desktop browsers only open it from their own icon
- */
-function openPicker(event: MouseEvent) {
-  try {
-    ;(event.target as HTMLInputElement).showPicker()
-  } catch {
-    // a browser without showPicker still lets the user type the date
-  }
 }
 
 /**

@@ -315,3 +315,14 @@ export async function printPage(name: string) {
   const { Printer } = await import('@capgo/capacitor-printer')
   await Printer.printWebView({ name })
 }
+
+/**
+ * Open the date picker on a click, since desktop browsers only open it from their own icon
+ */
+export function openPicker(event: MouseEvent) {
+  try {
+    ;(event.target as HTMLInputElement).showPicker()
+  } catch {
+    // a browser without showPicker still lets the user type the date
+  }
+}

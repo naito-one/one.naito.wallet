@@ -258,6 +258,7 @@ export default defineNuxtConfig({
         'material-symbols:receipt-long-outline-rounded',
         'material-symbols:analytics-outline-rounded',
         'material-symbols:date-range-outline-rounded',
+        'material-symbols:calendar-today-outline-rounded',
         'material-symbols:handshake-outline-rounded',
         'material-symbols:category-outline-rounded',
         'material-symbols:celebration-outline-rounded',
