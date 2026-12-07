@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { naitoOne } from '~/lib/naitoOne'
-import { GRACE_PERIOD } from '~/lib/shared'
 import { session } from '~/lib/session'
 import { buildStore } from '~/lib/store'
 import { deletionDate, subscription } from '~/lib/subscription'
@@ -93,19 +92,17 @@ const notice = computed(() => {
       color: 'warning' as const,
     }
   }
-  const paidUntil = value.paidUntil ? new Date(value.paidUntil) : null
-  // store time has no grace period, and the stores remind the user themselves
+  // store time has no grace period, so an active account whose paid time is over is in the grace period of its web time
   if (
     !dismissed.value &&
     !value.lifetime &&
-    !value.store &&
-    paidUntil &&
-    paidUntil.getTime() <= Date.now()
+    value.paidUntil &&
+    new Date(value.paidUntil).getTime() <= Date.now()
   ) {
     return {
       title: t('components.alertSubscription.grace.title'),
       description: t('components.alertSubscription.grace.description', {
-        date: formatDate(new Date(paidUntil.getTime() + GRACE_PERIOD)),
+        date: formatDate(new Date(value.activeUntil!)),
       }),
       icon: 'material-symbols:warning-outline-rounded',
       color: 'warning' as const,
