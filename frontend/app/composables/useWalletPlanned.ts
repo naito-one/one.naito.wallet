@@ -12,9 +12,13 @@ import {
  */
 export type PlannedWithSchedule = schema.Planned & {
   /**
-   * Next future occurrence neither validated nor dismissed. Null if the schedule has none left
+   * Oldest occurrence, due or future, neither validated nor dismissed. Null if the schedule has none left. We record the due occurrences of an auto-validated payment ourselves, so only its future ones count
    */
   nextDate: Date | null
+  /**
+   * True if `nextDate` is already due
+   */
+  overdue: boolean
   /**
    * Due occurrences neither validated nor dismissed, newest first
    */
@@ -205,8 +209,12 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
     )
   }
 
-  const withSchedule = computed<PlannedWithSchedule[]>(() =>
-    rows.value.map((row) => {
+  const withSchedule = computed<PlannedWithSchedule[]>(() => {
+    // every occurrence looks open until we know its records and dismissals
+    if (!records.rows.value || !entries.rows.value) {
+      return []
+    }
+    return rows.value.map((row) => {
       const occurrences = occurrenceList(
         row,
         recordsByPlanned.value.get(row.id) ?? [],
@@ -216,18 +224,22 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
       const open = occurrences.filter(
         (occurrence) => !occurrence.record && !occurrence.dismissed,
       )
-      // newest first, so the next occurrence is the last future one
-      const upcoming = open.filter((occurrence) => occurrence.future)
+      // newest first, so the next occurrence is the last one
+      const waiting = row.autoValidate
+        ? open.filter((occurrence) => occurrence.future)
+        : open
+      const next = waiting.at(-1)
       return {
         ...row,
-        nextDate: upcoming[upcoming.length - 1]?.date ?? null,
+        nextDate: next?.date ?? null,
+        overdue: next ? !next.future : false,
         pending: open
           .filter((occurrence) => !occurrence.future)
           .map((occurrence) => occurrence.date),
         labels: labelsByPlanned.value.get(row.id) ?? [],
       }
-    }),
-  )
+    })
+  })
 
   return {
     planned: withSchedule,

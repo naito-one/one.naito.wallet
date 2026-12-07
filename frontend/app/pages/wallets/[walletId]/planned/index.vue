@@ -51,19 +51,11 @@ const tabItems = computed(() =>
   })),
 )
 
-/**
- * Returns true if the planned payment has no occurrence left to come or to approve
- */
-function ended(payment: (typeof planned.value)[number]) {
-  return (
-    !payment.nextDate &&
-    // we record the due occurrences of an auto-validated payment ourselves, so they never wait for approval
-    (payment.pending.length === 0 || payment.autoValidate)
-  )
-}
-
+// an ended planned payment has no occurrence left to come or to approve
 const inTab = computed(() =>
-  planned.value.filter((payment) => ended(payment) === (tab.value === 'ended')),
+  planned.value.filter(
+    (payment) => !payment.nextDate === (tab.value === 'ended'),
+  ),
 )
 
 const kind = ref<FilterKind>('all')

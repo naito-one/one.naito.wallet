@@ -16,7 +16,7 @@ const props = defineProps<{
 
 const failed = useErrorToast()
 
-const COUNTS = [100, 10_000]
+const COUNTS = [100]
 
 const lorem =
   'Minima recusandae minus repudiandae maiores Assumenda omnis nobis facere perspiciatis Hic sint asperiores adipisci quaerat quia Tenetur aut qui dolor aut aut numquam distinctio Laborum consequatur saepe consequatur voluptas magni Aut atque et eligendi ducimus distinctio quo'.split(

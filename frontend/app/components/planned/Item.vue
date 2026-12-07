@@ -112,7 +112,14 @@ const pending = computed(() => Math.min(99, props.planned.pending.length))
         :decimals="account?.decimals ?? 2"
         class="font-medium"
       />
-      <span v-if="date" class="text-muted text-sm">{{ date }}</span>
+      <span
+        v-if="date"
+        :class="[
+          'text-sm',
+          planned.overdue ? 'text-red-700 dark:text-red-400' : 'text-muted',
+        ]"
+        >{{ date }}</span
+      >
     </div>
   </div>
 </template>
