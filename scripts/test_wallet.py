@@ -1,0 +1,366 @@
+# build a test wallet in the one.naito.wallet export format, for the generate-*-wallet.py scripts
+# every random choice comes from one seeded generator, so the same calls in the same order give the same file
+# the default categories come from a reference export, any export of a wallet that has them. Their ids derive from the wallet's idKey and their path of names, the way frontend/app/lib/categories.ts derives them, so the app recognises them after import
+# the ids of records validated from a planned payment derive from its idKey the way frontend/app/lib/recurrence.ts derives them, so the import recognises them
+# account and label colours derive from their names the way nameColor in frontend/app/utils.ts derives them
+
+import base64, hashlib, hmac, json, math, random, uuid
+from datetime import datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+ZONE = ZoneInfo("Europe/Zurich")
+UTC = timezone.utc
+
+# a keyed category is named in the wallet's language, so its path comes from the app's template, KEYED_CATEGORY_PATHS in frontend/app/lib/categories.ts
+KEYED_PATHS = {
+    "transfers": "Transfers",
+    "adjustments": "Adjustments",
+    "debts_paid": "Financial expenses/Loan, interests",
+    "debts_received": "Income/Lending, renting",
+}
+
+
+def iso(dt):
+    return (
+        dt.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.")
+        + f"{dt.astimezone(UTC).microsecond // 1000:03d}Z"
+    )
+
+
+def money(v):
+    return f"{v:.4f}"
+
+
+def oklab_to_srgb(l, a, b):
+    l_, m_, s_ = (
+        (l + 0.3963377774 * a + 0.2158037573 * b) ** 3,
+        (l - 0.1055613458 * a - 0.0638541728 * b) ** 3,
+        (l - 0.0894841775 * a - 1.2914855480 * b) ** 3,
+    )
+    linear = (
+        4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_,
+        -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
+        -0.0041960863 * l_ - 0.7034186147 * m_ + 1.7076147010 * s_,
+    )
+    return [
+        math.copysign(1.055 * abs(v) ** (1 / 2.4) - 0.055, v)
+        if abs(v) > 0.0031308
+        else 12.92 * v
+        for v in linear
+    ]
+
+
+def srgb_to_oklab(rgb):
+    r, g, b = (
+        math.copysign(((abs(v) + 0.055) / 1.055) ** 2.4, v)
+        if abs(v) > 0.04045
+        else v / 12.92
+        for v in rgb
+    )
+    l_, m_, s_ = (
+        math.copysign(abs(x) ** (1 / 3), x)
+        for x in (
+            0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b,
+            0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b,
+            0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b,
+        )
+    )
+    return (
+        0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_,
+        1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_,
+        0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_,
+    )
+
+
+def name_color(name):
+    """nameColor in frontend/app/utils.ts: a hue from the FNV-1a hash of the name, brought into sRGB by the CSS Color 4 gamut mapping colorjs.io's toGamut runs"""
+    h = 0x811C9DC5
+    for ch in name:
+        h = ((h ^ ord(ch)) * 0x01000193) & 0xFFFFFFFF
+    hue = math.radians(h % 360)
+    lab = lambda chroma: (0.6, chroma * math.cos(hue), chroma * math.sin(hue))
+    in_gamut = lambda rgb: all(0 <= v <= 1 for v in rgb)
+    clip = lambda rgb: [min(max(v, 0), 1) for v in rgb]
+    delta = lambda rgb, chroma: math.dist(srgb_to_oklab(rgb), lab(chroma))
+    rgb = oklab_to_srgb(*lab(0.15))
+    if not in_gamut(rgb):
+        rgb = clip(rgb)
+        if delta(rgb, 0.15) >= 0.02:
+            lo, hi, lo_in_gamut = 0, 0.15, True
+            while hi - lo > 0.0001:
+                chroma = (lo + hi) / 2
+                current = oklab_to_srgb(*lab(chroma))
+                if lo_in_gamut and in_gamut(current):
+                    lo = chroma
+                    continue
+                rgb = clip(current)
+                e = delta(rgb, chroma)
+                if e < 0.02:
+                    if 0.02 - e < 0.0001:
+                        break
+                    lo_in_gamut, lo = False, chroma
+                else:
+                    hi = chroma
+    r, g, b = (round(v * 255) for v in clip(rgb))
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
+def derived_id(key, name):
+    b = bytearray(hmac.new(key, name.encode(), hashlib.sha256).digest()[:16])
+    b[6] = (b[6] & 0x0F) | 0x80
+    b[8] = (b[8] & 0x3F) | 0x80
+    return str(uuid.UUID(bytes=bytes(b)))
+
+
+class TestWallet:
+    """A wallet whose history runs from `start` to `end`. The file holds what it held on `export_at`, so a bank statement of the following days, written from the file made without `export_at`, continues it"""
+
+    def __init__(self, reference_export, start, end, export_at, seed):
+        self.rng = random.Random(seed)
+        self.start = datetime.combine(start, time(9, 30), ZONE)
+        self.now = datetime.combine(end, time(17, 0), ZONE)
+        self.export = datetime.combine(export_at or end, time(17, 0), ZONE)
+        self.years = range(self.start.year, self.now.year + 1)
+        self.accounts, self.labels, self.records, self.record_labels = [], [], [], []
+        self.debts, self.planned, self.planned_entries, self.planned_labels = [], [], [], []
+        # value of one unit of each account's currency in the wallet's
+        self.rate = {}
+
+        ref = json.load(open(reference_export))["data"]["contents"]
+        self.key = self.rng.randbytes(32)
+        ref_by_id = {c["id"]: c for c in ref["categories"]}
+
+        def path_of(c):
+            if c.get("key"):
+                return KEYED_PATHS[c["key"]]
+            parent = ref_by_id.get(c.get("categoryId"))
+            return path_of(parent) + "/" + c["name"] if parent else c["name"]
+
+        ids = {c["id"]: derived_id(self.key, "category:" + path_of(c)) for c in ref["categories"]}
+        self.categories = []
+        for c in ref["categories"]:
+            row = {"id": ids[c["id"]]}
+            if c.get("categoryId"):
+                row["categoryId"] = ids[c["categoryId"]]
+            row.update(name=c["name"], color=c["color"], icon=c["icon"])
+            if c.get("key"):
+                row["key"] = c["key"]
+            self.categories.append(row)
+        self.by_name = {}
+        for c in self.categories:
+            self.by_name.setdefault(c["name"], c["id"])
+        self.by_key = {c["key"]: c["id"] for c in self.categories if c.get("key")}
+
+    def uid(self):
+        return str(uuid.UUID(bytes=self.rng.randbytes(16), version=4))
+
+    def category(self, name):
+        """Id of the first category named `name`"""
+        return self.by_name[name]
+
+    def add_category(self, name, parent, icon, color=None):
+        """Add a category the user made themselves, under the category named `parent` and in its colour, or at the root in `color`. Returns its id"""
+        row = {"id": self.uid()}
+        if parent:
+            row["categoryId"] = self.category(parent)
+            color = next(c["color"] for c in self.categories if c["id"] == row["categoryId"])
+        row.update(name=name, color=color, icon=icon)
+        self.categories.append(row)
+        self.by_name.setdefault(name, row["id"])
+        return row["id"]
+
+    def add_account(self, name, created, currency="CHF", rate=1, color=None):
+        """Add an account. `rate` is the value of one unit of `currency` in the wallet's currency. `color` replaces the one derived from its name. Returns its id"""
+        row = {"id": self.uid(), "name": name, "color": color or name_color(name), "currency": currency}
+        if rate != 1:
+            row["rate"] = str(rate)
+        row["created"] = iso(created)
+        self.accounts.append(row)
+        self.rate[row["id"]] = rate
+        return row["id"]
+
+    def add_label(self, name, created):
+        self.labels.append({"id": self.uid(), "name": name, "color": name_color(name), "created": iso(created)})
+
+    def label(self, name):
+        return next(l["id"] for l in self.labels if l["name"] == name)
+
+    def created_for(self, dt):
+        c = dt + timedelta(minutes=self.rng.randint(1, 600))
+        return iso(min(c, self.now))
+
+    def add(self, account, category, value, dt, description=None, payee=None, labels=(), **extra):
+        """Add a record. Left out before the start"""
+        if dt < self.start:
+            return
+        row = {
+            "id": extra.pop("id", None) or self.uid(),
+            "accountId": account,
+            "categoryId": category,
+        }
+        row.update(extra)
+        row["value"] = money(value)
+        if payee:
+            row["payee"] = payee
+        if description:
+            row["description"] = description
+        row["datetime"] = iso(dt)
+        row["created"] = self.created_for(dt)
+        self.records.append(row)
+        for l in labels:
+            self.record_labels.append({"id": self.uid(), "recordId": row["id"], "labelId": self.label(l)})
+
+    def spend(self, account, category, value, dt, description=None, payee=None, labels=()):
+        """Add a record typed in by hand, so with more or less detail. People are not consistent"""
+        if description and payee:
+            roll = self.rng.random()
+            if roll < 0.2:
+                description = None
+            elif roll < 0.28:
+                payee = None
+        self.add(account, category, value, dt, description, payee, labels)
+
+    def transfer(self, src, dst, amount, dt, description=None):
+        """Move `amount` in the currency of `src`. Returns what `dst` receives in its own"""
+        a, b = self.uid(), self.uid()
+        received = round(amount * self.rate[src] / self.rate[dst], 2)
+        transfers = self.by_key["transfers"]
+        self.add(src, transfers, -amount, dt, description, id=a, transferId=b)
+        self.add(dst, transfers, received, dt, description, id=b, transferId=a)
+        return received
+
+    def balance(self, account, day, through=None):
+        cut = iso(through or datetime(day.year, day.month, day.day, 23, 59, tzinfo=ZONE))
+        return sum(float(r["value"]) for r in self.records if r["accountId"] == account and r["datetime"] <= cut)
+
+    def at(self, day, hour=None, minute=None):
+        """Local time on `day`, random daytime unless given"""
+        h = hour if hour is not None else self.rng.choice([8, 9, 11, 12, 12, 13, 16, 17, 17, 18, 18, 19, 20])
+        m = minute if minute is not None else self.rng.randint(0, 59)
+        return datetime(day.year, day.month, day.day, h, m, tzinfo=ZONE)
+
+    def first_after_start(self, day, month=None):
+        """First date after the start falling on `day` of the month, and in `month` if given"""
+        d = self.start.date() + timedelta(days=1)
+        while d.day != day or (month and d.month != month):
+            d += timedelta(days=1)
+        return d
+
+    def occurrences(self, start, rule):
+        if not rule:
+            return [start]
+        parts = dict(p.split("=") for p in rule.split(";"))
+        step = 12 if parts["FREQ"] == "YEARLY" else int(parts.get("INTERVAL", 1))
+        count = int(parts.get("COUNT", 10_000))
+        out, i = [], 0
+        while len(out) < count:
+            m = start.month - 1 + step * i
+            d = start.replace(year=start.year + m // 12, month=m % 12 + 1)
+            if d > self.now:
+                break
+            out.append(d)
+            i += 1
+        return out
+
+    def plan(self, name, account, category, value, start, rule, payee=None, description=None, auto=False, labels=(), skip=(), amounts=None):
+        """Add a planned payment and the records validated from it. `skip` holds the months, as YYYY-MM, whose occurrence was skipped. `amounts` gives the value of a date when it varies"""
+        key = self.rng.randbytes(32)
+        pid = self.uid()
+        start = datetime(start.year, start.month, start.day, 12, 0, tzinfo=ZONE)
+        row = {
+            "id": pid,
+            "accountId": account,
+            "categoryId": category,
+            "name": name,
+            "value": money(value),
+        }
+        if payee:
+            row["payee"] = payee
+        if description:
+            row["description"] = description
+        row["startDate"] = iso(start)
+        if rule:
+            row["recurrenceRule"] = rule
+        row.update(
+            timezone="Europe/Zurich",
+            autoValidate=auto,
+            idKey=base64.b64encode(key).decode(),
+            created=iso(min(self.start + timedelta(days=self.rng.randint(0, 3), hours=1), start - timedelta(days=2))),
+        )
+        self.planned.append(row)
+        for l in labels:
+            self.planned_labels.append({"id": self.uid(), "plannedId": pid, "labelId": self.label(l)})
+        for date_ in self.occurrences(start, rule):
+            stamp = iso(date_)
+            if stamp[:7] in skip:
+                self.planned_entries.append({"id": derived_id(key, "entry:" + stamp), "plannedId": pid, "plannedDate": stamp})
+                continue
+            v = amounts(date_) if amounts else value
+            self.add(account, category, v, date_, description, payee, labels, id=derived_id(key, "records:" + stamp), plannedId=pid)
+
+    def debt(self, person, description, closed, rows):
+        """Add a debt with its records, each an (account, datetime, value, description). Left out if it started before the start"""
+        if rows[0][1] < self.start:
+            return
+        d = {"id": self.uid(), "payee": person, "description": description, "closed": closed, "created": iso(rows[0][1])}
+        self.debts.append(d)
+        for acc, dt, value, desc in rows:
+            self.add(acc, self.by_key["debts_paid" if value < 0 else "debts_received"], value, dt, desc, person, debtId=d["id"])
+
+    def write(self, output_file, name):
+        """Write the export as it was on the export date, then print the balances each quarter, at the end, and the lowest each account reached"""
+        export = iso(self.export)
+        self.records.sort(key=lambda r: r["datetime"])
+        records = [dict(r, created=min(r["created"], export)) for r in self.records if r["datetime"] <= export]
+        kept = {r["id"] for r in records}
+        record_labels = [l for l in self.record_labels if l["recordId"] in kept]
+        # a debt is closed only if it was settled by the export
+        cut_debts = {r["debtId"] for r in records if "debtId" in r}
+        open_debts = {r["debtId"] for r in self.records if r["datetime"] > export and "debtId" in r}
+        debts = [dict(d, closed=d["closed"] and d["id"] not in open_debts) for d in self.debts if d["id"] in cut_debts]
+        planned = [p for p in self.planned if p["created"] <= export]
+        kept = {p["id"] for p in planned}
+        planned_labels = [l for l in self.planned_labels if l["plannedId"] in kept]
+        planned_entries = [e for e in self.planned_entries if e["plannedId"] in kept and e["plannedDate"] <= export]
+
+        wallet = {
+            "id": self.uid(),
+            "idKey": base64.b64encode(self.key).decode(),
+            "name": name,
+            "currency": "CHF",
+            "created": iso(self.start - timedelta(minutes=5)),
+        }
+        out = {
+            "formatName": "one.naito.wallet",
+            "formatVersion": 1,
+            "exportedAt": export,
+            "data": {
+                "wallet": wallet,
+                "contents": {
+                    "accounts": self.accounts,
+                    "categories": self.categories,
+                    "labels": self.labels,
+                    "debts": debts,
+                    "planned": planned,
+                    "planned_entries": planned_entries,
+                    "planned_labels": planned_labels,
+                    "records": records,
+                    "record_labels": record_labels,
+                },
+            },
+        }
+        json.dump(out, open(output_file, "w"), ensure_ascii=False, indent=2)
+
+        names = {a["id"]: a["name"] for a in self.accounts}
+        bal = {n: 0.0 for n in names.values()}
+        lowest = dict(bal)
+        quarter = None
+        for r in records:
+            if r["datetime"][:7] != quarter and r["datetime"][5:7] in ("01", "04", "07", "10"):
+                quarter = r["datetime"][:7]
+                print(quarter, {k: round(v, 2) for k, v in bal.items()})
+            n = names[r["accountId"]]
+            bal[n] += float(r["value"])
+            lowest[n] = min(lowest[n], bal[n])
+        print("end", {k: round(v, 2) for k, v in bal.items()}, "records", len(records), "debts", len(debts))
+        print("lowest", {k: round(v, 2) for k, v in lowest.items()})

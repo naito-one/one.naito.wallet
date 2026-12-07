@@ -1,20 +1,24 @@
 #!/usr/bin/env python3
-# generate an anonymised test wallet in the one.naito.wallet export format, seeded so every run gives the same file
-# the wallet ends on 2026-11-16 and starts --months before. Planned payments and yearly events repeat over every year in range; one-off events keep their dates and are left out when they fall before the start
-# the default categories come from <reference-export>, any export of a wallet that has them. Their ids derive from the wallet's idKey and their path of names, the way frontend/app/lib/categories.ts derives them, so the app recognises them after import
-# the ids of records validated from a planned payment derive from its idKey the way frontend/app/lib/recurrence.ts derives them, so the import recognises them
+# generate an anonymised personal test wallet in the one.naito.wallet export format, through scripts/test_wallet.py
+# the wallet runs from --start to --end. Planned payments and yearly events repeat over every year in range; one-off events keep their dates and are left out when they fall before the start
+# --export-at cuts the file to what the wallet held on that day. Its history is the same as the file made without it, so scripts/bank-csv.py can write the following days from that file
+# Paypal is in EUR, so a transfer to it from a CHF account converts at EUR_RATE
 # --income multiplies every amount earned, salary and side jobs alike
 # --expenses below 1 makes discretionary spending (eating out, bars, shopping, culture) less frequent and grocery baskets slightly smaller, never cheaper. Fixed bills and one-off events stay
-# usage: python3 scripts/generate-test-wallet.py <reference-export> <output-file> [--months 24] [--income 1] [--expenses 1]
+# usage: python3 scripts/generate-test-wallet.py <reference-export> <output-file> [--start 2024-11-16] [--end 2026-11-16] [--export-at <end>] [--income 1] [--expenses 1]
+# refs/lowmoney.one.naito.wallet.json used --start 2023-11-16 --income 0.85
+# the alpha tester's wallet used --start 2023-10-15 --end 2026-11-30 --export-at 2026-10-15 --income 0.85 --expenses 0.9, and its bank statements came from the same run without --export-at
 
-import argparse, base64, hashlib, hmac, json, math, random, uuid
-from datetime import date, datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
+import argparse, math
+from datetime import date, datetime, timedelta
+from test_wallet import ZONE, TestWallet, iso
 
 parser = argparse.ArgumentParser()
 parser.add_argument("reference_export")
 parser.add_argument("output_file")
-parser.add_argument("--months", type=int, default=24)
+parser.add_argument("--start", type=date.fromisoformat, default=date(2024, 11, 16))
+parser.add_argument("--end", type=date.fromisoformat, default=date(2026, 11, 16))
+parser.add_argument("--export-at", type=date.fromisoformat)
 parser.add_argument("--income", type=float, default=1)
 parser.add_argument("--expenses", type=float, default=1)
 args = parser.parse_args()
@@ -22,28 +26,14 @@ args = parser.parse_args()
 WANTS = args.expenses
 NEEDS = 1 - (1 - args.expenses) * 0.25
 
-ZONE = ZoneInfo("Europe/Zurich")
-UTC = timezone.utc
-NOW = datetime(2026, 11, 16, 17, 0, tzinfo=ZONE)
-_y, _m = divmod(NOW.year * 12 + NOW.month - 1 - args.months, 12)
-START = datetime(_y, _m + 1, NOW.day, 9, 30, tzinfo=ZONE)
-YEARS = range(START.year, NOW.year + 1)
-rng = random.Random(20261116)
+# value of one euro in CHF
+EUR_RATE = 0.93
 
-
-def uid():
-    return str(uuid.UUID(bytes=rng.randbytes(16), version=4))
-
-
-def iso(dt):
-    return (
-        dt.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.")
-        + f"{dt.astimezone(UTC).microsecond // 1000:03d}Z"
-    )
-
-
-def money(v):
-    return f"{v:.4f}"
+w = TestWallet(args.reference_export, args.start, args.end, args.export_at, 20261116)
+rng, START, NOW, YEARS, records, debts = w.rng, w.start, w.now, w.years, w.records, w.debts
+uid, add, spend, transfer, balance, at, plan, debt = w.uid, w.add, w.spend, w.transfer, w.balance, w.at, w.plan, w.debt
+first_after_start, C = w.first_after_start, w.category
+TRANSFER, ADJUST, PAID, RECEIVED = (w.by_key[k] for k in ("transfers", "adjustments", "debts_paid", "debts_received"))
 
 
 def chf(lo, hi, step=0.05):
@@ -54,270 +44,16 @@ def earn(v):
     return round(round(v * args.income / 0.05) * 0.05, 2)
 
 
-def derived_id(key, name):
-    b = bytearray(hmac.new(key, name.encode(), hashlib.sha256).digest()[:16])
-    b[6] = (b[6] & 0x0F) | 0x80
-    b[8] = (b[8] & 0x3F) | 0x80
-    return str(uuid.UUID(bytes=bytes(b)))
-
-
-def first_after_start(day, month=None):
-    """First date after START falling on `day` of the month, and in `month` if given"""
-    d = START.date() + timedelta(days=1)
-    while d.day != day or (month and d.month != month):
-        d += timedelta(days=1)
-    return d
-
-
-ref = json.load(open(args.reference_export))["data"]["contents"]
-
-WALLET_KEY = rng.randbytes(32)
-
-# default categories, with ids derived from their path
-ref_by_id = {c["id"]: c for c in ref["categories"]}
-
-
-# a keyed category is named in the wallet's language, so its path comes from the app's template, KEYED_CATEGORY_PATHS in frontend/app/lib/categories.ts
-KEYED_PATHS = {
-    "transfers": "Transfers",
-    "adjustments": "Adjustments",
-    "debts_paid": "Financial expenses/Loan, interests",
-    "debts_received": "Income/Lending, renting",
-}
-
-
-def path_of(c):
-    if c.get("key"):
-        return KEYED_PATHS[c["key"]]
-    parent = ref_by_id.get(c.get("categoryId"))
-    return path_of(parent) + "/" + c["name"] if parent else c["name"]
-
-
-cat_ids = {
-    c["id"]: derived_id(WALLET_KEY, "category:" + path_of(c)) for c in ref["categories"]
-}
-categories = []
-for c in ref["categories"]:
-    row = {"id": cat_ids[c["id"]]}
-    if c.get("categoryId"):
-        row["categoryId"] = cat_ids[c["categoryId"]]
-    row.update(name=c["name"], color=c["color"], icon=c["icon"])
-    if c.get("key"):
-        row["key"] = c["key"]
-    categories.append(row)
-by_name = {}
-for c in categories:
-    by_name.setdefault(c["name"], c["id"])
-by_key = {c["key"]: c["id"] for c in categories if c.get("key")}
-C = lambda name: by_name[name]
-TRANSFER, ADJUST, PAID, RECEIVED = (
-    by_key["transfers"],
-    by_key["adjustments"],
-    by_key["debts_paid"],
-    by_key["debts_received"],
-)
-
-accounts = [
-    {
-        "id": uid(),
-        "name": "Cash",
-        "color": "#A929C9",
-        "currency": "CHF",
-        "created": iso(START),
-    },
-    {
-        "id": uid(),
-        "name": "PostFinance",
-        "color": "#E5AC2C",
-        "currency": "CHF",
-        "created": iso(START + timedelta(minutes=1)),
-    },
-    {
-        "id": uid(),
-        "name": "Paypal",
-        "color": "#1c71d8",
-        "currency": "CHF",
-        "created": iso(START + timedelta(minutes=2)),
-    },
-]
-CASH, PF, PP = (a["id"] for a in accounts)
-
-labels = [
-    {"id": uid(), "name": n, "color": col, "created": iso(START + timedelta(minutes=3))}
-    for n, col in [
-        ("Side jobs", "#26C6DA"),
-        ("Holidays", "#00AA70"),
-        ("Gaming PC", "#26C6DA"),
-        ("Festival", "#00AA70"),
-        ("Moving", "#364933"),
-    ]
-]
-L = {l["name"]: l["id"] for l in labels}
-
-records, record_labels, debts, planned, planned_entries, planned_labels = (
-    [],
-    [],
-    [],
-    [],
-    [],
-    [],
-)
-
-
-def created_for(dt):
-    c = dt + timedelta(minutes=rng.randint(1, 600))
-    return iso(min(c, NOW))
-
-
-def add(account, category, value, dt, description=None, payee=None, labels=(), **extra):
-    """Add a record. Left out before START"""
-    if dt < START:
-        return
-    row = {
-        "id": extra.pop("id", None) or uid(),
-        "accountId": account,
-        "categoryId": category,
-    }
-    row.update(extra)
-    row["value"] = money(value)
-    if payee:
-        row["payee"] = payee
-    if description:
-        row["description"] = description
-    row["datetime"] = iso(dt)
-    row["created"] = created_for(dt)
-    records.append(row)
-    for l in labels:
-        record_labels.append({"id": uid(), "recordId": row["id"], "labelId": L[l]})
-
-
-def spend(account, category, value, dt, description=None, payee=None, labels=()):
-    """Add a record typed in by hand, so with more or less detail. People are not consistent"""
-    if description and payee:
-        roll = rng.random()
-        if roll < 0.2:
-            description = None
-        elif roll < 0.28:
-            payee = None
-    add(account, category, value, dt, description, payee, labels)
-
-
-def transfer(src, dst, amount, dt, description=None):
-    a, b = uid(), uid()
-    add(src, TRANSFER, -amount, dt, description, id=a, transferId=b)
-    add(dst, TRANSFER, amount, dt, description, id=b, transferId=a)
-
-
-def balance(account, day, through=None):
-    cut = iso(through or datetime(day.year, day.month, day.day, 23, 59, tzinfo=ZONE))
-    return sum(
-        float(r["value"])
-        for r in records
-        if r["accountId"] == account and r["datetime"] <= cut
-    )
-
-
-def at(day, hour=None, minute=None):
-    """Local time on `day`, random daytime unless given"""
-    h = (
-        hour
-        if hour is not None
-        else rng.choice([8, 9, 11, 12, 12, 13, 16, 17, 17, 18, 18, 19, 20])
-    )
-    m = minute if minute is not None else rng.randint(0, 59)
-    return datetime(day.year, day.month, day.day, h, m, tzinfo=ZONE)
+CASH = w.add_account("Cash", START)
+PF = w.add_account("PostFinance", START + timedelta(minutes=1))
+PP = w.add_account("Paypal", START + timedelta(minutes=2), "EUR", EUR_RATE)
+for n in ["Side jobs", "Holidays", "Gaming PC", "Festival", "Moving"]:
+    w.add_label(n, START + timedelta(minutes=3))
 
 
 # --- planned payments -------------------------------------------------------
 # a record made from a planned payment doesn't show its name, so each one says what it is in its payee or its description
 # a payee is set only where the user could have picked another one. Taxes, Serafe or the half-fare travelcard can only go to one place
-
-
-def occurrences(start, rule):
-    if not rule:
-        return [start]
-    parts = dict(p.split("=") for p in rule.split(";"))
-    step = 12 if parts["FREQ"] == "YEARLY" else int(parts.get("INTERVAL", 1))
-    count = int(parts.get("COUNT", 10_000))
-    out, i = [], 0
-    while len(out) < count:
-        m = start.month - 1 + step * i
-        d = start.replace(year=start.year + m // 12, month=m % 12 + 1)
-        if d > NOW:
-            break
-        out.append(d)
-        i += 1
-    return out
-
-
-def plan(
-    name,
-    account,
-    category,
-    value,
-    start,
-    rule,
-    payee=None,
-    description=None,
-    auto=False,
-    labels=(),
-    skip=(),
-    amounts=None,
-):
-    key = rng.randbytes(32)
-    pid = uid()
-    start = datetime(start.year, start.month, start.day, 12, 0, tzinfo=ZONE)
-    row = {
-        "id": pid,
-        "accountId": account,
-        "categoryId": category,
-        "name": name,
-        "value": money(value),
-    }
-    if payee:
-        row["payee"] = payee
-    if description:
-        row["description"] = description
-    row["startDate"] = iso(start)
-    if rule:
-        row["recurrenceRule"] = rule
-    row.update(
-        timezone="Europe/Zurich",
-        autoValidate=auto,
-        idKey=base64.b64encode(key).decode(),
-        created=iso(
-            min(
-                START + timedelta(days=rng.randint(0, 3), hours=1),
-                start - timedelta(days=2),
-            )
-        ),
-    )
-    planned.append(row)
-    for l in labels:
-        planned_labels.append({"id": uid(), "plannedId": pid, "labelId": L[l]})
-    for date_ in occurrences(start, rule):
-        stamp = iso(date_)
-        if stamp[:7] in skip:
-            planned_entries.append(
-                {
-                    "id": derived_id(key, "entry:" + stamp),
-                    "plannedId": pid,
-                    "plannedDate": stamp,
-                }
-            )
-            continue
-        v = amounts(date_) if amounts else value
-        add(
-            account,
-            category,
-            v,
-            date_,
-            description,
-            payee,
-            labels,
-            id=derived_id(key, "records:" + stamp),
-            plannedId=pid,
-        )
 
 
 def yearly_plans(
@@ -512,28 +248,6 @@ add(PP, ADJUST, 23.10, START + timedelta(minutes=2), "Opening balance")
 
 
 # --- lending to help out ----------------------------------------------------
-def debt(friend, description, closed, rows):
-    """Left out if it started before START"""
-    if rows[0][1] < START:
-        return
-    d = {
-        "id": uid(),
-        "payee": friend,
-        "description": description,
-        "closed": closed,
-        "created": iso(rows[0][1]),
-    }
-    debts.append(d)
-    for acc, dt, value, desc in rows:
-        add(
-            acc,
-            PAID if value < 0 else RECEIVED,
-            value,
-            dt,
-            desc,
-            friend,
-            debtId=d["id"],
-        )
 
 
 debt(
@@ -562,7 +276,7 @@ debt(
     True,
     [
         (PP, at(date(2025, 7, 1), 21, 30), -184.60, None),
-        (PF, at(date(2025, 7, 25), 12, 3), 184.60, None),
+        (PF, at(date(2025, 7, 25), 12, 3), round(184.60 * EUR_RATE, 2), None),
     ],
 )
 debt(
@@ -1130,66 +844,11 @@ for r in list(records):
             dt = datetime.fromisoformat(
                 r["datetime"].replace("Z", "+00:00")
             ) - timedelta(minutes=3)
-            transfer(
+            running[r["accountId"]] += transfer(
                 PF,
                 r["accountId"],
                 amount,
                 dt,
                 "ATM" if r["accountId"] == CASH else None,
             )
-            running[r["accountId"]] += amount
-records.sort(key=lambda r: r["datetime"])
-records = [r for r in records if r["datetime"] <= iso(NOW)]
-kept = {r["id"] for r in records}
-record_labels = [l for l in record_labels if l["recordId"] in kept]
-
-wallet = {
-    "id": uid(),
-    "idKey": base64.b64encode(WALLET_KEY).decode(),
-    "name": "Test wallet",
-    "currency": "CHF",
-    "created": iso(START - timedelta(minutes=5)),
-}
-out = {
-    "formatName": "one.naito.wallet",
-    "formatVersion": 1,
-    "exportedAt": iso(NOW),
-    "data": {
-        "wallet": wallet,
-        "contents": {
-            "accounts": accounts,
-            "categories": categories,
-            "labels": labels,
-            "debts": debts,
-            "planned": planned,
-            "planned_entries": planned_entries,
-            "planned_labels": planned_labels,
-            "records": records,
-            "record_labels": record_labels,
-        },
-    },
-}
-json.dump(out, open(args.output_file, "w"), ensure_ascii=False, indent=2)
-
-# report balances each quarter, at the end, and the lowest each account reached
-names = {a["id"]: a["name"] for a in accounts}
-bal = {n: 0.0 for n in names.values()}
-lowest = dict(bal)
-quarter = None
-for r in records:
-    if r["datetime"][:7] != quarter and r["datetime"][5:7] in ("01", "04", "07", "10"):
-        quarter = r["datetime"][:7]
-        print(quarter, {k: round(v, 2) for k, v in bal.items()})
-    bal[names[r["accountId"]]] += float(r["value"])
-    lowest[names[r["accountId"]]] = min(
-        lowest[names[r["accountId"]]], bal[names[r["accountId"]]]
-    )
-print(
-    "end",
-    {k: round(v, 2) for k, v in bal.items()},
-    "records",
-    len(records),
-    "debts",
-    len(debts),
-)
-print("lowest", {k: round(v, 2) for k, v in lowest.items()})
+w.write(args.output_file, "Test wallet")
