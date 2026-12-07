@@ -1,9 +1,13 @@
 import { buildStore } from './store'
 
 /**
- * Root of the website. The Google Play and App Store apps open its store copy, which never links to the prices or to paying outside the store
+ * Root of the website, which the dev deployment takes from the website's preview. The Google Play and App Store apps open its store copy, which never links to the prices or to paying outside the store
  */
-const origin = buildStore ? 'https://naito.one/store' : 'https://naito.one'
+const site =
+  import.meta.appEnv === 'dev'
+    ? 'https://one-naito-www.twinkelmann.workers.dev'
+    : 'https://naito.one'
+const origin = buildStore ? `${site}/store` : site
 
 /**
  * Pages of the Naito One website the app links to. The documentation, the legal documents and the support desk live there rather than in the app
