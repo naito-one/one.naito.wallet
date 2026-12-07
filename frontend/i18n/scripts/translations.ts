@@ -99,7 +99,9 @@ function parseLocale(path: string, text: string): LocaleFile {
         )
       }
       const name =
-        ts.isIdentifier(child.name) || ts.isStringLiteral(child.name)
+        ts.isIdentifier(child.name) ||
+        ts.isStringLiteral(child.name) ||
+        ts.isNumericLiteral(child.name)
           ? child.name.text
           : undefined
       if (name === undefined) {
