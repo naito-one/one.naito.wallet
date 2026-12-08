@@ -23,13 +23,13 @@ const notice = computed(() => {
   if (!value) {
     return null
   }
-  // the store apps can't point to any other way to pay. their paywall takes over once the account can't read its data
-  const addTime = buildStore
-    ? undefined
-    : {
-        label: t('pages.subscription.offer.addTime'),
-        to: localePath('/subscription'),
-      }
+  // the store apps sell a subscription from the store rather than time
+  const addTime = {
+    label: buildStore
+      ? t('components.alertSubscription.subscribe')
+      : t('pages.subscription.offer.addTime'),
+    to: localePath('/subscription'),
+  }
   // support opened a read window for this account, so its notice overrides every other
   if (!value.active && value.readable && value.readableUntil) {
     return {
@@ -92,7 +92,7 @@ const notice = computed(() => {
       color: 'warning' as const,
     }
   }
-  // store time has no grace period, so an active account whose paid time is over is in the grace period of its web time
+  // the paid time is over, but the account still syncs. store time has no grace period, so this is the grace period of web time
   if (
     !dismissed.value &&
     !value.lifetime &&

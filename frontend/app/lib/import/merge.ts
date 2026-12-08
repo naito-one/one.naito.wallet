@@ -23,6 +23,7 @@ import {
   type Target,
 } from './review'
 import type { Categoriser } from './categorise'
+import { futureToPlanned } from './future'
 import type { IdSource, ImportDetection } from './types'
 
 /**
@@ -51,12 +52,9 @@ export function prepareMerge(
   detection: ImportDetection,
   wallet: ImportWallet,
 ): PreparedMerge {
-  const contents = detection.build(
-    wallet,
-    wallet.currency,
-    undefined,
-    mergeIds(wallet.idKey),
-  )
+  const ids = mergeIds(wallet.idKey)
+  const contents = detection.build(wallet, wallet.currency, undefined, ids)
+  futureToPlanned(contents, new Date(), ids)
   const entities = (name: keyof Sources) =>
     contentRows(contents, name).filter(
       (row) => !row.deleted,

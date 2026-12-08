@@ -1118,52 +1118,10 @@ export default {
        * Title of the page of the Android and iOS apps that sells the subscription, shown after signup and whenever the account has no paid time
        */
       paywall: 'Abonnieren',
-      renewal: {
-        /**
-         * Paragraph under the price on the paywall of the Android app. Google requires that it says the subscription renews automatically and how to cancel it
-         */
-        google:
-          'Das Abo verlängert sich automatisch. Sie können es jederzeit in Google Play kündigen.',
-        /**
-         * Paragraph under the price on the paywall of the iOS app. Apple requires that it says the subscription renews automatically and how to cancel it
-         */
-        apple:
-          'Das Abo verlängert sich automatisch. Kündigen Sie es mindestens 24 Stunden vor Ende des laufenden Zeitraums in den Einstellungen Ihres Geräts.',
-      },
-      /**
-       * Label of the button on the paywall that buys the subscription
-       */
-      subscribe: 'Abonnieren',
-      /**
-       * Label of the button on the paywall that buys the subscription when it starts with a free trial
-       */
-      startTrial: 'Gratis testen',
-      /**
-       * Label of the button on the paywall that looks for a subscription the user's Google or Apple account already holds
-       */
-      restore: 'Käufe wiederherstellen',
       /**
        * Label of the button on the paywall that opens the modal deleting the user's account
        */
       deleteAccount: 'Konto löschen',
-      /**
-       * Title of the error shown when the price of the subscription could not be loaded from Google Play or the App Store
-       */
-      productFailed: 'Preis konnte nicht geladen werden',
-      /**
-       * Title of the error shown when buying the subscription through Google Play or the App Store failed
-       */
-      buyFailed: 'Kauf konnte nicht abgeschlossen werden',
-      nothingRestored: {
-        /**
-         * Title of the notification shown when restoring purchases found no running subscription on the user's Google account
-         */
-        google: 'Kein Abo in Ihrem Google-Konto gefunden',
-        /**
-         * Title of the notification shown when restoring purchases found no running subscription on the user's Apple account
-         */
-        apple: 'Kein Abo in Ihrem Apple-Konto gefunden',
-      },
       /**
        * Name of the link to the Naito One Terms of Service, at the bottom of the paywall
        *
@@ -1340,7 +1298,7 @@ export default {
       /**
        * Shown in place of the list when the wallet has no account yet
        */
-      empty: 'Noch kein Konto. Erstellen Sie Ihr erstes!',
+      empty: 'Noch keine Konten. Erstellen Sie Ihr erstes!',
       /**
        * Shown in place of the list when the wallet has accounts but none matches the search
        */
@@ -2853,6 +2811,10 @@ export default {
         unreadable: 'Unlesbar',
       },
       /**
+       * Badge on a row dated in the future, imported as a planned payment that becomes a record on its date
+       */
+      planned: 'Geplant',
+      /**
        * Badge on a row whose currency is not its account's
        */
       otherCurrency: 'Andere Währung',
@@ -3303,6 +3265,10 @@ export default {
       base: 'Akzeptieren Sie Begrüßungen nur von Personen, die Sie kennen, und nur über sichere Kanäle. {more}',
     },
     alertSubscription: {
+      /**
+       * Button of the notices about the account's paid time in the Android and iOS apps, which opens the subscription page to subscribe through Google Play or the App Store
+       */
+      subscribe: 'Abonnieren',
       neverPaid: {
         /**
          * Title of the notice shown at the top of every page when the account never paid, so changes made on this device don't upload
@@ -4106,6 +4072,50 @@ export default {
        * Tooltip of the info icon beside the storage item. The icon links to the documentation explaining why 100 MB is enough storage
        */
       storageDetails: 'Warum 100 MB genügen',
+    },
+    subscriptionStoreOffer: {
+      renewal: {
+        /**
+         * Paragraph under the price of the subscription in the Android app. Google requires that it says the subscription renews automatically and how to cancel it
+         */
+        google:
+          'Das Abo verlängert sich automatisch. Sie können es jederzeit in Google Play kündigen.',
+        /**
+         * Paragraph under the price of the subscription in the iOS app. Apple requires that it says the subscription renews automatically and how to cancel it
+         */
+        apple:
+          'Das Abo verlängert sich automatisch. Kündigen Sie es mindestens 24 Stunden vor Ende des laufenden Zeitraums in den Einstellungen Ihres Geräts.',
+      },
+      /**
+       * Label of the button in the Android and iOS apps that buys the subscription
+       */
+      subscribe: 'Abonnieren',
+      /**
+       * Label of the button in the Android and iOS apps that buys the subscription when it starts with a free trial
+       */
+      startTrial: 'Gratis testen',
+      /**
+       * Label of the button in the Android and iOS apps that looks for a subscription the user's Google or Apple account already holds
+       */
+      restore: 'Käufe wiederherstellen',
+      /**
+       * Title of the error shown when the price of the subscription could not be loaded from Google Play or the App Store
+       */
+      productFailed: 'Preis konnte nicht geladen werden',
+      /**
+       * Title of the error shown when buying the subscription through Google Play or the App Store failed
+       */
+      buyFailed: 'Kauf konnte nicht abgeschlossen werden',
+      nothingRestored: {
+        /**
+         * Title of the notification shown when restoring purchases found no running subscription on the user's Google account
+         */
+        google: 'Kein Abo in Ihrem Google-Konto gefunden',
+        /**
+         * Title of the notification shown when restoring purchases found no running subscription on the user's Apple account
+         */
+        apple: 'Kein Abo in Ihrem Apple-Konto gefunden',
+      },
     },
     subscriptionOfflineModal: {
       /**

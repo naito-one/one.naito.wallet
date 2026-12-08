@@ -337,6 +337,111 @@ describe('merging a wallet export', () => {
     expect(reviewed.rows.map((row) => row.status)).toEqual(['imported', 'new'])
   })
 
+  it('merges a record dated in the future as a one-time planned payment, once across merges', async () => {
+    await db.transaction((tx) => insertDefaultCategories(tx, WALLET))
+    const text = exportFile({
+      records: [
+        recordRow(uuid(220), {
+          datetime: '2099-01-10T00:00:00.000Z',
+          description: 'Novel',
+        }),
+      ],
+      record_labels: [{ id: uuid(320), recordId: uuid(220), labelId: HOLIDAY }],
+    })
+
+    const reviewed = await mergeChecked(text)
+    await mergeChecked(text)
+
+    expect(reviewed.rows).toEqual([])
+    expect(await stored(schema.records)).toEqual([])
+    const planned = await db.select().from(schema.planned)
+    const [cash] = await stored<schema.Account>(schema.accounts).then((all) =>
+      all.filter((one) => one.name === 'Cash'),
+    )
+    expect(planned).toMatchObject([
+      {
+        accountId: cash!.id,
+        toAccountId: null,
+        name: 'Novel',
+        payee: 'Bookshop',
+        value: '-12.000000000000000000',
+        startDate: new Date('2099-01-10T00:00:00.000Z'),
+        recurrenceRule: null,
+        autoValidate: true,
+      },
+    ])
+    const [label] = await db.select().from(schema.labels)
+    expect(await db.select().from(schema.plannedLabels)).toMatchObject([
+      { plannedId: planned[0]!.id, labelId: label!.id },
+    ])
+  })
+
+  it('plans a transfer dated in the future from its outgoing account', async () => {
+    await db.transaction((tx) => insertDefaultCategories(tx, WALLET))
+    const text = exportFile({
+      records: [
+        recordRow(uuid(231), {
+          accountId: SAVINGS,
+          categoryId: TRANSFERS_CATEGORY,
+          transferId: uuid(230),
+          value: '50.000000000000000000',
+          datetime: '2099-01-10T00:00:00.000Z',
+        }),
+        recordRow(uuid(230), {
+          categoryId: TRANSFERS_CATEGORY,
+          transferId: uuid(231),
+          value: '-50.000000000000000000',
+          datetime: '2099-01-10T00:00:00.000Z',
+        }),
+      ],
+    })
+
+    await mergeChecked(text)
+
+    const accounts = await stored<schema.Account>(schema.accounts)
+    const idOf = (name: string) => accounts.find((one) => one.name === name)!.id
+    expect(await db.select().from(schema.planned)).toMatchObject([
+      {
+        accountId: idOf('Cash'),
+        toAccountId: idOf('Savings'),
+        value: '-50.000000000000000000',
+      },
+    ])
+    expect(await stored(schema.records)).toEqual([])
+  })
+
+  it('keeps a future record of a planned payment as a record', async () => {
+    await db.transaction((tx) => insertDefaultCategories(tx, WALLET))
+    const text = exportFile({
+      planned: [
+        {
+          id: uuid(410),
+          accountId: CASH,
+          categoryId: SHOPPING,
+          name: 'Magazine',
+          value: '-12.000000000000000000',
+          startDate: '2099-01-10T00:00:00.000Z',
+          recurrenceRule: null,
+          timezone: 'Europe/Zurich',
+          autoValidate: false,
+          idKey: toBase64(new Uint8Array(32).fill(4)),
+          created: CREATED,
+        },
+      ],
+      records: [
+        recordRow(uuid(240), {
+          plannedId: uuid(410),
+          datetime: '2099-01-10T00:00:00.000Z',
+        }),
+      ],
+    })
+
+    await mergeChecked(text)
+
+    expect(await stored(schema.records)).toHaveLength(1)
+    expect(await db.select().from(schema.planned)).toHaveLength(1)
+  })
+
   it('keeps the occurrence records of a planned payment matching across merges', async () => {
     await db.transaction((tx) => insertDefaultCategories(tx, WALLET))
     const idKey = new Uint8Array(32).fill(3)

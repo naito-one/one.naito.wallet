@@ -1113,52 +1113,10 @@ export default {
        * Title of the page of the Android and iOS apps that sells the subscription, shown after signup and whenever the account has no paid time
        */
       paywall: 'Suscribirse',
-      renewal: {
-        /**
-         * Paragraph under the price on the paywall of the Android app. Google requires that it says the subscription renews automatically and how to cancel it
-         */
-        google:
-          'La suscripción se renueva automáticamente. Puede cancelarla en cualquier momento en Google Play.',
-        /**
-         * Paragraph under the price on the paywall of the iOS app. Apple requires that it says the subscription renews automatically and how to cancel it
-         */
-        apple:
-          'La suscripción se renueva automáticamente. Cancélela al menos 24 horas antes del fin del periodo actual en los ajustes de su dispositivo.',
-      },
-      /**
-       * Label of the button on the paywall that buys the subscription
-       */
-      subscribe: 'Suscribirse',
-      /**
-       * Label of the button on the paywall that buys the subscription when it starts with a free trial
-       */
-      startTrial: 'Empezar prueba gratuita',
-      /**
-       * Label of the button on the paywall that looks for a subscription the user's Google or Apple account already holds
-       */
-      restore: 'Restaurar compras',
       /**
        * Label of the button on the paywall that opens the modal deleting the user's account
        */
       deleteAccount: 'Eliminar cuenta',
-      /**
-       * Title of the error shown when the price of the subscription could not be loaded from Google Play or the App Store
-       */
-      productFailed: 'No se pudo cargar el precio',
-      /**
-       * Title of the error shown when buying the subscription through Google Play or the App Store failed
-       */
-      buyFailed: 'No se pudo completar la compra',
-      nothingRestored: {
-        /**
-         * Title of the notification shown when restoring purchases found no running subscription on the user's Google account
-         */
-        google: 'No se encontró ninguna suscripción en su cuenta de Google',
-        /**
-         * Title of the notification shown when restoring purchases found no running subscription on the user's Apple account
-         */
-        apple: 'No se encontró ninguna suscripción en su cuenta de Apple',
-      },
       /**
        * Name of the link to the Naito One Terms of Service, at the bottom of the paywall
        *
@@ -2839,6 +2797,10 @@ export default {
         unreadable: 'Ilegible',
       },
       /**
+       * Badge on a row dated in the future, imported as a planned payment that becomes a record on its date
+       */
+      planned: 'Planificado',
+      /**
        * Badge on a row whose currency is not its account's
        */
       otherCurrency: 'Otra moneda',
@@ -3289,6 +3251,10 @@ export default {
       base: 'Acepte saludos solo de personas que conozca, transmitidos por canales seguros. {more}',
     },
     alertSubscription: {
+      /**
+       * Button of the notices about the account's paid time in the Android and iOS apps, which opens the subscription page to subscribe through Google Play or the App Store
+       */
+      subscribe: 'Suscribirse',
       neverPaid: {
         /**
          * Title of the notice shown at the top of every page when the account never paid, so changes made on this device don't upload
@@ -4091,6 +4057,50 @@ export default {
        * Tooltip of the info icon beside the storage item. The icon links to the documentation explaining why 100 MB is enough storage
        */
       storageDetails: 'Por qué 100 MB bastan',
+    },
+    subscriptionStoreOffer: {
+      renewal: {
+        /**
+         * Paragraph under the price of the subscription in the Android app. Google requires that it says the subscription renews automatically and how to cancel it
+         */
+        google:
+          'La suscripción se renueva automáticamente. Puede cancelarla en cualquier momento en Google Play.',
+        /**
+         * Paragraph under the price of the subscription in the iOS app. Apple requires that it says the subscription renews automatically and how to cancel it
+         */
+        apple:
+          'La suscripción se renueva automáticamente. Cancélela al menos 24 horas antes del fin del periodo actual en los ajustes de su dispositivo.',
+      },
+      /**
+       * Label of the button in the Android and iOS apps that buys the subscription
+       */
+      subscribe: 'Suscribirse',
+      /**
+       * Label of the button in the Android and iOS apps that buys the subscription when it starts with a free trial
+       */
+      startTrial: 'Empezar prueba gratuita',
+      /**
+       * Label of the button in the Android and iOS apps that looks for a subscription the user's Google or Apple account already holds
+       */
+      restore: 'Restaurar compras',
+      /**
+       * Title of the error shown when the price of the subscription could not be loaded from Google Play or the App Store
+       */
+      productFailed: 'No se pudo cargar el precio',
+      /**
+       * Title of the error shown when buying the subscription through Google Play or the App Store failed
+       */
+      buyFailed: 'No se pudo completar la compra',
+      nothingRestored: {
+        /**
+         * Title of the notification shown when restoring purchases found no running subscription on the user's Google account
+         */
+        google: 'No se encontró ninguna suscripción en su cuenta de Google',
+        /**
+         * Title of the notification shown when restoring purchases found no running subscription on the user's Apple account
+         */
+        apple: 'No se encontró ninguna suscripción en su cuenta de Apple',
+      },
     },
     subscriptionOfflineModal: {
       /**

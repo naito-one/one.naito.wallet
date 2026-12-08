@@ -338,6 +338,14 @@ function statusBadge(row: ReviewedRow) {
               :label="statusBadge(item)!.label"
               class="shrink-0"
             />
+            <UBadge
+              v-if="item.planned && item.status === 'new'"
+              size="md"
+              variant="subtle"
+              color="info"
+              :label="$t('components.importRows.planned')"
+              class="shrink-0"
+            />
             <UTooltip
               v-if="item.currencyMismatch"
               :text="$t('components.importRows.currencyMismatch')"

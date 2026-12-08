@@ -1106,52 +1106,10 @@ export default {
        * Title of the page of the Android and iOS apps that sells the subscription, shown after signup and whenever the account has no paid time
        */
       paywall: '登録する',
-      renewal: {
-        /**
-         * Paragraph under the price on the paywall of the Android app. Google requires that it says the subscription renews automatically and how to cancel it
-         */
-        google:
-          'サブスクリプションは自動で更新されます。Google Playでいつでも解約できます。',
-        /**
-         * Paragraph under the price on the paywall of the iOS app. Apple requires that it says the subscription renews automatically and how to cancel it
-         */
-        apple:
-          'サブスクリプションは自動で更新されます。解約は、現在の期間が終了する24時間前までにデバイスの設定で行ってください。',
-      },
-      /**
-       * Label of the button on the paywall that buys the subscription
-       */
-      subscribe: '登録する',
-      /**
-       * Label of the button on the paywall that buys the subscription when it starts with a free trial
-       */
-      startTrial: '無料トライアルを開始',
-      /**
-       * Label of the button on the paywall that looks for a subscription the user's Google or Apple account already holds
-       */
-      restore: '購入を復元',
       /**
        * Label of the button on the paywall that opens the modal deleting the user's account
        */
       deleteAccount: 'アカウントを削除',
-      /**
-       * Title of the error shown when the price of the subscription could not be loaded from Google Play or the App Store
-       */
-      productFailed: '価格を読み込めませんでした',
-      /**
-       * Title of the error shown when buying the subscription through Google Play or the App Store failed
-       */
-      buyFailed: '購入を完了できませんでした',
-      nothingRestored: {
-        /**
-         * Title of the notification shown when restoring purchases found no running subscription on the user's Google account
-         */
-        google: 'Googleアカウントにサブスクリプションが見つかりません',
-        /**
-         * Title of the notification shown when restoring purchases found no running subscription on the user's Apple account
-         */
-        apple: 'Appleアカウントにサブスクリプションが見つかりません',
-      },
       /**
        * Name of the link to the Naito One Terms of Service, at the bottom of the paywall
        *
@@ -2821,6 +2779,10 @@ export default {
         unreadable: '読み取り不可',
       },
       /**
+       * Badge on a row dated in the future, imported as a planned payment that becomes a record on its date
+       */
+      planned: '予定',
+      /**
        * Badge on a row whose currency is not its account's
        */
       otherCurrency: '別の通貨',
@@ -3266,6 +3228,10 @@ export default {
       base: '知っている人からのあいさつだけを、安全な通信経路で受け取ってください。{more}',
     },
     alertSubscription: {
+      /**
+       * Button of the notices about the account's paid time in the Android and iOS apps, which opens the subscription page to subscribe through Google Play or the App Store
+       */
+      subscribe: '購読する',
       neverPaid: {
         /**
          * Title of the notice shown at the top of every page when the account never paid, so changes made on this device don't upload
@@ -4067,6 +4033,50 @@ export default {
        * Tooltip of the info icon beside the storage item. The icon links to the documentation explaining why 100 MB is enough storage
        */
       storageDetails: '100MBで十分な理由',
+    },
+    subscriptionStoreOffer: {
+      renewal: {
+        /**
+         * Paragraph under the price of the subscription in the Android app. Google requires that it says the subscription renews automatically and how to cancel it
+         */
+        google:
+          'サブスクリプションは自動で更新されます。Google Playでいつでも解約できます。',
+        /**
+         * Paragraph under the price of the subscription in the iOS app. Apple requires that it says the subscription renews automatically and how to cancel it
+         */
+        apple:
+          'サブスクリプションは自動で更新されます。解約は、現在の期間が終了する24時間前までにデバイスの設定で行ってください。',
+      },
+      /**
+       * Label of the button in the Android and iOS apps that buys the subscription
+       */
+      subscribe: '登録する',
+      /**
+       * Label of the button in the Android and iOS apps that buys the subscription when it starts with a free trial
+       */
+      startTrial: '無料トライアルを開始',
+      /**
+       * Label of the button in the Android and iOS apps that looks for a subscription the user's Google or Apple account already holds
+       */
+      restore: '購入を復元',
+      /**
+       * Title of the error shown when the price of the subscription could not be loaded from Google Play or the App Store
+       */
+      productFailed: '価格を読み込めませんでした',
+      /**
+       * Title of the error shown when buying the subscription through Google Play or the App Store failed
+       */
+      buyFailed: '購入を完了できませんでした',
+      nothingRestored: {
+        /**
+         * Title of the notification shown when restoring purchases found no running subscription on the user's Google account
+         */
+        google: 'Googleアカウントにサブスクリプションが見つかりません',
+        /**
+         * Title of the notification shown when restoring purchases found no running subscription on the user's Apple account
+         */
+        apple: 'Appleアカウントにサブスクリプションが見つかりません',
+      },
     },
     subscriptionOfflineModal: {
       /**

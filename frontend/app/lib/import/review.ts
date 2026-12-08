@@ -13,8 +13,9 @@ import {
 import { parseCurrency, standardDecimals } from '../currencies'
 import { moneyDecimals, moneyToNumber, type Money } from '../money'
 import { insertRecords } from '../records'
-import { derivedId } from '../uuid'
+import { derivedId, newIdKey } from '../uuid'
 import { createCategoriser, type Categoriser } from './categorise'
+import { becomesPlanned, plannedFromRecords } from './future'
 import type { SourceRow } from './sheet'
 import { fold } from './sheet/values'
 
@@ -168,6 +169,10 @@ export interface ReviewedRow {
    * Records to write. Empty for an unreadable row
    */
   records: ResolvedRecord[]
+  /**
+   * True to write the records as a one-time planned payment that records itself on their date, see `becomesPlanned`. It takes the id of the first record
+   */
+  planned: boolean
   /**
    * Fields shown on the row in the rows step
    */
@@ -552,6 +557,7 @@ export async function reviewDrafts(
       (account) => [account.id!, account.currency] as const,
     ),
   ])
+  const now = new Date()
   const labelsOf = (draft: DraftRecord) =>
     draft.labels.flatMap((label) => target('labels', label) ?? [])
 
@@ -569,6 +575,7 @@ export async function reviewDrafts(
         categoryId: null,
         currencyMismatch: false,
         records: [],
+        planned: false,
         shown,
       }
     }
@@ -612,6 +619,7 @@ export async function reviewDrafts(
         first.currency && currency && first.currency !== currency,
       ),
       records,
+      planned: becomesPlanned(records, now),
       shown,
     }
   })
@@ -643,7 +651,7 @@ export async function reviewDrafts(
 /**
  * Set the status of each row the wallet already holds, and uncheck it
  *
- * A row matches a stored record by id, then by content. A record entered by hand with the same amount a few days away makes the nearest row a possible duplicate. Each record matches one row at most
+ * A row matches a stored record or planned payment by id, then a stored record by content. A record entered by hand with the same amount a few days away makes the nearest row a possible duplicate. Each record matches one row at most
  */
 async function markStored(tx: LocalDb | LocalTx, rows: ReviewedRow[]) {
   const readable = rows.filter((row) => row.status === 'new')
@@ -657,6 +665,12 @@ async function markStored(tx: LocalDb | LocalTx, rows: ReviewedRow[]) {
       .from(schema.records)
       .where(inArray(schema.records.id, chunk))
     stored.forEach((record) => byId.set(record.id, record.deleted))
+    // we don't restore a deleted planned payment
+    const planned = await tx
+      .select({ id: schema.planned.id })
+      .from(schema.planned)
+      .where(inArray(schema.planned.id, chunk))
+    planned.forEach((row) => byId.set(row.id, false))
   }
   const times = readable.map((row) => row.records[0]!.datetime.getTime())
   const accountIds = [
@@ -776,7 +790,7 @@ export async function reviewSheet(
 /**
  * Write `rows` of a review in one transaction, with the accounts, categories and labels they use that the import creates
  *
- * A record imported before and deleted since is restored. One stored and not deleted is left as it is
+ * A record imported before and deleted since is restored. One stored and not deleted is left as it is. A planned row is written as a planned payment instead, see `ReviewedRow.planned`
  *
  * @throws Error if a row has no category
  */
@@ -785,11 +799,10 @@ export async function writeImport(
   review: Review,
   rows: ReviewedRow[],
 ) {
-  const records = rows.flatMap((row) =>
-    row.records.map((record) => ({ ...record, categoryId: row.categoryId })),
-  )
+  const withCategory = (row: ReviewedRow) =>
+    row.records.map((record) => ({ ...record, categoryId: row.categoryId! }))
   const used = new Set(review.required)
-  for (const record of records) {
+  for (const record of rows.flatMap(withCategory)) {
     if (!record.categoryId) {
       throw new Error(`Record ${record.id} has no category`)
     }
@@ -832,25 +845,47 @@ export async function writeImport(
           .onConflictDoNothing()
       }
     }
+    for (const row of rows.filter((one) => one.planned)) {
+      const records = withCategory(row)
+      const made = plannedFromRecords(records, {
+        id: records[0]!.id,
+        idKey: newIdKey(),
+        labelIds: records.flatMap((record) => record.labelIds),
+      })
+      // a planned payment imported before is left as it is, even deleted
+      await inner
+        .insert(schema.planned)
+        .values(made.planned as typeof schema.planned.$inferInsert)
+        .onConflictDoNothing()
+      if (made.labels.length > 0) {
+        await inner
+          .insert(schema.plannedLabels)
+          .values(made.labels as (typeof schema.plannedLabels.$inferInsert)[])
+          .onConflictDoNothing()
+      }
+    }
     await insertRecords(
       inner,
-      records.map((record) => ({
-        input: {
-          accountId: record.accountId,
-          categoryId: record.categoryId!,
-          labelIds: record.labelIds,
-          value: record.value,
-          payee: record.payee,
-          description: record.description,
-          datetime: record.datetime,
-        },
-        links: {
-          id: record.id,
-          transferId: record.transferId,
-          debtId: record.debtId,
-          plannedId: record.plannedId,
-        },
-      })),
+      rows
+        .filter((row) => !row.planned)
+        .flatMap(withCategory)
+        .map((record) => ({
+          input: {
+            accountId: record.accountId,
+            categoryId: record.categoryId,
+            labelIds: record.labelIds,
+            value: record.value,
+            payee: record.payee,
+            description: record.description,
+            datetime: record.datetime,
+          },
+          links: {
+            id: record.id,
+            transferId: record.transferId,
+            debtId: record.debtId,
+            plannedId: record.plannedId,
+          },
+        })),
       true,
     )
   })

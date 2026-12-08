@@ -57,7 +57,7 @@ const status = computed(() => {
   }
 })
 
-// the store apps sell nothing here. Google and Apple forbid showing any other way to pay, and their paywall sells the store's subscription
+// the store apps sell only the store's subscription here. Google and Apple forbid showing any other way to pay
 const paymentsOff = computed(
   () => !buildStore && subscription.value?.providers.length === 0,
 )
@@ -177,13 +177,22 @@ function onCancelled(id: string) {
         class="mt-3 max-w-sm"
       />
       <UButton
-        v-if="buildStore && subscription!.store === buildStore"
+        v-if="
+          buildStore && subscription!.paid && subscription!.store === buildStore
+        "
         variant="soft"
         class="mt-6"
         icon="material-symbols:open-in-new-rounded"
         @click="manageStoreSubscription"
         >{{ t(`pages.subscription.offer.manage.${buildStore}`) }}</UButton
       >
+      <!-- the paywall only shows once the account can't read its data. Until then, users of the store apps subscribe here -->
+      <div
+        v-if="buildStore && !subscription!.paid"
+        class="mt-6 flex w-full flex-col items-center xl:mt-12"
+      >
+        <SubscriptionStoreOffer />
+      </div>
       <SubscriptionOffer
         v-if="!buildStore && (!subscription!.lifetime || paymentsOff)"
         :inert="paymentsOff"

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { naitoOne } from '~/lib/naitoOne'
 import { buildStore } from '~/lib/store'
-import { subscription } from '~/lib/subscription'
 
 definePageMeta({
   layout: 'logged-out',
@@ -15,31 +14,7 @@ if (!buildStore) {
 const { t } = useI18n()
 const { onLogout } = useLogout()
 const deleting = ref(false)
-const { plans, plan, loading, buying, buy, restore, recurrence, trial } =
-  useStorePurchase()
-
-// the server can't read this build's store, so nothing bought here would count
-const paymentsOff = computed(
-  () => subscription.value?.stores.includes(buildStore!) === false,
-)
-
-const planItems = computed(() =>
-  plans.value.map((item) => ({
-    label: recurrence(item),
-    description: item.base.priceString,
-    value: item.base.identifier,
-  })),
-)
-
-/**
- * Identifier of the plan the user picked, for the radio group
- */
-const planId = computed({
-  get: () => plan.value?.base.identifier,
-  set: (id) => {
-    plan.value = plans.value.find((item) => item.base.identifier === id) ?? null
-  },
-})
+const buying = ref(false)
 </script>
 <template>
   <!-- placed like the default layout's header -->
@@ -54,53 +29,7 @@ const planId = computed({
     <h3 class="text-toned font-header mb-3 text-center text-xl">
       {{ t('pages.paywall.paywall') }}
     </h3>
-    <SubscriptionOffer
-      :amount="plan?.base.priceString"
-      :recurrence="plan ? recurrence(plan) : undefined"
-      :tag-line="
-        plans.length > 1
-          ? undefined
-          : $t('components.subscriptionOffer.tagline')
-      "
-    >
-      <URadioGroup
-        v-if="plans.length > 1"
-        v-model="planId"
-        :items="planItems"
-        variant="card"
-        indicator="hidden"
-        orientation="horizontal"
-        class="mt-6"
-        :ui="{ fieldset: 'grid grid-cols-2' }"
-      />
-      <p v-if="plan && trial(plan)" class="text-primary mt-6 font-medium">
-        {{ trial(plan) }}
-      </p>
-      <p class="text-muted mt-6 text-sm">
-        {{ t(`pages.paywall.renewal.${buildStore}`) }}
-      </p>
-      <UButton
-        block
-        class="mt-6"
-        :loading="loading || buying"
-        :disabled="paymentsOff || (!loading && !plan)"
-        @click="buy"
-        >{{
-          plan && trial(plan)
-            ? t('pages.paywall.startTrial')
-            : t('pages.paywall.subscribe')
-        }}</UButton
-      >
-    </SubscriptionOffer>
-    <UButton
-      block
-      variant="soft"
-      color="neutral"
-      class="mt-3 max-w-sm"
-      :disabled="buying"
-      @click="restore"
-      >{{ t('pages.paywall.restore') }}</UButton
-    >
+    <SubscriptionStoreOffer v-model:buying="buying" />
     <UButton
       block
       variant="soft"

@@ -1103,52 +1103,10 @@ export default {
        * Title of the page of the Android and iOS apps that sells the subscription, shown after signup and whenever the account has no paid time
        */
       paywall: 'اشتراك',
-      renewal: {
-        /**
-         * Paragraph under the price on the paywall of the Android app. Google requires that it says the subscription renews automatically and how to cancel it
-         */
-        google:
-          'يتجدد الاشتراك تلقائيًا. يمكنك إلغاؤه في أي وقت من Google Play.',
-        /**
-         * Paragraph under the price on the paywall of the iOS app. Apple requires that it says the subscription renews automatically and how to cancel it
-         */
-        apple:
-          'يتجدد الاشتراك تلقائيًا. ألغه قبل نهاية الفترة الحالية بـ 24 ساعة على الأقل من إعدادات جهازك.',
-      },
-      /**
-       * Label of the button on the paywall that buys the subscription
-       */
-      subscribe: 'اشتراك',
-      /**
-       * Label of the button on the paywall that buys the subscription when it starts with a free trial
-       */
-      startTrial: 'ابدأ التجربة المجانية',
-      /**
-       * Label of the button on the paywall that looks for a subscription the user's Google or Apple account already holds
-       */
-      restore: 'استعادة المشتريات',
       /**
        * Label of the button on the paywall that opens the modal deleting the user's account
        */
       deleteAccount: 'حذف الحساب',
-      /**
-       * Title of the error shown when the price of the subscription could not be loaded from Google Play or the App Store
-       */
-      productFailed: 'تعذّر تحميل السعر',
-      /**
-       * Title of the error shown when buying the subscription through Google Play or the App Store failed
-       */
-      buyFailed: 'تعذّر إتمام الشراء',
-      nothingRestored: {
-        /**
-         * Title of the notification shown when restoring purchases found no running subscription on the user's Google account
-         */
-        google: 'لم يُعثر على اشتراك في حساب Google الخاص بك',
-        /**
-         * Title of the notification shown when restoring purchases found no running subscription on the user's Apple account
-         */
-        apple: 'لم يُعثر على اشتراك في حساب Apple الخاص بك',
-      },
       /**
        * Name of the link to the Naito One Terms of Service, at the bottom of the paywall
        *
@@ -2822,6 +2780,10 @@ export default {
         unreadable: 'غير مقروء',
       },
       /**
+       * Badge on a row dated in the future, imported as a planned payment that becomes a record on its date
+       */
+      planned: 'مخطط',
+      /**
        * Badge on a row whose currency is not its account's
        */
       otherCurrency: 'عملة أخرى',
@@ -3263,6 +3225,10 @@ export default {
       base: 'اقبل التحيات من أشخاص تعرفهم فقط، وعبر قنوات آمنة. {more}',
     },
     alertSubscription: {
+      /**
+       * Button of the notices about the account's paid time in the Android and iOS apps, which opens the subscription page to subscribe through Google Play or the App Store
+       */
+      subscribe: 'اشترك',
       neverPaid: {
         /**
          * Title of the notice shown at the top of every page when the account never paid, so changes made on this device don't upload
@@ -4063,6 +4029,50 @@ export default {
        * Tooltip of the info icon beside the storage item. The icon links to the documentation explaining why 100 MB is enough storage
        */
       storageDetails: 'لماذا تكفي 100 ميغابايت',
+    },
+    subscriptionStoreOffer: {
+      renewal: {
+        /**
+         * Paragraph under the price of the subscription in the Android app. Google requires that it says the subscription renews automatically and how to cancel it
+         */
+        google:
+          'يتجدد الاشتراك تلقائيًا. يمكنك إلغاؤه في أي وقت من Google Play.',
+        /**
+         * Paragraph under the price of the subscription in the iOS app. Apple requires that it says the subscription renews automatically and how to cancel it
+         */
+        apple:
+          'يتجدد الاشتراك تلقائيًا. ألغه قبل نهاية الفترة الحالية بـ 24 ساعة على الأقل من إعدادات جهازك.',
+      },
+      /**
+       * Label of the button in the Android and iOS apps that buys the subscription
+       */
+      subscribe: 'اشتراك',
+      /**
+       * Label of the button in the Android and iOS apps that buys the subscription when it starts with a free trial
+       */
+      startTrial: 'ابدأ التجربة المجانية',
+      /**
+       * Label of the button in the Android and iOS apps that looks for a subscription the user's Google or Apple account already holds
+       */
+      restore: 'استعادة المشتريات',
+      /**
+       * Title of the error shown when the price of the subscription could not be loaded from Google Play or the App Store
+       */
+      productFailed: 'تعذّر تحميل السعر',
+      /**
+       * Title of the error shown when buying the subscription through Google Play or the App Store failed
+       */
+      buyFailed: 'تعذّر إتمام الشراء',
+      nothingRestored: {
+        /**
+         * Title of the notification shown when restoring purchases found no running subscription on the user's Google account
+         */
+        google: 'لم يُعثر على اشتراك في حساب Google الخاص بك',
+        /**
+         * Title of the notification shown when restoring purchases found no running subscription on the user's Apple account
+         */
+        apple: 'لم يُعثر على اشتراك في حساب Apple الخاص بك',
+      },
     },
     subscriptionOfflineModal: {
       /**

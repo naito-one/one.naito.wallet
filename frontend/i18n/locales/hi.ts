@@ -1108,52 +1108,10 @@ export default {
        * Title of the page of the Android and iOS apps that sells the subscription, shown after signup and whenever the account has no paid time
        */
       paywall: 'सब्सक्राइब करें',
-      renewal: {
-        /**
-         * Paragraph under the price on the paywall of the Android app. Google requires that it says the subscription renews automatically and how to cancel it
-         */
-        google:
-          'सब्सक्रिप्शन अपने आप रिन्यू होता है। आप इसे कभी भी Google Play में रद्द कर सकते हैं।',
-        /**
-         * Paragraph under the price on the paywall of the iOS app. Apple requires that it says the subscription renews automatically and how to cancel it
-         */
-        apple:
-          'सब्सक्रिप्शन अपने आप रिन्यू होता है। मौजूदा अवधि खत्म होने से कम से कम 24 घंटे पहले इसे अपने डिवाइस की सेटिंग में रद्द करें।',
-      },
-      /**
-       * Label of the button on the paywall that buys the subscription
-       */
-      subscribe: 'सब्सक्राइब करें',
-      /**
-       * Label of the button on the paywall that buys the subscription when it starts with a free trial
-       */
-      startTrial: 'मुफ़्त आज़माइश शुरू करें',
-      /**
-       * Label of the button on the paywall that looks for a subscription the user's Google or Apple account already holds
-       */
-      restore: 'खरीदारी रीस्टोर करें',
       /**
        * Label of the button on the paywall that opens the modal deleting the user's account
        */
       deleteAccount: 'खाता हटाएँ',
-      /**
-       * Title of the error shown when the price of the subscription could not be loaded from Google Play or the App Store
-       */
-      productFailed: 'कीमत लोड नहीं हो सकी',
-      /**
-       * Title of the error shown when buying the subscription through Google Play or the App Store failed
-       */
-      buyFailed: 'खरीदारी पूरी नहीं हो सकी',
-      nothingRestored: {
-        /**
-         * Title of the notification shown when restoring purchases found no running subscription on the user's Google account
-         */
-        google: 'आपके Google खाते पर कोई सब्सक्रिप्शन नहीं मिला',
-        /**
-         * Title of the notification shown when restoring purchases found no running subscription on the user's Apple account
-         */
-        apple: 'आपके Apple खाते पर कोई सब्सक्रिप्शन नहीं मिला',
-      },
       /**
        * Name of the link to the Naito One Terms of Service, at the bottom of the paywall
        *
@@ -1330,7 +1288,7 @@ export default {
       /**
        * Shown in place of the list when the wallet has no account yet
        */
-      empty: 'अभी कोई खाता नहीं। अपना पहला खाता बनाएँ!',
+      empty: 'अभी तक कोई खाता नहीं। अपना पहला खाता बनाएँ!',
       /**
        * Shown in place of the list when the wallet has accounts but none matches the search
        */
@@ -2833,6 +2791,10 @@ export default {
         unreadable: 'अपठनीय',
       },
       /**
+       * Badge on a row dated in the future, imported as a planned payment that becomes a record on its date
+       */
+      planned: 'नियोजित',
+      /**
        * Badge on a row whose currency is not its account's
        */
       otherCurrency: 'दूसरी मुद्रा',
@@ -3275,6 +3237,10 @@ export default {
       base: 'सिर्फ़ उन्हीं लोगों की ग्रीटिंग स्वीकार करें जिन्हें आप जानते हैं, और जो सुरक्षित माध्यम से भेजी गई हों। {more}',
     },
     alertSubscription: {
+      /**
+       * Button of the notices about the account's paid time in the Android and iOS apps, which opens the subscription page to subscribe through Google Play or the App Store
+       */
+      subscribe: 'सब्सक्राइब करें',
       neverPaid: {
         /**
          * Title of the notice shown at the top of every page when the account never paid, so changes made on this device don't upload
@@ -4077,6 +4043,50 @@ export default {
        * Tooltip of the info icon beside the storage item. The icon links to the documentation explaining why 100 MB is enough storage
        */
       storageDetails: '100 MB क्यों काफ़ी है',
+    },
+    subscriptionStoreOffer: {
+      renewal: {
+        /**
+         * Paragraph under the price of the subscription in the Android app. Google requires that it says the subscription renews automatically and how to cancel it
+         */
+        google:
+          'सब्सक्रिप्शन अपने आप रिन्यू होता है। आप इसे कभी भी Google Play में रद्द कर सकते हैं।',
+        /**
+         * Paragraph under the price of the subscription in the iOS app. Apple requires that it says the subscription renews automatically and how to cancel it
+         */
+        apple:
+          'सब्सक्रिप्शन अपने आप रिन्यू होता है। मौजूदा अवधि खत्म होने से कम से कम 24 घंटे पहले इसे अपने डिवाइस की सेटिंग में रद्द करें।',
+      },
+      /**
+       * Label of the button in the Android and iOS apps that buys the subscription
+       */
+      subscribe: 'सब्सक्राइब करें',
+      /**
+       * Label of the button in the Android and iOS apps that buys the subscription when it starts with a free trial
+       */
+      startTrial: 'मुफ़्त आज़माइश शुरू करें',
+      /**
+       * Label of the button in the Android and iOS apps that looks for a subscription the user's Google or Apple account already holds
+       */
+      restore: 'खरीदारी रीस्टोर करें',
+      /**
+       * Title of the error shown when the price of the subscription could not be loaded from Google Play or the App Store
+       */
+      productFailed: 'कीमत लोड नहीं हो सकी',
+      /**
+       * Title of the error shown when buying the subscription through Google Play or the App Store failed
+       */
+      buyFailed: 'खरीदारी पूरी नहीं हो सकी',
+      nothingRestored: {
+        /**
+         * Title of the notification shown when restoring purchases found no running subscription on the user's Google account
+         */
+        google: 'आपके Google खाते पर कोई सब्सक्रिप्शन नहीं मिला',
+        /**
+         * Title of the notification shown when restoring purchases found no running subscription on the user's Apple account
+         */
+        apple: 'आपके Apple खाते पर कोई सब्सक्रिप्शन नहीं मिला',
+      },
     },
     subscriptionOfflineModal: {
       /**

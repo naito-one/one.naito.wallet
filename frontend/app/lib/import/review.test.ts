@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import * as schema from '~/db/schema'
 import { createTestDatabase, type TestDatabase } from '~/db/testing'
 import { defaultCategoryId, insertDefaultCategories } from '../categories'
+import { materialiseDue } from '../planned'
 import { insertRecord } from '../records'
 import {
   reviewSheet,
@@ -212,6 +213,55 @@ describe('importing rows', () => {
     await importChecked([row(twice), row(twice)])
 
     expect(await storedRecords()).toHaveLength(2)
+  })
+
+  it('imports a row dated in the future as a one-time planned payment that records itself on its date', async () => {
+    await seedWallet()
+    const datetime = new Date('2099-01-10T00:00:00.000Z')
+    const reviewed = await importChecked([
+      row({
+        datetime,
+        payee: 'Landlord',
+        description: 'Rent',
+        value: '-900.00',
+        labels: ['home'],
+      }),
+    ])
+
+    expect(reviewed.rows[0]!.planned).toBe(true)
+    expect(await storedRecords()).toEqual([])
+    const [planned] = await db.select().from(schema.planned)
+    expect(planned).toMatchObject({
+      name: 'Rent',
+      payee: 'Landlord',
+      value: '-900.000000000000000000',
+      startDate: datetime,
+      recurrenceRule: null,
+      autoValidate: true,
+    })
+    const [label] = await db.select().from(schema.labels)
+    expect(
+      (await db.select().from(schema.plannedLabels)).map(
+        (link) => link.labelId,
+      ),
+    ).toEqual([label!.id])
+
+    await db.transaction((tx) =>
+      materialiseDue(tx, WALLET.id, new Date('2099-01-11T00:00:00.000Z')),
+    )
+    expect(await storedRecords()).toMatchObject([
+      { plannedId: planned!.id, datetime, value: '-900.000000000000000000' },
+    ])
+  })
+
+  it('marks a row imported as a planned payment as already imported when it comes again', async () => {
+    await seedWallet()
+    const rows = [row({ datetime: new Date('2099-01-10T00:00:00.000Z') })]
+    await importChecked(rows)
+
+    const again = await review(rows)
+
+    expect(again.rows[0]).toMatchObject({ status: 'imported', checked: false })
   })
 
   it('offers a deleted imported record again unchecked, and restores it', async () => {

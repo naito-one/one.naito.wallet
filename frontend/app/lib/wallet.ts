@@ -13,6 +13,7 @@ import {
   defaultCategoryId,
   insertDefaultCategories,
 } from './categories'
+import { futureToPlanned } from './import/future'
 import { shareDecimals } from './import/rows'
 import { RANDOM_IDS, type IdSource, type ImportDetection } from './import/types'
 import { plannedZone } from './planned'
@@ -210,6 +211,7 @@ export async function importWallet(
 ) {
   const wallet = newWallet()
   const contents = detection.build(wallet, input.currency, categoryNames)
+  futureToPlanned(contents, new Date(), RANDOM_IDS)
   shareDecimals(contents, input)
   // an account in the main currency holds the wallet's rate. Without such an account, we keep the file's wallet rate, if it has one
   const rate =
