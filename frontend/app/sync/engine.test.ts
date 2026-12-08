@@ -1309,6 +1309,88 @@ describe('sync engine', () => {
     ])
   })
 
+  it('uploads leaving a shared wallet once the app reloads, when the device left it offline', async () => {
+    const held = peerGrant(SHARED_WALLET, PRG(32))
+    const store = createLocalStore(db)
+    await store.applyRemote(syncTables.known_users, [knownPeer()])
+    await store.applyRemote(syncTables.wallet_grants_held, [held])
+    await store.applyRemote(syncTables.wallets, [
+      {
+        id: SHARED_WALLET,
+        name: 'From Bob',
+        currency: 'CHF',
+        idKey: ID_KEY,
+        created: JANUARY,
+        opTime: JANUARY,
+        deleted: false,
+      },
+    ])
+    loginAgain()
+    await engine.start(USER)
+    await synced(USER)
+    await engine.stop()
+
+    await deleteWallet(SHARED_WALLET, held)
+    loginAgain()
+    await engine.start(USER)
+    await synced(USER)
+
+    expect(await outbox()).toEqual([])
+    expect(server.stored).toContainEqual(
+      expect.objectContaining({ id: held.id, deleted: true }),
+    )
+  })
+
+  it('keeps offline edits to a shared wallet whose owner deleted it, and reports the wallet as revoked', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const held = peerGrant(SHARED_WALLET, PRG(32))
+    const theirs = account({ walletId: SHARED_WALLET, name: 'Theirs' })
+    const store = createLocalStore(db)
+    await store.applyRemote(syncTables.known_users, [knownPeer()])
+    await store.applyRemote(syncTables.wallet_grants_held, [held])
+    await store.applyRemote(syncTables.wallets, [
+      {
+        id: SHARED_WALLET,
+        name: 'From Bob',
+        currency: 'CHF',
+        idKey: ID_KEY,
+        created: JANUARY,
+        opTime: JANUARY,
+        deleted: false,
+      },
+    ])
+    await store.applyRemote(syncTables.accounts, [theirs])
+    await db
+      .update(schema.accounts)
+      .set({ name: 'Mine' })
+      .where(eq(schema.accounts.id, theirs.id))
+    // the owner deleted the wallet while this device was offline
+    server.failures.set(SHARED_WALLET, 'not_found')
+    server.initial.set(`wallet_grants_held:${USER}`, [
+      await wire(
+        syncTables.wallet_grants_held,
+        { ...held, deleted: true, opTime: FEBRUARY },
+        new Date(),
+        USER,
+      ),
+    ])
+    loginAgain()
+
+    await engine.start(USER)
+    engine.setDemand('test', [SHARED_WALLET])
+    await synced(USER)
+    await server.until(() => server.opened(SHARED_WALLET).length > 0)
+    await engine.idle()
+
+    const [kept] = await db
+      .select()
+      .from(schema.accounts)
+      .where(eq(schema.accounts.id, theirs.id))
+    expect(kept?.name).toBe('Mine')
+    expect(rules.revoked.value).toEqual([SHARED_WALLET])
+    error.mockRestore()
+  })
+
   it('uploads a new wallet before its grant, and its grant before its contents', async () => {
     server.ackDelay = 20
     await engine.start(USER)
@@ -3648,6 +3730,32 @@ describe('key rotation', () => {
     expect(await decode(syncTables.accounts, sent, WALLET)).toMatchObject({
       name: 'Kept',
     })
+  })
+
+  it('uploads the deletion of a wallet once the app restarts, when the user deleted it during its rotation', async () => {
+    const { own } = await seed()
+    await db.insert(schema.keyRotations).values({
+      walletId: WALLET,
+      domainKey: PRG(32),
+      stage: 'reencrypting',
+      leaseId: LEASE,
+      keep: [],
+      signingPublicKey: KEYS.sign.publicKey,
+    })
+    await createLocalStore(db).requeueWallet(WALLET)
+    await deleteWallet(WALLET, own)
+    loginAgain()
+
+    await engine.start(USER)
+    const rotation = rotationWith([])
+    await rotation.resume()
+    await until(() => rotation.status.rotating.length === 0)
+    await synced(USER)
+
+    expect(await outbox()).toEqual([])
+    expect(server.stored).toContainEqual(
+      expect.objectContaining({ id: WALLET, deleted: true }),
+    )
   })
 
   it('waits when another session holds the rotation lock, until a takeover replaces the rotation', async () => {

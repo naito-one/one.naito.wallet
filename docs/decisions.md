@@ -240,6 +240,8 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Measuring a user's storage with `pg_column_size` over their tables on each batch**, instead of counters kept by triggers. It costs a scan of every row the owner stores, per batch, which grows with the very data the limit bounds. The counters cost one upsert per statement, and cleanup measures again only the wallets it deleted rows from.
 
+**Uploading deletions while the owner's storage is full.** The server accepts a batch that doesn't grow the storage, so the client could keep sending deletions alone instead of holding every upload until the engine starts again. But the client can't tell whether the server holds a row. A row created and deleted while the storage is full arrives as a new tombstone, which grows the storage, is refused, and would be sent again on every reconnection. Deleting barely frees any storage anyway, so the way on stays support raising the limit, and a deletion waits for the next start like any other row.
+
 **Counting the payload length the client sends**, rather than the stored row. It is cheaper than a trigger, but misses the plaintext columns and the row overhead, and would need its own bookkeeping for updates and last-write-wins drops, which the trigger sees for free.
 
 **Charging the user who writes a row** rather than the wallet's owner. A writer could then fill someone else's wallet past what its owner pays for, and a shared wallet would have no single limit to hit.
