@@ -20,12 +20,16 @@ useHead({
   ],
 })
 
+// on a phone or a tablet, toasts at the bottom are easy to miss
+const lg = useBreakpoint('lg')
+
 // Nuxt UI 4.11 doesn't follow the i18n locale, so its popovers and menus need the direction from us
 const { localeProperties } = useI18n()
 </script>
 <template>
   <UApp
     :tooltip="{ ignoreNonKeyboardFocus: true }"
+    :toaster="{ position: lg ? 'bottom-right' : 'top-center' }"
     :dir="localeProperties.dir === 'rtl' ? 'rtl' : 'ltr'"
   >
     <NuxtRouteAnnouncer />

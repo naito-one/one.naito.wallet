@@ -199,7 +199,9 @@ const actions = computed<Action[]>(() => {
     },
     {
       icon: 'material-symbols:content-copy-outline-rounded',
-      text: t('components.walletEntry.actions.fork'),
+      text: item.revoked
+        ? t('components.walletEntry.actions.keepCopy')
+        : t('components.walletEntry.actions.fork'),
       disabled: props.busy || item.unopened,
       loading: props.forking,
       overflow: true,
@@ -266,7 +268,8 @@ const menu = computed<DropdownMenuItem[]>(() =>
           color="secondary"
           variant="solid"
           :label="issuerName"
-          class="self-center"
+          class="max-w-1/3 self-center"
+          :ui="{ label: 'truncate' }"
         />
       </UTooltip>
       <UChip

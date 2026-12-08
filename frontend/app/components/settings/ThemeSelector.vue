@@ -13,14 +13,12 @@ const isDark = computed({
 </script>
 
 <template>
-  <IconButton
-    :label="$t('general.theme')"
-    square
-    color="neutral"
-    variant="soft"
-    @click="isDark = !isDark"
-  >
-    <UIcon class="hidden dark:inline-block" :name="appConfig.ui.icons.dark" />
-    <UIcon class="dark:hidden" :name="appConfig.ui.icons.light" />
-  </IconButton>
+  <UButton color="neutral" variant="soft" @click="isDark = !isDark">
+    <UIcon
+      class="hidden size-5 dark:inline-block"
+      :name="appConfig.ui.icons.dark"
+    />
+    <UIcon class="size-5 dark:hidden" :name="appConfig.ui.icons.light" />
+    {{ $t('general.theme') }}
+  </UButton>
 </template>

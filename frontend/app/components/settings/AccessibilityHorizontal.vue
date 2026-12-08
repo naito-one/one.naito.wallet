@@ -6,16 +6,9 @@
       <div class="border-accented grow border-t"></div>
     </div>
 
-    <div class="flex items-center gap-6">
-      <div class="flex items-center gap-2">
-        <span>{{ $t('general.language') }}</span>
-        <SettingsLanguageSelector />
-      </div>
-
-      <div class="flex items-center gap-2">
-        <span>{{ $t('general.theme') }}</span>
-        <SettingsThemeSelector />
-      </div>
+    <div class="flex items-center gap-2">
+      <SettingsLanguageSelector />
+      <SettingsThemeSelector />
     </div>
   </div>
 </template>

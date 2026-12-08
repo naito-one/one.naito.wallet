@@ -694,6 +694,18 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
+     * Get ids of wallets deleted here whose deletion still waits to upload
+     */
+    async queuedWalletDeletions(): Promise<string[]> {
+      const rows = await db
+        .select({ id: schema.wallets.id })
+        .from(schema.wallets)
+        .innerJoin(schema.syncOutbox, queued(syncTables.wallets))
+        .where(eq(schema.wallets.deleted, true))
+      return rows.map((r) => r.id)
+    },
+
+    /**
      * Delete the rows, cursors and unopened rows of a wallet from this device. The caller deletes the wallet and its grants
      *
      * A row we can't trace back to its wallet, like a record whose account is missing, isn't deleted. Settle the wallet's streams before calling

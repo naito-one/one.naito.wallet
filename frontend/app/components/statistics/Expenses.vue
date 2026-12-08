@@ -53,8 +53,6 @@ const opened = ref<string | null>(null)
 
 /**
  * Slice the user picked in the pie: a category without children, or a label. Null if none
- *
- * The id is empty for the slice of records without a label
  */
 const picked = ref<string | null>(null)
 
@@ -103,25 +101,16 @@ const branches = computed(() =>
   ].sort((one, other) => moneyToNumber(other[1]) - moneyToNumber(one[1])),
 )
 
-const byLabel = computed(() => {
-  const { byLabel, unlabelled } = totalsByLabel(
-    outgoing.value,
-    props.view.labelIdsByRecord,
-  )
-  const rows = [...byLabel]
+const byLabel = computed(() =>
+  [...totalsByLabel(outgoing.value, props.view.labelIdsByRecord)]
     .map(([id, total]): [string, Money, string] => [
       id,
       total,
       props.view.labels.find((label) => label.id === id)?.name ?? '',
     ])
     .filter(([, , name]) => name.length > 0)
-  if (moneyToNumber(unlabelled) > 0) {
-    rows.push(['', unlabelled, t('components.statisticsExpenses.unlabelled')])
-  }
-  return rows.sort(
-    (one, other) => moneyToNumber(other[1]) - moneyToNumber(one[1]),
-  )
-})
+    .sort((one, other) => moneyToNumber(other[1]) - moneyToNumber(one[1])),
+)
 
 /**
  * Slices of the pie, with their name and color
@@ -270,18 +259,20 @@ function labelOf(recordId: string): string {
   return first ?? ''
 }
 
+function hasLabel(recordId: string): boolean {
+  return Boolean(props.view.labelIdsByRecord.get(recordId)?.size)
+}
+
 /**
- * Returns true if a record is in the picked slice, or in the opened category if none is picked
+ * Returns true if a record is in the picked slice
+ *
+ * With no slice picked, a record counts when it is in the opened category. In the label view, it counts when it carries a label
  */
 function inSelection(record: StatisticsRecord): boolean {
   if (grouping.value === 'labels') {
-    if (picked.value === null) {
-      return true
-    }
-    const labelIds = props.view.labelIdsByRecord.get(record.id)
-    return picked.value === ''
-      ? !labelIds || labelIds.size === 0
-      : (labelIds?.has(picked.value) ?? false)
+    return picked.value === null
+      ? hasLabel(record.id)
+      : (props.view.labelIdsByRecord.get(record.id)?.has(picked.value) ?? false)
   }
   if (picked.value !== null) {
     return branchOf(record.categoryId) === picked.value
@@ -308,9 +299,16 @@ watchEffect(() => {
 })
 
 /**
- * Categories with the highest expenses, descendants excluded
+ * Categories with the highest expenses, descendants excluded. In the label view, only records in the picked label count, or records with any label if none is picked
  */
-const main = computed(() => topTotals(byCategory.value, TOP))
+const main = computed(() =>
+  topTotals(
+    grouping.value === 'labels'
+      ? totalsByCategory(outgoing.value.filter(inSelection))
+      : byCategory.value,
+    TOP,
+  ),
+)
 
 const mainChart = computed<ChartConfiguration>(() => ({
   type: 'bar',

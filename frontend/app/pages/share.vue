@@ -3,6 +3,7 @@ import * as schema from '~/db/schema'
 import { GREETING_NICKNAME_MAX_LENGTH } from '~/lib/crypto/greeting'
 import { greetingLink, lockedSession, session } from '~/lib/session'
 import { appOrigin } from '~/lib/origins'
+import { unpaid } from '~/lib/subscription'
 import { runAfterRedraw } from '~/utils'
 
 const { t } = useI18n()
@@ -96,6 +97,7 @@ async function createLink() {
             >
               <UButton
                 :loading="busyCreatingLink"
+                :disabled="unpaid"
                 type="submit"
                 leading-icon="material-symbols:ar-stickers-outline"
                 class="shrink-0"
@@ -158,6 +160,7 @@ async function createLink() {
           leading-icon="material-symbols:qr-code-rounded"
           block
           class="mt-6"
+          :disabled="unpaid"
           @click="openScanModal = true"
         >
           {{ $t('pages.share.knownUsers.scan') }}

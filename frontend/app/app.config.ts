@@ -347,10 +347,25 @@ export default defineAppConfig({
         },
       ],
     },
+    // the colour solidToast fills the toast with
+    toast: {
+      variants: {
+        color: {
+          primary: { root: '[--toast-color:var(--ui-primary)]' },
+          secondary: { root: '[--toast-color:var(--ui-secondary)]' },
+          success: { root: '[--toast-color:var(--ui-success)]' },
+          info: { root: '[--toast-color:var(--ui-info)]' },
+          warning: { root: '[--toast-color:var(--ui-warning)]' },
+          error: { root: '[--toast-color:var(--ui-error)]' },
+          neutral: { root: '[--toast-color:var(--ui-bg-inverted)]' },
+        },
+      },
+    },
     toaster: {
       slots: {
-        // the phone's navigation bar covers the bottom of the screen
-        viewport: 'mb-[env(safe-area-inset-bottom)]',
+        // the phone's status bar covers the top of the screen, and its navigation bar the bottom
+        viewport:
+          'mt-[env(safe-area-inset-top)] mb-[env(safe-area-inset-bottom)]',
       },
     },
     tabs: {

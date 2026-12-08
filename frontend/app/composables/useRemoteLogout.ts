@@ -1,3 +1,4 @@
+import { solidToast } from '~/utils'
 import { accountDeleted, loggedOutElsewhere, session } from '~/lib/session'
 
 // one id for both messages, so logging in again removes either
@@ -32,6 +33,7 @@ export default function useRemoteLogout() {
         color: 'warning',
         icon: 'i-material-symbols-warning-outline-rounded',
         duration: 0,
+        ui: solidToast,
       })
       await navigateTo(localePath('/login'))
     },
@@ -52,6 +54,7 @@ export default function useRemoteLogout() {
         color: 'warning',
         icon: 'i-material-symbols-warning-outline-rounded',
         duration: 0,
+        ui: solidToast,
       })
       await navigateTo(localePath('/'))
     },

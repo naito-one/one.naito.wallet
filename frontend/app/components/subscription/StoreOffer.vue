@@ -141,7 +141,7 @@ async function restore() {
         title: t(
           `components.subscriptionStoreOffer.nothingRestored.${buildStore}`,
         ),
-        color: 'neutral',
+        color: 'info',
         icon: 'material-symbols:info-outline-rounded',
       })
     }

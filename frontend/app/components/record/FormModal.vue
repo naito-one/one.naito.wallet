@@ -761,7 +761,7 @@ useModalHistory(confirmingCounted)
 useModalHistory(pickingDebt)
 const debtSearch = ref('')
 const startDateError = ref<string | undefined>()
-const form = useTemplateRef('form')
+const form = useRevalidatedForm(state)
 
 /**
  * Get the validation error of a field set through a picker. The pickers aren't `UFormField`s, so they show it in a tooltip
@@ -1042,6 +1042,7 @@ async function save(alreadyCounted: boolean) {
         title: t('components.recordFormModal.badStartDateTitle'),
         description: t('components.recordFormModal.badStartDateHelp'),
         color: 'error',
+        icon: 'i-material-symbols-error-outline-rounded',
       })
       return
     }
@@ -1165,6 +1166,8 @@ async function offerSamePayee(before: schema.Record) {
       },
       count,
     ),
+    color: 'info',
+    icon: 'material-symbols:info-outline-rounded',
     close: false,
     actions: [
       {
@@ -1258,11 +1261,7 @@ const title = computed(() => {
   return t('general.createRecord')
 })
 
-// a media query can't read a `var()`, so we resolve the `md` breakpoint from the root element, where `main.css` exposes it
-const md = useMediaQuery(
-  () =>
-    `(min-width: ${getComputedStyle(document.documentElement).getPropertyValue('--breakpoint-md')})`,
-)
+const md = useBreakpoint('md')
 
 const currency = computed(
   () =>

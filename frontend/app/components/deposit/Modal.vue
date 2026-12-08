@@ -173,6 +173,7 @@ const state = reactive<Schema>({
   method: 'iban',
   accept: false,
 })
+useRevalidatedForm(state)
 
 const amountCentimes = computed(() => Math.round((state.amount ?? 0) * 100))
 
@@ -318,6 +319,7 @@ async function onSubmit() {
   <UModal v-model:open="open" :title="t('pages.subscription.offer.addTime')">
     <template #body>
       <UForm
+        ref="form"
         :schema="formSchema"
         :state="state"
         @submit="onSubmit"

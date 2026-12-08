@@ -1,3 +1,5 @@
+import { solidToast } from '~/utils'
+
 const TOAST_ID = 'clock-ahead'
 
 /**
@@ -22,6 +24,7 @@ export default function useClockAhead() {
           color: 'warning',
           icon: 'i-material-symbols-warning-outline-rounded',
           duration: 0,
+          ui: solidToast,
         })
       } else if (was) {
         toast.remove(TOAST_ID)

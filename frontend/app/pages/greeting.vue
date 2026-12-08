@@ -104,6 +104,7 @@ async function verify() {
         ),
       }),
       color: 'success',
+      icon: 'material-symbols:check-circle-outline-rounded',
     })
     // the share page offers to give the wallets shared with their old keys a new key
     await navigateTo(

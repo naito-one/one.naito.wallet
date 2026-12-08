@@ -15,7 +15,7 @@ export default function useOfflineTrialEnded(): boolean {
         title: t('general.offlineTrialEnded.title'),
         description: t('general.offlineTrialEnded.description'),
         icon: 'material-symbols:info-outline-rounded',
-        color: 'neutral',
+        color: 'info',
         duration: 10000,
       })
     }

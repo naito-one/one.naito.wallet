@@ -347,7 +347,7 @@ describe('totalsByBranch', () => {
 })
 
 describe('totalsByLabel', () => {
-  it('counts a record under each label it carries, and the rest as unlabelled', () => {
+  it('counts a record under each label it carries, and leaves out records without labels', () => {
     const records = [
       record('-10.000000000000000000', '2026-03-01'),
       record('-4.000000000000000000', '2026-03-02'),
@@ -357,9 +357,12 @@ describe('totalsByLabel', () => {
     const totals = totalsByLabel(records, labels)
 
     // the record has both labels, so the label totals add up to more than the record
-    expect(totals.byLabel.get(LABEL)).toBe('-10.000000000000000000')
-    expect(totals.byLabel.get(OTHER_LABEL)).toBe('-10.000000000000000000')
-    expect(totals.unlabelled).toBe('-4.000000000000000000')
+    expect(totals).toEqual(
+      new Map([
+        [LABEL, '-10.000000000000000000'],
+        [OTHER_LABEL, '-10.000000000000000000'],
+      ]),
+    )
   })
 })
 

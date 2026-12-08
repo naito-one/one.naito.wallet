@@ -17,7 +17,7 @@ import { buildStore } from '~/lib/store'
 import { unpaid } from '~/lib/subscription'
 import { REKEYED_TABLES } from '~/sync/walletRules'
 import { createLocalStore, flaggedWallets } from '~/sync/store'
-import { coercedString, runAfterRedraw } from '~/utils'
+import { coercedString, runAfterRedraw, solidToast } from '~/utils'
 import {
   walletGrants,
   wallets,
@@ -72,6 +72,7 @@ const state = reactive<Schema>({
   noRecovery: false,
   understandRotation: false,
 })
+useRevalidatedForm(state)
 
 function resetState() {
   Object.assign(state, {
@@ -364,9 +365,14 @@ async function onConfirm() {
       )
       await $rotation.rotate(wallet.walletId, grants)
     }
+    // stays until dismissed, because the change can take long enough for the user to look away
     toast.add({
+      id: 'password-changed',
       title: t('pages.settings.changePassword.succeeded'),
       color: 'success',
+      icon: 'material-symbols:check-circle-outline-rounded',
+      duration: 0,
+      ui: solidToast,
     })
   } catch (e) {
     // the password already changed. the stored rotations are retried in the background
@@ -392,6 +398,7 @@ async function onConfirm() {
         {{ $t('pages.settings.changePassword.description') }}
       </h3>
       <UForm
+        ref="form"
         :schema="schema"
         :state="state"
         @submit="onSubmit"
@@ -526,7 +533,11 @@ async function onConfirm() {
     v-model:open="open"
     :dismissible="!busy"
     :close="!busy"
-    :title="$t('pages.settings.changePassword.confirm.title')"
+    :title="
+      busy
+        ? $t('pages.settings.changePassword.confirm.changing')
+        : $t('pages.settings.changePassword.confirm.title')
+    "
   >
     <template #body>
       <div v-if="confirming" class="flex flex-col gap-3">

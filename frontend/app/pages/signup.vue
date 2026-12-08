@@ -66,6 +66,7 @@ const state = reactive<Schema>({
   noRecovery: false,
   acceptTerms: false,
 })
+useRevalidatedForm(state)
 
 const trustForced = useForcedTrust(toRef(state, 'trusted'))
 const native = import.meta.native
@@ -127,7 +128,13 @@ onMounted(() => {
 <template>
   <div class="flex h-full w-full flex-col items-center p-7 sm:mx-auto sm:w-md">
     <LogoHeader />
-    <UForm :schema="schema" :state="state" @submit="onSubmit" class="w-full">
+    <UForm
+      ref="form"
+      :schema="schema"
+      :state="state"
+      @submit="onSubmit"
+      class="w-full"
+    >
       <h3 class="text-toned font-header text-center text-xl">
         {{ $t('pages.signup.signup') }}
       </h3>

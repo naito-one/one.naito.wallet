@@ -82,6 +82,7 @@ const formSchema = computed(() =>
 type Schema = z.output<typeof formSchema.value>
 
 const state = reactive<Schema>(blank())
+useRevalidatedForm(state)
 
 function blank(): Schema {
   return {
@@ -200,7 +201,7 @@ async function onSubmit() {
     :title="creating ? $t('general.createAccount') : $t('general.editAccount')"
   >
     <template #body>
-      <UForm :schema="formSchema" :state="state" @submit="onSubmit">
+      <UForm ref="form" :schema="formSchema" :state="state" @submit="onSubmit">
         <UFormField required :label="$t('general.name')" name="name">
           <UInput
             v-model="state.name"

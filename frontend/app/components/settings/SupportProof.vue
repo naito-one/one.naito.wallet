@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { authenticatedClient } from '~/lib/session'
 import { normalizeProofCode, PROOF_CODE_LENGTH } from '~/lib/shared'
-import { runAfterRedraw } from '~/utils'
+import { runAfterRedraw, solidToast } from '~/utils'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -39,9 +39,11 @@ async function onSubmit() {
   try {
     await authenticatedClient().users.proveAccount({ code: code.value })
     toast.add({
+      id: 'account-proven',
       title: t('components.settingsSupportProof.proven'),
       color: 'success',
-      icon: 'material-symbols:check-rounded',
+      icon: 'material-symbols:check-circle-outline-rounded',
+      ui: solidToast,
     })
     open.value = false
   } catch (e) {

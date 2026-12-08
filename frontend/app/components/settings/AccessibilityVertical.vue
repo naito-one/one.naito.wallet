@@ -13,16 +13,9 @@ const sides = useInlineSides()
     />
 
     <template #content>
-      <div class="flex flex-col gap-6 p-3">
-        <div class="flex items-center gap-2">
-          <SettingsLanguageSelector />
-          <span>{{ $t('general.language') }}</span>
-        </div>
-
-        <div class="flex items-center gap-2">
-          <SettingsThemeSelector />
-          <span>{{ $t('general.theme') }}</span>
-        </div>
+      <div class="flex flex-col items-start gap-2 p-3">
+        <SettingsLanguageSelector />
+        <SettingsThemeSelector />
       </div>
     </template>
   </UPopover>

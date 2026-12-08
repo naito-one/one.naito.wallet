@@ -86,15 +86,27 @@ watch(resolved, (next) => {
     chart = new Chart(canvas.value!, next)
     return
   }
+  // we skip the animation when only the style changed, such as the outline of the picked slice. An animation would look like new data
+  const restyled = values(chart.config) === values(next)
   chart.data = next.data
   chart.options = next.options ?? {}
-  chart.update()
+  chart.update(restyled ? 'none' : undefined)
 })
 
 onBeforeUnmount(() => {
   chart?.destroy()
   chart = undefined
 })
+
+/**
+ * Serialise the labels and values a configuration draws, without their style
+ */
+function values(config: ChartConfiguration | Chart['config']): string {
+  return JSON.stringify([
+    config.data.labels,
+    config.data.datasets.map((dataset) => dataset.data),
+  ])
+}
 
 /**
  * Get the chart type of a configuration

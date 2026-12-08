@@ -5,6 +5,6 @@
     square
     color="neutral"
     variant="soft"
-    icon="material-symbols:login-rounded"
+    icon="material-symbols:account-circle-outline"
   />
 </template>

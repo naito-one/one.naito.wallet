@@ -146,7 +146,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       class="mt-2"
       :to="naitoOne.noPasswordRecovery"
       target="_blank"
-      >{{ $t('pages.login.passwordForgotten') }}</UButton
+      >{{ $t('pages.login.recoveryOptions') }}</UButton
     >
     <WalletExportAll
       v-if="offlineTrialEnded"

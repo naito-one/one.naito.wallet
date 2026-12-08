@@ -75,6 +75,17 @@ export const noOpenAutoFocus = {
 }
 
 /**
+ * `ui` prop for a toast filled with its colour, for a message the user must not miss. `UToast` has no `variant` prop to do this
+ */
+export const solidToast = {
+  root: 'bg-(--toast-color) ring-(--toast-color)',
+  icon: 'text-inverted',
+  title: 'text-inverted',
+  description: 'text-inverted',
+  close: 'text-inverted hover:text-inverted/75',
+}
+
+/**
  * Convert any colour `colorjs.io` parses to the lowercase `#rrggbb` we store. Null if it can't parse the value
  *
  * We drop transparency, and bring a colour outside sRGB to the closest one inside it

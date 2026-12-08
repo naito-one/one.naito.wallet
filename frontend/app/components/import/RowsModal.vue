@@ -42,7 +42,7 @@ import {
   templateFits,
 } from '~/lib/import/templates'
 import { session } from '~/lib/session'
-import { runAfterRedraw } from '~/utils'
+import { runAfterRedraw, solidToast } from '~/utils'
 
 const file = defineModel<ImportFile | null>({ required: true })
 
@@ -465,6 +465,8 @@ async function onImport() {
     toast.add({
       title: t('components.importRowsModal.imported', rows.length),
       color: 'success',
+      icon: 'material-symbols:check-circle-outline-rounded',
+      ui: solidToast,
     })
     file.value = null
   })
@@ -476,11 +478,7 @@ const column = useTemplateRef<HTMLElement>('column')
 // each step starts at its top, rather than where the user scrolled the step before
 watch(step, () => column.value?.parentElement?.scrollTo({ top: 0 }))
 
-// a media query can't read a `var()`, so we resolve the `md` breakpoint from the root element, where `main.css` exposes it
-const lg = useMediaQuery(
-  () =>
-    `(min-width: ${getComputedStyle(document.documentElement).getPropertyValue('--breakpoint-lg')})`,
-)
+const lg = useBreakpoint('lg')
 </script>
 
 <template>

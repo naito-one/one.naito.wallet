@@ -37,9 +37,8 @@ const items = computed<DropdownMenuItem[]>(() =>
 
 <template>
   <UDropdownMenu :items="items">
-    <IconButton
+    <UButton
       :label="$t('general.language')"
-      square
       color="neutral"
       variant="soft"
       icon="material-symbols:language"

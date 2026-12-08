@@ -2,8 +2,18 @@
 const { $sync } = useNuxtApp()
 const { t } = useI18n()
 
+// a touch screen has no hover, so tapping the icon opens the tooltip
+const open = ref(false)
+
 const state = computed(() => {
   const status = $sync.status
+  if (status.failed) {
+    return {
+      icon: 'material-symbols:report-outline-rounded',
+      class: 'text-error',
+      label: t('components.busyIndicator.failed'),
+    }
+  }
   if (status.busy) {
     return {
       icon: 'material-symbols:progress-activity',
@@ -43,8 +53,14 @@ const state = computed(() => {
 </script>
 
 <template>
-  <UTooltip arrow :text="state.label">
+  <UTooltip
+    v-model:open="open"
+    arrow
+    :text="state.label"
+    disable-closing-trigger
+  >
     <UIcon
+      @click="open = true"
       :name="state.icon"
       :class="state.class"
       :aria-label="state.label"

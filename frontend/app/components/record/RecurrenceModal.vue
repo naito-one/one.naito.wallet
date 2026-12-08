@@ -31,6 +31,7 @@ const { t } = useI18n()
 const { weekdayName } = useRecurrenceText()
 
 const state = reactive<Recurrence>(startingRecurrence(props.start, props.zone))
+useRevalidatedForm(state)
 
 watch(open, () => {
   Object.assign(
@@ -134,7 +135,7 @@ function onSubmit() {
     :title="$t('components.recordRecurrenceModal.title')"
   >
     <template #body>
-      <UForm :schema="formSchema" :state="state" @submit="onSubmit">
+      <UForm ref="form" :schema="formSchema" :state="state" @submit="onSubmit">
         <UFormField
           required
           :label="$t('components.recordRecurrenceModal.every')"

@@ -94,17 +94,14 @@ const numberLocaleItems = computed<DropdownMenuItem[]>(() =>
       :platform="platform"
       @confirm="setBackup(true)"
     />
-    <div class="flex w-full items-center gap-2">
-      <UDropdownMenu :items="numberLocaleItems">
-        <IconButton
-          :label="$t('components.settingsPreferences.numberLocale')"
-          square
-          color="neutral"
-          variant="soft"
-          icon="material-symbols:tag-rounded"
-        />
-      </UDropdownMenu>
-      <span>{{ $t('components.settingsPreferences.numberLocale') }}</span>
-    </div>
+    <UDropdownMenu :items="numberLocaleItems">
+      <UButton
+        :label="$t('components.settingsPreferences.numberLocale')"
+        color="neutral"
+        variant="soft"
+        icon="material-symbols:tag-rounded"
+        class="self-start"
+      />
+    </UDropdownMenu>
   </div>
 </template>

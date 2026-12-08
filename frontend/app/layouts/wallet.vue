@@ -109,11 +109,7 @@ useHead({
 
 // set on the sidebar too, since its own root sets a default that would hide the inherited one
 const sidebarWidth = { '--sidebar-width': '18rem' }
-// a media query can't read a `var()`, so we resolve the `lg` breakpoint from the root element, where `main.css` exposes it
-const lg = useMediaQuery(
-  () =>
-    `(min-width: ${getComputedStyle(document.documentElement).getPropertyValue('--breakpoint-lg')})`,
-)
+const lg = useBreakpoint('lg')
 /**
  * True if the sidebar is shown. Starts open on a large screen, where it is part of the page, and closed on a phone, where it covers the page
  */

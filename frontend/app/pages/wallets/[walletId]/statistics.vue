@@ -15,13 +15,13 @@ definePageMeta({
 })
 
 /**
- * The page's tabs, in display order
+ * The page's tabs, in display order. The first one opens by default
  */
 const TABS = [
+  'expenses',
   'balance',
   'projections',
   'cashFlow',
-  'expenses',
   'reports',
 ] as const
 
@@ -65,7 +65,7 @@ const filter = computed(() => parseRecordFilter(route.query))
 
 const tab = computed<Tab>(() => {
   const asked = route.query.tab
-  return TABS.find((one) => one === asked) ?? 'balance'
+  return TABS.find((one) => one === asked) ?? TABS[0]
 })
 
 /**

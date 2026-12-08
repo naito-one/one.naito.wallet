@@ -788,9 +788,9 @@ export default {
           'Required to keep the wallets already on this device, which move to your account.',
       },
       /**
-       * Label of the password forgotten button. Ends with a sad ASCII smiley
+       * Label of the button on the login page that opens the documentation about what the user can still do without their password. No one can reset the password, so it must not read like a password reset
        */
-      passwordForgotten: 'I forgot my password :(',
+      recoveryOptions: 'Recovery options',
       /**
        * Label of the button that links to the signup page from the login page
        */
@@ -871,13 +871,13 @@ export default {
        */
       sharedWallet: 'Shared wallet',
       /**
-       * Name given to the copy a fork creates, where the name of the wallet it was copied from is interpolated as {name}
+       * Name given to the copy made when duplicating a wallet, where the name of the wallet it was copied from is interpolated as {name}
        */
-      forkName: '{name} (fork)',
+      forkName: '{name} (copy)',
       /**
        * Title of the error notification shown when a wallet could not be copied
        */
-      forkFailed: 'Forking failed',
+      forkFailed: 'Duplicating failed',
       /**
        * Title of the success notification shown when keeping a wallet available offline, where the name of the wallet is interpolated as {name}
        */
@@ -1243,6 +1243,10 @@ export default {
            * Title of the modal shown before the password changes, asking the user to confirm everything the key rotations need, such as who keeps access to the wallets they own
            */
           title: 'Confirm the password change',
+          /**
+           * Title of the same modal while the password changes and the wallets get new keys, which needs nothing from the user
+           */
+          changing: 'Changing your password',
           /**
            * Paragraph of the confirmation modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
            */
@@ -1715,6 +1719,10 @@ export default {
        * Tooltip of the sync indicator in the header when the server refuses uploads because the storage of the user, or of the owner of a wallet shared with them, is full. Changes from the server still download
        */
       storageFull: 'Read-only: storage full',
+      /**
+       * Tooltip of the sync indicator in the header after sync hit an error that only a bug in the app explains. It stays until the app reloads
+       */
+      failed: 'Unexpected error: contact support',
     },
     categoryPicker: {
       /**
@@ -2255,7 +2263,7 @@ export default {
        * The number of wallets is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
        */
       revoked:
-        'You no longer have access to {count} wallet that is still stored on this device, and it will be lost. Fork it first to keep it. | You no longer have access to {count} wallets that are still stored on this device, and they will be lost. Fork them first to keep them.',
+        'You no longer have access to {count} wallet that is still stored on this device, and it will be lost. Keep a copy of it first. | You no longer have access to {count} wallets that are still stored on this device, and they will be lost. Keep a copy of them first.',
     },
     walletEntry: {
       status: {
@@ -2315,7 +2323,11 @@ export default {
         /**
          * Tooltip of the button that copies a wallet into a new one, shared with no one, and the label of that action in the overflow menu
          */
-        fork: 'Fork',
+        fork: 'Duplicate',
+        /**
+         * Tooltip of the button that copies a wallet the user lost access to into a new one of their own, and the label of that action in the overflow menu
+         */
+        keepCopy: 'Keep copy',
         /**
          * Tooltip of the checkbox on a wallet row that keeps every row of that wallet downloaded on this device
          */
@@ -2846,18 +2858,18 @@ export default {
     },
     walletForkModal: {
       /**
-       * Title of the modal warning that the copy a fork would make is incomplete
+       * Title of the modal warning that the copy made by duplicating a wallet would be incomplete
        */
-      title: 'Fork an incomplete wallet?',
+      title: 'Duplicate an incomplete wallet?',
       /**
-       * Paragraph of the fork modal, shown when we can't confirm this device holds the whole wallet, whose name is interpolated as {name}, and couldn't download what may be missing, so the fork may be incomplete
+       * Paragraph of the duplicate modal, shown when we can't confirm this device holds the whole wallet, whose name is interpolated as {name}, and couldn't download what may be missing, so the copy may be incomplete
        */
       incomplete:
-        'This device may not hold all of "{name}", and could not download what may be missing, so the fork may be incomplete.',
+        'This device may not hold all of "{name}", and could not download what may be missing, so the copy may be incomplete.',
       /**
-       * Label of the button that forks the wallet despite the copy being incomplete
+       * Label of the button that duplicates the wallet despite the copy being incomplete
        */
-      fork: 'Fork anyway',
+      fork: 'Duplicate anyway',
     },
     walletShareModal: {
       /**
@@ -3045,7 +3057,7 @@ export default {
        * Paragraph of the forget modal explaining what happens to the wallets the known user shared with the current user, whose keys are theirs and cannot be replaced, where the name the current user gave them is interpolated as {nickname}
        */
       received:
-        'The wallets "{nickname}" shared with you stay on this device and stop being usable, until you verify them again with a new greeting link. Check the ones you want removed from this device. If you keep a wallet with no access, you can still fork or delete it later.',
+        'The wallets "{nickname}" shared with you stay on this device and stop being usable, until you verify them again with a new greeting link. Check the ones you want removed from this device. If you keep a wallet with no access, you can still duplicate or delete it later.',
       /**
        * Shown under the name of each wallet the known user shared, as the description of the checkbox that removes it from this device
        */
@@ -3774,10 +3786,6 @@ export default {
         labels: 'Labels',
       },
       /**
-       * Slice of the expenses chart split by label, holding the expenses of records that carry no label
-       */
-      unlabelled: 'No label',
-      /**
        * Step of the trail back to the whole period, shown before the category the user opened
        */
       everyCategory: 'All categories',
@@ -3796,7 +3804,7 @@ export default {
       /**
        * Title of the chart drawing the categories that spent the most, each one on its own
        */
-      main: 'Main categories',
+      main: 'Main exact categories',
       /**
        * Shown in place of the charts when the period holds no expense
        */
@@ -3878,9 +3886,9 @@ export default {
        */
       grandTotal: 'Total',
       /**
-       * Tooltip and accessible name of the button that shows the subcategories of a category
+       * Tooltip of a category row with subcategories. Tapping the row shows them
        */
-      open: 'Show the categories below',
+      open: 'Toggle the subcategories',
       /**
        * Shown in the records book table of the reports in place of the income or the expenses side when no category holds anything on it
        */

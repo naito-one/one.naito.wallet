@@ -16,6 +16,7 @@ async function copyLink() {
   toast.add({
     title: t('components.shareGreetingModal.copied'),
     color: 'success',
+    icon: 'material-symbols:check-circle-outline-rounded',
   })
   open.value = false
 }

@@ -46,7 +46,7 @@ async function onExport() {
   if (all.length === 0) {
     toast.add({
       title: t('components.walletExportAll.nothing'),
-      color: 'neutral',
+      color: 'info',
       icon: 'material-symbols:info-outline-rounded',
     })
     return

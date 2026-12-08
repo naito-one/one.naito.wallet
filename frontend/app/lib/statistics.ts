@@ -220,7 +220,7 @@ export function totalsByBranch(
 }
 
 /**
- * Sum `records` by label, and the records without labels separately
+ * Sum `records` by label. Records without labels are left out
  *
  * A record counts for each of its labels, so the totals can exceed the sum of the records
  *
@@ -229,20 +229,14 @@ export function totalsByBranch(
 export function totalsByLabel(
   records: readonly StatisticsRecord[],
   labelIdsByRecord: ReadonlyMap<string, ReadonlySet<string>>,
-): { byLabel: Map<string, Money>; unlabelled: Money } {
+): Map<string, Money> {
   const byLabel = new Map<string, Money>()
-  let unlabelled = ZERO_MONEY
   for (const record of records) {
-    const labels = labelIdsByRecord.get(record.id)
-    if (!labels || labels.size === 0) {
-      unlabelled = addMoney(unlabelled, record.value)
-      continue
-    }
-    for (const id of labels) {
+    for (const id of labelIdsByRecord.get(record.id) ?? []) {
       byLabel.set(id, addMoney(byLabel.get(id) ?? ZERO_MONEY, record.value))
     }
   }
-  return { byLabel, unlabelled }
+  return byLabel
 }
 
 /**

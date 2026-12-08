@@ -1274,6 +1274,41 @@ describe('sync engine', () => {
     expect(getDomainKey(WALLET)).toBeUndefined()
   })
 
+  it('uploads the deletion of a wallet it owns that was still waiting to upload when the app reloaded', async () => {
+    const own = grant()
+    const store = createLocalStore(db)
+    await store.applyRemote(syncTables.wallets, [
+      {
+        id: WALLET,
+        name: 'Home',
+        currency: 'CHF',
+        idKey: ID_KEY,
+        created: JANUARY,
+        opTime: JANUARY,
+        deleted: false,
+      },
+    ])
+    await store.applyRemote(syncTables.wallet_grants_held, [own])
+    await engine.start(USER)
+    await synced(USER)
+    await engine.stop()
+
+    await deleteWallet(WALLET, own)
+    loginAgain()
+    await engine.start(USER)
+    await synced(USER)
+
+    expect(await outbox()).toEqual([])
+    const sent = server
+      .opened(USER)
+      .flatMap((s) => s.sent)
+      .flatMap((batch) => batch.segments)
+    expect(sent.map(({ table, rows }) => [table, rows.length])).toEqual([
+      ['wallets', 1],
+      ['wallet_grants_held', 1],
+    ])
+  })
+
   it('uploads a new wallet before its grant, and its grant before its contents', async () => {
     server.ackDelay = 20
     await engine.start(USER)
@@ -3064,6 +3099,37 @@ describe('status', () => {
 
     await synced(USER)
     expect(engine.catchingUp(['known_users'])).toBe(false)
+  })
+
+  it('reports a row it cannot seal as a failure until it starts again', async () => {
+    await createLocalStore(db).applyRemote(syncTables.wallets, [
+      {
+        id: WALLET,
+        name: 'Home',
+        currency: 'CHF',
+        idKey: ID_KEY,
+        created: JANUARY,
+        opTime: JANUARY,
+        deleted: false,
+      },
+    ])
+    await createLocalStore(db).applyRemote(syncTables.wallet_grants_held, [
+      grant(),
+    ])
+    await engine.start(USER)
+    await synced(USER)
+    expect(engine.status.failed).toBe(false)
+
+    forgetDomainKey(WALLET)
+    await db
+      .update(schema.wallets)
+      .set({ name: 'Work' })
+      .where(eq(schema.wallets.id, WALLET))
+    await until(() => engine.status.failed)
+
+    await engine.stop()
+    await engine.start(USER)
+    expect(engine.status.failed).toBe(false)
   })
 
   it('forgets what was caught up when it starts again, and when the local data is cleared', async () => {

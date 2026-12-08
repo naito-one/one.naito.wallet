@@ -30,6 +30,7 @@ async function setOffline(item: WalletItem, keep: boolean) {
         { name: item.wallet.name },
       ),
       color: 'success',
+      icon: 'material-symbols:check-circle-outline-rounded',
     })
   } catch (e) {
     failed(t('pages.index.offlineFailed'), e)

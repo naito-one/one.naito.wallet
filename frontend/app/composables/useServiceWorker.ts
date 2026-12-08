@@ -34,6 +34,7 @@ export default function useServiceWorker() {
             t('general.appUpdate.changelog'),
           ),
         ]),
+      color: 'info',
       icon: 'material-symbols:rocket-launch-outline-rounded',
       duration: 0,
       // the user can delay the update, but not dismiss it

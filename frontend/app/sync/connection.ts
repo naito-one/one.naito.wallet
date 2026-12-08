@@ -269,7 +269,7 @@ export class Connection {
   /**
    * Handle the server storing a batch. The server never pushes our own writes back, so we move the cursors and run `onApplied` as if the rows had arrived
    *
-   * We delete the rows refused for good before the next message, because the server pushes its version of them right after
+   * We take the stored rows out of the outbox before running `onApplied`, so its hooks see what is still waiting. We delete the rows refused for good before the next message, because the server pushes its version of them right after
    *
    * @param syncedAt When the newest row of the batch was stored. Unset if last-write-wins kept every row the server had, or if the server stored none
    * @param refused Rows of the batch the server refused
@@ -294,6 +294,7 @@ export class Connection {
           syncedAt: new Date(syncedAt),
         })
       }
+      await this.deps.store.unqueue(table, accepted)
       await this.deps.onApplied(table, accepted)
       // a row edited since it was sent is kept, and the server's version loses to it
       const discarded = await this.deps.store.discard(

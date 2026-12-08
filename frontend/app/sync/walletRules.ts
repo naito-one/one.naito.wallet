@@ -84,7 +84,15 @@ export function createWalletRules(deps: WalletRulesDeps): WalletRules {
         return []
       }
       const { grants, knownUsers } = await store().userRows()
-      const held = grants.filter((grant) => grant.userId === userId)
+      // the deleted wallet row uploads sealed under the wallet's key. until it does, the user's own deleted grant still gives that key
+      const deleting = new Set(await store().queuedWalletDeletions())
+      const held = grants
+        .filter((grant) => grant.userId === userId)
+        .map((grant) =>
+          grant.grantedBy === userId && deleting.has(grant.walletId)
+            ? { ...grant, deleted: false }
+            : grant,
+        )
       // all grants of a wallet, because accepting one depends on the others
       const wallets = new Set(held.filter(which).map((grant) => grant.walletId))
       if (wallets.size === 0) {
@@ -120,7 +128,7 @@ export function createWalletRules(deps: WalletRulesDeps): WalletRules {
         await engine.keysChanged(touched)
       }
     } catch (err) {
-      console.error('Failed to unwrap grants again', err)
+      engine?.fail('Failed to unwrap grants again', err)
       throw err
     }
   }

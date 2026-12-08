@@ -54,6 +54,7 @@ const state = reactive<Schema>({
   decimals: 2,
   rate: '1',
 })
+useRevalidatedForm(state)
 
 // rate and decimals the accounts of each currency share, loaded when the form opens
 const shared = ref(new Map<string, { rate: string; decimals: number }>())
@@ -126,7 +127,7 @@ async function onSubmit() {
     :title="$t('components.walletEditModal.title')"
   >
     <template #body>
-      <UForm :schema="formSchema" :state="state" @submit="onSubmit">
+      <UForm ref="form" :schema="formSchema" :state="state" @submit="onSubmit">
         <UFormField required :label="$t('general.name')" name="name">
           <UInput v-model="state.name" />
         </UFormField>

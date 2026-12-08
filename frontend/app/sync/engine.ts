@@ -5,7 +5,12 @@ import type { SyncCursor, SyncUndecoded } from '../db/schema'
 import type { sync } from '../lib/client'
 import { ACCOUNT_SUSPENDED, FINAL_REFUSALS } from '../lib/shared'
 import type { decodeAll, encode } from './codec'
-import { Connection, cursorKey, type OpenStream } from './connection'
+import {
+  Connection,
+  cursorKey,
+  StreamClosedError,
+  type OpenStream,
+} from './connection'
 import {
   WALLET_TABLES,
   syncTables,
@@ -30,7 +35,7 @@ export interface SyncCodec {
  */
 export type HookedEngine = Pick<
   SyncEngine,
-  'status' | 'keysChanged' | 'receive' | 'track'
+  'status' | 'keysChanged' | 'receive' | 'track' | 'fail'
 >
 
 /**
@@ -207,6 +212,10 @@ export class SyncEngine {
      * The owner of each domain whose uploads the server refused because that owner's storage is full. Downloads go on, and nothing uploads to these domains until the engine starts again
      */
     storageFull: {} as Record<string, string>,
+    /**
+     * True once the engine hit an error that only a bug explains, such as a row it can't seal. Stays true until the engine starts again
+     */
+    failed: false,
     /**
      * True while the engine has work: a pass running or due, a stream opening or handling a message, or background work
      *
@@ -391,6 +400,7 @@ export class SyncEngine {
     this.userId = userId
     this.passFailures = 0
     this.status.syncing = userId
+    this.status.failed = false
     // a new session downloads everything again
     this.status.caughtUp = []
     this.status.sessionEnded = false
@@ -454,6 +464,14 @@ export class SyncEngine {
       return
     }
     this.unsubscribe = unsubscribe
+  }
+
+  /**
+   * Log an error that only a bug explains, and show the user that sync failed until the engine starts again
+   */
+  fail(message: string, err: unknown) {
+    console.error(message, err)
+    this.status.failed = true
   }
 
   /**
@@ -1255,7 +1273,7 @@ export class SyncEngine {
     try {
       await this.deps.hooks.gone(userId, walletId)
     } catch (err) {
-      console.error(`Failed to drop the grant on gone wallet ${walletId}`, err)
+      this.fail(`Failed to drop the grant on gone wallet ${walletId}`, err)
     }
     this.schedule()
   }
@@ -1330,8 +1348,12 @@ export class SyncEngine {
     let refused: sync.RefusedRow[]
     try {
       refused = await connection.upload(segments)
-    } catch {
-      // the stream closed, and `onClosed` reconnects it. the batch stays queued
+    } catch (err) {
+      // the batch stays queued. `onClosed` reconnects a closed stream
+      if (!(err instanceof StreamClosedError)) {
+        // any other error blocks every upload of this stream
+        this.fail(`Failed to upload the rows of stream ${domainId}`, err)
+      }
       return false
     }
 
@@ -1363,7 +1385,6 @@ export class SyncEngine {
           locked.set(walletId, refusal(row)!.error.detail!)
         }
       }
-      await this.store.unqueue(table, accepted)
 
       const ahead = kept.filter(
         (row) => refusal(row)!.error.code === 'out_of_range',
