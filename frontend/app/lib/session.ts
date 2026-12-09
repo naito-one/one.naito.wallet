@@ -40,6 +40,7 @@ import {
 } from './keyring'
 import { forgetHomeSnapshot } from './homeSnapshot'
 import { resetPreferences } from './preferences'
+import { forgetSyncReminder } from './syncReminder'
 import { fromBase64, toBase64 } from '../utils'
 
 export interface Session {
@@ -339,6 +340,7 @@ export async function startSession(
     await localData?.clear()
   }
   clearDomainKeys()
+  forgetSyncReminder()
   remember(
     { token: issued.token, userId: issued.userId, username, trusted },
     keys,

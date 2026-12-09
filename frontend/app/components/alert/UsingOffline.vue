@@ -2,6 +2,7 @@
 import { loggedOut } from '~/lib/session'
 import { MONTHLY_PRICE } from '~/lib/shared'
 import { offlineTrialEnd } from '~/lib/store'
+import { syncReminderDue } from '~/lib/syncReminder'
 
 const numberLocale = useNumberLocale()
 const { localeProperties } = useI18n()
@@ -21,7 +22,7 @@ const priceFormatted = computed(() =>
 </script>
 <template>
   <UAlert
-    v-if="usingOffline && !dismissed"
+    v-if="usingOffline && !dismissed && !syncReminderDue()"
     :title="
       trialEnd
         ? $t('components.alertUsingOffline.trialTitle')

@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm'
 import {
   closeDatabase,
   db,
@@ -8,8 +9,14 @@ import {
   unflushed,
   whenDatabaseReady,
 } from '~/db/database'
+import * as schema from '~/db/schema'
 import { APIError, ErrCode } from '~/lib/client'
 import { onStorage as onPreferencesStorage } from '~/lib/preferences'
+import {
+  forgetSyncReminder,
+  onStorage as onSyncReminderStorage,
+  recordFirstData,
+} from '~/lib/syncReminder'
 import {
   attachLocalData,
   authenticatedClient,
@@ -18,6 +25,7 @@ import {
   endRefusedSession,
   leavingBlocked,
   lockedSession,
+  loggedOut,
   logout,
   onStorage,
   session,
@@ -186,6 +194,7 @@ export default defineNuxtPlugin(async () => {
 
   // device settings are shared by every tab
   window.addEventListener('storage', onPreferencesStorage)
+  window.addEventListener('storage', onSyncReminderStorage)
 
   // when the leader tab goes away, the engine's live queries silently stop receiving writes, so we restart it. `liveIncrementalQuery` follows `leaderEpoch` by itself
   watch(leaderEpoch, () => {
@@ -229,6 +238,42 @@ export default defineNuxtPlugin(async () => {
         await startSyncing(value.userId)
       } else {
         await engine.stop()
+      }
+    },
+    { immediate: true },
+  )
+
+  /**
+   * Record when this device first held a wallet without an account. Runs on each start without a session, and after switching to offline
+   */
+  async function followFirstData() {
+    await whenDatabaseReady()
+    const [wallet] = await db
+      .select({ id: schema.wallets.id })
+      .from(schema.wallets)
+      .where(eq(schema.wallets.deleted, false))
+      .limit(1)
+    // a session may have started meanwhile, and forgotten the dates
+    if (!loggedOut.value) {
+      return
+    }
+    // a device whose wallets were all deleted counts again from its next wallet
+    if (wallet) {
+      recordFirstData()
+    } else {
+      forgetSyncReminder()
+    }
+  }
+  watch(
+    loggedOut,
+    (value) => {
+      if (value) {
+        followFirstData().catch((err) =>
+          console.error(
+            'Failed to record when this device first held data',
+            err,
+          ),
+        )
       }
     },
     { immediate: true },

@@ -1,13 +1,22 @@
 <script setup lang="ts">
 import { naitoOne } from '~/lib/naitoOne'
-import { session } from '~/lib/session'
+import { loggedOut, session } from '~/lib/session'
 import { buildStore } from '~/lib/store'
 import { deletionDate, subscription } from '~/lib/subscription'
+import { dismissSyncReminder, syncReminderDue } from '~/lib/syncReminder'
 
 const { t, localeProperties } = useI18n()
 const localePath = useLocalePath()
 const route = useRoute()
 const { $sync } = useNuxtApp()
+
+function onClose() {
+  if (notice.value && 'syncReminder' in notice.value) {
+    dismissSyncReminder()
+  } else {
+    dismissed.value = true
+  }
+}
 
 function formatDate(date: Date) {
   return date.toLocaleDateString(localeProperties.value.language)
@@ -16,9 +25,34 @@ function formatDate(date: Date) {
 const dismissed = ref(false)
 
 /**
- * The notice for an account that can't upload, or soon won't. A missing subscription means no session, so nothing to upload. Null for an account that uploads with nothing to warn about
+ * Names of the wallets the last export couldn't complete. Null until an export succeeds
+ */
+const exportIncomplete = ref<string[] | null>(null)
+// a failed export leaves the reminder open, so the user can try again
+watch(exportIncomplete, (incomplete) => {
+  if (incomplete) {
+    dismissSyncReminder()
+  }
+})
+
+/**
+ * Notice to show. Null when there is nothing to warn about
  */
 const notice = computed(() => {
+  // without an account, the device holds the only copy of its data
+  if (loggedOut.value) {
+    if (!syncReminderDue()) {
+      return null
+    }
+    return {
+      title: t('components.alertSubscription.syncReminder.title'),
+      description: t('components.alertSubscription.syncReminder.description'),
+      icon: 'material-symbols:cloud-off-outline-rounded',
+      color: 'warning' as const,
+      closable: true,
+      syncReminder: true,
+    }
+  }
   const value = subscription.value
   if (!value) {
     return null
@@ -121,21 +155,43 @@ const notice = computed(() => {
     :icon="notice.icon"
     :color="notice.color"
     variant="soft"
-    :ui="{
-      icon: 'size-6',
-      root: 'sm:items-center',
-      wrapper: 'sm:grid sm:grid-cols-[1fr_auto] sm:gap-x-4 sm:items-center',
-      title: 'sm:col-start-1',
-      description: 'sm:col-start-1',
-      actions:
-        'sm:col-start-2 sm:row-start-1 sm:row-span-2 sm:mt-0 sm:items-center',
-    }"
+    :ui="
+      'syncReminder' in notice
+        ? { icon: 'size-6', actions: 'flex-wrap' }
+        : {
+            icon: 'size-6',
+            root: 'sm:items-center',
+            wrapper:
+              'sm:grid sm:grid-cols-[1fr_auto] sm:gap-x-4 sm:items-center',
+            title: 'sm:col-start-1',
+            description: 'sm:col-start-1',
+            actions:
+              'sm:col-start-2 sm:row-start-1 sm:row-span-2 sm:mt-0 sm:items-center',
+          }
+    "
     :close="'closable' in notice"
-    @update:open="dismissed = true"
+    @update:open="onClose"
     :actions="
       'action' in notice && notice.action
         ? [{ ...notice.action, color: notice.color, size: 'md' }]
         : []
     "
-  />
+  >
+    <template v-if="'syncReminder' in notice" #actions>
+      <WalletExportAll
+        v-model:incomplete="exportIncomplete"
+        :label="$t('components.alertSubscription.syncReminder.export')"
+        :color="notice.color"
+        size="md"
+      />
+      <UButton
+        :label="$t('components.alertUsingOffline.createAccount')"
+        to="/signup"
+        :color="notice.color"
+        variant="outline"
+        size="md"
+        @click="dismissSyncReminder"
+      />
+    </template>
+  </UAlert>
 </template>

@@ -3284,6 +3284,21 @@ export default {
        * Button of the notices about the account's paid time in the Android and iOS apps, which opens the subscription page to subscribe through Google Play or the App Store
        */
       subscribe: 'Subscribe',
+      syncReminder: {
+        /**
+         * Title of the notice shown on every page 3 months after a device used without an account first stored data, then once a year
+         */
+        title: 'This device holds the only copy of your data',
+        /**
+         * Body of the notice shown on every page 3 months after a device used without an account first stored data, then once a year. Its buttons export every wallet and open the signup page
+         */
+        description:
+          'If you lose it, your wallets are gone. Download a backup, or create an account to sync them to your other devices, end-to-end encrypted.',
+        /**
+         * Button of the notice that the device holds the only copy of its data, which exports every wallet on the device, one file each
+         */
+        export: 'Download a backup',
+      },
       neverPaid: {
         /**
          * Title of the notice shown at the top of every page when the account never paid, so changes made on this device don't upload

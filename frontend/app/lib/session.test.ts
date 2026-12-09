@@ -69,6 +69,7 @@ import {
   unwrapHeldGrants,
 } from './keyring'
 import { saveHomeSnapshot } from './homeSnapshot'
+import { recordFirstData, syncReminderDue } from './syncReminder'
 import { PRG } from './crypto/primitives'
 import { MAX_CLOCK_SKEW } from './shared'
 import { DateTime, Duration } from 'luxon'
@@ -419,6 +420,16 @@ describe('login', () => {
 
     await expect(login(USERNAME, PASSWORD)).rejects.toThrow(/hybrid/)
     expect(session.value).toBeNull()
+  })
+
+  it('restarts the sync reminder from the next data stored without an account', async () => {
+    recordFirstData()
+    const later = DateTime.now().plus({ years: 3 }).toMillis()
+    expect(syncReminderDue(later)).toBe(true)
+
+    await signup(USERNAME, PASSWORD)
+
+    expect(syncReminderDue(later)).toBe(false)
   })
 
   it("clears local data when the user logging in differs from the stored session's user", async () => {

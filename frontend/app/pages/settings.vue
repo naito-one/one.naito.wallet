@@ -98,6 +98,13 @@ const waitForRotations = computed(
 )
 
 /**
+ * True if the user can't change the password until they act, such as by logging in or paying
+ */
+const cannotChange = computed(
+  () => loggedOut.value || untrusted.value || unpaid.value,
+)
+
+/**
  * A wallet the user owns, with the grants they issued on it. The rotation after the password change reissues or drops each grant
  */
 interface Owned {
@@ -454,8 +461,8 @@ async function onConfirm() {
           {{ $t('errors.paymentRequired') }}
         </p>
         <UButton
-          :loading="busy || waitForRotations"
-          :disabled="loggedOut || untrusted || unpaid"
+          :loading="!cannotChange && (busy || waitForRotations)"
+          :disabled="cannotChange"
           block
           type="submit"
           class="mt-6"
