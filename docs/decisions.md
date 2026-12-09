@@ -400,6 +400,8 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 ### Local database
 
+**PGlite's `incrementalQuery` for the interface's live queries.** Each build costs about 60 messages to the worker: a recursive catalog query, a read of `information_schema.columns`, two state tables and two prepared diffs, then a `LISTEN` per table. A query with no listener can't be paused, only dropped, so caching them would refresh every unused one on each write. Going from a wallet to the home page took about 1 s on a Pixel 6a, most of it building the home page's four queries behind the teardown of the wallet's. **Keeping pages alive with `<KeepAlive>`** keeps their whole component trees and effects running, and doesn't share a query between pages.
+
 **PGlite's OPFS storage in the apps.** It writes only what changed and keeps nothing in memory, where IndexedDB keeps the whole database there. On a Pixel 6a with 100,000 records, it opened no faster than IndexedDB, about 2 s either way, spent a tenth of the time flushing, and the WebView used about 550 MB instead of 700 MB. PGlite marks it experimental, and it broke once: a start inside a WebView short of memory created only part of its pool of file handles, and every later start failed with "No more file handles available in the pool" until its folder was deleted. Making IndexedDB's flushes cheaper closed most of the gap. A native plugin storing the files in the app's folder adds nothing over OPFS, which already does, and PGlite's synchronous file calls can't go through Capacitor's asynchronous bridge.
 
 ### Hosting
@@ -496,7 +498,7 @@ Things the design does not defend against, or pays for, on purpose. None of thes
 
 **A round of flushes that gave up is only retried by the next write or the next drain.** There is no timer behind it, so a user who stops touching the app after the failure sits with the warning until they write again, hide the tab, or try to leave — each of which starts another round. A transient cause that has since cleared is therefore not noticed on its own. The toast that tells them their data isn't safe is where the remedies belong, and it is the reason failures are counted rather than only reported.
 
-**A tab that is frozen while it is not the leader leaves its live queries behind in the leader's database.** Dropping them needs a round trip that `pagehide` has no time for, and PGlite's own cleanup for a departing tab rolls its transaction back and releases its locks without touching them. What leaks is a few views and temporary tables per freeze, in a database that goes away with the leader itself.
+**A tab that is frozen while it is not the leader leaves the live queries its page uses behind in the leader's database.** It drops its unused ones when hidden, but dropping the rest needs a round trip that `pagehide` has no time for, and PGlite's own cleanup for a departing tab rolls its transaction back and releases its locks without touching them. What leaks is the views and temporary tables of one page per freeze, in a database that goes away with the leader itself.
 
 **The scroll position is not written to the history entry when the page is unloaded.** `vue-router` saves it on every navigation the app makes, which is what back and forward restore, and a page restored from the back/forward cache keeps its scroll natively. What is lost is the position of the entry the user was on when they reloaded or closed the tab. It goes with declining the listener that saved it, above.
 
