@@ -7,7 +7,7 @@ import { APIError } from '~/lib/client'
 import {
   changePassword,
   checkPassword,
-  lockedSession,
+  loggedOut,
   nextAccountKeys,
   session,
   untrustedSession,
@@ -25,18 +25,10 @@ import {
   type WalletGrant,
 } from '~/db/schema'
 
-const localePath = useLocalePath()
 const toast = useToast()
 const { t } = useI18n()
 const failed = useErrorToast()
 const { $sync, $rotation } = useNuxtApp()
-
-// a locked session is unlocked in place, see layouts/default.vue
-if (!session.value && !lockedSession.value) {
-  await navigateTo(localePath('/login'), {
-    replace: true,
-  })
-}
 
 const passwordSchema = usePasswordSchema()
 
@@ -401,6 +393,7 @@ async function onConfirm() {
         ref="form"
         :schema="schema"
         :state="state"
+        :disabled="loggedOut"
         @submit="onSubmit"
         class="mt-6 w-full"
       >
@@ -462,7 +455,7 @@ async function onConfirm() {
         </p>
         <UButton
           :loading="busy || waitForRotations"
-          :disabled="untrusted || unpaid"
+          :disabled="loggedOut || untrusted || unpaid"
           block
           type="submit"
           class="mt-6"

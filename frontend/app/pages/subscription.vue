@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Instructions } from '~/components/deposit/InstructionsModal.vue'
 import type { deposits } from '~/lib/client'
-import { authenticatedClient, lockedSession, session } from '~/lib/session'
+import { authenticatedClient, loggedOut } from '~/lib/session'
 import { MONTHLY_PRICE, type PaymentMethodName } from '~/lib/shared'
 import { buildStore, manageStoreSubscription } from '~/lib/store'
 import { subscription } from '~/lib/subscription'
@@ -9,11 +9,6 @@ import { subscription } from '~/lib/subscription'
 const localePath = useLocalePath()
 const { t, localeProperties } = useI18n()
 const numberLocale = useNumberLocale()
-
-// a locked session is unlocked in place, see layouts/default.vue
-if (!session.value && !lockedSession.value) {
-  await navigateTo(localePath('/login'), { replace: true })
-}
 
 const status = computed(() => {
   if (!subscription.value) {
@@ -92,6 +87,9 @@ const failed = useErrorToast()
 const pending = ref<deposits.DepositView[] | null>(null)
 
 async function loadPending() {
+  if (loggedOut.value) {
+    return
+  }
   try {
     pending.value = (await client.deposits.list()).deposits
   } catch (err) {
@@ -132,69 +130,73 @@ function onCancelled(id: string) {
       {{ t('pages.subscription.description') }}
     </h3>
     <!-- TODO: actual skeleton -->
-    <USkeleton v-if="!status" class="mx-auto mt-2 h-6 w-48" />
+    <USkeleton v-if="!status && !loggedOut" class="mx-auto mt-2 h-6 w-48" />
     <template v-else>
-      <h4 class="mt-6 text-center">
-        {{ t('pages.subscription.status.title') }}
-      </h4>
-      <div class="relative flex items-center" v-if="!paymentsOff">
-        <UBadge
-          :icon="status.icon"
-          :color="status.color"
-          :label="status.label"
-          variant="soft"
-          size="xl"
-          class="mt-1 rounded-full px-3 py-1.5"
-          :ui="{ leadingIcon: 'size-4' }"
-        />
-        <IconButton
-          v-if="pending?.length"
-          :label="t('pages.subscription.pending')"
-          square
-          color="neutral"
-          variant="soft"
-          icon="material-symbols:receipt-long-outline-rounded"
-          class="absolute -right-11 bottom-0"
-          @click="showingPending = true"
-        />
-      </div>
+      <template v-if="status">
+        <h4 class="mt-6 text-center">
+          {{ t('pages.subscription.status.title') }}
+        </h4>
+        <div class="relative flex items-center" v-if="!paymentsOff">
+          <UBadge
+            :icon="status.icon"
+            :color="status.color"
+            :label="status.label"
+            variant="soft"
+            size="xl"
+            class="mt-1 rounded-full px-3 py-1.5"
+            :ui="{ leadingIcon: 'size-4' }"
+          />
+          <IconButton
+            v-if="pending?.length"
+            :label="t('pages.subscription.pending')"
+            square
+            color="neutral"
+            variant="soft"
+            icon="material-symbols:receipt-long-outline-rounded"
+            class="absolute -right-11 bottom-0"
+            @click="showingPending = true"
+          />
+        </div>
 
-      <UAlert
-        v-else
-        icon="material-symbols:info-outline-rounded"
-        color="neutral"
-        variant="subtle"
-        :title="t('pages.subscription.paymentsOff.title')"
-        :description="t('pages.subscription.paymentsOff.description')"
-        class="mt-1 max-w-sm"
-      />
-      <UAlert
-        v-if="otherStore"
-        icon="material-symbols:info-outline-rounded"
-        color="neutral"
-        variant="subtle"
-        :description="t(`pages.subscription.managedInStore.${otherStore}`)"
-        class="mt-3 max-w-sm"
-      />
-      <UButton
-        v-if="
-          buildStore && subscription!.paid && subscription!.store === buildStore
-        "
-        variant="soft"
-        class="mt-6"
-        icon="material-symbols:open-in-new-rounded"
-        @click="manageStoreSubscription"
-        >{{ t(`pages.subscription.offer.manage.${buildStore}`) }}</UButton
-      >
-      <!-- the paywall only shows once the account can't read its data. Until then, users of the store apps subscribe here -->
-      <div
-        v-if="buildStore && !subscription!.paid"
-        class="mt-6 flex w-full flex-col items-center xl:mt-12"
-      >
-        <SubscriptionStoreOffer />
-      </div>
+        <UAlert
+          v-else
+          icon="material-symbols:info-outline-rounded"
+          color="neutral"
+          variant="subtle"
+          :title="t('pages.subscription.paymentsOff.title')"
+          :description="t('pages.subscription.paymentsOff.description')"
+          class="mt-1 max-w-sm"
+        />
+        <UAlert
+          v-if="otherStore"
+          icon="material-symbols:info-outline-rounded"
+          color="neutral"
+          variant="subtle"
+          :description="t(`pages.subscription.managedInStore.${otherStore}`)"
+          class="mt-3 max-w-sm"
+        />
+        <UButton
+          v-if="
+            buildStore &&
+            subscription!.paid &&
+            subscription!.store === buildStore
+          "
+          variant="soft"
+          class="mt-6"
+          icon="material-symbols:open-in-new-rounded"
+          @click="manageStoreSubscription"
+          >{{ t(`pages.subscription.offer.manage.${buildStore}`) }}</UButton
+        >
+        <!-- the paywall only shows once the account can't read its data. Until then, users of the store apps subscribe here -->
+        <div
+          v-if="buildStore && !subscription!.paid"
+          class="mt-6 flex w-full flex-col items-center xl:mt-12"
+        >
+          <SubscriptionStoreOffer />
+        </div>
+      </template>
       <SubscriptionOffer
-        v-if="!buildStore && (!subscription!.lifetime || paymentsOff)"
+        v-if="!buildStore && (!subscription?.lifetime || paymentsOff)"
         :inert="paymentsOff"
         :amount="price"
         :period="t('pages.subscription.offer.perMonth')"
@@ -204,6 +206,18 @@ function onCancelled(id: string) {
         :class="paymentsOff ? 'opacity-50' : ''"
       >
         <UButton
+          v-if="loggedOut"
+          variant="soft"
+          block
+          class="mt-6"
+          :to="{
+            path: localePath('/signup'),
+            query: { redirect: localePath('/subscription') },
+          }"
+          >{{ t('pages.signup.signup') }}</UButton
+        >
+        <UButton
+          v-else
           variant="soft"
           block
           class="mt-6"
@@ -223,6 +237,7 @@ function onCancelled(id: string) {
           color="neutral"
           class="mt-6 xl:mt-12"
           icon="material-symbols:cloud-off-outline-rounded"
+          :disabled="loggedOut"
           @click="switchingOffline = true"
           >{{ t('general.switchOffline') }}</UButton
         >

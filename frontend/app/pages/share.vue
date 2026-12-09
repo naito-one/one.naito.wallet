@@ -1,18 +1,13 @@
 <script setup lang="ts">
 import * as schema from '~/db/schema'
 import { GREETING_NICKNAME_MAX_LENGTH } from '~/lib/crypto/greeting'
-import { greetingLink, lockedSession, session } from '~/lib/session'
+import { greetingLink, lockedSession, loggedOut, session } from '~/lib/session'
 import { appOrigin } from '~/lib/origins'
 import { unpaid } from '~/lib/subscription'
 import { runAfterRedraw } from '~/utils'
 
 const { t } = useI18n()
 const localePath = useLocalePath()
-
-// a locked session is unlocked in place, see layouts/default.vue
-if (!session.value && !lockedSession.value) {
-  await navigateTo(localePath('/login'), { replace: true })
-}
 
 const openGreetingModal = ref(false)
 const openScanModal = ref(false)
@@ -89,6 +84,7 @@ async function createLink() {
               v-model="nickname"
               :maxlength="GREETING_NICKNAME_MAX_LENGTH"
               :placeholder="defaultNickname"
+              :disabled="loggedOut"
               class="grow"
             />
             <UTooltip
@@ -97,7 +93,7 @@ async function createLink() {
             >
               <UButton
                 :loading="busyCreatingLink"
-                :disabled="unpaid"
+                :disabled="loggedOut || unpaid"
                 type="submit"
                 leading-icon="material-symbols:ar-stickers-outline"
                 class="shrink-0"
@@ -160,7 +156,7 @@ async function createLink() {
           leading-icon="material-symbols:qr-code-rounded"
           block
           class="mt-6"
-          :disabled="unpaid"
+          :disabled="loggedOut || unpaid"
           @click="openScanModal = true"
         >
           {{ $t('pages.share.knownUsers.scan') }}

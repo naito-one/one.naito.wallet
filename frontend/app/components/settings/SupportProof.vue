@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { authenticatedClient } from '~/lib/session'
+import { authenticatedClient, loggedOut } from '~/lib/session'
 import { normalizeProofCode, PROOF_CODE_LENGTH } from '~/lib/shared'
 import { runAfterRedraw, solidToast } from '~/utils'
 
@@ -55,9 +55,14 @@ async function onSubmit() {
 </script>
 <template>
   <section class="w-full">
-    <UButton block color="neutral" variant="soft" @click="open = true">{{
-      $t('components.settingsSupportProof.title')
-    }}</UButton>
+    <UButton
+      block
+      color="neutral"
+      variant="soft"
+      :disabled="loggedOut"
+      @click="open = true"
+      >{{ $t('components.settingsSupportProof.title') }}</UButton
+    >
     <UModal
       v-model:open="open"
       :dismissible="!busy"

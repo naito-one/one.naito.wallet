@@ -806,7 +806,7 @@ export default {
     },
     signup: {
       /**
-       * Title of the signup page, also shown above the signup form and as a label of the form submit button
+       * Title of the signup page, shown above the signup form. Also the label of the form's submit button, and of the button opening the signup page under the offer on the subscription page
        */
       signup: 'Signup',
       form: {

@@ -1,5 +1,5 @@
 import { Duration } from 'luxon'
-import { lockedSession, session } from '~/lib/session'
+import { lockedSession, loggedOut, session } from '~/lib/session'
 import {
   buildStore,
   claimStorePurchases,
@@ -43,9 +43,9 @@ export default defineNuxtPlugin(() => {
 
   const router = useRouter()
 
-  // once the trial without an account ends, the store apps need one. a locked session is unlocked in place, see layouts/default.vue
+  // once the trial without an account ends, the store apps need one
   router.beforeEach(async (to) => {
-    if (!session.value && !lockedSession.value) {
+    if (loggedOut.value) {
       if (!offlineAllowed() && to.path !== '/login' && to.path !== '/signup') {
         return { path: '/login', query: { redirect: to.fullPath } }
       }

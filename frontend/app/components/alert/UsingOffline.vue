@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import { lockedSession, session } from '~/lib/session'
+import { loggedOut } from '~/lib/session'
 import { MONTHLY_PRICE } from '~/lib/shared'
 import { offlineTrialEnd } from '~/lib/store'
 
 const numberLocale = useNumberLocale()
 const { localeProperties } = useI18n()
 
-// a locked session is unlocked in place by layouts/default.vue
-const usingOffline = !session.value && !lockedSession.value
+const usingOffline = loggedOut.value
 const dismissed = ref(false)
 // the store apps can't show the price, and work without an account only for a while
 const trialEnd = offlineTrialEnd()

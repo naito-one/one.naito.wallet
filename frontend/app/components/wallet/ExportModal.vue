@@ -18,7 +18,7 @@ import type { WalletItem } from '~/lib/walletItem'
 import { contentRows, type ClientSyncTable, type Row } from '~/sync/registry'
 import { runAfterRedraw, saveFiles } from '~/utils'
 import { type RadioGroupItem, type TabsItem } from '@nuxt/ui'
-import { lockedSession, session } from '~/lib/session'
+import { loggedOut } from '~/lib/session'
 
 const item = defineModel<WalletItem | null>({ required: true })
 const format = defineModel<ExportFormat>('format', { default: 'json' })
@@ -97,8 +97,8 @@ watch(item, async (target) => {
   }
   loading.value = true
   try {
-    const usingOffline = !session.value && !lockedSession.value
-    const whole = usingOffline || keptOffline || (await completeWallet(target))
+    const whole =
+      loggedOut.value || keptOffline || (await completeWallet(target))
     const read = await walletContents(target.wallet.id)
     // the user may have closed the modal or opened another wallet meanwhile
     if (item.value?.wallet.id !== target.wallet.id) {

@@ -164,6 +164,11 @@ export const lockedSession = computed(() =>
   account.value ? null : stored.value,
 )
 
+/**
+ * True if this device holds no session. A locked session counts as logged in, since UnlockModal unlocks it in place
+ */
+export const loggedOut = computed(() => !stored.value)
+
 function unlocked() {
   if (!stored.value || !account.value) {
     throw new Error('Not logged in')
