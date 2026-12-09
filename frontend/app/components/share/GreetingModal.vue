@@ -38,6 +38,11 @@ async function shareLink() {
       dialogTitle: t('components.shareGreetingModal.share'),
     })
   } catch (e) {
+    // Firefox on Android never settles a dismissed share. It then refuses every later share as still in progress
+    if (e instanceof DOMException && e.name === 'InvalidStateError') {
+      await copyLink()
+      return
+    }
     failed(t('components.shareGreetingModal.shareFailed'), e)
   }
 }
