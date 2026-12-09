@@ -172,6 +172,18 @@ export default defineAppConfig({
         label: 'font-normal',
       },
     },
+    radioGroup: {
+      variants: {
+        size: {
+          md: {
+            legend: 'text-base',
+            item: 'text-base',
+            // as tall as a text-base line, so the radio stays centred on the label's first line
+            container: 'h-6',
+          },
+        },
+      },
+    },
     tooltip: {
       slots: {
         content: 'text-sm md:max-w-[90vw] max-w-xs h-auto py-1.5',
