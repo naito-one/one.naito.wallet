@@ -9,6 +9,7 @@ import {
   FLUSH_REPORT,
   type FlushScheduler,
 } from './flush'
+import { dropTemplateDatabases } from './compact'
 import migrations from './migrations/export.json'
 import { skipUnchangedFlushes } from './idbfs'
 import { DB_NAME } from './name'
@@ -69,6 +70,10 @@ worker({
     } catch (e) {
       console.error('❌ Local database schema migration failed', e)
     }
+    // the next boot tries again
+    await dropTemplateDatabases(pg).catch((e) =>
+      console.error('Failed to drop the template databases', e),
+    )
 
     // PGlite calling `syncToFs` through the instance is undocumented. the migrations write, so they prove the override works
     if (!scheduled) {

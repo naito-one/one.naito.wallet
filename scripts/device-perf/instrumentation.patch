@@ -1,0 +1,309 @@
+--- a/frontend/app/db/worker.ts
++++ b/frontend/app/db/worker.ts
+@@ -15,6 +15,10 @@
+ import { DB_NAME } from './name'
+ import * as schema from './schema'
+ import { upgrade } from './upgrade'
++import { markOnce, span, timeQueries, timeWasmCompiles } from '../perf' // perf-harness
++
++markOnce('worker:script') // perf-harness
++timeWasmCompiles() // perf-harness
+ 
+ /**
+  * Flush scheduler. Undefined in workers of tabs that aren't the leader
+@@ -35,15 +39,17 @@
+ // the `live` extension is declared on `PGliteWorker` in the main thread, where live queries subscribe
+ worker({
+   async init() {
++    markOnce('worker:init') // perf-harness
+     // no `relaxedDurability`, because it ignores write failures. we schedule flushes ourselves below
+     // every flush that wrote anything rewrites the current WAL file whole. a new database gets 1 MB WAL files rather than 16 MB
+     const pg = new PGlite(`idb://${DB_NAME}`, {
+       initDbStartParams: ['--wal-segsize=1'],
+     })
+-    await pg.waitReady
++    await span('pglite:waitReady', () => pg.waitReady) // perf-harness
++    ;(self as unknown as { __perf: unknown }).__perf = { pg } // perf-harness
+     skipUnchangedFlushes(pg)
+     // we let a failed upgrade fail the boot. migrating the empty database would mark it as upgraded, and the next boot would delete the old one
+-    await upgrade(pg)
++    await span('pglite:upgrade', () => upgrade(pg)) // perf-harness
+ 
+     // bound before the override. called one at a time, because `syncToFs` drops a call while another is scheduled
+     const flush = pg.syncToFs.bind(pg)
+@@ -62,8 +68,10 @@
+     const db = drizzle(pg, { schema })
+     const start = performance.now()
+     try {
+-      // @ts-ignore `session` exists on `db._`, but its typings miss it
+-      await new PgDialect().migrate(migrations, db._.session, DB_NAME)
++      await span('pglite:migrate', () =>
++        // @ts-ignore `session` exists on `db._`, but its typings miss it
++        new PgDialect().migrate(migrations, db._.session, DB_NAME),
++      ) // perf-harness
+       console.info(
+         `✅ Local database ready in ${Math.round(performance.now() - start)}ms`,
+       )
+@@ -82,6 +90,8 @@
+       )
+     }
+ 
++    timeQueries(pg) // perf-harness
++    markOnce('worker:ready') // perf-harness
+     return pg
+   },
+ })
+--- a/frontend/app/db/database.ts
++++ b/frontend/app/db/database.ts
+@@ -21,6 +21,7 @@
+   type FlushState,
+ } from './flush'
+ import { DB_NAME } from './name'
++import { markOnce } from '../perf' // perf-harness
+ import * as schema from './schema'
+ 
+ // exported at runtime but marked @internal, so missing from drizzle-orm's typings
+@@ -149,6 +150,7 @@
+   watchLeader(connected)
+   pg = connected
+   current.value = connected
++  markOnce('db:connected') // perf-harness
+   const pending = waiting
+   waiting = []
+   for (const resolve of pending) {
+@@ -399,12 +401,22 @@
+     const { sql, params, fields } = compiled
+     const attempt = { connection: connected, epoch }
+     building = attempt
++    const subscribed = performance.now() // perf-harness
++    let answered = false // perf-harness
+     void connected.live
+       .incrementalQuery<Record<string, unknown>>(
+         sql,
+         params,
+         key.name,
+         (results) => {
++          if (!answered) {
++            answered = true
++            performance.measure('live:first', {
++              start: subscribed,
++              end: performance.now(),
++              detail: { sql: sql.slice(0, 400), rows: results.rows.length },
++            })
++          } // perf-harness
+           if (run !== latest) {
+             return
+           }
+--- a/frontend/app/composables/useFirstSync.ts
++++ b/frontend/app/composables/useFirstSync.ts
+@@ -16,7 +16,7 @@
+   const { $sync } = useNuxtApp()
+   const route = useRoute()
+ 
+-  return computed(() => {
++  const loading = computed(() => {
+     if (queries.some((query) => query.rows.value === undefined)) {
+       return true
+     }
+@@ -26,4 +26,17 @@
+       typeof walletId === 'string' ? [walletId] : [],
+     )
+   })
++  // perf-harness: one mark per list and route, when it first stops loading
++  const path = route.path
++  const stopWatching = watch(
++    loading,
++    (value) => {
++      if (!value) {
++        performance.mark('listed', { detail: { path, tables } })
++        queueMicrotask(() => stopWatching())
++      }
++    },
++    { immediate: true },
++  )
++  return loading
+ }
+--- a/frontend/app/pages/index.vue
++++ b/frontend/app/pages/index.vue
+@@ -82,6 +82,7 @@
+   }
+ })
+ const rows = computed(() => live.value ?? stored.value)
++watch(rows, (value) => value?.length && performance.mark('home:rows')) // perf-harness
+ 
+ const creating = ref(false)
+ const editing = ref<schema.Wallet | null>(null)
+--- /dev/null
++++ b/frontend/app/perf.ts
+@@ -0,0 +1,83 @@
++// perf-harness: temporary timing marks read by the profiling harness over the DevTools protocol. Delete with every line tagged perf-harness
++
++/**
++ * Measure `fn` as a performance entry named `name`, from its start to the settling of its promise
++ */
++export async function span<T>(
++  name: string,
++  fn: () => Promise<T>,
++  detail?: unknown,
++): Promise<T> {
++  const start = performance.now()
++  try {
++    return await fn()
++  } finally {
++    performance.measure(name, { start, end: performance.now(), detail })
++  }
++}
++
++/**
++ * Mark a moment, once per name
++ */
++export function markOnce(name: string, detail?: unknown) {
++  if (performance.getEntriesByName(name, 'mark').length === 0) {
++    performance.mark(name, { detail })
++  }
++}
++
++/**
++ * Time every WebAssembly compile in this worker. Emscripten compiles through `instantiateStreaming` or `instantiate`
++ */
++export function timeWasmCompiles() {
++  const wasm = WebAssembly as unknown as Record<
++    string,
++    (...args: unknown[]) => Promise<unknown>
++  >
++  for (const name of ['instantiateStreaming', 'instantiate', 'compile', 'compileStreaming']) {
++    const original = wasm[name]!.bind(WebAssembly)
++    wasm[name] = (...args: unknown[]) => {
++      const source = args[0]
++      const size =
++        source instanceof ArrayBuffer || ArrayBuffer.isView(source)
++          ? source.byteLength
++          : undefined
++      return span(`wasm:${name}`, () => original(...args), { size })
++    }
++  }
++}
++
++const decoder = new TextDecoder()
++// the statement of the last extended `P`, which the `B`, `D`, `E` and `S` messages after it run
++let parsed = ''
++
++/**
++ * SQL of a frontend protocol message: the query of a simple `Q`, or the statement of the first extended `P`. Other extended messages are named by their type and the statement parsed before them
++ */
++function messageSql(bytes: Uint8Array): string {
++  const type = String.fromCharCode(bytes[0] ?? 0)
++  if (type === 'Q') {
++    return decoder.decode(bytes.subarray(5, bytes.indexOf(0, 5)))
++  }
++  const parse = bytes.indexOf(0x50)
++  if (parse === -1) {
++    return `<${type}> ${parsed}`
++  }
++  const name = bytes.indexOf(0, parse + 5)
++  parsed = decoder.decode(bytes.subarray(name + 1, bytes.indexOf(0, name + 1)))
++  return parsed
++}
++
++/**
++ * Time every protocol message the worker runs for its tabs, with its SQL
++ */
++export function timeQueries(pg: object) {
++  const target = pg as Record<string, (...args: unknown[]) => Promise<unknown>>
++  // `execProtocolStream` calls `execProtocolRaw`, so timing both would count each query twice
++  for (const name of ['execProtocol', 'execProtocolRaw', 'execProtocolRawStream']) {
++    const original = target[name]!.bind(pg)
++    target[name] = (...args: unknown[]) =>
++      span(`sql:${name}`, () => original(...args), {
++        sql: messageSql(args[0] as Uint8Array).slice(0, 400),
++      })
++  }
++}
+--- /dev/null
++++ b/frontend/app/plugins/perf.client.ts
+@@ -0,0 +1,85 @@
++// perf-harness: exposes the app's own functions to the profiling harness, which calls them over the DevTools protocol. Delete this file
++import { sql } from 'drizzle-orm'
++import { db, drainDatabase, pg, unflushed } from '~/db/database'
++import * as schema from '~/db/schema'
++import { createAccount } from '~/lib/accounts'
++import { recordCategories } from '~/lib/categories'
++import { insertRecords } from '~/lib/records'
++import { login, logout, signup, unlock } from '~/lib/session'
++import { createWallet, deleteWallet } from '~/lib/wallet'
++import { toMoney } from '~/lib/money'
++import { span } from '~/perf'
++
++export default defineNuxtPlugin({
++  name: 'perf',
++  setup() {
++    // plugins run in file order, so the sync engine is provided after this one
++    const nuxtApp = useNuxtApp()
++    const router = useRouter()
++
++    /**
++     * Add `count` random records to a wallet, in transactions of `batch`
++     */
++    async function seed(walletId: string, count: number, batch = 1000) {
++      const accounts = await db
++        .select()
++        .from(schema.accounts)
++        .where(sql`${schema.accounts.walletId} = ${walletId}`)
++      const categories = recordCategories(
++        await db
++          .select()
++          .from(schema.categories)
++          .where(sql`${schema.categories.walletId} = ${walletId}`),
++      )
++      if (accounts.length === 0 || categories.length === 0) {
++        throw new Error('The wallet needs an account and categories')
++      }
++      const pick = <T>(list: T[]) =>
++        list[Math.floor(Math.random() * list.length)]!
++      const spanMillis = 3 * 365 * 24 * 3600 * 1000
++      for (let done = 0; done < count; done += batch) {
++        const size = Math.min(batch, count - done)
++        await span('seed:batch', () =>
++          db.transaction((tx) =>
++            insertRecords(
++              tx,
++              Array.from({ length: size }, () => ({
++                input: {
++                  accountId: pick(accounts).id,
++                  categoryId: pick(categories).id,
++                  labelIds: [],
++                  value: toMoney(Math.random() * 1000 - 500),
++                  payee: null,
++                  description: 'perf harness record',
++                  datetime: new Date(Date.now() - Math.random() * spanMillis),
++                },
++              })),
++            ),
++          ),
++        )
++      }
++    }
++
++    Object.assign(window, {
++      __perf: {
++        db,
++        schema,
++        sql,
++        pg: () => pg,
++        drain: drainDatabase,
++        unflushed: () => unflushed.value,
++        sync: () => nuxtApp.$sync,
++        router,
++        signup,
++        login,
++        logout,
++        unlock,
++        createWallet,
++        createAccount,
++        deleteWallet,
++        seed,
++        span,
++      },
++    })
++  },
++})

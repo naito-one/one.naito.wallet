@@ -38,6 +38,7 @@ import {
   latestPeers,
   setDomainKey,
 } from './keyring'
+import { forgetHomeSnapshot } from './homeSnapshot'
 import { resetPreferences } from './preferences'
 import { fromBase64, toBase64 } from '../utils'
 
@@ -391,6 +392,7 @@ async function forgetSession(forgetLocal: () => Promise<void>) {
   account.value = null
   clearDomainKeys()
   await forgetLocal()
+  forgetHomeSnapshot()
   stored.value = null
   persist(null)
   if (import.meta.native) {

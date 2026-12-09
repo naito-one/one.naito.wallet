@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import * as schema from '~/db/schema'
+import {
+  readHomeSnapshot,
+  saveHomeSnapshot,
+  type HomeRow,
+} from '~/lib/homeSnapshot'
 import { unverifiedIssuer } from '~/lib/keyring'
+import { lockedSession, session, untrustedSession } from '~/lib/session'
 import { forkWallet, keepWalletOffline } from '~/lib/wallet'
 import type { WalletItem } from '~/lib/walletItem'
 import { runAfterRedraw } from '~/utils'
@@ -47,6 +53,35 @@ function issuerName(item: WalletItem) {
 function unverifiedIssuerKnown(item: WalletItem) {
   return latest.value.has(unverifiedIssuer(item.wallet.id) ?? '')
 }
+
+const build = useRuntimeConfig().app.buildId
+const owner = () => (session.value ?? lockedSession.value)?.userId ?? null
+const live = computed<HomeRow[] | undefined>(() =>
+  items.value?.map((item) => ({
+    item,
+    issuerName: issuerName(item),
+    unverifiedIssuerKnown: unverifiedIssuerKnown(item),
+    keptOffline: keptOffline.value.has(item.wallet.id),
+  })),
+)
+// rows saved by the last session, shown until the live list answers
+const stored = ref<HomeRow[]>()
+// after mounting, because the page is prerendered without it
+onMounted(() => {
+  stored.value = readHomeSnapshot(build, owner())
+})
+watch(live, (rows) => {
+  if (!rows) {
+    return
+  }
+  // the live list can become undefined again, such as after a lock. The saved rows are older than what it showed
+  stored.value = undefined
+  // an untrusted session leaves nothing behind
+  if (!untrustedSession()) {
+    saveHomeSnapshot(build, owner(), rows)
+  }
+})
+const rows = computed(() => live.value ?? stored.value)
 
 const creating = ref(false)
 const editing = ref<schema.Wallet | null>(null)
@@ -133,7 +168,7 @@ async function copy(item: WalletItem) {
 
     <ul class="flex w-full flex-col gap-2">
       <li
-        v-if="!items || (loading && items.length === 0)"
+        v-if="!rows?.length && (loading || !live)"
         class="bg-elevated flex animate-pulse items-center rounded-md"
       >
         <div class="my-2 ms-4 me-auto flex h-10 items-center justify-center">
@@ -158,14 +193,15 @@ async function copy(item: WalletItem) {
         <p class="text-center">{{ $t('pages.index.empty') }}</p>
       </li>
       <WalletEntry
-        v-for="item of items ?? []"
+        v-for="{ item, ...row } of rows ?? []"
         :key="item.wallet.id"
         :item="item"
-        :issuer-name="issuerName(item)"
-        :unverified-issuer-known="unverifiedIssuerKnown(item)"
-        :kept-offline="keptOffline.has(item.wallet.id)"
+        :issuer-name="row.issuerName"
+        :unverified-issuer-known="row.unverifiedIssuerKnown"
+        :kept-offline="row.keptOffline"
         :forking="forking === item.wallet.id"
         :busy="forking !== null"
+        :stored="!live"
         @offline="setOffline(item, $event)"
         @take-over-rotation="takingOver = item"
         @share="sharing = item"

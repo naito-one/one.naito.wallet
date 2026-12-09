@@ -119,6 +119,21 @@ node scripts/pglite-leader.mjs
 
 `bfcache.mjs` and `multitab.mjs` take an `INIT_SCRIPT` that runs in the page before anything else, which is how a suspect is ruled out — `window.Worker=function(){throw new Error('x')}` keeps PGlite out of the way, and tells an app-level problem from one in the local database. `serve-static.mjs` answers a client-side route with `200.html` and a 200, the way the backend does, because a 404 would keep every page out of the back/forward cache by itself.
 
+### Profiling on a phone
+
+`scripts/device-perf/perf.mjs` measures the Android app on a phone over adb and the DevTools protocol: boot timings, the SQL a page runs, DevTools traces and the backend traffic. Running it without arguments lists its commands. It needs the APK from `scripts/android.sh --live` and a build of the app with the instrumentation in `scripts/device-perf/instrumentation.patch`, which exposes the app's own functions to it and marks the timings it reads. The patch is never committed:
+
+```bash
+git apply scripts/device-perf/instrumentation.patch
+cd frontend && NUXT_SITE_URL=http://localhost:3000 NATIVE=open pnpm exec nuxt generate && cd ..
+node scripts/device-perf/perf.mjs serve &
+node scripts/device-perf/perf.mjs setup 10000
+node scripts/device-perf/perf.mjs cold 5
+git apply -R scripts/device-perf/instrumentation.patch
+```
+
+Measure a generated build rather than `pnpm dev`, whose unbundled modules make every boot slower than a real one. `setup` signs up an account and gives it lifetime in the local backend's database, since an account without paid time never syncs.
+
 ### App icons
 
 The web app's manifest icons, `apple-touch-icon.png` and the Android and iOS apps' icons are rendered from `frontend/public/favicon.svg`, after a root `pnpm install`.

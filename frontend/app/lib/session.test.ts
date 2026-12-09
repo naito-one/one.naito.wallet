@@ -68,6 +68,7 @@ import {
   unverifiedIssuer,
   unwrapHeldGrants,
 } from './keyring'
+import { saveHomeSnapshot } from './homeSnapshot'
 import { PRG } from './crypto/primitives'
 import { MAX_CLOCK_SKEW } from './shared'
 import { DateTime, Duration } from 'luxon'
@@ -315,11 +316,12 @@ afterEach(async () => {
 })
 
 describe('logout', () => {
-  it('clears the session, the keys, the server token and local data', async () => {
+  it('clears the session, the keys, the server token, local data and the home list snapshot', async () => {
     await signup(USERNAME, PASSWORD)
     claimWallet(WALLET)
+    saveHomeSnapshot('build', session.value!.userId, [])
     expect(session.value?.username).toBe(USERNAME)
-    expect(storage.size).toBe(1)
+    expect(storage.size).toBe(2)
 
     await logout()
 

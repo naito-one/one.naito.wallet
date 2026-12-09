@@ -25,6 +25,10 @@ const props = defineProps<{
    * Whether any wallet is being forked. Only one can be at a time
    */
   busy: boolean
+  /**
+   * Whether the row comes from the list saved by the last session. Its actions show as skeletons until the live list replaces it
+   */
+  stored: boolean
 }>()
 
 const emit = defineEmits<{
@@ -272,40 +276,54 @@ const menu = computed<DropdownMenuItem[]>(() =>
           :ui="{ label: 'truncate' }"
         />
       </UTooltip>
-      <UChip
-        v-for="action of actions"
-        :key="action.icon"
-        :text="action.chip"
-        :show="Boolean(action.chip)"
-        size="3xl"
-        inset
-        color="neutral"
-        :ui="{
-          base: 'size-5 -translate-x-1 translate-y-1 rtl:translate-x-1 rtl:left-0 rtl:right-[unset]! pointer-events-none',
-        }"
-      >
-        <IconButton
-          :label="action.text"
-          :class="`${action.overflow ? 'hidden' : ''} h-full w-13 justify-center`"
+      <!-- in place of the buttons, until the live list replaces the stored row -->
+      <template v-if="stored">
+        <div class="mx-4 my-2 flex h-10 w-5 items-center justify-center">
+          <div class="bg-muted size-4 rounded-xs"></div>
+        </div>
+        <div class="mx-4 my-2 flex h-10 w-5 items-center justify-center">
+          <div class="bg-muted size-4 rounded-xs"></div>
+        </div>
+        <div class="mx-4 my-2 flex h-10 w-5 items-center justify-center">
+          <div class="bg-muted size-4 rounded-xs"></div>
+        </div>
+      </template>
+      <template v-else>
+        <UChip
+          v-for="action of actions"
+          :key="action.icon"
+          :text="action.chip"
+          :show="Boolean(action.chip)"
+          size="3xl"
+          inset
           color="neutral"
-          variant="ghost"
-          :disabled="action.disabled"
-          :loading="action.loading"
-          :icon="action.icon"
-          :ui="{ leadingIcon: action.iconClass }"
-          @click="action.select()"
-        />
-      </UChip>
-      <UDropdownMenu arrow :items="menu">
-        <IconButton
-          :label="$t('general.more')"
-          icon="material-symbols:more-horiz"
-          square
-          color="neutral"
-          variant="ghost"
-          class="w-13 justify-center"
-        />
-      </UDropdownMenu>
+          :ui="{
+            base: 'size-5 -translate-x-1 translate-y-1 rtl:translate-x-1 rtl:left-0 rtl:right-[unset]! pointer-events-none',
+          }"
+        >
+          <IconButton
+            :label="action.text"
+            :class="`${action.overflow ? 'hidden' : ''} h-full w-13 justify-center`"
+            color="neutral"
+            variant="ghost"
+            :disabled="action.disabled"
+            :loading="action.loading"
+            :icon="action.icon"
+            :ui="{ leadingIcon: action.iconClass }"
+            @click="action.select()"
+          />
+        </UChip>
+        <UDropdownMenu arrow :items="menu">
+          <IconButton
+            :label="$t('general.more')"
+            icon="material-symbols:more-horiz"
+            square
+            color="neutral"
+            variant="ghost"
+            class="w-13 justify-center"
+          />
+        </UDropdownMenu>
+      </template>
     </div>
     <!-- notes -->
     <div v-if="note" class="relative z-10 p-4 pt-0">

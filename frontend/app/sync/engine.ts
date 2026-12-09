@@ -434,6 +434,8 @@ export class SyncEngine {
     this.status.accountSuspended = false
     // support may have raised the limit since
     this.status.storageFull = {}
+    // the leader the hooks' live queries subscribe on
+    const leader = this.deps.leader?.()
     const hooked = await this.deps.hooks.start(userId, this)
     if (this.userId === userId) {
       await this.retryUndecoded()
@@ -465,7 +467,6 @@ export class SyncEngine {
     )
     // the live queries die with their connection, so there is nothing to unsubscribe once it is closed
     const connection = this.deps.pg()
-    const leader = this.deps.leader?.()
     const unsubscribe = async () => {
       if (connection.closed) {
         return

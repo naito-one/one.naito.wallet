@@ -3313,9 +3313,10 @@ describe('sync engine', () => {
     server.unreachable.add(USER)
     server.unreachable.add(WALLET)
     server.sessionValid = false
+    // demanded first, so both streams open together
+    engine.setDemand('test', [WALLET])
 
     await engine.start(USER)
-    engine.setDemand('test', [WALLET])
     await server.until(
       () => server.log.filter((e) => e.startsWith('unreachable')).length === 2,
     )
@@ -3491,7 +3492,8 @@ describe('status', () => {
     await engine.start(USER)
     engine.setDemand('test', [WALLET])
 
-    await server.until(() => server.opened(WALLET).some((s) => s.closed))
+    // the engine reads the wallet's flag once it handled the refusal
+    await server.until(() => server.walletLookups.length > 0)
     await engine.idle()
     expect(engine.status.offline).toBe(false)
     expect(engine.catchingUp(['accounts'], [WALLET])).toBe(false)
