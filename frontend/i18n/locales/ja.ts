@@ -2447,13 +2447,9 @@ export default {
        */
       description: '「{name}」をインポートするウォレットを選んでください。',
       /**
-       * Button below the list of wallets that creates a new wallet from the file, shown when the file may be a wallet export
+       * Button below the list of wallets that creates a new wallet from the file
        */
       newWallet: 'このファイルから新しいウォレットを作成',
-      /**
-       * Shown in place of the list of wallets when the user has no wallet they may import into
-       */
-      noWallet: 'インポート先のウォレットがありません。先に作成してください。',
     },
     importDropzone: {
       /**

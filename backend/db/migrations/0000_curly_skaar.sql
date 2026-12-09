@@ -178,6 +178,27 @@ CREATE TABLE "signup_invites" (
 	CONSTRAINT "signup_invites_username_unique" UNIQUE("username")
 );
 --> statement-breakpoint
+CREATE TABLE "stats_active" (
+	"hour" timestamp with time zone PRIMARY KEY NOT NULL,
+	"sessions" integer NOT NULL,
+	"accounts" integer NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "stats_failures" (
+	"day" date NOT NULL,
+	"source" text NOT NULL,
+	"status" smallint NOT NULL,
+	"count" integer NOT NULL,
+	CONSTRAINT "stats_failures_day_source_status_pk" PRIMARY KEY("day","source","status")
+);
+--> statement-breakpoint
+CREATE TABLE "stats_requests" (
+	"hour" timestamp with time zone NOT NULL,
+	"status" smallint NOT NULL,
+	"count" integer NOT NULL,
+	CONSTRAINT "stats_requests_hour_status_pk" PRIMARY KEY("hour","status")
+);
+--> statement-breakpoint
 CREATE TABLE "store_cancellations" (
 	"purchase_token" text PRIMARY KEY NOT NULL
 );

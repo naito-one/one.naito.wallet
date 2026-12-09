@@ -92,8 +92,11 @@ function row(over: Partial<SourceRow> = {}): SourceRow {
     description,
     account: 'Compte privé',
     category: null,
+    subcategory: null,
     labels: [],
     currency: null,
+    transfer: false,
+    toAccount: null,
     text: [payee, description].filter(Boolean).join('\n'),
     ...over,
   }
@@ -762,5 +765,163 @@ describe('importing rows', () => {
     )
 
     expect(decisions.accounts.get('Compte privé')).toBe('create')
+  })
+})
+
+describe('transfers and subcategories in a spreadsheet', () => {
+  const transfer = (over: Partial<SourceRow>) =>
+    row({ transfer: true, ...over })
+
+  it('creates a subcategory under the category it belongs to', async () => {
+    await seedWallet()
+    await importChecked([row({ category: 'Club', subcategory: 'Cotisation' })])
+
+    const [club] = await db
+      .select()
+      .from(schema.categories)
+      .where(eq(schema.categories.name, 'Club'))
+    const [fee] = await db
+      .select()
+      .from(schema.categories)
+      .where(eq(schema.categories.name, 'Cotisation'))
+    expect(fee!.categoryId).toBe(club!.id)
+    expect((await storedRecords())[0]!.categoryId).toBe(fee!.id)
+  })
+
+  it('pairs two rows naming each other’s account into one transfer, whatever their amounts', async () => {
+    await seedWallet()
+    const bank = await addAccount('Banque')
+    const crypto = await addAccount('Crypto', 'BTC', '8800')
+    const reviewed = await importChecked([
+      transfer({ account: 'Banque', toAccount: 'Crypto', value: '-5' }),
+      transfer({
+        account: 'Crypto',
+        toAccount: 'Banque',
+        value: '0.0011',
+        datetime: new Date(2026, 10, 4),
+      }),
+    ])
+
+    expect(reviewed.rows).toHaveLength(1)
+    const [out, into] = reviewed.rows[0]!.records
+    expect(reviewed.rows[0]!.categoryId).toBe(category('Transfers'))
+    expect(
+      [out, into].map((record) => [record!.accountId, record!.value]),
+    ).toEqual([
+      [bank, '-5'],
+      [crypto, '0.0011'],
+    ])
+    expect(out!.transferId).toBe(into!.id)
+    expect(into!.transferId).toBe(out!.id)
+  })
+
+  it('keeps a category whose name holds a slash apart from a subcategory', async () => {
+    await seedWallet()
+    const { categories } = sheetSources([
+      row({ category: 'Club/Fees' }),
+      row({ category: 'Club', subcategory: 'Fees' }),
+    ])
+
+    expect(categories).toHaveLength(3)
+  })
+
+  it('pairs a named transfer with the row of the opposite amount before a nearer one', async () => {
+    await seedWallet()
+    const reviewed = await review([
+      transfer({ account: 'Banque', toAccount: 'Épargne', value: '-1000' }),
+      transfer({ account: 'Épargne', toAccount: 'Banque', value: '5' }),
+      transfer({
+        account: 'Épargne',
+        toAccount: 'Banque',
+        value: '1000',
+        datetime: new Date(2026, 10, 5),
+      }),
+    ])
+
+    expect(
+      reviewed.rows.map((one) => one.records.map((record) => record.value)),
+    ).toContainEqual(['-1000', '1000'])
+  })
+
+  it('pairs two transfers that name no account by their opposite amounts', async () => {
+    await seedWallet()
+    const reviewed = await review([
+      transfer({ account: 'Banque', value: '-30' }),
+      transfer({ account: 'Banque', value: '-12' }),
+      transfer({ account: 'Épargne', value: '30' }),
+    ])
+
+    expect(
+      reviewed.rows.map((one) => one.records.map((record) => record.value)),
+    ).toEqual([['-30', '30'], ['-12']])
+    expect(reviewed.rows[1]!.categoryId).toBe(category('Transfers'))
+  })
+
+  it('takes a row the user filed under Transfers as a transfer', async () => {
+    await seedWallet()
+    const reviewed = await review(
+      [
+        row({ account: 'Banque', category: 'Virement', value: '-30' }),
+        row({ account: 'Épargne', category: 'Virement', value: '30' }),
+      ],
+      {
+        decisions: {
+          categories: new Map([['Virement', category('Transfers')]]),
+        },
+      },
+    )
+
+    expect(reviewed.rows).toHaveLength(1)
+    expect(reviewed.rows[0]!.records).toHaveLength(2)
+  })
+
+  it('gives a transfer whose other account has no row a counterpart, converted at the rates of the two accounts', async () => {
+    await seedWallet()
+    const bank = await addAccount('Banque')
+    const crypto = await addAccount('Crypto', 'BTC', '8800')
+    const rows = [
+      transfer({ account: 'Banque', toAccount: 'Crypto', value: '-5' }),
+    ]
+    await importChecked(rows)
+
+    const records = await storedRecords()
+    const out = records.find((record) => record.accountId === bank)!
+    const into = records.find((record) => record.accountId === crypto)!
+    expect(Number(into.value)).toBeCloseTo((5 * 2) / 8800, 12)
+    expect(into.transferId).toBe(out.id)
+    expect(out.categoryId).toBe(category('Transfers'))
+    expect(statuses((await review(rows)).rows)).toEqual(['imported'])
+  })
+
+  it.each([
+    ['the half the file lists first', 0],
+    ['the half the file lists second', 1],
+  ])(
+    'offers a transfer again when %s was deleted after importing it',
+    async (_, deleted) => {
+      await seedWallet()
+      const rows = [
+        transfer({ account: 'Banque', toAccount: 'Épargne', value: '-30' }),
+        transfer({ account: 'Épargne', toAccount: 'Banque', value: '30' }),
+      ]
+      const imported = await importChecked(rows)
+      await db
+        .update(schema.records)
+        .set({ deleted: true })
+        .where(eq(schema.records.id, imported.rows[0]!.records[deleted]!.id))
+
+      expect(statuses((await review(rows)).rows)).toEqual(['deleted'])
+    },
+  )
+
+  it('creates the other account of a transfer at one unit for one', async () => {
+    await seedWallet()
+    await importChecked([
+      transfer({ account: 'Banque', toAccount: 'Espèces', value: '-5' }),
+    ])
+
+    expect(
+      (await storedRecords()).map((record) => Number(record.value)).sort(),
+    ).toEqual([-5, 5])
   })
 })

@@ -1,5 +1,5 @@
 import { Duration } from 'luxon'
-import log from 'encore.dev/log'
+import { reportFailure } from '../stats/stats.service'
 import { cancelQueuedSubscriptions } from './stores.service'
 
 /**
@@ -12,7 +12,7 @@ async function run() {
   try {
     await cancelQueuedSubscriptions()
   } catch (err) {
-    log.error(err, 'Failed to cancel the queued Google Play subscriptions')
+    reportFailure('Failed to cancel the queued Google Play subscriptions', err)
   }
 }
 

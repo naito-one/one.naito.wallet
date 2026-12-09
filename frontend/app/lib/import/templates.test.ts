@@ -78,8 +78,11 @@ function source(over: Partial<SourceRow>): SourceRow {
     description: null,
     account: null,
     category: null,
+    subcategory: null,
     labels: [],
     currency: null,
+    transfer: false,
+    toAccount: null,
     text: '',
     ...over,
   }

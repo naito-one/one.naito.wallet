@@ -1,5 +1,4 @@
 import { eq, inArray } from 'drizzle-orm'
-import log from 'encore.dev/log'
 import { DateTime } from 'luxon'
 import { createHmac, randomInt, randomUUID } from 'node:crypto'
 import {
@@ -14,6 +13,7 @@ import {
 import { db, subscriber } from '../db/database'
 import { btcpayInvoices, deposits, users } from '../db/schema'
 import { paidTime } from '../lib/shared'
+import { countFailure } from '../stats/stats.service'
 import { createFixtures, type Fixtures } from '../sync/tables/fixtures'
 import {
   BTCPayError,
@@ -44,6 +44,11 @@ vi.mock('./btcpay', async (importOriginal) => {
     checkoutLink: (id: string) => `https://btcpay.example/i/${id}`,
   }
 })
+
+vi.mock('../stats/stats.service', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../stats/stats.service')>()),
+  countFailure: vi.fn(),
+}))
 
 vi.mock('./postfinance', () => ({
   postFinanceConfigured: vi.fn(() => true),
@@ -97,7 +102,6 @@ beforeEach(() => {
   })
   vi.mocked(invalidateInvoice).mockResolvedValue()
   vi.mocked(randomInt).mockReturnValue(0 as never)
-  vi.spyOn(log, 'error')
 })
 
 afterEach(async () => {
@@ -284,10 +288,10 @@ describe('the BTCPay webhook', () => {
     expect(await deliver(invoice, 'InvoicePaymentSettled')).toBe(200)
 
     expect(await paidUntil(userId)).toEqual(paidFor(1200))
-    expect(log.error).not.toHaveBeenCalled()
+    expect(countFailure).not.toHaveBeenCalled()
   })
 
-  it('tells an admin when more was paid to an invoice after it was credited', async () => {
+  it('counts it for an admin when more was paid to an invoice after it was credited', async () => {
     const userId = await fixtures.user({})
     const { invoice } = await bitcoinDeposit(userId)
     Object.assign(invoice, { status: 'Settled', settled: 1200 })
@@ -297,10 +301,10 @@ describe('the BTCPay webhook', () => {
     expect(await deliver(invoice, 'InvoicePaymentSettled')).toBe(200)
 
     expect(await paidUntil(userId)).toEqual(paidFor(1200))
-    expect(log.error).toHaveBeenCalledTimes(1)
+    expect(countFailure).toHaveBeenCalledTimes(1)
   })
 
-  it('credits nothing and tells an admin when the deposit was cancelled, or the account has lifetime', async () => {
+  it('credits nothing and counts it for an admin when the deposit was cancelled, or the account has lifetime', async () => {
     const cancelling = await fixtures.user({})
     const cancelled = await bitcoinDeposit(cancelling)
     await cancelDeposit(cancelling, cancelled.deposit.id)
@@ -315,7 +319,7 @@ describe('the BTCPay webhook', () => {
 
     expect(await paidUntil(cancelling)).toBeNull()
     expect(await paidUntil(lifetime)).toBeNull()
-    expect(log.error).toHaveBeenCalledTimes(2)
+    expect(countFailure).toHaveBeenCalledTimes(2)
   })
 
   it("asks BTCPay to retry when it can't be reached", async () => {
@@ -374,7 +378,7 @@ describe('settling open invoices', () => {
     await settleOpenInvoices()
 
     expect(await stored(deposit.id)).toBeUndefined()
-    expect(log.error).not.toHaveBeenCalled()
+    expect(countFailure).not.toHaveBeenCalled()
   })
 
   it("keeps an open invoice's deposit while BTCPay can't be reached", async () => {

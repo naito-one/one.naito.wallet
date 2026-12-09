@@ -2455,14 +2455,9 @@ export default {
        */
       description: 'चुनें कि "{name}" किस वॉलेट में इम्पोर्ट करना है।',
       /**
-       * Button below the list of wallets that creates a new wallet from the file, shown when the file may be a wallet export
+       * Button below the list of wallets that creates a new wallet from the file
        */
       newWallet: 'इस फ़ाइल से नया वॉलेट',
-      /**
-       * Shown in place of the list of wallets when the user has no wallet they may import into
-       */
-      noWallet:
-        'इम्पोर्ट करने के लिए आपके पास कोई वॉलेट नहीं है। पहले एक बनाएँ।',
     },
     importDropzone: {
       /**

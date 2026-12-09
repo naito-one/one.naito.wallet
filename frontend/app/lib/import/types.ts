@@ -1,6 +1,7 @@
 import type * as schema from '~/db/schema'
 import type { ClientSyncTable, Row } from '~/sync/registry'
 import { newIdKey } from '../uuid'
+import type { SqliteFile } from './sqlite'
 
 /**
  * Gives the rows a format builds their ids, from a key naming the source row, such as its id in the file. The same key always names the same row
@@ -19,14 +20,21 @@ export const RANDOM_IDS: IdSource = {
 }
 
 /**
- * File chosen by the user, as text and as parsed JSON. Parsed once for every format, because a file can be megabytes
+ * File chosen by the user, as text, as parsed JSON and as a SQLite database. Parsed once for every format, because a file can be megabytes
  */
 export interface ImportSource {
+  /**
+   * Empty for a SQLite database
+   */
   text: string
   /**
    * Parsed JSON. Undefined if the text isn't JSON
    */
   json: unknown
+  /**
+   * Null if the file isn't a SQLite database
+   */
+  sqlite: SqliteFile | null
 }
 
 /**

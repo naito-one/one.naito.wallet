@@ -1,5 +1,5 @@
 import { Duration } from 'luxon'
-import log from 'encore.dev/log'
+import { reportFailure } from '../stats/stats.service'
 import {
   chargeDueDeposits,
   deleteQueuedTokens,
@@ -16,17 +16,17 @@ async function run() {
   try {
     await chargeDueDeposits()
   } catch (err) {
-    log.error(err, 'Failed to charge the due renewals')
+    reportFailure('Failed to charge the due renewals', err)
   }
   try {
     await settleOpenInvoices()
   } catch (err) {
-    log.error(err, 'Failed to settle the open BTCPay invoices')
+    reportFailure('Failed to settle the open BTCPay invoices', err)
   }
   try {
     await deleteQueuedTokens()
   } catch (err) {
-    log.error(err, 'Failed to delete the queued tokens')
+    reportFailure('Failed to delete the queued tokens', err)
   }
 }
 

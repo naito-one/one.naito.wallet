@@ -2463,13 +2463,9 @@ export default {
        */
       description: 'Elija la cartera donde importar "{name}".',
       /**
-       * Button below the list of wallets that creates a new wallet from the file, shown when the file may be a wallet export
+       * Button below the list of wallets that creates a new wallet from the file
        */
       newWallet: 'Cartera nueva con este archivo',
-      /**
-       * Shown in place of the list of wallets when the user has no wallet they may import into
-       */
-      noWallet: 'No tiene ninguna cartera donde importar. Cree una primero.',
     },
     importDropzone: {
       /**

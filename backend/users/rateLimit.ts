@@ -1,6 +1,6 @@
 import { currentRequest } from 'encore.dev'
 import { APIError } from 'encore.dev/api'
-import log from 'encore.dev/log'
+import log from '../lib/log'
 import { Duration } from 'luxon'
 import { isIPv4, isIPv6 } from 'node:net'
 import { translated } from '../lib/errors'

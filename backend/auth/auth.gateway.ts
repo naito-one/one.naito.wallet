@@ -1,6 +1,7 @@
 import { APIError, Gateway, Header } from 'encore.dev/api'
 import { authHandler } from 'encore.dev/auth'
 import { findSession } from '../sessions/sessions.service'
+import { countFailure, recordActive } from '../stats/stats.service'
 
 interface AuthParams {
   authorization: Header<'Authorization'>
@@ -11,18 +12,29 @@ interface AuthData {
   sessionId: string
 }
 
+/**
+ * Refuse the request's token, and count it as a failure of the token
+ *
+ * Encore doesn't tell an auth handler which endpoint was called, so the refusal isn't counted as a request to it
+ */
+function refuse(message: string): APIError {
+  countFailure('Refused a session token', 401)
+  return APIError.unauthenticated(message)
+}
+
 const handleAuth = authHandler<AuthParams, AuthData>(
   async ({ authorization }) => {
     const token = authorization.match(/^Bearer (.+)$/)?.[1]
     if (!token) {
-      throw APIError.unauthenticated('expected a bearer token')
+      throw refuse('expected a bearer token')
     }
 
     const session = await findSession(token)
     if (!session) {
-      throw APIError.unauthenticated('invalid or expired session')
+      throw refuse('invalid or expired session')
     }
 
+    recordActive(session.id, session.userId)
     return { userID: session.userId, sessionId: session.id }
   },
 )

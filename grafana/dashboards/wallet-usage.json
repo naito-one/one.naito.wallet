@@ -1,0 +1,142 @@
+{
+  "uid": "wallet-usage",
+  "title": "Naito Wallet \u00b7 Usage",
+  "tags": ["naito-wallet"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "editable": true,
+  "refresh": "",
+  "time": {
+    "from": "now-90d",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "db",
+        "label": "Environment",
+        "type": "datasource",
+        "query": "grafana-postgresql-datasource",
+        "regex": "/Wallet/",
+        "current": {},
+        "hide": 0,
+        "refresh": 1
+      }
+    ]
+  },
+  "panels": [
+    {
+      "title": "Most active accounts in an hour, per day",
+      "type": "timeseries",
+      "description": "The busiest hour of each day",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${db}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${db}"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT date_trunc('day', hour) AS time, max(accounts) AS accounts, max(sessions) AS sessions FROM stats_active WHERE $__timeFilter(hour) GROUP BY 1 ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "pointSize": 5,
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      },
+      "options": {},
+      "id": 1
+    },
+    {
+      "title": "Requests per day, by hour of the day",
+      "type": "barchart",
+      "description": "Average over the range",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${db}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${db}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT lpad(extract(hour FROM hour)::int::text, 2, '0') AS \"hour (UTC)\", round(sum(count) / greatest(1, ($__unixEpochTo() - $__unixEpochFrom()) / 86400.0)) AS requests FROM stats_requests WHERE $__timeFilter(hour) GROUP BY 1 ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "xField": "hour (UTC)"
+      },
+      "id": 2
+    },
+    {
+      "title": "Requests per day, by day of the week",
+      "type": "barchart",
+      "description": "Average over the range, in UTC",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${db}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${db}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT extract(isodow FROM hour)::int || ' ' || to_char(hour, 'Dy') AS day, round(sum(count) / (greatest(1, ($__unixEpochTo() - $__unixEpochFrom()) / 86400.0) / 7)) AS requests FROM stats_requests WHERE $__timeFilter(hour) GROUP BY 1 ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "xField": "day"
+      },
+      "id": 3
+    }
+  ]
+}

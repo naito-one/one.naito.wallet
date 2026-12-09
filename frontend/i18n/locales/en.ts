@@ -2374,6 +2374,10 @@ export default {
        */
       records: '{count} record | {count} records',
       /**
+       * Shown in the import box of the wallet creation form once a spreadsheet is chosen, saying the user picks its rows on the next page
+       */
+      rowsLater: 'Choose the rows to import once the wallet is created',
+      /**
        * Tooltip of the button that forgets the chosen file, so another one can be chosen
        */
       clear: 'Choose another file',
@@ -2470,13 +2474,9 @@ export default {
        */
       description: 'Choose the wallet to import "{name}" into.',
       /**
-       * Button below the list of wallets that creates a new wallet from the file, shown when the file may be a wallet export
+       * Button below the list of wallets that creates a new wallet from the file
        */
       newWallet: 'New wallet from this file',
-      /**
-       * Shown in place of the list of wallets when the user has no wallet they may import into
-       */
-      noWallet: 'You have no wallet to import into. Create one first.',
     },
     importDropzone: {
       /**
@@ -2540,6 +2540,11 @@ export default {
        * Title of the import modal, followed by the name of the current step once the chosen file is ready
        */
       title: 'Importer',
+      /**
+       * Shown above the columns of a spreadsheet exported by the Money Manager app, pointing to its backup file, which imports with more details. ".mmbak" is the extension of that file
+       */
+      moneyManagerBackup:
+        'This Money Manager spreadsheet leaves out repeating transactions, and what a transfer adds to an account in another currency. Import its backup file (.mmbak) instead to keep everything.',
       steps: {
         /**
          * Title of the import modal while the user says what each column of the file holds
@@ -2685,8 +2690,10 @@ export default {
         description: 'Description',
         account: 'Account',
         category: 'Category',
+        subcategory: 'Subcategory',
         labels: 'Labels',
         currency: 'Currency',
+        kind: 'Income or expense',
       },
       /**
        * Heading above the fields saying how to read the file: which rows are headers, and how it writes dates and numbers

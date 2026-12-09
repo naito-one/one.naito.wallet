@@ -1,5 +1,5 @@
 import { and, eq, gt, inArray, lt, sql } from 'drizzle-orm'
-import log from 'encore.dev/log'
+import { reportFailure } from '../stats/stats.service'
 import { createHmac } from 'node:crypto'
 import { db, type Executor } from '../db/database'
 import { storeCancellations, storeSubscriptions, users } from '../db/schema'
@@ -140,7 +140,7 @@ export async function claimSubscription(
       await acknowledgeGoogleSubscription(subscription.id)
     } catch (err) {
       // the app claims again at its next start, within the 3 days Google gives
-      log.error(err, 'Failed to acknowledge a Google Play subscription')
+      reportFailure('Failed to acknowledge a Google Play subscription', err)
     }
   }
   return result
@@ -316,9 +316,9 @@ export async function cancelQueuedSubscriptions(
         .delete(storeCancellations)
         .where(eq(storeCancellations.purchaseToken, purchaseToken))
     } catch (err) {
-      log.error(
-        err,
+      reportFailure(
         'Failed to cancel the Google Play subscription of a deleted account',
+        err,
       )
       if (err instanceof StoreError && err.permanent) {
         // such as a subscription Google no longer knows. trying again gets the same answer

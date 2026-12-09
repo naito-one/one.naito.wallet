@@ -3,7 +3,7 @@ import createSubscriber from 'pg-listen'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import * as schema from './schema'
-import log from 'encore.dev/log'
+import log from '../lib/log'
 import { Changes } from '../sync/types'
 import { Duration } from 'luxon'
 import { isMainThread } from 'node:worker_threads'
@@ -71,7 +71,9 @@ export const lostNotificationHandlers = new Set<() => void>()
 
 // settles once the subscriber is connected. After a reconnection, it settles once every channel is listened to again
 let ready = subscriber.connect()
-ready.catch(log.error)
+ready.catch((err) =>
+  log.error(err, 'Failed to connect the notification listener'),
+)
 // settles `ready` after a reconnection. Unset while connected
 let reconnected: (() => void) | undefined
 

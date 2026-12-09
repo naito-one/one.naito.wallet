@@ -408,6 +408,18 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 ---
 
+### Observability
+
+**Encore's own logs, or any log line per request.** Encore writes a line per request with the id of the account that made it, so the servers run with `ENCORE_LOG=off` and `ENCORE_NOLOG`, and `backend/lib/log.ts` writes only errors and a few events, with every id scrubbed. The cost is that one user's failed request can't be looked up afterwards: it has to be reproduced, or found through the failure counts.
+
+**Failures per hour.** In a quiet hour, one failure of a rarely used endpoint could point at the one account that used it then, so failures are counted per day, and only the totals of every request are per hour.
+
+**A metrics stack such as Prometheus and Loki.** The totals are a few rows an hour in the database the app already has, which Grafana reads directly. Another stack would be another thing to run, back up and keep out of the users' data.
+
+**Storing who did what, to find abusive accounts.** The live view needs an account and its request counts, which is exactly what the totals must never hold, so it lives in the server's memory for 15 minutes and is gone at the next deploy.
+
+---
+
 ### Importing rows
 
 **Keeping import templates with the wallet.** Everyone the wallet is shared with would see how the owner reads their bank statements, and a template would only help in one wallet. They live in the user's domain instead, sealed under the user key, which costs re-sealing them on a password change.
@@ -439,6 +451,8 @@ Things the design does not defend against, or pays for, on purpose. None of thes
 **A user's storage count is approximate.** Rows are measured before Postgres compresses them, so compressible data counts for more than it takes until cleanup measures the wallet again. A grant counts for the stream that wrote it, which may be the grantee's rather than the wallet owner's. None of these moves the count by more than a few megabytes, which is all the limit needs.
 
 **On VPS Lite, the Bitcoin node can slow the wallet's database for an hour at a time.** Two 4-hour benchmarks in November 2026 ran a wallet load of 20 commits and 20 reads a second next to the node. That is about twice the busiest-hour bursts we expect at 5,000 accounts. In quiet periods, commits took 2 ms at p50 and 6 ms at p99, but on 3 to 10 % of seconds a commit took over 100 ms, and some took several seconds. The host's own noise explains part of that, since VPS Lite guarantees no resources. The rest is the node: its 14 GB chainstate doesn't fit in the page cache, so a block spending uncached coins makes it read 20 to 44 GB. One such run of blocks saturated the disk for 40 minutes, with blocks taking up to 12 minutes and commits up to 7 s. We accept this, cap the node's reads and raise its `dbcache` as `self-hosting.md` describes, and move to VPS Cloud, with 12 GB and guaranteed resources, at 20 active users. Those settings and the kernel's readahead, reclaim and TRIM settings were chosen to suit both machines, since production can't be stress-tested.
+
+**The server statistics undercount a little.** A container counts in memory and writes every minute, so a deploy loses up to a minute of counts. During the hour of a deploy, the old and the new container count their own active sessions and accounts, and only the larger count is kept. A request Encore refuses before any service runs isn't counted at all, such as a body that doesn't decode, and one refused for its token only counts as a failure of the token, without its endpoint, since Encore doesn't tell the auth handler which endpoint was called. A sync stream counts as one request, in the minute it closes.
 
 **Accounts of one currency can end up with different rates or decimals.** Saving an account sets its rate and decimals on every account of the same currency this device holds, and two devices doing so concurrently, or one that has not yet received an account, leave them apart under last-write-wins. The next save of any of them sets them equal again.
 

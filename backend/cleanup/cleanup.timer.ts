@@ -1,5 +1,6 @@
 import { Duration } from 'luxon'
-import log from 'encore.dev/log'
+import log from '../lib/log'
+import { reportFailure } from '../stats/stats.service'
 import { cleanUp } from './cleanup.service'
 
 /**
@@ -15,7 +16,7 @@ async function run() {
       log.info('Skipped the cleanup, another node is running it')
     }
   } catch (err) {
-    log.error(err, 'Failed to clean up')
+    reportFailure('Failed to clean up', err)
   }
 }
 

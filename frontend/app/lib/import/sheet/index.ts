@@ -1,6 +1,6 @@
 import { parseCurrency } from '../../currencies'
 import { addMoney, negateMoney, type Money } from '../../money'
-import type { Role } from './keywords'
+import { words, type Role } from './keywords'
 import type { Sheet } from './read'
 import { cleanText } from './text'
 import {
@@ -17,6 +17,7 @@ export { ROLES, type Role } from './keywords'
 export {
   SPREADSHEET_EXTENSIONS,
   SPREADSHEET_FORMATS,
+  readArchiveSheets,
   readSheets,
   type Sheet,
 } from './read'
@@ -53,8 +54,20 @@ export interface SourceRow {
   description: string | null
   account: string | null
   category: string | null
+  /**
+   * Category inside `category`
+   */
+  subcategory: string | null
   labels: string[]
   currency: string | null
+  /**
+   * True if the file marks the row as a transfer between two accounts
+   */
+  transfer: boolean
+  /**
+   * Account at the other end of a transfer, when the file names it
+   */
+  toAccount: string | null
   /**
    * The payee and description cells as written, before any cleanup. `importedId` derives the record's id from them
    */
@@ -71,6 +84,19 @@ function cellText(cell: Cell | undefined): string | null {
     .replace(/^'(?=[=+\-@\t\r'])/, '')
   return text === '' ? null : text
 }
+
+/**
+ * Sign of the amount and whether the row is a transfer, by value of the `kind` column. Each key is the value's `words`, joined by spaces
+ */
+const KINDS: Readonly<Record<string, { sign: 1 | -1; transfer: boolean }>> = {
+  income: { sign: 1, transfer: false },
+  expense: { sign: -1, transfer: false },
+  'transfer out': { sign: -1, transfer: true },
+  'transfer in': { sign: 1, transfer: true },
+}
+
+// how YNAB writes the payee of a transfer
+const TRANSFER_PAYEE = /^transfer\s*:\s*(.+)$/i
 
 /**
  * Read the rows of `sheet` below its header, skipping empty ones
@@ -137,6 +163,25 @@ export function readRows(sheet: Sheet, settings: ReadSettings): SourceRow[] {
       payee ??= cleaned.payee
       description = cleaned.description
     }
+    let category = textOf(cells, 'category')
+    let subcategory = textOf(cells, 'subcategory')
+    let toAccount: string | null = null
+    const kind = KINDS[words(textOf(cells, 'kind') ?? '').join(' ')]
+    if (kind && value !== null) {
+      const positive = value.startsWith('-') ? negateMoney(value) : value
+      value = kind.sign < 0 ? negateMoney(positive) : positive
+    }
+    if (kind?.transfer) {
+      // the category column names the other account
+      toAccount = category
+      category = null
+      subcategory = null
+    }
+    const transferTo = payee && TRANSFER_PAYEE.exec(payee)?.[1]
+    if (transferTo) {
+      toAccount = transferTo.trim()
+      payee = null
+    }
     return {
       index,
       datetime: parseDate(
@@ -147,12 +192,15 @@ export function readRows(sheet: Sheet, settings: ReadSettings): SourceRow[] {
       payee,
       description,
       account: textOf(cells, 'account'),
-      category: textOf(cells, 'category'),
+      category,
+      subcategory: category ? subcategory : null,
       labels: (textOf(cells, 'labels') ?? '')
         .split(/[,;|\n]/)
         .map((label) => label.trim())
         .filter(Boolean),
       currency: currencyOf(cells),
+      transfer: Boolean(kind?.transfer || transferTo),
+      toAccount,
       text,
     }
   })

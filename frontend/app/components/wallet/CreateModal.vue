@@ -6,11 +6,8 @@ import {
   standardDecimals,
 } from '~/lib/currencies'
 import { TRANSFERS } from '~/lib/categories'
-import {
-  MAX_IMPORT_BYTES,
-  detectImport,
-  importFormatLabel,
-} from '~/lib/import/registry'
+import { IMPORT_ACCEPT, readImportFile } from '~/lib/import/file'
+import { importFormatLabel } from '~/lib/import/registry'
 import {
   ImportError,
   type ImportDetection,
@@ -52,6 +49,8 @@ const currencyPicked = ref(false)
 const file = ref<File | null>(null)
 // shallow, because a detection holds the whole file
 const detection = shallowRef<ImportDetection | null>(null)
+// a chosen spreadsheet. The user picks its rows on the import page, once the wallet exists
+const spreadsheet = shallowRef<File | null>(null)
 const failure = ref<ImportFailure | null>(null)
 const reading = ref(false)
 
@@ -74,6 +73,7 @@ function reset() {
 function clear() {
   file.value = null
   detection.value = null
+  spreadsheet.value = null
   failure.value = null
 }
 
@@ -86,25 +86,27 @@ watch(open, reset)
  */
 async function read(chosen: File | null | undefined) {
   detection.value = null
+  spreadsheet.value = null
   failure.value = null
   // a read still running is for a file no longer chosen
   reading.value = false
   if (!chosen) {
     return
   }
-  if (chosen.size > MAX_IMPORT_BYTES) {
-    failure.value = 'tooLarge'
-    return
-  }
   reading.value = true
   // draw the dropzone as loading before reading a possibly large file
   await runAfterRedraw()
   try {
-    const found = detectImport(await chosen.text())
+    const read = await readImportFile(chosen)
     // the user may have chosen another file meanwhile
     if (file.value !== chosen) {
       return
     }
+    if (read.kind === 'sheet') {
+      spreadsheet.value = chosen
+      return
+    }
+    const found = read.detection
     detection.value = found
     if (!state.name && found.wallet.name) {
       state.name = found.wallet.name
@@ -136,7 +138,7 @@ async function read(chosen: File | null | undefined) {
 
 watch(file, read)
 
-// a wallet export another app opened with the app, for a new wallet
+// a file another app opened with the app, for a new wallet
 watch(
   () => incomingFile.value?.target,
   async (target) => {
@@ -169,7 +171,7 @@ const otherCurrencies = computed(
 const formatName = computed(() => {
   const found = detection.value
   if (!found) {
-    return ''
+    return spreadsheet.value?.name ?? ''
   }
   const label = importFormatLabel(found.formatName)
   return found.formatVersion === null
@@ -193,10 +195,16 @@ async function onSubmit() {
     // name the transfers category in the user's language, like the record list
     const categoryNames = { [TRANSFERS]: t('general.transfer') }
     const found = detection.value
+    const sheet = spreadsheet.value
     if (found) {
       await importWallet(found, state, categoryNames)
     } else {
-      await createWallet(state, categoryNames)
+      const id = await createWallet(state, categoryNames)
+      if (sheet) {
+        // the import page opens the file once the wallet is loaded
+        incomingFile.value = { file: sheet, target: id, created: true }
+        await navigateTo(`/wallets/${id}/import`)
+      }
     }
     open.value = false
   } catch (e) {
@@ -246,7 +254,7 @@ async function onSubmit() {
           </p>
 
           <div
-            v-if="detection"
+            v-if="detection || spreadsheet"
             class="bg-elevated mt-2 flex items-center gap-3 rounded-md p-3"
           >
             <UIcon
@@ -256,10 +264,12 @@ async function onSubmit() {
             <div class="flex w-0 grow flex-col">
               <span class="truncate">{{ formatName }}</span>
               <span class="text-muted text-sm">{{
-                $t(
-                  'components.walletCreateModal.records',
-                  detection.recordCount,
-                )
+                detection
+                  ? $t(
+                      'components.walletCreateModal.records',
+                      detection.recordCount,
+                    )
+                  : $t('components.walletCreateModal.rowsLater')
               }}</span>
             </div>
             <IconButton
@@ -275,7 +285,7 @@ async function onSubmit() {
             v-else
             v-model="file"
             class="mt-2"
-            accept=".json,application/json"
+            :accept="IMPORT_ACCEPT"
             :reading="reading"
           />
 
@@ -307,7 +317,7 @@ async function onSubmit() {
           </UButton>
           <UButton type="submit" block :loading="busy || reading">
             {{
-              detection
+              detection || spreadsheet
                 ? $t('components.walletCreateModal.import')
                 : $t('components.walletCreateModal.create')
             }}

@@ -1,5 +1,5 @@
 import { type PGliteWithLive } from '@electric-sql/pglite/live'
-import { eq } from 'drizzle-orm'
+import { and, eq, not } from 'drizzle-orm'
 import { ref, watch, watchEffect } from 'vue'
 import {
   afterAll,
@@ -48,6 +48,7 @@ import {
   claimLocalWallets,
   createWallet,
   deleteWallet,
+  deleteWalletIfEmpty,
   forkWallet,
   detachWalletsFromAccount,
 } from '../lib/wallet'
@@ -4730,6 +4731,49 @@ describe('creating a wallet', () => {
       .from(schema.keySources)
       .where(eq(schema.keySources.walletId, walletId))
     expect(source).toMatchObject({ grantId: grant!.id, grantedBy: USER })
+  })
+  describe('for a spreadsheet the user then cancels', () => {
+    const create = async () => {
+      const walletId = await createWallet({
+        name: 'Travel',
+        currency: 'CHF',
+        decimals: 2,
+      })
+      const [held] = await db
+        .select()
+        .from(schema.walletGrants)
+        .where(eq(schema.walletGrants.walletId, walletId))
+      return { walletId, held }
+    }
+    const live = (walletId: string) =>
+      db
+        .select()
+        .from(schema.wallets)
+        .where(
+          and(eq(schema.wallets.id, walletId), not(schema.wallets.deleted)),
+        )
+
+    it('deletes the wallet while it is still empty', async () => {
+      const { walletId, held } = await create()
+
+      expect(await deleteWalletIfEmpty(walletId, held)).toBe(true)
+      expect(await live(walletId)).toEqual([])
+    })
+
+    it('keeps the wallet once another device added to it', async () => {
+      const { walletId, held } = await create()
+      await db.insert(schema.accounts).values({
+        walletId,
+        name: 'Cash',
+        color: 'red',
+        currency: 'CHF',
+        rate: '1',
+        created: JANUARY,
+      })
+
+      expect(await deleteWalletIfEmpty(walletId, held)).toBe(false)
+      expect(await live(walletId)).toHaveLength(1)
+    })
   })
 })
 

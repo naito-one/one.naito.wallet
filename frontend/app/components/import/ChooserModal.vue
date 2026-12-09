@@ -31,13 +31,6 @@ const open = computed({
 })
 useModalHistory(open)
 
-/**
- * True if the file may be a wallet export, the only kind of file a new wallet starts from
- */
-const exported = computed(() =>
-  /\.json$/i.test(incomingFile.value?.file.name ?? ''),
-)
-
 async function choose(target: string) {
   if (!incomingFile.value) {
     return
@@ -68,19 +61,16 @@ async function choose(target: string) {
           @click="choose(item.wallet.id)"
         />
         <UButton
-          v-if="exported"
           icon="material-symbols:add-rounded"
           block
           :label="$t('components.importChooserModal.newWallet')"
           @click="choose('new')"
         />
-        <template v-if="!writable.length">
-          <!-- the height and corners of one wallet's button, which app.config.ts sets to py-2 and leading-5 -->
-          <USkeleton v-if="loading" class="order-first h-9 w-full rounded-md" />
-          <p v-else-if="!exported" class="text-muted text-sm">
-            {{ $t('components.importChooserModal.noWallet') }}
-          </p>
-        </template>
+        <!-- the height and corners of one wallet's button, which app.config.ts sets to py-2 and leading-5 -->
+        <USkeleton
+          v-if="!writable.length && loading"
+          class="order-first h-9 w-full rounded-md"
+        />
       </div>
     </template>
   </UModal>

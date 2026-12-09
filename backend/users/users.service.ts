@@ -1,4 +1,4 @@
-import log from 'encore.dev/log'
+import { reportFailure } from '../stats/stats.service'
 import {
   and,
   eq,
@@ -430,7 +430,7 @@ async function deleteTokensNow(tokenIds: number[]): Promise<boolean> {
   try {
     return (await deleteQueuedTokens(tokenIds)).length === 0
   } catch (err) {
-    log.error(err, 'Failed to delete the tokens of cancelled deposits')
+    reportFailure('Failed to delete the tokens of cancelled deposits', err)
     return false
   }
 }
@@ -448,9 +448,9 @@ async function cancelSubscriptionsNow(
   try {
     return (await cancelQueuedSubscriptions(purchaseTokens)).length === 0
   } catch (err) {
-    log.error(
-      err,
+    reportFailure(
       'Failed to cancel the Google Play subscriptions of a deleted account',
+      err,
     )
     return false
   }

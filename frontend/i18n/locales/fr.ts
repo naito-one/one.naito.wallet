@@ -2467,14 +2467,9 @@ export default {
       description:
         'Choisissez le portefeuille dans lequel importer « {name} ».',
       /**
-       * Button below the list of wallets that creates a new wallet from the file, shown when the file may be a wallet export
+       * Button below the list of wallets that creates a new wallet from the file
        */
       newWallet: 'Nouveau portefeuille depuis ce fichier',
-      /**
-       * Shown in place of the list of wallets when the user has no wallet they may import into
-       */
-      noWallet:
-        "Vous n'avez aucun portefeuille où importer. Créez-en un d'abord.",
     },
     importDropzone: {
       /**

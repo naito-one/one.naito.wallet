@@ -96,6 +96,8 @@ const busy = ref(false)
 
 // spreadsheet only
 const sheetName = ref('')
+// true for Money Manager's spreadsheet. Its backup file holds more
+const moneyManager = ref(false)
 const settings = ref<ReadSettings>({
   header: -1,
   roles: [],
@@ -187,12 +189,14 @@ async function useSheet(
   forgetRows()
   const chosen = sheet.value!
   const { layout, template: found } = detected ?? (await detect(chosen))
+  moneyManager.value = layout.moneyManager
   settings.value = {
     header: layout.header,
     roles: layout.roles,
     dateOrder: layout.dateOrder ?? 'dmy',
     decimal: layout.decimal ?? '.',
-    cleanText: true,
+    // a file with a payee column has its payee already
+    cleanText: !layout.roles.includes('payee'),
   }
   autoCategorise.value = true
   template.value = found
@@ -264,26 +268,35 @@ watch(
 )
 
 /**
- * Get the first sheet one of the user's templates reads. Without one, get the first sheet holding something, since workbooks often start with a cover sheet
+ * Get the first sheet one of the user's templates reads. Without one, get the first sheet with dates and amounts, since workbooks often start with a cover sheet or a budget
  */
 async function firstSheet(sheets: Sheet[]) {
   const filled = sheets.filter((one) => one.rows.length > 1)
+  const detections = []
   for (const one of filled) {
     const detected = await detect(one)
     if (detected.template) {
       return { name: one.name, detected }
     }
+    detections.push({ name: one.name, detected })
   }
-  return { name: (filled[0] ?? sheets[0]!).name, detected: undefined }
+  return (
+    detections.find(({ detected }) => readable(detected.layout.roles)) ??
+    detections[0] ?? { name: sheets[0]!.name, detected: undefined }
+  )
 }
 
-const readable = computed(
-  () =>
-    settings.value.roles.includes('date') &&
-    ['amount', 'credit', 'debit'].some((role) =>
-      settings.value.roles.includes(role as ReadSettings['roles'][number]),
-    ),
-)
+/**
+ * Returns true if `roles` read a date and an amount, which every record needs
+ */
+function readable(roles: ReadSettings['roles']) {
+  return (
+    roles.includes('date') &&
+    roles.some((role) => ['amount', 'credit', 'debit'].includes(role))
+  )
+}
+
+const readsRecords = computed(() => readable(settings.value.roles))
 
 async function toMapping() {
   if (!sheet.value) {
@@ -408,7 +421,7 @@ const uncategorised = computed(
 )
 
 const blocker = computed(() => {
-  if (step.value === 'columns' && !readable.value) {
+  if (step.value === 'columns' && !readsRecords.value) {
     return t('components.importRowsModal.needsColumns')
   }
   if (step.value === 'rows' && uncategorised.value > 0) {
@@ -533,6 +546,14 @@ const lg = useBreakpoint('lg')
             />
           </UFormField>
 
+          <UAlert
+            v-if="moneyManager"
+            color="neutral"
+            variant="soft"
+            icon="material-symbols:info-outline-rounded"
+            :description="$t('components.importRowsModal.moneyManagerBackup')"
+          />
+
           <ImportColumns v-model="settings" :sheet="sheet" />
 
           <USwitch
@@ -647,7 +668,7 @@ const lg = useBreakpoint('lg')
               v-if="step === 'columns'"
               block
               :loading="busy"
-              :disabled="!readable"
+              :disabled="!readsRecords"
               @click="advance(toMapping)"
             >
               {{ $t('components.importRowsModal.next') }}

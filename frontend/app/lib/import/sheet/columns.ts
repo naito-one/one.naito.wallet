@@ -1,4 +1,9 @@
-import { headerMeanings, type HeaderMeaning, type Role } from './keywords'
+import {
+  headerMeanings,
+  words,
+  type HeaderMeaning,
+  type Role,
+} from './keywords'
 import type { Sheet } from './read'
 import {
   guessDateOrder,
@@ -27,6 +32,55 @@ export interface Layout {
    * Null if the amounts read either way
    */
   decimal: DecimalMark | null
+  /**
+   * True for the spreadsheet Money Manager exports. Its backup file holds more, such as the amount a transfer adds to the other account
+   */
+  moneyManager: boolean
+}
+
+/**
+ * Headers of the spreadsheet Money Manager exports, as `words` reads them. The empty one is the code of the main currency, and its column holds the amount in that currency
+ */
+const MONEY_MANAGER_HEADERS = [
+  'date',
+  'account',
+  'category',
+  'subcategory',
+  'note',
+  '',
+  'income expense',
+  'tag',
+  'description',
+  'amount',
+  'currency',
+  'account',
+]
+
+// the note of a Money Manager record is who it was paid to. The last column is the amount in the account's currency. We ignore the Amount and Currency columns, because Currency is always the main currency, even when Amount is not
+const MONEY_MANAGER_ROLES: Role[] = [
+  'date',
+  'account',
+  'category',
+  'subcategory',
+  'payee',
+  'ignore',
+  'kind',
+  'labels',
+  'description',
+  'ignore',
+  'ignore',
+  'amount',
+]
+
+function isMoneyManager(headers: Cell[]): boolean {
+  return (
+    headers.length === MONEY_MANAGER_HEADERS.length &&
+    MONEY_MANAGER_HEADERS.every(
+      (expected, c) =>
+        expected === '' ||
+        words(String(headers[c] ?? '')).join(' ') === expected,
+    )
+  )
 }
 
 // rows of data the detection reads. Enough to tell the columns apart
@@ -108,6 +162,8 @@ function fits(meaning: HeaderMeaning, cells: Cell[]): boolean {
       return share(cells, isAmount) >= CONFIRMS
     case 'currency':
       return share(cells, isCurrencyName) >= CONFIRMS
+    case 'kind':
+      return share(cells, isText) >= CONFIRMS
     default:
       return true
   }
@@ -131,26 +187,45 @@ function assignRoles(
   body: Cell[][],
 ): Role[] {
   const roles: Role[] = columns.map(() => 'ignore')
-  const meanings = columns.map((cells, c) => {
+  const matches = columns.map((cells, c) => {
     const header = headers[c]
     return typeof header === 'string'
-      ? headerMeanings(header).find((meaning) => fits(meaning, cells))
+      ? headerMeanings(header).find((match) => fits(match.meaning, cells))
       : undefined
   })
-  const take = (c: number, role: Role) => {
-    if (!roles.includes(role)) {
-      roles[c] = role
-    }
-  }
+  const meanings = matches.map((match) => match?.meaning)
   const valueDate = meanings.indexOf('valueDate')
   if (valueDate !== -1) {
     roles[valueDate] = 'date'
   }
-  meanings.forEach((meaning, c) => {
-    if (meaning && meaning !== 'balance' && meaning !== 'valueDate') {
-      take(c, meaning)
+  // with a category group, the category column holds the categories inside each group
+  const grouped = meanings.includes('categoryGroup')
+  const roleOf = (meaning: HeaderMeaning): Role | null => {
+    switch (meaning) {
+      case 'balance':
+      case 'valueDate':
+        return null
+      case 'categoryGroup':
+        return 'category'
+      case 'category':
+        return grouped ? 'subcategory' : 'category'
+      default:
+        return meaning
     }
-  })
+  }
+  // a header that is nothing but the name of a role gets it first, so "Category" beats "Category Group/Category"
+  const order = columns
+    .map((_, c) => c)
+    .sort(
+      (a, b) =>
+        Number(Boolean(matches[b]?.exact)) - Number(Boolean(matches[a]?.exact)),
+    )
+  for (const c of order) {
+    const role = meanings[c] && roleOf(meanings[c])
+    if (role && !roles.includes(role)) {
+      roles[c] = role
+    }
+  }
 
   const unread = (c: number) => meanings[c] === undefined
   const free = (role: Role) => !roles.includes(role)
@@ -219,7 +294,10 @@ export function analyseSheet(sheet: Sheet): Layout {
     body.map((row) => row[c] ?? null).filter(filled),
   )
   const headers = header === -1 ? [] : sheet.rows[header]!
-  const roles = assignRoles(columns, headers, body)
+  const moneyManager = isMoneyManager(headers)
+  const roles = moneyManager
+    ? [...MONEY_MANAGER_ROLES]
+    : assignRoles(columns, headers, body)
 
   const cellsOf = (...wanted: Role[]) =>
     columns.filter((_, c) => wanted.includes(roles[c]!)).flat()
@@ -229,5 +307,6 @@ export function analyseSheet(sheet: Sheet): Layout {
     roles,
     dateOrder: dates.length > 0 ? guessDateOrder(dates) : null,
     decimal: guessDecimal(cellsOf('amount', 'credit', 'debit')),
+    moneyManager,
   }
 }

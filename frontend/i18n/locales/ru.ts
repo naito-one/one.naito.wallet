@@ -2461,13 +2461,9 @@ export default {
        */
       description: 'Выберите кошелёк, в который импортировать «{name}».',
       /**
-       * Button below the list of wallets that creates a new wallet from the file, shown when the file may be a wallet export
+       * Button below the list of wallets that creates a new wallet from the file
        */
       newWallet: 'Новый кошелёк из этого файла',
-      /**
-       * Shown in place of the list of wallets when the user has no wallet they may import into
-       */
-      noWallet: 'Нет кошелька для импорта. Сначала создайте его.',
     },
     importDropzone: {
       /**

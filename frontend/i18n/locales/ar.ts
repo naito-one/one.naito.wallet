@@ -2446,13 +2446,9 @@ export default {
        */
       description: 'اختر المحفظة التي سيُستورد إليها «{name}».',
       /**
-       * Button below the list of wallets that creates a new wallet from the file, shown when the file may be a wallet export
+       * Button below the list of wallets that creates a new wallet from the file
        */
       newWallet: 'محفظة جديدة من هذا الملف',
-      /**
-       * Shown in place of the list of wallets when the user has no wallet they may import into
-       */
-      noWallet: 'ليست لديك محفظة للاستيراد إليها. أنشئ واحدة أولًا.',
     },
     importDropzone: {
       /**

@@ -1,16 +1,17 @@
 <script setup lang="ts">
-import { IMPORT_FORMATS, PLANNED_IMPORT_FORMATS } from '~/lib/import/registry'
+import {
+  IMPORT_FORMATS,
+  PLANNED_IMPORT_FORMATS,
+  SPREADSHEET_APPS,
+} from '~/lib/import/registry'
+import { SPREADSHEET_FORMATS } from '~/lib/import/sheet'
 import type { ImportFailure } from '~/lib/import/types'
 
-const { failure, first = [] } = defineProps<{
+const { failure } = defineProps<{
   /**
    * Why the chosen file could not be read. Null to list the supported formats instead
    */
   failure: ImportFailure | null
-  /**
-   * Formats listed before the wallet formats
-   */
-  first?: string[]
 }>()
 
 const { t } = useI18n()
@@ -20,8 +21,9 @@ const { t } = useI18n()
  */
 const formats = computed(() =>
   [
-    ...first,
+    ...SPREADSHEET_FORMATS,
     ...IMPORT_FORMATS.map((format) => format.label),
+    ...SPREADSHEET_APPS,
     ...PLANNED_IMPORT_FORMATS.map((format) =>
       t('components.importDropzoneNote.planned', { format }),
     ),

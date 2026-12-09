@@ -1,6 +1,6 @@
 import { api, APIError, ErrCode } from 'encore.dev/api'
 import { getAuthData } from '~encore/auth'
-import log from 'encore.dev/log'
+import log from '../lib/log'
 import { getSyncDomainType } from './registry'
 import {
   runSyncStream,

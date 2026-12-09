@@ -6,12 +6,23 @@ import type { LocalDb, LocalTx } from '~/sync/store'
 import { nameColor, queryChunks } from '~/utils'
 import {
   categoryDepth,
+  findKeyedCategory,
   MAX_CATEGORY_DEPTH,
   NEW_CATEGORY_COLOR,
   NEW_CATEGORY_ICON,
+  TRANSFERS,
 } from '../categories'
 import { parseCurrency, standardDecimals } from '../currencies'
-import { moneyDecimals, moneyToNumber, type Money } from '../money'
+import {
+  addMoney,
+  isZeroMoney,
+  moneyDecimals,
+  moneySign,
+  moneyToNumber,
+  negateMoney,
+  type Money,
+} from '../money'
+import { convertMoney } from '../rates'
 import { insertRecords } from '../records'
 import { derivedId, newIdKey } from '../uuid'
 import { createCategoriser, type Categoriser } from './categorise'
@@ -100,6 +111,10 @@ export interface DraftRecord {
   transferId: string | null
   debtId: string | null
   plannedId: string | null
+  /**
+   * True for a transfer half we add because the file holds only the other half. Its value is the opposite of the first record's, converted to its account's currency. Its id is derived from the first record's id
+   */
+  counterpart: boolean
 }
 
 /**
@@ -218,7 +233,17 @@ function sameName(a: string, b: string): boolean {
 }
 
 /**
- * List the accounts, categories and labels the rows of a spreadsheet name, each by its name
+ * Get the id of a spreadsheet row's category among `sheetSources`: its name, or the names of the category and its subcategory
+ */
+// as JSON, so a category named "A/B" stays apart from the subcategory B of A
+function sheetCategory(row: SourceRow): string | null {
+  return row.category && row.subcategory
+    ? JSON.stringify([row.category, row.subcategory])
+    : row.category
+}
+
+/**
+ * List the accounts, categories and labels the rows of a spreadsheet name, each by its name. A subcategory is listed under the name of its category and its own, with its category as parent
  *
  * Rows without an account are listed under the empty name, and go into whichever account the user picks for it
  */
@@ -231,8 +256,23 @@ export function sheetSources(rows: SourceRow[]): Sources {
     const account = accounts.get(name) ?? { id: name, name, currency: null }
     account.currency ??= row.currency
     accounts.set(name, account)
+    if (row.toAccount && !accounts.has(row.toAccount)) {
+      accounts.set(row.toAccount, {
+        id: row.toAccount,
+        name: row.toAccount,
+        currency: null,
+      })
+    }
     if (row.category) {
       categories.set(row.category, { id: row.category, name: row.category })
+    }
+    const id = sheetCategory(row)
+    if (id && row.subcategory) {
+      categories.set(id, {
+        id,
+        name: row.subcategory,
+        categoryId: row.category,
+      })
     }
     for (const label of row.labels) {
       labels.set(label, { id: label, name: label })
@@ -557,6 +597,12 @@ export async function reviewDrafts(
       (account) => [account.id!, account.currency] as const,
     ),
   ])
+  const accountRate = new Map([
+    ...own.accounts.map((account) => [account.id, account.rate] as const),
+    ...[...created.accounts.values()].map(
+      (account) => [account.id!, account.rate ?? wallet.rate] as const,
+    ),
+  ])
   const now = new Date()
   const labelsOf = (draft: DraftRecord) =>
     draft.labels.flatMap((label) => target('labels', label) ?? [])
@@ -579,10 +625,20 @@ export async function reviewDrafts(
         shown,
       }
     }
-    const records = draft.map((record) => {
+    const records: ResolvedRecord[] = []
+    for (const record of draft) {
       const recordAccount = target('accounts', record.account)!
+      const source = records[0]
       let id = record.id
-      if (!id) {
+      let value = record.value!
+      if (record.counterpart && source) {
+        id = derivedId(wallet.idKey, JSON.stringify(['counterpart', source.id]))
+        value = convertMoney(
+          negateMoney(source.value),
+          accountRate.get(source.accountId) ?? wallet.rate,
+          accountRate.get(recordAccount) ?? wallet.rate,
+        )
+      } else if (!id) {
         const identity = JSON.stringify([
           recordAccount,
           record.datetime,
@@ -593,22 +649,28 @@ export async function reviewDrafts(
         seen.set(identity, n + 1)
         id = importedId(wallet.idKey, recordAccount, record, n)
       }
-      return {
+      records.push({
         id,
         accountId: recordAccount,
         categoryId:
           (record.category && target('categories', record.category)) ||
-          categorise({ ...record, value: record.value! }),
+          categorise({ ...record, value }),
         labelIds: labelsOf(record),
         datetime: record.datetime!,
-        value: record.value!,
+        value,
         payee: record.payee,
         description: record.description,
         transferId: record.transferId,
         debtId: record.debtId,
         plannedId: record.plannedId,
-      }
-    })
+      })
+    }
+    // a row of two records is a transfer
+    const [out, into] = records
+    if (out && into) {
+      out.transferId ??= into.id
+      into.transferId ??= out.id
+    }
     const currency = accountCurrency.get(accountId)
     return {
       key,
@@ -651,7 +713,7 @@ export async function reviewDrafts(
 /**
  * Set the status of each row the wallet already holds, and uncheck it
  *
- * A row matches a stored record or planned payment by id, then a stored record by content. A record entered by hand with the same amount a few days away makes the nearest row a possible duplicate. Each record matches one row at most
+ * A row matches stored records or a planned payment by the ids of all its records, then a stored record by content. A record entered by hand with the same amount a few days away makes the nearest row a possible duplicate. Each record matches one row at most
  */
 async function markStored(tx: LocalDb | LocalTx, rows: ReviewedRow[]) {
   const readable = rows.filter((row) => row.status === 'new')
@@ -659,7 +721,8 @@ async function markStored(tx: LocalDb | LocalTx, rows: ReviewedRow[]) {
     return
   }
   const byId = new Map<string, boolean>()
-  for (const chunk of queryChunks(readable.map((row) => row.records[0]!.id))) {
+  const ids = readable.flatMap((row) => row.records.map((record) => record.id))
+  for (const chunk of queryChunks(ids)) {
     const stored = await tx
       .select({ id: schema.records.id, deleted: schema.records.deleted })
       .from(schema.records)
@@ -699,10 +762,19 @@ async function markStored(tx: LocalDb | LocalTx, rows: ReviewedRow[]) {
     }
   }
   for (const row of readable) {
-    const id = row.records[0]!.id
-    if (byId.has(id)) {
-      set(row, byId.get(id) ? 'deleted' : 'imported', id)
+    // a planned row is stored as one planned payment, under the id of its first record
+    const rowIds = (row.planned ? row.records.slice(0, 1) : row.records).map(
+      (record) => record.id,
+    )
+    const held = rowIds.filter((id) => byId.has(id))
+    if (held.length === 0) {
+      continue
     }
+    // importing the row again restores a deleted or missing half of a transfer
+    const whole =
+      held.length === rowIds.length && held.every((id) => !byId.get(id))
+    set(row, whole ? 'imported' : 'deleted')
+    held.forEach((id) => taken.add(id))
   }
   const sameValue = (record: schema.Record, row: ReviewedRow) =>
     record.accountId === row.records[0]!.accountId &&
@@ -762,28 +834,121 @@ export async function reviewSheet(
   for (const account of sources.accounts) {
     account.name ||= options.unnamedAccount ?? ''
   }
+  const transfers = await findKeyedCategory(tx, options.wallet.id, TRANSFERS)
   return reviewDrafts(tx, {
     wallet: options.wallet,
     sources,
     decisions: options.decisions,
     autoCategorise: options.autoCategorise,
-    drafts: options.rows.map((row) => [
-      {
-        id: null,
-        account: row.account ?? '',
-        category: row.category,
-        labels: row.labels,
-        datetime: row.datetime,
-        value: row.value,
-        payee: row.payee,
-        description: row.description,
-        currency: row.currency,
-        text: row.text,
-        transferId: null,
-        debtId: null,
-        plannedId: null,
-      },
-    ]),
+    drafts: sheetDrafts(options.rows, options.decisions, transfers),
+  })
+}
+
+/**
+ * Get the rows of a spreadsheet as drafts, the two records of a transfer in one draft
+ *
+ * Two rows naming each other's account are a transfer, when one takes the money out and the other puts it in. Two transfers of the same amount in and out of different accounts are too, for a file that never names the other account. Either way they are at most `DUPLICATE_WINDOW` apart, pairs of opposite amounts first, then the nearest. A transfer to an account without a matching row gets a counterpart in that account. A transfer without another account stays alone
+ *
+ * A row is a transfer when the file says so, or when the user mapped its category to the wallet's Transfers category. Its records go under that category
+ *
+ * @param transfers Id of the wallet's Transfers category. Null if it was deleted
+ */
+function sheetDrafts(
+  rows: SourceRow[],
+  decisions: Decisions,
+  transfers: string | null,
+): DraftRow[] {
+  const draft = (row: SourceRow, transfer: boolean): DraftRecord => ({
+    id: null,
+    account: row.account ?? '',
+    category: (transfer && transfers) || sheetCategory(row),
+    labels: row.labels,
+    datetime: row.datetime,
+    value: row.value,
+    payee: row.payee,
+    description: row.description,
+    currency: row.currency,
+    text: row.text,
+    transferId: null,
+    debtId: null,
+    plannedId: null,
+    counterpart: false,
+  })
+  const isTransfer = rows.map(
+    (row) =>
+      row.transfer ||
+      Boolean(
+        transfers &&
+        row.category &&
+        decisions.categories.get(sheetCategory(row)!) === transfers,
+      ),
+  )
+  const accountOf = (row: SourceRow) => row.account ?? ''
+  const opposite = (a: SourceRow, b: SourceRow) =>
+    isZeroMoney(addMoney(a.value!, b.value!))
+  const pairs = (a: SourceRow, b: SourceRow) => {
+    if (
+      accountOf(a) === accountOf(b) ||
+      moneySign(a.value!) === moneySign(b.value!)
+    ) {
+      return false
+    }
+    if (a.toAccount || b.toAccount) {
+      return (
+        (a.toAccount ?? accountOf(b)) === accountOf(b) &&
+        (b.toAccount ?? accountOf(a)) === accountOf(a)
+      )
+    }
+    return opposite(a, b)
+  }
+  const candidates = rows.flatMap((row, i) =>
+    isTransfer[i] && row.datetime && row.value !== null ? [i] : [],
+  )
+  const options = candidates
+    .flatMap((a, n) =>
+      candidates.slice(n + 1).map((b) => ({
+        a,
+        b,
+        distance: Math.abs(
+          rows[a]!.datetime!.getTime() - rows[b]!.datetime!.getTime(),
+        ),
+        // amounts in one currency match exactly, so such a pair beats a nearer one
+        mismatch: Number(!opposite(rows[a]!, rows[b]!)),
+      })),
+    )
+    .filter(
+      ({ a, b, distance }) =>
+        distance <= DUPLICATE_WINDOW && pairs(rows[a]!, rows[b]!),
+    )
+    .sort((x, y) => x.mismatch - y.mismatch || x.distance - y.distance)
+  const partner = new Map<number, number>()
+  for (const { a, b } of options) {
+    if (!partner.has(a) && !partner.has(b)) {
+      partner.set(a, b)
+      partner.set(b, a)
+    }
+  }
+  return rows.flatMap((row, i): DraftRow[] => {
+    const other = partner.get(i)
+    if (other !== undefined) {
+      return other > i ? [[draft(row, true), draft(rows[other]!, true)]] : []
+    }
+    if (!isTransfer[i] || !row.toAccount || row.toAccount === accountOf(row)) {
+      return [[draft(row, isTransfer[i]!)]]
+    }
+    return [
+      [
+        draft(row, true),
+        {
+          ...draft(row, true),
+          account: row.toAccount,
+          labels: [],
+          currency: null,
+          value: row.value && negateMoney(row.value),
+          counterpart: true,
+        },
+      ],
+    ]
   })
 }
 

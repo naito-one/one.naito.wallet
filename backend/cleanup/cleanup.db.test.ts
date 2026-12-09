@@ -19,6 +19,9 @@ import {
   records,
   recordLabels,
   sessions,
+  statsActive,
+  statsFailures,
+  statsRequests,
   storeSubscriptions,
   supportProofs,
   users,
@@ -604,6 +607,49 @@ describe('cleanUp', () => {
         .from(btcpayInvoices)
         .where(inArray(btcpayInvoices.id, ['forgotten', 'remembered']))
       expect(invoices).toEqual([{ id: 'remembered' }])
+    })
+  })
+
+  it('forgets the dashboard totals after 2 years', async () => {
+    await rolledBack(async (tx) => {
+      const old = DateTime.utc().minus({ years: 2, days: 1 })
+      const recent = DateTime.utc().minus({ years: 2 }).plus({ days: 1 })
+      const hours = [old, recent].map((date) => date.startOf('hour').toJSDate())
+      const days = [old, recent].map((date) => date.toISODate()!)
+      await tx
+        .insert(statsRequests)
+        .values(hours.map((hour) => ({ hour, status: 299, count: 1 })))
+      await tx
+        .insert(statsActive)
+        .values(hours.map((hour) => ({ hour, sessions: 1, accounts: 1 })))
+      await tx
+        .insert(statsFailures)
+        .values(
+          days.map((day) => ({
+            day,
+            source: 'cleanup test',
+            status: 0,
+            count: 1,
+          })),
+        )
+
+      await cleanUp(tx, await now(tx))
+
+      const requests = await tx
+        .select({ hour: statsRequests.hour })
+        .from(statsRequests)
+        .where(inArray(statsRequests.hour, hours))
+      expect(requests).toEqual([{ hour: hours[1] }])
+      const active = await tx
+        .select({ hour: statsActive.hour })
+        .from(statsActive)
+        .where(inArray(statsActive.hour, hours))
+      expect(active).toEqual([{ hour: hours[1] }])
+      const failures = await tx
+        .select({ day: statsFailures.day })
+        .from(statsFailures)
+        .where(eq(statsFailures.source, 'cleanup test'))
+      expect(failures).toEqual([{ day: days[1] }])
     })
   })
 

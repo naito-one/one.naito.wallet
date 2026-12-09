@@ -136,6 +136,7 @@ function mergeDrafts(contents: Map<ClientSyncTable, Row[]>): DraftRow[] {
     transferId: (row.transferId as string | undefined) ?? null,
     debtId: (row.debtId as string | undefined) ?? null,
     plannedId: (row.plannedId as string | undefined) ?? null,
+    counterpart: false,
   })
   const shown = new Set<string>()
   const rows: DraftRow[] = []

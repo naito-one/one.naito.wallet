@@ -1,4 +1,12 @@
-import { and, eq, getTableColumns, isNull, ne, not } from 'drizzle-orm'
+import {
+  and,
+  eq,
+  getTableColumns,
+  isNull,
+  ne,
+  not,
+  notInArray,
+} from 'drizzle-orm'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import {
@@ -11,6 +19,7 @@ import { clearSynced, createLocalStore, type LocalTx } from '~/sync/store'
 import {
   DEFAULT_CATEGORY_PATHS,
   defaultCategoryId,
+  defaultCategoryRows,
   insertDefaultCategories,
 } from './categories'
 import { futureToPlanned } from './import/future'
@@ -278,6 +287,52 @@ export async function unclaimedWallets(): Promise<string[]> {
 export async function claimLocalWallets() {
   const unclaimed = await unclaimedWallets()
   await db.transaction((tx) => claim(tx, unclaimed))
+}
+
+/**
+ * Delete a wallet created for an import the user then cancelled, unless it holds something by now, such as a record another device added
+ *
+ * @param grant The current user's own grant on the wallet. Undefined for a wallet created without an account
+ * @returns True if we deleted the wallet
+ */
+export async function deleteWalletIfEmpty(
+  walletId: string,
+  grant?: schema.WalletGrant,
+): Promise<boolean> {
+  const [wallet] = await db
+    .select()
+    .from(schema.wallets)
+    .where(eq(schema.wallets.id, walletId))
+  if (!wallet) {
+    return false
+  }
+  // records and planned payments need an account
+  const owned = [schema.accounts, schema.labels, schema.debts] as const
+  const found = await Promise.all(
+    owned.map((table) =>
+      db
+        .select({ id: table.id })
+        .from(table)
+        .where(eq(table.walletId, walletId))
+        .limit(1),
+    ),
+  )
+  const defaults = defaultCategoryRows(wallet).map((row) => row.id)
+  const added = await db
+    .select({ id: schema.categories.id })
+    .from(schema.categories)
+    .where(
+      and(
+        eq(schema.categories.walletId, walletId),
+        notInArray(schema.categories.id, defaults),
+      ),
+    )
+    .limit(1)
+  if ([...found, added].some((rows) => rows.length > 0)) {
+    return false
+  }
+  await deleteWallet(walletId, grant)
+  return true
 }
 
 /**

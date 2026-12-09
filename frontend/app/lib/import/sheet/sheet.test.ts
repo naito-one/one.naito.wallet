@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import * as XLSX from 'xlsx'
 import { analyseSheet, readRows, readSheets, type Sheet } from '.'
+import { readImportFile } from '../file'
 
 type Cells = (string | number | null)[][]
 
@@ -127,6 +128,7 @@ describe('a bank export', () => {
       ],
       dateOrder: 'dmy',
       decimal: '.',
+      moneyManager: false,
     })
   })
 
@@ -329,6 +331,291 @@ describe('column detection', () => {
     expect(analyseSheet(sheet)).toMatchObject({
       dateOrder: null,
       decimal: null,
+    })
+  })
+})
+
+describe('the exports of other money apps', () => {
+  const MONEY_MANAGER: Cells = [
+    [
+      'Date',
+      'Account',
+      'Category',
+      'Subcategory',
+      'Note',
+      'CHF',
+      'Income/Expense',
+      'Tag',
+      'Description',
+      'Amount',
+      'Currency',
+      'Account',
+    ],
+    [
+      '12.07.2026 17:02:31',
+      'Espèces',
+      '💰 Salaire',
+      null,
+      null,
+      5,
+      'Income',
+      'Bonsoir',
+      null,
+      '5.0',
+      'CHF',
+      5,
+    ],
+    [
+      '12.06.2026 17:20:25',
+      'Carte de crédit',
+      '🚖 Transport',
+      'Voiture',
+      'Garage',
+      66,
+      'Expense',
+      null,
+      'Bad',
+      '66.0',
+      'CHF',
+      66,
+    ],
+    [
+      '12.06.2026 17:18:26',
+      'Banque',
+      'Espèces',
+      null,
+      'Super',
+      5,
+      'Transfer-Out',
+      null,
+      null,
+      '5.0',
+      'CHF',
+      5,
+    ],
+    // Money Manager writes the record's currency as the main one, whatever it was
+    [
+      '12.05.2026 09:00:00',
+      'Crypto',
+      'Autres',
+      null,
+      null,
+      5,
+      'Expense',
+      null,
+      null,
+      '5.0',
+      'CHF',
+      0.00113636,
+    ],
+  ]
+
+  it('recognises the spreadsheet of Money Manager, and reads its note as the payee', async () => {
+    const sheet = await onlySheet(workbook(MONEY_MANAGER, 'xlsx'), 'mm.xlsx')
+
+    expect(analyseSheet(sheet)).toMatchObject({
+      moneyManager: true,
+      roles: [
+        'date',
+        'account',
+        'category',
+        'subcategory',
+        'payee',
+        'ignore',
+        'kind',
+        'labels',
+        'description',
+        'ignore',
+        'ignore',
+        'amount',
+      ],
+    })
+  })
+
+  it('reads each amount in the currency of its account, signed by the kind of row, and the other account of a transfer from the category column', async () => {
+    const sheet = await onlySheet(workbook(MONEY_MANAGER, 'xlsx'), 'mm.xlsx')
+    const rows = readRows(sheet, { ...detected(sheet), dateOrder: 'mdy' })
+
+    expect(
+      rows.map(({ value, category, subcategory, transfer, toAccount }) => ({
+        value,
+        category,
+        subcategory,
+        transfer,
+        toAccount,
+      })),
+    ).toEqual([
+      {
+        value: '5',
+        category: '💰 Salaire',
+        subcategory: null,
+        transfer: false,
+        toAccount: null,
+      },
+      {
+        value: '-66',
+        category: '🚖 Transport',
+        subcategory: 'Voiture',
+        transfer: false,
+        toAccount: null,
+      },
+      {
+        value: '-5',
+        category: null,
+        subcategory: null,
+        transfer: true,
+        toAccount: 'Espèces',
+      },
+      {
+        value: '-0.00113636',
+        category: 'Autres',
+        subcategory: null,
+        transfer: false,
+        toAccount: null,
+      },
+    ])
+  })
+
+  it('reads a YNAB register, with its category groups, inflows and outflows, and transfers named in the payee', async () => {
+    const text = [
+      '\ufeff"Account","Flag","Date","Payee","Category Group/Category","Category Group","Category","Memo","Outflow","Inflow","Cleared"',
+      '"YAY","","05.12.2026","Antoine Sarl","Bills: Rent","Bills","Rent","December",CHF 0.00,CHF 50.00,"Cleared"',
+      '"YAY","","06.12.2026","Transfer : Savings","","","","",CHF 20.00,CHF 0.00,"Cleared"',
+    ].join('\r\n')
+    const sheet = await onlySheet(utf8(text), 'register.csv')
+
+    expect(analyseSheet(sheet).roles).toEqual([
+      'account',
+      'ignore',
+      'date',
+      'payee',
+      'ignore',
+      'category',
+      'subcategory',
+      'description',
+      'debit',
+      'credit',
+      'ignore',
+    ])
+    expect(
+      readRows(sheet, detected(sheet)).map(
+        ({ value, payee, category, subcategory, transfer, toAccount }) => ({
+          value,
+          payee,
+          category,
+          subcategory,
+          transfer,
+          toAccount,
+        }),
+      ),
+    ).toEqual([
+      {
+        value: '50.000000000000000000',
+        payee: 'Antoine Sarl',
+        category: 'Bills',
+        subcategory: 'Rent',
+        transfer: false,
+        toAccount: null,
+      },
+      {
+        value: '-20.000000000000000000',
+        payee: null,
+        category: null,
+        subcategory: null,
+        transfer: true,
+        toAccount: 'Savings',
+      },
+    ])
+  })
+
+  it('reads every CSV file of a ZIP archive as a sheet named after its file', async () => {
+    const zip = XLSX.CFB.utils.cfb_new({ fileType: 'zip' })
+    XLSX.CFB.utils.cfb_add(
+      zip,
+      'Plan - Budget.csv',
+      utf8('Month,Assigned\nDec 2026,5'),
+    )
+    XLSX.CFB.utils.cfb_add(
+      zip,
+      'Plan - Register.csv',
+      utf8('Date,Amount\n05.12.2026,5'),
+    )
+    XLSX.CFB.utils.cfb_add(zip, 'readme.md', utf8('not a sheet'))
+    const bytes = new Uint8Array(
+      XLSX.CFB.write(zip, { fileType: 'zip', type: 'array' }),
+    )
+
+    const read = await readImportFile(new File([bytes], 'export.zip'))
+    const sheets = read.kind === 'sheet' ? read.sheets : []
+
+    expect(sheets.map(({ name, rows }) => ({ name, rows }))).toEqual([
+      {
+        name: 'Plan - Budget',
+        rows: [
+          ['Month', 'Assigned'],
+          ['Dec 2026', '5'],
+        ],
+      },
+      {
+        name: 'Plan - Register',
+        rows: [
+          ['Date', 'Amount'],
+          ['05.12.2026', '5'],
+        ],
+      },
+    ])
+  })
+
+  it('reads CSV files of the same name in two folders of a ZIP archive', async () => {
+    const zip = XLSX.CFB.utils.cfb_new({ fileType: 'zip' })
+    XLSX.CFB.utils.cfb_add(zip, 'a/data.csv', utf8('Date,Amount\n05.12.2026,5'))
+    XLSX.CFB.utils.cfb_add(zip, 'b/data.csv', utf8('Date,Amount\n06.12.2026,6'))
+    const bytes = new Uint8Array(
+      XLSX.CFB.write(zip, { fileType: 'zip', type: 'array' }),
+    )
+
+    const read = await readImportFile(new File([bytes], 'export.zip'))
+
+    expect(read.kind === 'sheet' && read.sheets.length).toBe(2)
+  })
+
+  it('keeps an emoji a workbook writes as a character entity', async () => {
+    const zip = XLSX.CFB.read(
+      workbook([['Category'], ['💰 Salaire']], 'xlsx'),
+      { type: 'array' },
+    )
+    // how Money Manager writes its emojis
+    for (const entry of zip.FileIndex) {
+      if (entry.name.endsWith('.xml')) {
+        entry.content = utf8(
+          new TextDecoder().decode(entry.content).replace('💰', '&#x1f4b0;'),
+        )
+      }
+    }
+    const bytes = new Uint8Array(
+      XLSX.CFB.write(zip, { fileType: 'zip', type: 'array' }),
+    )
+
+    const sheet = await onlySheet(bytes, 'mm.xlsx')
+
+    expect(sheet.rows[1]).toEqual(['💰 Salaire'])
+  })
+
+  it('reads the notes of a Monarch export as the description', async () => {
+    const text = [
+      'Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags,Owner,Reviewed,Reviewed At,Reviewed By,Pending,Id',
+      '2026-12-05,My good friend,Gas,Le cash,,My note,-67.00,"Split,yay",Shared,,,,false,262350819838134460',
+    ].join('\n')
+    const sheet = await onlySheet(utf8(text), 'monarch.csv')
+    const [row] = readRows(sheet, detected(sheet))
+
+    expect(row).toMatchObject({
+      payee: 'My good friend',
+      description: 'My note',
+      category: 'Gas',
+      account: 'Le cash',
+      value: '-67.00',
+      labels: ['Split', 'yay'],
     })
   })
 })

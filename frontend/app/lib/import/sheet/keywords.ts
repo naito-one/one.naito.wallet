@@ -1,7 +1,7 @@
 import { fold } from './values'
 
 /**
- * What a column holds. `credit` and `debit` hold the money in and out of a bank that splits the amount in two columns
+ * What a column holds. `credit` and `debit` hold the money in and out of a bank that splits the amount in two columns. `kind` tells income, expense and transfers apart, for a file that writes every amount positive
  */
 export const ROLES = [
   'ignore',
@@ -13,16 +13,19 @@ export const ROLES = [
   'description',
   'account',
   'category',
+  'subcategory',
   'labels',
   'currency',
+  'kind',
 ] as const
 
 export type Role = (typeof ROLES)[number]
 
 /**
- * What a header names. A value date beats a booking date, and a balance is never imported
+ * What a header names. A value date beats a booking date, a balance is never imported, and a category group holds the categories of the category column
  */
-export type HeaderMeaning = Exclude<Role, 'ignore'> | 'valueDate' | 'balance'
+export type HeaderMeaning =
+  Exclude<Role, 'ignore'> | 'valueDate' | 'balance' | 'categoryGroup'
 
 // in English, French, German, Italian, Spanish, Portuguese, Dutch, Swedish and Polish, without accents and in lowercase
 // a phrase matches whole words of the header, so "compte" doesn't match "comptable"
@@ -77,6 +80,7 @@ const KEYWORDS: Record<HeaderMeaning, string[]> = {
     'credits',
     'paid in',
     'money in',
+    'inflow',
     'income',
     'entrees',
     'recettes',
@@ -100,6 +104,7 @@ const KEYWORDS: Record<HeaderMeaning, string[]> = {
     'debits',
     'paid out',
     'money out',
+    'outflow',
     'expense',
     'sorties',
     'depenses',
@@ -148,6 +153,7 @@ const KEYWORDS: Record<HeaderMeaning, string[]> = {
     'description',
     'details',
     'memo',
+    'notes',
     'narrative',
     'text',
     'booking text',
@@ -189,6 +195,23 @@ const KEYWORDS: Record<HeaderMeaning, string[]> = {
     'kategori',
     'kategoria',
   ],
+  categoryGroup: [
+    'category group',
+    'groupe de categories',
+    'kategoriegruppe',
+    'gruppo di categorie',
+    'grupo de categorias',
+  ],
+  subcategory: [
+    'subcategory',
+    'sub category',
+    'sous categorie',
+    'unterkategorie',
+    'sottocategoria',
+    'subcategoria',
+  ],
+  // a bank's Type column holds values like CARD_PAYMENT, so we only accept a header with both income and expense in it
+  kind: ['income expense'],
   labels: [
     'labels',
     'label',
@@ -243,12 +266,28 @@ export function containsPhrase(text: string[], phrase: string[]): boolean {
 }
 
 /**
+ * A meaning of a header. `exact` is true when the whole header is one phrase of that meaning
+ */
+export interface HeaderMatch {
+  meaning: HeaderMeaning
+  exact: boolean
+}
+
+/**
  * Get what `header` may name, the most specific first. A header can name several things, such as "Valuta", a value date in German and a currency in Italian
  */
-export function headerMeanings(header: string): HeaderMeaning[] {
+export function headerMeanings(header: string): HeaderMatch[] {
   const headerWords = words(header)
   const found = PHRASES.filter((phrase) =>
     containsPhrase(headerWords, phrase.words),
   ).sort((a, b) => b.words.length - a.words.length)
-  return [...new Set(found.map((phrase) => phrase.meaning))]
+  const meanings = [...new Set(found.map((phrase) => phrase.meaning))]
+  return meanings.map((meaning) => ({
+    meaning,
+    exact: found.some(
+      (phrase) =>
+        phrase.meaning === meaning &&
+        phrase.words.length === headerWords.length,
+    ),
+  }))
 }

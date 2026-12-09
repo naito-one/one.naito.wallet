@@ -263,11 +263,8 @@ export function recurrenceRule(
     }
   }
   if (recurrence.ending === 'until') {
-    const until = DateTime.fromISO(recurrence.until!, { zone })
-      .endOf('day')
-      .toUTC()
-      .toFormat(UNTIL_FORMAT)
-    parts.push(`UNTIL=${until}`)
+    const day = DateTime.fromISO(recurrence.until!, { zone }).toJSDate()
+    parts.push(`UNTIL=${untilOf(day, zone)}`)
   }
   if (recurrence.ending === 'count') {
     parts.push(`COUNT=${recurrence.count}`)
@@ -276,6 +273,16 @@ export function recurrenceRule(
 }
 
 const UNTIL_FORMAT = "yyyyMMdd'T'HHmmss'Z'"
+
+/**
+ * Get the `UNTIL` value of a rule whose last occurrence is on the day of `date`, in `zone`
+ */
+export function untilOf(date: Date, zone: string): string {
+  return DateTime.fromJSDate(date, { zone })
+    .endOf('day')
+    .toUTC()
+    .toFormat(UNTIL_FORMAT)
+}
 
 /**
  * Split a rule into its fields. Null if a part has no value or a field appears twice

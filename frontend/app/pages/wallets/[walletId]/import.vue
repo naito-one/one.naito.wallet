@@ -3,15 +3,11 @@ import { desc, eq, not } from 'drizzle-orm'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
 import type { ExportFormat } from '~/lib/export'
+import { IMPORT_ACCEPT, readImportFile } from '~/lib/import/file'
 import { prepareMerge } from '~/lib/import/merge'
-import { MAX_IMPORT_BYTES, detectImport } from '~/lib/import/registry'
-import {
-  SPREADSHEET_EXTENSIONS,
-  SPREADSHEET_FORMATS,
-  readSheets,
-} from '~/lib/import/sheet'
 import { ImportError, type ImportFailure } from '~/lib/import/types'
 import { incomingFile } from '~/lib/incomingFile'
+import { deleteWalletIfEmpty } from '~/lib/wallet'
 import type { WalletItem } from '~/lib/walletItem'
 import { runAfterRedraw } from '~/utils'
 import type { ImportFile } from '~/components/import/RowsModal.vue'
@@ -47,27 +43,15 @@ async function read(chosen: File | null | undefined) {
     return
   }
   failure.value = null
-  if (chosen.size > MAX_IMPORT_BYTES) {
-    failure.value = 'tooLarge'
-    file.value = null
-    return
-  }
   reading.value = true
   // draw the dropzone as loading before reading a possibly large file
   await runAfterRedraw()
   try {
-    importing.value = SPREADSHEET_EXTENSIONS.test(chosen.name)
-      ? {
-          kind: 'sheet',
-          sheets: await readSheets(
-            new Uint8Array(await chosen.arrayBuffer()),
-            chosen.name,
-          ),
-        }
-      : {
-          kind: 'merge',
-          prepared: prepareMerge(detectImport(await chosen.text()), wallet),
-        }
+    const read = await readImportFile(chosen)
+    importing.value =
+      read.kind === 'sheet'
+        ? read
+        : { kind: 'merge', prepared: prepareMerge(read.detection, wallet) }
   } catch (e) {
     if (e instanceof ImportError) {
       failure.value = e.reason
@@ -83,17 +67,36 @@ async function read(chosen: File | null | undefined) {
 
 watch(file, read)
 
+// true while the file we created this wallet for is open
+const createdForFile = ref(false)
+
 // a file another app opened with the app, for this wallet
 watch(
   [incomingFile, item],
   ([incoming, current]) => {
     if (current && incoming?.target === current.wallet.id) {
       file.value = incoming.file
+      createdForFile.value = Boolean(incoming.created)
       incomingFile.value = null
     }
   },
   { immediate: true },
 )
+
+// a successful import fills the wallet, so only a cancelled one leaves it empty
+watch(importing, async (open) => {
+  if (open || !createdForFile.value) {
+    return
+  }
+  createdForFile.value = false
+  try {
+    if (await deleteWalletIfEmpty(walletId.value, item.value?.held)) {
+      await navigateTo('/')
+    }
+  } catch (e) {
+    console.warn('Could not delete the wallet created for the import', e)
+  }
+})
 
 const exporting = ref<WalletItem | null>(null)
 const exportFormat = ref<ExportFormat>('json')
@@ -174,16 +177,12 @@ const deleting = ref<schema.ImportTemplate | null>(null)
       <ImportDropzone
         v-model="file"
         class="mt-2"
-        accept=".csv,.tsv,.txt,.xls,.xlsx,.ods,.json,application/json"
+        :accept="IMPORT_ACCEPT"
         :reading="reading"
         :loading="!item"
         :disabled="item?.canWrite === false"
       />
-      <ImportDropzoneNote
-        class="mt-2"
-        :failure="failure"
-        :first="SPREADSHEET_FORMATS"
-      />
+      <ImportDropzoneNote class="mt-2" :failure="failure" />
     </section>
 
     <section>

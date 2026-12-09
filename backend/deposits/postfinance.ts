@@ -1,7 +1,7 @@
 import { Duration } from 'luxon'
 import { appMeta } from 'encore.dev'
 import { frontendOrigin, RESULT_PAGE } from './resultPage'
-import log from 'encore.dev/log'
+import { countFailure } from '../stats/stats.service'
 import { createHmac, createPublicKey, type KeyObject } from 'node:crypto'
 import { PAYMENT_METHODS, type PaymentMethodName } from '../lib/shared'
 import {
@@ -377,7 +377,7 @@ export async function refund(
     if (refundedAmount < completedAmount) {
       throw err
     }
-    log.warn('A transaction to refund was already refunded', { transactionId })
+    countFailure('A PostFinance transaction to refund was already refunded')
   }
 }
 

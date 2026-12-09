@@ -18,6 +18,9 @@ import {
   records,
   recordLabels,
   sessions,
+  statsActive,
+  statsFailures,
+  statsRequests,
   storeSubscriptions,
   supportProofs,
   users,
@@ -25,6 +28,7 @@ import {
   wallets,
 } from '../db/schema'
 import { ACCOUNT_RETENTION, NEVER_PAID_RETENTION } from '../lib/shared'
+import { STATS_RETENTION } from '../stats/stats.service'
 import { foldEndedSubscriptions } from '../stores/stores.service'
 import { forgetGoneDomains, recountWallets } from '../sync/storage'
 import { PROOF_RETENTION, removeAccount } from '../users/users.service'
@@ -42,7 +46,7 @@ export const RETENTION = Duration.fromObject({ days: 90 }).toMillis()
 export const CLEANUP_LOCK = 0x6e74_3163 // "nt1c"
 
 /**
- * Hard delete the rows no client can bring back, the expired sessions, the deposits nobody pays any more, the support proofs nobody took, and the accounts that stopped paying. An account is deleted `ACCOUNT_RETENTION` after its paid time ended, or `NEVER_PAID_RETENTION` after it signed up if it never paid and has no deposit
+ * Hard delete the rows no client can bring back, the expired sessions, the deposits nobody pays any more, the support proofs nobody took, the dashboard totals older than `STATS_RETENTION`, and the accounts that stopped paying. An account is deleted `ACCOUNT_RETENTION` after its paid time ended, or `NEVER_PAID_RETENTION` after it signed up if it never paid and has no deposit
  *
  * A store subscription that ended more than `GRACE_PERIOD` ago is forgotten. Its end date moves into `users.paidUntil`, rounded down
  *
@@ -198,6 +202,18 @@ export async function cleanUp(
     await tx
       .delete(supportProofs)
       .where(lt(supportProofs.createdAt, new Date(now - PROOF_RETENTION)))
+
+    const statsCutoff = new Date(now - STATS_RETENTION)
+    await tx.delete(statsRequests).where(lt(statsRequests.hour, statsCutoff))
+    await tx.delete(statsActive).where(lt(statsActive.hour, statsCutoff))
+    await tx
+      .delete(statsFailures)
+      .where(
+        lt(
+          statsFailures.day,
+          DateTime.fromJSDate(statsCutoff, { zone: 'utc' }).toISODate()!,
+        ),
+      )
 
     return true
   })

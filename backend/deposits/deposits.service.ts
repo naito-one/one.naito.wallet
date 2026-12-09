@@ -8,7 +8,6 @@ import {
   lte,
   type SQL,
 } from 'drizzle-orm'
-import log from 'encore.dev/log'
 import { DateTime, Duration } from 'luxon'
 import { createHmac, verify } from 'node:crypto'
 import { db, type Executor } from '../db/database'
@@ -53,6 +52,7 @@ import {
   readInvoice,
   type BTCPayInvoice,
 } from './btcpay'
+import { countFailure, reportFailure } from '../stats/stats.service'
 import { AdminToken, BTCPayWebhookSecret } from './secrets'
 
 /**
@@ -440,10 +440,7 @@ async function credit(
 async function settle(transaction: PostFinanceTransaction): Promise<void> {
   // its row in postfinance_transactions may be gone, so it may have been handled already
   if (transaction.completedOn.getTime() < Date.now() - POSTFINANCE_RETENTION) {
-    log.error(
-      'Ignored a PostFinance transaction completed too long ago, an admin has to credit or refund it',
-      { transactionId: transaction.id },
-    )
+    countFailure('Ignored a PostFinance transaction completed too long ago')
     return
   }
   await db.transaction(async (tx) => {
@@ -531,7 +528,7 @@ async function refuseSignature(
     if (err instanceof PostFinanceError && err.permanent) {
       return 401
     }
-    log.error(err, 'Failed to fetch a PostFinance signing key')
+    reportFailure('Failed to fetch a PostFinance signing key', err)
     return 500
   }
   try {
@@ -577,7 +574,7 @@ export async function handlePostFinanceWebhook(
   }
   const { entityId, listenerEntityTechnicalName } = delivery ?? {}
   if (typeof entityId !== 'number') {
-    log.error(
+    reportFailure(
       'Ignored a signed PostFinance webhook delivery without an entity id',
     )
     return 200
@@ -596,10 +593,10 @@ export async function handlePostFinanceWebhook(
   } catch (err) {
     // the same request would fail again, and retrying until PostFinance deactivates the listener would stop every credit
     if (err instanceof PostFinanceError && err.permanent) {
-      log.error(err, 'PostFinance refused a call for a webhook delivery')
+      reportFailure('PostFinance refused a call for a webhook delivery', err)
       return 200
     }
-    log.error(err, 'Failed to handle a PostFinance webhook delivery')
+    reportFailure('Failed to handle a PostFinance webhook delivery', err)
     return 500
   }
   return 200
@@ -672,9 +669,8 @@ async function settleInvoice(invoice: BTCPayInvoice): Promise<void> {
         )
         .returning({ id: btcpayInvoices.id })
       if (grown) {
-        log.error(
-          'More Bitcoin confirmed on a BTCPay invoice after we handled it, an admin has to credit it',
-          { invoiceId: invoice.id, settled: invoice.settled },
+        countFailure(
+          'More Bitcoin confirmed on a BTCPay invoice after we handled it',
         )
       }
       return
@@ -693,9 +689,8 @@ async function settleInvoice(invoice: BTCPayInvoice): Promise<void> {
     }
     if (invoice.settled > 0) {
       // this also covers an invoice we forgot after `BTCPAY_RETENTION`. It may have been credited
-      log.error(
-        'Bitcoin confirmed on a BTCPay invoice without a deposit, or for a lifetime account, an admin has to credit or return it',
-        { invoiceId: invoice.id, settled: invoice.settled },
+      countFailure(
+        'Bitcoin confirmed on a BTCPay invoice without a deposit, or for a lifetime account',
       )
     }
   })
@@ -732,19 +727,19 @@ export async function handleBTCPayWebhook(
     // BTCPay signed it, so answering 400 would only make it retry
   }
   if (typeof invoiceId !== 'string') {
-    log.error('Ignored a signed BTCPay webhook delivery without an invoice id')
+    reportFailure(
+      'Ignored a signed BTCPay webhook delivery without an invoice id',
+    )
     return 200
   }
   try {
     await settleInvoice(await readInvoice(invoiceId))
   } catch (err) {
     if (err instanceof BTCPayError && err.permanent) {
-      log.error(err, 'BTCPay refused a call for a webhook delivery', {
-        invoiceId,
-      })
+      reportFailure('BTCPay refused a call for a webhook delivery', err)
       return 200
     }
-    log.error(err, 'Failed to handle a BTCPay webhook delivery', { invoiceId })
+    reportFailure('Failed to handle a BTCPay webhook delivery', err)
     return 500
   }
   return 200
@@ -762,7 +757,7 @@ export async function settleOpenInvoices(): Promise<void> {
     try {
       await settleInvoice(await readInvoice(invoiceId!))
     } catch (err) {
-      log.error(err, 'Failed to settle a BTCPay invoice', { invoiceId })
+      reportFailure('Failed to settle a BTCPay invoice', err)
     }
   }
 }
@@ -796,9 +791,7 @@ export async function deleteQueuedTokens(
         .delete(postFinanceTokenDeletions)
         .where(eq(postFinanceTokenDeletions.tokenId, tokenId))
     } catch (err) {
-      log.error(err, 'Failed to delete the token of a deleted account', {
-        tokenId,
-      })
+      reportFailure('Failed to delete the token of a deleted account', err)
       failed.push(tokenId)
     }
   }
@@ -834,7 +827,7 @@ export async function chargeDueDeposits(): Promise<void> {
       await chargeDeposit(deposit, today)
     } catch (err) {
       // the claim already moved `nextChargeOn` to the next try
-      log.error(err, 'Failed to charge a renewal', { depositId: deposit.id })
+      reportFailure('Failed to charge a renewal', err)
     }
   }
 }

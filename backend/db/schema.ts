@@ -325,6 +325,50 @@ export const openBeta = p.pgTable('open_beta', {
 })
 
 /**
+ * Requests per hour and HTTP status, for the Grafana dashboards. Never linked to an account. The cleanup deletes a row after `STATS_RETENTION`
+ */
+export const statsRequests = p.pgTable(
+  'stats_requests',
+  {
+    hour: p.timestamp({ withTimezone: true }).notNull(),
+    status: p.smallint().notNull(),
+    count: p.integer().notNull(),
+  },
+  (table) => [p.primaryKey({ columns: [table.hour, table.status] })],
+)
+
+/**
+ * Failures per day, for the Grafana dashboards. Never linked to an account. Per day rather than per hour, so a quiet hour's single failure can't point at the one account active in it
+ */
+export const statsFailures = p.pgTable(
+  'stats_failures',
+  {
+    day: p.date({ mode: 'string' }).notNull(),
+    /**
+     * The endpoint that answered with an error, such as `wallets.find`, or what failed outside a request, such as `Failed to charge a renewal`
+     */
+    source: p.text().notNull(),
+    /**
+     * HTTP status of the answer, or of the provider's answer. 0 when there is none, since a null would never match in the upsert
+     */
+    status: p.smallint().notNull(),
+    count: p.integer().notNull(),
+  },
+  (table) => [
+    p.primaryKey({ columns: [table.day, table.source, table.status] }),
+  ],
+)
+
+/**
+ * Sessions and accounts that made a request, per hour. Never linked to an account
+ */
+export const statsActive = p.pgTable('stats_active', {
+  hour: p.timestamp({ withTimezone: true }).primaryKey(),
+  sessions: p.integer().notNull(),
+  accounts: p.integer().notNull(),
+})
+
+/**
  * Invite links, which let someone sign up while registration is closed. Signing up deletes the invite. Never synced
  */
 export const signupInvites = p.pgTable('signup_invites', {
