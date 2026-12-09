@@ -84,6 +84,7 @@ const shown = ref(new Set<string>())
       :categories="categories"
       :labels="labels"
       :debts="debts"
+      :account-id="shown.size === 1 ? [...shown][0] : null"
       @requires-account="onRequiresAccount"
     />
   </div>

@@ -1826,14 +1826,6 @@ export default {
          */
         only: 'Nur dieses Konto anzeigen',
         /**
-         * Tooltip of an account tile the page is not narrowed to, which adds it to the ones shown
-         */
-        also: 'Dieses Konto auch anzeigen',
-        /**
-         * Tooltip of an account tile the page is narrowed to, among others, which takes it out of the ones shown
-         */
-        stop: 'Dieses Konto nicht mehr anzeigen',
-        /**
          * Tooltip of the only account tile the page is narrowed to, which widens the page back to every account
          */
         all: 'Alle Konten anzeigen',

@@ -1808,14 +1808,6 @@ export default {
          */
         only: 'この口座のみ表示',
         /**
-         * Tooltip of an account tile the page is not narrowed to, which adds it to the ones shown
-         */
-        also: 'この口座も表示',
-        /**
-         * Tooltip of an account tile the page is narrowed to, among others, which takes it out of the ones shown
-         */
-        stop: 'この口座を非表示',
-        /**
          * Tooltip of the only account tile the page is narrowed to, which widens the page back to every account
          */
         all: 'すべての口座を表示',

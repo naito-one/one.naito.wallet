@@ -1805,14 +1805,6 @@ export default {
          */
         only: 'عرض هذا الحساب فقط',
         /**
-         * Tooltip of an account tile the page is not narrowed to, which adds it to the ones shown
-         */
-        also: 'عرض هذا الحساب أيضًا',
-        /**
-         * Tooltip of an account tile the page is narrowed to, among others, which takes it out of the ones shown
-         */
-        stop: 'إيقاف عرض هذا الحساب',
-        /**
          * Tooltip of the only account tile the page is narrowed to, which widens the page back to every account
          */
         all: 'عرض كل الحسابات',

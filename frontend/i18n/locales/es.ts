@@ -1820,14 +1820,6 @@ export default {
          */
         only: 'Mostrar solo esta cuenta',
         /**
-         * Tooltip of an account tile the page is not narrowed to, which adds it to the ones shown
-         */
-        also: 'Mostrar también esta cuenta',
-        /**
-         * Tooltip of an account tile the page is narrowed to, among others, which takes it out of the ones shown
-         */
-        stop: 'Dejar de mostrar esta cuenta',
-        /**
          * Tooltip of the only account tile the page is narrowed to, which widens the page back to every account
          */
         all: 'Mostrar todas las cuentas',

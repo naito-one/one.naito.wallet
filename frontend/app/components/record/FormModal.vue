@@ -118,6 +118,10 @@ const props = defineProps<{
    */
   newDebt?: boolean
   /**
+   * Account a new entry is booked on, or null for the first one
+   */
+  accountId?: string | null
+  /**
    * Debt a new entry is booked on
    */
   debtId?: string | null
@@ -475,13 +479,15 @@ function localInput(moment: DateTime) {
 
 function blank(): FormState {
   const debt = props.debts.find((one) => one.id === props.debtId)
+  const accountId = props.accountId ?? props.accounts[0]?.id ?? ''
   return {
     kind: props.createTransfer ? 'transfer' : 'expense',
     amount: null,
     toAmount: null,
     rate: null,
-    accountId: props.accounts[0]?.id ?? '',
-    toAccountId: props.accounts[1]?.id ?? OUTSIDE,
+    accountId,
+    toAccountId:
+      props.accounts.find((account) => account.id !== accountId)?.id ?? OUTSIDE,
     categoryId: null,
     recurring: false,
     recurrence: null,

@@ -1813,14 +1813,6 @@ export default {
          */
         only: 'सिर्फ़ यही खाता दिखाएँ',
         /**
-         * Tooltip of an account tile the page is not narrowed to, which adds it to the ones shown
-         */
-        also: 'यह खाता भी दिखाएँ',
-        /**
-         * Tooltip of an account tile the page is narrowed to, among others, which takes it out of the ones shown
-         */
-        stop: 'यह खाता दिखाना बंद करें',
-        /**
          * Tooltip of the only account tile the page is narrowed to, which widens the page back to every account
          */
         all: 'सभी खाते दिखाएँ',

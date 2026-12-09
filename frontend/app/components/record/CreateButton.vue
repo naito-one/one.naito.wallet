@@ -9,6 +9,10 @@ defineProps<{
   categories: schema.Category[]
   labels: schema.Label[]
   debts: DebtWithBalance[]
+  /**
+   * Account a new entry is booked on, or null for the first one
+   */
+  accountId?: string | null
 }>()
 
 const openForm = ref(false)
@@ -43,6 +47,7 @@ defineEmits<{ requiresAccount: [] }>()
     :categories="categories"
     :labels="labels"
     :debts="debts"
+    :account-id="accountId"
     :record="null"
     :record-labels="[]"
   />
