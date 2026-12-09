@@ -1,6 +1,15 @@
 import { and, asc, not } from 'drizzle-orm'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { computed, ref, type Ref } from 'vue'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
+import { computed, nextTick, ref, type Ref } from 'vue'
 import * as schema from '~/db/schema'
 import { createTestDatabase, type TestDatabase } from '~/db/testing'
 import {
@@ -624,15 +633,22 @@ describe('recordFilterConditions', () => {
 })
 
 describe('recordQueryInputs', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   /**
    * Count how often a computed query reading the inputs is built. Like the live query, which subscribes again on every rebuild
    */
   function countRebuilds(filter: Ref<RecordFilter>) {
-    const { range, text } = recordQueryInputs(() => filter.value)
+    const { range, span, text } = recordQueryInputs(() => filter.value)
     let built = 0
     const query = computed(() => {
       built++
-      return `${range.value.from.toISOString()}..${range.value.to.toISOString()} ${text.value}`
+      return `${span.value.type} ${range.value.from.toISOString()}..${range.value.to.toISOString()} ${text.value}`
     })
     query.value
     return {
@@ -640,28 +656,47 @@ describe('recordQueryInputs', () => {
         query.value
         return built
       },
+      get query() {
+        return query.value
+      },
     }
   }
 
-  it('builds the query again when the span changes', () => {
+  /**
+   * Let the span changes reach the queries
+   */
+  async function settle() {
+    await vi.runAllTimersAsync()
+  }
+
+  it('builds the query again at once when the span changes after a quiet moment', async () => {
     const filter = ref(defaultRecordFilter())
     const rebuilds = countRebuilds(filter)
 
     filter.value = { ...filter.value, spanIndex: MONTH }
+    await nextTick()
 
     expect(rebuilds.count).toBe(2)
   })
 
-  it('builds the query again when the page changes', () => {
+  it('skips the periods in between when the user steps through several quickly', async () => {
     const filter = ref({ ...defaultRecordFilter(), spanIndex: MONTH })
     const rebuilds = countRebuilds(filter)
 
-    filter.value = { ...filter.value, page: 1 }
-
+    for (const page of [1, 2, 3]) {
+      filter.value = { ...filter.value, page }
+      await nextTick()
+      await vi.advanceTimersByTimeAsync(50)
+    }
     expect(rebuilds.count).toBe(2)
+    await settle()
+
+    expect(rebuilds.count).toBe(3)
+    const last = countRebuilds(ref({ ...filter.value }))
+    expect(rebuilds.query).toBe(last.query)
   })
 
-  it('builds the query again when a day of the custom range changes', () => {
+  it('builds the query again when a day of the custom range changes', async () => {
     const filter = ref({
       ...defaultRecordFilter(),
       spanIndex: CUSTOM,
@@ -671,20 +706,22 @@ describe('recordQueryInputs', () => {
     const rebuilds = countRebuilds(filter)
 
     filter.value = { ...filter.value, to: '2026-12-01' }
+    await settle()
 
     expect(rebuilds.count).toBe(2)
   })
 
-  it('builds the query again when the text changes', () => {
+  it('builds the query again at once when the text changes', async () => {
     const filter = ref(defaultRecordFilter())
     const rebuilds = countRebuilds(filter)
 
     filter.value = { ...filter.value, text: 'coffee' }
+    await nextTick()
 
     expect(rebuilds.count).toBe(2)
   })
 
-  it('keeps the query when a filter applied in memory changes', () => {
+  it('keeps the query when a filter applied in memory changes', async () => {
     // any change to the route's query gives a new filter object
     // a query reading the whole filter would subscribe again on every ticked account
     const filter = ref(defaultRecordFilter())
@@ -693,6 +730,7 @@ describe('recordQueryInputs', () => {
     filter.value = { ...filter.value, accountIds: ['a'] }
     filter.value = { ...filter.value, categoryIds: ['c'] }
     filter.value = { ...filter.value, sign: 'income' }
+    await settle()
 
     expect(rebuilds.count).toBe(1)
   })

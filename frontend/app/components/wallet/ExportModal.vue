@@ -10,7 +10,7 @@ import {
 } from '~/lib/export'
 import {
   defaultRecordFilter,
-  recordQueryInputs,
+  filterRange,
   type RecordFilter,
 } from '~/lib/recordFilter'
 import { walletContents } from '~/lib/wallet'
@@ -72,7 +72,8 @@ const formatItems = computed(
 )
 
 const filter = ref<RecordFilter>(defaultRecordFilter())
-const { range } = recordQueryInputs(() => filter.value)
+// not debounced like the pages' queries, so exporting right after a span change exports that span
+const range = computed(() => filterRange(filter.value))
 
 // shallow, because the rows are never modified
 const contents = shallowRef<Map<ClientSyncTable, Row[]> | null>(null)

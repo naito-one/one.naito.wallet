@@ -27,7 +27,6 @@ import {
   lastYearRange,
   nextRange,
   previousRange,
-  SPANS,
   type Range,
 } from '~/lib/spans'
 import type { StatisticsRecord } from '~/lib/statistics'
@@ -80,12 +79,7 @@ export default function useWalletStatistics(
 ) {
   const id = toRef(walletId)
 
-  const { range, text } = recordQueryInputs(filter)
-
-  /**
-   * Selected span. `parseRecordFilter` always returns a valid index
-   */
-  const span = computed(() => SPANS[filter().spanIndex]!)
+  const { span, range, text } = recordQueryInputs(filter)
 
   const previous = computed(() => previousRange(span.value, range.value))
   const lastYear = computed(() => lastYearRange(range.value))

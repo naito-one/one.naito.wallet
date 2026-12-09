@@ -1,5 +1,6 @@
 import { and, gte, ilike, lt, or, type SQL } from 'drizzle-orm'
-import { computed, type ComputedRef } from 'vue'
+import { tryOnScopeDispose } from '@vueuse/core'
+import { computed, shallowRef, watch, type ComputedRef } from 'vue'
 import type { LocationQuery } from 'vue-router'
 import * as schema from '~/db/schema'
 import { moneySign } from './money'
@@ -17,6 +18,7 @@ import {
   spanKey,
   spanRange,
   type Range,
+  type Span,
 } from './spans'
 
 /**
@@ -250,7 +252,10 @@ export function clearedRecordFilter(): Partial<RecordFilter> {
   return cleared
 }
 
-function filterRange(
+/**
+ * Get the range of the span the filters select
+ */
+export function filterRange(
   filter: Pick<RecordFilter, 'spanIndex' | 'page' | 'from' | 'to'>,
 ): Range {
   // `parseRecordFilter` always returns a valid index
@@ -312,27 +317,49 @@ export function recordFilterConditions(
 }
 
 /**
- * Get the range and text of the filters as separate computed properties
+ * Delay in ms after a span change during which further span changes wait. Stepping quickly through periods then skips the ones in between
+ */
+const SPAN_DEBOUNCE = 250
+
+/**
+ * Get what the queries read from the filters: the span, its range and the text
  *
- * The filter object changes on every route change, which would restart the live query. These only change with their own value
+ * Each one only changes with its own value, because the filter object changes on every route change and would restart the live query
+ *
+ * A span change after a quiet moment applies at once. Further span changes within `SPAN_DEBOUNCE` ms apply once the span stops changing
  */
 export function recordQueryInputs(filter: () => RecordFilter): {
-  range: ComputedRef<{ from: Date; to: Date }>
+  span: ComputedRef<Span>
+  range: ComputedRef<Range>
   text: ComputedRef<string>
 } {
   const spanIndex = computed(() => filter().spanIndex)
   const page = computed(() => filter().page)
   const from = computed(() => filter().from)
   const to = computed(() => filter().to)
+  const chosen = computed(() => ({
+    spanIndex: spanIndex.value,
+    page: page.value,
+    from: from.value,
+    to: to.value,
+  }))
+  const settled = shallowRef(chosen.value)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  watch(chosen, (next) => {
+    if (timer === undefined) {
+      settled.value = next
+    }
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      timer = undefined
+      settled.value = chosen.value
+    }, SPAN_DEBOUNCE)
+  })
+  tryOnScopeDispose(() => clearTimeout(timer))
   return {
-    range: computed(() =>
-      filterRange({
-        spanIndex: spanIndex.value,
-        page: page.value,
-        from: from.value,
-        to: to.value,
-      }),
-    ),
+    // `parseRecordFilter` always returns a valid index
+    span: computed(() => SPANS[settled.value.spanIndex]!),
+    range: computed(() => filterRange(settled.value)),
     text: computed(() => filter().text),
   }
 }
