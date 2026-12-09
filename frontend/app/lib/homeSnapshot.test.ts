@@ -45,7 +45,6 @@ function row(id: string, patch: Partial<WalletItem> = {}): HomeRow {
     },
     issuerName: 'Ada',
     unverifiedIssuerKnown: false,
-    keptOffline: true,
   }
 }
 

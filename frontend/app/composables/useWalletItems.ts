@@ -36,23 +36,19 @@ export default function useWalletItems(placeholderName: string) {
     flaggedWallets(db),
     schema.walletRotations.walletId,
   )
-  const offline = liveIncrementalQuery(
-    db.select().from(schema.offlineWallets),
-    schema.offlineWallets.walletId,
-  )
 
   const flagged = computed(
     () => new Set((rotationFlags.rows.value ?? []).map((row) => row.walletId)),
   )
-  // the apps keep every wallet offline, see `keepEveryWallet` in the sync engine
+  // a trusted device keeps every wallet offline, see `keepEveryWallet` in the sync engine
   const keptOffline = computed(
     () =>
       new Set(
-        import.meta.native
+        (session.value ?? lockedSession.value)?.trusted
           ? (grants.rows.value ?? [])
               .filter((grant) => !grant.deleted)
               .map((grant) => grant.walletId)
-          : (offline.rows.value ?? []).map((row) => row.walletId),
+          : [],
       ),
   )
   const latest = computed(() => latestPeers(knownUsers.rows.value ?? []))
@@ -69,7 +65,7 @@ export default function useWalletItems(placeholderName: string) {
    */
   const answered = computed(
     () =>
-      [wallets, grants, knownUsers, rotationFlags, offline].every(
+      [wallets, grants, knownUsers, rotationFlags].every(
         (query) => query.rows.value !== undefined,
       ) &&
       !lockedSession.value &&

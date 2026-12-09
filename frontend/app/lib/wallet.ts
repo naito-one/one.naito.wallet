@@ -72,13 +72,6 @@ async function claim(tx: LocalTx, walletIds: string[]) {
     .values(walletIds.map((walletId) => claimWallet(walletId)))
     .returning()
   await createLocalStore(db).saveKeySources(grants.map(ownKeySource), tx)
-  // an untrusted device clears its database when the tab closes, so it keeps nothing offline
-  if (session.value?.trusted) {
-    await tx
-      .insert(schema.offlineWallets)
-      .values(walletIds.map((walletId) => ({ walletId })))
-      .onConflictDoNothing()
-  }
 }
 
 /**
@@ -246,24 +239,6 @@ export async function importWallet(
  */
 export async function walletContents(walletId: string) {
   return createLocalStore(db).walletContents(walletId)
-}
-
-/**
- * Keep `walletId` fully downloaded on this device, or stop
- *
- * The sync engine opens or closes every stream of the wallet to match. Never synced
- */
-export async function keepWalletOffline(walletId: string, keep: boolean) {
-  if (keep) {
-    await db
-      .insert(schema.offlineWallets)
-      .values({ walletId })
-      .onConflictDoNothing()
-  } else {
-    await db
-      .delete(schema.offlineWallets)
-      .where(eq(schema.offlineWallets.walletId, walletId))
-  }
 }
 
 /**

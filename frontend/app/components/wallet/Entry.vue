@@ -14,10 +14,6 @@ const props = defineProps<{
    */
   unverifiedIssuerKnown: boolean
   /**
-   * Whether this device keeps the wallet fully downloaded
-   */
-  keptOffline: boolean
-  /**
    * Whether this wallet is being forked
    */
   forking: boolean
@@ -32,7 +28,6 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  offline: [keep: boolean]
   takeOverRotation: []
   share: []
   edit: []
@@ -115,18 +110,11 @@ const note = computed<Note | null>(() => {
   return null
 })
 
-// an untrusted device clears its database when the tab closes, so only a trusted one keeps wallets offline
-const trusted = computed(() => session.value?.trusted === true)
-
 /**
  * Action on the wallet, shown as a button or in the overflow menu
  */
 interface Action {
   icon: string
-  /**
-   * Classes of the icon
-   */
-  iconClass?: string
   /**
    * Tooltip of the button, and label in the overflow menu
    */
@@ -154,21 +142,12 @@ interface Action {
 const actions = computed<Action[]>(() => {
   const { item } = props
   const all: Action[] = [
-    {
-      icon: 'tabler:cloud-down',
-      iconClass: `${props.keptOffline ? 'text-primary' : ''} size-5!`,
-      text: t('components.walletEntry.actions.offline'),
-      // the apps keep every wallet offline
-      visible: trusted.value && !import.meta.native,
-      disabled: item.unopened || item.revoked || item.rotating,
-      select: () => emit('offline', !props.keptOffline),
-    },
     // a rotation this session runs needs no takeover, unless another session holds its lock. an untrusted device would lose the rotation with the tab
     {
       icon: 'material-symbols:lock-reset-rounded',
       text: t('components.walletEntry.actions.takeOverRotation'),
       visible:
-        trusted.value &&
+        session.value?.trusted === true &&
         item.owner &&
         item.rotating &&
         (!item.rotatingHere || item.stuck) &&
@@ -278,10 +257,10 @@ const menu = computed<DropdownMenuItem[]>(() =>
       </UTooltip>
       <!-- in place of the buttons, until the live list replaces the stored row -->
       <template v-if="stored">
-        <div class="mx-4 my-2 flex h-10 w-5 items-center justify-center">
-          <div class="bg-muted size-4 rounded-xs"></div>
-        </div>
-        <div class="mx-4 my-2 flex h-10 w-5 items-center justify-center">
+        <div
+          v-if="item.owner && session"
+          class="mx-4 my-2 flex h-10 w-5 items-center justify-center"
+        >
           <div class="bg-muted size-4 rounded-xs"></div>
         </div>
         <div class="mx-4 my-2 flex h-10 w-5 items-center justify-center">
@@ -309,7 +288,6 @@ const menu = computed<DropdownMenuItem[]>(() =>
             :disabled="action.disabled"
             :loading="action.loading"
             :icon="action.icon"
-            :ui="{ leadingIcon: action.iconClass }"
             @click="action.select()"
           />
         </UChip>

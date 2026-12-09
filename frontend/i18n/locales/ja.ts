@@ -876,20 +876,6 @@ export default {
        * Title of the error notification shown when a wallet could not be copied
        */
       forkFailed: 'フォークに失敗しました',
-      /**
-       * Title of the success notification shown when keeping a wallet available offline, where the name of the wallet is interpolated as {name}
-       */
-      offlineSuccess:
-        '「{name}」を常に同期しているため、オフラインでも完全に使えます',
-      /**
-       * Title of the success notification shown when no longer keeping a wallet available offline, where the name of the wallet is interpolated as {name}
-       */
-      notOfflineSuccess:
-        '「{name}」は使用時にのみ同期します。オフライン時は一部のデータがない場合があります',
-      /**
-       * Title of the error notification shown when keeping a wallet available offline, or no longer doing so, could not be stored
-       */
-      offlineFailed: 'オフライン利用の設定を変更できませんでした',
     },
     share: {
       /**
@@ -2306,11 +2292,6 @@ export default {
          * Tooltip of the button that copies a wallet into a new one, shared with no one, and the label of that action in the overflow menu
          */
         fork: 'フォーク',
-        /**
-         * Tooltip of the checkbox on a wallet row that keeps every row of that wallet downloaded on this device
-         */
-        offline:
-          '常に同期して、オフラインでも完全に使えるようにします。ディスク容量、通信量、バッテリーを多く使います',
       },
       /**
        * Tooltip of the badge that shows the nickname of the user that shared this wallet with you

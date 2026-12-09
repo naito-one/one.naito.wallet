@@ -7,13 +7,12 @@ import {
 } from '~/lib/homeSnapshot'
 import { unverifiedIssuer } from '~/lib/keyring'
 import { lockedSession, session, untrustedSession } from '~/lib/session'
-import { forkWallet, keepWalletOffline } from '~/lib/wallet'
+import { forkWallet } from '~/lib/wallet'
 import type { WalletItem } from '~/lib/walletItem'
 import { runAfterRedraw } from '~/utils'
 
 const { t } = useI18n()
 const failed = useErrorToast()
-const toast = useToast()
 const { completeWallet } = useWalletCompletion()
 
 const { items, latest, peers, keptOffline, queries } = useWalletItems(
@@ -26,22 +25,6 @@ const loading = useFirstSync(
   queries.grants,
   queries.knownUsers,
 )
-
-async function setOffline(item: WalletItem, keep: boolean) {
-  try {
-    await keepWalletOffline(item.wallet.id, keep)
-    toast.add({
-      title: t(
-        keep ? 'pages.index.offlineSuccess' : 'pages.index.notOfflineSuccess',
-        { name: item.wallet.name },
-      ),
-      color: 'success',
-      icon: 'material-symbols:check-circle-outline-rounded',
-    })
-  } catch (e) {
-    failed(t('pages.index.offlineFailed'), e)
-  }
-}
 
 function issuerName(item: WalletItem) {
   return latest.value.get(item.held?.grantedBy || '')?.nickname
@@ -61,7 +44,6 @@ const live = computed<HomeRow[] | undefined>(() =>
     item,
     issuerName: issuerName(item),
     unverifiedIssuerKnown: unverifiedIssuerKnown(item),
-    keptOffline: keptOffline.value.has(item.wallet.id),
   })),
 )
 // rows saved by the last session, shown until the live list answers
@@ -175,10 +157,10 @@ async function copy(item: WalletItem) {
           <div class="bg-muted h-4 w-24 rounded-full"></div>
         </div>
 
-        <div class="mx-4 my-2 flex h-10 w-5 items-center justify-center">
-          <div class="bg-muted size-4 rounded-xs"></div>
-        </div>
-        <div class="mx-4 my-2 flex h-10 w-5 items-center justify-center">
+        <div
+          v-if="session"
+          class="mx-4 my-2 flex h-10 w-5 items-center justify-center"
+        >
           <div class="bg-muted size-4 rounded-xs"></div>
         </div>
         <div class="mx-4 my-2 flex h-10 w-5 items-center justify-center">
@@ -198,11 +180,9 @@ async function copy(item: WalletItem) {
         :item="item"
         :issuer-name="row.issuerName"
         :unverified-issuer-known="row.unverifiedIssuerKnown"
-        :kept-offline="row.keptOffline"
         :forking="forking === item.wallet.id"
         :busy="forking !== null"
         :stored="!live"
-        @offline="setOffline(item, $event)"
         @take-over-rotation="takingOver = item"
         @share="sharing = item"
         @edit="editing = item.wallet"

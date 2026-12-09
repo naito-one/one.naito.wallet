@@ -392,15 +392,6 @@ export const walletRotations = p.pgTable('wallet_rotations', {
   syncedAt: p.timestamp('synced_at', { withTimezone: true }).notNull(),
 })
 
-/**
- * Wallet this device keeps fully downloaded. Never synced
- *
- * Chosen per trusted device, and cleared on logout
- */
-export const offlineWallets = p.pgTable('offline_wallets', {
-  walletId: p.uuid('wallet_id').primaryKey(),
-})
-
 export type WalletGrant = typeof walletGrants.$inferSelect
 export type KeySource = typeof keySources.$inferSelect
 /**
@@ -414,7 +405,6 @@ export type SyncCursor = typeof syncCursors.$inferSelect
 export type SyncUndecoded = typeof syncUndecoded.$inferSelect
 export type Wallet = typeof wallets.$inferSelect
 export type WalletRotation = typeof walletRotations.$inferSelect
-export type OfflineWallet = typeof offlineWallets.$inferSelect
 export type Account = typeof accounts.$inferSelect
 export type Category = typeof categories.$inferSelect
 export type Label = typeof labels.$inferSelect

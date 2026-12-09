@@ -93,10 +93,6 @@ CREATE TABLE "labels" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "offline_wallets" (
-	"wallet_id" uuid PRIMARY KEY NOT NULL
-);
---> statement-breakpoint
 CREATE TABLE "planned" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"account_id" uuid NOT NULL,

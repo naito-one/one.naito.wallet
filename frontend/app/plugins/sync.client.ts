@@ -65,8 +65,8 @@ export default defineNuxtPlugin(async () => {
     hooks: rules,
     findWallets,
     probeSession: checkSession,
-    // the apps keep every wallet offline, and don't offer the choice
-    keepEveryWallet: import.meta.native !== false,
+    // an untrusted device clears its database when the tab closes, so it keeps nothing offline
+    keepEveryWallet: () => session.value?.trusted === true,
   })
 
   const rotation = new KeyRotation({

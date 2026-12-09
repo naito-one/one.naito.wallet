@@ -879,20 +879,6 @@ export default {
        * Title of the error notification shown when a wallet could not be copied
        */
       forkFailed: 'फ़ोर्क नहीं हो सका',
-      /**
-       * Title of the success notification shown when keeping a wallet available offline, where the name of the wallet is interpolated as {name}
-       */
-      offlineSuccess:
-        '"{name}" हमेशा सिंक हो रहा है, इसलिए ऑफ़लाइन पूरी तरह उपलब्ध है',
-      /**
-       * Title of the success notification shown when no longer keeping a wallet available offline, where the name of the wallet is interpolated as {name}
-       */
-      notOfflineSuccess:
-        '"{name}" सिर्फ़ इस्तेमाल के दौरान सिंक होगा। ऑफ़लाइन होने पर कुछ डेटा न मिले',
-      /**
-       * Title of the error notification shown when keeping a wallet available offline, or no longer doing so, could not be stored
-       */
-      offlineFailed: 'ऑफ़लाइन उपलब्धता बदली नहीं जा सकी',
     },
     share: {
       /**
@@ -2313,11 +2299,6 @@ export default {
          * Tooltip of the button that copies a wallet into a new one, shared with no one, and the label of that action in the overflow menu
          */
         fork: 'फ़ोर्क',
-        /**
-         * Tooltip of the checkbox on a wallet row that keeps every row of that wallet downloaded on this device
-         */
-        offline:
-          'हमेशा सिंक करें ताकि यह ऑफ़लाइन पूरी तरह उपलब्ध रहे। ज़्यादा डिस्क स्पेस, नेटवर्क और बैटरी लगती है',
       },
       /**
        * Tooltip of the badge that shows the nickname of the user that shared this wallet with you

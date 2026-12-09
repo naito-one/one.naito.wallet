@@ -76,7 +76,6 @@ export async function clearSynced(tx: LocalTx) {
   await tx.delete(schema.keyRotations)
   await tx.delete(schema.keySources)
   await tx.delete(schema.walletRotations)
-  await tx.delete(schema.offlineWallets)
 }
 
 export function createLocalStore(db: LocalDb) {
@@ -762,10 +761,6 @@ export function createLocalStore(db: LocalDb) {
         await tx
           .delete(schema.walletRotations)
           .where(eq(schema.walletRotations.walletId, walletId))
-        // the wallet is no longer kept available offline
-        await tx
-          .delete(schema.offlineWallets)
-          .where(eq(schema.offlineWallets.walletId, walletId))
       })
     },
   }

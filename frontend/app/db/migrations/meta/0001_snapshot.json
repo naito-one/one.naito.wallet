@@ -1,6 +1,6 @@
 {
-  "id": "f0673de9-6039-4e81-8ed1-5d0e5dded8a0",
-  "prevId": "a2687fad-62b7-4de7-9721-4ebe4d9c19f5",
+  "id": "3291a3f7-b571-4d0f-abed-a96f2c3d68fd",
+  "prevId": "70426fae-df25-4f8b-b8c4-7e6ce04f6290",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -549,25 +549,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.offline_wallets": {
-      "name": "offline_wallets",
-      "schema": "",
-      "columns": {
-        "wallet_id": {
-          "name": "wallet_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
         }
       },
       "indexes": {},

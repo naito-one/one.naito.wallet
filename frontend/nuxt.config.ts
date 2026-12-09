@@ -250,7 +250,6 @@ export default defineNuxtConfig({
         'material-symbols:database-off-outline-rounded',
         'material-symbols:how-to-reg-outline-rounded',
         'material-symbols:download-rounded',
-        'tabler:cloud-down',
         'material-symbols:cloud-off-outline-rounded',
         'material-symbols:team-dashboard-outline',
         'material-symbols:account-balance-outline-rounded',

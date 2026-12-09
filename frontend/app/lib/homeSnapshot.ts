@@ -14,10 +14,6 @@ export interface HomeRow {
    * Whether the unverified issuer is a known user whose keys changed
    */
   unverifiedIssuerKnown: boolean
-  /**
-   * Whether this device keeps the wallet fully downloaded
-   */
-  keptOffline: boolean
 }
 
 const STORAGE_KEY = 'nt1:wallet:home'

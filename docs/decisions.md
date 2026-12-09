@@ -390,6 +390,8 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 ### Offline
 
+**Letting the user choose which wallets a device keeps available offline.** Testers read the cloud icon of the button as being about the server, and did not understand what it did. Changing the icon, offering the choice only for wallets shared with the user, or keeping every wallet and moving an opt-out into the menu were all considered. A trusted device keeps every wallet instead and an untrusted one none, which is what the mobile apps already did, so there is nothing left to explain.
+
 **`@vite-pwa/nuxt` and Workbox instead of a hand-written service worker.** Its 2.x release needs a newer `@nuxt/kit` than the Nuxt we run, and 1.x predates Vite 8. Its precache step would also have to run after `externalScripts` rewrites the pages, or the precached pages would not be the ones the server sends. The worker needs nothing Workbox adds beyond precaching and a navigation fallback.
 
 **Reloading every tab into a new version as soon as it is downloaded.** It throws away whatever the user was typing. Waiting for every tab to close is the browser's default, but an installed app left open would never update, so a toast offers the reload instead.
@@ -524,7 +526,7 @@ Things the design does not defend against, or pays for, on purpose. None of thes
 
 **A deleted known-users entry keeps its values on the server**, unlike every other deleted row, because a device needs them to tell a deleted peer from a replayed older entry. The list is sealed under a key only its owner derives, and never shared.
 
-**A fork holds what the device held when it forked.** Forking downloads the whole wallet first, so this only bites when the download can't happen or can't finish the job: access is already revoked, the key isn't held, the issuer is still to verify, a rotation is holding the wallet, the device is offline, a stream never caught up, or rows arrived that this device can't open. The user is told the fork may have holes and forks anyway if they want to. A wallet kept available offline is complete before they ever press the button. Deleted rows are left out either way, and so is a row whose required reference the device doesn't hold.
+**A fork holds what the device held when it forked.** Forking downloads the whole wallet first, so this only bites when the download can't happen or can't finish the job: access is already revoked, the key isn't held, the issuer is still to verify, a rotation is holding the wallet, the device is offline, a stream never caught up, or rows arrived that this device can't open. The user is told the fork may have holes and forks anyway if they want to. On a trusted device, which keeps every wallet available offline, the wallet is complete before they ever press the button. Deleted rows are left out either way, and so is a row whose required reference the device doesn't hold.
 
 **Ownership is never transferred.** A shared wallet whose owner lost their password stays on the server and keeps working for the other holders, but nobody can share it further or rotate it. They can fork it.
 

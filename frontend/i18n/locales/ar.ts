@@ -877,20 +877,6 @@ export default {
        * Title of the error notification shown when a wallet could not be copied
        */
       forkFailed: 'فشل الاستنساخ',
-      /**
-       * Title of the success notification shown when keeping a wallet available offline, where the name of the wallet is interpolated as {name}
-       */
-      offlineSuccess:
-        'تتم مزامنة «{name}» دائمًا لتكون متاحة بالكامل بلا اتصال',
-      /**
-       * Title of the success notification shown when no longer keeping a wallet available offline, where the name of the wallet is interpolated as {name}
-       */
-      notOfflineSuccess:
-        'تتم مزامنة «{name}» عند استخدامها فقط. قد تنقص بعض البيانات بلا اتصال',
-      /**
-       * Title of the error notification shown when keeping a wallet available offline, or no longer doing so, could not be stored
-       */
-      offlineFailed: 'فشل تغيير التوفر بلا اتصال',
     },
     share: {
       /**
@@ -2303,11 +2289,6 @@ export default {
          * Tooltip of the button that copies a wallet into a new one, shared with no one, and the label of that action in the overflow menu
          */
         fork: 'استنساخ',
-        /**
-         * Tooltip of the checkbox on a wallet row that keeps every row of that wallet downloaded on this device
-         */
-        offline:
-          'مزامنة دائمة لتتوفر كاملة بلا اتصال. تستهلك مساحة وشبكة وبطارية أكثر',
       },
       /**
        * Tooltip of the badge that shows the nickname of the user that shared this wallet with you

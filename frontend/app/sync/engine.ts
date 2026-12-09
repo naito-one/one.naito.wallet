@@ -101,9 +101,9 @@ export interface SyncEngineDeps {
    */
   probeSession: () => Promise<boolean>
   /**
-   * True to keep every wallet the user can open fully downloaded, instead of only those in `offline_wallets`
+   * Returns true to keep every wallet the user can open fully downloaded. Read on every start
    */
-  keepEveryWallet?: boolean
+  keepEveryWallet: () => boolean
   /**
    * First delay in ms before reconnecting a stream or running a failed pass again, doubled on every failure
    */
@@ -165,7 +165,6 @@ function sameItems(a: string[], b: string[]): boolean {
 
 const QUEUED_QUERY =
   'SELECT table_name, count(*)::int AS count FROM sync_outbox GROUP BY table_name'
-const OFFLINE_QUERY = 'SELECT wallet_id FROM offline_wallets'
 // every wallet the user holds or issued a grant on
 const EVERY_WALLET_QUERY =
   'SELECT DISTINCT wallet_id FROM wallet_grants WHERE NOT deleted'
@@ -449,14 +448,20 @@ export class SyncEngine {
         table_name: string
         count: number
       }>(QUEUED_QUERY, [], (results) => this.onQueued(results.rows)),
-      this.deps
-        .pg()
-        .live.query<{ wallet_id: string }>(
-          this.deps.keepEveryWallet ? EVERY_WALLET_QUERY : OFFLINE_QUERY,
-          [],
-          (results) =>
-            this.onOffline(results.rows.map((wallet) => wallet.wallet_id)),
-        ),
+      ...(this.deps.keepEveryWallet()
+        ? [
+            this.deps
+              .pg()
+              .live.query<{ wallet_id: string }>(
+                EVERY_WALLET_QUERY,
+                [],
+                (results) =>
+                  this.onOffline(
+                    results.rows.map((wallet) => wallet.wallet_id),
+                  ),
+              ),
+          ]
+        : []),
       this.deps.pg().live.query<{
         wallet_id: string
         lease_id: string
@@ -1626,7 +1631,7 @@ export class SyncEngine {
   }
 
   /**
-   * Keep the streams of the offline wallets open, so their local copy is complete if access is lost
+   * Keep the streams of every wallet open, so their local copy is complete if access is lost
    */
   private onOffline(walletIds: string[]) {
     this.setDemand('offline', walletIds)
