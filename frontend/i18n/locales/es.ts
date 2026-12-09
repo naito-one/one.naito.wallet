@@ -124,6 +124,20 @@ export default {
     unknown: 'Algo salió mal',
   },
   general: {
+    debts: {
+      /**
+       * What a debt where the user lent money says, in the debts list and the debt picker. The payee's name is interpolated as {payee}
+       */
+      lent: '{payee} me debe',
+      /**
+       * What a debt where the user borrowed money says, in the debts list and the debt picker. The payee's name is interpolated as {payee}
+       */
+      borrowed: 'Debo a {payee}',
+      /**
+       * What a debt that is settled or was closed says under the payee's name
+       */
+      closed: 'Saldada',
+    },
     openBetaToast: {
       /**
        * Title of the toast shown after signing up or logging in during the open beta
@@ -742,6 +756,10 @@ export default {
      * Label of the date field of the debt forms
      */
     date: 'Fecha',
+    /**
+     * Label of the category field of a record, and title of the category picker
+     */
+    category: 'Categoría',
     /**
      * Label of the field attaching labels to a record or a debt
      */
@@ -1719,12 +1737,14 @@ export default {
        * Label of the category button when several categories are picked, where {n} is how many
        */
       count: '{n} categoría | {n} categorías',
+    },
+    itemPicker: {
       /**
-       * Button of the category modal that unpicks every picked category
+       * Button of a picker of several items that unpicks every picked item
        */
       clear: 'Borrar',
       /**
-       * Button of the category modal that closes it once the user picked the categories they want
+       * Button of a picker of several items that closes it once the user picked the items they want
        */
       done: 'Listo',
     },
@@ -1914,10 +1934,6 @@ export default {
        * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
        */
       sameSide: 'Debe ser el otro lado de la transferencia',
-      /**
-       * Label of the category field of a record
-       */
-      category: 'Categoría',
       /**
        * Placeholder of the payee field of the record form
        */
@@ -3891,20 +3907,6 @@ export default {
        * Title of the error notification shown when deleting the label fails
        */
       failed: 'No se pudo eliminar la etiqueta',
-    },
-    debtItem: {
-      /**
-       * What a debt where the user lent money says under the payee's name, where that name is interpolated as {payee}
-       */
-      lent: '{payee} me debe',
-      /**
-       * What a debt where the user borrowed money says under the payee's name, where that name is interpolated as {payee}
-       */
-      borrowed: 'Debo a {payee}',
-      /**
-       * What a debt that is settled or was closed says under the payee's name
-       */
-      closed: 'Saldada',
     },
     debtFormModal: {
       /**

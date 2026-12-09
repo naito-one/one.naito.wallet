@@ -71,7 +71,11 @@ async function onDelete() {
         :label="$t('components.categoryDeleteModal.destination')"
         class="mt-4"
       >
-        <CategoryPicker v-model="destination" :categories="destinations" />
+        <CategoryPicker
+          v-model="destination"
+          :categories="destinations"
+          :title="$t('components.categoryDeleteModal.destination')"
+        />
       </UFormField>
 
       <div class="mt-6 flex gap-2">

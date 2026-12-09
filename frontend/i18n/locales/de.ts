@@ -127,6 +127,20 @@ export default {
     unknown: 'Etwas ist schiefgelaufen',
   },
   general: {
+    debts: {
+      /**
+       * What a debt where the user lent money says, in the debts list and the debt picker. The payee's name is interpolated as {payee}
+       */
+      lent: '{payee} schuldet mir',
+      /**
+       * What a debt where the user borrowed money says, in the debts list and the debt picker. The payee's name is interpolated as {payee}
+       */
+      borrowed: 'Ich schulde {payee}',
+      /**
+       * What a debt that is settled or was closed says under the payee's name
+       */
+      closed: 'Beglichen',
+    },
     openBetaToast: {
       /**
        * Title of the toast shown after signing up or logging in during the open beta
@@ -744,6 +758,10 @@ export default {
      * Label of the date field of the debt forms
      */
     date: 'Datum',
+    /**
+     * Label of the category field of a record, and title of the category picker
+     */
+    category: 'Kategorie',
     /**
      * Label of the field attaching labels to a record or a debt
      */
@@ -1725,12 +1743,14 @@ export default {
        * Label of the category button when several categories are picked, where {n} is how many
        */
       count: '{n} Kategorie | {n} Kategorien',
+    },
+    itemPicker: {
       /**
-       * Button of the category modal that unpicks every picked category
+       * Button of a picker of several items that unpicks every picked item
        */
       clear: 'Leeren',
       /**
-       * Button of the category modal that closes it once the user picked the categories they want
+       * Button of a picker of several items that closes it once the user picked the items they want
        */
       done: 'Fertig',
     },
@@ -1920,10 +1940,6 @@ export default {
        * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
        */
       sameSide: 'Muss die andere Seite der Umbuchung sein',
-      /**
-       * Label of the category field of a record
-       */
-      category: 'Kategorie',
       /**
        * Placeholder of the payee field of the record form
        */
@@ -3905,20 +3921,6 @@ export default {
        * Title of the error notification shown when deleting the label fails
        */
       failed: 'Label konnte nicht gelöscht werden',
-    },
-    debtItem: {
-      /**
-       * What a debt where the user lent money says under the payee's name, where that name is interpolated as {payee}
-       */
-      lent: '{payee} schuldet mir',
-      /**
-       * What a debt where the user borrowed money says under the payee's name, where that name is interpolated as {payee}
-       */
-      borrowed: 'Ich schulde {payee}',
-      /**
-       * What a debt that is settled or was closed says under the payee's name
-       */
-      closed: 'Beglichen',
     },
     debtFormModal: {
       /**

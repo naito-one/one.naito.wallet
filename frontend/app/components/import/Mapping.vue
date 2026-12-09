@@ -96,13 +96,16 @@ function decide(kind: keyof Sources, source: string, decision: string) {
           <span class="w-full truncate sm:w-0 sm:grow">
             {{ source.name || $t('components.importMapping.unnamedAccount') }}
           </span>
-          <USelectMenu
-            :model-value="decisions[group.kind].get(source.id) ?? 'create'"
-            :items="group.items"
-            value-key="value"
-            class="w-full sm:w-64"
-            @update:model-value="decide(group.kind, source.id, $event)"
-          />
+          <div class="w-full sm:w-64">
+            <ItemPicker
+              :model-value="decisions[group.kind].get(source.id) ?? 'create'"
+              :items="group.items"
+              :title="
+                source.name || $t('components.importMapping.unnamedAccount')
+              "
+              @update:model-value="decide(group.kind, source.id, $event!)"
+            />
+          </div>
         </li>
       </ul>
     </section>

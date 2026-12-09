@@ -12,10 +12,6 @@ const props = defineProps<{
    * Tooltip of every category, when they can be clicked
    */
   tooltip?: string
-  /**
-   * Categories shown as selected, with a check
-   */
-  selectedIds?: Set<string>
 }>()
 
 defineEmits<{
@@ -37,7 +33,6 @@ const tree = computed(() => categoryTree(props.categories))
         :depth="1"
         :selectable="selectable"
         :tooltip="tooltip"
-        :selected-ids="selectedIds"
         @select="$emit('select', $event)"
       />
     </li>

@@ -1,16 +1,23 @@
 <script setup lang="ts" generic="Multiple extends boolean = false">
-// TODO: placeholder design for picking several categories
 import * as schema from '~/db/schema'
-import type { CategoryNode } from '~/lib/categories'
+import {
+  categoriesMatching,
+  categoryTree,
+  type CategoryNode,
+} from '~/lib/categories'
 import { useBlackText } from '~/utils'
 
 const props = defineProps<{
   categories: schema.Category[]
   disabled?: boolean
   /**
-   * Whether several categories can be picked. The modal then stays open until the user is done
+   * Whether several categories can be picked. The picker then stays open until the user is done
    */
   multiple?: Multiple
+  /**
+   * Title of the picker, such as the label of its field. Defaults to "Category"
+   */
+  title?: string
   /**
    * Label of the button while no category is picked
    */
@@ -24,20 +31,41 @@ const props = defineProps<{
 const selected = defineModel<Multiple extends true ? string[] : string | null>({
   required: true,
 })
+const open = defineModel<boolean>('open', { default: false })
+
+defineSlots<{
+  /**
+   * The button that opens the picker. Defaults to one in the colour of the picked category
+   */
+  default?: () => unknown
+}>()
 
 const { t } = useI18n()
 
-// Vue can't tell a generic prop is a boolean, so a bare `multiple` attribute arrives as an empty string
-const many = computed(
-  () => props.multiple === true || (props.multiple as unknown) === '',
-)
+/**
+ * The categories in the order of the tree, each with its depth from 1
+ */
+const items = computed(() => {
+  const rows: (CategoryNode & {
+    value: string
+    label: string
+    depth: number
+  })[] = []
+  const visit = (node: CategoryNode, depth: number) => {
+    rows.push({ ...node, value: node.id, label: node.name, depth })
+    node.children.forEach((child) => visit(child, depth + 1))
+  }
+  categoryTree(props.categories).forEach((root) => visit(root, 1))
+  return rows
+})
 
-const open = ref(false)
-useModalHistory(open)
-
-const byId = computed(
-  () => new Map(props.categories.map((category) => [category.id, category])),
-)
+// a match keeps its ancestors, so it still shows where it sits in the tree
+function filter(rows: typeof items.value, search: string) {
+  const kept = new Set(
+    categoriesMatching(props.categories, search).map((category) => category.id),
+  )
+  return rows.filter((row) => kept.has(row.id))
+}
 
 const ids = computed<string[]>(() => {
   const value = selected.value as string[] | string | null
@@ -48,7 +76,9 @@ const ids = computed<string[]>(() => {
 })
 
 const current = computed(() =>
-  ids.value.length === 1 ? byId.value.get(ids.value[0]!) : undefined,
+  ids.value.length === 1
+    ? props.categories.find((category) => category.id === ids.value[0])
+    : undefined,
 )
 
 const label = computed(() => {
@@ -64,104 +94,53 @@ const label = computed(() => {
 })
 
 const defaultColor = '#eee'
-
-/**
- * Categories picked while the modal is open, with `multiple`
- */
-const draft = ref<string[]>([])
-
-const modalHistory = useNuxtApp().$modalHistory
-
-// the modal has its own history entry. we commit once it is gone, so a caller writing the selection to the URL doesn't write it to that entry
-watch(open, async (value) => {
-  if (!many.value) {
-    return
-  }
-  if (value) {
-    draft.value = ids.value
-    return
-  }
-  await modalHistory.idle()
-  selected.value = draft.value as typeof selected.value
-})
-
-function choose(category: CategoryNode) {
-  if (!many.value) {
-    selected.value = category.id as typeof selected.value
-    open.value = false
-    return
-  }
-  draft.value = draft.value.includes(category.id)
-    ? draft.value.filter((id) => id !== category.id)
-    : [...draft.value, category.id]
-}
-
-function chooseNone() {
-  selected.value = null as typeof selected.value
-  open.value = false
-}
-
-function clear() {
-  draft.value = []
-}
 </script>
 
 <template>
-  <UButton
-    color="neutral"
-    variant="subtle"
-    block
-    :disabled="disabled"
-    :icon="current?.icon"
-    @click="open = true"
-    :ui="{
-      base: useBlackText(current?.color ?? defaultColor)
-        ? 'text-black'
-        : 'text-white',
-    }"
-    :style="{ 'background-color': current?.color ?? defaultColor }"
-  >
-    {{ label }}
-  </UButton>
-
-  <UModal
+  <!-- the picker can't take our generic as its own, so we pass it the single-pick types. They are the same at runtime -->
+  <ItemPicker
+    :model-value="selected as string | null"
+    @update:model-value="selected = $event as typeof selected"
     v-model:open="open"
-    :title="placeholder ?? $t('components.categoryPicker.choose')"
+    :items="items"
+    :filter="filter"
+    :multiple="multiple as false"
+    :disabled="disabled"
+    :none-label="noneLabel"
+    :title="title ?? $t('general.category')"
   >
-    <template #body>
+    <slot>
       <UButton
-        v-if="noneLabel && !many"
         color="neutral"
-        variant="soft"
+        variant="subtle"
         block
-        class="mb-2"
-        @click="chooseNone"
+        :disabled="disabled"
+        :icon="current?.icon"
+        :ui="{
+          base: useBlackText(current?.color ?? defaultColor)
+            ? 'text-black'
+            : 'text-white',
+        }"
+        :style="{ 'background-color': current?.color ?? defaultColor }"
       >
-        {{ noneLabel }}
+        {{ label }}
       </UButton>
-      <CategoryTree
-        selectable
-        :categories="categories"
-        :selected-ids="many ? new Set(draft) : undefined"
-        @select="choose"
-      />
-    </template>
-    <template v-if="many" #footer>
-      <div class="flex w-full gap-2">
-        <UButton
-          color="neutral"
-          variant="soft"
-          block
-          icon="material-symbols:close-rounded"
-          :disabled="draft.length === 0"
-          @click="clear"
+    </slot>
+
+    <template #item="{ item }">
+      <span
+        class="flex items-center gap-2"
+        :style="{ paddingInlineStart: `${(item.depth - 1) * 1.25}rem` }"
+      >
+        <span
+          class="flex size-7 shrink-0 items-center justify-center rounded-full"
+          :class="useBlackText(item.color) ? 'text-black' : 'text-white'"
+          :style="{ backgroundColor: item.color }"
         >
-          {{ $t('components.categoryPicker.clear') }}
-        </UButton>
-        <UButton block @click="open = false">
-          {{ $t('components.categoryPicker.done') }}
-        </UButton>
-      </div>
+          <UIcon :name="item.icon" class="size-4" />
+        </span>
+        {{ item.name }}
+      </span>
     </template>
-  </UModal>
+  </ItemPicker>
 </template>

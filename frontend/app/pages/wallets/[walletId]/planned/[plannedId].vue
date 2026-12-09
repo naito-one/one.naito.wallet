@@ -289,7 +289,7 @@ async function onToggleArchived() {
     </p>
 
     <ul
-      class="fixed inset-e-8 bottom-[calc(4rem+var(--safe-bottom))] flex items-end gap-4 print:hidden"
+      class="pointer-events-none fixed inset-e-8 bottom-[calc(4rem+var(--safe-bottom))] flex items-end gap-4 *:pointer-events-auto print:hidden"
     >
       <li>
         <IconButton

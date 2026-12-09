@@ -118,6 +118,20 @@ export default {
     unknown: '出了点问题',
   },
   general: {
+    debts: {
+      /**
+       * What a debt where the user lent money says, in the debts list and the debt picker. The payee's name is interpolated as {payee}
+       */
+      lent: '{payee}欠我',
+      /**
+       * What a debt where the user borrowed money says, in the debts list and the debt picker. The payee's name is interpolated as {payee}
+       */
+      borrowed: '我欠{payee}',
+      /**
+       * What a debt that is settled or was closed says under the payee's name
+       */
+      closed: '已结清',
+    },
     openBetaToast: {
       /**
        * Title of the toast shown after signing up or logging in during the open beta
@@ -720,6 +734,10 @@ export default {
      * Label of the date field of the debt forms
      */
     date: '日期',
+    /**
+     * Label of the category field of a record, and title of the category picker
+     */
+    category: '分类',
     /**
      * Label of the field attaching labels to a record or a debt
      */
@@ -1675,12 +1693,14 @@ export default {
        * Label of the category button when several categories are picked, where {n} is how many
        */
       count: '{n} 个分类',
+    },
+    itemPicker: {
       /**
-       * Button of the category modal that unpicks every picked category
+       * Button of a picker of several items that unpicks every picked item
        */
       clear: '清除',
       /**
-       * Button of the category modal that closes it once the user picked the categories they want
+       * Button of a picker of several items that closes it once the user picked the items they want
        */
       done: '完成',
     },
@@ -1868,10 +1888,6 @@ export default {
        * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
        */
       sameSide: '必须是转账的另一方',
-      /**
-       * Label of the category field of a record
-       */
-      category: '分类',
       /**
        * Placeholder of the payee field of the record form
        */
@@ -3805,20 +3821,6 @@ export default {
        * Title of the error notification shown when deleting the label fails
        */
       failed: '无法删除标签',
-    },
-    debtItem: {
-      /**
-       * What a debt where the user lent money says under the payee's name, where that name is interpolated as {payee}
-       */
-      lent: '{payee}欠我',
-      /**
-       * What a debt where the user borrowed money says under the payee's name, where that name is interpolated as {payee}
-       */
-      borrowed: '我欠{payee}',
-      /**
-       * What a debt that is settled or was closed says under the payee's name
-       */
-      closed: '已结清',
     },
     debtFormModal: {
       /**

@@ -17,10 +17,6 @@ const props = defineProps<{
    * Tooltip of every category, when they can be clicked
    */
   tooltip?: string
-  /**
-   * Categories shown as selected, with a check
-   */
-  selectedIds?: Set<string>
 }>()
 
 const emit = defineEmits<{
@@ -44,16 +40,10 @@ const black = computed(() => useBlackText(props.node.color))
         backgroundColor: node.color,
         paddingInlineStart: `${(depth - 1) * 1.5 + 0.75}rem`,
       }"
-      :aria-pressed="selectedIds ? selectedIds.has(node.id) : undefined"
       @click="selectable && emit('select', node)"
     >
       <UIcon :name="node.icon" />
       {{ node.name }}
-      <UIcon
-        v-if="selectedIds?.has(node.id)"
-        name="material-symbols:check-rounded"
-        class="ms-auto size-5"
-      />
     </component>
   </UTooltip>
 
@@ -64,7 +54,6 @@ const black = computed(() => useBlackText(props.node.color))
     :depth="depth + 1"
     :selectable="selectable"
     :tooltip="tooltip"
-    :selected-ids="selectedIds"
     @select="emit('select', $event)"
   />
 </template>

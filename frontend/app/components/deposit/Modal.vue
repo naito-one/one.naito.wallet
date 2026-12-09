@@ -350,7 +350,7 @@ async function onSubmit() {
           :label="t('components.depositModal.amount')"
           name="amount"
         >
-          <UInputNumber
+          <NumberInput
             v-model="state.amount"
             size="xl"
             :min="1"
@@ -390,7 +390,7 @@ async function onSubmit() {
           :label="t('components.depositModal.interval')"
           name="interval"
         >
-          <USelect v-model="state.interval" :items="intervals" size="xl" />
+          <TouchSelect v-model="state.interval" :items="intervals" size="xl" />
           <p class="text-muted mt-2 text-center">
             {{
               t('components.depositModal.amountBilled', { date: nextBilled })

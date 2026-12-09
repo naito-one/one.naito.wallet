@@ -182,7 +182,7 @@ const current = computed(() => {
             @change="pick($event, end)"
           />
         </label>
-        <USelect
+        <TouchSelect
           :model-value="props.filter.spanIndex"
           @update:model-value="
             emit('update', chooseSpan(props.filter, $event as number))
@@ -213,7 +213,7 @@ const current = computed(() => {
               }}</span>
             </template>
           </template>
-        </USelect>
+        </TouchSelect>
       </div>
       <IconButton
         :label="$t('components.recordSpanPicker.newer')"

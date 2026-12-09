@@ -69,7 +69,21 @@ const kindItems = computed(() =>
   ),
 )
 
+const touch = useTouch()
 const sorting = ref(false)
+// on a touch screen, the sort options open as a list in a modal instead of the popover
+const listingSorts = ref(false)
+
+const popoverOpen = computed({
+  get: () => sorting.value,
+  set: (open) => {
+    if (open && touch.value) {
+      listingSorts.value = true
+      return
+    }
+    sorting.value = open
+  },
+})
 
 function chooseSort(value: Sort) {
   sort.value = value
@@ -79,7 +93,7 @@ function chooseSort(value: Sort) {
 
 <template>
   <div
-    class="w-stretch fixed bottom-(--safe-bottom) flex h-13 items-center gap-4 p-1.5 print:hidden"
+    class="w-stretch pointer-events-none fixed bottom-(--safe-bottom) flex h-13 items-center gap-4 p-1.5 *:pointer-events-auto print:hidden"
   >
     <!-- below sm, the tabs start from the width of one tab, not from the width of their content. Chrome doesn't update that content width while the tabs animate, so they would jump at the end -->
     <UTabs
@@ -130,7 +144,7 @@ function chooseSort(value: Sort) {
     />
     <UPopover
       v-if="sorts"
-      v-model:open="sorting"
+      v-model:open="popoverOpen"
       arrow
       :content="{ align: 'end' }"
     >
@@ -157,5 +171,12 @@ function chooseSort(value: Sort) {
         </ul>
       </template>
     </UPopover>
+    <SelectModal
+      v-if="sorts && sort !== undefined"
+      v-model="sort"
+      v-model:open="listingSorts"
+      :items="sorts"
+      :title="$t('components.filterBar.sort')"
+    />
   </div>
 </template>

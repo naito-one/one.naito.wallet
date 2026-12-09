@@ -125,6 +125,20 @@ export default {
     unknown: 'Something went wrong',
   } satisfies Record<ErrorKey, string>,
   general: {
+    debts: {
+      /**
+       * What a debt where the user lent money says, in the debts list and the debt picker. The payee's name is interpolated as {payee}
+       */
+      lent: '{payee} owes me',
+      /**
+       * What a debt where the user borrowed money says, in the debts list and the debt picker. The payee's name is interpolated as {payee}
+       */
+      borrowed: 'I owe {payee}',
+      /**
+       * What a debt that is settled or was closed says under the payee's name
+       */
+      closed: 'Settled',
+    },
     openBetaToast: {
       /**
        * Title of the toast shown after signing up or logging in during the open beta
@@ -739,6 +753,10 @@ export default {
      * Label of the date field of the debt forms
      */
     date: 'Date',
+    /**
+     * Label of the category field of a record, and title of the category picker
+     */
+    category: 'Category',
     /**
      * Label of the field attaching labels to a record or a debt
      */
@@ -1719,12 +1737,22 @@ export default {
        * Label of the category button when several categories are picked, where {n} is how many
        */
       count: '{n} category | {n} categories',
+    },
+    itemPicker: {
       /**
-       * Button of the category modal that unpicks every picked category
+       * Label of a picker's button when several items are picked, where {n} is how many
+       */
+      count: '{n} selected',
+      /**
+       * Shown in a picker when no item matches the search
+       */
+      empty: 'No match',
+      /**
+       * Button of a picker of several items that unpicks every picked item
        */
       clear: 'Clear',
       /**
-       * Button of the category modal that closes it once the user picked the categories they want
+       * Button of a picker of several items that closes it once the user picked the items they want
        */
       done: 'Done',
     },
@@ -1873,6 +1901,16 @@ export default {
        */
       clear: 'Clear',
     },
+    colorInput: {
+      /**
+       * Accessible name of the colour swatch of a colour field, which opens the colour picker
+       */
+      choose: 'Choose a color',
+      /**
+       * Tooltip of the button at the end of a colour field that empties it, so the default colour is used
+       */
+      clear: 'Use the default color',
+    },
     currencyInput: {
       /**
        * Option of the field next to the currency picker, setting how many decimals the amounts of that currency show. The number is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
@@ -1882,6 +1920,10 @@ export default {
        * Accessible name of the field next to the currency picker, setting how many decimals the amounts of that currency show
        */
       decimalsLabel: 'Decimals',
+      /**
+       * Option of the currency picker using the currency the user typed, when the list doesn't have it. The typed currency is interpolated as {currency}
+       */
+      use: 'Use {currency}',
     },
     rateSearchButton: {
       /**
@@ -1914,10 +1956,6 @@ export default {
        * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
        */
       sameSide: 'Must be the other side of the transfer',
-      /**
-       * Label of the category field of a record
-       */
-      category: 'Category',
       /**
        * Placeholder of the payee field of the record form
        */
@@ -3941,20 +3979,6 @@ export default {
        * Title of the error notification shown when deleting the label fails
        */
       failed: 'Could not delete the label',
-    },
-    debtItem: {
-      /**
-       * What a debt where the user lent money says under the payee's name, where that name is interpolated as {payee}
-       */
-      lent: '{payee} owes me',
-      /**
-       * What a debt where the user borrowed money says under the payee's name, where that name is interpolated as {payee}
-       */
-      borrowed: 'I owe {payee}',
-      /**
-       * What a debt that is settled or was closed says under the payee's name
-       */
-      closed: 'Settled',
     },
     debtFormModal: {
       /**

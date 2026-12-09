@@ -128,11 +128,7 @@ function patch(fields: Partial<ReadSettings>) {
     </h3>
     <div class="grid gap-4 sm:grid-cols-3">
       <UFormField :label="$t('components.importColumns.header')">
-        <UInputNumber
-          v-model="headerNumber"
-          :min="0"
-          :max="sheet.rows.length"
-        />
+        <NumberInput v-model="headerNumber" :min="0" :max="sheet.rows.length" />
       </UFormField>
       <UFormField :label="$t('components.importColumns.dateOrder')">
         <USelect

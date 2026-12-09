@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { useVirtualizer } from '@tanstack/vue-virtual'
 import { categoryIconNames } from '~/lib/categoryIcons'
-import { noOpenAutoFocus } from '~/utils'
 
 const icon = defineModel<string>({ required: true })
 
@@ -31,11 +30,12 @@ const matches = computed(() => {
     : names.value
 })
 
-const WIDTH = 320
 const COLUMNS = 6
-const CELL = WIDTH / COLUMNS
 
 const scroller = useTemplateRef('scroller')
+// the grid fills the modal on a small screen, so the cells grow with it
+const { width } = useElementSize(scroller)
+const cell = computed(() => (width.value || 320) / COLUMNS)
 
 const virtualizer = useVirtualizer(
   computed(() => {
@@ -44,13 +44,14 @@ const virtualizer = useVirtualizer(
     return {
       count: Math.ceil(matches.value.length / COLUMNS),
       getScrollElement: () => element,
-      estimateSize: () => CELL,
+      estimateSize: () => cell.value,
       overscan: 4,
     }
   }),
 )
 
 watch(matches, () => virtualizer.value.scrollToOffset(0))
+watch(cell, () => virtualizer.value.measure())
 
 function choose(name: string) {
   icon.value = name
@@ -59,7 +60,10 @@ function choose(name: string) {
 </script>
 
 <template>
-  <UPopover v-model:open="open" :content="noOpenAutoFocus">
+  <PopoverModal
+    v-model:open="open"
+    :title="$t('components.categoryIconPicker.choose')"
+  >
     <UButton
       color="neutral"
       variant="outline"
@@ -67,48 +71,47 @@ function choose(name: string) {
       :label="$t('components.categoryIconPicker.choose')"
     />
 
-    <template #content>
-      <div class="p-2">
-        <UInput
-          v-model="search"
-          icon="i-material-symbols-search-rounded"
-          :placeholder="$t('components.categoryIconPicker.search')"
-          :loading="names.length === 0"
-          class="w-full"
-        />
+    <template #body="{ wide }">
+      <UInput
+        v-model="search"
+        icon="i-material-symbols-search-rounded"
+        :placeholder="$t('components.categoryIconPicker.search')"
+        :loading="names.length === 0"
+        class="w-full"
+      />
+      <div
+        ref="scroller"
+        class="h-80 overflow-y-auto"
+        :class="wide ? 'w-80' : 'w-full'"
+        :style="{ '--cell': `${cell}px` }"
+      >
         <div
-          ref="scroller"
-          class="mt-2 h-80 overflow-y-auto"
-          :style="{ width: `${COLUMNS * CELL}px`, '--cell': `${CELL}px` }"
+          class="relative w-full"
+          :style="{ height: `${virtualizer.getTotalSize()}px` }"
         >
           <div
-            class="relative w-full"
-            :style="{ height: `${virtualizer.getTotalSize()}px` }"
+            v-for="row in virtualizer.getVirtualItems()"
+            :key="row.index"
+            class="absolute flex w-full"
+            :style="{ height: `${cell}px`, top: `${row.start}px` }"
           >
-            <div
-              v-for="row in virtualizer.getVirtualItems()"
-              :key="row.index"
-              class="absolute flex w-full"
-              :style="{ height: `${CELL}px`, top: `${row.start}px` }"
-            >
-              <IconButton
-                v-for="name in matches.slice(
-                  row.index * COLUMNS,
-                  (row.index + 1) * COLUMNS,
-                )"
-                :key="name"
-                :label="label(name)"
-                :icon="name"
-                :color="name === icon ? 'primary' : 'neutral'"
-                :variant="name === icon ? 'soft' : 'ghost'"
-                class="size-(--cell) justify-center p-0"
-                :ui="{ leadingIcon: 'size-[calc(var(--cell)*0.5)]!' }"
-                @click="choose(name)"
-              />
-            </div>
+            <IconButton
+              v-for="name in matches.slice(
+                row.index * COLUMNS,
+                (row.index + 1) * COLUMNS,
+              )"
+              :key="name"
+              :label="label(name)"
+              :icon="name"
+              :color="name === icon ? 'primary' : 'neutral'"
+              :variant="name === icon ? 'soft' : 'ghost'"
+              class="size-(--cell) justify-center p-0"
+              :ui="{ leadingIcon: 'size-[calc(var(--cell)*0.5)]!' }"
+              @click="choose(name)"
+            />
           </div>
         </div>
       </div>
     </template>
-  </UPopover>
+  </PopoverModal>
 </template>

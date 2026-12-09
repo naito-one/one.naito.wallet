@@ -620,7 +620,9 @@ const lg = useBreakpoint('lg')
           />
         </template>
 
-        <div class="sticky bottom-0 mt-auto flex flex-col gap-4">
+        <div
+          class="pointer-events-none sticky bottom-0 mt-auto flex flex-col gap-4 *:pointer-events-auto"
+        >
           <UAlert
             v-if="step === 'columns' && template"
             color="success"

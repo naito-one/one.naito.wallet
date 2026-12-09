@@ -2,7 +2,7 @@ import { and, asc, eq, getTableColumns, not, sql } from 'drizzle-orm'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
 import { inMainCurrency } from '~/lib/accounts'
-import type { Money } from '~/lib/money'
+import { moneyToNumber, type Money } from '~/lib/money'
 
 /**
  * Debt with its balance, computed from its records
@@ -26,6 +26,13 @@ export type DebtWithBalance = schema.Debt & {
    * Datetime of the debt's most recent record. Null if it has no records
    */
   updatedAt: Date | null
+}
+
+/**
+ * Returns true if the debt is closed, or settled with a zero balance
+ */
+export function isDebtClosed(debt: DebtWithBalance) {
+  return debt.closed || moneyToNumber(debt.balance) === 0
 }
 
 /**

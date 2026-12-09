@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import {
+  isDebtClosed,
+  type DebtWithBalance,
+} from '~/composables/useWalletDebts'
 import { DateTime } from 'luxon'
 import * as z from 'zod'
 import type { AccountWithBalance } from '~/lib/accounts'
 import * as schema from '~/db/schema'
 import { statusBarBackground } from '~/lib/systemBars'
 import {
-  type CategoryNode,
   isTransfer,
   recordCategories,
   recordCategory,
@@ -23,6 +26,7 @@ import {
   isZeroMoney,
   type Money,
   moneyText,
+  moneySign,
   moneyToNumber,
   negateMoney,
   plainDecimal,
@@ -68,13 +72,13 @@ import {
   coercedString,
   isPositive,
   getControlColors,
-  matchesSearch,
   nameColor,
   runAfterRedraw,
   toSRGB,
   useBlackText,
 } from '~/utils'
 import type { LocalTx } from '~/sync/store'
+import { CategoryPicker, ItemPicker } from '#components'
 
 const props = defineProps<{
   walletId: string
@@ -84,7 +88,7 @@ const props = defineProps<{
   /**
    * Debts the entry can be booked on
    */
-  debts: schema.Debt[]
+  debts: DebtWithBalance[]
   /**
    * Record being edited, or null
    */
@@ -551,7 +555,7 @@ const pickableLabels = computed(() => [...props.labels, ...newLabels.value])
 function addLabel(name: string) {
   const id = crypto.randomUUID()
   newLabels.value.push({ id, name, color: nameColor(name) })
-  state.labelIds.push(id)
+  return id
 }
 
 watch(open, () => {
@@ -751,15 +755,12 @@ const busy = ref(false)
 const confirmingDelete = ref(false)
 const confirmingPast = ref(false)
 const confirmingCounted = ref(false)
-const pickingDebt = ref(false)
 const pickingFrom = ref(false)
 const pickingTo = ref(false)
 const pickingRecurrence = ref(false)
 useModalHistory(confirmingDelete)
 useModalHistory(confirmingPast)
 useModalHistory(confirmingCounted)
-useModalHistory(pickingDebt)
-const debtSearch = ref('')
 const startDateError = ref<string | undefined>()
 const form = useRevalidatedForm(state)
 
@@ -771,6 +772,28 @@ function pickerError(
 ): string | undefined {
   return form.value?.getErrors(name)[0]?.message
 }
+
+/**
+ * Label of the first picker. It picks the account, or one side of a transfer
+ */
+const fromLabel = computed(() =>
+  transfer.value
+    ? t(
+        `components.recordFormModal.${leftPays.value ? 'fromAccount' : 'toAccount'}`,
+      )
+    : t('general.account'),
+)
+
+/**
+ * Label of the second picker. It picks the other side of a transfer, or the category
+ */
+const toLabel = computed(() =>
+  transfer.value
+    ? t(
+        `components.recordFormModal.${leftPays.value ? 'toAccount' : 'fromAccount'}`,
+      )
+    : t('general.category'),
+)
 
 /**
  * Validation error of the second picker. It picks the destination account of a transfer, or the category otherwise
@@ -785,9 +808,8 @@ const errorTooltipUi = {
   arrow: 'fill-error',
 }
 
-function chooseDebt(id: string) {
+function chooseDebt(id: string | null) {
   state.debtId = id
-  pickingDebt.value = false
   const debt = props.debts.find((one) => one.id === id)
   if (debt) {
     // the debt sets the payee. a description the user typed stays
@@ -806,33 +828,54 @@ function sideName(id: string) {
   return accountsById.value.get(id)?.name ?? t('general.choose')
 }
 
-function chooseFrom(id: string) {
-  state.accountId = id
+function chooseFrom(id: string | null) {
+  state.accountId = id!
   resetExchange()
-  pickingFrom.value = false
   form.value?.clear('accountId')
   // a new source account may fix the same-account error
   form.value?.clear('toAccountId')
 }
 
-function chooseTo(id: string) {
-  state.toAccountId = id
+function chooseTo(id: string | null) {
+  state.toAccountId = id!
   resetExchange()
-  pickingTo.value = false
   form.value?.clear('toAccountId')
 }
 
-function chooseCategory(category: CategoryNode) {
-  state.categoryId = category.id
-  pickingTo.value = false
+function chooseCategory(id: string | null) {
+  state.categoryId = id
   form.value?.clear('categoryId')
 }
 
-const shownDebts = computed(() =>
-  props.debts.filter((debt) =>
-    matchesSearch(debtSearch.value, [debt.payee, debt.description]),
-  ),
-)
+const debtItems = computed(() => [
+  // no matter if editing a record, planned payment or occurrence, you can always link it to a new debt
+  {
+    value: NEW_DEBT,
+    label: t('components.recordFormModal.newDebt'),
+    description: t('components.recordFormModal.newDebtTooltip'),
+    amount: null,
+    debt: null,
+  },
+  // a closed debt is only offered while the entry is on it
+  ...props.debts
+    .filter((debt) => !isDebtClosed(debt) || debt.id === state.debtId)
+    .map((debt) => {
+      const sign = moneySign(debt.balance)
+      return {
+        value: debt.id,
+        label:
+          sign === 0
+            ? debt.payee
+            : t(`general.debts.${sign > 0 ? 'borrowed' : 'lent'}`, {
+                payee: debt.payee,
+              }),
+        description: debt.description,
+        // the label says who owes whom, so the amount shows without its sign
+        amount: sign < 0 ? negateMoney(debt.balance) : debt.balance,
+        debt,
+      }
+    }),
+])
 
 const debtLabel = computed(() => {
   // the record is linked to a debt. show who's debt or the fact that it's a new debt
@@ -1346,7 +1389,7 @@ watch(
         @submit="onSubmit"
       >
         <div
-          class="transition"
+          class="transition-[opacity,filter]"
           :class="[
             blackText ? 'text-black' : 'text-white',
             { 'opacity-50 grayscale': filling },
@@ -1376,7 +1419,7 @@ watch(
               >
                 <!-- focus the amount on pointer press only, so keyboard users can keep using the arrow keys -->
                 <label
-                  class="flex h-12 grow cursor-pointer items-center justify-center outline-current/50 transition-colors has-focus-visible:outline-2 has-focus-visible:-outline-offset-2"
+                  class="flex h-12 grow cursor-pointer items-center justify-center outline-current/50 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2"
                   :style="{
                     backgroundColor:
                       state.kind !== kind.value
@@ -1514,10 +1557,12 @@ watch(
           <ul class="flex w-full">
             <!-- account / from account -->
             <li class="flex grow basis-0">
-              <UPopover
+              <ItemPicker
                 v-model:open="pickingFrom"
-                arrow
-                :content="{ align: 'center' }"
+                :model-value="state.accountId"
+                :items="transfer ? transferItems : accountItems"
+                :title="fromLabel"
+                @update:model-value="chooseFrom"
               >
                 <UTooltip
                   :open="!pickingFrom && Boolean(pickerError('accountId'))"
@@ -1528,51 +1573,41 @@ watch(
                 >
                   <button
                     type="button"
-                    class="flex h-14 w-full cursor-pointer flex-col items-center justify-center text-center outline-current/50 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2"
+                    class="flex h-14 w-full cursor-pointer flex-col items-center justify-center text-center outline-current/50 focus-visible:outline-2 focus-visible:-outline-offset-2"
                     :style="{
                       backgroundColor: controlsColor.lighter,
                     }"
                   >
-                    <span class="text-sm opacity-75">{{
-                      transfer
-                        ? $t(
-                            `components.recordFormModal.${leftPays ? 'fromAccount' : 'toAccount'}`,
-                          )
-                        : $t('general.account')
-                    }}</span>
+                    <span class="text-sm opacity-75">{{ fromLabel }}</span>
                     <span class="text-medium">{{
                       sideName(state.accountId)
                     }}</span>
                   </button>
                 </UTooltip>
-                <template #content>
-                  <ul class="max-h-[50vh] w-56 overflow-y-auto p-1">
-                    <li
-                      v-for="item of transfer ? transferItems : accountItems"
-                      :key="item.value"
-                    >
-                      <button
-                        type="button"
-                        class="hover:bg-elevated w-full rounded-md p-2 text-start"
-                        :class="{
-                          'bg-elevated font-medium':
-                            item.value === state.accountId,
-                        }"
-                        @click="chooseFrom(item.value)"
-                      >
-                        {{ item.label }}
-                      </button>
-                    </li>
-                  </ul>
-                </template>
-              </UPopover>
+              </ItemPicker>
             </li>
             <!-- category / to account -->
             <li class="flex grow basis-0" v-if="!onDebt">
-              <UPopover
+              <component
+                :is="transfer ? ItemPicker : CategoryPicker"
                 v-model:open="pickingTo"
-                arrow
-                :content="{ align: 'center' }"
+                v-bind="
+                  transfer
+                    ? {
+                        modelValue: state.toAccountId,
+                        items: transferItems,
+                        title: toLabel,
+                      }
+                    : {
+                        modelValue: state.categoryId,
+                        categories: chosenCategories,
+                        title: toLabel,
+                      }
+                "
+                @update:model-value="
+                  (id: string | null) =>
+                    transfer ? chooseTo(id) : chooseCategory(id)
+                "
               >
                 <UTooltip
                   :open="!pickingTo && Boolean(toError)"
@@ -1583,18 +1618,12 @@ watch(
                 >
                   <button
                     type="button"
-                    class="flex h-14 w-full cursor-pointer flex-col items-center justify-center text-center outline-current/50 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2"
+                    class="flex h-14 w-full cursor-pointer flex-col items-center justify-center text-center outline-current/50 focus-visible:outline-2 focus-visible:-outline-offset-2"
                     :style="{
                       backgroundColor: controlsColor.lighter,
                     }"
                   >
-                    <span class="text-sm opacity-75">{{
-                      transfer
-                        ? $t(
-                            `components.recordFormModal.${leftPays ? 'toAccount' : 'fromAccount'}`,
-                          )
-                        : $t('components.recordFormModal.category')
-                    }}</span>
+                    <span class="text-sm opacity-75">{{ toLabel }}</span>
                     <span class="text-medium">{{
                       transfer
                         ? sideName(state.toAccountId)
@@ -1603,34 +1632,7 @@ watch(
                     }}</span>
                   </button>
                 </UTooltip>
-                <template #content>
-                  <ul
-                    v-if="transfer"
-                    class="max-h-[50vh] w-56 overflow-y-auto p-1"
-                  >
-                    <li v-for="item of transferItems" :key="item.value">
-                      <button
-                        type="button"
-                        class="hover:bg-elevated w-full rounded-md p-2 text-start"
-                        :class="{
-                          'bg-elevated font-medium':
-                            item.value === state.toAccountId,
-                        }"
-                        @click="chooseTo(item.value)"
-                      >
-                        {{ item.label }}
-                      </button>
-                    </li>
-                  </ul>
-                  <div v-else class="max-h-[50vh] w-72 overflow-y-auto p-2">
-                    <CategoryTree
-                      selectable
-                      :categories="chosenCategories"
-                      @select="chooseCategory"
-                    />
-                  </div>
-                </template>
-              </UPopover>
+              </component>
             </li>
           </ul>
         </div>
@@ -1719,7 +1721,7 @@ watch(
               </i18n-t>
             </template>
             <div v-if="!recordOfPlanned" class="flex flex-col gap-2">
-              <USelect
+              <TouchSelect
                 v-model="recurrenceChoice"
                 :items="recurrenceItems"
                 class="min-w-0 flex-1"
@@ -1729,7 +1731,7 @@ watch(
                     recurrenceText()
                   }}</span>
                 </template>
-              </USelect>
+              </TouchSelect>
               <RecordRecurrenceModal
                 v-model:open="pickingRecurrence"
                 :recurrence="state.recurrence"
@@ -1755,34 +1757,60 @@ watch(
             <LabelPicker
               v-model="state.labelIds"
               :labels="pickableLabels"
-              @create="addLabel"
-              class="w-full"
+              :create="addLabel"
               :placeholder="$t('general.choose')"
             />
           </UFormField>
 
           <!-- debt controls -->
           <div class="mt-4 flex gap-2">
-            <UTooltip
-              arrow
-              :text="
-                transfer
-                  ? $t('components.recordFormModal.linkDebtTransfer')
-                  : $t('components.recordFormModal.linkDebt')
-              "
+            <ItemPicker
+              :model-value="state.debtId"
+              :items="debtItems"
+              :title="$t('components.recordFormModal.linkDebt')"
+              @update:model-value="chooseDebt"
             >
-              <UButton
-                type="button"
-                color="neutral"
-                variant="soft"
-                block
-                icon="material-symbols:handshake-outline-rounded"
-                @click="pickingDebt = true"
-                :disabled="transfer"
+              <template #item="{ item }">
+                <span class="flex items-center gap-2">
+                  <span class="min-w-0 grow">
+                    {{ item.label }}
+                    <span
+                      v-if="item.description"
+                      class="text-muted block text-sm font-normal"
+                    >
+                      {{ item.description }}
+                    </span>
+                  </span>
+                  <Money
+                    v-if="item.debt"
+                    :colored="false"
+                    :amount="item.amount!"
+                    :currency="item.debt.currency"
+                    :decimals="item.debt.decimals"
+                    class="shrink-0"
+                  />
+                </span>
+              </template>
+              <UTooltip
+                arrow
+                :text="
+                  transfer
+                    ? $t('components.recordFormModal.linkDebtTransfer')
+                    : $t('components.recordFormModal.linkDebt')
+                "
               >
-                {{ debtLabel }}
-              </UButton>
-            </UTooltip>
+                <UButton
+                  type="button"
+                  color="neutral"
+                  variant="soft"
+                  block
+                  icon="material-symbols:handshake-outline-rounded"
+                  :disabled="transfer"
+                >
+                  {{ debtLabel }}
+                </UButton>
+              </UTooltip>
+            </ItemPicker>
 
             <IconButton
               v-if="onDebt"
@@ -1797,9 +1825,9 @@ watch(
             />
           </div>
 
-          <!-- modal actions -->
+          <!-- modal actions. Only the buttons take clicks, so the space around them never covers the fields behind -->
           <div
-            class="sticky bottom-4 mt-auto flex justify-between gap-2 pt-6 sm:bottom-6"
+            class="pointer-events-none sticky bottom-4 mt-auto flex justify-between gap-2 pt-6 *:pointer-events-auto sm:bottom-6"
           >
             <IconButton
               type="button"
@@ -1841,44 +1869,6 @@ watch(
           </div>
         </div>
       </UForm>
-    </template>
-  </UModal>
-
-  <UModal
-    v-model:open="pickingDebt"
-    :title="$t('components.recordFormModal.linkDebt')"
-  >
-    <template #body>
-      <UInput
-        v-model="debtSearch"
-        icon="material-symbols:search-rounded"
-        :placeholder="$t('general.search')"
-        class="w-full"
-      />
-      <ul class="mt-2 max-h-80 w-full overflow-y-auto">
-        <li v-for="debt of shownDebts" :key="debt.id">
-          <button
-            class="hover:bg-elevated w-full rounded-md p-2 text-start"
-            @click="chooseDebt(debt.id)"
-          >
-            <span class="font-medium">{{ debt.payee }}</span>
-            <span v-if="debt.description" class="text-muted italic">
-              "{{ debt.description }}"</span
-            >
-          </button>
-        </li>
-      </ul>
-      <!-- no matter if editing a record, planned payment or occurence, you can always link it to a new debt -->
-      <UTooltip arrow :text="$t('components.recordFormModal.newDebtTooltip')">
-        <UButton
-          block
-          variant="soft"
-          class="mt-2"
-          @click="chooseDebt(NEW_DEBT)"
-        >
-          {{ $t('components.recordFormModal.newDebt') }}
-        </UButton>
-      </UTooltip>
     </template>
   </UModal>
 

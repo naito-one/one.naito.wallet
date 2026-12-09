@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { FilterKind } from '~/components/FilterBar.vue'
-import type { DebtWithBalance } from '~/composables/useWalletDebts'
+import { isDebtClosed } from '~/composables/useWalletDebts'
 import { moneyToNumber } from '~/lib/money'
 import { matchesSearch } from '~/utils'
 
@@ -31,16 +31,8 @@ const loading = useFirstSync(
 
 const tab = computed(() => (route.query.tab === 'closed' ? 'closed' : 'open'))
 
-/**
- * Returns true if the debt goes in the closed tab
- */
-function isClosed(debt: DebtWithBalance) {
-  // a debt with a zero balance reads as closed, even if it isn't
-  return debt.closed || moneyToNumber(debt.balance) === 0
-}
-
 const inTab = computed(() =>
-  debts.value.filter((debt) => isClosed(debt) === (tab.value === 'closed')),
+  debts.value.filter((debt) => isDebtClosed(debt) === (tab.value === 'closed')),
 )
 
 const kind = ref<FilterKind>('all')

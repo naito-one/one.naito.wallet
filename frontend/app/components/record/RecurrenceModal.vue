@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DateTime } from 'luxon'
+import { DateTime, Info } from 'luxon'
 import * as z from 'zod'
 import { WEEK_KEYS } from '~/composables/useRecurrenceText'
 import {
@@ -8,6 +8,7 @@ import {
   weekdayOf,
   weekOfMonth,
   type Recurrence,
+  type WeekdayCode,
 } from '~/lib/recurrence'
 
 const props = defineProps<{
@@ -27,7 +28,7 @@ const emit = defineEmits<{ choose: [recurrence: Recurrence] }>()
 const open = defineModel<boolean>('open', { required: true })
 useModalHistory(open)
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { weekdayName } = useRecurrenceText()
 
 const state = reactive<Recurrence>(startingRecurrence(props.start, props.zone))
@@ -90,9 +91,25 @@ const frequencyItems = computed(() =>
   })),
 )
 
-const weekdayItems = computed(() =>
-  WEEKDAYS.map((day) => ({ value: day, label: weekdayName(day) })),
-)
+const weekdayItems = computed(() => {
+  const short = Info.weekdays('short', { locale: locale.value })
+  return WEEKDAYS.map((day, index) => ({
+    value: day,
+    short: short[index]!,
+    label: weekdayName(day),
+  }))
+})
+
+/**
+ * Add or remove a weekday, keeping them in the order of the week
+ */
+function toggleWeekday(day: WeekdayCode) {
+  const days = new Set(state.weekdays)
+  if (!days.delete(day)) {
+    days.add(day)
+  }
+  state.weekdays = WEEKDAYS.filter((one) => days.has(one))
+}
 
 const monthlyItems = computed(() => [
   {
@@ -149,7 +166,7 @@ function onSubmit() {
               step="1"
               class="w-24"
             />
-            <USelect
+            <TouchSelect
               v-model="state.frequency"
               :items="frequencyItems"
               class="flex-1"
@@ -164,12 +181,22 @@ function onSubmit() {
           name="weekdays"
           class="mt-2"
         >
-          <USelect
-            v-model="state.weekdays"
-            :items="weekdayItems"
-            multiple
-            class="w-full"
-          />
+          <div class="flex gap-1">
+            <UButton
+              v-for="item of weekdayItems"
+              :key="item.value"
+              :variant="state.weekdays.includes(item.value) ? 'solid' : 'soft'"
+              :color="
+                state.weekdays.includes(item.value) ? 'secondary' : 'neutral'
+              "
+              :aria-label="item.label"
+              :aria-pressed="state.weekdays.includes(item.value)"
+              class="flex-1 justify-center rounded-full px-0 text-sm"
+              @click="toggleWeekday(item.value)"
+            >
+              {{ item.short }}
+            </UButton>
+          </div>
         </UFormField>
 
         <URadioGroup
@@ -187,7 +214,7 @@ function onSubmit() {
           class="mt-4"
         >
           <div class="flex gap-2">
-            <USelect
+            <TouchSelect
               v-model="state.ending"
               :items="endingItems"
               :ui="{ content: 'w-max min-w-(--reka-select-trigger-width)' }"

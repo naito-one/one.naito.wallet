@@ -214,7 +214,7 @@ const items = computed<NavigationMenuItem[]>(() =>
       class="relative flex min-h-screen w-full grow flex-col pt-[env(safe-area-inset-top)] pb-(--safe-bottom)"
     >
       <header
-        class="fixed top-[env(safe-area-inset-top)] left-0 z-20 flex w-full items-center justify-between gap-6 p-6"
+        class="pointer-events-none fixed top-[env(safe-area-inset-top)] left-0 z-20 flex w-full items-center justify-between gap-6 p-6 *:pointer-events-auto"
       >
         <IconButton
           v-if="backTo"

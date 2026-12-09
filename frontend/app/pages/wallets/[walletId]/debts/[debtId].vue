@@ -160,7 +160,7 @@ async function onToggleClosed() {
     />
 
     <ul
-      class="fixed inset-e-8 bottom-[calc(4rem+var(--safe-bottom))] flex items-end gap-4"
+      class="pointer-events-none fixed inset-e-8 bottom-[calc(4rem+var(--safe-bottom))] flex items-end gap-4 *:pointer-events-auto"
     >
       <li>
         <IconButton

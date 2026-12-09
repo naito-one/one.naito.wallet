@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import type { DebtWithBalance } from '~/composables/useWalletDebts'
 import type { AccountWithBalance } from '~/lib/accounts'
 import * as schema from '~/db/schema'
 
 const props = defineProps<{
   walletId: string
-  debts: schema.Debt[]
+  debts: DebtWithBalance[]
   accounts: AccountWithBalance[]
   categories: schema.Category[]
   labels: schema.Label[]

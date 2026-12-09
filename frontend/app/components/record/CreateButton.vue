@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { DebtWithBalance } from '~/composables/useWalletDebts'
 import type { AccountWithBalance } from '~/lib/accounts'
 import * as schema from '~/db/schema'
 
@@ -7,7 +8,7 @@ defineProps<{
   accounts: AccountWithBalance[]
   categories: schema.Category[]
   labels: schema.Label[]
-  debts: schema.Debt[]
+  debts: DebtWithBalance[]
 }>()
 
 const openForm = ref(false)

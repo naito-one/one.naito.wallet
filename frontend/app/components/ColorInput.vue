@@ -3,20 +3,20 @@ import Color from 'colorjs.io'
 
 const props = defineProps<{
   /**
-   * Colour shown while the field is empty. With it, emptying the field empties the model. Without it, emptying the field restores the previous colour
+   * Colour used while the field is empty, such as one made from the name
    */
-  fallback?: string
+  fallback: string
 }>()
 
-const color = defineModel<string>()
+const color = defineModel<string>({ required: true })
 const text = ref(color.value)
 
 const shown = computed({
   get: () => color.value || props.fallback,
   set: (value) => {
     // the picker sends back every colour it is given, rounded. That echo must not replace an empty model with the fallback
-    if (!value || !shown.value || Color.deltaE2000(value, shown.value) >= 1) {
-      color.value = value
+    if (!value || Color.deltaE2000(value, shown.value) >= 1) {
+      color.value = value ?? ''
     }
   },
 })
@@ -26,7 +26,7 @@ const HEX_FULL = /^#[0-9a-f]{6}$/i
 
 // input -> picker, only when valid
 watch(text, (value) => {
-  if ((value && HEX_FULL.test(value)) || (!value && props.fallback)) {
+  if (!value || HEX_FULL.test(value)) {
     color.value = value
   }
 })
@@ -37,8 +37,7 @@ watch(color, (value) => {
 })
 
 function restore() {
-  const validHex = HEX.test(text.value ?? '')
-  if (validHex) {
+  if (HEX.test(text.value)) {
     // on blur, accept a valid short hex
     color.value = text.value
   } else {
@@ -49,21 +48,43 @@ function restore() {
 </script>
 
 <template>
-  <UPopover arrow :content="{ align: 'start' }" :ui="{ content: 'touch-none' }">
+  <!-- the swatch only opens the picker, so setting the colour never opens the keyboard -->
+  <div class="flex">
+    <PopoverModal :title="$t('general.color')" compact>
+      <button
+        type="button"
+        class="ring-accented focus-visible:outline-primary w-1/2 shrink-0 cursor-pointer rounded-s-md ring ring-inset focus-visible:outline-2"
+        :style="{ backgroundColor: shown }"
+        :aria-label="$t('components.colorInput.choose')"
+      />
+      <template #body="{ wide }">
+        <UColorPicker
+          v-model="shown"
+          :size="wide ? 'md' : 'xl'"
+          class="touch-none self-center"
+        />
+      </template>
+    </PopoverModal>
     <UInput
       v-model="text"
       type="text"
       :placeholder="fallback"
-      :ui="{ leading: 'pointer-events-none' }"
+      :aria-label="$t('general.color')"
+      class="w-1/2"
+      :ui="{ base: 'rounded-s-none' }"
       @blur="restore"
     >
-      <template #leading>
-        <span class="size-4 rounded-full" :style="{ backgroundColor: shown }" />
+      <template v-if="text" #trailing>
+        <IconButton
+          :label="$t('components.colorInput.clear')"
+          icon="material-symbols:close-rounded"
+          color="neutral"
+          variant="link"
+          size="sm"
+          class="p-0"
+          @click="color = ''"
+        />
       </template>
     </UInput>
-
-    <template #content>
-      <UColorPicker v-model="shown" class="p-2" />
-    </template>
-  </UPopover>
+  </div>
 </template>

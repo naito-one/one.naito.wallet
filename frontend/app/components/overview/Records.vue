@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { DebtWithBalance } from '~/composables/useWalletDebts'
 import { and, desc, eq, getTableColumns, gte, lte, not, sql } from 'drizzle-orm'
 import { DateTime, Duration } from 'luxon'
 import type { AccountWithBalance } from '~/lib/accounts'
@@ -11,7 +12,7 @@ const props = defineProps<{
   categories: schema.Category[]
   labels: schema.Label[]
   labelsByRecord: Map<string, schema.Label[]>
-  debts: schema.Debt[]
+  debts: DebtWithBalance[]
   /**
    * Ids of the accounts to show records of. Empty means every account
    */
@@ -80,7 +81,7 @@ const loading = useFirstSync(['records', 'record_labels'], records)
     <h2 class="text-lg font-medium">
       {{ $t('components.overviewRecords.title') }}
     </h2>
-    <USelect
+    <TouchSelect
       v-model="filter"
       :items="filterItems"
       :aria-label="$t('components.overviewRecords.span')"

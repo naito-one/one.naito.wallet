@@ -357,7 +357,7 @@ const mainChart = computed<ChartConfiguration>(() => ({
         <h3 class="text-muted text-sm">
           {{ $t('components.statisticsExpenses.perCategory') }}
         </h3>
-        <USelect
+        <TouchSelect
           v-model="grouping"
           :items="groupingItems"
           value-key="value"

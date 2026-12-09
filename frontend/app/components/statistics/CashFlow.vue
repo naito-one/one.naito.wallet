@@ -237,7 +237,7 @@ const comparison = computed<ChartConfiguration>(() => ({
         <h3 class="text-muted text-sm">
           {{ $t('components.statisticsCashFlow.comparison') }}
         </h3>
-        <USelect
+        <TouchSelect
           v-model="compared"
           :items="comparedItems"
           value-key="value"

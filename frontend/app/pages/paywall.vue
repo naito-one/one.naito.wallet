@@ -19,7 +19,7 @@ const buying = ref(false)
 <template>
   <!-- placed like the default layout's header -->
   <header
-    class="fixed top-[env(safe-area-inset-top)] left-0 z-20 flex items-center p-6"
+    class="pointer-events-none fixed top-[env(safe-area-inset-top)] left-0 z-20 flex items-center p-6 *:pointer-events-auto"
   >
     <SettingsAccessibilityVertical />
   </header>

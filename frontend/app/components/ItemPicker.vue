@@ -1,0 +1,228 @@
+<script
+  setup
+  lang="ts"
+  generic="
+    Item extends { value: string; label: string; description?: string | null },
+    Multiple extends boolean = false
+  "
+>
+// an item's description shows under its label, and the search matches it too
+import { matchesSearch } from '~/utils'
+
+const props = defineProps<{
+  items: Item[]
+  /**
+   * Title of the modal, and label of the default button while nothing is picked
+   */
+  title: string
+  disabled?: boolean
+  /**
+   * Whether several items can be picked. The picker then stays open until the user is done
+   */
+  multiple?: Multiple
+  /**
+   * Label of a choice above the items that picks none of them. Without it, a picked item can only be swapped for another
+   */
+  noneLabel?: string
+  /**
+   * Get the items matching the search, in order. Defaults to those whose label or description contains it
+   */
+  filter?: (items: Item[], search: string) => Item[]
+}>()
+
+const selected = defineModel<Multiple extends true ? string[] : string | null>({
+  required: true,
+})
+
+defineSlots<{
+  /**
+   * The button that opens the picker. Defaults to a field showing what is picked
+   */
+  default?: (props: { picked: Item[] }) => unknown
+  /**
+   * The content of an item's row. Defaults to its label and description
+   */
+  item?: (props: { item: Item }) => unknown
+  /**
+   * Below the items, such as an option to create one. `choose` acts like a click on the item of that value
+   */
+  after?: (props: {
+    search: string
+    choose: (value: string) => void
+  }) => unknown
+}>()
+
+const { t } = useI18n()
+
+// Vue can't tell a generic prop is a boolean, so a bare `multiple` attribute arrives as an empty string
+const many = computed(
+  () => props.multiple === true || (props.multiple as unknown) === '',
+)
+
+const open = defineModel<boolean>('open', { default: false })
+const search = ref('')
+
+const values = computed<string[]>(() => {
+  const value = selected.value as string[] | string | null
+  if (Array.isArray(value)) {
+    return value
+  }
+  return value ? [value] : []
+})
+
+const byValue = computed(
+  () => new Map(props.items.map((item) => [item.value, item])),
+)
+
+const picked = computed(() =>
+  values.value.flatMap((value) => byValue.value.get(value) ?? []),
+)
+
+const shown = computed(() =>
+  props.filter
+    ? props.filter(props.items, search.value)
+    : props.items.filter((item) =>
+        matchesSearch(search.value, [item.label, item.description]),
+      ),
+)
+
+/**
+ * Items picked while the picker is open, with `multiple`
+ */
+const draft = ref<string[]>([])
+
+const checked = computed(() => new Set(many.value ? draft.value : values.value))
+
+const modalHistory = useNuxtApp().$modalHistory
+
+// in the modal, we commit once its history entry is gone, so a caller writing the selection to the URL doesn't write it to that entry
+watch(open, async (value) => {
+  if (value) {
+    search.value = ''
+    draft.value = values.value
+    return
+  }
+  if (!many.value) {
+    return
+  }
+  await modalHistory.idle()
+  selected.value = draft.value as typeof selected.value
+})
+
+function choose(value: string) {
+  if (!many.value) {
+    selected.value = value as typeof selected.value
+    open.value = false
+    return
+  }
+  draft.value = draft.value.includes(value)
+    ? draft.value.filter((one) => one !== value)
+    : [...draft.value, value]
+}
+
+function chooseNone() {
+  selected.value = null as typeof selected.value
+  open.value = false
+}
+
+const buttonLabel = computed(() => {
+  if (picked.value.length > 1) {
+    return t('components.itemPicker.count', picked.value.length)
+  }
+  return picked.value[0]?.label ?? props.noneLabel ?? props.title
+})
+</script>
+
+<template>
+  <PopoverModal v-model:open="open" :title="title" popover-class="w-72">
+    <slot :picked="picked">
+      <UButton
+        color="neutral"
+        variant="outline"
+        block
+        :disabled="disabled"
+        trailing-icon="material-symbols:keyboard-arrow-down-rounded"
+        :ui="{ label: 'grow truncate text-start' }"
+        :class="[
+          'outline-primary/25 focus-visible:ring-primary',
+          { 'text-dimmed': picked.length === 0 },
+        ]"
+      >
+        {{ buttonLabel }}
+      </UButton>
+    </slot>
+
+    <template #body>
+      <UInput
+        v-model="search"
+        icon="material-symbols:search-rounded"
+        :placeholder="$t('general.search')"
+        :aria-label="$t('general.search')"
+        class="w-full"
+      />
+      <ul class="flex max-h-[50vh] flex-col gap-1 overflow-y-auto">
+        <li v-if="noneLabel && !many && !search">
+          <button
+            type="button"
+            class="hover:bg-elevated w-full cursor-pointer rounded-md p-2 text-start"
+            :class="{ 'bg-elevated font-medium': values.length === 0 }"
+            @click="chooseNone"
+          >
+            {{ noneLabel }}
+          </button>
+        </li>
+        <li v-for="item of shown" :key="item.value">
+          <button
+            type="button"
+            class="hover:bg-elevated flex w-full cursor-pointer items-center gap-2 rounded-md p-2 text-start"
+            :class="{ 'bg-elevated font-medium': checked.has(item.value) }"
+            :aria-pressed="many ? checked.has(item.value) : undefined"
+            @click="choose(item.value)"
+          >
+            <span class="min-w-0 grow">
+              <slot name="item" :item="item">
+                {{ item.label }}
+                <span
+                  v-if="item.description"
+                  class="text-muted block text-sm font-normal"
+                >
+                  {{ item.description }}
+                </span>
+              </slot>
+            </span>
+            <UIcon
+              v-if="many && checked.has(item.value)"
+              name="material-symbols:check-rounded"
+              class="size-5 shrink-0"
+            />
+          </button>
+        </li>
+        <li
+          v-if="shown.length === 0 && !$slots.after"
+          class="text-muted p-2 text-sm"
+        >
+          {{ $t('components.itemPicker.empty') }}
+        </li>
+      </ul>
+      <slot name="after" :search="search.trim()" :choose="choose" />
+    </template>
+
+    <template v-if="many" #footer>
+      <div class="flex w-full gap-2">
+        <UButton
+          color="neutral"
+          variant="soft"
+          block
+          icon="material-symbols:close-rounded"
+          :disabled="draft.length === 0"
+          @click="draft = []"
+        >
+          {{ $t('components.itemPicker.clear') }}
+        </UButton>
+        <UButton block @click="open = false">
+          {{ $t('components.itemPicker.done') }}
+        </UButton>
+      </div>
+    </template>
+  </PopoverModal>
+</template>

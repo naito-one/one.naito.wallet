@@ -41,7 +41,7 @@ useHead({
 <template>
   <main class="flex min-h-screen w-full flex-col pt-[env(safe-area-inset-top)]">
     <header
-      class="fixed top-[env(safe-area-inset-top)] left-0 z-20 flex w-full items-center justify-between gap-6 p-6"
+      class="pointer-events-none fixed top-[env(safe-area-inset-top)] left-0 z-20 flex w-full items-center justify-between gap-6 p-6 *:pointer-events-auto"
     >
       <SettingsAccessibilityVertical />
       <ClientOnly><NavFeedback /></ClientOnly>

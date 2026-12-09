@@ -46,7 +46,7 @@ const date = computed(() => {
     </div>
     <div class="flex grow flex-col text-start">
       <span class="uppercase">{{
-        $t(`components.debtItem.${state}`, { payee: debt.payee })
+        $t(`general.debts.${state}`, { payee: debt.payee })
       }}</span>
       <span v-if="debt.description" class="italic"
         >"{{ debt.description }}"</span

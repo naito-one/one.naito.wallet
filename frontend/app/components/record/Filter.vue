@@ -81,37 +81,35 @@ const active = computed(() => recordFilterActive(props.filter))
       :aria-label="$t('components.recordFilter.search')"
     />
 
-    <USelectMenu
-      v-if="shown.has('accounts')"
-      :model-value="filter.accountIds"
-      :items="accountItems"
-      value-key="value"
-      multiple
-      class="w-full sm:w-44"
-      :placeholder="$t('components.recordFilter.accounts')"
-      :aria-label="$t('components.recordFilter.accounts')"
-      @update:model-value="emit('update', { accountIds: $event })"
-    />
+    <div v-if="shown.has('accounts')" class="w-full sm:w-44">
+      <ItemPicker
+        multiple
+        :model-value="filter.accountIds"
+        :items="accountItems"
+        :title="$t('components.recordFilter.accounts')"
+        @update:model-value="emit('update', { accountIds: $event })"
+      />
+    </div>
 
     <div v-if="shown.has('categories')" class="w-full sm:w-44">
       <CategoryPicker
         multiple
         :model-value="filter.categoryIds"
         :categories="categories"
+        :title="$t('components.recordFilter.categories')"
         :placeholder="$t('components.recordFilter.categories')"
         @update:model-value="emit('update', { categoryIds: $event })"
       />
     </div>
 
-    <LabelPicker
-      v-if="shown.has('labels')"
-      :model-value="filter.labelIds"
-      :labels="labels"
-      class="w-full sm:w-44"
-      :placeholder="$t('components.recordFilter.labels')"
-      :aria-label="$t('components.recordFilter.labels')"
-      @update:model-value="emit('update', { labelIds: $event })"
-    />
+    <div v-if="shown.has('labels')" class="w-full sm:w-44">
+      <LabelPicker
+        :model-value="filter.labelIds"
+        :labels="labels"
+        :placeholder="$t('components.recordFilter.labels')"
+        @update:model-value="emit('update', { labelIds: $event })"
+      />
+    </div>
 
     <USelect
       v-if="shown.has('sign')"

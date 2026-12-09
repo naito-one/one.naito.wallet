@@ -9,7 +9,12 @@ import {
   updateCategory,
   type CategoryInput,
 } from '~/lib/categories'
-import { coercedString, noOpenAutoFocus, runAfterRedraw } from '~/utils'
+import {
+  coercedString,
+  nameColor,
+  noOpenAutoFocus,
+  runAfterRedraw,
+} from '~/utils'
 
 const props = defineProps<{
   walletId: string
@@ -47,9 +52,7 @@ const formSchema = computed(() =>
     name: coercedString.pipe(
       z.string().nonempty({ error: t('validation.nonempty') }),
     ),
-    color: coercedString.pipe(
-      z.string().nonempty({ error: t('validation.nonempty') }),
-    ),
+    color: z.string(),
     icon: coercedString.pipe(
       z.string().nonempty({ error: t('validation.nonempty') }),
     ),
@@ -64,7 +67,7 @@ const state = reactive<Schema>(blank())
 function blank(): Schema {
   return {
     name: '',
-    color: '#bf1e4e',
+    color: '',
     icon: 'material-symbols:apps',
     categoryId: props.parentId ?? null,
   }
@@ -103,7 +106,7 @@ async function onSubmit() {
   try {
     const input: CategoryInput = {
       name: state.name,
-      color: state.color,
+      color: state.color || nameColor(state.name),
       icon: state.icon,
       categoryId: state.categoryId,
     }
@@ -145,7 +148,7 @@ async function onSubmit() {
           name="color"
           class="mt-2"
         >
-          <ColorInput v-model="state.color" />
+          <ColorInput v-model="state.color" :fallback="nameColor(state.name)" />
         </UFormField>
 
         <UFormField
@@ -165,6 +168,7 @@ async function onSubmit() {
           <CategoryPicker
             v-model="state.categoryId"
             :categories="parents"
+            :title="$t('components.categoryFormModal.parent')"
             :none-label="$t('components.categoryFormModal.noParent')"
           />
         </UFormField>

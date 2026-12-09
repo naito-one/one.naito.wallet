@@ -15,11 +15,14 @@ const { t } = useI18n()
 
 const currencyItems = useCurrencyItems(() => [...props.used, currency.value])
 
-function create(text: string) {
-  const parsed = parseCurrency(text, props.used)
-  if (parsed) {
-    currency.value = parsed
-  }
+/**
+ * Get the currency the user typed, unless the list already has it
+ */
+function typed(search: string) {
+  const parsed = parseCurrency(search, props.used)
+  return parsed && !currencyItems.value.some((item) => item.value === parsed)
+    ? parsed
+    : null
 }
 
 // examples of currencies using these decimals
@@ -42,14 +45,29 @@ const decimalItems = computed(() =>
 
 <template>
   <div class="flex gap-2">
-    <USelectMenu
-      v-model="currency"
-      :items="currencyItems"
-      value-key="value"
-      create-item
-      class="w-0 grow"
-      @create="create"
-    />
+    <div class="w-0 grow">
+      <ItemPicker
+        :model-value="currency"
+        :items="currencyItems"
+        :title="$t('general.currency')"
+        @update:model-value="currency = $event!"
+      >
+        <template #after="{ search, choose }">
+          <UButton
+            v-if="typed(search)"
+            color="neutral"
+            variant="soft"
+            block
+            icon="material-symbols:add-rounded"
+            @click="choose(typed(search)!)"
+          >
+            {{
+              $t('components.currencyInput.use', { currency: typed(search) })
+            }}
+          </UButton>
+        </template>
+      </ItemPicker>
+    </div>
     <USelectMenu
       v-model="decimals"
       :items="decimalItems"
