@@ -159,7 +159,8 @@ CREATE TABLE "records" (
 --> statement-breakpoint
 CREATE TABLE "sync_cursors" (
 	"stream" text PRIMARY KEY NOT NULL,
-	"synced_at" timestamp with time zone NOT NULL
+	"synced_at" timestamp with time zone NOT NULL,
+	"caught_up" boolean NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "sync_outbox" (

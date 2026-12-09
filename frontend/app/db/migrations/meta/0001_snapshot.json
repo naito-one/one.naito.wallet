@@ -1,6 +1,6 @@
 {
-  "id": "5bf7f8a3-67d0-481c-a261-22e994f7e188",
-  "prevId": "f02cdd91-9807-4008-a6a7-9fc215efe7f9",
+  "id": "f0673de9-6039-4e81-8ed1-5d0e5dded8a0",
+  "prevId": "a2687fad-62b7-4de7-9721-4ebe4d9c19f5",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -965,6 +965,12 @@
         "synced_at": {
           "name": "synced_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "caught_up": {
+          "name": "caught_up",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true
         }

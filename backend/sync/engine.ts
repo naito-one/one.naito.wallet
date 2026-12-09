@@ -1,8 +1,9 @@
-import { Duration } from 'luxon'
+import { deflateRawSync, inflateRawSync } from 'node:zlib'
 import type { Executor } from '../db/database'
 import { isRefusedValue } from '../lib/postgres'
 import {
   ACCOUNT_SUSPENDED,
+  DEFLATE_FROM,
   FINAL_REFUSALS,
   isUuid,
   MAX_CLOCK_SKEW,
@@ -30,6 +31,8 @@ import {
   SyncRefusalError,
   SyncTableConfig,
   InitialSyncFilter,
+  Watermark,
+  WATERMARK_CHANNEL,
 } from './types'
 
 export interface SyncHandshake {
@@ -42,7 +45,7 @@ export interface SyncHandshake {
    */
   domainId: string
   /**
-   * JSON object giving the latest `syncedAt` the client received for each registration, by name. A registration left out gets a first sync
+   * JSON object giving, for each registration by name, the last `cursor` we sent the client. A registration left out gets a first sync
    *
    * JSON, because a handshake travels as query parameters, which can't hold an object
    */
@@ -51,15 +54,16 @@ export interface SyncHandshake {
    * Registrations whose deleted rows we also send, however old. A client resyncing a domain asks for them, because it may hold rows a first sync would leave out
    */
   withDeleted?: string[]
+  /**
+   * The client reads deflated messages. We deflate the large ones we send
+   */
+  deflate?: boolean
 }
 
 /**
- * How far before its cursor an incremental sync of a registration starts, in ms
+ * Size in bytes a deflated message may inflate to. A larger one ends the stream, so a small message can't take the server's memory
  */
-// a row gets its `syncedAt` when written, but is only visible once its transaction commits
-// a row committed after the client's last row can still carry an older `syncedAt`, so it would fall before the cursor
-// sending a row twice is harmless
-export const LAST_ONLINE_MARGIN = Duration.fromObject({ minutes: 1 }).toMillis()
+export const MAX_MESSAGE_SIZE = 32 * 1024 * 1024
 
 /**
  * How many rows each message of the initial sync carries at most
@@ -88,6 +92,10 @@ export interface SyncInMessage {
    * We store them in this order, in one transaction, so a child's checks see the parent stored before it. The client sends them in registry order
    */
   segments: Segment[]
+  /**
+   * The message itself, as base64 of its JSON compressed with raw deflate. `segments` is then empty
+   */
+  deflated?: string
 }
 
 /**
@@ -119,17 +127,25 @@ export interface SyncOutMessage {
    */
   ack?: string
   /**
-   * When the newest row of the batch was stored. Sent with `ack`. The client moves its cursor to it, because we never push its own writes back to it
-   *
-   * Unset when last-write-wins kept every stored row, or when we stored none
-   */
-  syncedAt?: Date
-  /**
    * Rows of the acknowledged batch we refused. Sent with `ack`
    *
-   * We will never accept a row refused with a code of `FINAL_REFUSALS`, and push our version of it after the acknowledgement. We may accept one refused as `unavailable` once the rotation ends, as `out_of_range` once our clock catches up, or as `aborted` once its parent is stored
+   * We will never accept a row refused with a code of `FINAL_REFUSALS`, and send our version of it in `kept`. We may accept one refused as `unavailable` once the rotation ends, as `out_of_range` once our clock catches up, or as `aborted` once its parent is stored
    */
   refused?: RefusedRow[]
+  /**
+   * Our version of each row of the acknowledged batch we refused for good, per registration. Sent with `ack`, so the client replaces its version with ours in one step. A row we never stored has none
+   */
+  kept?: Segment[]
+  /**
+   * Where the client resumes from when it reconnects, as the `syncedAt` from which we send rows again
+   *
+   * On a page of the initial sync, it is the cursor of `table`. On a message without `table`, it is the cursor of every registration of the stream. No row stamped before it can still be committed, so a reconnection from it misses nothing
+   */
+  cursor?: Date
+  /**
+   * The message itself, as base64 of its JSON compressed with raw deflate. `rows` is then empty. Only sent to a client whose handshake asked for it
+   */
+  deflated?: string
   /**
    * Set on the last message before the server closes the stream. We close it on an error about the whole domain or the session, never for a refused row
    */
@@ -378,10 +394,6 @@ interface Stored {
    * The rows stored, including the ones last-write-wins ignored
    */
   rows: Row[]
-  /**
-   * When the newest row was stored. Unset when last-write-wins kept every stored row, or when we stored none
-   */
-  syncedAt: Date | undefined
   refused: Refusal[]
 }
 
@@ -390,18 +402,7 @@ export interface Accepted {
    * The rows stored per registration, in the order of the batch, including the ones last-write-wins ignored
    */
   stored: Segment[]
-  /**
-   * When the newest row of the batch was stored. Unset when last-write-wins kept every stored row, or when we stored none
-   */
-  syncedAt: Date | undefined
   refused: Refusal[]
-}
-
-/**
- * The newer of two sync times, either of which can be unset
- */
-function newest(a: Date | undefined, b: Date | undefined): Date | undefined {
-  return a && b ? (a > b ? a : b) : (a ?? b)
 }
 
 /**
@@ -445,8 +446,8 @@ async function storeRows(
   const kept = prepared.filter(
     (row) => !refused.some(({ id }) => id === row[keys.id]),
   )
-  const syncedAt = await store.upsert(config, domainId, kept, options.origin)
-  return { rows: kept, syncedAt, refused }
+  await store.upsert(config, domainId, kept, options.origin)
+  return { rows: kept, refused }
 }
 
 /**
@@ -478,7 +479,6 @@ async function storeOrSplit(
         : (err as Error)
       return {
         rows: [],
-        syncedAt: undefined,
         refused: [
           { table: config.name, id: rows[0]![config.keys.id] as string, error },
         ],
@@ -504,8 +504,6 @@ async function storeOrSplit(
   )
   return {
     rows: [...first.rows, ...second.rows],
-    // the second half is stored after the first, so its `syncedAt` is newer when it has one
-    syncedAt: second.syncedAt ?? first.syncedAt,
     refused: [...first.refused, ...second.refused],
   }
 }
@@ -575,7 +573,6 @@ export function acceptWrites(
       )
       return {
         stored: [],
-        syncedAt: undefined,
         refused: read.flatMap(({ config, incoming }) =>
           incoming.map((row) => ({
             table: config.name,
@@ -592,7 +589,7 @@ export function acceptWrites(
       ((await domainType.owner(domainId, tx.executor)) ?? caller.userId)
     const before = ownerId && (await storageUsage!(ownerId, tx.executor))
 
-    const accepted: Accepted = { stored: [], syncedAt: undefined, refused: [] }
+    const accepted: Accepted = { stored: [], refused: [] }
     const refusedIds = new Map<string, Set<string>>()
     for (const { config, rows: readable, refused: unreadable } of read) {
       const { rows, refused: orphans } = refuseOrphans(
@@ -603,7 +600,7 @@ export function acceptWrites(
       const stored: Stored =
         rows.length > 0
           ? await storeOrSplit(config, caller, domainId, rows, tx, options)
-          : { rows: [], syncedAt: undefined, refused: [] }
+          : { rows: [], refused: [] }
       const refused = [...unreadable, ...orphans, ...stored.refused]
       const ids = refusedIds.get(config.tableName) ?? new Set()
       for (const { id } of refused) {
@@ -611,7 +608,6 @@ export function acceptWrites(
       }
       refusedIds.set(config.tableName, ids)
       accepted.stored.push({ table: config.name, rows: stored.rows })
-      accepted.syncedAt = newest(accepted.syncedAt, stored.syncedAt)
       accepted.refused.push(...refused)
     }
 
@@ -662,16 +658,56 @@ function initialFilters(
       throw new InvalidRowError(`The cursor of "${config.name}" is not a date`)
     }
     return {
-      since: new Date(date.valueOf() - LAST_ONLINE_MARGIN),
+      since: date,
       withDeleted: handshake.withDeleted?.includes(config.name),
     }
   })
 }
 
 /**
+ * Read an incoming message, inflating it when the client deflated it
+ *
+ * @throws InvalidRowError when it doesn't inflate, or inflates past `MAX_MESSAGE_SIZE`
+ */
+function inflate(message: SyncInMessage): SyncInMessage {
+  if (message.deflated === undefined) {
+    return message
+  }
+  try {
+    return JSON.parse(
+      inflateRawSync(Buffer.from(message.deflated, 'base64'), {
+        maxOutputLength: MAX_MESSAGE_SIZE,
+      }).toString(),
+    )
+  } catch {
+    throw new InvalidRowError('A deflated message does not inflate')
+  }
+}
+
+/**
+ * Deflate `message` when it is large enough to gain from it
+ */
+function deflate(message: SyncOutMessage): SyncOutMessage {
+  const json = JSON.stringify(message)
+  if (json.length < DEFLATE_FROM) {
+    return message
+  }
+  return { rows: [], deflated: deflateRawSync(json).toString('base64') }
+}
+
+/**
+ * The earlier of two dates
+ */
+function earliest(a: Date, b: Date): Date {
+  return a < b ? a : b
+}
+
+/**
  * Run the sync protocol for one client connection on one domain, carrying every registration of its domain type
  *
- * On connect, we send each registration's rows changed since its cursor, or every row that isn't deleted on a first sync, plus every deleted row when the client asks for them. We read them in one snapshot, and send them in registry order, in pages, the last page of each registration marked `initial`. Then we push live changes, except the rows this stream stored itself. We store incoming writes, drop rows of other domains, and acknowledge each batch that has an id, with the rows we refused. Then we push our version of each row we refused for good
+ * On connect, we send each registration's rows stored since its cursor, or every row that isn't deleted on a first sync, plus every deleted row when the client asks for them. We read them in one snapshot, and send them in registry order, in pages, the last page of each registration marked `initial`. Then we push live changes, except the rows this stream stored itself. We store incoming writes, drop rows of other domains, and acknowledge each batch that has an id, with the rows we refused and our version of those refused for good
+ *
+ * Every page of the initial sync carries the cursor of its registration. Once we sent rows or an acknowledgement, we send the next watermark as the cursor of every registration. A cursor is never later than a row still to commit, so the client misses nothing when it reconnects from it
  *
  * Any other error ends the stream, including a failed live push. We send the client the reason and close the stream ourselves, because Encore does neither when a stream handler throws
  */
@@ -684,21 +720,42 @@ export async function runSyncStream(
 ) {
   const { store, events } = deps
   const { domainId } = handshake
-  // identifies this stream in the notifications of the rows it stores. Its listeners skip those notifications
-  // the client already holds them, and the acknowledgement moves its cursor instead
+  // identifies this stream in the notifications of the rows it stores and the watermarks it publishes. Its listeners skip those rows, since the client already holds them
   const origin = crypto.randomUUID()
+  const send = (message: SyncOutMessage) =>
+    stream.send(handshake.deflate ? deflate(message) : message)
+
+  // the last cursor sent for every registration, and whether we sent rows or an acknowledgement since
+  let cursor: Date | undefined
+  let delivered = false
 
   const acknowledge = async (
     batch: string | undefined,
-    { syncedAt, refused }: Accepted,
+    { refused }: Accepted,
   ) => {
     if (batch === undefined) {
       return
     }
-    await stream.send({
+    // the client deletes these rows, then stores our version of them
+    const final = refused.filter(
+      ({ id, error }) =>
+        // Postgres can't compare an id that isn't a UUID, and we never stored one
+        isUuid(id) && FINAL_REFUSALS.includes(toSyncError(error).code),
+    )
+    const kept: Segment[] = []
+    for (const config of domainType.registrations) {
+      const ids = final
+        .filter(({ table }) => table === config.name)
+        .map(({ id }) => id)
+      const rows = await store.selectByIdsInDomain(config, domainId, ids)
+      if (rows.length > 0) {
+        kept.push({ table: config.name, rows })
+      }
+    }
+    delivered = true
+    await send({
       rows: [],
       ack: batch,
-      syncedAt,
       ...(refused.length > 0
         ? {
             refused: refused.map(({ table, id, error }) => ({
@@ -708,6 +765,7 @@ export async function runSyncStream(
             })),
           }
         : {}),
+      ...(kept.length > 0 ? { kept } : {}),
     })
   }
 
@@ -751,9 +809,29 @@ export async function runSyncStream(
           `You no longer have access to this "${domainType.name}" domain`,
         )
       }
+      delivered = true
       for (const segment of found) {
-        await stream.send(segment)
+        await send(segment)
       }
+    } catch (err) {
+      await fail(err)
+    }
+  }
+
+  // a watermark comes after the notifications of every transaction committed before it was read, so it covers the rows pushed before it
+  // our own watermark also covers the batch we just acknowledged, which another stream's watermark may have cleared `delivered` for
+  const forward = async ({ watermark, origin: from }: Watermark) => {
+    if (
+      failure ||
+      !(delivered || from === origin) ||
+      (cursor && watermark <= cursor)
+    ) {
+      return
+    }
+    cursor = watermark
+    delivered = false
+    try {
+      await send({ rows: [], cursor: watermark })
     } catch (err) {
       await fail(err)
     }
@@ -763,8 +841,8 @@ export async function runSyncStream(
   // one queue per stream, so a parent's change is pushed before its child's even when they are in different tables
   let initialSent!: () => void
   let pushes = new Promise<void>((resolve) => (initialSent = resolve))
-  const queuePush = (configs: SyncTableConfig[], ids: string[]) => {
-    pushes = pushes.then(() => pushIds(configs, ids))
+  const queue = (next: () => Promise<void>) => {
+    pushes = pushes.then(next)
     return pushes
   }
   // one listener per channel. a change to a table shared by several registrations, like wallet_grants, is pushed under each of them
@@ -778,9 +856,12 @@ export async function runSyncStream(
     return {
       channel,
       listener: (payload: Changes) =>
-        payload.origin === origin ? pushes : queuePush(configs, payload.ids),
+        payload.origin === origin
+          ? pushes
+          : queue(() => pushIds(configs, payload.ids)),
     }
   })
+  const onWatermark = (watermark: Watermark) => queue(() => forward(watermark))
 
   // the client reconnects from its cursors, and its incremental sync sends the rows we missed
   const lost = () =>
@@ -802,10 +883,14 @@ export async function runSyncStream(
     for (const { channel, listener } of listeners) {
       events.onChange(channel, listener)
     }
-    await Promise.all(
-      listeners.map(({ channel }) => events.ensureListening(channel)),
-    )
+    events.onWatermark(onWatermark)
+    await Promise.all([
+      ...listeners.map(({ channel }) => events.ensureListening(channel)),
+      events.ensureListening(WATERMARK_CHANNEL),
+    ])
 
+    // read before the snapshot. a transaction the snapshot doesn't see started after it, so its rows are stamped after it too
+    const watermark = await store.watermark()
     // one snapshot, so a child is never read without the parent committed with it
     const initialRows = await store.snapshot(async (snapshot) => {
       const rows: Row[][] = []
@@ -822,16 +907,23 @@ export async function runSyncStream(
       do {
         const page = rows.slice(sent, sent + INITIAL_PAGE_SIZE)
         sent += page.length
-        await stream.send({
+        const last = sent === rows.length
+        // the rows are sorted by `syncedAt`, so the client holds every row up to the newest of this page
+        await send({
           table: config.name,
           rows: page,
-          ...(sent === rows.length ? { initial: true } : {}),
+          ...(last ? { initial: true } : {}),
+          cursor: last
+            ? watermark
+            : earliest(page.at(-1)![config.keys.syncedAt] as Date, watermark),
         })
       } while (sent < rows.length)
     }
+    cursor = watermark
     initialSent()
 
-    for await (const incoming of stream) {
+    for await (const message of stream) {
+      const incoming = inflate(message)
       const accepted = await acceptWrites(
         domainType,
         caller,
@@ -845,21 +937,8 @@ export async function runSyncStream(
         },
       )
       await acknowledge(incoming.batch, accepted)
-      // the client deletes these rows. the acknowledgement moved its cursor past our version of them, so no incremental sync would send it again
-      // queued behind the acknowledgement, so the client deletes before it receives our version
-      const final = accepted.refused.filter(
-        ({ id, error }) =>
-          // Postgres can't compare an id that isn't a UUID, and we never stored one
-          isUuid(id) && FINAL_REFUSALS.includes(toSyncError(error).code),
-      )
-      for (const config of domainType.registrations) {
-        const ids = final
-          .filter(({ table }) => table === config.name)
-          .map(({ id }) => id)
-        if (ids.length > 0) {
-          void queuePush([config], ids)
-        }
-      }
+      // we never push the client its own rows, so this watermark is what moves its cursor past them
+      await events.publishWatermark(origin)
     }
   } catch (err) {
     await fail(err)
@@ -867,6 +946,7 @@ export async function runSyncStream(
     for (const { channel, listener } of listeners) {
       events.offChange(channel, listener)
     }
+    events.offWatermark(onWatermark)
     events.offLost(lost)
     // if we failed before sending the initial rows, the queued notifications still need to finish. they skip their push once the stream failed
     initialSent()

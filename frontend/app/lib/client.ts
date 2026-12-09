@@ -37,6 +37,7 @@ export default class Client {
     public readonly invites: invites.ServiceClient
     public readonly sessions: sessions.ServiceClient
     public readonly spa: spa.ServiceClient
+    public readonly stats: stats.ServiceClient
     public readonly stores: stores.ServiceClient
     public readonly sync: sync.ServiceClient
     public readonly users: users.ServiceClient
@@ -60,6 +61,7 @@ export default class Client {
         this.invites = new invites.ServiceClient(base)
         this.sessions = new sessions.ServiceClient(base)
         this.spa = new spa.ServiceClient(base)
+        this.stats = new stats.ServiceClient(base)
         this.stores = new stores.ServiceClient(base)
         this.sync = new sync.ServiceClient(base)
         this.users = new users.ServiceClient(base)
@@ -457,6 +459,48 @@ export namespace spa {
 }
 
 /**
+ * Totals for the Grafana dashboards, such as the requests per hour and status, and the activity of each account over the last 15 minutes. The other services count their requests through `statsMiddleware`. This one doesn't, so Grafana's polling isn't counted
+ */
+export namespace stats {
+    /**
+     * Requests of an account within `ACTIVITY_WINDOW`
+     */
+    export interface AccountActivity {
+        userId: string
+        username: string
+        requests: number
+        failures: number
+    }
+
+    export interface ActivityResponse {
+        accounts: AccountActivity[]
+    }
+
+    export class ServiceClient {
+        private baseClient: BaseClient
+
+        constructor(baseClient: BaseClient) {
+            this.baseClient = baseClient
+            this.activity = this.activity.bind(this)
+        }
+
+        /**
+         * Get the accounts that made the most requests over the last 15 minutes, for the abuse dashboard in Grafana
+         */
+        public async activity(params: lib.AdminParams): Promise<ActivityResponse> {
+            // Convert our params into the objects we need for the request
+            const headers = makeRecord<string, string>({
+                "x-admin-token": params.adminToken,
+            })
+
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI("GET", `/api/stats/activity`, undefined, {headers})
+            return await resp.json() as ActivityResponse
+        }
+    }
+}
+
+/**
  * Subscriptions bought in the Google Play and App Store builds: the account token a purchase carries, the claim that counts a subscription towards its account's paid time, and the stores' notifications of renewals, cancellations and refunds (docs/security-whitepaper.md, Section 9)
  */
 export namespace stores {
@@ -578,7 +622,7 @@ export namespace sync {
         domainId: string
 
         /**
-         * JSON object giving the latest `syncedAt` the client received for each registration, by name. A registration left out gets a first sync
+         * JSON object giving, for each registration by name, the last `cursor` we sent the client. A registration left out gets a first sync
          * 
          * JSON, because a handshake travels as query parameters, which can't hold an object
          */
@@ -588,6 +632,11 @@ export namespace sync {
          * Registrations whose deleted rows we also send, however old. A client resyncing a domain asks for them, because it may hold rows a first sync would leave out
          */
         withDeleted?: string[]
+
+        /**
+         * The client reads deflated messages. We deflate the large ones we send
+         */
+        deflate?: boolean
     }
 
     export interface SyncInMessage {
@@ -600,6 +649,11 @@ export namespace sync {
          * We store them in this order, in one transaction, so a child's checks see the parent stored before it. The client sends them in registry order
          */
         segments: Segment[]
+
+        /**
+         * The message itself, as base64 of its JSON compressed with raw deflate. `segments` is then empty
+         */
+        deflated?: string
     }
 
     export interface SyncOutMessage {
@@ -622,18 +676,28 @@ export namespace sync {
         ack?: string
 
         /**
-         * When the newest row of the batch was stored. Sent with `ack`. The client moves its cursor to it, because we never push its own writes back to it
-         * 
-         * Unset when last-write-wins kept every stored row, or when we stored none
-         */
-        syncedAt?: string
-
-        /**
          * Rows of the acknowledged batch we refused. Sent with `ack`
          * 
-         * We will never accept a row refused with a code of `FINAL_REFUSALS`, and push our version of it after the acknowledgement. We may accept one refused as `unavailable` once the rotation ends, as `out_of_range` once our clock catches up, or as `aborted` once its parent is stored
+         * We will never accept a row refused with a code of `FINAL_REFUSALS`, and send our version of it in `kept`. We may accept one refused as `unavailable` once the rotation ends, as `out_of_range` once our clock catches up, or as `aborted` once its parent is stored
          */
         refused?: RefusedRow[]
+
+        /**
+         * Our version of each row of the acknowledged batch we refused for good, per registration. Sent with `ack`, so the client replaces its version with ours in one step. A row we never stored has none
+         */
+        kept?: Segment[]
+
+        /**
+         * Where the client resumes from when it reconnects, as the `syncedAt` from which we send rows again
+         * 
+         * On a page of the initial sync, it is the cursor of `table`. On a message without `table`, it is the cursor of every registration of the stream. No row stamped before it can still be committed, so a reconnection from it misses nothing
+         */
+        cursor?: string
+
+        /**
+         * The message itself, as base64 of its JSON compressed with raw deflate. `rows` is then empty. Only sent to a client whose handshake asked for it
+         */
+        deflated?: string
 
         /**
          * Set on the last message before the server closes the stream. We close it on an error about the whole domain or the session, never for a refused row
@@ -653,6 +717,7 @@ export namespace sync {
             // Convert our params into the objects we need for the request
             const query = makeRecord<string, string | string[]>({
                 cursors:     params.cursors,
+                deflate:     params.deflate === undefined ? undefined : String(params.deflate),
                 domainId:    params.domainId,
                 domainType:  params.domainType,
                 withDeleted: params.withDeleted?.map((v) => v),
@@ -1159,6 +1224,13 @@ export namespace wallets {
 }
 
 export namespace lib {
+    /**
+     * Parameters of a request from the admin interface on the Naito One website
+     */
+    export interface AdminParams {
+        adminToken: string
+    }
+
     /**
      * literal unions, because Encore's parser can't read a type derived from a value in an API type
      */

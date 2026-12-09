@@ -4010,6 +4010,8 @@ export default {
        * Title of the modal that deletes the account and keeps its wallets on this device, to use the app without an account
        */
       title: '切换到离线版？',
+    },
+    subscriptionOfflineForm: {
       /**
        * Item of the list in the switch to offline modal, saying every wallet on this device stays, shared ones included, as wallets only the user has
        */

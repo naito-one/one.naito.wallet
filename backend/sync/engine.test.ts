@@ -4,7 +4,7 @@ import { accounts } from '../db/schema'
 import { ACCOUNT_SUSPENDED, MAX_CLOCK_SKEW } from '../lib/shared'
 import {
   INITIAL_PAGE_SIZE,
-  LAST_ONLINE_MARGIN,
+  MAX_MESSAGE_SIZE,
   runSyncStream,
   SyncDeps,
   SyncHandshake,
@@ -33,8 +33,10 @@ import {
   SyncStore,
   SyncRefusalError,
   SyncTableConfig,
+  Watermark,
 } from './types'
 import { DateTime } from 'luxon'
+import { deflateRawSync, inflateRawSync } from 'node:zlib'
 
 // runs the sync engine against in-memory fakes, without Postgres or the Encore runtime
 
@@ -47,11 +49,19 @@ class FakeSyncStore implements SyncStore {
   // the fake domain type below never reads it
   readonly executor = {} as Executor
   private rows = new Map<string, Row>()
+  /**
+   * What `watermark` returns. A test sets it before a transaction that started earlier would commit
+   */
+  watermarkAt: Date | undefined
 
   /**
    * @param events Notified of every upsert that stored rows, like the `notify_table_change` trigger
    */
   constructor(private events?: FakeSyncEvents) {}
+
+  async watermark(): Promise<Date> {
+    return this.watermarkAt ?? new Date()
+  }
 
   transaction<T>(fn: (store: SyncStore) => Promise<T>): Promise<T> {
     return fn(this)
@@ -125,9 +135,8 @@ class FakeSyncStore implements SyncStore {
     _domainId: string,
     rows: Row[],
     origin?: string,
-  ): Promise<Date | undefined> {
+  ): Promise<void> {
     const stored: string[] = []
-    let syncedAt: Date | undefined
     for (const row of rows) {
       const id = row[keys.id] as string
       const existing = this.rows.get(id)
@@ -139,8 +148,7 @@ class FakeSyncStore implements SyncStore {
         continue
       }
       // mirror the `stamp_synced_at` trigger
-      syncedAt = new Date()
-      this.rows.set(id, { ...row, [keys.syncedAt]: syncedAt })
+      this.rows.set(id, { ...row, [keys.syncedAt]: new Date() })
       stored.push(id)
     }
     if (stored.length > 0) {
@@ -151,7 +159,6 @@ class FakeSyncStore implements SyncStore {
         origin,
       })
     }
-    return syncedAt
   }
 }
 
@@ -160,6 +167,13 @@ class FakeSyncStore implements SyncStore {
  */
 class FakeSyncEvents implements SyncEvents {
   private handlers = new Set<(payload: Changes) => void | Promise<void>>()
+  private watermarkHandlers = new Set<
+    (watermark: Watermark) => void | Promise<void>
+  >()
+  /**
+   * Called by `publishWatermark` for the watermark to publish. Defaults to now
+   */
+  watermarkAt: Date | undefined
   /**
    * Settles once a stream listens for changes. A stream listens right after replying to the handshake
    */
@@ -185,6 +199,29 @@ class FakeSyncEvents implements SyncEvents {
     handler: (payload: Changes) => void | Promise<void>,
   ): void {
     this.handlers.delete(handler)
+  }
+
+  onWatermark(handler: (watermark: Watermark) => void | Promise<void>): void {
+    this.watermarkHandlers.add(handler)
+  }
+
+  offWatermark(handler: (watermark: Watermark) => void | Promise<void>): void {
+    this.watermarkHandlers.delete(handler)
+  }
+
+  async publishWatermark(origin: string): Promise<void> {
+    await this.emitWatermark(this.watermarkAt ?? new Date(), origin)
+  }
+
+  /**
+   * Deliver a watermark and wait until every listener handled it
+   */
+  async emitWatermark(watermark: Date, origin?: string): Promise<void> {
+    await Promise.all(
+      [...this.watermarkHandlers].map((handler) =>
+        handler({ watermark, origin }),
+      ),
+    )
   }
 
   // the fake never loses a notification
@@ -326,18 +363,29 @@ describe('sync engine', () => {
     return JSON.stringify({ [TABLE]: date.toISOString() })
   }
 
-  // live pushes, without the handshake reply and acknowledgements
+  // live pushes, without the handshake reply, acknowledgements and watermarks
   function pushed() {
-    return stream.sent.filter((m) => !m.initial && m.ack === undefined)
+    return stream.sent.filter(
+      (m) => m.table !== undefined && !m.initial && m.ack === undefined,
+    )
   }
 
-  it('replies to the handshake when there are no rows to send', async () => {
+  // the watermarks sent, as the cursor of every table
+  function watermarks() {
+    return stream.sent
+      .filter((m) => m.table === undefined && m.cursor !== undefined)
+      .map((m) => m.cursor)
+  }
+
+  it('replies to the handshake when there are no rows to send, with the watermark as the cursor', async () => {
+    store.watermarkAt = new Date('2026-03-01T00:00:00.000Z')
     const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
 
     expect(await stream.until((m) => m.initial === true)).toEqual({
       table: TABLE,
       rows: [],
       initial: true,
+      cursor: store.watermarkAt,
     })
 
     stream.end()
@@ -394,23 +442,19 @@ describe('sync engine', () => {
     await run
   })
 
-  it('also sends a row stored shortly before the client was last online', async () => {
-    const lastOnline = new Date('2026-02-15T00:00:00.000Z')
-    // stamped just before the client disconnected, but committed just after. Without the margin, neither sync would see it
-    const straddling = makeRow({
-      syncedAt: new Date(lastOnline.valueOf() - LAST_ONLINE_MARGIN / 2),
-    })
-    const older = makeRow({
-      syncedAt: new Date(lastOnline.valueOf() - LAST_ONLINE_MARGIN * 2),
-    })
-    store.seed(straddling)
+  it('sends a row stored at the very time of the cursor', async () => {
+    const cursor = new Date('2026-02-15T00:00:00.000Z')
+    // a row stored in the same microsecond as the cursor can still have been committed after it
+    const same = makeRow({ syncedAt: cursor })
+    const older = makeRow({ syncedAt: new Date(cursor.valueOf() - 1) })
+    store.seed(same)
     store.seed(older)
-    handshake.cursors = cursorAt(lastOnline)
+    handshake.cursors = cursorAt(cursor)
 
     const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
 
     const initial = await stream.until((m) => m.initial === true)
-    expect(initial.rows.map((r) => r.id)).toEqual([straddling.id])
+    expect(initial.rows.map((r) => r.id)).toEqual([same.id])
 
     stream.end()
     await run
@@ -436,6 +480,102 @@ describe('sync engine', () => {
     expect(stream.sent.flatMap((m) => m.rows.map((r) => r.id))).toEqual(
       rows.map((r) => r.id),
     )
+
+    stream.end()
+    await run
+  })
+
+  it('gives each page of the initial sync its newest row as the cursor, and the last page the watermark', async () => {
+    const rows = Array.from({ length: INITIAL_PAGE_SIZE + 1 }, (_, i) =>
+      makeRow({ syncedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, i)) }),
+    )
+    for (const row of rows) {
+      store.seed(row)
+    }
+    store.watermarkAt = new Date('2026-03-01T00:00:00.000Z')
+
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
+    await stream.until((m) => m.initial === true)
+
+    expect(stream.sent.map((m) => m.cursor)).toEqual([
+      rows[INITIAL_PAGE_SIZE - 1]!.syncedAt,
+      store.watermarkAt,
+    ])
+
+    stream.end()
+    await run
+  })
+
+  it('never gives a cursor past the watermark, since a transaction running before the snapshot may still commit rows stamped before its newest row', async () => {
+    const rows = Array.from({ length: INITIAL_PAGE_SIZE + 1 }, (_, i) =>
+      makeRow({ syncedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, i)) }),
+    )
+    for (const row of rows) {
+      store.seed(row)
+    }
+    store.watermarkAt = rows[10]!.syncedAt as Date
+
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
+    await stream.until((m) => m.initial === true)
+
+    expect(stream.sent.map((m) => m.cursor)).toEqual([
+      store.watermarkAt,
+      store.watermarkAt,
+    ])
+
+    stream.end()
+    await run
+  })
+
+  it('sends a watermark after a live change, as the cursor of every table', async () => {
+    store.watermarkAt = new Date('2026-03-01T00:00:00.000Z')
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
+    await stream.until((m) => m.initial === true)
+    const row = makeRow()
+    store.seed(row)
+    await events.emit({
+      ids: [row.id as string],
+      action: 'INSERT',
+      timestamp: new Date().toISOString(),
+    })
+
+    const watermark = new Date('2026-03-02T00:00:00.000Z')
+    await events.emitWatermark(watermark)
+
+    expect(stream.sent.at(-1)).toEqual({ rows: [], cursor: watermark })
+
+    stream.end()
+    await run
+  })
+
+  it('sends no watermark while it sent nothing since its last cursor', async () => {
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
+    await stream.until((m) => m.initial === true)
+
+    await events.emitWatermark(new Date())
+
+    expect(watermarks()).toEqual([])
+
+    stream.end()
+    await run
+  })
+
+  it('sends a watermark after acknowledging a batch, since the client receives none of its own rows', async () => {
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
+    const row = makeRow()
+    events.watermarkAt = new Date('2027-01-01T00:00:00.000Z')
+
+    await stream.push(
+      batch(
+        [{ ...row, opTime: (row.opTime as Date).toISOString() }],
+        'batch-watermark',
+      ),
+    )
+
+    expect(stream.sent.at(-1)).toEqual({
+      rows: [],
+      cursor: events.watermarkAt,
+    })
 
     stream.end()
     await run
@@ -510,40 +650,6 @@ describe('sync engine', () => {
 
     expect(stream.sent.some((m) => m.ack === 'batch-2')).toBe(true)
     expect(store.get(row.id as string)).toBeDefined()
-
-    stream.end()
-    await run
-  })
-
-  it('acknowledges a batch with the time its newest row was stored', async () => {
-    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
-
-    const row = makeRow()
-    await stream.push(
-      batch(
-        [{ ...row, opTime: (row.opTime as Date).toISOString() }],
-        'batch-3',
-      ),
-    )
-
-    const ack = await stream.until((m) => m.ack === 'batch-3')
-    expect(ack.syncedAt).toEqual(store.get(row.id as string)!.syncedAt)
-
-    stream.end()
-    await run
-  })
-
-  it('acknowledges a batch without a sync time when last-write-wins kept every stored row', async () => {
-    const stored = makeRow({ opTime: new Date('2026-02-01T00:00:00.000Z') })
-    store.seed(stored)
-    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
-
-    await stream.push(
-      batch([{ ...stored, opTime: '2026-01-01T00:00:00.000Z' }], 'batch-4'),
-    )
-
-    const ack = await stream.until((m) => m.ack === 'batch-4')
-    expect(ack.syncedAt).toBeUndefined()
 
     stream.end()
     await run
@@ -978,6 +1084,81 @@ describe('sync engine', () => {
     stream.end()
     other.end()
     await Promise.all(runs)
+  })
+
+  it('sends a large message deflated to a client that asks for it', async () => {
+    const rows = Array.from({ length: 20 }, () => makeRow())
+    for (const row of rows) {
+      store.seed(row)
+    }
+    handshake.deflate = true
+
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
+    const sent = await stream.until((m) => m.deflated !== undefined)
+
+    expect(sent.rows).toEqual([])
+    const inflated = JSON.parse(
+      inflateRawSync(Buffer.from(sent.deflated!, 'base64')).toString(),
+    )
+    expect(inflated).toMatchObject({ table: TABLE, initial: true })
+    expect(inflated.rows.map((r: Row) => r.id).sort()).toEqual(
+      rows.map((r) => r.id).sort(),
+    )
+
+    stream.end()
+    await run
+  })
+
+  it('sends every message as it is to a client that does not ask for deflated ones', async () => {
+    for (let i = 0; i < 20; i++) {
+      store.seed(makeRow())
+    }
+
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
+    const initial = await stream.until((m) => m.initial === true)
+
+    expect(initial.rows).toHaveLength(20)
+    expect(stream.sent.every((m) => m.deflated === undefined)).toBe(true)
+
+    stream.end()
+    await run
+  })
+
+  it('stores a deflated batch', async () => {
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
+    const row = makeRow()
+
+    await stream.push({
+      segments: [],
+      deflated: deflateRawSync(
+        JSON.stringify(
+          batch(
+            [{ ...row, opTime: (row.opTime as Date).toISOString() }],
+            'deflated',
+          ),
+        ),
+      ).toString('base64'),
+    })
+
+    expect(stream.sent.some((m) => m.ack === 'deflated')).toBe(true)
+    expect(store.get(row.id as string)).toBeDefined()
+
+    stream.end()
+    await run
+  })
+
+  it('ends the stream as an invalid argument when a deflated batch inflates past the size of a message', async () => {
+    const run = runSyncStream(domainWith(), CALLER, handshake, stream, deps)
+
+    await stream.push({
+      segments: [],
+      deflated: deflateRawSync(Buffer.alloc(MAX_MESSAGE_SIZE + 1)).toString(
+        'base64',
+      ),
+    })
+
+    await expect(run).rejects.toThrow(InvalidRowError)
+    expect(stream.sent.at(-1)?.error?.code).toBe('invalid_argument')
   })
 
   it('stores an incoming date string as a date', async () => {

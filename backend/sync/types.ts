@@ -21,6 +21,25 @@ export interface Changes {
   origin?: string | null
 }
 
+/**
+ * Postgres NOTIFY channel of the watermarks
+ */
+export const WATERMARK_CHANNEL = 'sync_watermark'
+
+/**
+ * A watermark, as published on `WATERMARK_CHANNEL`
+ */
+export interface Watermark {
+  /**
+   * No row stamped before it can still be committed. It is the start of the oldest transaction still running, or the time it was read when none runs
+   */
+  watermark: Date
+  /**
+   * The stream that published it, after storing a batch
+   */
+  origin?: string
+}
+
 export interface InitialSyncFilter {
   /**
    * Only select rows with `syncedAt >= since`, for an incremental sync
@@ -44,6 +63,10 @@ export interface SyncStore {
    * The connection or transaction the store's queries run on. Access checks and `protect` use it to read inside the same transaction
    */
   readonly executor: Executor
+  /**
+   * Read the current watermark. Outside any transaction, since Postgres reports the other transactions as they were when ours started
+   */
+  watermark(): Promise<Date>
   /**
    * Run `fn` against a store bound to a new transaction, or a savepoint when this store already runs in one
    */
@@ -87,14 +110,13 @@ export interface SyncStore {
    *
    * @param domainId Domain of the stream writing. The `count_storage` trigger adds the bytes stored to its counter
    * @param origin Id of the stream writing. The change notification carries it, so that stream skips its own rows
-   * @returns The `syncedAt` of the newest row stored. Undefined when last-write-wins kept every stored row
    */
   upsert(
     config: SyncTableConfig,
     domainId: string,
     rows: Row[],
     origin?: string,
-  ): Promise<Date | undefined>
+  ): Promise<void>
 }
 
 /**
@@ -118,6 +140,17 @@ export interface SyncEvents {
     channel: string,
     handler: (payload: Changes) => void | Promise<void>,
   ): void
+  /**
+   * The handler may be async, but we don't await it. A watermark arrives after the change notifications of every transaction committed before it was read
+   */
+  onWatermark(handler: (watermark: Watermark) => void | Promise<void>): void
+  offWatermark(handler: (watermark: Watermark) => void | Promise<void>): void
+  /**
+   * Read the current watermark and publish it on `WATERMARK_CHANNEL`. Called after a batch is committed
+   *
+   * @param origin The stream that stored the batch
+   */
+  publishWatermark(origin: string): Promise<void>
   /**
    * Call `handler` when notifications may have been missed, such as while the connection to Postgres was down
    */

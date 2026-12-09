@@ -1,6 +1,7 @@
 import type { SyncCursor } from '../db/schema'
 import type { sync } from '../lib/client'
-import { FINAL_REFUSALS } from '../lib/shared'
+import { DEFLATE_FROM, FINAL_REFUSALS } from '../lib/shared'
+import { fromBase64, toBase64 } from '../utils'
 import type { encode } from './codec'
 import {
   tablesOf,
@@ -49,7 +50,7 @@ interface ConnectionDeps {
   encode: typeof encode
   store: LocalStore
   /**
-   * Store rows in the server's form, received for `domainId`, and move `cursor` past them
+   * Store rows in the server's form, received for `domainId`, and move `cursor` with them
    */
   receive: (
     table: ClientSyncTable,
@@ -83,6 +84,62 @@ interface ConnectionDeps {
    * Tables whose deleted rows we ask the server for, because this stream downloads its domain again
    */
   withDeleted: SyncTableName[]
+}
+
+/**
+ * True where the WebView can deflate, which iOS can from Safari 16.4 on
+ */
+const canDeflate = (() => {
+  try {
+    new CompressionStream('deflate-raw')
+    new DecompressionStream('deflate-raw')
+    return true
+  } catch {
+    return false
+  }
+})()
+
+/**
+ * Read a message the server deflated
+ */
+async function inflate(
+  message: sync.SyncOutMessage,
+): Promise<sync.SyncOutMessage> {
+  if (message.deflated === undefined) {
+    return message
+  }
+  const stream = new Blob([
+    fromBase64(message.deflated) as Uint8Array<ArrayBuffer>,
+  ])
+    .stream()
+    .pipeThrough(new DecompressionStream('deflate-raw'))
+  return JSON.parse(await new Response(stream).text())
+}
+
+/**
+ * Deflate a message whose JSON is large, when the WebView can
+ */
+async function deflate(
+  message: sync.SyncInMessage,
+): Promise<sync.SyncInMessage> {
+  const json = JSON.stringify(message)
+  if (!canDeflate || json.length < DEFLATE_FROM) {
+    return message
+  }
+  const stream = new Blob([json])
+    .stream()
+    .pipeThrough(new CompressionStream('deflate-raw'))
+  const bytes = new Uint8Array(await new Response(stream).arrayBuffer())
+  return { segments: [], deflated: toBase64(bytes) }
+}
+
+/**
+ * A batch encoded for `Connection.upload`
+ */
+export interface PreparedBatch {
+  segments: Segment[]
+  batch: string
+  message: sync.SyncInMessage
 }
 
 /**
@@ -164,11 +221,12 @@ export class Connection {
   }
 
   private async open() {
+    const stored = await this.deps.store.getCursors(
+      this.tables.map((table) => cursorKey(table, this.domainId)),
+    )
     const cursors: Record<string, string> = {}
     for (const table of this.tables) {
-      const cursor = await this.deps.store.getCursor(
-        cursorKey(table, this.domainId),
-      )
+      const cursor = stored.get(cursorKey(table, this.domainId))
       if (cursor) {
         cursors[table.name] = cursor.toISOString()
       }
@@ -180,6 +238,7 @@ export class Connection {
         Object.keys(cursors).length > 0 ? JSON.stringify(cursors) : undefined,
       withDeleted:
         this.deps.withDeleted.length > 0 ? this.deps.withDeleted : undefined,
+      deflate: canDeflate || undefined,
     })
   }
 
@@ -190,11 +249,12 @@ export class Connection {
       if (this.stopped) {
         return
       }
-      for await (const message of stream) {
+      for await (const received of stream) {
         // covers the whole message, so the connection never looks idle between storing rows and going live
         this.applying = true
         this.deps.onChange()
         try {
+          const message = await inflate(received)
           if (message.error) {
             // the server closes the stream right after
             this.error = message.error
@@ -206,8 +266,8 @@ export class Connection {
           if (message.table && !table) {
             throw new Error(`Unknown table ${message.table}`)
           }
-          if (table && message.rows.length > 0) {
-            await this.apply(table, message.rows)
+          if (table && (message.rows.length > 0 || message.cursor)) {
+            await this.apply(table, message)
           }
           if (table && message.initial) {
             this.live.add(table.name as SyncTableName)
@@ -219,10 +279,15 @@ export class Connection {
             this.deps.onLive(this, table)
           }
           if (message.ack) {
-            await this.acknowledged(
-              message.ack,
-              message.syncedAt,
-              message.refused,
+            await this.acknowledged(message.ack, message.refused, message.kept)
+          }
+          if (!table && message.cursor) {
+            await this.deps.store.moveCursors(
+              this.tables.map((t) => ({
+                stream: cursorKey(t, this.domainId),
+                syncedAt: new Date(message.cursor!),
+                caughtUp: this.live.has(t.name as SyncTableName),
+              })),
             )
           }
         } finally {
@@ -247,37 +312,39 @@ export class Connection {
   }
 
   /**
-   * Store one message of rows of `table`, in its own transaction, and move the cursor of `table` past them
+   * Store one message of rows of `table`, in its own transaction, with the cursor the server gave it, if any
    */
-  private async apply(table: ClientSyncTable, wire: Row[]) {
-    let syncedAt: Date | undefined
-    for (const row of wire) {
-      const at = new Date(row.syncedAt as string)
-      if (!isNaN(at.valueOf()) && (!syncedAt || at > syncedAt)) {
-        syncedAt = at
-      }
+  private async apply(
+    table: ClientSyncTable,
+    { rows: wire, cursor, initial }: sync.SyncOutMessage,
+  ) {
+    const moved = cursor
+      ? {
+          stream: cursorKey(table, this.domainId),
+          syncedAt: new Date(cursor),
+          caughtUp: initial === true,
+        }
+      : undefined
+    if (wire.length === 0) {
+      await this.deps.store.moveCursors([moved!])
+      return
     }
     // the cursor moves past unopened rows. they are stored and opened once the keys change
-    await this.deps.receive(
-      table,
-      wire,
-      this.domainId,
-      syncedAt && { stream: cursorKey(table, this.domainId), syncedAt },
-    )
+    await this.deps.receive(table, wire, this.domainId, moved)
   }
 
   /**
-   * Handle the server storing a batch. The server never pushes our own writes back, so we move the cursors and run `onApplied` as if the rows had arrived
+   * Handle the server storing a batch. The server never pushes our own writes back, so we run `onApplied` as if the rows had arrived. The cursors move past them with the server's next cursor
    *
-   * We take the stored rows out of the outbox before running `onApplied`, so its hooks see what is still waiting. We delete the rows refused for good before the next message, because the server pushes its version of them right after
+   * We take the stored rows out of the outbox before running `onApplied`, so its hooks see what is still waiting. We replace the rows refused for good with the server's version
    *
-   * @param syncedAt When the newest row of the batch was stored. Unset if last-write-wins kept every row the server had, or if the server stored none
    * @param refused Rows of the batch the server refused
+   * @param kept The server's version of the rows it refused for good
    */
   private async acknowledged(
     batch: string,
-    syncedAt?: string,
     refused: sync.RefusedRow[] = [],
+    kept: sync.Segment[] = [],
   ) {
     const ack = this.acks.get(batch)
     if (!ack) {
@@ -288,12 +355,6 @@ export class Connection {
         refused.find((r) => r.table === table.name && r.id === row.id)?.error
           .code
       const accepted = rows.filter((row) => !codeOf(row))
-      if (syncedAt && accepted.length > 0) {
-        await this.deps.store.moveCursor({
-          stream: cursorKey(table, this.domainId),
-          syncedAt: new Date(syncedAt),
-        })
-      }
       await this.deps.store.unqueue(table, accepted)
       await this.deps.onApplied(table, accepted)
       // a row edited since it was sent is kept, and the server's version loses to it
@@ -305,46 +366,63 @@ export class Connection {
         await this.deps.onDiscarded(table, discarded, refused)
       }
     }
+    for (const segment of kept) {
+      const table = this.tables.find((t) => t.name === segment.table)
+      if (!table) {
+        throw new Error(`Unknown table ${segment.table}`)
+      }
+      await this.deps.receive(table, segment.rows, this.domainId)
+    }
     this.acks.delete(batch)
     ack.resolve(refused)
   }
 
   /**
-   * Upload a batch once the initial sync is done. Resolves when the server handled it
+   * Encode a batch for `upload`, once the initial sync is done, so the keys it brings seal the rows
    *
    * @param segments The rows of each table, in registry order, so the server stores a parent before its children
+   * @throws StreamClosedError if the stream ends first, with the server's error if there is one
+   */
+  async prepare(segments: Segment[]): Promise<PreparedBatch> {
+    await this.ready
+    const wire = await Promise.all(
+      segments.map(({ table, rows }) =>
+        Promise.all(
+          rows.map((row) => this.deps.encode(table, row, this.domainId)),
+        ),
+      ),
+    )
+    const batch = crypto.randomUUID()
+    const message = await deflate({
+      batch,
+      segments: segments.map(({ table }, i) => ({
+        table: table.name,
+        rows: wire[i]!,
+      })),
+    })
+    return { segments, batch, message }
+  }
+
+  /**
+   * Upload a batch. Resolves when the server handled it
+   *
    * @returns The rows the server refused. It stored the others
    * @throws StreamClosedError if the stream ends first, with the server's error if there is one
    */
-  async upload(segments: Segment[]): Promise<sync.RefusedRow[]> {
-    await this.ready
-    const [stream, wire] = await Promise.all([
-      this.opened,
-      Promise.all(
-        segments.map(({ table, rows }) =>
-          Promise.all(
-            rows.map((row) => this.deps.encode(table, row, this.domainId)),
-          ),
-        ),
-      ),
-    ])
+  async upload({
+    segments,
+    batch,
+    message,
+  }: PreparedBatch): Promise<sync.RefusedRow[]> {
+    const stream = await this.opened
     if (this.status === 'closed') {
       throw new StreamClosedError(this.error)
     }
-    const batch = crypto.randomUUID()
     const acked = new Promise<sync.RefusedRow[]>((resolve, reject) =>
       this.acks.set(batch, { segments, resolve, reject }),
     )
     // Encore's send never settles if the socket dies before opening, so we await the acknowledgement instead
-    stream
-      .send({
-        batch,
-        segments: segments.map(({ table }, i) => ({
-          table: table.name,
-          rows: wire[i]!,
-        })),
-      })
-      .catch(() => {})
+    stream.send(message).catch(() => {})
     return acked
   }
 

@@ -1,4 +1,5 @@
 import { type PGliteWithLive } from '@electric-sql/pglite/live'
+import { deflateRawSync, inflateRawSync } from 'node:zlib'
 import { and, eq, not } from 'drizzle-orm'
 import { ref, watch, watchEffect } from 'vue'
 import {
@@ -40,6 +41,7 @@ import {
 } from '../lib/keyring'
 import {
   ACCOUNT_SUSPENDED,
+  DEFLATE_FROM,
   FINAL_REFUSALS,
   MAX_CLOCK_SKEW,
   SALT_LENGTH,
@@ -64,6 +66,7 @@ import {
   type ClientSyncTable,
   type DomainType,
   type Row,
+  type SyncTableName,
 } from './registry'
 import { KeyRotation, PaymentRequiredError } from './rotation'
 import { createWalletRules, type WalletRules } from './walletRules'
@@ -96,7 +99,10 @@ vi.mock('@noble/hashes/scrypt.js', async (importOriginal) => {
  * One stream as the server sees it. Records what the client sent and replies to it
  */
 class FakeStream implements WireStream {
+  // inflated
   readonly sent: sync.SyncInMessage[] = []
+  // as the client sent them
+  readonly raw: sync.SyncInMessage[] = []
   closed = false
   private queue: { msg: sync.SyncOutMessage; applied: () => void }[] = []
   // settles the message the engine is handling. The engine asks for the next message when done
@@ -117,20 +123,30 @@ class FakeStream implements WireStream {
   }
 
   /**
-   * Send the initial sync of every table, in registry order, after which `live` settles
+   * Send the initial sync of every table not withheld, in registry order. `live` settles only if no table was withheld
    *
    * @param rows The rows of each table
    */
   sendInitial(rows: (table: ClientSyncTable) => Row[]) {
     // like the real server, the grants come before the wallets
-    const tables = tablesOf(this.handshake.domainType as DomainType).sort(
-      (a, b) =>
-        Number(a === syncTables.wallets) - Number(b === syncTables.wallets),
-    )
+    const all = tablesOf(this.handshake.domainType as DomainType)
+    const tables = all
+      .filter((table) => !this.server.withheld.has(`${table.name}:${this.key}`))
+      .sort(
+        (a, b) =>
+          Number(a === syncTables.wallets) - Number(b === syncTables.wallets),
+      )
     const replies = tables.map((table) =>
-      this.reply({ table: table.name, rows: rows(table), initial: true }),
+      this.reply({
+        table: table.name,
+        rows: rows(table),
+        initial: true,
+        cursor: this.server.cursorOf(table, this.key).toISOString(),
+      }),
     )
-    void Promise.all(replies).then(this.ready)
+    if (tables.length === all.length) {
+      void Promise.all(replies).then(this.ready)
+    }
   }
 
   get key() {
@@ -138,8 +154,14 @@ class FakeStream implements WireStream {
   }
 
   async send(msg: sync.SyncInMessage) {
-    this.sent.push(msg)
-    this.server.received(this, msg)
+    this.raw.push(msg)
+    const inflated: sync.SyncInMessage = msg.deflated
+      ? JSON.parse(
+          inflateRawSync(Buffer.from(msg.deflated, 'base64')).toString(),
+        )
+      : msg
+    this.sent.push(inflated)
+    this.server.received(this, inflated)
   }
 
   /**
@@ -151,8 +173,15 @@ class FakeStream implements WireStream {
     if (this.closed) {
       return Promise.resolve()
     }
+    const full = { rows: [], ...msg }
+    const json = JSON.stringify(full)
+    // like the real server
+    const sent =
+      this.handshake.deflate && json.length >= DEFLATE_FROM
+        ? { rows: [], deflated: deflateRawSync(json).toString('base64') }
+        : full
     return new Promise<void>((resolve) => {
-      this.queue.push({ msg: { rows: [], ...msg }, applied: resolve })
+      this.queue.push({ msg: sent, applied: resolve })
       this.wake()
     })
   }
@@ -235,7 +264,7 @@ class FakeServer {
   refused = new Set<string>()
   // domains whose handshake fails with this code, like `unavailable` for a wallet another session is rotating
   failures = new Map<string, sync.SyncError['code']>()
-  // domains whose initial sync waits for `release`
+  // domains, or tables as `table:domainId`, whose initial sync waits for `release`
   withheld = new Set<string>()
   // domains whose socket closes before opening, with no reason given. Like a WebSocket refused at the upgrade
   unreachable = new Set<string>()
@@ -248,8 +277,10 @@ class FakeServer {
   acknowledge = true
   // domains whose batches are never acknowledged
   unacknowledged = new Set<string>()
-  // the `syncedAt` sent with each acknowledgement. Defaults to when the batch was stored
-  ackSyncedAt?: Date
+  // the cursor of the last page of each initial sync, and of the message after each acknowledgement. Defaults to the time it is sent
+  watermark?: Date
+  // the cursor of the initial sync of a `table:domainId`, in place of `watermark`
+  cursors = new Map<string, Date>()
   // domains whose batches end the stream with this code, like `unavailable` for a wallet whose rotation started while its stream was open
   batchFailures = new Map<string, sync.SyncError['code']>()
   // wallets whose rotation lock this session doesn't hold. Like the real server, we refuse a row marked `rotating` for one of these wallets
@@ -345,24 +376,31 @@ class FakeServer {
       this.stored.push(...accepted)
       this.log.push(`ack ${stream.key}`)
       this.changed()
-      void stream.reply({
-        ack: msg.batch,
-        // like the real server, we send no `syncedAt` when we stored nothing
-        syncedAt:
-          accepted.length > 0
-            ? (this.ackSyncedAt ?? new Date()).toISOString()
-            : undefined,
-        ...(refused.length > 0 ? { refused } : {}),
-      })
-      // like the real server, we then push our version of each row refused for good
+      // like the real server, we send our version of each row refused for good with the acknowledgement
+      const kept: sync.Segment[] = []
       for (const r of refused) {
         const version = FINAL_REFUSALS.includes(r.error.code)
           ? this.version(`${r.table}:${stream.key}`, r.id)
           : undefined
-        if (version) {
-          void stream.reply({ table: r.table, rows: [version] })
+        if (!version) {
+          continue
+        }
+        const segment = kept.find((k) => k.table === r.table)
+        if (segment) {
+          segment.rows.push(version)
+        } else {
+          kept.push({ table: r.table, rows: [version] })
         }
       }
+      void stream.reply({
+        ack: msg.batch,
+        ...(refused.length > 0 ? { refused } : {}),
+        ...(kept.length > 0 ? { kept } : {}),
+      })
+      // like the real server, we then send the watermark, which moves the cursors past the stored rows
+      void stream.reply({
+        cursor: (this.watermark ?? new Date()).toISOString(),
+      })
     }, this.ackDelay)
   }
 
@@ -393,13 +431,34 @@ class FakeServer {
   }
 
   /**
-   * Send the withheld initial sync of every open stream of `key`
+   * Send the withheld initial sync of every open stream of `key`, a domain or a table as `table:domainId`
    */
   release(key: string) {
     this.withheld.delete(key)
-    for (const stream of this.opened(key)) {
-      stream.sendInitial((table) => this.initialRows(table, key))
+    const [table, domainId] = key.includes(':') ? key.split(':') : [null, key]
+    for (const stream of this.opened(domainId!)) {
+      if (table) {
+        void stream.reply({
+          table,
+          rows: this.initialRows(syncTables[table as SyncTableName], domainId!),
+          initial: true,
+          cursor: this.cursorOf(
+            syncTables[table as SyncTableName],
+            domainId!,
+          ).toISOString(),
+        })
+      } else {
+        stream.sendInitial((t) => this.initialRows(t, domainId!))
+      }
     }
+  }
+
+  cursorOf(table: ClientSyncTable, domainId: string): Date {
+    return (
+      this.cursors.get(`${table.name}:${domainId}`) ??
+      this.watermark ??
+      new Date()
+    )
   }
 
   private initialRows(table: ClientSyncTable, domainId: string): Row[] {
@@ -457,6 +516,8 @@ const PEER_NEW_KEYS = deriveAccountKeys(
 const SHARED_WALLET = '44444444-4444-4444-8444-444444444444'
 const JANUARY = new Date('2026-01-01T00:00:00.000Z')
 const FEBRUARY = new Date('2026-02-01T00:00:00.000Z')
+const MARCH = new Date('2026-03-01T00:00:00.000Z')
+const APRIL = new Date('2026-04-01T00:00:00.000Z')
 // the lease of a rotation lock held by another session, and of one held by this session
 const OTHER_LEASE = '55555555-5555-4555-8555-555555555555'
 const LEASE = '66666666-6666-4666-8666-666666666666'
@@ -752,6 +813,12 @@ afterEach(async () => {
 
 const outbox = () => db.select().from(schema.syncOutbox)
 
+/**
+ * Get the stored cursor of `stream`. Undefined if there is none
+ */
+const storedCursor = async (stream: string) =>
+  (await createLocalStore(db).getCursors([stream])).get(stream)
+
 describe('local database', () => {
   it('stamps and queues a local write but not a received row', async () => {
     await db.insert(schema.accounts).values({ ...account(), opTime: undefined })
@@ -825,10 +892,12 @@ describe('local database', () => {
     await store.applyRemote(syncTables.accounts, [kept, forgotten], {
       stream: `accounts:${WALLET}`,
       syncedAt: JANUARY,
+      caughtUp: true,
     })
     await store.applyRemote(syncTables.records, [spent], {
       stream: `accounts:${SHARED_WALLET}`,
       syncedAt: JANUARY,
+      caughtUp: true,
     })
     // records and record labels belong to the wallet through their account
     await db.insert(schema.recordLabels).values({
@@ -860,8 +929,8 @@ describe('local database', () => {
     expect(await db.select().from(schema.records)).toEqual([])
     expect(await db.select().from(schema.recordLabels)).toEqual([])
     expect(await outbox()).toEqual([])
-    expect(await store.getCursor(`accounts:${WALLET}`)).toBeUndefined()
-    expect(await store.getCursor(`accounts:${SHARED_WALLET}`)).toEqual(JANUARY)
+    expect(await storedCursor(`accounts:${WALLET}`)).toBeUndefined()
+    expect(await storedCursor(`accounts:${SHARED_WALLET}`)).toEqual(JANUARY)
   })
 })
 
@@ -1026,6 +1095,26 @@ describe('codec', () => {
 })
 
 describe('sync engine', () => {
+  it("opens the user's stream before its live queries subscribe", async () => {
+    const query = pg.live.query.bind(pg.live)
+    let release!: () => void
+    const released = new Promise<void>((resolve) => (release = resolve))
+    const spy = vi.spyOn(pg.live, 'query').mockImplementation((async (
+      ...args: Parameters<typeof query>
+    ) => {
+      await released
+      return query(...args)
+    }) as typeof query)
+    try {
+      const starting = engine.start(USER)
+      await server.until(() => server.opened(USER).length === 1)
+      release()
+      await starting
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   it('leaves no live query subscribed when one of them fails to start', async () => {
     const query = pg.live.query.bind(pg.live)
     // the queries that subscribed, and whether each was unsubscribed since
@@ -1071,20 +1160,15 @@ describe('sync engine', () => {
     expect(await outbox()).toEqual([])
   })
 
-  it('resumes each table of a stream from its own cursor', async () => {
+  it('resumes each table of a stream from the cursor the server gave it, which may be older than its newest row', async () => {
+    server.watermark = JANUARY
+    server.cursors.set(`records:${WALLET}`, FEBRUARY)
+    server.cursors.set(`accounts:${WALLET}`, MARCH)
     server.initial.set(`records:${WALLET}`, [
-      await wire(
-        syncTables.records,
-        record(),
-        new Date('2026-02-01T00:00:00.000Z'),
-      ),
+      await wire(syncTables.records, record(), APRIL),
     ])
     server.initial.set(`accounts:${WALLET}`, [
-      await wire(
-        syncTables.accounts,
-        account(),
-        new Date('2026-03-01T00:00:00.000Z'),
-      ),
+      await wire(syncTables.accounts, account(), APRIL),
     ])
 
     await engine.start(USER)
@@ -1096,13 +1180,79 @@ describe('sync engine', () => {
     engine.setDemand('test', [WALLET])
     await server.until(() => server.opened(WALLET).length === 2)
 
-    expect(server.opened(WALLET).map((s) => s.handshake.cursors)).toEqual([
-      undefined,
-      JSON.stringify({
-        accounts: '2026-03-01T00:00:00.000Z',
-        records: '2026-02-01T00:00:00.000Z',
-      }),
-    ])
+    const [first, second] = server.opened(WALLET)
+    expect(first!.handshake.cursors).toBeUndefined()
+    expect(JSON.parse(second!.handshake.cursors!)).toEqual(
+      Object.fromEntries(
+        WALLET_TABLES.map((name) => [
+          name,
+          (name === 'accounts'
+            ? MARCH
+            : name === 'records'
+              ? FEBRUARY
+              : JANUARY
+          ).toISOString(),
+        ]),
+      ),
+    )
+  })
+
+  it('moves the cursor of every table of a stream to the cursor of a message naming no table', async () => {
+    server.watermark = JANUARY
+    await engine.start(USER)
+    engine.setDemand('test', [WALLET])
+    const stream = await synced(WALLET)
+
+    await stream.reply({ cursor: FEBRUARY.toISOString() })
+
+    for (const name of WALLET_TABLES) {
+      expect(await storedCursor(`${name}:${WALLET}`)).toEqual(FEBRUARY)
+    }
+  })
+
+  it('leaves the cursors where they are when live rows arrive without one', async () => {
+    server.watermark = JANUARY
+    await engine.start(USER)
+    engine.setDemand('test', [WALLET])
+    const stream = await synced(WALLET)
+
+    await stream.reply({
+      table: 'accounts',
+      rows: [await wire(syncTables.accounts, account(), FEBRUARY)],
+    })
+
+    expect(await db.select().from(schema.accounts)).toHaveLength(1)
+    expect(await storedCursor(`accounts:${WALLET}`)).toEqual(JANUARY)
+  })
+
+  it('asks the server for deflated messages, and stores a deflated page', async () => {
+    server.initial.set(
+      `accounts:${WALLET}`,
+      await Promise.all(
+        Array.from({ length: 20 }, () => wire(syncTables.accounts, account())),
+      ),
+    )
+    await engine.start(USER)
+    engine.setDemand('test', [WALLET])
+    const stream = await synced(WALLET)
+
+    expect(stream.handshake.deflate).toBe(true)
+    expect(await db.select().from(schema.accounts)).toHaveLength(20)
+  })
+
+  it('deflates a large batch, and sends a small one as it is', async () => {
+    await engine.start(USER)
+    await db.insert(schema.accounts).values(account())
+    await server.until(() => server.stored.length === 1)
+    await engine.idle()
+    await db
+      .insert(schema.accounts)
+      .values(Array.from({ length: 20 }, () => account()))
+    await server.until(() => server.stored.length === 21)
+    await engine.idle()
+
+    const sent = server.opened(WALLET).flatMap((s) => s.raw)
+    expect(sent.map((msg) => msg.deflated !== undefined)).toEqual([false, true])
   })
 
   it('uploads a local write on a stream opened for it, and dequeues it once acknowledged', async () => {
@@ -1125,6 +1275,28 @@ describe('sync engine', () => {
     })
     // no page asked for the stream, so it closes once nothing is left to upload
     expect(server.current(WALLET)).toBeUndefined()
+  })
+
+  // PGlite runs no autovacuum, so the space of uploaded changes would otherwise stay in the file loaded at every boot
+  it('gives the space of the outbox back once every change is uploaded', async () => {
+    await engine.start(USER)
+    await db.insert(schema.accounts).values(
+      Array.from({ length: 300 }, (_, i) => ({
+        walletId: WALLET,
+        name: `Account ${i}`,
+        color: 'blue',
+        currency: 'CHF',
+        created: new Date(),
+      })),
+    )
+
+    await server.until(() => server.stored.length === 300)
+    await until(() => engine.status.pending === 0)
+    await engine.idle()
+    const { rows } = await pg.query<{ size: number }>(
+      `SELECT pg_relation_size('sync_outbox')::int AS size`,
+    )
+    expect(rows).toEqual([{ size: 0 }])
   })
 
   it('never uploads a received row', async () => {
@@ -1199,17 +1371,47 @@ describe('sync engine', () => {
     expect(await outbox()).toHaveLength(1)
   })
 
-  it("moves a stream's cursor to when the server stored the batch it acknowledged", async () => {
-    server.ackSyncedAt = FEBRUARY
+  it('seals the next batch while the server holds the previous one, and seals it again if the key changed meanwhile', async () => {
+    let encoded = 0
+    let prepared!: () => void
+    const preparing = new Promise<void>((resolve) => (prepared = resolve))
+    engine = new SyncEngine({
+      ...engineDeps(),
+      codec: {
+        ...codec,
+        encode: async (table, row, walletId, sealWith) => {
+          const wire = await codec.encode(table, row, walletId, sealWith)
+          if (table === syncTables.accounts && ++encoded === 201) {
+            prepared()
+          }
+          return wire
+        },
+      },
+    })
     await engine.start(USER)
-    await db.insert(schema.accounts).values(account())
+    engine.setDemand('test', [WALLET])
+    await synced(WALLET)
+    let release!: () => void
+    server.ackGate = new Promise((resolve) => (release = resolve))
 
-    await server.until(() => server.stored.length === 1)
+    const rows = Array.from({ length: 201 }, () =>
+      account({ opTime: undefined }),
+    )
+    await db.insert(schema.accounts).values(rows)
+    await preparing
+    const key = PRG(32)
+    setDomainKey(WALLET, key)
+    release()
+    await server.until(
+      () =>
+        server.stored.filter((stored) => rows.some((r) => r.id === stored.id))
+          .length === 201,
+    )
     await engine.idle()
 
-    expect(await createLocalStore(db).getCursor(`accounts:${WALLET}`)).toEqual(
-      FEBRUARY,
-    )
+    const last = server.current(WALLET)!.sent.at(-1)!.segments[0]!.rows
+    expect(last).toHaveLength(1)
+    await decode(syncTables.accounts, last[0]!, WALLET)
   })
 
   it('uploads to one wallet while the upload of another waits for its acknowledgement', async () => {
@@ -1610,9 +1812,9 @@ describe('sync engine', () => {
   })
 
   it('stashes rows it cannot decrypt yet, and stores them once a grant brings the key', async () => {
-    const syncedAt = new Date('2026-02-01T00:00:00.000Z')
+    server.watermark = FEBRUARY
     server.initial.set(`accounts:${WALLET}`, [
-      await wire(syncTables.accounts, account(), syncedAt),
+      await wire(syncTables.accounts, account()),
     ])
     const held = await wire(syncTables.wallet_grants_held, grant())
     loginAgain()
@@ -1621,9 +1823,7 @@ describe('sync engine', () => {
     engine.setDemand('test', [WALLET])
     await synced(WALLET)
     expect(await db.select().from(schema.accounts)).toEqual([])
-    expect(await createLocalStore(db).getCursor(`accounts:${WALLET}`)).toEqual(
-      syncedAt,
-    )
+    expect(await storedCursor(`accounts:${WALLET}`)).toEqual(FEBRUARY)
 
     await server
       .current(USER)!
@@ -2546,9 +2746,7 @@ describe('sync engine', () => {
   })
 
   it('downloads a wallet again from where its stream left off, asking for its deleted rows', async () => {
-    server.initial.set(`accounts:${WALLET}`, [
-      await wire(syncTables.accounts, account(), FEBRUARY),
-    ])
+    server.watermark = FEBRUARY
     await engine.start(USER)
     engine.setDemand('test', [WALLET])
     await synced(WALLET)
@@ -2556,10 +2754,12 @@ describe('sync engine', () => {
     await engine.resync(WALLET)
     const stream = await synced(WALLET)
 
-    expect(stream.handshake).toMatchObject({
-      cursors: JSON.stringify({ accounts: FEBRUARY.toISOString() }),
-      withDeleted: WALLET_TABLES,
-    })
+    expect(stream.handshake.withDeleted).toEqual(WALLET_TABLES)
+    expect(JSON.parse(stream.handshake.cursors!)).toEqual(
+      Object.fromEntries(
+        WALLET_TABLES.map((name) => [name, FEBRUARY.toISOString()]),
+      ),
+    )
   })
 
   it('settles a table holding a row it could not open, unless the caller needs every row opened', async () => {
@@ -3215,7 +3415,21 @@ describe('status', () => {
     expect(engine.status.failed).toBe(false)
   })
 
-  it('forgets what was caught up when it starts again, and when the local data is cleared', async () => {
+  it('counts a table whose first download was interrupted as catching up when it starts again', async () => {
+    server.withheld.add(USER)
+    await engine.start(USER)
+    await server.until(() => server.current(USER) !== undefined)
+    // a page before the last
+    await server
+      .current(USER)!
+      .reply({ table: 'known_users', rows: [], cursor: JANUARY.toISOString() })
+
+    await engine.stop()
+    await engine.start(USER)
+    expect(engine.catchingUp(['known_users'])).toBe(true)
+  })
+
+  it('counts a table whose first download finished as caught up when it starts, before its stream delivers, and none once the local data is cleared', async () => {
     await engine.start(USER)
     await synced(USER)
 
@@ -3223,9 +3437,11 @@ describe('status', () => {
     // stopping keeps the rows, so the lists don't show as loading again
     expect(engine.status.caughtUp).toContain(`known_users:${USER}`)
 
+    server.withheld.add(USER)
     await engine.start(USER)
-    expect(engine.status.caughtUp).toEqual([])
+    expect(engine.catchingUp(['known_users'])).toBe(false)
 
+    server.release(USER)
     await synced(USER)
     await engine.clear()
     expect(engine.status.caughtUp).toEqual([])
@@ -3633,7 +3849,7 @@ describe('key rotation', () => {
 
     const rotating = rotationWith([]).rotate(WALLET, [])
     await server.until(() => server.log.includes(`send ${WALLET}`))
-    // the server sends its old-key rows again on reconnection, like the real one does for every row written in the minute before the cursor
+    // the server sends its old-key rows again on reconnection, like the real one does for every row stored since the cursor it gave
     const dropped = server.current(WALLET)!
     dropped.fail('aborted')
     await server.until(

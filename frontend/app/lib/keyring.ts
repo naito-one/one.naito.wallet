@@ -52,10 +52,21 @@ const rotatingKeys = shallowReactive(new Map<string, Uint8Array>())
  */
 const unverified = shallowReactive(new Map<string, string>())
 
+// how many times the domain keys changed
+let changes = 0
+
+/**
+ * Get how many times the domain keys changed. A batch sealed earlier is still valid while this count stays the same
+ */
+export function keyringChanges(): number {
+  return changes
+}
+
 /**
  * Forget every domain key, and which wallets wait for an issuer's verification. The account keys stay
  */
 export function clearDomainKeys() {
+  changes++
   domainKeys.clear()
   rotatingKeys.clear()
   unverified.clear()
@@ -92,6 +103,7 @@ export function hasDomainKey(walletId: string): boolean {
 }
 
 export function setDomainKey(walletId: string, key: Uint8Array) {
+  changes++
   domainKeys.set(walletId, key)
 }
 
@@ -110,6 +122,7 @@ export function unverifiedWallets(): string[] {
 }
 
 export function forgetDomainKey(walletId: string) {
+  changes++
   domainKeys.delete(walletId)
   unverified.delete(walletId)
 }
@@ -125,6 +138,7 @@ export function hasRotatingKey(walletId: string): boolean {
  * Use `key` for the rows of `walletId` while this device rotates it. Without `key`, go back to the key of its grants
  */
 export function setRotatingKey(walletId: string, key?: Uint8Array) {
+  changes++
   if (key) {
     rotatingKeys.set(walletId, key)
   } else {

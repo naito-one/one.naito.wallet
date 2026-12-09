@@ -62,9 +62,14 @@ export const SALT_LENGTH = 32
 export const MAX_CLOCK_SKEW = Duration.fromObject({ minutes: 5 }).toMillis()
 
 /**
+ * Size in bytes of the JSON of a sync message from which both sides deflate it
+ */
+export const DEFLATE_FROM = 1024
+
+/**
  * Codes the server refuses a row with when it will never accept that version of the row
  *
- * The client deletes the row and the server sends its own version back. A row refused with another code, such as `unavailable` or `out_of_range`, stays queued
+ * The client deletes the row and the server sends its own version with the acknowledgement. A row refused with another code, such as `unavailable` or `out_of_range`, stays queued
  */
 export const FINAL_REFUSALS: ReadonlyArray<string> = [
   'permission_denied',

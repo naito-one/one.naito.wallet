@@ -52,7 +52,7 @@ export const subscriber = createSubscriber<Record<string, Changes>>(
     query_timeout: Duration.fromObject({ seconds: 10 }).toMillis(),
   },
   {
-    // we notice a dead connection within 40 s. rows committed meanwhile stay inside `LAST_ONLINE_MARGIN`
+    // we notice a dead connection within 40 s. the watermarks stop with the changes, so no client's cursor passes a change lost meanwhile
     paranoidChecking: Duration.fromObject({ seconds: 30 }).toMillis(),
     // pg-listen stops reconnecting after `retryTimeout` ms. 0 means it never stops
     retryTimeout: 0,

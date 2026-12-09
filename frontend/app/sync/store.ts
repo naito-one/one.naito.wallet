@@ -101,14 +101,18 @@ export function createLocalStore(db: LocalDb) {
         ),
       ),
     )
-  const moveCursor = (executor: LocalDb | LocalTx, cursor: schema.SyncCursor) =>
+  const moveCursors = (
+    executor: LocalDb | LocalTx,
+    cursors: schema.SyncCursor[],
+  ) =>
     executor
       .insert(syncCursors)
-      .values(cursor)
+      .values(cursors)
       .onConflictDoUpdate({
         target: syncCursors.stream,
         set: {
           syncedAt: sql`greatest(${syncCursors.syncedAt}, excluded.synced_at)`,
+          caughtUp: sql`${syncCursors.caughtUp} OR excluded.caught_up`,
         },
       })
 
@@ -214,27 +218,38 @@ export function createLocalStore(db: LocalDb) {
             })
         }
         if (cursor) {
-          await moveCursor(tx, cursor)
+          await moveCursors(tx, [cursor])
         }
       })
     },
 
     /**
-     * Move a stream's cursor forward to `syncedAt`. A cursor never moves back
+     * Move each cursor forward to its `syncedAt`. A cursor never moves back
      */
-    async moveCursor(cursor: schema.SyncCursor) {
-      await moveCursor(db, cursor)
+    async moveCursors(cursors: schema.SyncCursor[]) {
+      await moveCursors(db, cursors)
     },
 
     /**
-     * Get the cursor of a stream. Undefined if there is none
+     * Get the key of every cursor whose table finished its first download
      */
-    async getCursor(stream: string): Promise<Date | undefined> {
+    async caughtUpStreams(): Promise<string[]> {
       const rows = await db
-        .select({ syncedAt: syncCursors.syncedAt })
+        .select({ stream: syncCursors.stream })
         .from(syncCursors)
-        .where(eq(syncCursors.stream, stream))
-      return rows[0]?.syncedAt
+        .where(eq(syncCursors.caughtUp, true))
+      return rows.map((row) => row.stream)
+    },
+
+    /**
+     * Get the cursors of `streams`, keyed by stream. A stream without a cursor has no entry
+     */
+    async getCursors(streams: string[]): Promise<Map<string, Date>> {
+      const rows = await db
+        .select({ stream: syncCursors.stream, syncedAt: syncCursors.syncedAt })
+        .from(syncCursors)
+        .where(inArray(syncCursors.stream, streams))
+      return new Map(rows.map((row) => [row.stream, row.syncedAt]))
     },
 
     /**
@@ -295,17 +310,32 @@ export function createLocalStore(db: LocalDb) {
      * @param tables The tables of the domain, in registry order
      * @param unsealable Wallets whose rows we leave out of the tables sealed under a domain key
      * @param held Wallets whose rows we leave out of every table, except deletions. The server lets a wallet be left during a rotation
+     * @param after A batch the server holds, whose rows we leave out
      */
     async queuedBatch(
       tables: ClientSyncTable[],
       domainId: string,
       limit: number,
-      { unsealable, held }: { unsealable: string[]; held: string[] },
+      {
+        unsealable,
+        held,
+        after = [],
+      }: {
+        unsealable: string[]
+        held: string[]
+        after?: { table: ClientSyncTable; rows: Row[] }[]
+      },
     ): Promise<{ table: ClientSyncTable; rows: Row[] }[]> {
       return db.transaction(async (tx) => {
         const segments: { table: ClientSyncTable; rows: Row[] }[] = []
-        // ids already in the batch, per SQL table
+        // ids already in this batch or in `after`, per SQL table
         const picked = new Map<string, string[]>()
+        for (const { table, rows } of after) {
+          picked.set(table.sqlName, [
+            ...(picked.get(table.sqlName) ?? []),
+            ...rows.map((row) => row.id as string),
+          ])
+        }
         let left = limit
         for (const table of tables) {
           const seen = picked.get(table.sqlName) ?? []

@@ -1,5 +1,5 @@
 {
-  "id": "f02cdd91-9807-4008-a6a7-9fc215efe7f9",
+  "id": "a2687fad-62b7-4de7-9721-4ebe4d9c19f5",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -965,6 +965,12 @@
         "synced_at": {
           "name": "synced_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "caught_up": {
+          "name": "caught_up",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true
         }

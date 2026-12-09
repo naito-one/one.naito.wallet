@@ -34,13 +34,14 @@ function open(
   {
     domainType = walletDomain,
     store = createDrizzleSyncStore(),
-  }: { domainType?: SyncDomainType; store?: SyncStore } = {},
+    cursors,
+  }: { domainType?: SyncDomainType; store?: SyncStore; cursors?: string } = {},
 ) {
   const stream = new TestStream()
   const run = runSyncStream(
     domainType,
     caller(userId),
-    { domainType: domainType.name, domainId },
+    { domainType: domainType.name, domainId, cursors },
     stream,
     {
       store,
@@ -296,7 +297,7 @@ describe('a sync stream', () => {
     }
   })
 
-  it('pushes its version of each row it refused for good after the acknowledgement, and nothing for a row it never stored', async () => {
+  it('acknowledges a batch with its version of each row it refused for good, and nothing for a row it never stored', async () => {
     const fixtures = createFixtures()
     try {
       const ownerId = await fixtures.user()
@@ -326,19 +327,17 @@ describe('a sync stream', () => {
         batch: 'read-only',
         segments: [{ table: 'accounts', rows: [account(stored.id), added] }],
       })
-      const pushed = await stream.until(
-        (msg) => !msg.initial && sends(stored.id)(msg),
-      )
-      await stream.push({ batch: 'next', segments: [] })
-      await stream.until((msg) => msg.ack === 'next')
+      const ack = await stream.until((msg) => msg.ack === 'read-only')
 
-      const ack = stream.sent.findIndex((msg) => msg.ack === 'read-only')
-      expect(stream.sent[ack]!.refused).toHaveLength(2)
-      expect(stream.sent.indexOf(pushed)).toBeGreaterThan(ack)
-      expect(pushed.rows).toEqual([
-        expect.objectContaining({ id: stored.id, payload: stored.payload }),
+      expect(ack.refused).toHaveLength(2)
+      expect(ack.kept).toEqual([
+        {
+          table: 'accounts',
+          rows: [
+            expect.objectContaining({ id: stored.id, payload: stored.payload }),
+          ],
+        },
       ])
-      expect(stream.sent.some(sends(added.id))).toBe(false)
       expect(stream.closed).toBe(false)
 
       stream.end()
@@ -346,6 +345,68 @@ describe('a sync stream', () => {
     } finally {
       await fixtures.cleanup()
     }
+  })
+
+  it('gives a cursor that a row of a transaction still running cannot fall behind, so reconnecting from it sends the row', async () => {
+    const fixtures = createFixtures()
+    try {
+      const userId = await fixtures.user()
+      const walletId = await fixtures.wallet()
+      await fixtures.grant({ userId, walletId, grantedBy: userId })
+      let commit!: () => void
+      const committing = new Promise<void>((resolve) => (commit = resolve))
+      let written!: (id: string) => void
+      const writing = new Promise<string>((resolve) => (written = resolve))
+      // stamps the row now, but only commits once the first stream gave its cursor
+      const transaction = db.transaction(async (tx) => {
+        const { id } = await createFixtures(tx).account(walletId)
+        written(id)
+        await committing
+      })
+      const id = await writing
+
+      const first = open(userId, walletId)
+      const reply = await first.stream.until(
+        (msg) => msg.initial === true && msg.table === 'accounts',
+      )
+      first.stream.end()
+      await first.run
+      commit()
+      await transaction
+
+      const second = open(userId, walletId, {
+        cursors: JSON.stringify({ accounts: reply.cursor }),
+      })
+      await second.stream.until(sends(id))
+
+      second.stream.end()
+      await second.run
+    } finally {
+      await fixtures.cleanup()
+    }
+  })
+
+  it('reads a watermark no later than the start of a transaction still running', async () => {
+    const store = createDrizzleSyncStore()
+    let finish!: () => void
+    const finishing = new Promise<void>((resolve) => (finish = resolve))
+    let started!: (ms: number) => void
+    const starting = new Promise<number>((resolve) => (started = resolve))
+    const transaction = db.transaction(async (tx) => {
+      // `now()` is when the transaction started, in microseconds
+      const { rows } = await tx.execute<{ ms: string }>(
+        sql`SELECT extract(epoch FROM now()) * 1000 AS ms`,
+      )
+      started(Number(rows[0]!.ms))
+      await finishing
+    })
+    const start = await starting
+
+    const watermark = await store.watermark()
+    finish()
+    await transaction
+
+    expect(watermark.valueOf()).toBeLessThanOrEqual(start)
   })
 
   it('pushes a row committed after its initial rows were selected', async () => {

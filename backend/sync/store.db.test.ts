@@ -77,42 +77,6 @@ describe('an upsert', () => {
       await fixtures.cleanup()
     }
   })
-
-  it('returns when its newest stored row was synced', async () => {
-    await rollback(async (tx) => {
-      const fixtures = createFixtures(tx)
-      const walletId = await fixtures.wallet()
-      const account = await fixtures.account(walletId)
-
-      const syncedAt = await createDrizzleSyncStore(tx).upsert(
-        config(),
-        walletId,
-        [{ ...account, payload: 'AQ==', opTime: LATER }],
-      )
-
-      const [stored] = await tx
-        .select({ syncedAt: accounts.syncedAt })
-        .from(accounts)
-        .where(eq(accounts.id, account.id))
-      expect(syncedAt).toEqual(stored!.syncedAt)
-    })
-  })
-
-  it('returns no sync time when last-write-wins kept every stored row', async () => {
-    await rollback(async (tx) => {
-      const fixtures = createFixtures(tx)
-      const walletId = await fixtures.wallet()
-      const account = await fixtures.account(walletId)
-
-      const syncedAt = await createDrizzleSyncStore(tx).upsert(
-        config(),
-        walletId,
-        [{ ...account, payload: 'AQ==' }],
-      )
-
-      expect(syncedAt).toBeUndefined()
-    })
-  })
 })
 
 describe('an incremental sync', () => {

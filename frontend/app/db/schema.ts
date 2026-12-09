@@ -324,6 +324,8 @@ export const syncCursors = p.pgTable('sync_cursors', {
   stream: p.text().primaryKey(),
   // the latest server `syncedAt` received, in the server's clock
   syncedAt: p.timestamp('synced_at', { withTimezone: true }).notNull(),
+  // the first download of the table finished, so its rows are whole up to `syncedAt`
+  caughtUp: p.boolean('caught_up').notNull(),
 })
 
 /**

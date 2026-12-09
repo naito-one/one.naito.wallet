@@ -38,6 +38,17 @@ function rowsOf(config: SyncTableConfig, executor: Executor) {
   )
 }
 
+/**
+ * The watermark: the start of the oldest transaction still running in this database, or the start of this statement when none runs
+ *
+ * A row's `syncedAt` is stamped by `clock_timestamp()` inside its transaction, so a row still to commit is stamped after this. Other roles' sessions show no `xact_start`, which is why the app's role must be the only one writing synced tables. Only client backends count, so autovacuum doesn't hold it back
+ */
+export const WATERMARK = sql`(
+  SELECT least(statement_timestamp(), min(xact_start))
+  FROM pg_stat_activity
+  WHERE datname = current_database() AND backend_type = 'client backend'
+)`
+
 const inDomain = (config: SyncTableConfig, domainId: string) =>
   and(eq(config.columns.domain, domainId), config.visible)
 
@@ -51,6 +62,14 @@ const inDomain = (config: SyncTableConfig, domainId: string) =>
 export function createDrizzleSyncStore(executor: Executor = db): SyncStore {
   return {
     executor,
+
+    async watermark() {
+      // rounded down to the millisecond, so it never passes a row stamped in the same millisecond
+      const { rows } = await db.execute<{ ms: string }>(
+        sql`SELECT floor(extract(epoch FROM ${WATERMARK}) * 1000) AS ms`,
+      )
+      return new Date(Number(rows[0]!.ms))
+    },
 
     transaction(fn) {
       return executor.transaction((tx) => fn(createDrizzleSyncStore(tx)))
@@ -100,34 +119,25 @@ export function createDrizzleSyncStore(executor: Executor = db): SyncStore {
 
     async upsert(config, domainId, rows, origin) {
       if (rows.length === 0) {
-        return undefined
+        return
       }
       const { table, columns } = config
       // the `replace_if_newer` trigger enforces last-write-wins, not this query
       // one transaction stores these rows as a whole, so a refused row rolls back every chunk. Postgres sends the notifications on commit
-      return executor.transaction(async (tx) => {
+      await executor.transaction(async (tx) => {
         // `notify_table_change` reads the origin into the notification, and `count_storage` counts the bytes stored for the domain. Local to the transaction
         await tx.execute(
           sql`SELECT set_config('nt1.origin', ${origin ?? ''}, true), set_config('nt1.domain', ${domainId}, true)`,
         )
-        let newest: Date | undefined
         for (let i = 0; i < rows.length; i += UPSERT_CHUNK_SIZE) {
-          // a row last-write-wins kept isn't returned
-          const stored = await tx
+          await tx
             .insert(table)
             .values(rows.slice(i, i + UPSERT_CHUNK_SIZE))
             .onConflictDoUpdate({
               target: columns.id,
               set: buildConflictUpdateColumns(table),
             })
-            .returning({ syncedAt: columns.syncedAt })
-          for (const { syncedAt } of stored as { syncedAt: Date }[]) {
-            if (!newest || syncedAt > newest) {
-              newest = syncedAt
-            }
-          }
         }
-        return newest
       })
     },
   }

@@ -3,6 +3,7 @@ import type { PGliteWithLive } from '@electric-sql/pglite/live'
 import { computed, reactive, toRaw, watch } from 'vue'
 import type { SyncCursor, SyncUndecoded } from '../db/schema'
 import type { sync } from '../lib/client'
+import { keyringChanges } from '../lib/keyring'
 import { ACCOUNT_SUSPENDED, FINAL_REFUSALS } from '../lib/shared'
 import type { decodeAll, encode } from './codec'
 import {
@@ -10,6 +11,8 @@ import {
   cursorKey,
   StreamClosedError,
   type OpenStream,
+  type PreparedBatch,
+  type Segment,
 } from './connection'
 import {
   WALLET_TABLES,
@@ -57,7 +60,7 @@ export interface SyncHooks {
    */
   applied(userId: string, table: ClientSyncTable, rows: Row[]): Promise<void>
   /**
-   * Called once rows the server refused for good are deleted. The server pushes its version of them
+   * Called once rows the server refused for good are deleted. The connection then stores the server's version of them
    */
   discarded(userId: string, table: ClientSyncTable, rows: Row[]): Promise<void>
   /**
@@ -153,6 +156,13 @@ function backoff(attempts: number, base: number): number {
 }
 
 // plain SQL, because the live query system needs it
+/**
+ * Returns true if `a` and `b` hold the same items, in any order
+ */
+function sameItems(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((item) => b.includes(item))
+}
+
 const QUEUED_QUERY =
   'SELECT table_name, count(*)::int AS count FROM sync_outbox GROUP BY table_name'
 const OFFLINE_QUERY = 'SELECT wallet_id FROM offline_wallets'
@@ -247,7 +257,7 @@ export class SyncEngine {
      */
     starting: false,
     /**
-     * Tables that completed an initial sync in a domain since the engine started, as `${table}:${domainId}`. A table stays in it when its stream reconnects
+     * Tables whose first download finished on this device, as `${table}:${domainId}`
      */
     caughtUp: [] as string[],
     /**
@@ -326,6 +336,22 @@ export class SyncEngine {
    */
   private uploadRequests = new Set<string>()
   /**
+   * The next batch of each domain, read and sealed while the server holds the previous one, with what sealing it depended on
+   */
+  private nextBatches = new Map<
+    string,
+    Promise<
+      | {
+          connection: Connection
+          prepared: PreparedBatch
+          keys: number
+          unsealable: string[]
+          held: string[]
+        }
+      | undefined
+    >
+  >()
+  /**
    * True while a session probe is in flight
    */
   private probing = false
@@ -401,8 +427,8 @@ export class SyncEngine {
     this.passFailures = 0
     this.status.syncing = userId
     this.status.failed = false
-    // a new session downloads everything again
-    this.status.caughtUp = []
+    // a table downloaded in an earlier session shows its rows while its stream catches up
+    this.status.caughtUp = await this.store.caughtUpStreams()
     this.status.sessionEnded = false
     this.status.accountInactive = false
     this.status.accountSuspended = false
@@ -411,6 +437,8 @@ export class SyncEngine {
     const hooked = await this.deps.hooks.start(userId, this)
     if (this.userId === userId) {
       await this.retryUndecoded()
+      // the worker answers in order, so the streams read their cursors before the live queries below are set up
+      await this.reconcile()
     }
     // called with the current rows first, then on every change
     const queries = await Promise.allSettled([
@@ -679,7 +707,7 @@ export class SyncEngine {
   /**
    * Returns true if `tables` may still deliver missing rows, to show a loading indicator
    *
-   * A table stays caught up after its first initial sync, even when its stream reconnects. A table whose stream is refused, stalled or held counts as caught up. Also false while offline, not syncing or suspended
+   * A table stays caught up after its first initial sync on this device, even when its stream reconnects or the app starts again. A table whose stream is refused, stalled or held counts as caught up. Also false while offline, not syncing or suspended
    *
    * @param walletIds Wallets to check for wallet tables
    */
@@ -1299,6 +1327,7 @@ export class SyncEngine {
         } catch (err) {
           console.error(`Failed to upload to ${domainId}`, err)
         } finally {
+          this.nextBatches.delete(domainId)
           this.status.uploading = this.status.uploading.filter(
             (id) => id !== domainId,
           )
@@ -1332,22 +1361,44 @@ export class SyncEngine {
     ) {
       return false
     }
-    const segments = await this.store.queuedBatch(
-      connection.tables,
-      domainId,
-      UPLOAD_BATCH_SIZE,
-      {
-        unsealable,
-        held: [...this.lockHolds.keys()].filter((id) => this.held(id)),
-      },
-    )
-    if (segments.length === 0) {
-      return false
-    }
+    const heldWallets = [...this.lockHolds.keys()].filter((id) => this.held(id))
+    const next = await this.nextBatches.get(domainId)
+    this.nextBatches.delete(domainId)
 
+    let segments: Segment[]
     let refused: sync.RefusedRow[]
     try {
-      refused = await connection.upload(segments)
+      let prepared: PreparedBatch
+      // sealed under the keys and for the wallets that would seal it now
+      if (
+        next?.connection === connection &&
+        next.keys === keyringChanges() &&
+        sameItems(next.unsealable, unsealable) &&
+        sameItems(next.held, heldWallets)
+      ) {
+        prepared = next.prepared
+      } else {
+        const queued = await this.store.queuedBatch(
+          connection.tables,
+          domainId,
+          UPLOAD_BATCH_SIZE,
+          { unsealable, held: heldWallets },
+        )
+        if (queued.length === 0) {
+          return false
+        }
+        prepared = await connection.prepare(queued)
+      }
+      segments = prepared.segments
+      const acked = connection.upload(prepared)
+      this.nextBatches.set(
+        domainId,
+        this.prepareNext(connection, prepared, {
+          unsealable,
+          held: heldWallets,
+        }),
+      )
+      refused = await acked
     } catch (err) {
       // the batch stays queued. `onClosed` reconnects a closed stream
       if (!(err instanceof StreamClosedError)) {
@@ -1357,6 +1408,10 @@ export class SyncEngine {
       return false
     }
 
+    if (refused.length > 0) {
+      // the refusals change what the next batch holds
+      this.nextBatches.delete(domainId)
+    }
     const now = Date.now()
     // the lease each wallet's rows were refused for
     const locked = new Map<string, string>()
@@ -1447,9 +1502,36 @@ export class SyncEngine {
   }
 
   /**
+   * Read and seal the batch after `previous`, while the server holds `previous`. Undefined if the outbox holds nothing more, or if sealing failed
+   */
+  private async prepareNext(
+    connection: Connection,
+    previous: PreparedBatch,
+    { unsealable, held }: { unsealable: string[]; held: string[] },
+  ) {
+    const keys = keyringChanges()
+    try {
+      const queued = await this.store.queuedBatch(
+        connection.tables,
+        connection.domainId,
+        UPLOAD_BATCH_SIZE,
+        { unsealable, held, after: previous.segments },
+      )
+      if (queued.length === 0) {
+        return undefined
+      }
+      const prepared = await connection.prepare(queued)
+      return { connection, prepared, keys, unsealable, held }
+    } catch {
+      // the next batch is read and sealed again
+      return undefined
+    }
+  }
+
+  /**
    * Report rows the server refused for good
    *
-   * The connection deleted the rows. The server pushes its version of them
+   * The connection deleted the rows, then stores the server's version of them
    */
   private async onDiscarded(
     table: ClientSyncTable,
@@ -1566,7 +1648,14 @@ export class SyncEngine {
 
   private onQueued(rows: { table_name: string; count: number }[]) {
     this.queued = new Map(rows.map((r) => [r.table_name, r.count]))
-    this.status.pending = rows.reduce((sum, r) => sum + r.count, 0)
+    const pending = rows.reduce((sum, r) => sum + r.count, 0)
+    // PGlite runs no autovacuum, and every boot loads the space uploaded changes left behind
+    if (this.status.pending > 0 && pending === 0) {
+      this.track(this.deps.pg().query('VACUUM sync_outbox')).catch((err) =>
+        console.error('Failed to vacuum the outbox', err),
+      )
+    }
+    this.status.pending = pending
     this.schedule()
   }
 
