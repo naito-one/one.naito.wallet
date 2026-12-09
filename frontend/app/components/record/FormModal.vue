@@ -1335,7 +1335,7 @@ watch(
     :fullscreen="!md"
     v-model:open="open"
     :close="false"
-    :ui="{ content: 'pt-0', body: 'p-0! pb-[env(safe-area-inset-bottom)]!' }"
+    :ui="{ content: 'pt-0', body: 'p-0! pb-(--safe-bottom)!' }"
   >
     <template #body>
       <UForm

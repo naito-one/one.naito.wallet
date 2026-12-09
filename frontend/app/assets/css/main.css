@@ -172,6 +172,12 @@
   /* Tailwind only emits a theme variable the stylesheet uses, and the wallet layout reads this one at runtime to build its media query */
   --breakpoint-lg: theme(--breakpoint-lg);
   --breakpoint-md: theme(--breakpoint-md);
+
+  /* the space bottom bars leave for the system's gesture bar. Firefox for Android never draws the page under it, yet reports an inset that changes while scrolling or tapping (Bugzilla 2057232), which grew empty bands under our bars */
+  --safe-bottom: env(safe-area-inset-bottom);
+  @supports (-moz-appearance: none) {
+    --safe-bottom: 0px;
+  }
 }
 
 :root,

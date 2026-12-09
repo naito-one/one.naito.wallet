@@ -64,7 +64,7 @@ const onScroll = useThrottleFn(() => {
       <div class="h-full snap-start" @click="open = false" />
       <div
         ref="sheet"
-        class="bg-default relative flow-root snap-start rounded-t-xl pb-[env(safe-area-inset-bottom)]"
+        class="bg-default relative flow-root snap-start rounded-t-xl pb-(--safe-bottom)"
       >
         <div class="bg-accented mx-auto mt-4 mb-4 h-1.5 w-12 rounded-full" />
         <slot />

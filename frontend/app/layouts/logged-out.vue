@@ -15,9 +15,7 @@ useHead({
 })
 </script>
 <template>
-  <main
-    class="flex w-full pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
-  >
+  <main class="flex w-full pt-[env(safe-area-inset-top)] pb-(--safe-bottom)">
     <slot />
   </main>
 </template>

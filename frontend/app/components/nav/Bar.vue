@@ -37,7 +37,7 @@ const dockItems: DockItem[] = [
 <template>
   <nav class="sticky bottom-0 flex w-full justify-center">
     <ul
-      class="bg-default dark:bg-elevated border-accented flex grow border-t pb-[env(safe-area-inset-bottom)] sm:max-w-md sm:rounded-t-lg sm:border-x"
+      class="bg-default dark:bg-elevated border-accented flex grow border-t pb-(--safe-bottom) sm:max-w-md sm:rounded-t-lg sm:border-x"
     >
       <li class="grow basis-0" v-for="item in dockItems">
         <!-- 13.75 so it's exactly 14 with the 1px border, so the sticky elements don't shift when we reach the bottom-->

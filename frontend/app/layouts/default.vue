@@ -65,7 +65,7 @@ useHead({
     <ClientOnly>
       <div
         v-if="routeName !== 'subscription'"
-        class="pointer-events-none sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 mb-6 flex w-full justify-center"
+        class="pointer-events-none sticky bottom-[calc(5rem+var(--safe-bottom))] z-10 mb-6 flex w-full justify-center"
       >
         <AlertSubscription class="pointer-events-auto mx-4 w-full sm:w-xl" />
       </div>

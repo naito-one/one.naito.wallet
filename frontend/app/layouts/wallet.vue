@@ -211,7 +211,7 @@ const items = computed<NavigationMenuItem[]>(() =>
       </NavSheet>
     </template>
     <main
-      class="relative flex min-h-screen w-full grow flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+      class="relative flex min-h-screen w-full grow flex-col pt-[env(safe-area-inset-top)] pb-(--safe-bottom)"
     >
       <header
         class="fixed top-[env(safe-area-inset-top)] left-0 z-20 flex w-full items-center justify-between gap-6 p-6"
@@ -265,7 +265,7 @@ const items = computed<NavigationMenuItem[]>(() =>
       </details>
       <div
         v-if="routeName && !alertSubscriptionIgnoredPages.includes(routeName)"
-        class="pointer-events-none sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 mb-18 flex w-full md:justify-center"
+        class="pointer-events-none sticky bottom-[calc(4.5rem+var(--safe-bottom))] z-10 mb-18 flex w-full md:justify-center"
       >
         <AlertSubscription
           class="pointer-events-auto mx-6 w-[calc(100%-8.75rem)] md:w-xl"

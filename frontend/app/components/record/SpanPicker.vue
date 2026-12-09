@@ -143,7 +143,7 @@ const current = computed(() => {
     :class="
       props.inline
         ? ''
-        : 'bg-elevated w-stretch fixed bottom-0 pb-[env(safe-area-inset-bottom)]'
+        : 'bg-elevated w-stretch fixed bottom-0 pb-(--safe-bottom)'
     "
   >
     <div

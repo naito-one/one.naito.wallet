@@ -320,7 +320,7 @@ export default defineAppConfig({
       slots: {
         handle: 'mb-4',
         // the phone's navigation bar covers the bottom of the screen
-        content: 'pb-[env(safe-area-inset-bottom)]',
+        content: 'pb-(--safe-bottom)',
       },
     },
     modal: {
@@ -331,7 +331,7 @@ export default defineAppConfig({
             content: 'pt-[env(safe-area-inset-top)]',
             // positioned against the content's border, so its padding doesn't move it
             close: 'top-[calc(1rem+env(safe-area-inset-top))]',
-            body: 'pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))]',
+            body: 'pb-[calc(1rem+var(--safe-bottom))] sm:pb-[calc(1.5rem+var(--safe-bottom))]',
           },
         },
       },
@@ -342,7 +342,7 @@ export default defineAppConfig({
           fullscreen: false,
           class: {
             content:
-              'top-[calc(50%+(env(safe-area-inset-top)-env(safe-area-inset-bottom))/2)] max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] sm:max-h-[calc(100dvh-4rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]',
+              'top-[calc(50%+(env(safe-area-inset-top)-var(--safe-bottom))/2)] max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-var(--safe-bottom))] sm:max-h-[calc(100dvh-4rem-env(safe-area-inset-top)-var(--safe-bottom))]',
           },
         },
       ],
@@ -364,8 +364,7 @@ export default defineAppConfig({
     toaster: {
       slots: {
         // the phone's status bar covers the top of the screen, and its navigation bar the bottom
-        viewport:
-          'mt-[env(safe-area-inset-top)] mb-[env(safe-area-inset-bottom)]',
+        viewport: 'mt-[env(safe-area-inset-top)] mb-(--safe-bottom)',
       },
     },
     tabs: {

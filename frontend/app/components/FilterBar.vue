@@ -79,7 +79,7 @@ function chooseSort(value: Sort) {
 
 <template>
   <div
-    class="w-stretch fixed bottom-[env(safe-area-inset-bottom)] flex h-13 items-center gap-4 p-1.5 print:hidden"
+    class="w-stretch fixed bottom-(--safe-bottom) flex h-13 items-center gap-4 p-1.5 print:hidden"
   >
     <!-- below sm, the tabs start from the width of one tab, not from the width of their content. Chrome doesn't update that content width while the tabs animate, so they would jump at the end -->
     <UTabs
