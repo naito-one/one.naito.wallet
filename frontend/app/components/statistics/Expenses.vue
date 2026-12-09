@@ -6,6 +6,7 @@ import {
   type ChartConfiguration,
 } from '~/lib/chart'
 import { categoryAncestors } from '~/lib/categories'
+import { distinctChartColors } from '~/utils'
 import { moneyToNumber, negateMoney, type Money } from '~/lib/money'
 import {
   bucketSums,
@@ -113,9 +114,18 @@ const byLabel = computed(() =>
 )
 
 /**
- * Slices of the pie, with their name and color
+ * Slices of the pie and series of the stacks, with their name and the color they are drawn with
  */
 const slices = computed(() => {
+  const listed = listedSlices()
+  const colors = distinctChartColors(listed.map((slice) => slice.color))
+  return listed.map((slice, index) => ({ ...slice, color: colors[index]! }))
+})
+
+/**
+ * Get the slices with the color the user gave each category or label
+ */
+function listedSlices() {
   if (grouping.value === 'labels') {
     return byLabel.value.map(([id, total, name]) => ({
       id,
@@ -138,7 +148,7 @@ const slices = computed(() => {
       openable: props.view.categories.some((child) => child.categoryId === id),
     }
   })
-})
+}
 
 const pie = computed<ChartConfiguration>(() => ({
   type: 'pie',

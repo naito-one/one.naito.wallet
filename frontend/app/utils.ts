@@ -170,6 +170,27 @@ export function adjustBackgroundColor(
 }
 
 /**
+ * Get the colors to draw chart series with. A color that repeats gets a slightly different lightness each time, so the series stay apart
+ *
+ * The first series with a color keeps it unchanged
+ */
+export function distinctChartColors(colors: string[]): string[] {
+  const seen = new Map<string, number>()
+  return colors.map((color) => {
+    const repeats = seen.get(color) ?? 0
+    seen.set(color, repeats + 1)
+    if (repeats === 0) {
+      return color
+    }
+    // alternately lighter and darker, a little further each time
+    const shifted = toOKLCH(color)
+    const step = Math.ceil(repeats / 2) * 0.06 * (repeats % 2 ? 1 : -1)
+    shifted.l = Math.min(0.95, Math.max(0.15, shifted.l! + step))
+    return toSRGB(shifted)
+  })
+}
+
+/**
  * Get a lighter and a darker variant of a background color, as sRGB for CSS
  *
  * @param step How much OKLCH lightness to add and remove
