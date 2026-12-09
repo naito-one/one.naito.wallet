@@ -35,7 +35,7 @@ docker run --rm \
   -w "$root/frontend/android" \
   naito-wallet-android ./gradlew --no-daemon assembleOpenDebug
 
-adb install -r app/build/outputs/apk/open/debug/app-open-debug.apk
+adb install -r android/app/build/outputs/apk/open/debug/app-open-debug.apk
 if [[ $live ]]; then
   adb reverse tcp:3000 tcp:3000
   adb reverse tcp:4000 tcp:4000

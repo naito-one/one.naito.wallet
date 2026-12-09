@@ -15,7 +15,7 @@ Gandalf's time goes into every build and every run, so never alternate one comma
 2. **Code.** Write every change the round measures before building anything. If two variants compete, make each one selectable, for example by a constant you flip between two builds, so one session of runs covers both.
 3. **Gather.** Build once per variant, then run the whole plan in one go, with each command's output saved to a file in the scratchpad. Tell Gandalf roughly how long it will take.
 4. **Analyse.** Read the files, compare medians with the baseline, and check that the change did what it was meant to before judging its effect. In this session, a change that worked but didn't move the boot time showed that the work it removed wasn't on the critical path. That was the real finding.
-5. **Iterate,** or report. Before reporting, stop every server you started, such as `perf.mjs serve`. Left running, it keeps port 3000, so Gandalf's `pnpm dev` moves to 3001 and the phone keeps loading your old build. A report gives a before/after table of medians, what the data shows, and what to try next.
+5. **Iterate,** or report. Before reporting, stop every server you started, such as `perf.mjs serve`, through the background task that runs it or with `pkill -f '[p]erf.mjs serve'`: a bare `pkill -f 'perf.mjs serve'` matches the shell running it and kills that too. Left running, it keeps port 3000, so Gandalf's `pnpm dev` moves to 3001 and the phone keeps loading your old build. A report gives a before/after table of medians, what the data shows, and what to try next.
 
 ## Starting a session
 
@@ -29,9 +29,11 @@ Gandalf's time goes into every build and every run, so never alternate one comma
 
 ## Instrumentation
 
+Every path below is relative to the repo root, and every command runs from there. The build runs in a subshell, so the shell stays at the root for the `git apply -R`.
+
 ```bash
 git apply scripts/device-perf/instrumentation.patch      # before building
-cd frontend && NUXT_SITE_URL=http://localhost:3000 NATIVE=open timeout 500 pnpm exec nuxt generate
+(cd frontend && NUXT_SITE_URL=http://localhost:3000 NATIVE=open timeout 500 pnpm exec nuxt generate)
 git apply -R scripts/device-perf/instrumentation.patch   # before typechecking for real, testing or reporting
 ```
 
@@ -42,7 +44,8 @@ git apply -R scripts/device-perf/instrumentation.patch   # before typechecking f
   - a `listed` mark when a list stops loading
   - `window.__perf`: `db`, `pg()`, `sync()`, `router`, `signup`, `login`, `logout`, `unlock`, `createWallet`, `createAccount`, `deleteWallet`, `seed`, `drain`, `span`
 - **The patch is never committed.** Remove it before the typecheck, the tests and the report, and check with `grep -rn perf-harness frontend/app` that nothing is left.
-- **When the code drifted** and `git apply` refuses the patch, add the same lines by hand, guided by the patch. Then regenerate the patch from a diff against the clean files, so the next session can apply it again. To measure something the marks don't cover, add a `span` or a mark tagged `// perf-harness` and fold it into the patch.
+- **When the code drifted** and `git apply` refuses the patch, add the same lines by hand, guided by the patch. Then regenerate the patch so the next session can apply it again: `git add -N frontend/app/perf.ts frontend/app/plugins/perf.client.ts && git diff -- frontend/ > scripts/device-perf/instrumentation.patch && git reset -q frontend/app/perf.ts frontend/app/plugins/perf.client.ts`, with no other change under `frontend/` at that moment.
+- **When Gandalf edits an instrumented file** while the patch is applied, `git apply -R` refuses it. Delete that file's `perf-harness` lines by hand, then reverse the rest with `git apply -R --exclude=<that file> scripts/device-perf/instrumentation.patch`. To measure something the marks don't cover, add a `span` or a mark tagged `// perf-harness` and fold it into the patch.
 
 ## Test data
 

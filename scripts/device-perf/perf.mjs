@@ -6,6 +6,7 @@
 // node perf.mjs time <username> <value>   set an account's paid time in the local backend: `lifetime`, or a number of days from now, negative for the past
 // node perf.mjs cold [runs] [--offline]   force-stop and start the app, wait for the home list, report boot timings
 // node perf.mjs nav <path>                navigate in the running app, wait for the page's list
+// node perf.mjs back <path> [runs] [--hurry]  go from home to a wallet page and back, timing the wallet's list and home's live list. --hurry goes back as soon as the wallet's list shows
 // node perf.mjs trace [path]              reload with a DevTools trace, save it and summarise it
 // node perf.mjs queries [run.json]        group the SQL of a cold run, the last one by default, by statement
 // node perf.mjs op <js>                   time an expression over window.__perf in the running app, then until the outbox is empty
@@ -471,6 +472,96 @@ async function nav(path) {
       .join('\n'),
   )
   save('nav', { path, since, listedAt, page, worker, console: cdp.console })
+  cdp.close()
+}
+
+// resolves once a mark named `name` exists after `since`
+const waitMark = (name, since) => `new Promise((resolve) => {
+  const match = (e) => e.name === ${JSON.stringify(name)} && e.startTime >= ${since}
+  const found = performance.getEntriesByName(${JSON.stringify(name)}).find(match)
+  if (found) return resolve(found.startTime)
+  new PerformanceObserver((list, observer) => {
+    const entry = list.getEntries().find(match)
+    if (entry) { observer.disconnect(); resolve(entry.startTime) }
+  }).observe({ type: 'mark', buffered: true })
+})`
+
+// evaluated in the database worker: resolves once it ran no SQL for `ms`
+const waitQuiet = (ms) => `new Promise((resolve) => {
+  const done = () => { observer.disconnect(); resolve(performance.now()) }
+  let timer = setTimeout(done, ${ms})
+  const observer = new PerformanceObserver((list) => {
+    if (list.getEntries().some((e) => e.name.startsWith('sql:'))) {
+      clearTimeout(timer)
+      timer = setTimeout(done, ${ms})
+    }
+  })
+  observer.observe({ type: 'measure' })
+})`
+
+/**
+ * Go from the home page to a wallet page and back, `runs` times, and time both ways
+ *
+ * Each way starts once the worker ran no SQL for a second, or with `hurry` the way home starts as soon as the wallet's list shows. The way home ends when its live list answers, at the `home:live` mark
+ */
+async function back(walletPath, runs, hurry) {
+  const cdp = await attach()
+  const workerSession = await dbWorker(cdp)
+  const quiet = () => cdp.eval(waitQuiet(1000), workerSession)
+  await quiet()
+  const results = []
+  for (let i = 0; i < runs; i++) {
+    const toWallet = await cdp.eval('performance.now()')
+    await cdp.eval(
+      `__perf.router.push(${JSON.stringify(walletPath)}).then(() => 0)`,
+    )
+    const listedAt = await cdp.eval(waitListed(walletPath, toWallet))
+    if (!hurry) await quiet()
+    const toHome = await cdp.eval('performance.now()')
+    await cdp.eval(`__perf.router.push('/').then(() => 0)`)
+    const liveAt = await cdp.eval(waitMark('home:live', toHome))
+    await quiet()
+    const end = await cdp.eval('performance.now()')
+    const page = await cdp.eval(ENTRIES)
+    const worker = await cdp.eval(ENTRIES, workerSession)
+    const shift = worker.timeOrigin - page.timeOrigin
+    const within = (prefix, from, to) =>
+      worker.entries.filter(
+        (e) =>
+          e.name.startsWith(prefix) &&
+          e.start + shift >= from &&
+          e.start + shift <= to,
+      )
+    const ms = (entries) => entries.reduce((a, e) => a + e.duration, 0)
+    const sqlToWallet = within('sql:', toWallet, listedAt)
+    const sqlToHome = within('sql:', toHome, liveAt)
+    const sqlAfter = within('sql:', liveAt, end)
+    results.push({
+      'wallet listed ms': listedAt - toWallet,
+      'wallet SQL count': sqlToWallet.length,
+      'wallet SQL ms': ms(sqlToWallet),
+      'home live ms': liveAt - toHome,
+      'home SQL count': sqlToHome.length,
+      'home SQL ms': ms(sqlToHome),
+      'home flushes': within('flush', toHome, liveAt).length,
+      'SQL after home live': sqlAfter.length,
+      'SQL ms after home live': ms(sqlAfter),
+    })
+    const file = save('back', {
+      walletPath,
+      toWallet,
+      listedAt,
+      toHome,
+      liveAt,
+      end,
+      page,
+      worker,
+    })
+    console.log(
+      `run ${i + 1}: wallet listed after ${(listedAt - toWallet).toFixed(0)} ms, home live after ${(liveAt - toHome).toFixed(0)} ms  →  ${file}`,
+    )
+  }
+  printTable(results)
   cdp.close()
 }
 
@@ -1065,6 +1156,9 @@ switch (command) {
   case 'nav':
     await nav(positional[0])
     break
+  case 'back':
+    await back(positional[0], Number(positional[1] ?? 6), flags.has('--hurry'))
+    break
   case 'trace':
     await trace(positional[0])
     break
@@ -1085,7 +1179,7 @@ switch (command) {
     console.log(
       readFileSync(fileURLToPath(import.meta.url), 'utf8')
         .split('\n')
-        .slice(0, 17)
+        .slice(0, 18)
         .join('\n'),
     )
 }

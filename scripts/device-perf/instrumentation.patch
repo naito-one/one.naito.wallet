@@ -1,61 +1,39 @@
---- a/frontend/app/db/worker.ts
-+++ b/frontend/app/db/worker.ts
-@@ -15,6 +15,10 @@
- import { DB_NAME } from './name'
- import * as schema from './schema'
- import { upgrade } from './upgrade'
-+import { markOnce, span, timeQueries, timeWasmCompiles } from '../perf' // perf-harness
-+
-+markOnce('worker:script') // perf-harness
-+timeWasmCompiles() // perf-harness
+diff --git a/frontend/app/composables/useFirstSync.ts b/frontend/app/composables/useFirstSync.ts
+index ff3a788..33b4161 100644
+--- a/frontend/app/composables/useFirstSync.ts
++++ b/frontend/app/composables/useFirstSync.ts
+@@ -16,7 +16,7 @@ export default function useFirstSync(
+   const { $sync } = useNuxtApp()
+   const route = useRoute()
  
- /**
-  * Flush scheduler. Undefined in workers of tabs that aren't the leader
-@@ -35,15 +39,17 @@
- // the `live` extension is declared on `PGliteWorker` in the main thread, where live queries subscribe
- worker({
-   async init() {
-+    markOnce('worker:init') // perf-harness
-     // no `relaxedDurability`, because it ignores write failures. we schedule flushes ourselves below
-     // every flush that wrote anything rewrites the current WAL file whole. a new database gets 1 MB WAL files rather than 16 MB
-     const pg = new PGlite(`idb://${DB_NAME}`, {
-       initDbStartParams: ['--wal-segsize=1'],
-     })
--    await pg.waitReady
-+    await span('pglite:waitReady', () => pg.waitReady) // perf-harness
-+    ;(self as unknown as { __perf: unknown }).__perf = { pg } // perf-harness
-     skipUnchangedFlushes(pg)
-     // we let a failed upgrade fail the boot. migrating the empty database would mark it as upgraded, and the next boot would delete the old one
--    await upgrade(pg)
-+    await span('pglite:upgrade', () => upgrade(pg)) // perf-harness
- 
-     // bound before the override. called one at a time, because `syncToFs` drops a call while another is scheduled
-     const flush = pg.syncToFs.bind(pg)
-@@ -62,8 +68,10 @@
-     const db = drizzle(pg, { schema })
-     const start = performance.now()
-     try {
--      // @ts-ignore `session` exists on `db._`, but its typings miss it
--      await new PgDialect().migrate(migrations, db._.session, DB_NAME)
-+      await span('pglite:migrate', () =>
-+        // @ts-ignore `session` exists on `db._`, but its typings miss it
-+        new PgDialect().migrate(migrations, db._.session, DB_NAME),
-+      ) // perf-harness
-       console.info(
-         `✅ Local database ready in ${Math.round(performance.now() - start)}ms`,
-       )
-@@ -82,6 +90,8 @@
-       )
+-  return computed(() => {
++  const loading = computed(() => {
+     if (queries.some((query) => query.rows.value === undefined)) {
+       return true
      }
- 
-+    timeQueries(pg) // perf-harness
-+    markOnce('worker:ready') // perf-harness
-     return pg
-   },
- })
+@@ -26,4 +26,17 @@ export default function useFirstSync(
+       typeof walletId === 'string' ? [walletId] : [],
+     )
+   })
++  // perf-harness: one mark per list and route, when it first stops loading
++  const path = route.path
++  const stopWatching = watch(
++    loading,
++    (value) => {
++      if (!value) {
++        performance.mark('listed', { detail: { path, tables } })
++        queueMicrotask(() => stopWatching())
++      }
++    },
++    { immediate: true },
++  )
++  return loading
+ }
+diff --git a/frontend/app/db/database.ts b/frontend/app/db/database.ts
+index f9a56ad..5b30a6b 100644
 --- a/frontend/app/db/database.ts
 +++ b/frontend/app/db/database.ts
-@@ -21,6 +21,7 @@
+@@ -21,6 +21,7 @@ import {
    type FlushState,
  } from './flush'
  import { DB_NAME } from './name'
@@ -63,7 +41,7 @@
  import * as schema from './schema'
  
  // exported at runtime but marked @internal, so missing from drizzle-orm's typings
-@@ -149,6 +150,7 @@
+@@ -149,6 +150,7 @@ async function connect() {
    watchLeader(connected)
    pg = connected
    current.value = connected
@@ -71,7 +49,7 @@
    const pending = waiting
    waiting = []
    for (const resolve of pending) {
-@@ -399,12 +401,22 @@
+@@ -399,12 +401,22 @@ export function liveIncrementalQuery<T extends unknown[]>(
      const { sql, params, fields } = compiled
      const attempt = { connection: connected, epoch }
      building = attempt
@@ -94,45 +72,84 @@
            if (run !== latest) {
              return
            }
---- a/frontend/app/composables/useFirstSync.ts
-+++ b/frontend/app/composables/useFirstSync.ts
-@@ -16,7 +16,7 @@
-   const { $sync } = useNuxtApp()
-   const route = useRoute()
+diff --git a/frontend/app/db/worker.ts b/frontend/app/db/worker.ts
+index d2cf3cc..e862455 100644
+--- a/frontend/app/db/worker.ts
++++ b/frontend/app/db/worker.ts
+@@ -15,6 +15,10 @@ import { skipUnchangedFlushes } from './idbfs'
+ import { DB_NAME } from './name'
+ import * as schema from './schema'
+ import { upgrade } from './upgrade'
++import { markOnce, span, timeQueries, timeWasmCompiles } from '../perf' // perf-harness
++
++markOnce('worker:script') // perf-harness
++timeWasmCompiles() // perf-harness
  
--  return computed(() => {
-+  const loading = computed(() => {
-     if (queries.some((query) => query.rows.value === undefined)) {
-       return true
+ /**
+  * Flush scheduler. Undefined in workers of tabs that aren't the leader
+@@ -35,18 +39,21 @@ addEventListener('message', (event: MessageEvent) => {
+ // the `live` extension is declared on `PGliteWorker` in the main thread, where live queries subscribe
+ worker({
+   async init() {
++    markOnce('worker:init') // perf-harness
+     // no `relaxedDurability`, because it ignores write failures. we schedule flushes ourselves below
+     // every flush that wrote anything rewrites the current WAL file whole. a new database gets 1 MB WAL files rather than 16 MB
+     const pg = new PGlite(`idb://${DB_NAME}`, {
+       initDbStartParams: ['--wal-segsize=1'],
+     })
+-    await pg.waitReady
++    await span('pglite:waitReady', () => pg.waitReady) // perf-harness
++    ;(self as unknown as { __perf: unknown }).__perf = { pg } // perf-harness
+     skipUnchangedFlushes(pg)
+     // we let a failed upgrade fail the boot. migrating the empty database would mark it as upgraded, and the next boot would delete the old one
+-    await upgrade(pg)
++    await span('pglite:upgrade', () => upgrade(pg)) // perf-harness
+ 
+     // bound before the override. called one at a time, because `syncToFs` drops a call while another is scheduled
+-    const flush = pg.syncToFs.bind(pg)
++    const synced = pg.syncToFs.bind(pg) // perf-harness
++    const flush = () => span('flush', synced) // perf-harness
+     flushing = createFlushScheduler({
+       flush,
+       report: (state) => postMessage({ type: FLUSH_REPORT, ...state }),
+@@ -62,8 +69,10 @@ worker({
+     const db = drizzle(pg, { schema })
+     const start = performance.now()
+     try {
+-      // @ts-ignore `session` exists on `db._`, but its typings miss it
+-      await new PgDialect().migrate(migrations, db._.session, DB_NAME)
++      await span('pglite:migrate', () =>
++        // @ts-ignore `session` exists on `db._`, but its typings miss it
++        new PgDialect().migrate(migrations, db._.session, DB_NAME),
++      ) // perf-harness
+       console.info(
+         `✅ Local database ready in ${Math.round(performance.now() - start)}ms`,
+       )
+@@ -82,6 +91,8 @@ worker({
+       )
      }
-@@ -26,4 +26,17 @@
-       typeof walletId === 'string' ? [walletId] : [],
-     )
-   })
-+  // perf-harness: one mark per list and route, when it first stops loading
-+  const path = route.path
-+  const stopWatching = watch(
-+    loading,
-+    (value) => {
-+      if (!value) {
-+        performance.mark('listed', { detail: { path, tables } })
-+        queueMicrotask(() => stopWatching())
-+      }
-+    },
-+    { immediate: true },
-+  )
-+  return loading
- }
+ 
++    timeQueries(pg) // perf-harness
++    markOnce('worker:ready') // perf-harness
+     return pg
+   },
+ })
+diff --git a/frontend/app/pages/index.vue b/frontend/app/pages/index.vue
+index f741442..34b9485 100644
 --- a/frontend/app/pages/index.vue
 +++ b/frontend/app/pages/index.vue
-@@ -82,6 +82,7 @@
+@@ -64,6 +64,8 @@ watch(live, (rows) => {
    }
  })
  const rows = computed(() => live.value ?? stored.value)
 +watch(rows, (value) => value?.length && performance.mark('home:rows')) // perf-harness
++watch(live, (value) => value && performance.mark('home:live')) // perf-harness
  
  const creating = ref(false)
  const editing = ref<schema.Wallet | null>(null)
+diff --git a/frontend/app/perf.ts b/frontend/app/perf.ts
+new file mode 100644
+index 0000000..8102d5c
 --- /dev/null
 +++ b/frontend/app/perf.ts
 @@ -0,0 +1,83 @@
@@ -219,6 +236,9 @@
 +      })
 +  }
 +}
+diff --git a/frontend/app/plugins/perf.client.ts b/frontend/app/plugins/perf.client.ts
+new file mode 100644
+index 0000000..1d29a09
 --- /dev/null
 +++ b/frontend/app/plugins/perf.client.ts
 @@ -0,0 +1,85 @@
