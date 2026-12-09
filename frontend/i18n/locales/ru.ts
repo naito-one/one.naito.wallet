@@ -807,9 +807,9 @@ export default {
           'Нужно, чтобы сохранить кошельки, уже имеющиеся на этом устройстве: они перейдут на ваш аккаунт.',
       },
       /**
-       * Label of the password forgotten button. Ends with a sad ASCII smiley
+       * Label of the button on the login page that opens the documentation about what the user can still do without their password. No one can reset the password, so it must not read like a password reset
        */
-      passwordForgotten: 'Не помню пароль :(',
+      recoveryOptions: 'Варианты восстановления',
       /**
        * Label of the button that links to the signup page from the login page
        */
@@ -825,7 +825,7 @@ export default {
     },
     signup: {
       /**
-       * Title of the signup page, also shown above the signup form and as a label of the form submit button
+       * Title of the signup page, shown above the signup form. Also the label of the form's submit button, and of the button opening the signup page under the offer on the subscription page
        */
       signup: 'Регистрация',
       form: {
@@ -891,7 +891,7 @@ export default {
        */
       sharedWallet: 'Общий кошелёк',
       /**
-       * Name given to the copy a fork creates, where the name of the wallet it was copied from is interpolated as {name}
+       * Name given to the copy made when duplicating a wallet, where the name of the wallet it was copied from is interpolated as {name}
        */
       forkName: '{name} (копия)',
       /**
@@ -1252,6 +1252,10 @@ export default {
            * Title of the modal shown before the password changes, asking the user to confirm everything the key rotations need, such as who keeps access to the wallets they own
            */
           title: 'Подтвердите смену пароля',
+          /**
+           * Title of the same modal while the password changes and the wallets get new keys, which needs nothing from the user
+           */
+          changing: 'Меняем пароль',
           /**
            * Paragraph of the confirmation modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
            */
@@ -1725,6 +1729,10 @@ export default {
        * Tooltip of the sync indicator in the header when the server refuses uploads because the storage of the user, or of the owner of a wallet shared with them, is full. Changes from the server still download
        */
       storageFull: 'Только чтение: хранилище заполнено',
+      /**
+       * Tooltip of the sync indicator in the header after sync hit an error that only a bug in the app explains. It stays until the app reloads
+       */
+      failed: 'Непредвиденная ошибка: обратитесь в поддержку',
     },
     categoryPicker: {
       /**
@@ -1737,6 +1745,15 @@ export default {
       count: '{n} категория | {n} категории | {n} категорий',
     },
     itemPicker: {
+      /**
+       * Label of a picker's button when several items are picked, where {n} is how many
+       */
+      count:
+        'Выбран {n} элемент | Выбрано {n} элемента | Выбрано {n} элементов',
+      /**
+       * Shown in a picker when no item matches the search
+       */
+      empty: 'Ничего не найдено',
       /**
        * Button of a picker of several items that unpicks every picked item
        */
@@ -1814,11 +1831,11 @@ export default {
       manage: 'Управление счетами',
       filter: {
         /**
-         * Tooltip of an account tile while every account is shown, which narrows the page to that one account
+         * Tooltip of an account tile. Clicking narrows the page to that one account. Holding or Shift+clicking adds it to the accounts shown
          */
-        only: 'Показать только этот счёт',
+        only: 'Показать только этот счёт; удерживайте или нажмите с Shift, чтобы показать несколько',
         /**
-         * Tooltip of the only account tile the page is narrowed to, which widens the page back to every account
+         * Tooltip of the only account tile the page is narrowed to, and button replacing the new account button while the page is narrowed. Both widen the page back to every account
          */
         all: 'Показать все счета',
       },
@@ -1883,6 +1900,16 @@ export default {
        */
       clear: 'Сбросить',
     },
+    colorInput: {
+      /**
+       * Accessible name of the colour swatch of a colour field, which opens the colour picker
+       */
+      choose: 'Выбрать цвет',
+      /**
+       * Tooltip of the button at the end of a colour field that empties it, so the default colour is used
+       */
+      clear: 'Использовать цвет по умолчанию',
+    },
     currencyInput: {
       /**
        * Option of the field next to the currency picker, setting how many decimals the amounts of that currency show. The number is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
@@ -1892,6 +1919,10 @@ export default {
        * Accessible name of the field next to the currency picker, setting how many decimals the amounts of that currency show
        */
       decimalsLabel: 'Знаков после запятой',
+      /**
+       * Option of the currency picker using the currency the user typed, when the list doesn't have it. The typed currency is interpolated as {currency}
+       */
+      use: 'Использовать {currency}',
     },
     rateSearchButton: {
       /**
@@ -2251,7 +2282,7 @@ export default {
        * The number of wallets is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
        */
       revoked:
-        'У вас больше нет доступа к {count} кошельку, который ещё хранится на этом устройстве, и он будет потерян. Сначала сделайте его копию, чтобы сохранить. | У вас больше нет доступа к {count} кошелькам, которые ещё хранятся на этом устройстве, и они будут потеряны. Сначала сделайте их копии, чтобы сохранить. | У вас больше нет доступа к {count} кошелькам, которые ещё хранятся на этом устройстве, и они будут потеряны. Сначала сделайте их копии, чтобы сохранить.',
+        'У вас больше нет доступа к {count} кошельку, который ещё хранится на этом устройстве, и он будет потерян. Сначала сохраните его копию. | У вас больше нет доступа к {count} кошелькам, которые ещё хранятся на этом устройстве, и они будут потеряны. Сначала сохраните их копии. | У вас больше нет доступа к {count} кошелькам, которые ещё хранятся на этом устройстве, и они будут потеряны. Сначала сохраните их копии.',
     },
     walletEntry: {
       status: {
@@ -2311,7 +2342,11 @@ export default {
         /**
          * Tooltip of the button that copies a wallet into a new one, shared with no one, and the label of that action in the overflow menu
          */
-        fork: 'Копия',
+        fork: 'Дублировать',
+        /**
+         * Tooltip of the button that copies a wallet the user lost access to into a new one of their own, and the label of that action in the overflow menu
+         */
+        keepCopy: 'Сохранить копию',
       },
       /**
        * Tooltip of the badge that shows the nickname of the user that shared this wallet with you
@@ -2352,6 +2387,10 @@ export default {
        * Shown in the import box of the wallet creation form once a file is chosen, saying how many records it would add to the wallet. The number is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
        */
       records: '{count} запись | {count} записи | {count} записей',
+      /**
+       * Shown in the import box of the wallet creation form once a spreadsheet is chosen, saying the user picks its rows on the next page
+       */
+      rowsLater: 'Строки для импорта выберете после создания кошелька',
       /**
        * Tooltip of the button that forgets the chosen file, so another one can be chosen
        */
@@ -2517,6 +2556,11 @@ export default {
        * Title of the import modal, followed by the name of the current step once the chosen file is ready
        */
       title: 'Импорт',
+      /**
+       * Shown above the columns of a spreadsheet exported by the Money Manager app, pointing to its backup file, which imports with more details. ".mmbak" is the extension of that file
+       */
+      moneyManagerBackup:
+        'В этой таблице Money Manager нет повторяющихся операций и сумм, зачисленных на счёт в другой валюте при переводе. Чтобы сохранить всё, импортируйте вместо неё файл резервной копии (.mmbak).',
       steps: {
         /**
          * Title of the import modal while the user says what each column of the file holds
@@ -2647,9 +2691,9 @@ export default {
       description:
         'Мы постарались автоматически выбрать лучшие параметры. Проверьте, верно ли сопоставлены столбцы. Столбцы со значением «Игнорировать» не импортируются.',
       /**
-       * Shown above a column whose file has no header, with the column's position as {n}
+       * Shown above a column whose file has no header, with the column's position as {position}
        */
-      column: 'Столбец {n}',
+      column: 'Столбец {position}',
       roles: {
         ignore: 'Игнорировать',
         date: 'Дата',
@@ -2660,8 +2704,10 @@ export default {
         description: 'Описание',
         account: 'Счёт',
         category: 'Категория',
+        subcategory: 'Подкатегория',
         labels: 'Метки',
         currency: 'Валюта',
+        kind: 'Доход или расход',
       },
       /**
        * Heading above the fields saying how to read the file: which rows are headers, and how it writes dates and numbers
@@ -2815,18 +2861,18 @@ export default {
     },
     walletForkModal: {
       /**
-       * Title of the modal warning that the copy a fork would make is incomplete
+       * Title of the modal warning that the copy made by duplicating a wallet would be incomplete
        */
-      title: 'Копировать неполный кошелёк?',
+      title: 'Дублировать неполный кошелёк?',
       /**
-       * Paragraph of the fork modal, shown when we can't confirm this device holds the whole wallet, whose name is interpolated as {name}, and couldn't download what may be missing, so the fork may be incomplete
+       * Paragraph of the duplicate modal, shown when we can't confirm this device holds the whole wallet, whose name is interpolated as {name}, and couldn't download what may be missing, so the copy may be incomplete
        */
       incomplete:
         'Это устройство может хранить не весь кошелёк «{name}» и не смогло загрузить недостающее, поэтому копия может быть неполной.',
       /**
-       * Label of the button that forks the wallet despite the copy being incomplete
+       * Label of the button that duplicates the wallet despite the copy being incomplete
        */
-      fork: 'Всё равно копировать',
+      fork: 'Всё равно дублировать',
     },
     walletShareModal: {
       /**
@@ -3015,7 +3061,7 @@ export default {
        * Paragraph of the forget modal explaining what happens to the wallets the known user shared with the current user, whose keys are theirs and cannot be replaced, where the name the current user gave them is interpolated as {nickname}
        */
       received:
-        'Кошельки, полученные от «{nickname}», останутся на этом устройстве, но станут недоступны, пока вы не проверите пользователя снова по новой ссылке-приветствию. Отметьте те, которые нужно убрать с этого устройства. Если оставить кошелёк без доступа, его всё равно можно будет скопировать или удалить позже.',
+        'Кошельки, полученные от «{nickname}», останутся на этом устройстве, но станут недоступны, пока вы не проверите пользователя снова по новой ссылке-приветствию. Отметьте те, которые нужно убрать с этого устройства. Если оставить кошелёк без доступа, его всё равно можно будет дублировать или удалить позже.',
       /**
        * Shown under the name of each wallet the known user shared, as the description of the checkbox that removes it from this device
        */
@@ -3055,7 +3101,8 @@ export default {
       /**
        * Shown in the forget modal beside the progress of forgetting a known user, where the number of local changes still to upload is interpolated as {count}
        */
-      pending: 'Изменений ждёт загрузки: {count}',
+      pending:
+        '{count} изменение ждёт загрузки | {count} изменения ждут загрузки | {count} изменений ждут загрузки',
       /**
        * Title of the error notification shown when a step failed. The modal stays open so the user can try again, which carries on from where it stopped
        */
@@ -3103,7 +3150,8 @@ export default {
       /**
        * Shown in the rekey modal beside the progress, where the number of local changes still to upload is interpolated as {count}
        */
-      pending: 'Изменений ждёт загрузки: {count}',
+      pending:
+        '{count} изменение ждёт загрузки | {count} изменения ждут загрузки | {count} изменений ждут загрузки',
       /**
        * Title of the error notification shown when a wallet could not be given a new key. The modal stays open so the user can try again, which carries on from where it stopped
        */
@@ -3234,6 +3282,21 @@ export default {
        * Button of the notices about the account's paid time in the Android and iOS apps, which opens the subscription page to subscribe through Google Play or the App Store
        */
       subscribe: 'Оформить подписку',
+      syncReminder: {
+        /**
+         * Title of the notice shown on every page 3 months after a device used without an account first stored data, then once a year
+         */
+        title: 'Единственная копия ваших данных хранится на этом устройстве',
+        /**
+         * Body of the notice shown on every page 3 months after a device used without an account first stored data, then once a year. Its buttons export every wallet and open the signup page
+         */
+        description:
+          'Если вы его потеряете, кошельки пропадут. Скачайте резервную копию или создайте аккаунт, чтобы синхронизировать кошельки с другими устройствами со сквозным шифрованием.',
+        /**
+         * Button of the notice that the device holds the only copy of its data, which exports every wallet on the device, one file each
+         */
+        export: 'Скачать резервную копию',
+      },
       neverPaid: {
         /**
          * Title of the notice shown at the top of every page when the account never paid, so changes made on this device don't upload
@@ -3740,10 +3803,6 @@ export default {
         labels: 'Меткам',
       },
       /**
-       * Slice of the expenses chart split by label, holding the expenses of records that carry no label
-       */
-      unlabelled: 'Без метки',
-      /**
        * Step of the trail back to the whole period, shown before the category the user opened
        */
       everyCategory: 'Все категории',
@@ -3762,7 +3821,7 @@ export default {
       /**
        * Title of the chart drawing the categories that spent the most, each one on its own
        */
-      main: 'Основные категории',
+      main: 'Основные конкретные категории',
       /**
        * Shown in place of the charts when the period holds no expense
        */
@@ -3844,9 +3903,9 @@ export default {
        */
       grandTotal: 'Итого',
       /**
-       * Tooltip and accessible name of the button that shows the subcategories of a category
+       * Tooltip of a category row with subcategories. Tapping the row shows them
        */
-      open: 'Показать подкатегории',
+      open: 'Показать или скрыть подкатегории',
       /**
        * Shown in the records book table of the reports in place of the income or the expenses side when no category holds anything on it
        */

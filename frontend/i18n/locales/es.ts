@@ -809,9 +809,9 @@ export default {
           'Obligatorio para conservar las carteras que ya están en este dispositivo, que pasan a su cuenta.',
       },
       /**
-       * Label of the password forgotten button. Ends with a sad ASCII smiley
+       * Label of the button on the login page that opens the documentation about what the user can still do without their password. No one can reset the password, so it must not read like a password reset
        */
-      passwordForgotten: 'Olvidé mi contraseña :(',
+      recoveryOptions: 'Opciones de recuperación',
       /**
        * Label of the button that links to the signup page from the login page
        */
@@ -827,7 +827,7 @@ export default {
     },
     signup: {
       /**
-       * Title of the signup page, also shown above the signup form and as a label of the form submit button
+       * Title of the signup page, shown above the signup form. Also the label of the form's submit button, and of the button opening the signup page under the offer on the subscription page
        */
       signup: 'Registrarse',
       form: {
@@ -894,13 +894,13 @@ export default {
        */
       sharedWallet: 'Cartera compartida',
       /**
-       * Name given to the copy a fork creates, where the name of the wallet it was copied from is interpolated as {name}
+       * Name given to the copy made when duplicating a wallet, where the name of the wallet it was copied from is interpolated as {name}
        */
       forkName: '{name} (copia)',
       /**
        * Title of the error notification shown when a wallet could not be copied
        */
-      forkFailed: 'Error al bifurcar',
+      forkFailed: 'Error al duplicar',
     },
     share: {
       /**
@@ -1254,6 +1254,10 @@ export default {
            * Title of the modal shown before the password changes, asking the user to confirm everything the key rotations need, such as who keeps access to the wallets they own
            */
           title: 'Confirmar el cambio de contraseña',
+          /**
+           * Title of the same modal while the password changes and the wallets get new keys, which needs nothing from the user
+           */
+          changing: 'Cambiando su contraseña',
           /**
            * Paragraph of the confirmation modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
            */
@@ -1727,6 +1731,10 @@ export default {
        * Tooltip of the sync indicator in the header when the server refuses uploads because the storage of the user, or of the owner of a wallet shared with them, is full. Changes from the server still download
        */
       storageFull: 'Solo lectura: almacenamiento lleno',
+      /**
+       * Tooltip of the sync indicator in the header after sync hit an error that only a bug in the app explains. It stays until the app reloads
+       */
+      failed: 'Error inesperado: contacte con soporte',
     },
     categoryPicker: {
       /**
@@ -1739,6 +1747,14 @@ export default {
       count: '{n} categoría | {n} categorías',
     },
     itemPicker: {
+      /**
+       * Label of a picker's button when several items are picked, where {n} is how many
+       */
+      count: '{n} seleccionado | {n} seleccionados',
+      /**
+       * Shown in a picker when no item matches the search
+       */
+      empty: 'Sin coincidencias',
       /**
        * Button of a picker of several items that unpicks every picked item
        */
@@ -1816,11 +1832,11 @@ export default {
       manage: 'Gestionar cuentas',
       filter: {
         /**
-         * Tooltip of an account tile while every account is shown, which narrows the page to that one account
+         * Tooltip of an account tile. Clicking narrows the page to that one account. Holding or Shift+clicking adds it to the accounts shown
          */
-        only: 'Mostrar solo esta cuenta',
+        only: 'Mostrar solo esta cuenta; mantenga pulsado o use Mayús+clic para mostrar varias',
         /**
-         * Tooltip of the only account tile the page is narrowed to, which widens the page back to every account
+         * Tooltip of the only account tile the page is narrowed to, and button replacing the new account button while the page is narrowed. Both widen the page back to every account
          */
         all: 'Mostrar todas las cuentas',
       },
@@ -1885,6 +1901,16 @@ export default {
        */
       clear: 'Borrar',
     },
+    colorInput: {
+      /**
+       * Accessible name of the colour swatch of a colour field, which opens the colour picker
+       */
+      choose: 'Elegir un color',
+      /**
+       * Tooltip of the button at the end of a colour field that empties it, so the default colour is used
+       */
+      clear: 'Usar el color predeterminado',
+    },
     currencyInput: {
       /**
        * Option of the field next to the currency picker, setting how many decimals the amounts of that currency show. The number is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
@@ -1894,6 +1920,10 @@ export default {
        * Accessible name of the field next to the currency picker, setting how many decimals the amounts of that currency show
        */
       decimalsLabel: 'Decimales',
+      /**
+       * Option of the currency picker using the currency the user typed, when the list doesn't have it. The typed currency is interpolated as {currency}
+       */
+      use: 'Usar {currency}',
     },
     rateSearchButton: {
       /**
@@ -2254,7 +2284,7 @@ export default {
        * The number of wallets is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
        */
       revoked:
-        'Ya no tiene acceso a {count} cartera que sigue guardada en este dispositivo, y se perderá. Bifúrquela primero para conservarla. | Ya no tiene acceso a {count} carteras que siguen guardadas en este dispositivo, y se perderán. Bifúrquelas primero para conservarlas.',
+        'Ya no tiene acceso a {count} cartera que sigue guardada en este dispositivo, y se perderá. Conserve antes una copia. | Ya no tiene acceso a {count} carteras que siguen guardadas en este dispositivo, y se perderán. Conserve antes una copia.',
     },
     walletEntry: {
       status: {
@@ -2314,7 +2344,11 @@ export default {
         /**
          * Tooltip of the button that copies a wallet into a new one, shared with no one, and the label of that action in the overflow menu
          */
-        fork: 'Bifurcar',
+        fork: 'Duplicar',
+        /**
+         * Tooltip of the button that copies a wallet the user lost access to into a new one of their own, and the label of that action in the overflow menu
+         */
+        keepCopy: 'Conservar copia',
       },
       /**
        * Tooltip of the badge that shows the nickname of the user that shared this wallet with you
@@ -2355,6 +2389,10 @@ export default {
        * Shown in the import box of the wallet creation form once a file is chosen, saying how many records it would add to the wallet. The number is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
        */
       records: '{count} registro | {count} registros',
+      /**
+       * Shown in the import box of the wallet creation form once a spreadsheet is chosen, saying the user picks its rows on the next page
+       */
+      rowsLater: 'Elija las filas a importar una vez creada la cartera',
       /**
        * Tooltip of the button that forgets the chosen file, so another one can be chosen
        */
@@ -2519,6 +2557,11 @@ export default {
        * Title of the import modal, followed by the name of the current step once the chosen file is ready
        */
       title: 'Importador',
+      /**
+       * Shown above the columns of a spreadsheet exported by the Money Manager app, pointing to its backup file, which imports with more details. ".mmbak" is the extension of that file
+       */
+      moneyManagerBackup:
+        'Esta hoja de cálculo de Money Manager omite las transacciones recurrentes y lo que una transferencia suma a una cuenta en otra moneda. Importe mejor su archivo de copia de seguridad (.mmbak) para conservarlo todo.',
       steps: {
         /**
          * Title of the import modal while the user says what each column of the file holds
@@ -2647,9 +2690,9 @@ export default {
       description:
         'Intentamos elegir automáticamente los mejores parámetros. Compruebe que las columnas estén bien asignadas. Las columnas en "Ignorar" no se importan.',
       /**
-       * Shown above a column whose file has no header, with the column's position as {n}
+       * Shown above a column whose file has no header, with the column's position as {position}
        */
-      column: 'Columna {n}',
+      column: 'Columna {position}',
       roles: {
         ignore: 'Ignorar',
         date: 'Fecha',
@@ -2660,8 +2703,10 @@ export default {
         description: 'Descripción',
         account: 'Cuenta',
         category: 'Categoría',
+        subcategory: 'Subcategoría',
         labels: 'Etiquetas',
         currency: 'Moneda',
+        kind: 'Ingreso o gasto',
       },
       /**
        * Heading above the fields saying how to read the file: which rows are headers, and how it writes dates and numbers
@@ -2815,18 +2860,18 @@ export default {
     },
     walletForkModal: {
       /**
-       * Title of the modal warning that the copy a fork would make is incomplete
+       * Title of the modal warning that the copy made by duplicating a wallet would be incomplete
        */
-      title: '¿Bifurcar una cartera incompleta?',
+      title: '¿Duplicar una cartera incompleta?',
       /**
-       * Paragraph of the fork modal, shown when we can't confirm this device holds the whole wallet, whose name is interpolated as {name}, and couldn't download what may be missing, so the fork may be incomplete
+       * Paragraph of the duplicate modal, shown when we can't confirm this device holds the whole wallet, whose name is interpolated as {name}, and couldn't download what may be missing, so the copy may be incomplete
        */
       incomplete:
         'Puede que este dispositivo no tenga toda "{name}" y no se pudo descargar lo que falte, así que la copia puede estar incompleta.',
       /**
-       * Label of the button that forks the wallet despite the copy being incomplete
+       * Label of the button that duplicates the wallet despite the copy being incomplete
        */
-      fork: 'Bifurcar de todos modos',
+      fork: 'Duplicar de todos modos',
     },
     walletShareModal: {
       /**
@@ -3019,7 +3064,7 @@ export default {
        * Paragraph of the forget modal explaining what happens to the wallets the known user shared with the current user, whose keys are theirs and cannot be replaced, where the name the current user gave them is interpolated as {nickname}
        */
       received:
-        'Las carteras que "{nickname}" compartió con usted siguen en este dispositivo y dejan de poder usarse hasta que lo verifique de nuevo con un nuevo enlace de saludo. Marque las que quiera quitar de este dispositivo. Si conserva una cartera sin acceso, aún podrá bifurcarla o eliminarla después.',
+        'Las carteras que "{nickname}" compartió con usted siguen en este dispositivo y dejan de poder usarse hasta que lo verifique de nuevo con un nuevo enlace de saludo. Marque las que quiera quitar de este dispositivo. Si conserva una cartera sin acceso, aún podrá duplicarla o eliminarla después.',
       /**
        * Shown under the name of each wallet the known user shared, as the description of the checkbox that removes it from this device
        */
@@ -3059,7 +3104,8 @@ export default {
       /**
        * Shown in the forget modal beside the progress of forgetting a known user, where the number of local changes still to upload is interpolated as {count}
        */
-      pending: '{count} cambios pendientes de subir',
+      pending:
+        '{count} cambio pendiente de subir | {count} cambios pendientes de subir',
       /**
        * Title of the error notification shown when a step failed. The modal stays open so the user can try again, which carries on from where it stopped
        */
@@ -3108,7 +3154,8 @@ export default {
       /**
        * Shown in the rekey modal beside the progress, where the number of local changes still to upload is interpolated as {count}
        */
-      pending: '{count} cambios pendientes de subir',
+      pending:
+        '{count} cambio pendiente de subir | {count} cambios pendientes de subir',
       /**
        * Title of the error notification shown when a wallet could not be given a new key. The modal stays open so the user can try again, which carries on from where it stopped
        */
@@ -3240,6 +3287,21 @@ export default {
        * Button of the notices about the account's paid time in the Android and iOS apps, which opens the subscription page to subscribe through Google Play or the App Store
        */
       subscribe: 'Suscribirse',
+      syncReminder: {
+        /**
+         * Title of the notice shown on every page 3 months after a device used without an account first stored data, then once a year
+         */
+        title: 'Este dispositivo guarda la única copia de sus datos',
+        /**
+         * Body of the notice shown on every page 3 months after a device used without an account first stored data, then once a year. Its buttons export every wallet and open the signup page
+         */
+        description:
+          'Si lo pierde, sus carteras desaparecen. Descargue una copia de seguridad o cree una cuenta para sincronizarlas con sus otros dispositivos, con cifrado de extremo a extremo.',
+        /**
+         * Button of the notice that the device holds the only copy of its data, which exports every wallet on the device, one file each
+         */
+        export: 'Descargar una copia de seguridad',
+      },
       neverPaid: {
         /**
          * Title of the notice shown at the top of every page when the account never paid, so changes made on this device don't upload
@@ -3743,10 +3805,6 @@ export default {
         labels: 'Etiquetas',
       },
       /**
-       * Slice of the expenses chart split by label, holding the expenses of records that carry no label
-       */
-      unlabelled: 'Sin etiqueta',
-      /**
        * Step of the trail back to the whole period, shown before the category the user opened
        */
       everyCategory: 'Todas las categorías',
@@ -3765,7 +3823,7 @@ export default {
       /**
        * Title of the chart drawing the categories that spent the most, each one on its own
        */
-      main: 'Categorías principales',
+      main: 'Principales categorías específicas',
       /**
        * Shown in place of the charts when the period holds no expense
        */
@@ -3847,9 +3905,9 @@ export default {
        */
       grandTotal: 'Total',
       /**
-       * Tooltip and accessible name of the button that shows the subcategories of a category
+       * Tooltip of a category row with subcategories. Tapping the row shows them
        */
-      open: 'Mostrar las categorías de debajo',
+      open: 'Mostrar u ocultar las subcategorías',
       /**
        * Shown in the records book table of the reports in place of the income or the expenses side when no category holds anything on it
        */

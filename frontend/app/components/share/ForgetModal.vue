@@ -267,9 +267,7 @@ async function onConfirm() {
           </div>
           <p class="text-muted text-sm">
             {{
-              $t('components.shareForgetModal.pending', {
-                count: $sync.status.pending,
-              })
+              $t('components.shareForgetModal.pending', $sync.status.pending)
             }}
           </p>
         </template>

@@ -85,7 +85,7 @@ function patch(fields: Partial<ReadSettings>) {
               <p class="text-muted mb-1 truncate">
                 {{
                   header[c] ??
-                  $t('components.importColumns.column', { n: c + 1 })
+                  $t('components.importColumns.column', { position: c + 1 })
                 }}
               </p>
               <USelect

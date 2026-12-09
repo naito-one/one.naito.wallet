@@ -805,9 +805,9 @@ export default {
           'इस डिवाइस पर पहले से मौजूद वॉलेट रखने के लिए ज़रूरी है, जो आपके खाते में चले जाते हैं।',
       },
       /**
-       * Label of the password forgotten button. Ends with a sad ASCII smiley
+       * Label of the button on the login page that opens the documentation about what the user can still do without their password. No one can reset the password, so it must not read like a password reset
        */
-      passwordForgotten: 'पासवर्ड याद नहीं आ रहा :(',
+      recoveryOptions: 'रिकवरी के विकल्प',
       /**
        * Label of the button that links to the signup page from the login page
        */
@@ -823,7 +823,7 @@ export default {
     },
     signup: {
       /**
-       * Title of the signup page, also shown above the signup form and as a label of the form submit button
+       * Title of the signup page, shown above the signup form. Also the label of the form's submit button, and of the button opening the signup page under the offer on the subscription page
        */
       signup: 'साइन अप',
       form: {
@@ -890,13 +890,13 @@ export default {
        */
       sharedWallet: 'साझा वॉलेट',
       /**
-       * Name given to the copy a fork creates, where the name of the wallet it was copied from is interpolated as {name}
+       * Name given to the copy made when duplicating a wallet, where the name of the wallet it was copied from is interpolated as {name}
        */
-      forkName: '{name} (फ़ोर्क)',
+      forkName: '{name} (कॉपी)',
       /**
        * Title of the error notification shown when a wallet could not be copied
        */
-      forkFailed: 'फ़ोर्क नहीं हो सका',
+      forkFailed: 'डुप्लिकेट नहीं हो सका',
     },
     share: {
       /**
@@ -1249,6 +1249,10 @@ export default {
            * Title of the modal shown before the password changes, asking the user to confirm everything the key rotations need, such as who keeps access to the wallets they own
            */
           title: 'पासवर्ड बदलने की पुष्टि करें',
+          /**
+           * Title of the same modal while the password changes and the wallets get new keys, which needs nothing from the user
+           */
+          changing: 'आपका पासवर्ड बदला जा रहा है',
           /**
            * Paragraph of the confirmation modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
            */
@@ -1720,6 +1724,10 @@ export default {
        * Tooltip of the sync indicator in the header when the server refuses uploads because the storage of the user, or of the owner of a wallet shared with them, is full. Changes from the server still download
        */
       storageFull: 'सिर्फ़ पढ़ने योग्य: स्टोरेज भरा है',
+      /**
+       * Tooltip of the sync indicator in the header after sync hit an error that only a bug in the app explains. It stays until the app reloads
+       */
+      failed: 'अनपेक्षित त्रुटि: सहायता से संपर्क करें',
     },
     categoryPicker: {
       /**
@@ -1732,6 +1740,14 @@ export default {
       count: '{n} श्रेणी | {n} श्रेणियाँ',
     },
     itemPicker: {
+      /**
+       * Label of a picker's button when several items are picked, where {n} is how many
+       */
+      count: '{n} चुना गया | {n} चुने गए',
+      /**
+       * Shown in a picker when no item matches the search
+       */
+      empty: 'कोई मेल नहीं',
       /**
        * Button of a picker of several items that unpicks every picked item
        */
@@ -1809,11 +1825,11 @@ export default {
       manage: 'खाते प्रबंधित करें',
       filter: {
         /**
-         * Tooltip of an account tile while every account is shown, which narrows the page to that one account
+         * Tooltip of an account tile. Clicking narrows the page to that one account. Holding or Shift+clicking adds it to the accounts shown
          */
-        only: 'सिर्फ़ यही खाता दिखाएँ',
+        only: 'सिर्फ़ यही खाता दिखाएँ; कई दिखाने के लिए दबाए रखें या Shift+क्लिक करें',
         /**
-         * Tooltip of the only account tile the page is narrowed to, which widens the page back to every account
+         * Tooltip of the only account tile the page is narrowed to, and button replacing the new account button while the page is narrowed. Both widen the page back to every account
          */
         all: 'सभी खाते दिखाएँ',
       },
@@ -1878,6 +1894,16 @@ export default {
        */
       clear: 'साफ़ करें',
     },
+    colorInput: {
+      /**
+       * Accessible name of the colour swatch of a colour field, which opens the colour picker
+       */
+      choose: 'रंग चुनें',
+      /**
+       * Tooltip of the button at the end of a colour field that empties it, so the default colour is used
+       */
+      clear: 'डिफ़ॉल्ट रंग इस्तेमाल करें',
+    },
     currencyInput: {
       /**
        * Option of the field next to the currency picker, setting how many decimals the amounts of that currency show. The number is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
@@ -1887,6 +1913,10 @@ export default {
        * Accessible name of the field next to the currency picker, setting how many decimals the amounts of that currency show
        */
       decimalsLabel: 'दशमलव',
+      /**
+       * Option of the currency picker using the currency the user typed, when the list doesn't have it. The typed currency is interpolated as {currency}
+       */
+      use: '{currency} इस्तेमाल करें',
     },
     rateSearchButton: {
       /**
@@ -2246,7 +2276,7 @@ export default {
        * The number of wallets is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
        */
       revoked:
-        'इस डिवाइस पर रखे {count} वॉलेट तक अब आपकी पहुँच नहीं है, और वह खो जाएगा। उसे रखने के लिए पहले उसे फ़ोर्क करें। | इस डिवाइस पर रखे {count} वॉलेट तक अब आपकी पहुँच नहीं है, और वे खो जाएँगे। उन्हें रखने के लिए पहले उन्हें फ़ोर्क करें।',
+        'इस डिवाइस पर रखे {count} वॉलेट तक अब आपकी पहुँच नहीं है, और वह खो जाएगा। पहले उसकी कॉपी रख लें। | इस डिवाइस पर रखे {count} वॉलेट तक अब आपकी पहुँच नहीं है, और वे खो जाएँगे। पहले उनकी कॉपी रख लें।',
     },
     walletEntry: {
       status: {
@@ -2306,7 +2336,11 @@ export default {
         /**
          * Tooltip of the button that copies a wallet into a new one, shared with no one, and the label of that action in the overflow menu
          */
-        fork: 'फ़ोर्क',
+        fork: 'डुप्लिकेट करें',
+        /**
+         * Tooltip of the button that copies a wallet the user lost access to into a new one of their own, and the label of that action in the overflow menu
+         */
+        keepCopy: 'कॉपी रखें',
       },
       /**
        * Tooltip of the badge that shows the nickname of the user that shared this wallet with you
@@ -2347,6 +2381,10 @@ export default {
        * Shown in the import box of the wallet creation form once a file is chosen, saying how many records it would add to the wallet. The number is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
        */
       records: '{count} रिकॉर्ड | {count} रिकॉर्ड',
+      /**
+       * Shown in the import box of the wallet creation form once a spreadsheet is chosen, saying the user picks its rows on the next page
+       */
+      rowsLater: 'वॉलेट बनने के बाद इम्पोर्ट की पंक्तियाँ चुनें',
       /**
        * Tooltip of the button that forgets the chosen file, so another one can be chosen
        */
@@ -2511,6 +2549,11 @@ export default {
        * Title of the import modal, followed by the name of the current step once the chosen file is ready
        */
       title: 'इम्पोर्टर',
+      /**
+       * Shown above the columns of a spreadsheet exported by the Money Manager app, pointing to its backup file, which imports with more details. ".mmbak" is the extension of that file
+       */
+      moneyManagerBackup:
+        'यह Money Manager स्प्रेडशीट दोहराए जाने वाले लेन-देन और दूसरी मुद्रा के खाते में ट्रांसफ़र से जुड़ी रकम छोड़ देती है। सब कुछ रखने के लिए इसके बजाय इसकी बैकअप फ़ाइल (.mmbak) इम्पोर्ट करें।',
       steps: {
         /**
          * Title of the import modal while the user says what each column of the file holds
@@ -2639,9 +2682,9 @@ export default {
       description:
         'हमने अपने आप सबसे अच्छे पैरामीटर चुनने की कोशिश की है। जाँचें कि कॉलम सही मैप हुए हैं। "अनदेखा करें" वाले कॉलम इम्पोर्ट नहीं होते।',
       /**
-       * Shown above a column whose file has no header, with the column's position as {n}
+       * Shown above a column whose file has no header, with the column's position as {position}
        */
-      column: 'कॉलम {n}',
+      column: 'कॉलम {position}',
       roles: {
         ignore: 'अनदेखा करें',
         date: 'तारीख़',
@@ -2652,8 +2695,10 @@ export default {
         description: 'विवरण',
         account: 'खाता',
         category: 'श्रेणी',
+        subcategory: 'उप-श्रेणी',
         labels: 'लेबल',
         currency: 'मुद्रा',
+        kind: 'आय या खर्च',
       },
       /**
        * Heading above the fields saying how to read the file: which rows are headers, and how it writes dates and numbers
@@ -2808,18 +2853,18 @@ export default {
     },
     walletForkModal: {
       /**
-       * Title of the modal warning that the copy a fork would make is incomplete
+       * Title of the modal warning that the copy made by duplicating a wallet would be incomplete
        */
-      title: 'अधूरे वॉलेट को फ़ोर्क करें?',
+      title: 'अधूरे वॉलेट को डुप्लिकेट करें?',
       /**
-       * Paragraph of the fork modal, shown when we can't confirm this device holds the whole wallet, whose name is interpolated as {name}, and couldn't download what may be missing, so the fork may be incomplete
+       * Paragraph of the duplicate modal, shown when we can't confirm this device holds the whole wallet, whose name is interpolated as {name}, and couldn't download what may be missing, so the copy may be incomplete
        */
       incomplete:
-        'हो सकता है इस डिवाइस के पास "{name}" का पूरा हिस्सा न हो, और जो कम हो सकता है उसे यह डाउनलोड नहीं कर सका, इसलिए फ़ोर्क अधूरा हो सकता है।',
+        'हो सकता है इस डिवाइस के पास "{name}" का पूरा हिस्सा न हो, और जो कम हो सकता है उसे यह डाउनलोड नहीं कर सका, इसलिए कॉपी अधूरी हो सकती है।',
       /**
-       * Label of the button that forks the wallet despite the copy being incomplete
+       * Label of the button that duplicates the wallet despite the copy being incomplete
        */
-      fork: 'फिर भी फ़ोर्क करें',
+      fork: 'फिर भी डुप्लिकेट करें',
     },
     walletShareModal: {
       /**
@@ -3006,7 +3051,7 @@ export default {
        * Paragraph of the forget modal explaining what happens to the wallets the known user shared with the current user, whose keys are theirs and cannot be replaced, where the name the current user gave them is interpolated as {nickname}
        */
       received:
-        '"{nickname}" के आपके साथ साझा किए वॉलेट इस डिवाइस पर रहते हैं और इस्तेमाल लायक नहीं रहते, जब तक आप नए ग्रीटिंग लिंक से उन्हें फिर सत्यापित न करें। जिन्हें इस डिवाइस से हटाना चाहते हैं उन्हें चेक करें। बिना पहुँच वाला वॉलेट रखें तो उसे बाद में भी फ़ोर्क या हटा सकते हैं।',
+        '"{nickname}" के आपके साथ साझा किए वॉलेट इस डिवाइस पर रहते हैं और इस्तेमाल लायक नहीं रहते, जब तक आप नए ग्रीटिंग लिंक से उन्हें फिर सत्यापित न करें। जिन्हें इस डिवाइस से हटाना चाहते हैं उन्हें चेक करें। बिना पहुँच वाला वॉलेट रखें तो उसे बाद में भी डुप्लिकेट या हटा सकते हैं।',
       /**
        * Shown under the name of each wallet the known user shared, as the description of the checkbox that removes it from this device
        */
@@ -3046,7 +3091,8 @@ export default {
       /**
        * Shown in the forget modal beside the progress of forgetting a known user, where the number of local changes still to upload is interpolated as {count}
        */
-      pending: '{count} बदलाव अपलोड होने के इंतज़ार में',
+      pending:
+        '{count} बदलाव अपलोड होने के इंतज़ार में | {count} बदलाव अपलोड होने के इंतज़ार में',
       /**
        * Title of the error notification shown when a step failed. The modal stays open so the user can try again, which carries on from where it stopped
        */
@@ -3094,7 +3140,8 @@ export default {
       /**
        * Shown in the rekey modal beside the progress, where the number of local changes still to upload is interpolated as {count}
        */
-      pending: '{count} बदलाव अपलोड होने के इंतज़ार में',
+      pending:
+        '{count} बदलाव अपलोड होने के इंतज़ार में | {count} बदलाव अपलोड होने के इंतज़ार में',
       /**
        * Title of the error notification shown when a wallet could not be given a new key. The modal stays open so the user can try again, which carries on from where it stopped
        */
@@ -3225,6 +3272,21 @@ export default {
        * Button of the notices about the account's paid time in the Android and iOS apps, which opens the subscription page to subscribe through Google Play or the App Store
        */
       subscribe: 'सब्सक्राइब करें',
+      syncReminder: {
+        /**
+         * Title of the notice shown on every page 3 months after a device used without an account first stored data, then once a year
+         */
+        title: 'आपके डेटा की इकलौती कॉपी इसी डिवाइस पर है',
+        /**
+         * Body of the notice shown on every page 3 months after a device used without an account first stored data, then once a year. Its buttons export every wallet and open the signup page
+         */
+        description:
+          'इसके खो जाने पर आपके वॉलेट भी चले जाएँगे। बैकअप डाउनलोड करें, या खाता बनाएँ ताकि वे एंड-टू-एंड एन्क्रिप्टेड रहकर आपके दूसरे डिवाइस पर सिंक हों।',
+        /**
+         * Button of the notice that the device holds the only copy of its data, which exports every wallet on the device, one file each
+         */
+        export: 'बैकअप डाउनलोड करें',
+      },
       neverPaid: {
         /**
          * Title of the notice shown at the top of every page when the account never paid, so changes made on this device don't upload
@@ -3728,10 +3790,6 @@ export default {
         labels: 'लेबल',
       },
       /**
-       * Slice of the expenses chart split by label, holding the expenses of records that carry no label
-       */
-      unlabelled: 'कोई लेबल नहीं',
-      /**
        * Step of the trail back to the whole period, shown before the category the user opened
        */
       everyCategory: 'सभी श्रेणियाँ',
@@ -3750,7 +3808,7 @@ export default {
       /**
        * Title of the chart drawing the categories that spent the most, each one on its own
        */
-      main: 'मुख्य श्रेणियाँ',
+      main: 'मुख्य विशिष्ट श्रेणियाँ',
       /**
        * Shown in place of the charts when the period holds no expense
        */
@@ -3832,9 +3890,9 @@ export default {
        */
       grandTotal: 'कुल योग',
       /**
-       * Tooltip and accessible name of the button that shows the subcategories of a category
+       * Tooltip of a category row with subcategories. Tapping the row shows them
        */
-      open: 'नीचे की श्रेणियाँ दिखाएँ',
+      open: 'उप-श्रेणियाँ दिखाएँ या छिपाएँ',
       /**
        * Shown in the records book table of the reports in place of the income or the expenses side when no category holds anything on it
        */
@@ -4078,7 +4136,7 @@ export default {
        * Warning in the switch to offline modal, when we can't confirm this device holds all of some wallets, and couldn't download what may be missing. Their names are interpolated as {names}
        */
       incomplete:
-        'हो सकता है इस डिवाइस पर {names} पूरे न हों, और जो कमी हो सकती है उसे डाउनलोड नहीं किया जा सका। फिर भी जाएँ, ताकि जो इसके पास है वह बचा रहे।',
+        'हो सकता है इस डिवाइस पर {names} पूरे न हों, और जो कमी हो सकती है उसे डाउनलोड नहीं किया जा सका। फिर भी ऑफ़लाइन पर जाएँ, ताकि जो इसके पास है वह बचा रहे।',
       /**
        * Label of the button that deletes the account and keeps the wallets on this device
        */

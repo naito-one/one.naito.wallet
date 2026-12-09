@@ -1742,7 +1742,7 @@ export default {
       /**
        * Label of a picker's button when several items are picked, where {n} is how many
        */
-      count: '{n} selected',
+      count: '{n} selected | {n} selected',
       /**
        * Shown in a picker when no item matches the search
        */
@@ -2685,9 +2685,9 @@ export default {
       description:
         'We tried to choose the best parameters automatically. Check that the columns are mapped correctly. Columns set to "Ignore" are not imported.',
       /**
-       * Shown above a column whose file has no header, with the column's position as {n}
+       * Shown above a column whose file has no header, with the column's position as {position}
        */
-      column: 'Column {n}',
+      column: 'Column {position}',
       /**
        * What a column of the file holds, picked above each column
        */
@@ -3115,7 +3115,8 @@ export default {
       /**
        * Shown in the forget modal beside the progress of forgetting a known user, where the number of local changes still to upload is interpolated as {count}
        */
-      pending: '{count} changes waiting to upload',
+      pending:
+        '{count} change waiting to upload | {count} changes waiting to upload',
       /**
        * Title of the error notification shown when a step failed. The modal stays open so the user can try again, which carries on from where it stopped
        */
@@ -3163,7 +3164,8 @@ export default {
       /**
        * Shown in the rekey modal beside the progress, where the number of local changes still to upload is interpolated as {count}
        */
-      pending: '{count} changes waiting to upload',
+      pending:
+        '{count} change waiting to upload | {count} changes waiting to upload',
       /**
        * Title of the error notification shown when a wallet could not be given a new key. The modal stays open so the user can try again, which carries on from where it stopped
        */
@@ -3837,7 +3839,7 @@ export default {
       /**
        * Title of the chart drawing the categories that spent the most, each one on its own
        */
-      main: 'Main exact categories',
+      main: 'Main specific categories',
       /**
        * Shown in place of the charts when the period holds no expense
        */

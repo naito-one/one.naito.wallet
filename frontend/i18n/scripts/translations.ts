@@ -355,6 +355,12 @@ function targetLocales(requested: string[]) {
 async function extract(dir: string, requested: string[]) {
   mkdirSync(dir, { recursive: true })
   const enFile = readLocale(reference)
+  for (const [key, en] of leaves(enFile.root)) {
+    if (/\{(n|count)\}/.test(en.value) && !isPlural(en.value))
+      console.warn(
+        `${key} shows a count but isn't a plural message, so no language can pluralise it`,
+      )
+  }
   const branches = await pluralBranches()
   for (const locale of targetLocales(requested)) {
     if (!branches[locale])

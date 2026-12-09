@@ -787,9 +787,9 @@ export default {
           '为保留此设备上已有的钱包（它们将转入您的账户），此项为必选。',
       },
       /**
-       * Label of the password forgotten button. Ends with a sad ASCII smiley
+       * Label of the button on the login page that opens the documentation about what the user can still do without their password. No one can reset the password, so it must not read like a password reset
        */
-      passwordForgotten: '我忘记密码了 :(',
+      recoveryOptions: '恢复选项',
       /**
        * Label of the button that links to the signup page from the login page
        */
@@ -805,7 +805,7 @@ export default {
     },
     signup: {
       /**
-       * Title of the signup page, also shown above the signup form and as a label of the form submit button
+       * Title of the signup page, shown above the signup form. Also the label of the form's submit button, and of the button opening the signup page under the offer on the subscription page
        */
       signup: '注册',
       form: {
@@ -869,13 +869,13 @@ export default {
        */
       sharedWallet: '共享钱包',
       /**
-       * Name given to the copy a fork creates, where the name of the wallet it was copied from is interpolated as {name}
+       * Name given to the copy made when duplicating a wallet, where the name of the wallet it was copied from is interpolated as {name}
        */
-      forkName: '{name}（分叉）',
+      forkName: '{name}（副本）',
       /**
        * Title of the error notification shown when a wallet could not be copied
        */
-      forkFailed: '分叉失败',
+      forkFailed: '复制失败',
     },
     share: {
       /**
@@ -1218,6 +1218,10 @@ export default {
            * Title of the modal shown before the password changes, asking the user to confirm everything the key rotations need, such as who keeps access to the wallets they own
            */
           title: '确认更改密码',
+          /**
+           * Title of the same modal while the password changes and the wallets get new keys, which needs nothing from the user
+           */
+          changing: '正在更改您的密码',
           /**
            * Paragraph of the confirmation modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
            */
@@ -1683,6 +1687,10 @@ export default {
        * Tooltip of the sync indicator in the header when the server refuses uploads because the storage of the user, or of the owner of a wallet shared with them, is full. Changes from the server still download
        */
       storageFull: '只读：存储空间已满',
+      /**
+       * Tooltip of the sync indicator in the header after sync hit an error that only a bug in the app explains. It stays until the app reloads
+       */
+      failed: '意外错误：请联系支持',
     },
     categoryPicker: {
       /**
@@ -1695,6 +1703,14 @@ export default {
       count: '{n} 个分类',
     },
     itemPicker: {
+      /**
+       * Label of a picker's button when several items are picked, where {n} is how many
+       */
+      count: '已选 {n} 项',
+      /**
+       * Shown in a picker when no item matches the search
+       */
+      empty: '无匹配项',
       /**
        * Button of a picker of several items that unpicks every picked item
        */
@@ -1770,11 +1786,11 @@ export default {
       manage: '管理账户',
       filter: {
         /**
-         * Tooltip of an account tile while every account is shown, which narrows the page to that one account
+         * Tooltip of an account tile. Clicking narrows the page to that one account. Holding or Shift+clicking adds it to the accounts shown
          */
-        only: '仅显示此账户',
+        only: '仅显示此账户，长按或按住 Shift 点击可显示多个',
         /**
-         * Tooltip of the only account tile the page is narrowed to, which widens the page back to every account
+         * Tooltip of the only account tile the page is narrowed to, and button replacing the new account button while the page is narrowed. Both widen the page back to every account
          */
         all: '显示所有账户',
       },
@@ -1839,6 +1855,16 @@ export default {
        */
       clear: '清除',
     },
+    colorInput: {
+      /**
+       * Accessible name of the colour swatch of a colour field, which opens the colour picker
+       */
+      choose: '选择颜色',
+      /**
+       * Tooltip of the button at the end of a colour field that empties it, so the default colour is used
+       */
+      clear: '使用默认颜色',
+    },
     currencyInput: {
       /**
        * Option of the field next to the currency picker, setting how many decimals the amounts of that currency show. The number is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
@@ -1848,6 +1874,10 @@ export default {
        * Accessible name of the field next to the currency picker, setting how many decimals the amounts of that currency show
        */
       decimalsLabel: '小数位数',
+      /**
+       * Option of the currency picker using the currency the user typed, when the list doesn't have it. The typed currency is interpolated as {currency}
+       */
+      use: '使用 {currency}',
     },
     rateSearchButton: {
       /**
@@ -2202,7 +2232,7 @@ export default {
        * The number of wallets is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
        */
       revoked:
-        '您已无权访问此设备上仍存储的 {count} 个钱包，它们将会丢失。请先分叉以保留。',
+        '您已无权访问此设备上仍存储的 {count} 个钱包，它们将会丢失。请先保留一份副本。',
     },
     walletEntry: {
       status: {
@@ -2260,7 +2290,11 @@ export default {
         /**
          * Tooltip of the button that copies a wallet into a new one, shared with no one, and the label of that action in the overflow menu
          */
-        fork: '分叉',
+        fork: '复制',
+        /**
+         * Tooltip of the button that copies a wallet the user lost access to into a new one of their own, and the label of that action in the overflow menu
+         */
+        keepCopy: '保留副本',
       },
       /**
        * Tooltip of the badge that shows the nickname of the user that shared this wallet with you
@@ -2300,6 +2334,10 @@ export default {
        * Shown in the import box of the wallet creation form once a file is chosen, saying how many records it would add to the wallet. The number is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
        */
       records: '{count} 条记录',
+      /**
+       * Shown in the import box of the wallet creation form once a spreadsheet is chosen, saying the user picks its rows on the next page
+       */
+      rowsLater: '创建钱包后再选择要导入的行',
       /**
        * Tooltip of the button that forgets the chosen file, so another one can be chosen
        */
@@ -2460,6 +2498,11 @@ export default {
        * Title of the import modal, followed by the name of the current step once the chosen file is ready
        */
       title: '导入器',
+      /**
+       * Shown above the columns of a spreadsheet exported by the Money Manager app, pointing to its backup file, which imports with more details. ".mmbak" is the extension of that file
+       */
+      moneyManagerBackup:
+        '此 Money Manager 表格不含周期性交易，也不含跨币种转账给账户增加的金额。请改为导入其备份文件（.mmbak），以保留全部内容。',
       steps: {
         /**
          * Title of the import modal while the user says what each column of the file holds
@@ -2586,9 +2629,9 @@ export default {
       description:
         '我们已尝试自动选择最佳参数。请检查各列的映射是否正确。设为“忽略”的列不会被导入。',
       /**
-       * Shown above a column whose file has no header, with the column's position as {n}
+       * Shown above a column whose file has no header, with the column's position as {position}
        */
-      column: '第 {n} 列',
+      column: '第 {position} 列',
       roles: {
         ignore: '忽略',
         date: '日期',
@@ -2599,8 +2642,10 @@ export default {
         description: '说明',
         account: '账户',
         category: '分类',
+        subcategory: '子分类',
         labels: '标签',
         currency: '货币',
+        kind: '收入或支出',
       },
       /**
        * Heading above the fields saying how to read the file: which rows are headers, and how it writes dates and numbers
@@ -2752,18 +2797,18 @@ export default {
     },
     walletForkModal: {
       /**
-       * Title of the modal warning that the copy a fork would make is incomplete
+       * Title of the modal warning that the copy made by duplicating a wallet would be incomplete
        */
-      title: '分叉不完整的钱包？',
+      title: '复制不完整的钱包？',
       /**
-       * Paragraph of the fork modal, shown when we can't confirm this device holds the whole wallet, whose name is interpolated as {name}, and couldn't download what may be missing, so the fork may be incomplete
+       * Paragraph of the duplicate modal, shown when we can't confirm this device holds the whole wallet, whose name is interpolated as {name}, and couldn't download what may be missing, so the copy may be incomplete
        */
       incomplete:
-        '此设备可能没有“{name}”的全部数据，且无法下载可能缺失的部分，因此分叉可能不完整。',
+        '此设备可能没有“{name}”的全部数据，且无法下载可能缺失的部分，因此副本可能不完整。',
       /**
-       * Label of the button that forks the wallet despite the copy being incomplete
+       * Label of the button that duplicates the wallet despite the copy being incomplete
        */
-      fork: '仍然分叉',
+      fork: '仍然复制',
     },
     walletShareModal: {
       /**
@@ -2946,7 +2991,7 @@ export default {
        * Paragraph of the forget modal explaining what happens to the wallets the known user shared with the current user, whose keys are theirs and cannot be replaced, where the name the current user gave them is interpolated as {nickname}
        */
       received:
-        '“{nickname}”与您共享的钱包会留在此设备上但无法使用，直到您通过新的问候链接重新验证。请勾选想从此设备移除的钱包。若保留无访问权的钱包，之后仍可分叉或删除。',
+        '“{nickname}”与您共享的钱包会留在此设备上但无法使用，直到您通过新的问候链接重新验证。请勾选想从此设备移除的钱包。若保留无访问权的钱包，之后仍可复制或删除。',
       /**
        * Shown under the name of each wallet the known user shared, as the description of the checkbox that removes it from this device
        */
@@ -3160,6 +3205,21 @@ export default {
        * Button of the notices about the account's paid time in the Android and iOS apps, which opens the subscription page to subscribe through Google Play or the App Store
        */
       subscribe: '订阅',
+      syncReminder: {
+        /**
+         * Title of the notice shown on every page 3 months after a device used without an account first stored data, then once a year
+         */
+        title: '此设备保存着您数据的唯一副本',
+        /**
+         * Body of the notice shown on every page 3 months after a device used without an account first stored data, then once a year. Its buttons export every wallet and open the signup page
+         */
+        description:
+          '若设备丢失，您的钱包也将消失。请下载备份，或创建账户，将钱包端到端加密同步到您的其他设备。',
+        /**
+         * Button of the notice that the device holds the only copy of its data, which exports every wallet on the device, one file each
+         */
+        export: '下载备份',
+      },
       neverPaid: {
         /**
          * Title of the notice shown at the top of every page when the account never paid, so changes made on this device don't upload
@@ -3658,10 +3718,6 @@ export default {
         labels: '标签',
       },
       /**
-       * Slice of the expenses chart split by label, holding the expenses of records that carry no label
-       */
-      unlabelled: '无标签',
-      /**
        * Step of the trail back to the whole period, shown before the category the user opened
        */
       everyCategory: '所有分类',
@@ -3680,7 +3736,7 @@ export default {
       /**
        * Title of the chart drawing the categories that spent the most, each one on its own
        */
-      main: '主要分类',
+      main: '主要具体类别',
       /**
        * Shown in place of the charts when the period holds no expense
        */
@@ -3762,9 +3818,9 @@ export default {
        */
       grandTotal: '总计',
       /**
-       * Tooltip and accessible name of the button that shows the subcategories of a category
+       * Tooltip of a category row with subcategories. Tapping the row shows them
        */
-      open: '显示下级分类',
+      open: '展开或收起子分类',
       /**
        * Shown in the records book table of the reports in place of the income or the expenses side when no category holds anything on it
        */

@@ -810,9 +810,9 @@ export default {
           'Nécessaire pour garder les portefeuilles déjà présents sur cet appareil, qui passent sur votre compte.',
       },
       /**
-       * Label of the password forgotten button. Ends with a sad ASCII smiley
+       * Label of the button on the login page that opens the documentation about what the user can still do without their password. No one can reset the password, so it must not read like a password reset
        */
-      passwordForgotten: "J'ai oublié mon mot de passe :(",
+      recoveryOptions: 'Options de récupération',
       /**
        * Label of the button that links to the signup page from the login page
        */
@@ -828,7 +828,7 @@ export default {
     },
     signup: {
       /**
-       * Title of the signup page, also shown above the signup form and as a label of the form submit button
+       * Title of the signup page, shown above the signup form. Also the label of the form's submit button, and of the button opening the signup page under the offer on the subscription page
        */
       signup: 'Inscription',
       form: {
@@ -895,13 +895,13 @@ export default {
        */
       sharedWallet: 'Portefeuille partagé',
       /**
-       * Name given to the copy a fork creates, where the name of the wallet it was copied from is interpolated as {name}
+       * Name given to the copy made when duplicating a wallet, where the name of the wallet it was copied from is interpolated as {name}
        */
       forkName: '{name} (copie)',
       /**
        * Title of the error notification shown when a wallet could not be copied
        */
-      forkFailed: 'Échec de la copie',
+      forkFailed: 'Échec de la duplication',
     },
     share: {
       /**
@@ -1257,6 +1257,10 @@ export default {
            * Title of the modal shown before the password changes, asking the user to confirm everything the key rotations need, such as who keeps access to the wallets they own
            */
           title: 'Confirmer le changement de mot de passe',
+          /**
+           * Title of the same modal while the password changes and the wallets get new keys, which needs nothing from the user
+           */
+          changing: 'Changement de votre mot de passe',
           /**
            * Paragraph of the confirmation modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
            */
@@ -1730,6 +1734,10 @@ export default {
        * Tooltip of the sync indicator in the header when the server refuses uploads because the storage of the user, or of the owner of a wallet shared with them, is full. Changes from the server still download
        */
       storageFull: 'Lecture seule : stockage plein',
+      /**
+       * Tooltip of the sync indicator in the header after sync hit an error that only a bug in the app explains. It stays until the app reloads
+       */
+      failed: 'Erreur inattendue : contactez le support',
     },
     categoryPicker: {
       /**
@@ -1742,6 +1750,14 @@ export default {
       count: '{n} catégorie | {n} catégories',
     },
     itemPicker: {
+      /**
+       * Label of a picker's button when several items are picked, where {n} is how many
+       */
+      count: '{n} sélectionné | {n} sélectionnés',
+      /**
+       * Shown in a picker when no item matches the search
+       */
+      empty: 'Aucun résultat',
       /**
        * Button of a picker of several items that unpicks every picked item
        */
@@ -1819,11 +1835,11 @@ export default {
       manage: 'Gérer les comptes',
       filter: {
         /**
-         * Tooltip of an account tile while every account is shown, which narrows the page to that one account
+         * Tooltip of an account tile. Clicking narrows the page to that one account. Holding or Shift+clicking adds it to the accounts shown
          */
-        only: 'Afficher uniquement ce compte',
+        only: 'Afficher uniquement ce compte, maintenez appuyé ou Maj+clic pour en afficher plusieurs',
         /**
-         * Tooltip of the only account tile the page is narrowed to, which widens the page back to every account
+         * Tooltip of the only account tile the page is narrowed to, and button replacing the new account button while the page is narrowed. Both widen the page back to every account
          */
         all: 'Afficher tous les comptes',
       },
@@ -1888,6 +1904,16 @@ export default {
        */
       clear: 'Effacer',
     },
+    colorInput: {
+      /**
+       * Accessible name of the colour swatch of a colour field, which opens the colour picker
+       */
+      choose: 'Choisir une couleur',
+      /**
+       * Tooltip of the button at the end of a colour field that empties it, so the default colour is used
+       */
+      clear: 'Utiliser la couleur par défaut',
+    },
     currencyInput: {
       /**
        * Option of the field next to the currency picker, setting how many decimals the amounts of that currency show. The number is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
@@ -1897,6 +1923,10 @@ export default {
        * Accessible name of the field next to the currency picker, setting how many decimals the amounts of that currency show
        */
       decimalsLabel: 'Décimales',
+      /**
+       * Option of the currency picker using the currency the user typed, when the list doesn't have it. The typed currency is interpolated as {currency}
+       */
+      use: 'Utiliser {currency}',
     },
     rateSearchButton: {
       /**
@@ -2257,7 +2287,7 @@ export default {
        * The number of wallets is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
        */
       revoked:
-        "Vous n'avez plus accès à {count} portefeuille encore stocké sur cet appareil, et il sera perdu. Dupliquez-le d'abord pour le garder. | Vous n'avez plus accès à {count} portefeuilles encore stockés sur cet appareil, et ils seront perdus. Dupliquez-les d'abord pour les garder.",
+        "Vous n'avez plus accès à {count} portefeuille encore stocké sur cet appareil, et il sera perdu. Gardez-en d'abord une copie. | Vous n'avez plus accès à {count} portefeuilles encore stockés sur cet appareil, et ils seront perdus. Gardez-en d'abord une copie.",
     },
     walletEntry: {
       status: {
@@ -2318,6 +2348,10 @@ export default {
          * Tooltip of the button that copies a wallet into a new one, shared with no one, and the label of that action in the overflow menu
          */
         fork: 'Dupliquer',
+        /**
+         * Tooltip of the button that copies a wallet the user lost access to into a new one of their own, and the label of that action in the overflow menu
+         */
+        keepCopy: 'Garder une copie',
       },
       /**
        * Tooltip of the badge that shows the nickname of the user that shared this wallet with you
@@ -2358,6 +2392,11 @@ export default {
        * Shown in the import box of the wallet creation form once a file is chosen, saying how many records it would add to the wallet. The number is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
        */
       records: '{count} opération | {count} opérations',
+      /**
+       * Shown in the import box of the wallet creation form once a spreadsheet is chosen, saying the user picks its rows on the next page
+       */
+      rowsLater:
+        'Choisissez les lignes à importer une fois le portefeuille créé',
       /**
        * Tooltip of the button that forgets the chosen file, so another one can be chosen
        */
@@ -2523,6 +2562,11 @@ export default {
        * Title of the import modal, followed by the name of the current step once the chosen file is ready
        */
       title: 'Importer',
+      /**
+       * Shown above the columns of a spreadsheet exported by the Money Manager app, pointing to its backup file, which imports with more details. ".mmbak" is the extension of that file
+       */
+      moneyManagerBackup:
+        "Ce tableur Money Manager omet les opérations récurrentes et ce qu'un virement ajoute à un compte dans une autre devise. Importez plutôt son fichier de sauvegarde (.mmbak) pour tout conserver.",
       steps: {
         /**
          * Title of the import modal while the user says what each column of the file holds
@@ -2652,9 +2696,9 @@ export default {
       description:
         'Nous avons essayé de choisir les meilleurs paramètres automatiquement. Vérifiez que les colonnes sont bien associées. Les colonnes réglées sur « Ignorer » ne sont pas importées.',
       /**
-       * Shown above a column whose file has no header, with the column's position as {n}
+       * Shown above a column whose file has no header, with the column's position as {position}
        */
-      column: 'Colonne {n}',
+      column: 'Colonne {position}',
       roles: {
         ignore: 'Ignorer',
         date: 'Date',
@@ -2665,8 +2709,10 @@ export default {
         description: 'Description',
         account: 'Compte',
         category: 'Catégorie',
+        subcategory: 'Sous-catégorie',
         labels: 'Étiquettes',
         currency: 'Devise',
+        kind: 'Revenu ou dépense',
       },
       /**
        * Heading above the fields saying how to read the file: which rows are headers, and how it writes dates and numbers
@@ -2820,16 +2866,16 @@ export default {
     },
     walletForkModal: {
       /**
-       * Title of the modal warning that the copy a fork would make is incomplete
+       * Title of the modal warning that the copy made by duplicating a wallet would be incomplete
        */
       title: 'Dupliquer un portefeuille incomplet ?',
       /**
-       * Paragraph of the fork modal, shown when we can't confirm this device holds the whole wallet, whose name is interpolated as {name}, and couldn't download what may be missing, so the fork may be incomplete
+       * Paragraph of the duplicate modal, shown when we can't confirm this device holds the whole wallet, whose name is interpolated as {name}, and couldn't download what may be missing, so the copy may be incomplete
        */
       incomplete:
         "Cet appareil ne détient peut-être pas tout « {name} » et n'a pas pu télécharger ce qui manque peut-être, la copie peut donc être incomplète.",
       /**
-       * Label of the button that forks the wallet despite the copy being incomplete
+       * Label of the button that duplicates the wallet despite the copy being incomplete
        */
       fork: 'Dupliquer quand même',
     },
@@ -3064,7 +3110,8 @@ export default {
       /**
        * Shown in the forget modal beside the progress of forgetting a known user, where the number of local changes still to upload is interpolated as {count}
        */
-      pending: "{count} modifications en attente d'envoi",
+      pending:
+        "{count} modification en attente d'envoi | {count} modifications en attente d'envoi",
       /**
        * Title of the error notification shown when a step failed. The modal stays open so the user can try again, which carries on from where it stopped
        */
@@ -3113,7 +3160,8 @@ export default {
       /**
        * Shown in the rekey modal beside the progress, where the number of local changes still to upload is interpolated as {count}
        */
-      pending: "{count} modifications en attente d'envoi",
+      pending:
+        "{count} modification en attente d'envoi | {count} modifications en attente d'envoi",
       /**
        * Title of the error notification shown when a wallet could not be given a new key. The modal stays open so the user can try again, which carries on from where it stopped
        */
@@ -3245,6 +3293,21 @@ export default {
        * Button of the notices about the account's paid time in the Android and iOS apps, which opens the subscription page to subscribe through Google Play or the App Store
        */
       subscribe: "S'abonner",
+      syncReminder: {
+        /**
+         * Title of the notice shown on every page 3 months after a device used without an account first stored data, then once a year
+         */
+        title: 'Cet appareil détient la seule copie de vos données',
+        /**
+         * Body of the notice shown on every page 3 months after a device used without an account first stored data, then once a year. Its buttons export every wallet and open the signup page
+         */
+        description:
+          'Si vous le perdez, vos portefeuilles disparaissent. Téléchargez une sauvegarde, ou créez un compte pour les synchroniser sur vos autres appareils, chiffrés de bout en bout.',
+        /**
+         * Button of the notice that the device holds the only copy of its data, which exports every wallet on the device, one file each
+         */
+        export: 'Télécharger une sauvegarde',
+      },
       neverPaid: {
         /**
          * Title of the notice shown at the top of every page when the account never paid, so changes made on this device don't upload
@@ -3749,10 +3812,6 @@ export default {
         labels: 'Étiquettes',
       },
       /**
-       * Slice of the expenses chart split by label, holding the expenses of records that carry no label
-       */
-      unlabelled: 'Sans étiquette',
-      /**
        * Step of the trail back to the whole period, shown before the category the user opened
        */
       everyCategory: 'Toutes les catégories',
@@ -3771,7 +3830,7 @@ export default {
       /**
        * Title of the chart drawing the categories that spent the most, each one on its own
        */
-      main: 'Principales catégories',
+      main: 'Principales catégories spécifiques',
       /**
        * Shown in place of the charts when the period holds no expense
        */
@@ -3853,9 +3912,9 @@ export default {
        */
       grandTotal: 'Total',
       /**
-       * Tooltip and accessible name of the button that shows the subcategories of a category
+       * Tooltip of a category row with subcategories. Tapping the row shows them
        */
-      open: 'Afficher les catégories en dessous',
+      open: 'Afficher ou masquer les sous-catégories',
       /**
        * Shown in the records book table of the reports in place of the income or the expenses side when no category holds anything on it
        */
@@ -4090,7 +4149,7 @@ export default {
       /**
        * Item of the list in the switch to offline modal, saying every wallet on this device stays, shared ones included, as wallets only the user has
        */
-      kept: 'Tous les portefeuilles de cet appareil y restent, y compris ceux partagés avec vous, comme des portefeuilles que vous seul avez.',
+      kept: 'Tous les portefeuilles de cet appareil y restent, y compris ceux partagés avec vous, comme des portefeuilles que vous seul·e avez.',
       /**
        * Item of the list in the switch to offline modal, saying the account is deleted, and the other trusted devices of the account keep their own copy once they notice
        */
