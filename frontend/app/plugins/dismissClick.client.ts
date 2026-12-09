@@ -1,0 +1,35 @@
+// a press outside an open dropdown, popover or select only closes it
+// we stop the click that follows, so it never reaches the element under the pointer
+// tooltips are ignored, and so is the trigger of the open control, since the trigger closes the control itself
+const OPEN_POPPER =
+  '[data-reka-popper-content-wrapper]:not(:has([role=tooltip]))'
+
+export default defineNuxtPlugin(() => {
+  let dismissing = false
+
+  window.addEventListener(
+    'pointerdown',
+    (event) => {
+      const target = event.target as Element
+      const poppers = Array.from(document.querySelectorAll(OPEN_POPPER))
+      dismissing =
+        poppers.length > 0 &&
+        !poppers.some((popper) => popper.contains(target)) &&
+        !target.closest('[aria-expanded=true]')
+    },
+    true,
+  )
+
+  window.addEventListener(
+    'click',
+    (event) => {
+      if (!dismissing) return
+      dismissing = false
+      event.preventDefault()
+      event.stopPropagation()
+      // on touch, Reka waits for a click on `document` before closing, so we send it one
+      document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    },
+    true,
+  )
+})
