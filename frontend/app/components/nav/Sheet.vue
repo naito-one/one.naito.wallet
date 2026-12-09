@@ -36,12 +36,50 @@ watch(open, (value) => {
   })
 })
 
-// scrollend fires once the finger lifts and the momentum runs out. a fast swipe closes the sheet through its momentum
+/**
+ * Whether the sheet is pulled down far enough to close once the user lets go
+ */
+function pastThreshold(scroller: HTMLElement, sheet: HTMLElement) {
+  return scroller.scrollTop < openTop(scroller, sheet) * (1 - CLOSE_THRESHOLD)
+}
+
+// a finger on the screen keeps the sheet where it is, whatever the scroll position
+let touching = false
+function onTouch(event: TouchEvent) {
+  touching = event.touches.length > 0
+}
+
+// a finger landing during the opening animation stops it, so it doesn't fight the user's swipe
+function onTouchStart(event: TouchEvent) {
+  onTouch(event)
+  scroller.value?.scrollTo({
+    top: scroller.value.scrollTop,
+    behavior: 'instant',
+  })
+}
+
+// once the finger has lifted, momentum carrying the sheet past the threshold closes it at once, without waiting for the scroll to settle
+// we only close while scrolling down, since opening scrolls up through the same positions
+let lastScrollTop = 0
+function onScroll() {
+  if (!scroller.value || !sheet.value) return
+  const scrollingDown = scroller.value.scrollTop < lastScrollTop
+  lastScrollTop = scroller.value.scrollTop
+  if (
+    open.value &&
+    !touching &&
+    scrollingDown &&
+    pastThreshold(scroller.value, sheet.value)
+  )
+    open.value = false
+}
+
+// scrollend fires once the finger lifts and the momentum runs out, which settles a sheet the momentum left short of the threshold
 function onScrollEnd() {
   if (!open.value || !scroller.value || !sheet.value) return
   const top = openTop(scroller.value, sheet.value)
   if (scroller.value.scrollTop >= top) return
-  if (scroller.value.scrollTop < top * (1 - CLOSE_THRESHOLD)) open.value = false
+  if (pastThreshold(scroller.value, sheet.value)) open.value = false
   else scroller.value.scrollTo({ top, behavior: 'smooth' })
 }
 </script>
@@ -53,7 +91,11 @@ function onScrollEnd() {
     <div
       ref="scroller"
       class="h-full scroll-pt-[calc(env(safe-area-inset-top)+2rem)] scrollbar-none overflow-y-auto overscroll-contain"
+      @scroll.passive="onScroll"
       @scrollend="onScrollEnd"
+      @touchstart.passive="onTouchStart"
+      @touchend.passive="onTouch"
+      @touchcancel.passive="onTouch"
     >
       <div class="h-full" @click="open = false" />
       <div
