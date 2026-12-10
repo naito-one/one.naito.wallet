@@ -303,11 +303,11 @@ export default defineNuxtPlugin(async () => {
     },
   )
 
-  // a payment made in another tab or on another device reaches this tab only through a fresh answer. a lifetime account never changes
+  // a payment made in another tab or on another device reaches this tab only through a fresh answer. an account on a server without payments never changes
   document.addEventListener('visibilitychange', () => {
     if (
       document.visibilityState === 'visible' &&
-      !subscription.value?.lifetime
+      subscription.value?.providers.length !== 0
     ) {
       refreshSubscription().catch((err) =>
         console.error('Failed to load the subscription', err),

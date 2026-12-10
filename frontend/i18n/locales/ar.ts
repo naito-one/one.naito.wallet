@@ -1050,10 +1050,6 @@ export default {
          */
         never: 'لا يوجد وقت متبقٍ',
         /**
-         * State of an account that never expires and has nothing to pay
-         */
-        lifetime: 'لا تنتهي صلاحيته',
-        /**
          * State of an account with paid time left, where the last paid day is interpolated as {date}
          */
         paidUntil: 'مدفوع حتى {date}',

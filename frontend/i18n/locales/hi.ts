@@ -1054,10 +1054,6 @@ export default {
          */
         never: 'कोई समय बाकी नहीं',
         /**
-         * State of an account that never expires and has nothing to pay
-         */
-        lifetime: 'कभी समाप्त नहीं होता',
-        /**
          * State of an account with paid time left, where the last paid day is interpolated as {date}
          */
         paidUntil: '{date} तक भुगतान किया हुआ',

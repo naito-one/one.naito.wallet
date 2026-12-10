@@ -4,8 +4,7 @@ import { db, type Executor } from '../db/database'
 import { sessions, users } from '../db/schema'
 import { HASH, PRG } from '../lib/crypto'
 import { openBetaEnd } from '../users/openBeta'
-import { activeUntil } from '../users/payments'
-import { accountActive, accountReadable } from '../lib/shared'
+import { accountActive, accountReadable, activeUntil } from '../users/payments'
 import {
   AccountInactiveError,
   AccountSuspendedError,
@@ -94,7 +93,6 @@ async function lockCaller(id: string, executor: Executor) {
   const [found] = await executor
     .select({
       activeUntil,
-      lifetime: users.lifetime,
       readableUntil: users.readableUntil,
     })
     .from(sessions)
@@ -119,11 +117,8 @@ export async function checkCaller(
   id: string,
   executor: Executor = db,
 ): Promise<void> {
-  const { activeUntil, lifetime, readableUntil } = await lockCaller(
-    id,
-    executor,
-  )
-  if (!accountReadable(activeUntil, lifetime, readableUntil, new Date())) {
+  const { activeUntil, readableUntil } = await lockCaller(id, executor)
+  if (!accountReadable(activeUntil, readableUntil, new Date())) {
     throw new AccountSuspendedError('This account is suspended')
   }
 }
@@ -139,15 +134,12 @@ export async function checkWriter(
   id: string,
   executor: Executor = db,
 ): Promise<void> {
-  const { activeUntil, lifetime, readableUntil } = await lockCaller(
-    id,
-    executor,
-  )
+  const { activeUntil, readableUntil } = await lockCaller(id, executor)
   const now = new Date()
-  if (!accountReadable(activeUntil, lifetime, readableUntil, now)) {
+  if (!accountReadable(activeUntil, readableUntil, now)) {
     throw new AccountSuspendedError('This account is suspended')
   }
-  if (!accountActive(activeUntil, lifetime, now)) {
+  if (!accountActive(activeUntil, now)) {
     throw new AccountInactiveError('This account has no active subscription')
   }
 }

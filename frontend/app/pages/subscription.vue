@@ -15,13 +15,6 @@ const status = computed(() => {
     return null
   }
 
-  if (subscription.value.lifetime) {
-    return {
-      icon: 'material-symbols:favorite-outline-rounded',
-      color: 'primary' as const,
-      label: t('pages.subscription.status.lifetime'),
-    }
-  }
   if (!subscription.value.paidUntil) {
     return {
       icon: 'material-symbols:sim-card-outline-rounded',
@@ -196,7 +189,7 @@ function onCancelled(id: string) {
         </div>
       </template>
       <SubscriptionOffer
-        v-if="!buildStore && (!subscription?.lifetime || paymentsOff)"
+        v-if="!buildStore"
         :inert="paymentsOff"
         :amount="price"
         :period="t('pages.subscription.offer.perMonth')"

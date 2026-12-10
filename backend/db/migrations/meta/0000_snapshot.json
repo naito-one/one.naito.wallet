@@ -1,5 +1,5 @@
 {
-  "id": "0e1a45c1-62c3-4ffa-b300-80c237b35c99",
+  "id": "51428121-7ad2-47af-96e2-a2817b766d53",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1964,13 +1964,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "lifetime": {
-          "name": "lifetime",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "storage_limit_mb": {
           "name": "storage_limit_mb",

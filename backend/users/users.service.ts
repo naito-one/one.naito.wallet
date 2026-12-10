@@ -24,15 +24,13 @@ import { deleteQueuedTokens } from '../deposits/deposits.service'
 import { takeSeat } from './openBeta'
 import { creditedPaidUntil } from '../lib/paidUntil'
 import { claimInvite, inviteReserves } from '../invites/invites.service'
-import { providerConfigured } from '../deposits/providers'
+import { paymentsOn } from '../deposits/providers'
 import { deleteOtherSessions } from '../sessions/sessions.service'
 import { sHASH, verifySHASH } from '../lib/crypto'
 import {
   GRACE_PERIOD,
   normalizeProofCode,
-  paidUp,
   PROOF_CODE_LENGTH,
-  PROVIDERS,
 } from '../lib/shared'
 import { acceptWrites } from '../sync/engine'
 import { getSyncTable } from '../sync/registry'
@@ -43,7 +41,7 @@ import { knownUsersSync } from '../sync/tables/knownUsers'
 import { userDomain } from '../sync/tables/domains'
 import { issuedWalletGrantsSync } from '../sync/tables/walletGrants'
 import { Caller, InvalidRowError, Row } from '../sync/types'
-import { paidUntil, type Payment } from './payments'
+import { paidUntil, paidUp, type Payment } from './payments'
 import {
   cancelQueuedSubscriptions,
   queueCancellations,
@@ -100,8 +98,6 @@ function registrationOpen(): boolean {
 
 /**
  * Create a user and return their id, and the months they got for free if they took an open beta seat. `invite` is the token of their invite link, needed while registration is closed
- *
- * Without a payment provider nobody can pay, so the account gets lifetime. This is the default for someone self-hosting for personal or internal use
  */
 export async function createUser(
   user: NewUser,
@@ -133,7 +129,6 @@ export async function createUser(
           signingPublicKey: user.signingPublicKey,
           encryptionPublicKeySignature: user.encryptionPublicKeySignature,
           cipherSuite: user.cipherSuite,
-          lifetime: !PROVIDERS.some(providerConfigured),
         })
         .onConflictDoNothing({ target: users.username })
         .returning({ id: users.id })
@@ -141,9 +136,7 @@ export async function createUser(
         tx.rollback()
       }
       // after the insert, so a taken username never waits for the seat row
-      const freeMonths = PROVIDERS.some(providerConfigured)
-        ? await takeSeat(tx, now)
-        : null
+      const freeMonths = paymentsOn() ? await takeSeat(tx, now) : null
       if (freeMonths !== null) {
         await tx
           .update(users)
@@ -248,7 +241,6 @@ export async function replaceKeys(
       .select({
         authKeyHash: users.authKeyHash,
         paidUntil,
-        lifetime: users.lifetime,
       })
       .from(users)
       .where(eq(users.id, userId))
@@ -256,7 +248,7 @@ export async function replaceKeys(
     if (!user || !(await verifySHASH(user.authKeyHash, authKey))) {
       return 'wrong_auth_key'
     }
-    if (!paidUp(user.paidUntil, user.lifetime, new Date())) {
+    if (!paidUp(user.paidUntil, new Date())) {
       return 'payment_required'
     }
     const authKeyHash = await sHASH(keys.authKey)
@@ -583,7 +575,6 @@ export interface AccountStatus extends Omit<
 const accountStatus = {
   username: users.username,
   paidUntil,
-  lifetime: users.lifetime,
   readableUntil: users.readableUntil,
   storageLimitMb: users.storageLimitMb,
 }
@@ -663,7 +654,7 @@ export async function openReadWindow(
 }
 
 /**
- * End the paid time of the account of `username` at once, for a refund: its grace period and read window end too, it loses lifetime, and its deposits are cancelled
+ * End the paid time of the account of `username` at once, for a refund: its grace period and read window end too, and its deposits are cancelled
  *
  * A `paidUntil` already further in the past stays, so the account's deletion date doesn't move
  *
@@ -677,7 +668,6 @@ export async function endPaidTime(username: string): Promise<boolean> {
       .set({
         // raw SQL, because Drizzle has no LEAST. LEAST skips a null `paid_until`, so an account that never paid gets the end of its grace period
         paidUntil: sql`LEAST(${users.paidUntil}, ${ended.toISOString()}::timestamptz)`,
-        lifetime: false,
         readableUntil: null,
       })
       .where(eq(users.username, username))

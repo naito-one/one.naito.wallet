@@ -1057,10 +1057,6 @@ export default {
          */
         never: 'Время закончилось',
         /**
-         * State of an account that never expires and has nothing to pay
-         */
-        lifetime: 'Не истекает',
-        /**
          * State of an account with paid time left, where the last paid day is interpolated as {date}
          */
         paidUntil: 'Оплачено до {date}',

@@ -262,34 +262,6 @@ export function depositAllowed(
 }
 
 /**
- * Returns true if an account may upload: it has lifetime, or `activeUntil` is later than `now`
- *
- * @param activeUntil When the account stops syncing: the end of its web time plus `GRACE_PERIOD`, or the end of its store subscriptions, whichever is later
- */
-export function accountActive(
-  activeUntil: Date | null,
-  lifetime: boolean,
-  now: Date,
-): boolean {
-  return lifetime || (activeUntil !== null && activeUntil > now)
-}
-
-/**
- * Returns true if an account may download: it may upload, or support lets it read until after `now`
- */
-export function accountReadable(
-  activeUntil: Date | null,
-  lifetime: boolean,
-  readableUntil: Date | null,
-  now: Date,
-): boolean {
-  return (
-    accountActive(activeUntil, lifetime, now) ||
-    (readableUntil !== null && readableUntil > now)
-  )
-}
-
-/**
  * How long we keep an account after its paid time ends, in ms. The cleanup then deletes it, with the wallets it owns
  */
 export const ACCOUNT_RETENTION = Duration.fromObject({ years: 1 }).toMillis()
@@ -314,19 +286,6 @@ export const PROOF_CODE_LENGTH = 20
  */
 export function normalizeProofCode(typed: string): string {
   return typed.toUpperCase().replace(/[^A-Z0-9]/g, '')
-}
-
-/**
- * Returns true if an account has lifetime, or `paidUntil` is later than `now`. Unlike `accountActive`, the grace period doesn't count
- *
- * Only such an account may change who a wallet is shared with, or start a key rotation
- */
-export function paidUp(
-  paidUntil: Date | null,
-  lifetime: boolean,
-  now: Date,
-): boolean {
-  return lifetime || (paidUntil !== null && paidUntil > now)
 }
 
 /**

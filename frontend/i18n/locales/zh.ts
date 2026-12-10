@@ -1026,10 +1026,6 @@ export default {
          */
         never: '无剩余时长',
         /**
-         * State of an account that never expires and has nothing to pay
-         */
-        lifetime: '永不过期',
-        /**
          * State of an account with paid time left, where the last paid day is interpolated as {date}
          */
         paidUntil: '已付费至 {date}',

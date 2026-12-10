@@ -141,7 +141,7 @@ afterAll(async () => {
 
 async function payment(userId: string) {
   const [user] = await db
-    .select({ paidUntil: users.paidUntil, lifetime: users.lifetime })
+    .select({ paidUntil: users.paidUntil })
     .from(users)
     .where(eq(users.id, userId))
   return user!
@@ -328,14 +328,6 @@ describe('creating a deposit', () => {
     const userId = await fixtures.user({})
 
     expect(await createDeposit(userId, request)).toBe('not_allowed')
-  })
-
-  it('refuses any deposit on a lifetime account', async () => {
-    const userId = await fixtures.user({ lifetime: true })
-
-    expect(await createDeposit(userId, BANK)).toBe('lifetime')
-    expect(await createDeposit(userId, CARD)).toBe('lifetime')
-    expect(await listDeposits(userId)).toEqual([])
   })
 
   it('lets a user run several recurring deposits, and lists them to cancel', async () => {
@@ -644,24 +636,6 @@ describe('the PostFinance webhook', () => {
     expect((await payment(userId)).paidUntil).toBeNull()
   })
 
-  it('refunds a payment for a lifetime account, and deletes its token', async () => {
-    const userId = await fixtures.user({})
-    const { transactionId } = await deposit(userId, RECURRING_CARD)
-    // an admin gave the account lifetime while its payment page was open
-    await db.update(users).set({ lifetime: true }).where(eq(users.id, userId))
-    const paid = transaction({
-      merchantReference: transactionId,
-      amount: RECURRING_CARD.gateway.amount,
-      tokenId: 74,
-    })
-
-    expect(await deliver(paid)).toBe(200)
-
-    expect(refund).toHaveBeenCalledWith(paid.id, RECURRING_CARD.gateway.amount)
-    expect(deleteToken).toHaveBeenCalledWith(74)
-    expect(await payment(userId)).toEqual({ paidUntil: null, lifetime: true })
-  })
-
   it('refunds a payment for a deposit cancelled while its payment page was open', async () => {
     const userId = await fixtures.user({})
     const { id, transactionId } = await deposit(userId, CARD)
@@ -825,17 +799,6 @@ describe('crediting', () => {
     const { paidUntil } = await paidUntilAfter(null, amount)
 
     expect(paidUntil).toEqual(new Date('9999-12-31T00:00:00Z'))
-  })
-
-  it('refuses to credit a lifetime account, so the admin returns the payment', async () => {
-    const userId = await fixtures.user({})
-    const { id, transactionId } = await deposit(userId, BANK)
-    await db.update(users).set({ lifetime: true }).where(eq(users.id, userId))
-
-    expect(await creditManualDeposit(transactionId, 2500)).toBe('lifetime')
-
-    expect(await payment(userId)).toEqual({ paidUntil: null, lifetime: true })
-    expect(await stored(id)).toBeDefined()
   })
 
   it('keeps a recurring bank deposit, so the next transfer is credited too', async () => {
@@ -1157,18 +1120,6 @@ describe('charging renewals', () => {
 
     await runOn('2099-07-10')
 
-    expect(await stored(id)).toBeUndefined()
-  })
-
-  it('never charges a lifetime account, and deletes its token and deposit', async () => {
-    chargesEnd('FULFILL')
-    const { userId, id } = await dueCard()
-    await db.update(users).set({ lifetime: true }).where(eq(users.id, userId))
-
-    await runOn('2099-07-10')
-
-    expect(createCharge).not.toHaveBeenCalled()
-    expect(deleteToken).toHaveBeenCalledWith(TOKEN)
     expect(await stored(id)).toBeUndefined()
   })
 

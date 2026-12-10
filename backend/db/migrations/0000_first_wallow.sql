@@ -226,7 +226,6 @@ CREATE TABLE "users" (
 	"encryption_public_key_signature" "bytea" NOT NULL,
 	"cipher_suite" text NOT NULL,
 	"paid_until" timestamp with time zone,
-	"lifetime" boolean DEFAULT false NOT NULL,
 	"storage_limit_mb" integer,
 	"readable_until" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now(),

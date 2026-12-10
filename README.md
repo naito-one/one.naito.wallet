@@ -69,7 +69,7 @@ BTCPayApiKey: "<API key>"
 BTCPayWebhookSecret: "<webhook secret>"
 ```
 
-- **The PostFinance secrets** come from a PostFinance Checkout test space. Without all three, the app offers no card, TWINT or PostFinance Pay, and a server with neither PostFinance nor BTCPay takes no payments and gives every new account lifetime. In the space:
+- **The PostFinance secrets** come from a PostFinance Checkout test space. Without all three, the app offers no card, TWINT or PostFinance Pay, and a server with neither PostFinance nor BTCPay takes no payments and lets every account sync for free. In the space:
   1. Give the application user a role that can read payment method configurations, read and create transactions, read and delete tokens, read and create refunds, and read webhook encryption keys.
   2. Activate one payment method configuration for each method the app offers: card (Visa and Mastercard), TWINT and PostFinance Pay.
   3. Add a webhook URL pointing at `https://<domain>/api/deposits/postfinance`, with the domain of the environment that uses the space.
@@ -132,7 +132,7 @@ node scripts/device-perf/perf.mjs cold 5
 git apply -R scripts/device-perf/instrumentation.patch
 ```
 
-Measure a generated build rather than `pnpm dev`, whose unbundled modules make every boot slower than a real one. `setup` signs up an account and gives it lifetime in the local backend's database, since an account without paid time never syncs.
+Measure a generated build rather than `pnpm dev`, whose unbundled modules make every boot slower than a real one. `setup` signs up an account and gives it paid time in the local backend's database, since an account without paid time never syncs where payments are on.
 
 ### App icons
 

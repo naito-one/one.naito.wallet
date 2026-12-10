@@ -2,8 +2,9 @@ import { eq, inArray, sql, TransactionRollbackError } from 'drizzle-orm'
 import { DateTime } from 'luxon'
 import { randomBytes } from 'node:crypto'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { db, subscriber, type Executor } from '../db/database'
+import { paymentsOn } from '../deposits/providers'
 import {
   accounts,
   btcpayInvoices,
@@ -346,7 +347,7 @@ describe('cleanUp', () => {
         const [row] = await tx
           .insert(deposits)
           .values({
-            // a lifetime account, which never expires
+            // paid for a year, so the cleanup keeps the account
             userId: await fixtures.user(),
             transactionId: name,
             recurringInterval,
@@ -396,10 +397,6 @@ describe('cleanUp', () => {
         grantedBy: expired,
       })
       const recent = await fixtures.user({ paidUntil: ago(364) })
-      const lifetime = await fixtures.user({
-        paidUntil: ago(366),
-        lifetime: true,
-      })
       const reading = await fixtures.user({
         paidUntil: ago(366),
         readableUntil: DateTime.utc().plus({ days: 1 }).toJSDate(),
@@ -407,9 +404,9 @@ describe('cleanUp', () => {
 
       await cleanUp(tx, await now(tx))
 
-      expect(
-        await ids(tx, users, [expired, recent, lifetime, reading]),
-      ).toEqual([recent, lifetime, reading].sort())
+      expect(await ids(tx, users, [expired, recent, reading])).toEqual(
+        [recent, reading].sort(),
+      )
       expect(await ids(tx, wallets, [owned])).toEqual([])
     })
   })
@@ -419,7 +416,6 @@ describe('cleanUp', () => {
       const fixtures = createFixtures(tx)
       const ago = (days: number) => DateTime.utc().minus({ days }).toJSDate()
       const neverPaid = await fixtures.user({ createdAt: ago(31) })
-      // such as an account that had lifetime, then lost it to a refund
       const owned = await fixtures.wallet()
       await fixtures.grant({
         userId: neverPaid,
@@ -427,11 +423,7 @@ describe('cleanUp', () => {
         grantedBy: neverPaid,
       })
       const recent = await fixtures.user({ createdAt: ago(29) })
-      const lifetime = await fixtures.user({
-        createdAt: ago(31),
-        lifetime: true,
-      })
-      // an account that lost its lifetime to a refund has a `paidUntil`, so the cleanup deletes it a year after that date
+      // a refund gives an account that never paid a `paidUntil`, so the cleanup deletes it a year after that date
       const refunded = await fixtures.user({
         createdAt: ago(31),
         paidUntil: ago(8),
@@ -445,9 +437,25 @@ describe('cleanUp', () => {
       await cleanUp(tx, await now(tx))
 
       expect(
-        await ids(tx, users, [neverPaid, recent, lifetime, refunded, paying]),
-      ).toEqual([recent, lifetime, refunded, paying].sort())
+        await ids(tx, users, [neverPaid, recent, refunded, paying]),
+      ).toEqual([recent, refunded, paying].sort())
       expect(await ids(tx, wallets, [owned])).toEqual([])
+    })
+  })
+
+  it('deletes no account on a server without a payment provider', async () => {
+    await rolledBack(async (tx) => {
+      const fixtures = createFixtures(tx)
+      const ago = (days: number) => DateTime.utc().minus({ days }).toJSDate()
+      const expired = await fixtures.user({ paidUntil: ago(366) })
+      const neverPaid = await fixtures.user({ createdAt: ago(31) })
+      vi.mocked(paymentsOn).mockReturnValue(false)
+
+      await cleanUp(tx, await now(tx))
+
+      expect(await ids(tx, users, [expired, neverPaid])).toEqual(
+        [expired, neverPaid].sort(),
+      )
     })
   })
 
@@ -622,16 +630,14 @@ describe('cleanUp', () => {
       await tx
         .insert(statsActive)
         .values(hours.map((hour) => ({ hour, sessions: 1, accounts: 1 })))
-      await tx
-        .insert(statsFailures)
-        .values(
-          days.map((day) => ({
-            day,
-            source: 'cleanup test',
-            status: 0,
-            count: 1,
-          })),
-        )
+      await tx.insert(statsFailures).values(
+        days.map((day) => ({
+          day,
+          source: 'cleanup test',
+          status: 0,
+          count: 1,
+        })),
+      )
 
       await cleanUp(tx, await now(tx))
 

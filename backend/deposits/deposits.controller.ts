@@ -72,9 +72,6 @@ export const create = api(
         'this payment cannot be made this way for this amount',
       )
     }
-    if (created === 'lifetime') {
-      throw APIError.failedPrecondition('a lifetime account has nothing to pay')
-    }
     return created
   },
 )
@@ -181,11 +178,6 @@ export const creditManual = api(
     }
     if (result === 'not_found') {
       throw APIError.notFound('no deposit has this id')
-    }
-    if (result === 'lifetime') {
-      throw APIError.failedPrecondition(
-        'the account has lifetime, so the payment has to be returned',
-      )
     }
   },
 )

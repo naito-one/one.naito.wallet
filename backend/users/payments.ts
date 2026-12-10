@@ -3,6 +3,7 @@ import { Duration } from 'luxon'
 // type-only import, so the sync registrations never load the database module
 import type { Executor } from '../db/database'
 import { users } from '../db/schema'
+import { paymentsOn } from '../deposits/providers'
 import { GRACE_PERIOD, type StoreName } from '../lib/shared'
 
 // apart from users.service.ts, because the sync registrations need it and users.service.ts imports them
@@ -50,7 +51,6 @@ export interface Payment {
    * When the account stops syncing, grace period included. Null if the user never paid
    */
   activeUntil: Date | null
-  lifetime: boolean
   /**
    * See `users.readableUntil`
    */
@@ -73,7 +73,6 @@ export async function findPayment(
     .select({
       paidUntil,
       activeUntil,
-      lifetime: users.lifetime,
       readableUntil: users.readableUntil,
       createdAt: users.createdAt,
       store: sql<StoreName | null>`(
@@ -84,4 +83,36 @@ export async function findPayment(
     .from(users)
     .where(eq(users.id, userId))
   return user
+}
+
+/**
+ * Returns true if an account may upload: payments are off, or `activeUntil` is later than `now`
+ *
+ * @param activeUntil When the account stops syncing: the end of its web time plus `GRACE_PERIOD`, or the end of its store subscriptions, whichever is later
+ */
+export function accountActive(activeUntil: Date | null, now: Date): boolean {
+  return !paymentsOn() || (activeUntil !== null && activeUntil > now)
+}
+
+/**
+ * Returns true if an account may download: it may upload, or support lets it read until after `now`
+ */
+export function accountReadable(
+  activeUntil: Date | null,
+  readableUntil: Date | null,
+  now: Date,
+): boolean {
+  return (
+    accountActive(activeUntil, now) ||
+    (readableUntil !== null && readableUntil > now)
+  )
+}
+
+/**
+ * Returns true if payments are off, or `paidUntil` is later than `now`. Unlike `accountActive`, the grace period doesn't count
+ *
+ * Only such an account may change who a wallet is shared with, or start a key rotation
+ */
+export function paidUp(paidUntil: Date | null, now: Date): boolean {
+  return !paymentsOn() || (paidUntil !== null && paidUntil > now)
 }

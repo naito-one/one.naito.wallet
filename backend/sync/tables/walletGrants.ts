@@ -1,7 +1,7 @@
 import type { Executor } from '../../db/database'
 import { walletGrants, type WalletGrant } from '../../db/schema'
-import { MAX_CLOCK_SKEW, paidUp } from '../../lib/shared'
-import { findPayment } from '../../users/payments'
+import { MAX_CLOCK_SKEW } from '../../lib/shared'
+import { findPayment, paidUp } from '../../users/payments'
 import { defineSyncTable, eachRow } from '../registry'
 import { userDomain } from './domains'
 import { Caller, FutureRowError, ProtectionError } from '../types'
@@ -65,7 +65,7 @@ async function assertMayShare(
   executor: Executor,
 ) {
   const payment = await findPayment(row.grantedBy, executor)
-  if (payment && paidUp(payment.paidUntil, payment.lifetime, new Date())) {
+  if (payment && paidUp(payment.paidUntil, new Date())) {
     return
   }
   const rewrap =

@@ -762,7 +762,6 @@ export namespace users {
         storageLimitMb: number | null
 
         paidUntil: string | null
-        lifetime: boolean
         readableUntil: string | null
     }
 
@@ -799,7 +798,7 @@ export namespace users {
         readable: boolean
 
         /**
-         * The payment providers the server takes payments through. A server without any gives every account lifetime
+         * The payment providers the server takes payments through. Without any, every account syncs for free
          */
         providers: lib.ProviderName[]
 
@@ -823,7 +822,6 @@ export namespace users {
          */
         activeUntil: string | null
 
-        lifetime: boolean
         /**
          * See `users.readableUntil`
          */

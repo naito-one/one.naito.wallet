@@ -689,7 +689,6 @@ describe('an issued grant, while its owner is in the grace period', () => {
     await db
       .update(users)
       .set({
-        lifetime: false,
         paidUntil: DateTime.utc().minus({ minutes: 1 }).toJSDate(),
       })
       .where(eq(users.id, wallet.ownerId))

@@ -237,10 +237,7 @@ describe('the rotation flag on the wallet row', () => {
 
 describe('an account without time paid', () => {
   async function setPaidUntil(userId: string, paidUntil: Date | null) {
-    await db
-      .update(users)
-      .set({ lifetime: false, paidUntil })
-      .where(eq(users.id, userId))
+    await db.update(users).set({ paidUntil }).where(eq(users.id, userId))
   }
 
   const IN_GRACE = DateTime.utc().minus({ minutes: 1 }).toJSDate()

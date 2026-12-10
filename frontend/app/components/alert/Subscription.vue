@@ -76,7 +76,7 @@ const notice = computed(() => {
       action: addTime,
     }
   }
-  if (!value.lifetime && !value.paidUntil) {
+  if (!value.active && !value.paidUntil) {
     return {
       title: t('components.alertSubscription.neverPaid.title'),
       description: t('components.alertSubscription.neverPaid.description', {
@@ -127,12 +127,7 @@ const notice = computed(() => {
     }
   }
   // the paid time is over, but the account still syncs. store time has no grace period, so this is the grace period of web time
-  if (
-    !dismissed.value &&
-    !value.lifetime &&
-    value.paidUntil &&
-    new Date(value.paidUntil).getTime() <= Date.now()
-  ) {
+  if (!dismissed.value && !value.paid && value.active) {
     return {
       title: t('components.alertSubscription.grace.title'),
       description: t('components.alertSubscription.grace.description', {

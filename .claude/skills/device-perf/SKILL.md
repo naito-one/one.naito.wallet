@@ -49,9 +49,9 @@ git apply -R scripts/device-perf/instrumentation.patch   # before typechecking f
 
 ## Test data
 
-- **`setup <records>`** signs up an account with the password `perf-harness-password` and gives it lifetime. It then creates a wallet with 3 accounts, seeds the records and waits for the upload, then prints the username and the wallet id. Write those down in your notes for the session. Today's baseline used 10,000 records.
+- **`setup <records>`** signs up an account with the password `perf-harness-password` and gives it ten years of paid time. It then creates a wallet with 3 accounts, seeds the records and waits for the upload, then prints the username and the wallet id. Write those down in your notes for the session. Today's baseline used 10,000 records.
 - **`reset`** clears the app's data: the local database, the session and the outbox. Use it after a change that needs a fresh local database, such as regenerated migrations, then run `setup` again.
-- **`time <username> lifetime|<days>`** sets paid time in the local backend's database. Negative days put the end of the paid time in the past, to test the grace period or a suspended account. Restart the app afterwards so the engine reads the new state.
+- **`time <username> <days>`** sets paid time in the local backend's database. Negative days put the end of the paid time in the past, to test the grace period or a suspended account. Restart the app afterwards so the engine reads the new state.
 - **Drive the app through `op`:**
   - `op "__perf.login('<username>', 'perf-harness-password', true)"`
   - `op "__perf.logout()"`

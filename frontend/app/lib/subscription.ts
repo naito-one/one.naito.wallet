@@ -19,11 +19,11 @@ export const subscription = shallowRef<users.CurrentUser | null>(null)
 export const unpaid = computed(() => subscription.value?.paid === false)
 
 /**
- * When the cleanup deletes the account, unless a payment arrives first. Null for an account with lifetime or paid time, and until the server answers
+ * When the cleanup deletes the account, unless a payment arrives first. Null for an active account, and until the server answers
  */
 export const deletionDate = computed(() => {
   const value = subscription.value
-  if (!value || value.lifetime || value.active) {
+  if (!value || value.active) {
     return null
   }
   if (value.paidUntil) {

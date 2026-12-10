@@ -10,7 +10,7 @@ import {
   vi,
 } from 'vitest'
 import { db, subscriber } from '../db/database'
-import { deleteToken, postFinanceConfigured } from '../deposits/postfinance'
+import { deleteToken } from '../deposits/postfinance'
 import {
   deposits,
   domainStorage,
@@ -366,7 +366,6 @@ describe('replaceKeys', () => {
     await db
       .update(users)
       .set({
-        lifetime: false,
         paidUntil: DateTime.utc().minus({ minutes: 1 }).toJSDate(),
       })
       .where(eq(users.id, userId))
@@ -431,7 +430,6 @@ describe('support proofs', () => {
     expect(await takeProof(code)).toEqual({
       username: 'proven-user',
       paidUntil,
-      lifetime: false,
       readableUntil: null,
       storageLimitMb: null,
     })
@@ -472,7 +470,7 @@ describe('openReadWindow', () => {
 })
 
 describe('endPaidTime', () => {
-  it('suspends a paid or lifetime account at once, closing its read window', async () => {
+  it('suspends a paid account at once, closing its read window', async () => {
     const paid = crypto.randomUUID()
     const paidSession = await fixtures.session(
       await fixtures.user({
@@ -481,18 +479,10 @@ describe('endPaidTime', () => {
         readableUntil: DateTime.utc().plus({ days: 3 }).toJSDate(),
       }),
     )
-    const lifetime = crypto.randomUUID()
-    const lifetimeSession = await fixtures.session(
-      await fixtures.user({ username: lifetime, lifetime: true }),
-    )
 
     expect(await endPaidTime(paid)).toBe(true)
-    expect(await endPaidTime(lifetime)).toBe(true)
 
     await expect(checkCaller(paidSession)).rejects.toThrow(
-      AccountSuspendedError,
-    )
-    await expect(checkCaller(lifetimeSession)).rejects.toThrow(
       AccountSuspendedError,
     )
   })
@@ -586,37 +576,6 @@ describe('deleteAccount', () => {
       await db
         .delete(postFinanceTokenDeletions)
         .where(eq(postFinanceTokenDeletions.tokenId, tokenId))
-    }
-  })
-})
-
-describe('createUser', () => {
-  it.each([
-    [
-      'gives every account lifetime while no payment provider is configured',
-      false,
-      true,
-    ],
-    ['makes an account pay once a payment provider is configured', true, false],
-  ])('%s', async (_, configured, lifetime) => {
-    vi.mocked(postFinanceConfigured).mockReturnValue(configured)
-    vi.stubEnv('OPEN_REGISTRATION', 'true')
-
-    const created = await createUser({
-      ...newKeys(AUTH_KEY),
-      username: `user-${crypto.randomUUID()}`,
-    })
-    vi.unstubAllEnvs()
-    const { userId } = created as { userId: string }
-
-    try {
-      const [created] = await db
-        .select({ lifetime: users.lifetime })
-        .from(users)
-        .where(eq(users.id, userId))
-      expect(created).toEqual({ lifetime })
-    } finally {
-      await db.delete(users).where(eq(users.id, userId))
     }
   })
 })

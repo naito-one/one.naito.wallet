@@ -10,7 +10,7 @@ import {
   vi,
 } from 'vitest'
 import { db, subscriber } from '../db/database'
-import { postFinanceConfigured } from '../deposits/postfinance'
+import { paymentsOn } from '../deposits/providers'
 import { openBeta, users } from '../db/schema'
 import { MAX_EXTRA_DAYS } from '../lib/paidUntil'
 import { SALT_LENGTH } from '../lib/shared'
@@ -37,7 +37,6 @@ beforeEach(() => {
 
 afterEach(async () => {
   vi.unstubAllEnvs()
-  vi.mocked(postFinanceConfigured).mockReturnValue(true)
   await db.delete(users).where(inArray(users.username, usernames))
   await db.delete(openBeta)
   usernames.length = 0
@@ -128,10 +127,10 @@ describe('open beta seats', () => {
     expect((await signUp()).freeMonths).toBeNull()
   })
 
-  it('are not taken on a server without a payment provider, since every account gets lifetime', async () => {
-    vi.mocked(postFinanceConfigured).mockReturnValue(false)
-    await signUp()
-    vi.mocked(postFinanceConfigured).mockReturnValue(true)
+  it('are not taken on a server without a payment provider, since nobody pays there', async () => {
+    vi.mocked(paymentsOn).mockReturnValue(false)
+    expect((await signUp()).freeMonths).toBeNull()
+    vi.mocked(paymentsOn).mockReturnValue(true)
 
     expect((await signUp()).freeMonths).toBe(3)
     expect((await signUp()).freeMonths).toBe(3)

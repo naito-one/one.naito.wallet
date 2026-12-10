@@ -188,8 +188,8 @@ describe('flushStats', () => {
 describe('findActivity', () => {
   it('lists the accounts with the most requests in the last 15 minutes, with their username and failures', async () => {
     const fixtures = createFixtures()
-    const busy = await fixtures.user({ lifetime: true, username: 'busy' })
-    const quiet = await fixtures.user({ lifetime: true, username: 'quiet' })
+    const busy = await fixtures.user({ username: 'busy' })
+    const quiet = await fixtures.user({ username: 'quiet' })
     const now = Date.now()
     recordRequest('wallets.find', 200, busy, now)
     recordRequest('wallets.find', 200, busy, now)

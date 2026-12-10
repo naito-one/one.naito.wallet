@@ -108,13 +108,6 @@ export const users = p.pgTable('users', {
   paidUntil: p.timestamp('paid_until', { withTimezone: true }),
 
   /**
-   * True for an account that never expires. It can't be bought. An admin sets it by hand for beta testers and development accounts
-   *
-   * A separate column from `paidUntil`, because Postgres `infinity` doesn't fit a JS `Date`
-   */
-  lifetime: p.boolean().notNull().default(false),
-
-  /**
    * How much this account may store on the server, in MB, as set by support. If null, dynamically uses `STORAGE_LIMIT_MB`
    */
   storageLimitMb: p.integer('storage_limit_mb'),

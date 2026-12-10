@@ -2,8 +2,8 @@
 //
 // node perf.mjs serve                     serve frontend/.output/public on :3000 with no HTTP cache, for the APK built with `scripts/android.sh --live`
 // node perf.mjs reset                     clear the app's data, local database and session included, and start it again
-// node perf.mjs setup <records>           sign up, give the account lifetime, create a wallet with 3 accounts, seed <records> records, wait for the upload
-// node perf.mjs time <username> <value>   set an account's paid time in the local backend: `lifetime`, or a number of days from now, negative for the past
+// node perf.mjs setup <records>           sign up, give the account ten years of paid time, create a wallet with 3 accounts, seed <records> records, wait for the upload
+// node perf.mjs time <username> <value>   set an account's paid time in the local backend, in days from now, negative for the past
 // node perf.mjs cold [runs] [--offline]   force-stop and start the app, wait for the home list, report boot timings
 // node perf.mjs nav <path>                navigate in the running app, wait for the page's list
 // node perf.mjs back <path> [runs] [--hurry]  go from home to a wallet page and back, timing the wallet's list and home's live list. --hurry goes back as soon as the wallet's list shows
@@ -571,7 +571,7 @@ const SETTLE_SYNC = `(async () => {
   const outbox = async () => (await __perf.pg().query('select count(*)::int n from sync_outbox')).rows[0].n
   while (s.status.starting || s.status.working || (await outbox()) > 0) {
     // an account without paid time never uploads, so the outbox would never empty
-    if (s.status.accountInactive) throw new Error('The account is inactive. Give it time with: node perf.mjs time <username> lifetime')
+    if (s.status.accountInactive) throw new Error('The account is inactive. Give it time with: node perf.mjs time <username> 3650')
     await new Promise((r) => setTimeout(r, 200))
   }
 })()`
@@ -608,7 +608,7 @@ async function setup(records) {
   )
   cdp0.close()
   // a server taking payments gives a new account no time, and an inactive account never syncs
-  time(username, 'lifetime')
+  time(username, 3650)
   // the session starts the sync engine. reload so every plugin starts as it would for a returning user
   const cdp = await attach()
   const walletId = await cdp.eval(`(async () => {
@@ -1028,29 +1028,25 @@ function reset() {
 /**
  * Set an account's paid time in the local backend's database
  *
- * @param value `lifetime`, or days from now, negative for the past
+ * @param days Days from now, negative for the past
  */
-function time(username, value) {
+function time(username, days) {
   const uri = execFileSync('encore', ['db', 'conn-uri', 'one.naito.wallet'], {
     cwd: join(REPO, 'backend'),
     encoding: 'utf8',
   }).trim()
-  const set =
-    value === 'lifetime'
-      ? 'lifetime = true'
-      : `lifetime = false, paid_until = now() + interval '${Number(value)} days'`
   const out = execFileSync(
     'psql',
     [
       uri,
       '-tAc',
-      `update users set ${set} where username = '${username.replace(/'/g, "''")}' returning lifetime, paid_until`,
+      `update users set paid_until = now() + interval '${Number(days)} days' where username = '${username.replace(/'/g, "''")}' returning paid_until`,
     ],
     { encoding: 'utf8' },
   ).trim()
   if (!out) throw new Error(`No account ${username}`)
   console.log(
-    `${username}: lifetime|paid_until = ${out}. restart the app, or wait for its next session check, for the engine to see it`,
+    `${username}: paid_until = ${out}. restart the app, or wait for its next session check, for the engine to see it`,
   )
 }
 

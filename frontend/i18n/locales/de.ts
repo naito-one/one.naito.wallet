@@ -1064,10 +1064,6 @@ export default {
          */
         never: 'Keine Laufzeit übrig',
         /**
-         * State of an account that never expires and has nothing to pay
-         */
-        lifetime: 'Läuft nie ab',
-        /**
          * State of an account with paid time left, where the last paid day is interpolated as {date}
          */
         paidUntil: 'Bezahlt bis {date}',

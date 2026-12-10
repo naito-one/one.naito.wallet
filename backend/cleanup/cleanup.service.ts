@@ -27,6 +27,7 @@ import {
   walletGrants,
   wallets,
 } from '../db/schema'
+import { paymentsOn } from '../deposits/providers'
 import { ACCOUNT_RETENTION, NEVER_PAID_RETENTION } from '../lib/shared'
 import { STATS_RETENTION } from '../stats/stats.service'
 import { foldEndedSubscriptions } from '../stores/stores.service'
@@ -46,7 +47,7 @@ export const RETENTION = Duration.fromObject({ days: 90 }).toMillis()
 export const CLEANUP_LOCK = 0x6e74_3163 // "nt1c"
 
 /**
- * Hard delete the rows no client can bring back, the expired sessions, the deposits nobody pays any more, the support proofs nobody took, the dashboard totals older than `STATS_RETENTION`, and the accounts that stopped paying. An account is deleted `ACCOUNT_RETENTION` after its paid time ended, or `NEVER_PAID_RETENTION` after it signed up if it never paid and has no deposit
+ * Hard delete the rows no client can bring back, the expired sessions, the deposits nobody pays any more, the support proofs nobody took, the dashboard totals older than `STATS_RETENTION`, and the accounts that stopped paying, unless payments are off. An account is deleted `ACCOUNT_RETENTION` after its paid time ended, or `NEVER_PAID_RETENTION` after it signed up if it never paid and has no deposit
  *
  * A store subscription that ended more than `GRACE_PERIOD` ago is forgotten. Its end date moves into `users.paidUntil`, rounded down
  *
@@ -70,41 +71,48 @@ export async function cleanUp(
     // before looking for expired accounts, so an ended store subscription already counts in `paidUntil`
     await foldEndedSubscriptions(tx)
 
-    // we lock the accounts and check them again under the lock, so a payment arriving meanwhile keeps its account
-    // removeAccount also deletes the wallets each account owns, shared ones included. the PostFinance tokens and Google Play subscriptions stay queued, and the renewal timer handles them
-    // an account that lost its lifetime to a refund has a `paidUntil`, even if it never paid
-    const expiredAccounts = await tx
-      .select({ id: users.id })
-      .from(users)
-      .where(
-        and(
-          eq(users.lifetime, false),
-          or(
-            lt(users.paidUntil, new Date(Date.now() - ACCOUNT_RETENTION)),
-            // a deposit may be a payment on its way, such as a bank transfer
-            and(
-              isNull(users.paidUntil),
-              lt(users.createdAt, new Date(Date.now() - NEVER_PAID_RETENTION)),
-              notExists(
-                tx
-                  .select({ id: deposits.id })
-                  .from(deposits)
-                  .where(eq(deposits.userId, users.id)),
+    // without payments nobody can pay, so no account expires
+    if (paymentsOn()) {
+      // we lock the accounts and check them again under the lock, so a payment arriving meanwhile keeps its account
+      // removeAccount also deletes the wallets each account owns, shared ones included. the PostFinance tokens and Google Play subscriptions stay queued, and the renewal timer handles them
+      const expiredAccounts = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(
+          and(
+            or(
+              lt(users.paidUntil, new Date(Date.now() - ACCOUNT_RETENTION)),
+              // a deposit may be a payment on its way, such as a bank transfer
+              and(
+                isNull(users.paidUntil),
+                lt(
+                  users.createdAt,
+                  new Date(Date.now() - NEVER_PAID_RETENTION),
+                ),
+                notExists(
+                  tx
+                    .select({ id: deposits.id })
+                    .from(deposits)
+                    .where(eq(deposits.userId, users.id)),
+                ),
               ),
             ),
+            or(
+              isNull(users.readableUntil),
+              lt(users.readableUntil, new Date()),
+            ),
+            notExists(
+              tx
+                .select({ id: storeSubscriptions.id })
+                .from(storeSubscriptions)
+                .where(eq(storeSubscriptions.userId, users.id)),
+            ),
           ),
-          or(isNull(users.readableUntil), lt(users.readableUntil, new Date())),
-          notExists(
-            tx
-              .select({ id: storeSubscriptions.id })
-              .from(storeSubscriptions)
-              .where(eq(storeSubscriptions.userId, users.id)),
-          ),
-        ),
-      )
-      .for('update')
-    for (const { id } of expiredAccounts) {
-      await removeAccount(tx, id)
+        )
+        .for('update')
+      for (const { id } of expiredAccounts) {
+        await removeAccount(tx, id)
+      }
     }
 
     // a deleted wallet can't come back. a write to it needs a live grant, and uploading its row again only creates an unclaimed wallet

@@ -131,16 +131,13 @@ export function createFixtures(executor: Executor = db) {
 
   return {
     /**
-     * Create a user. A lifetime account unless `payment` says otherwise, so it may sync
+     * Create a user. Paid for a year unless `payment` says otherwise, so it may sync
      */
     async user(
       payment: Partial<
-        Pick<
-          User,
-          'paidUntil' | 'lifetime' | 'readableUntil' | 'username' | 'createdAt'
-        >
+        Pick<User, 'paidUntil' | 'readableUntil' | 'username' | 'createdAt'>
       > = {
-        lifetime: true,
+        paidUntil: DateTime.utc().plus({ years: 1 }).toJSDate(),
       },
     ): Promise<string> {
       const [user] = await executor

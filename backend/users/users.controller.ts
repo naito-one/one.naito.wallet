@@ -5,9 +5,6 @@ import { AdminParams, checkAdmin } from '../lib/admin'
 import { orBadRequest, paymentRequired, translated } from '../lib/errors'
 import { rateLimiter } from './rateLimit'
 import {
-  accountActive,
-  accountReadable,
-  paidUp,
   PROVIDERS,
   SALT_LENGTH,
   STORES,
@@ -38,7 +35,13 @@ import {
   StaleRowError,
   takeProof as takeAccountProof,
 } from './users.service'
-import { findPayment, type Payment } from './payments'
+import {
+  accountActive,
+  accountReadable,
+  findPayment,
+  paidUp,
+  type Payment,
+} from './payments'
 import { providerConfigured } from '../deposits/providers'
 import { storeConfigured } from '../stores/stores.service'
 import { openBetaEnd } from './openBeta'
@@ -74,7 +77,7 @@ interface CurrentUser extends Payment {
    */
   readable: boolean
   /**
-   * The payment providers the server takes payments through. A server without any gives every account lifetime
+   * The payment providers the server takes payments through. Without any, every account syncs for free
    */
   providers: ProviderName[]
   /**
@@ -291,11 +294,10 @@ export const getCurrent = api(
     const now = new Date()
     return {
       ...payment,
-      active: accountActive(payment.activeUntil, payment.lifetime, now),
-      paid: paidUp(payment.paidUntil, payment.lifetime, now),
+      active: accountActive(payment.activeUntil, now),
+      paid: paidUp(payment.paidUntil, now),
       readable: accountReadable(
         payment.activeUntil,
-        payment.lifetime,
         payment.readableUntil,
         now,
       ),

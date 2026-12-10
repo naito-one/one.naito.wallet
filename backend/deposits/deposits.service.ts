@@ -215,13 +215,13 @@ export function generateTransactionId(): string {
 /**
  * Create a deposit for `userId`, and its payment page at the method's provider when `gateway` is given
  *
- * @returns `not_allowed` for an interval not offered, a gateway `depositAllowed` refuses, or a gateway for a method no provider takes. `lifetime` for a lifetime account, because it never pays
+ * @returns `not_allowed` for an interval not offered, a gateway `depositAllowed` refuses, or a gateway for a method no provider takes.
  * @throws PostFinanceError or BTCPayError if the payment page can't be created. We keep no deposit then
  */
 export async function createDeposit(
   userId: string,
   { recurringInterval, gateway }: DepositRequest,
-): Promise<CreatedDeposit | 'not_allowed' | 'lifetime'> {
+): Promise<CreatedDeposit | 'not_allowed'> {
   const allowed = gateway
     ? PAYMENT_METHODS[gateway.method].provider !== null &&
       depositAllowed(gateway.method, recurringInterval, gateway.amount)
@@ -229,13 +229,6 @@ export async function createDeposit(
       RECURRING_INTERVALS.includes(recurringInterval)
   if (!allowed) {
     return 'not_allowed'
-  }
-  const [user] = await db
-    .select({ lifetime: users.lifetime })
-    .from(users)
-    .where(eq(users.id, userId))
-  if (user?.lifetime) {
-    return 'lifetime'
   }
   if (gateway && PAYMENT_METHODS[gateway.method].provider === 'btcpay') {
     // an invoice whose deposit we fail to insert expires unpaid
@@ -349,7 +342,6 @@ async function lockDeposit(tx: Executor, where: SQL) {
       recurringInterval: deposits.recurringInterval,
       tokenId: deposits.tokenId,
       paidUntil: users.paidUntil,
-      lifetime: users.lifetime,
     })
     .from(deposits)
     .innerJoin(users, eq(users.id, deposits.userId))
@@ -433,7 +425,7 @@ async function credit(
 /**
  * Credit a fulfilled PostFinance transaction to the deposit it matches, once
  *
- * Any other transaction is refunded, and its token deleted. That covers a transaction matching no deposit, in a currency other than CHF, of no amount, or for a lifetime account
+ * Any other transaction is refunded, and its token deleted. That covers a transaction matching no deposit, in a currency other than CHF, or of no amount
  *
  * @throws PostFinanceError if the refund fails. The transaction then stays unhandled, for the next delivery or renewal run
  */
@@ -458,7 +450,7 @@ async function settle(transaction: PostFinanceTransaction): Promise<void> {
       reference && transaction.currency === 'CHF' && transaction.amount > 0
         ? await lockDeposit(tx, eq(deposits.transactionId, reference))
         : undefined
-    if (deposit && !deposit.lifetime) {
+    if (deposit) {
       const tokenId = deposit.tokenId ?? transaction.tokenId
       await credit(
         tx,
@@ -676,7 +668,7 @@ async function settleInvoice(invoice: BTCPayInvoice): Promise<void> {
       return
     }
     const deposit = await lockDeposit(tx, eq(deposits.invoiceId, invoice.id))
-    if (deposit && !deposit.lifetime && invoice.settled > 0) {
+    if (deposit && invoice.settled > 0) {
       await credit(
         tx,
         deposit,
@@ -689,9 +681,7 @@ async function settleInvoice(invoice: BTCPayInvoice): Promise<void> {
     }
     if (invoice.settled > 0) {
       // this also covers an invoice we forgot after `BTCPAY_RETENTION`. It may have been credited
-      countFailure(
-        'Bitcoin confirmed on a BTCPay invoice without a deposit, or for a lifetime account',
-      )
+      countFailure('Bitcoin confirmed on a BTCPay invoice without a deposit')
     }
   })
 }
@@ -767,7 +757,6 @@ export async function settleOpenInvoices(): Promise<void> {
  */
 interface DueDeposit extends Omit<ViewRow, 'invoiceId'> {
   nextChargeOn: string | null
-  lifetime: boolean
 }
 
 /**
@@ -817,7 +806,6 @@ export async function chargeDueDeposits(): Promise<void> {
       nextChargeOn: deposits.nextChargeOn,
       chargeTransactionId: deposits.chargeTransactionId,
       credited: deposits.credited,
-      lifetime: users.lifetime,
     })
     .from(deposits)
     .innerJoin(users, eq(users.id, deposits.userId))
@@ -855,11 +843,6 @@ async function chargeDeposit(deposit: DueDeposit, today: string) {
   }
   const remove = () => db.delete(deposits).where(eq(deposits.id, deposit.id))
 
-  if (deposit.lifetime) {
-    await deleteToken(tokenId)
-    await remove()
-    return
-  }
   let underWay = false
   if (deposit.chargeTransactionId !== null) {
     const last = await readTransaction(deposit.chargeTransactionId)
@@ -914,12 +897,11 @@ export function adminTokenValid(token: string): boolean {
  * A recurring deposit can be credited any number of times. The admin interface on the Naito One website has to stop a double submit
  *
  * @param transactionId As the person typed it, spaces included
- * @returns `lifetime` if the deposit's account has lifetime, so the admin has to return the payment
  */
 export async function creditManualDeposit(
   transactionId: string,
   amount: number,
-): Promise<'credited' | 'not_found' | 'not_allowed' | 'lifetime'> {
+): Promise<'credited' | 'not_found' | 'not_allowed'> {
   if (amount <= 0) {
     return 'not_allowed'
   }
@@ -930,9 +912,6 @@ export async function creditManualDeposit(
     )
     if (!deposit) {
       return 'not_found'
-    }
-    if (deposit.lifetime) {
-      return 'lifetime'
     }
     await credit(
       tx,

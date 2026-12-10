@@ -7,8 +7,7 @@ import { ownsWallet } from '../sync/tables/access'
 import { walletsSync } from '../sync/tables/wallets'
 import { Caller, Row } from '../sync/types'
 import { checkCaller } from '../sessions/sessions.service'
-import { accountActive, paidUp } from '../lib/shared'
-import { findPayment } from '../users/payments'
+import { accountActive, findPayment, paidUp } from '../users/payments'
 
 /**
  * Get the wallets among `ids` that `caller` holds a grant on
@@ -124,8 +123,8 @@ export function lockWallet(
     const allowed =
       payment &&
       ((await lockHolder(tx, walletId)) === caller.sessionId
-        ? accountActive(payment.activeUntil, payment.lifetime, now)
-        : paidUp(payment.paidUntil, payment.lifetime, now))
+        ? accountActive(payment.activeUntil, now)
+        : paidUp(payment.paidUntil, now))
     if (!allowed) {
       return 'payment_required'
     }

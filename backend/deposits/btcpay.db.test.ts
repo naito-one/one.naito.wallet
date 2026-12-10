@@ -304,22 +304,16 @@ describe('the BTCPay webhook', () => {
     expect(countFailure).toHaveBeenCalledTimes(1)
   })
 
-  it('credits nothing and counts it for an admin when the deposit was cancelled, or the account has lifetime', async () => {
-    const cancelling = await fixtures.user({})
-    const cancelled = await bitcoinDeposit(cancelling)
-    await cancelDeposit(cancelling, cancelled.deposit.id)
-    const lifetime = await fixtures.user({})
-    const forLifetime = await bitcoinDeposit(lifetime)
-    await db.update(users).set({ lifetime: true }).where(eq(users.id, lifetime))
+  it('credits nothing and counts it for an admin when the deposit was cancelled', async () => {
+    const userId = await fixtures.user({})
+    const { deposit, invoice } = await bitcoinDeposit(userId)
+    await cancelDeposit(userId, deposit.id)
+    Object.assign(invoice, { status: 'Settled', settled: 1200 })
 
-    for (const { invoice } of [cancelled, forLifetime]) {
-      Object.assign(invoice, { status: 'Settled', settled: 1200 })
-      expect(await deliver(invoice)).toBe(200)
-    }
+    expect(await deliver(invoice)).toBe(200)
 
-    expect(await paidUntil(cancelling)).toBeNull()
-    expect(await paidUntil(lifetime)).toBeNull()
-    expect(countFailure).toHaveBeenCalledTimes(2)
+    expect(await paidUntil(userId)).toBeNull()
+    expect(countFailure).toHaveBeenCalledOnce()
   })
 
   it("asks BTCPay to retry when it can't be reached", async () => {

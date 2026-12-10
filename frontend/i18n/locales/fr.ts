@@ -1062,10 +1062,6 @@ export default {
          */
         never: 'Plus de temps',
         /**
-         * State of an account that never expires and has nothing to pay
-         */
-        lifetime: "N'expire jamais",
-        /**
          * State of an account with paid time left, where the last paid day is interpolated as {date}
          */
         paidUntil: "Payé jusqu'au {date}",

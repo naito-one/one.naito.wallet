@@ -1,5 +1,14 @@
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import { subscriber } from '../db/database'
+import { paymentsOn } from '../deposits/providers'
 import { GRACE_PERIOD } from '../lib/shared'
 import { createFixtures, type Fixtures } from '../sync/tables/fixtures'
 import {
@@ -114,6 +123,13 @@ describe('checkWriter', () => {
     const sessionId = await fixtures.session(await fixtures.user({}))
 
     await expect(checkWriter(sessionId)).rejects.toThrow(AccountSuspendedError)
+  })
+
+  it('passes an account that never paid on a server without a payment provider', async () => {
+    const sessionId = await fixtures.session(await fixtures.user({}))
+    vi.mocked(paymentsOn).mockReturnValue(false)
+
+    await expect(checkWriter(sessionId)).resolves.toBeUndefined()
   })
 
   it('refuses an account whose grace period ended as suspended, even while its session holds a rotation lock', async () => {

@@ -1052,10 +1052,6 @@ export default {
          */
         never: '残り期間なし',
         /**
-         * State of an account that never expires and has nothing to pay
-         */
-        lifetime: '期限なし',
-        /**
          * State of an account with paid time left, where the last paid day is interpolated as {date}
          */
         paidUntil: '{date}まで支払い済み',

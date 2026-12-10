@@ -1,6 +1,6 @@
 {
-  "id": "d49b9140-8d71-4fdb-a234-74389c5bc565",
-  "prevId": "ac54da40-9527-4bc3-926a-d4ad360814e2",
+  "id": "53915809-cf6f-4211-9c1d-69e074317349",
+  "prevId": "b6a37606-70d7-4546-a561-f0d7da24ffbb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1964,13 +1964,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "lifetime": {
-          "name": "lifetime",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "storage_limit_mb": {
           "name": "storage_limit_mb",
