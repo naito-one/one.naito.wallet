@@ -9,6 +9,7 @@ import {
   type RecordFilterControl,
 } from '~/lib/recordFilter'
 import type { TabsItem } from '@nuxt/ui'
+import { ADJUSTMENTS, TRANSFERS } from '~/lib/categories'
 
 definePageMeta({
   layout: 'wallet',
@@ -120,6 +121,13 @@ const { view, settling, detailIds } = useStatisticsView(
   labelsWanted,
 )
 
+// the statistics leave transfers and adjustments out, so filtering by them would only show an empty chart
+const filterCategories = computed(() =>
+  view.value.categories.filter(
+    (category) => category.key !== TRANSFERS && category.key !== ADJUSTMENTS,
+  ),
+)
+
 /**
  * Tab whose content is mounted. Follows `paintedTab` once its queries have answered
  */
@@ -195,7 +203,7 @@ const dates = computed(() => {
 
     <RecordFilter
       :accounts="view.allAccounts"
-      :categories="view.categories"
+      :categories="filterCategories"
       :labels="view.labels"
       :filter="filter"
       :controls="CONTROLS[tab]"

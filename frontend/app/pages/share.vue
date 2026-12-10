@@ -142,12 +142,16 @@ async function createLink() {
         </li>
 
         <li v-for="peer of peers" :key="peer.id">
-          <ShareKnownUser
-            :peer="peer"
-            :check="checks.get(peer.id)"
-            :can-forget="true"
-            @forget="forgetting = peer"
-          />
+          <ShareKnownUser :peer="peer" :check="checks.get(peer.id)">
+            <IconButton
+              :label="$t('general.forget')"
+              color="neutral"
+              variant="ghost"
+              class="w-13 justify-center rounded-none rounded-e-md"
+              icon="material-symbols:delete-outline-rounded"
+              @click="forgetting = peer"
+            />
+          </ShareKnownUser>
         </li>
       </ul>
 

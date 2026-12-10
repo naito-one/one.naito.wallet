@@ -1,12 +1,13 @@
 <script setup lang="ts">
+import { until } from '@vueuse/core'
 import { and, eq } from 'drizzle-orm'
-import * as z from 'zod'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import { issuedFor, reverify, shareWallet } from '~/lib/session'
+import type { AccessLevel } from '~/lib/crypto/grant'
 import type { WalletItem } from '~/lib/walletItem'
 import { unpaid } from '~/lib/subscription'
-import { coercedString, runAfterRedraw } from '~/utils'
+import { runAfterRedraw } from '~/utils'
 
 const props = defineProps<{ peers: schema.KnownUser[] }>()
 const item = defineModel<WalletItem | null>({ required: true })
@@ -17,51 +18,57 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const failed = useErrorToast()
-const accessLevelLabel = useAccessLevelLabel()
+const toast = useToast()
+const { levelOf } = useAccessLevels()
 
 const open = useTargetModal(item)
 useModalHistory(open)
 
-const formSchema = computed(() =>
-  z.object({
-    userId: coercedString.pipe(
-      z.string().nonempty({ error: t('validation.nonempty') }),
-    ),
-    accessLevel: z.enum(['read', 'write']),
-  }),
+const localePath = useLocalePath()
+
+/**
+ * The user we are sharing the wallet with right now, if any
+ */
+const sharingWith = ref<string | null>(null)
+const adding = ref(false)
+
+function peerOf(userId: string) {
+  return props.peers.find((p) => p.userId === userId)
+}
+
+const grantees = computed(() =>
+  (item.value?.issued ?? []).map((grant) => ({
+    grant,
+    peer: peerOf(grant.userId),
+  })),
 )
 
-type Schema = z.output<typeof formSchema.value>
+const checks = usePeerChecks(
+  computed(() => grantees.value.flatMap(({ peer }) => (peer ? [peer] : []))),
+)
 
-const state = reactive<Schema>({
-  userId: '',
-  accessLevel: 'read',
-})
-
-watch(item, () => {
-  state.userId = ''
-  state.accessLevel = 'read'
-})
-
-const busy = ref(false)
-
-function nickname(peerId: string) {
-  return props.peers.find((p) => p.userId === peerId)?.nickname ?? peerId
-}
+// someone who already has access changes their access level in the list instead
+const addable = computed(() =>
+  props.peers.filter(
+    (peer) => !item.value?.issued.some((grant) => grant.userId === peer.userId),
+  ),
+)
 
 /**
  * Grant a known user access, replacing their existing grant
  *
  * If our last grant to them wasn't issued for their current keys, we write nothing. We ask the owner to confirm a rotation instead, and the rotation grants them the new key only (docs/security-whitepaper.md, Section 5.4)
+ *
+ * @returns Whether we granted the access or asked for the rotation
  */
-async function onSubmit() {
+async function share(userId: string, accessLevel: AccessLevel) {
   const shared = item.value
   const own = shared?.held
-  const peer = props.peers.find((p) => p.userId === state.userId)
-  if (busy.value || !shared || !own || !peer) {
-    return
+  const peer = peerOf(userId)
+  if (sharingWith.value || !shared || !own || !peer) {
+    return false
   }
-  busy.value = true
+  sharingWith.value = userId
   // make sure we draw the submit button as loading before we start doing the work
   await runAfterRedraw()
   try {
@@ -81,11 +88,11 @@ async function onSubmit() {
       emit('shareAgain', {
         id: existing.id,
         userId: peer.userId,
-        accessLevel: state.accessLevel,
+        accessLevel,
       })
-      return
+      return true
     }
-    const grant = await shareWallet(own, peer, state.accessLevel, existing)
+    const grant = await shareWallet(own, peer, accessLevel, existing)
     if (existing) {
       await db
         .update(schema.walletGrants)
@@ -94,11 +101,31 @@ async function onSubmit() {
     } else {
       await db.insert(schema.walletGrants).values(grant)
     }
-    item.value = null
+    // the list shows the old level until the wallet's grants reload, so we keep the spinner until then
+    await until(
+      () =>
+        !item.value ||
+        item.value.issued.some(
+          (g) => g.userId === userId && g.accessLevel === accessLevel,
+        ),
+    ).toBe(true)
+    // the level picked in the list saves at once, so we confirm it. A grant added through the form shows up in the list instead
+    if (existing && !existing.deleted) {
+      toast.add({
+        title: t('components.walletShareModal.levelChanged', {
+          nickname: peer.nickname,
+          level: levelOf({ accessLevel }).label,
+        }),
+        color: 'success',
+        icon: 'material-symbols:check-circle-outline-rounded',
+      })
+    }
+    return true
   } catch (e) {
     failed(t('components.walletShareModal.failed'), e)
+    return false
   } finally {
-    busy.value = false
+    sharingWith.value = null
   }
 }
 </script>
@@ -114,74 +141,70 @@ async function onSubmit() {
         <p v-if="unpaid" class="text-warning">
           {{ $t('errors.paymentRequired') }}
         </p>
-        <ul v-if="item.issued.length" class="flex flex-col gap-2">
-          <li
-            v-for="grant of item.issued"
-            :key="grant.id"
-            class="flex items-center gap-2"
-          >
-            <span class="grow truncate">
-              {{ nickname(grant.userId) }}, {{ accessLevelLabel(grant) }}
-            </span>
-            <UTooltip
-              arrow
-              :text="$t('components.walletShareModal.revokeTooltip')"
+        <ul v-if="grantees.length" class="flex flex-col gap-2">
+          <li v-for="{ grant, peer } of grantees" :key="grant.id">
+            <ShareKnownUser
+              v-if="peer"
+              :peer="peer"
+              :check="checks.get(peer.id)"
             >
-              <UButton
+              <ShareAccessLevel
+                :model-value="grant.accessLevel as AccessLevel"
+                :disabled="unpaid"
+                :loading="sharingWith === grant.userId"
+                icon-only
+                @update:model-value="share(grant.userId, $event)"
+              />
+              <IconButton
+                :label="$t('components.walletShareModal.revoke')"
                 color="neutral"
                 variant="ghost"
+                class="w-13 justify-center rounded-none rounded-e-md"
+                icon="material-symbols:block-outline"
                 :disabled="unpaid"
                 @click="emit('revoke', grant)"
-              >
-                {{ $t('general.revoke') }}
-              </UButton>
-            </UTooltip>
+              />
+            </ShareKnownUser>
+            <!-- a grant to someone we no longer know can only be revoked -->
+            <div v-else class="bg-elevated flex items-center rounded-md">
+              <span class="grow truncate p-4">{{ grant.userId }}</span>
+              <IconButton
+                :label="$t('components.walletShareModal.revoke')"
+                color="neutral"
+                variant="ghost"
+                class="w-13 justify-center self-stretch rounded-none rounded-e-md"
+                icon="material-symbols:block-outline"
+                :disabled="unpaid"
+                @click="emit('revoke', grant)"
+              />
+            </div>
           </li>
         </ul>
-        <p v-if="!peers.length">
-          {{ $t('components.walletShareModal.noPeers') }}
-        </p>
-        <UForm
+        <p
           v-else
-          :schema="formSchema"
-          :state="state"
-          @submit="onSubmit"
-          class="flex gap-2"
+          class="text-muted flex h-14 items-center justify-center italic"
         >
-          <UFormField name="userId" class="grow">
-            <USelect
-              v-model="state.userId"
-              :items="
-                peers.map((p) => ({
-                  label: $t('components.walletShareModal.peerOption', {
-                    nickname: p.nickname,
-                    version: p.version,
-                  }),
-                  value: p.userId,
-                }))
-              "
-              :placeholder="$t('components.walletShareModal.peer')"
-              class="w-full"
-            />
-          </UFormField>
-          <UFormField name="accessLevel">
-            <USelect
-              v-model="state.accessLevel"
-              :items="[
-                { label: $t('general.accessLevel.read'), value: 'read' },
-                { label: $t('general.accessLevel.write'), value: 'write' },
-              ]"
-            />
-          </UFormField>
-          <UTooltip
-            arrow
-            :text="$t('components.walletShareModal.shareTooltip')"
-          >
-            <UButton type="submit" :loading="busy" :disabled="unpaid">
-              {{ $t('general.share') }}
-            </UButton>
-          </UTooltip>
-        </UForm>
+          {{ $t('components.walletShareModal.empty') }}
+        </p>
+        <!-- every known user has access already, or there is none -->
+        <UButton
+          v-if="!addable.length"
+          :to="localePath('/share')"
+          color="neutral"
+          variant="soft"
+          block
+        >
+          {{ $t('components.walletShareModal.addPeer') }}
+        </UButton>
+        <UButton v-else block :disabled="unpaid" @click="adding = true">
+          {{ $t('components.walletShareModal.add') }}
+        </UButton>
+        <WalletShareFormModal
+          v-model:open="adding"
+          :peers="addable"
+          :busy="sharingWith !== null"
+          :share="share"
+        />
       </div>
     </template>
   </UModal>

@@ -2998,6 +2998,13 @@ export default {
        */
       failed: 'रोटेशन अपने हाथ में नहीं लिया जा सका',
     },
+    pendingUploads: {
+      /**
+       * Shown while a long change, such as a password change or a key replacement, waits for this device's changes to upload. The number of changes still waiting is interpolated as {count}
+       */
+      count:
+        '{count} बदलाव अपलोड होने के इंतज़ार में | {count} बदलाव अपलोड होने के इंतज़ार में',
+    },
     shareKnownUser: {
       /**
        * Shown under the name of a known user whose keys changed since the current user verified them
@@ -3085,11 +3092,6 @@ export default {
        */
       forgetting: '"{nickname}" को भूला जा रहा है',
       /**
-       * Shown in the forget modal beside the progress of forgetting a known user, where the number of local changes still to upload is interpolated as {count}
-       */
-      pending:
-        '{count} बदलाव अपलोड होने के इंतज़ार में | {count} बदलाव अपलोड होने के इंतज़ार में',
-      /**
        * Title of the error notification shown when a step failed. The modal stays open so the user can try again, which carries on from where it stopped
        */
       failed: 'इस यूज़र को भूला नहीं जा सका, और वे अब भी ज्ञात यूज़र हैं।',
@@ -3133,11 +3135,6 @@ export default {
        * Progress shown while a wallet is given a new key, where the name of the wallet is interpolated as {name}, its place in the list as {current} and the length of the list as {total}
        */
       rotating: '"{name}" रोटेट हो रहा है, {total} में से {current}',
-      /**
-       * Shown in the rekey modal beside the progress, where the number of local changes still to upload is interpolated as {count}
-       */
-      pending:
-        '{count} बदलाव अपलोड होने के इंतज़ार में | {count} बदलाव अपलोड होने के इंतज़ार में',
       /**
        * Title of the error notification shown when a wallet could not be given a new key. The modal stays open so the user can try again, which carries on from where it stopped
        */

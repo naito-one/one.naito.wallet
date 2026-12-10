@@ -151,7 +151,6 @@ async function verify() {
           v-if="current"
           :peer="current"
           :check="checks.get(current.id)"
-          :can-forget="false"
           class="mb-6"
         />
 

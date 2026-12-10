@@ -2,7 +2,7 @@
 import * as z from 'zod'
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { coercedString, runAfterRedraw } from '~/utils'
-import { requestPersistence } from '~/db/database'
+import { keepStorage } from '~/lib/persistence'
 import { lockedSession, login, session, unlock } from '~/lib/session'
 import { naitoOne } from '~/lib/naitoOne'
 import { offlineAllowed } from '~/lib/store'
@@ -67,10 +67,9 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       openBetaEnd = await login(state.username, state.password, state.trusted)
     }
 
-    // asked in the submit handler, because browsers favour a request made in a click. not awaited, so a prompt doesn't delay the redirect
-    void requestPersistence()
-
     await navigateTo(afterLogin.value)
+    // after navigating, because leaving a page closes its modals
+    void keepStorage()
     welcome(openBetaEnd)
   } catch (e) {
     failed(t('pages.login.failed'), e)

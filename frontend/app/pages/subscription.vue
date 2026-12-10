@@ -10,17 +10,10 @@ const localePath = useLocalePath()
 const { t, localeProperties } = useI18n()
 const numberLocale = useNumberLocale()
 
+// an account that never paid has no status worth showing, only the offer
 const status = computed(() => {
-  if (!subscription.value) {
+  if (!subscription.value?.paidUntil) {
     return null
-  }
-
-  if (!subscription.value.paidUntil) {
-    return {
-      icon: 'material-symbols:sim-card-outline-rounded',
-      color: 'neutral' as const,
-      label: t('pages.subscription.status.never'),
-    }
   }
 
   const paidUntil = new Date(subscription.value.paidUntil)
@@ -28,19 +21,26 @@ const status = computed(() => {
 
   if (paidUntil.getTime() > Date.now()) {
     return {
+      color: 'primary' as const,
       icon: 'material-symbols:check-circle-outline-rounded',
-      color: 'success' as const,
+      class: 'bg-primary/10 text-primary',
       label: t('pages.subscription.status.paidUntil', { date }),
     }
   }
 
+  if (subscription.value.active) {
+    return {
+      color: 'warning' as const,
+      icon: 'material-symbols:warning-outline-rounded',
+      class: 'bg-warning/10 text-warning',
+      label: t('pages.subscription.status.expiredOn', { date }),
+    }
+  }
+
   return {
-    icon: subscription.value.active
-      ? 'material-symbols:warning-outline-rounded'
-      : 'material-symbols:cloud-off-outline-rounded',
-    color: subscription.value.active
-      ? ('warning' as const)
-      : ('error' as const),
+    color: 'error' as const,
+    icon: 'material-symbols:cloud-off-outline-rounded',
+    class: 'bg-error/10 text-error',
     label: t('pages.subscription.status.expiredOn', { date }),
   }
 })
@@ -48,6 +48,16 @@ const status = computed(() => {
 // the store apps sell only the store's subscription here. Google and Apple forbid showing any other way to pay
 const paymentsOff = computed(
   () => !buildStore && subscription.value?.providers.length === 0,
+)
+
+// we only show the offer to an account that never paid or stopped syncing. An account still syncing gets a button to add time instead
+const offering = computed(
+  () =>
+    !buildStore &&
+    (loggedOut.value ||
+      paymentsOff.value ||
+      !subscription.value?.paidUntil ||
+      !subscription.value.active),
 )
 
 const price = computed(() =>
@@ -123,43 +133,49 @@ function onCancelled(id: string) {
       {{ t('pages.subscription.description') }}
     </h3>
     <!-- TODO: actual skeleton -->
-    <USkeleton v-if="!status && !loggedOut" class="mx-auto mt-2 h-6 w-48" />
+    <USkeleton
+      v-if="!subscription && !loggedOut"
+      class="mx-auto mt-2 h-6 w-48"
+    />
     <template v-else>
-      <template v-if="status">
-        <h4 class="mt-6 text-center">
-          {{ t('pages.subscription.status.title') }}
-        </h4>
-        <div class="relative flex items-center" v-if="!paymentsOff">
-          <UBadge
-            :icon="status.icon"
-            :color="status.color"
-            :label="status.label"
-            variant="soft"
-            size="xl"
-            class="mt-1 rounded-full px-3 py-1.5"
-            :ui="{ leadingIcon: 'size-4' }"
-          />
-          <IconButton
-            v-if="pending?.length"
-            :label="t('pages.subscription.pending')"
-            square
-            color="neutral"
-            variant="soft"
-            icon="material-symbols:receipt-long-outline-rounded"
-            class="absolute -right-11 bottom-0"
-            @click="showingPending = true"
-          />
-        </div>
-
+      <template v-if="subscription">
         <UAlert
-          v-else
+          v-if="paymentsOff"
           icon="material-symbols:info-outline-rounded"
           color="neutral"
           variant="subtle"
           :title="t('pages.subscription.paymentsOff.title')"
           :description="t('pages.subscription.paymentsOff.description')"
-          class="mt-1 max-w-sm"
+          class="mt-6 max-w-sm"
         />
+        <div
+          v-else-if="status"
+          class="mt-6 flex w-full max-w-sm flex-col items-center gap-3 rounded-2xl p-6 text-center"
+          :class="status.class"
+        >
+          <UIcon :name="status.icon" class="size-12" />
+          <p class="text-highlighted text-xl font-medium">
+            {{ status.label }}
+          </p>
+          <UButton
+            v-if="!offering && !buildStore"
+            variant="solid"
+            class="mt-2"
+            :color="status.color"
+            @click="makingDeposit = true"
+            block
+            >{{ t('pages.subscription.offer.addTime') }}</UButton
+          >
+        </div>
+        <UButton
+          v-if="pending?.length"
+          variant="ghost"
+          color="neutral"
+          class="mt-3"
+          icon="material-symbols:receipt-long-outline-rounded"
+          @click="showingPending = true"
+          >{{ t('pages.subscription.pending') }}</UButton
+        >
         <UAlert
           v-if="otherStore"
           icon="material-symbols:info-outline-rounded"
@@ -170,9 +186,7 @@ function onCancelled(id: string) {
         />
         <UButton
           v-if="
-            buildStore &&
-            subscription!.paid &&
-            subscription!.store === buildStore
+            buildStore && subscription.paid && subscription.store === buildStore
           "
           variant="soft"
           class="mt-6"
@@ -182,14 +196,14 @@ function onCancelled(id: string) {
         >
         <!-- the paywall only shows once the account can't read its data. Until then, users of the store apps subscribe here -->
         <div
-          v-if="buildStore && !subscription!.paid"
+          v-if="buildStore && !subscription.paid"
           class="mt-6 flex w-full flex-col items-center xl:mt-12"
         >
           <SubscriptionStoreOffer />
         </div>
       </template>
       <SubscriptionOffer
-        v-if="!buildStore"
+        v-if="offering"
         :inert="paymentsOff"
         :amount="price"
         :period="t('pages.subscription.offer.perMonth')"
@@ -203,10 +217,7 @@ function onCancelled(id: string) {
           variant="soft"
           block
           class="mt-6"
-          :to="{
-            path: localePath('/signup'),
-            query: { redirect: localePath('/subscription') },
-          }"
+          to="/signup"
           >{{ t('pages.signup.signup') }}</UButton
         >
         <UButton

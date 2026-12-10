@@ -263,22 +263,6 @@ export async function closeDatabase() {
   await connected?.close()
 }
 
-/**
- * Ask the browser not to evict the local database when storage runs low
- *
- * Call it from a click, because Firefox asks the user. Asking again later is allowed
- *
- * @returns True if the storage is persistent
- */
-export async function requestPersistence(): Promise<boolean> {
-  if (typeof navigator.storage?.persist !== 'function') {
-    return false
-  }
-  return (
-    (await navigator.storage.persisted()) || (await navigator.storage.persist())
-  )
-}
-
 // not awaited, so the app renders while PGlite loads. a page prerendered at build time has no PGlite
 if (import.meta.client) {
   openDatabase().catch((err) =>

@@ -8,9 +8,14 @@ const props = defineProps<{
    * Result of checking the peer's keys. Undefined while the check runs
    */
   check: PeerCheck | undefined
-  canForget: boolean
 }>()
-defineEmits<(e: 'forget') => void>()
+
+defineSlots<{
+  /**
+   * Buttons at the end of the row, such as one that forgets the user
+   */
+  default?: () => unknown
+}>()
 
 const { t, localeProperties } = useI18n()
 
@@ -43,7 +48,7 @@ const note = computed<Note | null>(() => {
 </script>
 <template>
   <div
-    :class="`${note?.color ?? 'bg-elevated'} relative overflow-hidden rounded-md`"
+    :class="`${note?.color ?? 'bg-elevated'} relative overflow-hidden rounded-md text-base`"
   >
     <!-- stripes -->
     <div v-if="note" class="stripes absolute top-0 left-0 h-full w-full"></div>
@@ -62,7 +67,7 @@ const note = computed<Note | null>(() => {
       </UTooltip>
       <UTooltip arrow :text="$t('components.shareKnownUser.dateTooltip')">
         <UBadge
-          :class="canForget ? '' : 'me-4'"
+          :class="$slots.default ? '' : 'me-4'"
           size="lg"
           color="secondary"
           variant="solid"
@@ -70,15 +75,10 @@ const note = computed<Note | null>(() => {
         />
       </UTooltip>
 
-      <IconButton
-        v-if="canForget"
-        :label="$t('general.forget')"
-        color="neutral"
-        variant="ghost"
-        class="w-13 justify-center rounded-none rounded-e-md"
-        @click="$emit('forget')"
-        icon="material-symbols:delete-outline-rounded"
-      />
+      <!-- the buttons touch each other, and each one is as tall as the row -->
+      <div v-if="$slots.default" class="flex self-stretch">
+        <slot />
+      </div>
     </div>
 
     <div v-if="note" class="relative z-10 p-4 pt-0">

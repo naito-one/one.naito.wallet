@@ -28,6 +28,10 @@ const props = defineProps<{
    * Get the items matching the search, in order. Defaults to those whose label or description contains it
    */
   filter?: (items: Item[], search: string) => Item[]
+  /**
+   * Make the popover as wide as the button that opens it, instead of a fixed width
+   */
+  fieldWidth?: boolean
 }>()
 
 const selected = defineModel<Multiple extends true ? string[] : string | null>({
@@ -134,7 +138,11 @@ const buttonLabel = computed(() => {
 </script>
 
 <template>
-  <PopoverModal v-model:open="open" :title="title" popover-class="w-72">
+  <PopoverModal
+    v-model:open="open"
+    :title="title"
+    :popover-class="fieldWidth ? 'w-(--reka-popover-trigger-width)' : 'w-72'"
+  >
     <slot :picked="picked">
       <UButton
         color="neutral"

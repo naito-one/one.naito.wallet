@@ -65,6 +65,8 @@ const resolved = computed<ChartConfiguration>(() => ({
 let shown = ''
 
 onMounted(() => {
+  // Chart.js asks for Helvetica, which Windows replaces with a thin system font
+  Chart.defaults.font.family = getComputedStyle(canvas.value!).fontFamily
   // serialised first, because Chart.js writes its resolved scales into the options we pass it
   shown = JSON.stringify(resolved.value)
   chart = new Chart(canvas.value!, resolved.value)

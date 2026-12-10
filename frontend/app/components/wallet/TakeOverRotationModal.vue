@@ -149,6 +149,7 @@ async function onConfirm() {
             </UButton>
           </UTooltip>
         </div>
+        <PendingUploads v-if="busy" />
       </div>
     </template>
   </UModal>

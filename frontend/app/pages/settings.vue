@@ -637,6 +637,7 @@ async function onConfirm() {
         >
           <span class="z-10 text-center"> {{ progress }} </span>
         </div>
+        <PendingUploads v-if="busy" />
       </div>
     </template>
   </UModal>

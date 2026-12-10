@@ -1477,7 +1477,7 @@ watch(
               >
               <input
                 ref="amountInput"
-                class="min-w-0 grow [appearance:textfield] border-0 border-b-2 border-transparent bg-transparent text-end focus:border-current/50 focus:ring-0 focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                class="min-w-0 grow [appearance:textfield] border-0 border-b-2 border-current/25 bg-transparent text-end focus:border-current/60 focus:ring-0 focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                 :class="exchanging ? 'px-1' : 'ps-2 pe-[15%]'"
                 :style="{ fontSize: `${fontSize}px` }"
                 :aria-label="$t('general.amount')"
@@ -1514,7 +1514,7 @@ watch(
                     inputmode="decimal"
                     name="rate"
                     :aria-label="$t('components.recordFormModal.transferRate')"
-                    class="w-26 border-0 border-b-2 border-transparent bg-transparent p-0 text-center text-base focus:border-current/50 focus:ring-0 focus:outline-none"
+                    class="w-26 border-0 border-b-2 border-current/25 bg-transparent p-0 text-center text-base focus:border-current/60 focus:ring-0 focus:outline-none"
                     @input="
                       editExchange(
                         'rate',
@@ -1547,7 +1547,7 @@ watch(
                   inputmode="numeric"
                   placeholder="0"
                   :aria-label="$t('components.recordFormModal.toAmount')"
-                  class="min-w-0 grow [appearance:textfield] border-0 border-b-2 border-transparent bg-transparent px-1 text-end focus:border-current/50 focus:ring-0 focus:outline-none"
+                  class="min-w-0 grow [appearance:textfield] border-0 border-b-2 border-current/25 bg-transparent px-1 text-end focus:border-current/60 focus:ring-0 focus:outline-none"
                   :style="{ fontSize: `${toFontSize}px` }"
                   @input="
                     editExchange(
@@ -1745,12 +1745,13 @@ watch(
                 :zone="zone"
                 @choose="chooseRecurrence"
               />
+              <!-- invisible rather than removed, so the fields below don't shift when the record becomes recurring -->
               <UCheckbox
-                :disabled="!state.recurring"
                 v-model="state.autoValidate"
                 size="xl"
                 :label="$t('components.recordFormModal.autoValidate')"
                 class="shrink-0"
+                :class="{ invisible: !state.recurring }"
               />
             </div>
           </UFormField>

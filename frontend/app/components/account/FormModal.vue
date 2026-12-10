@@ -284,12 +284,10 @@ async function onSubmit() {
           "
           name="balanceDate"
           class="mt-2"
+          :class="{ invisible: state.balance === '' }"
         >
-          <DateInput
-            v-model="state.balanceDate"
-            type="datetime-local"
-            :disabled="state.balance === ''"
-          />
+          <!-- invisible rather than removed, so the buttons below don't shift while the user types a balance -->
+          <DateInput v-model="state.balanceDate" type="datetime-local" />
         </UFormField>
 
         <div class="mt-6 flex gap-2">

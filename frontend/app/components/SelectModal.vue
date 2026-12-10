@@ -78,6 +78,7 @@ function choose(event: MouseEvent, next: unknown) {
             :class="{ 'bg-elevated font-medium': row.value === value }"
             @click="choose($event, row.value)"
           >
+            <UIcon v-if="row.icon" :name="row.icon" class="size-5 shrink-0" />
             <span class="grow">
               {{ row.label }}
               <span

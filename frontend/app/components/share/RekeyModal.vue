@@ -176,9 +176,7 @@ async function onConfirm() {
           >
             <span class="z-10 text-center"> {{ progress }} </span>
           </div>
-          <p class="text-muted text-sm">
-            {{ $t('components.shareRekeyModal.pending', $sync.status.pending) }}
-          </p>
+          <PendingUploads />
         </template>
       </div>
     </template>

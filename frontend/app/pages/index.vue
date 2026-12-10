@@ -67,7 +67,15 @@ const rows = computed(() => live.value ?? stored.value)
 
 const creating = ref(false)
 const editing = ref<schema.Wallet | null>(null)
-const sharing = ref<WalletItem | null>(null)
+// by id, so the share modal follows the grants as they change
+const sharingId = ref<string | null>(null)
+const sharing = computed<WalletItem | null>({
+  get: () =>
+    items.value?.find((item) => item.wallet.id === sharingId.value) ?? null,
+  set: (item) => {
+    sharingId.value = item?.wallet.id ?? null
+  },
+})
 const access = ref<
   | { item: WalletItem; revoking: schema.WalletGrant }
   | { item: WalletItem; sharing: schema.KeptGrant }

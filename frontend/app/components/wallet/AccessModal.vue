@@ -16,23 +16,22 @@ const target = defineModel<
 >({ required: true })
 const emit = defineEmits<{ confirmed: [] }>()
 
-const { t, localeProperties } = useI18n()
+const { t } = useI18n()
 const failed = useErrorToast()
-const accessLevelLabel = useAccessLevelLabel()
 const { $rotation } = useNuxtApp()
 
 const open = useTargetModal(target)
 useModalHistory(open)
 
 /**
- * Grants we issued on the wallet, frozen when the modal opens, so we act on what the owner saw
+ * Grants we issued on the wallet, with the known-users entry of each grantee, frozen when the modal opens, so we act on what the owner saw
  *
- * Leaves out the grant of the peer we share with again. The rotation issues it again under the new key
+ * Leaves out the grant of the peer we share with again. The rotation issues it again under the new key. Also leaves out grants of forgotten users, because we can't verify their keys anymore
  */
-const issued = ref<schema.WalletGrant[]>([])
+const issued = ref<{ grant: schema.WalletGrant; peer: schema.KnownUser }[]>([])
 
 /**
- * Whether each issued grant is kept, by grant id
+ * Whether each grant is kept, by grant id
  */
 const keep = reactive<Record<string, boolean>>({})
 
@@ -41,13 +40,42 @@ watch(target, (opened) => {
     delete keep[key]
   }
   issued.value =
-    opened?.item.issued.filter((g) => g.userId !== opened.sharing?.userId) ?? []
-  for (const grant of issued.value) {
+    opened?.item.issued.flatMap((grant) => {
+      const holder = peer(grant.userId)
+      return holder && grant.userId !== opened.sharing?.userId
+        ? [{ grant, peer: holder }]
+        : []
+    }) ?? []
+  for (const { grant } of issued.value) {
     keep[grant.id] = grant.id !== opened?.revoking?.id
+  }
+  if (opened?.sharing) {
+    keep[opened.sharing.id] = true
   }
 })
 
-const revoked = computed(() => issued.value.filter((g) => !keep[g.id]))
+/**
+ * Everyone listed in the modal: the peer we share with again first, then the grants we issued
+ */
+const rows = computed(() => {
+  const sharing = target.value?.sharing
+  const holder = sharing && peer(sharing.userId)
+  return [
+    ...(sharing && holder ? [{ grant: sharing, peer: holder }] : []),
+    ...issued.value,
+  ]
+})
+
+const checks = usePeerChecks(computed(() => rows.value.map((row) => row.peer)))
+
+const revoked = computed(() =>
+  issued.value.filter(({ grant }) => !keep[grant.id]),
+)
+
+// revoking the only person with access keeps nobody, so there is no one to check
+const alone = computed(
+  () => Boolean(target.value?.revoking) && issued.value.length === 1,
+)
 
 const busy = ref(false)
 
@@ -57,16 +85,6 @@ function peer(userId: string) {
 
 function nickname(userId: string) {
   return peer(userId)?.nickname ?? userId
-}
-
-function verified(userId: string) {
-  const known = peer(userId)
-  return t('components.walletAccessModal.verified', {
-    version: known?.version ?? t('general.unknown'),
-    verifiedAt: known
-      ? known.verifiedAt.toLocaleString(localeProperties.value.language)
-      : t('general.unknown'),
-  })
 }
 
 /**
@@ -85,7 +103,9 @@ async function onConfirm() {
   try {
     // the users and access levels the owner saw, even if the grants changed since
     const kept = [
-      ...issued.value.filter((g) => keep[g.id]),
+      ...issued.value
+        .filter(({ grant }) => keep[grant.id])
+        .map(({ grant }) => grant),
       ...(opened.sharing ? [opened.sharing] : []),
     ].map(({ id, userId, accessLevel }) => ({ id, userId, accessLevel }))
     target.value = null
@@ -125,6 +145,14 @@ async function onConfirm() {
             })
           }}
         </p>
+        <p v-else-if="alone">
+          {{
+            $t('components.walletAccessModal.revokingOne', {
+              name: target.item.wallet.name,
+              nickname: nickname(target.revoking!.userId),
+            })
+          }}
+        </p>
         <p v-else>
           {{
             $t('components.walletAccessModal.revoking', {
@@ -132,7 +160,11 @@ async function onConfirm() {
             })
           }}
         </p>
-        <i18n-t keypath="components.walletAccessModal.verify" tag="p">
+        <i18n-t
+          v-if="!alone"
+          keypath="components.walletAccessModal.verify"
+          tag="p"
+        >
           <template v-slot:more>
             <NaitoOneLink
               page="knownUsers"
@@ -141,25 +173,14 @@ async function onConfirm() {
             >
           </template>
         </i18n-t>
-        <ul class="flex flex-col gap-2">
-          <li v-if="target.sharing">
-            <UCheckbox
-              :model-value="true"
-              disabled
-              size="xl"
-              :label="`${nickname(target.sharing.userId)}, ${accessLevelLabel(target.sharing)}`"
-              :description="verified(target.sharing.userId)"
-            />
-          </li>
-          <li v-for="grant of issued" :key="grant.id">
-            <UCheckbox
-              v-model="keep[grant.id]"
-              size="xl"
-              :label="`${nickname(grant.userId)}, ${accessLevelLabel(grant)}`"
-              :description="verified(grant.userId)"
-            />
-          </li>
-        </ul>
+        <WalletKeepAccess
+          v-if="!alone"
+          v-model:keep="keep"
+          :issued="rows"
+          :checks="checks"
+          :disabled="busy"
+          :locked="target.sharing?.userId"
+        />
         <div class="mt-3 flex gap-2">
           <UButton color="neutral" block variant="soft" @click="target = null">
             {{ $t('general.cancel') }}
@@ -189,6 +210,7 @@ async function onConfirm() {
             </UButton>
           </UTooltip>
         </div>
+        <PendingUploads v-if="busy" />
       </div>
     </template>
   </UModal>

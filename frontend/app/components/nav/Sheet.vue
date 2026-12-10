@@ -13,7 +13,7 @@ useModalHistory(open)
 /**
  * How far a swipe must carry the sheet down for it to close, as a share of the distance from open to closed. A shorter one settles back open
  */
-const CLOSE_THRESHOLD = 0.65
+const CLOSE_THRESHOLD = 0.55
 /**
  * How long a fling keeps going, in ms. Its speed falls by a factor e every `FLING_TIME`, so it travels its release speed times `FLING_TIME` in all
  */
@@ -154,8 +154,11 @@ function onPointerDown(event: PointerEvent) {
   pointer = {
     id: event.pointerId,
     lastY: event.clientY,
+    // a sheet that fits on the screen only scrolls into the gap above its open position, so it counts as at its top
     momentumCloses:
-      y <= openTop() || event.clientY < innerHeight * CLOSE_REGION,
+      y <= openTop() ||
+      endTop() <= sheet.value!.offsetTop ||
+      event.clientY < innerHeight * CLOSE_REGION,
     dragging: false,
   }
   samples = [{ time: event.timeStamp, y }]

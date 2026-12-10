@@ -22,7 +22,6 @@ const props = defineProps<{
 const peer = defineModel<schema.KnownUser | null>({ required: true })
 
 const { t } = useI18n()
-const accessLevelLabel = useAccessLevelLabel()
 const failed = useErrorToast()
 const { $sync } = useNuxtApp()
 
@@ -36,6 +35,15 @@ const { taken, shared, keep, checks, rotate } = useSharedRotation({
   rotates: (grant, forgotten) => grant.userId === forgotten.userId,
   kept: (grant, forgotten) => grant.userId !== forgotten.userId,
 })
+
+/**
+ * Shared wallets where someone other than the forgotten peer has access. We only ask the user to check those
+ */
+const withOthers = computed(() =>
+  shared.value.filter(({ issued }) =>
+    issued.some(({ grant }) => grant.userId !== peer.value?.userId),
+  ),
+)
 
 /**
  * Wallets the forgotten peer shared with the user, frozen with `shared`
@@ -175,7 +183,11 @@ async function onConfirm() {
             }}
           </p>
           <!-- list everyone keeping access, so the user can spot a replayed known user -->
-          <i18n-t keypath="components.shareForgetModal.verify" tag="p">
+          <i18n-t
+            v-if="withOthers.length"
+            keypath="components.shareForgetModal.verify"
+            tag="p"
+          >
             <template v-slot:more>
               <NaitoOneLink
                 page="knownUsers"
@@ -184,30 +196,17 @@ async function onConfirm() {
               >
             </template>
           </i18n-t>
-          <div v-for="{ item, issued } of shared" :key="item.wallet.id">
+          <div v-for="{ item, issued } of withOthers" :key="item.wallet.id">
             <h3 class="mb-2 font-semibold">
               {{ $t('general.walletHeading', { name: item.wallet.name }) }}
             </h3>
-            <ul class="flex flex-col gap-2">
-              <li
-                v-for="{ grant, peer: holder } of issued"
-                :key="grant.id"
-                class="flex items-center gap-2"
-              >
-                <ShareKnownUser
-                  :peer="holder"
-                  :check="checks.get(holder.id)"
-                  :can-forget="false"
-                  class="grow"
-                />
-                <span>{{ accessLevelLabel(grant) }}</span>
-                <UCheckbox
-                  v-model="keep[grant.id]"
-                  size="xl"
-                  :disabled="busy || grant.userId === peer.userId"
-                />
-              </li>
-            </ul>
+            <WalletKeepAccess
+              v-model:keep="keep"
+              :issued="issued"
+              :checks="checks"
+              :disabled="busy"
+              :locked="peer.userId"
+            />
           </div>
         </template>
 
@@ -265,11 +264,7 @@ async function onConfirm() {
           >
             <span class="z-10 text-center"> {{ progress }} </span>
           </div>
-          <p class="text-muted text-sm">
-            {{
-              $t('components.shareForgetModal.pending', $sync.status.pending)
-            }}
-          </p>
+          <PendingUploads />
         </template>
       </div>
     </template>

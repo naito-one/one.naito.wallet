@@ -17,7 +17,7 @@ export default {
     /**
      * Generic message for validating a field that has to repeat another one, where the other field's name is interpolated as {field}
      */
-    mustMatch: 'Doit correspondre à « {field} »',
+    mustMatch: 'Doit correspondre à "{field}"',
     /**
      * Message for a string that is too short. The minimum number of characters is interpolated as {min}
      */
@@ -210,7 +210,7 @@ export default {
      * Offer shown after the user picks a category for a record, in the record form and on the import page. Accepting gives {category} to the {count} other records of the same {payee}, with money going the same way
      */
     samePayee:
-      "Définir aussi l'autre opération de « {payee} » sur « {category} » ? | Définir aussi les {count} autres opérations de « {payee} » sur « {category} » ?",
+      'Définir aussi l\'autre opération de "{payee}" sur "{category}" ? | Définir aussi les {count} autres opérations de "{payee}" sur "{category}" ?',
     /**
      * Button accepting the offer to give the picked category to the other records of the same payee
      */
@@ -377,7 +377,7 @@ export default {
        * Label of the text field in the modals that delete the account, where the user types their username, interpolated as {username}, to enable the button
        */
       confirmUsername:
-        'Pour confirmer, saisissez « {username} » dans le champ ci-dessous',
+        'Pour confirmer, saisissez "{username}" dans le champ ci-dessous',
       /**
        * Title of the error notification shown when deleting the account fails
        */
@@ -624,7 +624,7 @@ export default {
     /**
      * Heading above the people who keep access to one of the wallets being rotated, where the name of the wallet is interpolated as {name}
      */
-    walletHeading: 'Portefeuille « {name} »',
+    walletHeading: 'Portefeuille "{name}"',
     /**
      * Shown in place of the list of records when no record falls in the period being shown, on the records page and on a wallet's overview
      */
@@ -973,12 +973,12 @@ export default {
       /**
        * Shown under the title of the greeting page when the greeting link introduces someone the current user has never verified, where the nickname the link carries is interpolated as {nickname}
        */
-      introducing: "Quelqu'un se présente sous le nom : « {nickname} »",
+      introducing: 'Quelqu\'un se présente sous le nom : "{nickname}"',
       /**
        * Shown under the title of the greeting page when the greeting link introduces new keys of someone the current user already verified, where the nickname the link carries is interpolated as {nickname}
        */
       introducingKnown:
-        'Une personne que vous avez déjà vérifiée se présente sous le nom : « {nickname} »',
+        'Une personne que vous avez déjà vérifiée se présente sous le nom : "{nickname}"',
       /**
        * Shown under the title of the greeting page when the greeting link cannot be read
        */
@@ -1020,8 +1020,7 @@ export default {
       /**
        * Body of the notification shown once a known user is stored, where the name the current user gave them is interpolated as {nickname}, the version of their verified keys as {version} and the date they were verified on as {verifiedAt}. Version number should be prefixed with "v"
        */
-      verifiedDescription:
-        'Pseudo : « {nickname} » (v{version}) ({verifiedAt})',
+      verifiedDescription: 'Pseudo : "{nickname}" (v{version}) ({verifiedAt})',
       /**
        * Title of the error notification shown when the known user could not be stored
        */
@@ -1230,11 +1229,11 @@ export default {
         /**
          * Progress shown while a wallet the user owns is given a new key, where the name of the wallet is interpolated as {name}
          */
-        rotating: 'Nouvelle clé pour « {name} »…',
+        rotating: 'Nouvelle clé pour "{name}"…',
         /**
          * Progress shown while the rotation of a wallet another device started is taken over, before the password changes, where the name of the wallet is interpolated as {name}
          */
-        takingOver: 'Reprise de la rotation des clés de « {name} »…',
+        takingOver: 'Reprise de la rotation des clés de "{name}"…',
         /**
          * Title of the success notification shown once the password is changed
          */
@@ -1528,7 +1527,7 @@ export default {
        * Text of the notification shown on the list of records after the user chose to create a debt from an existing record. "Link to a debt" and "New debt" are the labels of the buttons in the record's form
        */
       pickRecordHelp:
-        "Ouvrez l'opération qui lance la dette, choisissez « Lier à une dette », puis « Nouvelle dette ».",
+        'Ouvrez l\'opération qui lance la dette, choisissez "Lier à une dette", puis "Nouvelle dette".',
     },
     'wallets-walletId-debts-debtId': {
       /**
@@ -1555,11 +1554,11 @@ export default {
        * Body of the modal confirming that a debt is closed
        */
       closeWarning:
-        "Toutes les opérations de la dette sont conservées, mais elle passe dans la section « clôturées » même si elle n'est pas soldée. Vous pourrez la rouvrir plus tard.",
+        'Toutes les opérations de la dette sont conservées, mais elle passe dans la section "clôturées" même si elle n\'est pas soldée. Vous pourrez la rouvrir plus tard.',
       /**
        * Body of the modal confirming that a closed debt is opened again
        */
-      reopenWarning: 'La dette repasse dans la section « ouvertes ».',
+      reopenWarning: 'La dette repasse dans la section "ouvertes".',
       /**
        * Title of the error notification shown when closing or reopening the debt fails
        */
@@ -1618,7 +1617,7 @@ export default {
        * A link to the home page, named "home page", is interpolated as {home}
        */
       newWallet:
-        'Pour importer dans un nouveau portefeuille, utilisez plutôt la fenêtre « Créer un portefeuille » depuis la {home}.',
+        'Pour importer dans un nouveau portefeuille, utilisez plutôt la fenêtre "Créer un portefeuille" depuis la {home}.',
       /**
        * Name of the link to the home page, interpolated in the info box at the top of the import page
        */
@@ -1682,7 +1681,7 @@ export default {
        * Description under the opening balance field, explaining that it is stored as an ordinary record and is edited there afterwards
        */
       openingBalanceDescription:
-        'Enregistré comme une opération de la catégorie « Ajustements »',
+        'Enregistré comme une opération de la catégorie "Ajustements"',
       /**
        * Label of the field holding the date the opening balance is dated at
        */
@@ -1695,7 +1694,7 @@ export default {
        * Description under the current balance field, explaining that stating one books a record under the "Adjustments" category and that leaving the field empty changes nothing
        */
       currentBalanceDescription:
-        'Ajustez le solde au solde réel actuel avec des opérations « Ajustements ». Laissez vide pour garder le solde tel quel',
+        'Ajustez le solde au solde réel actuel avec des opérations "Ajustements". Laissez vide pour garder le solde tel quel',
       /**
        * Label of the field holding the moment the stated current balance is counted at, shown while editing an account
        */
@@ -1805,7 +1804,7 @@ export default {
       /**
        * Title of the modal to confirm the deletion of a category. The name of the category is interpolated as {name}
        */
-      title: 'Supprimer la catégorie « {name} » ?',
+      title: 'Supprimer la catégorie "{name}" ?',
       /**
        * Explanation in the delete modal, telling the user that a record must belong to a category so the ones in this category have to move to another
        */
@@ -2352,7 +2351,7 @@ export default {
       /**
        * Tooltip of the badge that shows the nickname of the user that shared this wallet with you
        */
-      issuerTooltip: 'Partagé avec vous par « {nickname} »',
+      issuerTooltip: 'Partagé avec vous par "{nickname}"',
     },
     walletCreateModal: {
       /**
@@ -2461,7 +2460,7 @@ export default {
        * Warning at the top of the export modal, shown when we can't confirm this device holds the whole wallet, whose name is interpolated as {name}, and couldn't download what may be missing, so the file may be incomplete
        */
       incomplete:
-        "Cet appareil ne détient peut-être pas tout « {name} » et n'a pas pu télécharger ce qui manque peut-être, le fichier peut donc être incomplet.",
+        'Cet appareil ne détient peut-être pas tout "{name}" et n\'a pas pu télécharger ce qui manque peut-être, le fichier peut donc être incomplet.',
       /**
        * Shown in the export modal in place of the number of records to export while the wallet is still being read
        */
@@ -2488,8 +2487,7 @@ export default {
       /**
        * Below the title of the modal asking which wallet to import a file into. The file's name is interpolated as {name}
        */
-      description:
-        'Choisissez le portefeuille dans lequel importer « {name} ».',
+      description: 'Choisissez le portefeuille dans lequel importer "{name}".',
       /**
        * Button below the list of wallets that creates a new wallet from the file
        */
@@ -2542,7 +2540,7 @@ export default {
       /**
        * Title of the modal to confirm the deletion of an import template. The name of the template is interpolated as {name}
        */
-      title: 'Supprimer le modèle « {name} » ?',
+      title: 'Supprimer le modèle "{name}" ?',
       /**
        * Paragraph of the modal saying what deleting an import template changes
        */
@@ -2615,7 +2613,7 @@ export default {
        * Under the switch picking categories automatically
        */
       autoCategoriseDescription:
-        "D'après les catégories utilisées avant pour le même bénéficiaire, puis d'après des mots-clés. Les autres entrées d'argent vont dans « Revenus », ou « Remboursements » si elles ressemblent à un achat, et les autres sorties d'argent vont dans « Manquante ».",
+        'D\'après les catégories utilisées avant pour le même bénéficiaire, puis d\'après des mots-clés. Les autres entrées d\'argent vont dans "Revenus", ou "Remboursements" si elles ressemblent à un achat, et les autres sorties d\'argent vont dans "Manquante".',
       /**
        * Shown when the columns hold no date or no amount yet, so the user can't go on
        */
@@ -2690,7 +2688,7 @@ export default {
        * Above the columns of the file
        */
       description:
-        'Nous avons essayé de choisir les meilleurs paramètres automatiquement. Vérifiez que les colonnes sont bien associées. Les colonnes réglées sur « Ignorer » ne sont pas importées.',
+        'Nous avons essayé de choisir les meilleurs paramètres automatiquement. Vérifiez que les colonnes sont bien associées. Les colonnes réglées sur "Ignorer" ne sont pas importées.',
       /**
        * Shown above a column whose file has no header, with the column's position as {position}
        */
@@ -2791,7 +2789,7 @@ export default {
         categorised:
           "Nous les avons choisies d'après vos opérations passées et des mots-clés. Modifiez celles qui semblent fausses.",
         missing:
-          'Dès que vous choisissez une catégorie, la ligne quitte cette liste. Pour le faire plus tard, filtrez la page des opérations par la catégorie « Manquante ».',
+          'Dès que vous choisissez une catégorie, la ligne quitte cette liste. Pour le faire plus tard, filtrez la page des opérations par la catégorie "Manquante".',
         warnings:
           'Vérifiez la raison sur chaque ligne, et retirez celles que vous ne voulez pas importer.',
         skipped: 'Ajoutez celles que vous voulez, sauf les lignes illisibles.',
@@ -2869,7 +2867,7 @@ export default {
        * Paragraph of the duplicate modal, shown when we can't confirm this device holds the whole wallet, whose name is interpolated as {name}, and couldn't download what may be missing, so the copy may be incomplete
        */
       incomplete:
-        "Cet appareil ne détient peut-être pas tout « {name} » et n'a pas pu télécharger ce qui manque peut-être, la copie peut donc être incomplète.",
+        'Cet appareil ne détient peut-être pas tout "{name}" et n\'a pas pu télécharger ce qui manque peut-être, la copie peut donc être incomplète.',
       /**
        * Label of the button that duplicates the wallet despite the copy being incomplete
        */
@@ -2879,29 +2877,7 @@ export default {
       /**
        * Title of the modal that shares a wallet with a known user, where the name of the wallet is interpolated as {name}
        */
-      title: 'Partager « {name} »',
-      /**
-       * Placeholder of the selector naming the known user to share the wallet with
-       */
-      peer: 'Personne connue',
-      /**
-       * Option of the known user selector, where the name the current user gave the known user is interpolated as {nickname} and the version of their verified keys as {version}
-       */
-      peerOption: '{nickname} (version {version})',
-      /**
-       * Shown instead of the sharing form when the current user has no known user to share the wallet with
-       */
-      noPeers:
-        "Ajoutez d'abord quelqu'un à vos personnes connues avec son lien de salutation.",
-      /**
-       * Tooltip of the button that submits the sharing form
-       */
-      shareTooltip:
-        "Donner à cette personne connue l'accès choisi au portefeuille",
-      /**
-       * Tooltip of the button that takes the access of a known user away
-       */
-      revokeTooltip: "Retirer l'accès de cette personne au portefeuille",
+      title: 'Partager "{name}"',
       /**
        * Title of the error notification shown when the wallet could not be shared
        */
@@ -2920,7 +2896,7 @@ export default {
        * Paragraph of the delete modal shown to the owner of the wallet, where the name of the wallet is interpolated as {name}
        */
       deleting:
-        'Supprimer « {name} » le retire, avec tout son contenu, de cet appareil.',
+        'Supprimer "{name}" le retire, avec tout son contenu, de cet appareil.',
       /**
        * Paragraph of the delete modal shown to the owner of a wallet they shared with somebody
        */
@@ -2930,7 +2906,7 @@ export default {
        * Paragraph of the delete modal shown to a user who does not own the wallet, where the name of the wallet is interpolated as {name}
        */
       leaving:
-        'Vous ne retirez que votre propre accès à « {name} ». Son propriétaire le garde et peut le partager à nouveau avec vous.',
+        'Vous ne retirez que votre propre accès à "{name}". Son propriétaire le garde et peut le partager à nouveau avec vous.',
       /**
        * Title of the error notification shown when the wallet could not be deleted or left
        */
@@ -2949,12 +2925,12 @@ export default {
        * Paragraph of the access modal opened by revoking, explaining what unchecking someone does, where the name of the wallet is interpolated as {name}
        */
       revoking:
-        "Toutes les personnes que vous décochez perdent l'accès à « {name} », qui reçoit une nouvelle clé. Elles gardent la copie déjà présente sur leur appareil et ne reçoivent plus de modifications.",
+        'Toutes les personnes que vous décochez perdent l\'accès à "{name}", qui reçoit une nouvelle clé. Elles gardent la copie déjà présente sur leur appareil et ne reçoivent plus de modifications.',
       /**
        * Paragraph of the access modal opened by sharing again with a known user whose keys changed since they last had access, where the name of the wallet is interpolated as {name} and the nickname of that known user as {nickname}
        */
       sharing:
-        "{nickname} a changé ses clés depuis son dernier accès, « {name} » reçoit donc une nouvelle clé. Toutes les personnes que vous décochez perdent l'accès.",
+        '{nickname} a changé ses clés depuis son dernier accès, "{name}" reçoit donc une nouvelle clé. Toutes les personnes que vous décochez perdent l\'accès.',
       /**
        * Paragraph of the access modal asking the owner to check the version of everyone who keeps access, since this is where the server could replay an old known user as the latest version of a peer
        *
@@ -2962,10 +2938,6 @@ export default {
        */
       verify:
         "Vérifiez la version et la date de vérification de chaque personne qui garde l'accès. Si l'une n'a pas la version que vous avez vérifiée, annulez et vérifiez-la à nouveau avec un lien de salutation. {more}",
-      /**
-       * Shown under the name of each known user in the access modal, where the version of their verified keys is interpolated as {version} and the date they were verified on as {verifiedAt}
-       */
-      verified: 'Version {version}, vérifiée le {verifiedAt}',
       /**
        * Tooltip of the button that confirms taking access away
        */
@@ -2993,7 +2965,7 @@ export default {
        * Paragraph of the take over modal saying which wallet it is about, where the name of the wallet is interpolated as {name}
        */
       intro:
-        "Un autre appareil a commencé à donner une nouvelle clé à « {name} » et n'a pas terminé.",
+        'Un autre appareil a commencé à donner une nouvelle clé à "{name}" et n\'a pas terminé.',
       /**
        * Paragraph of the take over modal asking the owner to check the version of everyone who keeps access, since taking over rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
        *
@@ -3014,6 +2986,13 @@ export default {
        * Title of the error notification shown when the key rotation could not be taken over
        */
       failed: 'Échec de la reprise de la rotation',
+    },
+    pendingUploads: {
+      /**
+       * Shown while a long change, such as a password change or a key replacement, waits for this device's changes to upload. The number of changes still waiting is interpolated as {count}
+       */
+      count:
+        "{count} modification en attente d'envoi | {count} modifications en attente d'envoi",
     },
     shareKnownUser: {
       /**
@@ -3051,12 +3030,12 @@ export default {
        * Paragraph of the forget modal, where the name the current user gave the known user is interpolated as {nickname}
        */
       warning:
-        'Oublier « {nickname} » la retire de vos personnes connues. Vous ne pourrez plus partager de portefeuilles avec elle, et devrez la vérifier avec un nouveau lien de salutation avant de pouvoir le refaire.',
+        'Oublier "{nickname}" la retire de vos personnes connues. Vous ne pourrez plus partager de portefeuilles avec elle, et devrez la vérifier avec un nouveau lien de salutation avant de pouvoir le refaire.',
       /**
        * Paragraph of the forget modal explaining what happens to the wallets shared with the known user, where the name the current user gave them is interpolated as {nickname}
        */
       shared:
-        "Chaque portefeuille partagé avec « {nickname} » reçoit d'abord une nouvelle clé, son accès prend donc fin avant que vous l'oubliiez. Elle garde la copie déjà présente sur son appareil et ne reçoit plus de modifications. Cela prend d'autant plus de temps que ces portefeuilles sont volumineux, gardez donc cette fenêtre ouverte jusqu'à la fin.",
+        "Chaque portefeuille partagé avec \"{nickname}\" reçoit d'abord une nouvelle clé, son accès prend donc fin avant que vous l'oubliiez. Elle garde la copie déjà présente sur son appareil et ne reçoit plus de modifications. Cela prend d'autant plus de temps que ces portefeuilles sont volumineux, gardez donc cette fenêtre ouverte jusqu'à la fin.",
       /**
        * Paragraph of the forget modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
        */
@@ -3066,7 +3045,7 @@ export default {
        * Paragraph of the forget modal explaining what happens to the wallets the known user shared with the current user, whose keys are theirs and cannot be replaced, where the name the current user gave them is interpolated as {nickname}
        */
       received:
-        "Les portefeuilles que « {nickname} » a partagés avec vous restent sur cet appareil et deviennent inutilisables, jusqu'à ce que vous la vérifiiez à nouveau avec un nouveau lien de salutation. Cochez ceux que vous voulez retirer de cet appareil. Si vous gardez un portefeuille sans accès, vous pourrez encore le dupliquer ou le supprimer plus tard.",
+        'Les portefeuilles que "{nickname}" a partagés avec vous restent sur cet appareil et deviennent inutilisables, jusqu\'à ce que vous la vérifiiez à nouveau avec un nouveau lien de salutation. Cochez ceux que vous voulez retirer de cet appareil. Si vous gardez un portefeuille sans accès, vous pourrez encore le dupliquer ou le supprimer plus tard.',
       /**
        * Shown under the name of each wallet the known user shared, as the description of the checkbox that removes it from this device
        */
@@ -3094,20 +3073,15 @@ export default {
       /**
        * Progress shown while a wallet shared with the known user is given a new key, where the name of the wallet is interpolated as {name}, its place in the list as {current} and the length of the list as {total}
        */
-      rotating: 'Rotation de « {name} », {current} sur {total}',
+      rotating: 'Rotation de "{name}", {current} sur {total}',
       /**
        * Progress shown while a wallet the known user shared is removed from this device, where the name of the wallet is interpolated as {name}
        */
-      leaving: 'Retrait de « {name} » de cet appareil',
+      leaving: 'Retrait de "{name}" de cet appareil',
       /**
        * Progress shown while the known user is removed from the known users, where the name the current user gave them is interpolated as {nickname}
        */
-      forgetting: 'Oubli de « {nickname} »',
-      /**
-       * Shown in the forget modal beside the progress of forgetting a known user, where the number of local changes still to upload is interpolated as {count}
-       */
-      pending:
-        "{count} modification en attente d'envoi | {count} modifications en attente d'envoi",
+      forgetting: 'Oubli de "{nickname}"',
       /**
        * Title of the error notification shown when a step failed. The modal stays open so the user can try again, which carries on from where it stopped
        */
@@ -3123,12 +3097,12 @@ export default {
       /**
        * Title of the modal asking the user to give a new key to the wallets they shared with a known user whose new keys they just verified, where the name the current user gave the known user is interpolated as {nickname}
        */
-      title: 'Partager à nouveau avec « {nickname} »',
+      title: 'Partager à nouveau avec "{nickname}"',
       /**
        * Paragraph of the rekey modal explaining why the wallets need a new key, where the name the current user gave the known user is interpolated as {nickname}
        */
       intro:
-        "Ces portefeuilles sont encore partagés avec les anciennes clés de « {nickname} », que toute personne détenant son ancien mot de passe peut ouvrir. Chacun reçoit une nouvelle clé, pour toutes les personnes que vous laissez cochées, « {nickname} » comprise. Cela prend d'autant plus de temps que ces portefeuilles sont volumineux, gardez donc cette fenêtre ouverte jusqu'à la fin.",
+        'Ces portefeuilles sont encore partagés avec les anciennes clés de "{nickname}", que toute personne détenant son ancien mot de passe peut ouvrir. Chacun reçoit une nouvelle clé, pour toutes les personnes que vous laissez cochées, "{nickname}" comprise. Cela prend d\'autant plus de temps que ces portefeuilles sont volumineux, gardez donc cette fenêtre ouverte jusqu\'à la fin.',
       /**
        * Paragraph of the rekey modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
        */
@@ -3152,12 +3126,7 @@ export default {
       /**
        * Progress shown while a wallet is given a new key, where the name of the wallet is interpolated as {name}, its place in the list as {current} and the length of the list as {total}
        */
-      rotating: 'Rotation de « {name} », {current} sur {total}',
-      /**
-       * Shown in the rekey modal beside the progress, where the number of local changes still to upload is interpolated as {count}
-       */
-      pending:
-        "{count} modification en attente d'envoi | {count} modifications en attente d'envoi",
+      rotating: 'Rotation de "{name}", {current} sur {total}',
       /**
        * Title of the error notification shown when a wallet could not be given a new key. The modal stays open so the user can try again, which carries on from where it stopped
        */
@@ -3529,7 +3498,7 @@ export default {
        *
        * The label of the login page's trust checkbox, "Trust this device", is interpolated as {trust}, and a link to the Naito Wallet documentation about trusted devices, named "Learn more", as {more}
        */
-      base: 'Pour éviter toute perte de données, vous ne pouvez changer votre mot de passe que depuis un appareil de confiance. Reconnectez-vous et cochez « {trust} ». {more}',
+      base: 'Pour éviter toute perte de données, vous ne pouvez changer votre mot de passe que depuis un appareil de confiance. Reconnectez-vous et cochez "{trust}". {more}',
       /**
        * Tooltip of the link to the Naito Wallet documentation about trusted devices
        *
@@ -3920,7 +3889,7 @@ export default {
       /**
        * Title of the modal to confirm the deletion of an account. The name of the account is interpolated as {name}
        */
-      title: 'Supprimer le compte « {name} » ?',
+      title: 'Supprimer le compte "{name}" ?',
       /**
        * Paragraph of the modal warning that deleting an account also deletes it's records
        */
@@ -3951,7 +3920,7 @@ export default {
       /**
        * Title of the modal to confirm the deletion of a label. The name of the label is interpolated as {name}
        */
-      title: "Supprimer l'étiquette « {name} » ?",
+      title: 'Supprimer l\'étiquette "{name}" ?',
       /**
        * Paragraph of the modal warning that deleting a label removes it from records
        */
@@ -3982,7 +3951,7 @@ export default {
        *
        * The username is interpolated as {username}
        */
-      title: "Déverrouiller l'utilisateur « {username} »",
+      title: 'Déverrouiller l\'utilisateur "{username}"',
       /**
        * Label of the button that submits the unlock form
        */

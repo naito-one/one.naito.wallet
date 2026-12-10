@@ -2,10 +2,11 @@
 import * as z from 'zod'
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { coercedString, runAfterRedraw } from '~/utils'
-import { requestPersistence } from '~/db/database'
+import { keepStorage } from '~/lib/persistence'
 import { session, signup } from '~/lib/session'
 import getRequestClient from '~/lib/getRequestClient'
 import { buildStore, offlineAllowed } from '~/lib/store'
+import { refreshSubscription, subscription } from '~/lib/subscription'
 
 definePageMeta({
   layout: 'logged-out',
@@ -17,6 +18,7 @@ const welcome = useOpenBetaToast()
 const route = useRoute()
 const offlineTrialEnded = useOfflineTrialEnded()
 const afterLogin = useAfterLogin()
+const localePath = useLocalePath()
 
 if (session.value) {
   await navigateTo(afterLogin.value, {
@@ -90,17 +92,38 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       invite,
     )
 
-    // asked in the submit handler, because browsers favour a request made in a click. not awaited, so a prompt doesn't delay the redirect
-    void requestPersistence()
-
-    // a new account has no paid time, so the store apps would send it to the paywall right after
-    await navigateTo(buildStore ? '/paywall' : afterLogin.value)
+    await navigateTo(await firstPage())
+    // after navigating, because leaving a page closes its modals
+    void keepStorage()
     welcome(openBetaEnd, freeMonths)
   } catch (e) {
     failed(t('pages.signup.failed'), e)
   } finally {
     busy.value = false
   }
+}
+
+/**
+ * Get the page to open after signup
+ *
+ * A new account has no paid time, so we show where to add it, unless the user came from a link to another page or the server takes no payments
+ */
+async function firstPage(): Promise<string> {
+  // the store apps would send it to the paywall right after anyway
+  if (buildStore) {
+    return '/paywall'
+  }
+  if (route.query.redirect) {
+    return afterLogin.value
+  }
+  try {
+    await refreshSubscription()
+  } catch {
+    return afterLogin.value
+  }
+  return subscription.value?.providers.length
+    ? localePath('/subscription')
+    : afterLogin.value
 }
 
 const generating = ref(false)

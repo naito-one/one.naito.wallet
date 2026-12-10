@@ -530,12 +530,12 @@ export default {
      * A link to the Naito Wallet documentation about key rotations, named "Learn more", is interpolated as {more}
      */
     takeOverWarning:
-      'Only take over if the other device is lost. If it is still rotating, wait for it instead. Taking over keeps only what this device holds, plus what it can still open on the server. Changes only the other device holds are lost for good. {more}',
+      'Only take over if the other device is lost. If it is still replacing the keys, wait for it instead. Taking over keeps only what this device holds, plus what it can still open on the server. Changes only the other device holds are lost for good. {more}',
     /**
      * Label of the checkbox confirming the user understands the warning before taking over a key rotation another device started
      */
     takeOverUnderstand:
-      "I understand that changes only the other device holds and rows already rotated that this device doesn't hold are lost for good",
+      "I understand that changes only the other device holds and rows that already have the new key but aren't on this device are lost for good",
     /**
      * Label of the button that closes a modal showing information, where there is nothing to cancel
      */
@@ -562,13 +562,13 @@ export default {
     forget: 'Forget',
     accessLevel: {
       /**
-       * Access level that lets a known user read a wallet without changing it, shown in the list of people a wallet is shared with and as an option of the access level selector
+       * Access level that lets a known user see a wallet without changing it, shown in the list of people a wallet is shared with and as an option of the access level selector
        */
-      read: 'Can read',
+      read: 'Can view',
       /**
-       * Access level that lets a known user change a wallet, shown in the list of people a wallet is shared with and as an option of the access level selector
+       * Access level that lets a known user see and change a wallet, shown in the list of people a wallet is shared with and as an option of the access level selector
        */
-      write: 'Can write',
+      write: 'Can edit',
     },
     /**
      * Label of the button that confirms an action such as in a modal
@@ -599,7 +599,7 @@ export default {
      *
      * Check official documentation name in the corresponding language
      */
-    keyRotationsTooltip: 'Key rotations',
+    keyRotationsTooltip: 'Key replacement',
     /**
      * Tooltip of the link to the Naito Wallet documentation about what to do when the password is forgotten, in the signup form and in the password change form
      *
@@ -1045,14 +1045,6 @@ export default {
         'Stop paying and delete your account. Your wallets stay on this device',
       status: {
         /**
-         * Heading of the state of the user's account on the subscription page
-         */
-        title: 'Status',
-        /**
-         * State of an account that never paid
-         */
-        never: 'No time left',
-        /**
          * State of an account with paid time left, where the last paid day is interpolated as {date}
          */
         paidUntil: 'Paid until {date}',
@@ -1062,7 +1054,7 @@ export default {
         expiredOn: 'Time ran out on {date}',
       },
       /**
-       * Tooltip of the button next to the account's state on the subscription page. The button opens the list of the user's automatic top-ups and pending payments
+       * Button under the account's state on the subscription page, shown while the user has automatic top-ups or pending payments. It opens their list
        */
       pending: 'See automatic and pending top-ups',
       /**
@@ -1198,7 +1190,7 @@ export default {
            * Label of the checkbox to confirm the user understands that losing this device during the key rotation loses their data, in the change password form
            */
           understandRotation:
-            'I understand that if this device is lost during the password rotation, I lose access to all my data even if I remember my passwords, unless another trusted device holds the data offline. An interrupted rotation can always be resumed.',
+            'I understand that if this device is lost while replacing my keys, I lose access to all my data even if I remember my passwords, unless another trusted device holds the data offline. An interrupted key replacement can always be resumed.',
         },
         /**
          * Shown when the session does not trust the device, which cannot see the key rotations the password change is followed by through
@@ -1209,7 +1201,7 @@ export default {
          * Shown when a wallet is already getting a new key, whose key the password change would wrap for the new keys before its rows are re-encrypted
          */
         blockedRotating:
-          'The key of a wallet is being rotated. Wait until that is done before changing your password.',
+          'The key of a wallet is being replaced. Wait until that is done before changing your password.',
         /**
          * Progress prefix shown before the current step, where the current step number is interpolated as {current} and the total number of steps as {total}
          */
@@ -1225,7 +1217,7 @@ export default {
         /**
          * Progress shown while the rotation of a wallet another device started is taken over, before the password changes, where the name of the wallet is interpolated as {name}
          */
-        takingOver: 'Taking over the key rotation of "{name}"...',
+        takingOver: 'Taking over the key replacement of "{name}"...',
         /**
          * Title of the success notification shown once the password is changed
          */
@@ -1256,12 +1248,12 @@ export default {
            * Paragraph of the confirmation modal naming the wallets another device started giving a new key and never finished, whose rotation the password change takes over. The quoted names of the wallets are interpolated as {names}
            */
           takeOver:
-            'Another device started rotating the keys of {names} and has not finished. Changing your password takes that rotation over first.',
+            'Another device started replacing the keys of {names} and has not finished. Changing your password takes that key replacement over first.',
           /**
            * Paragraph of the confirmation modal naming the wallets another device is giving a new key that this device doesn't store, so the password change can't take their rotation over. Their ids are interpolated as {ids}
            */
           leftRotating:
-            "Another device is rotating the keys of wallets {ids}, and this device doesn't store them. They stay locked until that device finishes.",
+            "Another device is replacing the keys of wallets {ids}, and this device doesn't store them. They stay locked until that device finishes.",
         },
       },
       deleteAccount: {
@@ -1696,17 +1688,17 @@ export default {
     },
     busyIndicator: {
       /**
-       * Tooltip of the sync indicator in the header while the app is syncing data with the server
+       * Tooltip of the sync indicator in the header while the app is syncing data with the server, which the user knows as the cloud
        */
-      busy: 'Syncing',
+      busy: 'Syncing with the cloud',
       /**
        * Tooltip of the sync indicator in the header while the app can't reach the server, so changes stay on this device until it can
        */
       offline: 'Offline',
       /**
-       * Tooltip of the sync indicator in the header once everything is synced with the server
+       * Tooltip of the sync indicator in the header once everything is synced with the server, which the user knows as the cloud
        */
-      online: 'Up to date',
+      online: 'Your device and the cloud are in sync',
       /**
        * Tooltip of the sync indicator in the header when the account has no paid time left, but support lets it download for a while so the user can export their data. The changes made on this device don't upload
        */
@@ -2247,6 +2239,21 @@ export default {
        */
       sort: 'Sort',
     },
+    persistenceModal: {
+      /**
+       * Title of the modal shown after login or signup in the web app, before the app asks the browser to keep its data. Some browsers then ask the user whether to allow it
+       */
+      title: 'Data persistence',
+      /**
+       * Text of the modal shown before the app asks the browser to keep its data
+       */
+      description:
+        'Your browser could decide to delete your wallets if your disk space runs low. To prevent this, we will now request that it persists your data. Some browsers will ask you permission when you click continue.',
+      /**
+       * Button of the modal that closes it, after which the browser may ask its question
+       */
+      continue: 'Continue',
+    },
     logoutModal: {
       /**
        * Title of the modal asking the user to confirm logging out
@@ -2266,7 +2273,7 @@ export default {
       deletion:
         'Your account is not paid, so it will be deleted on {date}, with every wallet stored on the server. To keep your wallets on this device, switch to the offline version instead.',
       rotating:
-        'The key of a wallet is rotating on this device. Logging out now would corrupt it. It could only be recovered if you have another trusted device with a full copy of that wallet.',
+        'This device is replacing the key of a wallet. Logging out now would corrupt it. It could only be recovered if you have another trusted device with a full copy of that wallet.',
       /**
        * Paragraph of the logout modal shown when changes are still waiting to be uploaded
        *
@@ -2287,11 +2294,11 @@ export default {
         /**
          * Shown under the name of a wallet whose key is being replaced by this device right now
          */
-        rotatingHere: 'Key rotation in progress...',
+        rotatingHere: 'Replacing the keys...',
         /**
          * Shown under the name of a wallet whose key replacement was interrupted and waits to be continued on this device
          */
-        stuck: 'Key rotation was interrupted',
+        stuck: 'Key replacement was interrupted',
         /**
          * Shown under the name of a wallet the current user cannot open anymore, either because its owner took their access away or because the owner left the wallet
          */
@@ -2299,7 +2306,7 @@ export default {
         /**
          * Shown under the name of a wallet whose key is being replaced by its owner on another device
          */
-        rotating: 'Key rotation in progress on another device...',
+        rotating: 'Another device is replacing the keys...',
         /**
          * Shown under the name of a wallet someone shared with the current user who the current user hasn't verified, or no longer has among their known users. Usually under a placeholder name, since neither the wallet's name nor who shared it can be shown
          */
@@ -2328,7 +2335,7 @@ export default {
         /**
          * Tooltip of the button that opens the modal to take over a key rotation another device started and never finished
          */
-        takeOverRotation: 'Take over the key rotation',
+        takeOverRotation: 'Take over the key replacement',
         /**
          * Tooltip of the button that opens the modal to rename a wallet and change it's currency
          */
@@ -2892,34 +2899,43 @@ export default {
     },
     walletShareModal: {
       /**
-       * Title of the modal that shares a wallet with a known user, where the name of the wallet is interpolated as {name}
+       * Title of the modal that shares a wallet with known users, where the name of the wallet is interpolated as {name}
        */
       title: 'Share "{name}"',
       /**
-       * Placeholder of the selector naming the known user to share the wallet with
+       * Shown in place of the list of people a wallet is shared with, when the owner shared it with nobody
        */
-      peer: 'Known user',
+      empty: 'Not shared with anyone',
       /**
-       * Option of the known user selector, where the name the current user gave the known user is interpolated as {nickname} and the version of their verified keys as {version}
+       * Button under the list of people a wallet is shared with, shown when every known user of the current user already has access or they have none. Opens the page where they add one
        */
-      peerOption: '{nickname} (version {version})',
+      addPeer: 'Verify a new user',
       /**
-       * Shown instead of the sharing form when the current user has no known user to share the wallet with
+       * Button under the list of people the wallet is shared with, opening a form to share it with one more known user
        */
-      noPeers:
-        'Add someone to your known users with their greeting link first.',
+      add: 'Share with a known user',
       /**
-       * Tooltip of the button that submits the sharing form
+       * Tooltip of the icon button that takes the access of a known user to the wallet away
        */
-      shareTooltip: 'Give this known user the chosen access to the wallet',
+      revoke: 'Revoke access',
       /**
-       * Tooltip of the button that takes the access of a known user away
+       * Notification shown once the owner changed the access level of a known user in the list, where the nickname of the known user is interpolated as {nickname} and the new access level, worded as general.accessLevel, as {level}
        */
-      revokeTooltip: "Take this user's access to the wallet away",
+      levelChanged: '{nickname}: access set to "{level}"',
       /**
        * Title of the error notification shown when the wallet could not be shared
        */
       failed: 'Sharing failed',
+    },
+    walletShareFormModal: {
+      /**
+       * Title of the modal sharing a wallet with one more known user
+       */
+      title: 'Share with a known user',
+      /**
+       * Placeholder of the selector naming the known user to share the wallet with, and title of its list. It only lists known users who don't have access yet
+       */
+      peer: 'Choose a known user',
     },
     walletDeleteModal: {
       /**
@@ -2965,6 +2981,11 @@ export default {
       revoking:
         'Everyone you uncheck loses access to "{name}", which gets a new key. They keep the copy already on their device and receive no further change.',
       /**
+       * Paragraph of the access modal opened by revoking the only person a wallet is shared with, where the name of the wallet is interpolated as {name} and the name the user gave that person as {nickname}
+       */
+      revokingOne:
+        '"{nickname}" loses access to "{name}", which gets a new key. They keep the copy already on their device and receive no further change.',
+      /**
        * Paragraph of the access modal opened by sharing again with a known user whose keys changed since they last had access, where the name of the wallet is interpolated as {name} and the nickname of that known user as {nickname}
        */
       sharing:
@@ -2976,10 +2997,6 @@ export default {
        */
       verify:
         "Check the version and the verification date of everyone who keeps access. If one of them isn't the version you verified, cancel and verify them again with a greeting link. {more}",
-      /**
-       * Shown under the name of each known user in the access modal, where the version of their verified keys is interpolated as {version} and the date they were verified on as {verifiedAt}
-       */
-      verified: 'Version {version}, verified on {verifiedAt}',
       /**
        * Tooltip of the button that confirms taking access away
        */
@@ -3001,7 +3018,7 @@ export default {
       /**
        * Title of the modal asking the owner to confirm taking over a key rotation another device started and never finished
        */
-      title: 'Take over the key rotation?',
+      title: 'Take over the key replacement?',
       /**
        * Paragraph of the take over modal saying which wallet it is about, where the name of the wallet is interpolated as {name}
        */
@@ -3021,11 +3038,24 @@ export default {
       /**
        * Tooltip of the button that confirms taking over the key rotation
        */
-      takeOverTooltip: 'Rotate the key using the data this device holds',
+      takeOverTooltip: 'Replace the key using the data this device holds',
       /**
        * Title of the error notification shown when the key rotation could not be taken over
        */
-      failed: 'Taking over the rotation failed',
+      failed: 'Taking over the key replacement failed',
+    },
+    shareAccessLevel: {
+      /**
+       * Accessible name of the field choosing whether a known user can view or edit a wallet. Also read by screen readers as the title of its list of options on a touch screen
+       */
+      label: 'Access level',
+    },
+    pendingUploads: {
+      /**
+       * Shown while a long change, such as a password change or a key replacement, waits for this device's changes to upload. The number of changes still waiting is interpolated as {count}
+       */
+      count:
+        '{count} change waiting to upload | {count} changes waiting to upload',
     },
     shareKnownUser: {
       /**
@@ -3104,7 +3134,7 @@ export default {
       /**
        * Progress shown while a wallet shared with the known user is given a new key, where the name of the wallet is interpolated as {name}, its place in the list as {current} and the length of the list as {total}
        */
-      rotating: 'Rotating "{name}", {current} of {total}',
+      rotating: 'Replacing the key of "{name}", {current} of {total}',
       /**
        * Progress shown while a wallet the known user shared is removed from this device, where the name of the wallet is interpolated as {name}
        */
@@ -3113,11 +3143,6 @@ export default {
        * Progress shown while the known user is removed from the known users, where the name the current user gave them is interpolated as {nickname}
        */
       forgetting: 'Forgetting "{nickname}"',
-      /**
-       * Shown in the forget modal beside the progress of forgetting a known user, where the number of local changes still to upload is interpolated as {count}
-       */
-      pending:
-        '{count} change waiting to upload | {count} changes waiting to upload',
       /**
        * Title of the error notification shown when a step failed. The modal stays open so the user can try again, which carries on from where it stopped
        */
@@ -3161,16 +3186,11 @@ export default {
       /**
        * Progress shown while a wallet is given a new key, where the name of the wallet is interpolated as {name}, its place in the list as {current} and the length of the list as {total}
        */
-      rotating: 'Rotating "{name}", {current} of {total}',
-      /**
-       * Shown in the rekey modal beside the progress, where the number of local changes still to upload is interpolated as {count}
-       */
-      pending:
-        '{count} change waiting to upload | {count} changes waiting to upload',
+      rotating: 'Replacing the key of "{name}", {current} of {total}',
       /**
        * Title of the error notification shown when a wallet could not be given a new key. The modal stays open so the user can try again, which carries on from where it stopped
        */
-      failed: 'Key rotation failed',
+      failed: 'Key replacement failed',
       /**
        * Tooltip of the button that confirms giving the wallets a new key
        */

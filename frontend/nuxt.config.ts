@@ -291,6 +291,8 @@ export default defineNuxtConfig({
         'material-symbols:table-outline',
         'material-symbols:account-circle-outline',
         'material-symbols:report-outline-rounded',
+        'material-symbols:table-eye-outline-rounded',
+        'material-symbols:contract-edit-outline-rounded',
       ],
     },
   },
