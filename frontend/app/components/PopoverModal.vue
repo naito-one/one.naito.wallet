@@ -30,14 +30,16 @@ defineSlots<{
 
 const open = defineModel<boolean>('open', { default: false })
 
-// on a small screen, a popover leaves little room for its content and moves when the keyboard opens
+// on a small screen, a popover leaves little room for its content and moves when the keyboard opens. A touch screen gets the modal at any size
 const wideScreen = useBreakpoint('md')
+const touch = useTouch()
+const popover = computed(() => wideScreen.value && !touch.value)
 
 // we only switch between popover and modal while closed, so the picker never changes under the user's finger
-const wide = ref(wideScreen.value)
+const wide = ref(popover.value)
 watchEffect(() => {
   if (!open.value) {
-    wide.value = wideScreen.value
+    wide.value = popover.value
   }
 })
 

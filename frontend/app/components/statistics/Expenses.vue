@@ -376,11 +376,15 @@ const mainChart = computed<ChartConfiguration>(() => ({
         />
       </div>
 
-      <div
-        v-if="openedCategory || pickedSlice"
-        class="flex flex-wrap items-center gap-1"
-      >
-        <UButton color="neutral" variant="link" size="xs" @click="unpickAll">
+      <!-- the trail keeps its line while empty, so opening a slice doesn't move the pie -->
+      <div class="flex min-h-6 flex-wrap items-center gap-1">
+        <UButton
+          v-if="openedCategory || pickedSlice"
+          color="neutral"
+          variant="link"
+          size="xs"
+          @click="unpickAll"
+        >
           {{
             grouping === 'labels'
               ? $t('components.statisticsExpenses.everyLabel')

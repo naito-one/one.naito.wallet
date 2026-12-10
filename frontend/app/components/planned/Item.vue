@@ -4,7 +4,6 @@ import type { PlannedWithSchedule } from '~/composables/useWalletPlanned'
 import * as schema from '~/db/schema'
 import { isTransfer } from '~/lib/categories'
 import { DEFAULT_CURRENCY } from '~/lib/currencies'
-import { useBlackText } from '~/utils'
 
 const props = defineProps<{
   planned: PlannedWithSchedule
@@ -77,15 +76,7 @@ const pending = computed(() => Math.min(99, props.planned.pending.length))
         base: 'size-5 translate-x-1 -translate-y-1 rtl:-translate-x-1 rtl:left-0 rtl:right-[unset]!',
       }"
     >
-      <div
-        class="flex size-10 items-center justify-center rounded-full"
-        :style="{ backgroundColor: color }"
-      >
-        <UIcon
-          :name="icon"
-          :class="useBlackText(color) ? 'text-black' : 'text-white'"
-        />
-      </div>
+      <CategoryIcon :icon="icon" :color="color" class="size-10" />
       <span v-if="pendingKnown && planned.pending.length > 0" class="sr-only">
         {{ $t('components.plannedItem.waiting', planned.pending.length) }}
       </span>

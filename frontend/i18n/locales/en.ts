@@ -1793,6 +1793,11 @@ export default {
        * Placeholder of the field searching the list of icons by their English name
        */
       search: 'Search icons in English',
+      /**
+       * Hint below the icons found by a search, also shown alone when none matched. It suggests searching generic and alternative words. In the translations, keep the examples in English, as the icons can only be searched for in English
+       */
+      broader:
+        "Didn't find what you want? Try generic and alternative words (photo instead of picture, bowl instead of food)",
     },
     categoryDeleteModal: {
       /**

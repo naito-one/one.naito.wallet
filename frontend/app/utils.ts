@@ -83,6 +83,8 @@ export const solidToast = {
   title: 'text-inverted',
   description: 'text-inverted',
   close: 'text-inverted hover:text-inverted/75',
+  progress:
+    '[&_[data-slot=base]]:bg-transparent [&_[data-slot=indicator]]:bg-(--ui-text-inverted)',
 }
 
 /**

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { and, desc, eq, getTableColumns, not } from 'drizzle-orm'
+import { and, asc, desc, eq, getTableColumns, not } from 'drizzle-orm'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
 import { setDebtClosed } from '~/lib/debts'
@@ -42,7 +42,12 @@ const records = liveIncrementalQuery(
           not(schema.records.deleted),
         ),
       )
-      .orderBy(desc(schema.records.datetime)),
+      // the two sides of a transfer share their datetime. The outgoing side goes first, so the order never changes between queries
+      .orderBy(
+        desc(schema.records.datetime),
+        asc(schema.records.value),
+        asc(schema.records.id),
+      ),
   schema.records.id,
 )
 

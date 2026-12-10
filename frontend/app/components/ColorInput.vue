@@ -58,6 +58,12 @@ function restore() {
         :aria-label="$t('components.colorInput.choose')"
       />
       <template #body="{ wide }">
+        <!-- the popover opens below the field, which already shows the colour -->
+        <div
+          v-if="!wide"
+          class="ring-accented h-10 rounded-md ring ring-inset"
+          :style="{ backgroundColor: shown }"
+        />
         <UColorPicker
           v-model="shown"
           :size="wide ? 'md' : 'xl'"

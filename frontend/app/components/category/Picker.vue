@@ -132,13 +132,7 @@ const defaultColor = '#eee'
         class="flex items-center gap-2"
         :style="{ paddingInlineStart: `${(item.depth - 1) * 1.25}rem` }"
       >
-        <span
-          class="flex size-7 shrink-0 items-center justify-center rounded-full"
-          :class="useBlackText(item.color) ? 'text-black' : 'text-white'"
-          :style="{ backgroundColor: item.color }"
-        >
-          <UIcon :name="item.icon" class="size-4" />
-        </span>
+        <CategoryIcon :icon="item.icon" :color="item.color" class="size-7" />
         {{ item.name }}
       </span>
     </template>

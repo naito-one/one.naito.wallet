@@ -111,6 +111,9 @@ function choose(name: string) {
             />
           </div>
         </div>
+        <p v-if="settled.trim()" class="text-muted p-2 text-center text-sm">
+          {{ $t('components.categoryIconPicker.broader') }}
+        </p>
       </div>
     </template>
   </PopoverModal>

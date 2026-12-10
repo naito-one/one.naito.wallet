@@ -1,6 +1,16 @@
 <script setup lang="ts">
 import type { DebtWithBalance } from '~/composables/useWalletDebts'
-import { and, desc, eq, getTableColumns, gte, lte, not, sql } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getTableColumns,
+  gte,
+  lte,
+  not,
+  sql,
+} from 'drizzle-orm'
 import { DateTime, Duration } from 'luxon'
 import type { AccountWithBalance } from '~/lib/accounts'
 import { db, liveIncrementalQuery } from '~/db/database'
@@ -62,7 +72,12 @@ const records = liveIncrementalQuery(
           lte(schema.records.datetime, sql`now()`),
         ),
       )
-      .orderBy(desc(schema.records.datetime)),
+      // the two sides of a transfer share their datetime. The outgoing side goes first, so the order never changes between queries
+      .orderBy(
+        desc(schema.records.datetime),
+        asc(schema.records.value),
+        asc(schema.records.id),
+      ),
   schema.records.id,
 )
 

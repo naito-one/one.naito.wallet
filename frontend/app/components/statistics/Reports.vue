@@ -250,14 +250,12 @@ const expenseLines = computed(() => flatten(book.value.expense))
                     class="size-5 rtl:-scale-x-100"
                   />
                 </span>
-                <UIcon
-                  v-if="line.row.category.icon"
-                  :name="line.row.category.icon"
-                  :style="{ color: line.row.category.color || undefined }"
+                <CategoryIcon
+                  :icon="line.row.category.icon"
+                  :color="line.row.category.color"
+                  class="size-7"
                 />
-                <span class="ml-1 truncate sm:ml-4">{{
-                  line.row.category.name
-                }}</span>
+                <span class="ms-2 truncate">{{ line.row.category.name }}</span>
               </div>
               <div class="text-toned flex shrink-0 flex-col items-end">
                 <Money

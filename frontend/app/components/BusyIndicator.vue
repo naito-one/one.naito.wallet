@@ -59,13 +59,15 @@ const state = computed(() => {
     :text="state.label"
     disable-closing-trigger
   >
-    <UIcon
-      @click="open = true"
-      :name="state.icon"
-      :class="state.class"
-      :aria-label="state.label"
-      role="img"
-      class="size-5"
-    />
+    <!-- the tooltip anchors to the span, because the box of a spinning icon grows and shrinks as it turns -->
+    <span class="flex" @click="open = true">
+      <UIcon
+        :name="state.icon"
+        :class="state.class"
+        :aria-label="state.label"
+        role="img"
+        class="size-5"
+      />
+    </span>
   </UTooltip>
 </template>

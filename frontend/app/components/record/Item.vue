@@ -3,7 +3,6 @@ import { DateTime } from 'luxon'
 import type { AccountWithBalance } from '~/lib/accounts'
 import * as schema from '~/db/schema'
 import { isTransfer } from '~/lib/categories'
-import { useBlackText } from '~/utils'
 
 const props = defineProps<{
   record: schema.Record
@@ -63,15 +62,7 @@ const date = computed(() =>
       color="neutral"
       :ui="{ base: 'size-5 translate-x-1 -translate-y-1 rtl:-translate-x-1' }"
     >
-      <div
-        class="flex size-10 items-center justify-center rounded-full"
-        :style="{ backgroundColor: color }"
-      >
-        <UIcon
-          :name="icon"
-          :class="useBlackText(color) ? 'text-black' : 'text-white'"
-        />
-      </div>
+      <CategoryIcon :icon="icon" :color="color" class="size-10" />
       <template #content>
         <UIcon
           name="material-symbols:date-range-outline-rounded"
