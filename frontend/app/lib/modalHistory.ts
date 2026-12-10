@@ -63,6 +63,16 @@ export function createModalHistory(router: Router): ModalHistory {
     navigation = to
     // on a pop, the history is already at `to`
     popping = history.location === to.fullPath
+    // when we go back to close an overlay, the entry below can hold an older query. The page may have replaced its query while the overlay was open, so we keep the current one
+    if (
+      popping &&
+      ours &&
+      to.path === from.path &&
+      to.fullPath !== from.fullPath
+    ) {
+      const { path, query, hash } = from
+      return { path, query, hash, replace: true }
+    }
     // a push from a modal's entry to another page replaces that entry, so Back returns to the page in one press
     if (
       !popping &&

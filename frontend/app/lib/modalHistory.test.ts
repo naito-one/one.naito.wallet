@@ -219,6 +219,23 @@ describe('modal history', () => {
     expect(path()).toBe('/start')
   })
 
+  it('a modal the app closes keeps the query the page replaced while it was open', async () => {
+    const { router, modalHistory, modal, back, path } = await setup()
+    const select = modal()
+    const queries: unknown[] = []
+    router.afterEach((to) => queries.push(to.query.span))
+
+    select.open.value = true
+    await modalHistory.idle()
+    await router.replace({ query: { span: 'year' } })
+    select.open.value = false
+    await modalHistory.idle()
+
+    expect(queries).toEqual([undefined, 'year', 'year'])
+    await back()
+    expect(path()).toBe('/start')
+  })
+
   it('a modal already open when it mounts gets its entry', async () => {
     const { modalHistory, back, path } = await setup()
     await modalHistory.idle()
