@@ -224,9 +224,18 @@ function reset() {
 
 watch(open, reset)
 
+const touch = useTouch()
+
+/**
+ * The payment method whose tooltip is open. On touch, a tooltip never opens by itself. We open it when the user taps a disabled method, to show why it is disabled
+ */
+const tooltipMethod = ref<PaymentMethodName | null>(null)
+
 function setMethod(id: PaymentMethodName) {
   if (!isMethodDisabled(id)) {
     state.method = id
+  } else if (touch.value) {
+    tooltipMethod.value = id
   }
 }
 
@@ -414,6 +423,14 @@ async function onSubmit() {
               v-for="method in methods"
               arrow
               :content="{ sideOffset: -8 }"
+              :open="tooltipMethod === method.id"
+              :disable-closing-trigger="touch"
+              @update:open="
+                (open) => {
+                  if (open) tooltipMethod = method.id
+                  else if (tooltipMethod === method.id) tooltipMethod = null
+                }
+              "
               :text="
                 !isMethodDisabled(method.id)
                   ? method.name
