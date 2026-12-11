@@ -61,9 +61,7 @@ async function onSubmit() {
     :open="showUnlock"
     :dismissible="false"
     :close="false"
-    :title="
-      $t('components.unlockModal.title', { username: lockedSession?.username })
-    "
+    :title="$t('components.unlockModal.unlock')"
   >
     <template #actions>
       <UTooltip :text="$t('components.unlockModal.recoverTooltip')">

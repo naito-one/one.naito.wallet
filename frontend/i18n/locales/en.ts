@@ -4011,13 +4011,7 @@ export default {
     },
     unlockModal: {
       /**
-       * Title of the modal asking the user for their password to unlock their session
-       *
-       * The username is interpolated as {username}
-       */
-      title: 'Unlock user "{username}"',
-      /**
-       * Label of the button that submits the unlock form
+       * Title of the modal and label of the button that submits the unlock form
        */
       unlock: 'Unlock',
       /**
