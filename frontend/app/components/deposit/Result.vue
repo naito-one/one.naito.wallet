@@ -149,6 +149,15 @@ watch(
   { immediate: true },
 )
 
+// the overlay also closes when the user leaves the page. Then we don't send the user home
+const page = route.path
+// after a confirmed payment, the user goes on to their wallets
+watch(open, (value) => {
+  if (!value && confirmed.value && route.path === page) {
+    void navigateTo('/')
+  }
+})
+
 function print() {
   // a date in the name keeps a saved PDF from replacing an earlier one
   void printPage(
