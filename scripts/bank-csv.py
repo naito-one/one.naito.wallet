@@ -23,6 +23,11 @@ account_names = {a["id"]: a["name"] for a in contents["accounts"]}
 account = next(a["id"] for a in contents["accounts"] if a["name"] == args.account)
 by_id = {r["id"]: r for r in contents["records"]}
 categories = {c["id"]: c["name"] for c in contents["categories"]}
+# the bank books a record and its debt shares as one amount. A share the person paid for me cancels my part, so the bank shows nothing
+shares = {}
+for r in contents["records"]:
+    if "shareOf" in r:
+        shares[r["shareOf"]] = shares.get(r["shareOf"], 0) + float(r["value"])
 
 
 def working_day(d):
@@ -56,12 +61,14 @@ entries = []
 for r in contents["records"]:
     local = datetime.fromisoformat(r["datetime"].replace("Z", "+00:00")).astimezone(ZONE)
     booked = working_day(local.date() + timedelta(days=1 if is_card(r) else 0))
-    if r["accountId"] == account and args.start <= booked <= args.end:
+    if r["accountId"] == account and "shareOf" not in r and args.start <= booked <= args.end:
         entries.append((booked, local, r))
 
 rows = []
 for booked, local, r in sorted(entries, key=lambda e: e[:2]):
-    value = float(r["value"])
+    value = round(float(r["value"]) + shares.get(r["id"], 0), 2)
+    if value == 0:
+        continue
     rows.append(
         [
             booked.strftime("%d.%m.%Y"),

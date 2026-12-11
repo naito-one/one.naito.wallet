@@ -7,7 +7,7 @@
 # --expenses below 1 makes discretionary spending (eating out, bars, shopping, culture) less frequent and grocery baskets slightly smaller, never cheaper. Fixed bills and one-off events stay
 # usage: python3 scripts/generate-test-wallet.py <reference-export> <output-file> [--start 2024-11-16] [--end 2026-11-16] [--export-at <end>] [--income 1] [--expenses 1]
 # refs/lowmoney.one.naito.wallet.json used --start 2023-11-16 --income 0.85
-# the alpha tester's wallet used --start 2023-10-15 --end 2026-11-30 --export-at 2026-10-15 --income 0.85 --expenses 0.9, and its bank statements came from the same run without --export-at
+# refs/alpha-tester/README.md holds the commands that make the alpha tester's files
 
 import argparse, math
 from datetime import date, datetime, timedelta
@@ -109,16 +109,24 @@ yearly_plans(
     12,
     "Helvetia Care",
 )
+# the flatmate owes me half of the fibre and pays it back a few days after each bill
+FIBRE_START = first_after_start(28)
+NOAH = w.new_debt("Noah", "Half of the home fibre", at(FIBRE_START, 12, 0))
 plan(
-    "Home fibre, my share",
+    "Home fibre",
     PF,
     C("Internet"),
     -49.90,
-    first_after_start(28),
+    FIBRE_START,
     "FREQ=MONTHLY",
     "Swisscom",
     auto=True,
+    shares=[(NOAH, -49.90)],
 )
+for bill in w.occurrences(at(FIBRE_START, 12, 0), "FREQ=MONTHLY"):
+    payback = at(bill.date() + timedelta(days=rng.randint(1, 6)), 20)
+    if payback <= NOW:
+        add(PF, RECEIVED, 49.90, payback, "Fibre", "Noah", debtId=NOAH)
 plan(
     "Phone plan",
     PF,
@@ -462,11 +470,12 @@ E(
     "easyJet",
     ["Holidays"],
 )
-# summer 2026 road trip in Italy
+# summer 2026 road trip in Italy. I booked the car and the flat for Sam and me, and Sam paid me back later
+ROAD_TRIP = w.new_debt("Sam", "Road trip in Italy", at(date(2026, 8, 8), 19, 10))
 for cat, acc, v, d, desc in [
-    ("Rentals", PF, -96, 8, "Car rental, my share"),
+    ("Rentals", PF, -96, 8, "Car rental"),
     ("Fuel, electricity", PF, -48.70, 8, None),
-    ("Holiday, trips, hotels", PP, -268, 9, "Airbnb in Liguria, my share"),
+    ("Holiday, trips, hotels", PP, -268, 9, "Airbnb in Liguria"),
     ("Restaurant, fast-food", PF, -34.50, 9, "Trattoria"),
     ("Groceries", PF, -41.20, 10, None),
     ("Restaurant, fast-food", PF, -27.80, 11, "Pizza by the sea"),
@@ -474,7 +483,12 @@ for cat, acc, v, d, desc in [
     ("Fuel, electricity", PF, -52.30, 12, None),
     ("Restaurant, fast-food", PF, -45, 12, "Last dinner"),
 ]:
-    E(acc, cat, v, 2026, 8, d, 19, 10, desc, None, ["Holidays"])
+    if desc in ("Car rental", "Airbnb in Liguria"):
+        add(acc, C(cat), v, datetime(2026, 8, d, 19, 10, tzinfo=ZONE), desc, None, ["Holidays"], [(ROAD_TRIP, v)])
+    else:
+        E(acc, cat, v, 2026, 8, d, 19, 10, desc, None, ["Holidays"])
+add(PF, RECEIVED, round(96 + 268 * EUR_RATE, 2), at(date(2026, 8, 19), 21, 5), "Car and flat", "Sam", debtId=ROAD_TRIP)
+next(d for d in debts if d["id"] == ROAD_TRIP)["closed"] = True
 # moved to a bigger room in the same flatshare
 E(
     PF,
@@ -761,43 +775,20 @@ while day <= NOW.date():
             "Ricardo",
         )
 
-    # food and drinks with friends on credit
+    # food and drinks with friends on credit: either the friend paid my half, or I paid theirs
     if rng.random() < 0.02 * WANTS:
         friend = rng.choice(["Mia", "Sam", "Jonas", "Chloé"])
         tab = next((t for t in tabs if t[0] == friend), None)
         if not tab:
-            tab = (friend, uid())
-            debts.append(
-                {
-                    "id": tab[1],
-                    "payee": friend,
-                    "description": "Food and drinks",
-                    "closed": False,
-                    "created": iso(at(day, 21)),
-                }
-            )
+            tab = (friend, w.new_debt(friend, "Food and drinks", at(day, 21)))
             tabs.append(tab)
+        half = chf(12, 38)
         if rng.random() < 0.55:
-            # friend paid for me
-            add(
-                CASH,
-                RECEIVED,
-                chf(12, 38),
-                at(day, 21),
-                rng.choice(["Pizza", "Drinks", "Burger", "Round of beers", None]),
-                friend,
-                debtId=tab[1],
-            )
+            desc, cat = rng.choice([("Pizza", "Restaurant, fast-food"), ("Drinks", "Bar, cafe"), ("Burger", "Restaurant, fast-food"), ("Round of beers", "Bar, cafe"), (None, "Bar, cafe")])
+            add(CASH, C(cat), -half, at(day, 21), desc, None, shares=[(tab[1], half)])
         else:
-            add(
-                PF,
-                PAID,
-                -chf(12, 38),
-                at(day, 21),
-                rng.choice(["Dinner", "Drinks", "Kebabs", None]),
-                friend,
-                debtId=tab[1],
-            )
+            desc, cat = rng.choice([("Dinner", "Restaurant, fast-food"), ("Drinks", "Bar, cafe"), ("Kebabs", "Restaurant, fast-food"), (None, "Restaurant, fast-food")])
+            add(PF, C(cat), -half, at(day, 21), desc, None, shares=[(tab[1], -half)])
     # tabs settled after Christmas, except the newest
     if (day.month, day.day) == (12, 28):
         for friend, debt_id in tabs[:-1]:
@@ -816,22 +807,20 @@ while day <= NOW.date():
         tabs = tabs[-1:]
     day += timedelta(days=1)
 
-# no account goes below zero: an ATM withdrawal or a Paypal top-up comes just before
+# no account goes below zero: an ATM withdrawal or a Paypal top-up comes just before, and money from savings outside the wallet when PostFinance runs out
 records.sort(key=lambda r: r["datetime"])
-running = {CASH: 0.0, PP: 0.0}
+running = {CASH: 0.0, PP: 0.0, PF: 0.0}
 for r in list(records):
-    if r["accountId"] in running:
-        running[r["accountId"]] += float(r["value"])
-        if running[r["accountId"]] < 0:
-            amount = max(100, math.ceil(-running[r["accountId"]] / 50) * 50)
-            dt = datetime.fromisoformat(
-                r["datetime"].replace("Z", "+00:00")
-            ) - timedelta(minutes=3)
-            running[r["accountId"]] += transfer(
-                PF,
-                r["accountId"],
-                amount,
-                dt,
-                "ATM" if r["accountId"] == CASH else None,
-            )
+    acc = r["accountId"]
+    running[acc] += float(r["value"])
+    dt = datetime.fromisoformat(r["datetime"].replace("Z", "+00:00")) - timedelta(minutes=3)
+    if acc != PF and running[acc] < 0:
+        amount = max(100, math.ceil(-running[acc] / 50) * 50)
+        running[acc] += transfer(PF, acc, amount, dt, "ATM" if acc == CASH else None)
+        running[PF] -= amount
+    if running[PF] < 0:
+        # a few hundred more than missing, so the next bills don't need another one
+        amount = math.ceil((-running[PF] + 300) / 100) * 100
+        add(PF, TRANSFER, amount, dt - timedelta(minutes=2), "From savings")
+        running[PF] += amount
 w.write(args.output_file, "Test wallet")

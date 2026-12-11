@@ -122,7 +122,7 @@ class TestWallet:
         self.export = datetime.combine(export_at or end, time(17, 0), ZONE)
         self.years = range(self.start.year, self.now.year + 1)
         self.accounts, self.labels, self.records, self.record_labels = [], [], [], []
-        self.debts, self.planned, self.planned_entries, self.planned_labels = [], [], [], []
+        self.debts, self.planned, self.planned_entries, self.planned_labels, self.planned_shares = [], [], [], [], []
         # value of one unit of each account's currency in the wallet's
         self.rate = {}
 
@@ -189,8 +189,8 @@ class TestWallet:
         c = dt + timedelta(minutes=self.rng.randint(1, 600))
         return iso(min(c, self.now))
 
-    def add(self, account, category, value, dt, description=None, payee=None, labels=(), **extra):
-        """Add a record. Left out before the start"""
+    def add(self, account, category, value, dt, description=None, payee=None, labels=(), shares=(), share_id=None, **extra):
+        """Add a record. Left out before the start. `value` is my part, and each of `shares` is a (debt id, value) split with that debt, negative when the person owes me. `share_id(debt_id)` returns the id of the share on that debt, random when unset"""
         if dt < self.start:
             return
         row = {
@@ -209,6 +209,10 @@ class TestWallet:
         self.records.append(row)
         for l in labels:
             self.record_labels.append({"id": self.uid(), "recordId": row["id"], "labelId": self.label(l)})
+        for debt_id, share in shares:
+            person = next(d["payee"] for d in self.debts if d["id"] == debt_id)
+            share_category = self.by_key["debts_paid" if share < 0 else "debts_received"]
+            self.add(account, share_category, share, dt, description, person, labels, id=share_id and share_id(debt_id), debtId=debt_id, shareOf=row["id"])
 
     def spend(self, account, category, value, dt, description=None, payee=None, labels=()):
         """Add a record typed in by hand, so with more or less detail. People are not consistent"""
@@ -262,8 +266,8 @@ class TestWallet:
             i += 1
         return out
 
-    def plan(self, description, account, category, value, start, rule, payee=None, auto=False, labels=(), skip=(), amounts=None):
-        """Add a planned payment and the records validated from it. `skip` holds the months, as YYYY-MM, whose occurrence was skipped. `amounts` gives the value of a date when it varies"""
+    def plan(self, description, account, category, value, start, rule, payee=None, auto=False, labels=(), skip=(), amounts=None, shares=()):
+        """Add a planned payment and the records validated from it. `skip` holds the months, as YYYY-MM, whose occurrence was skipped. `amounts` gives the value of a date when it varies. `shares` splits each occurrence with debts, as in `add`"""
         key = self.rng.randbytes(32)
         pid = self.uid()
         start = datetime(start.year, start.month, start.day, 12, 0, tzinfo=ZONE)
@@ -288,22 +292,35 @@ class TestWallet:
         self.planned.append(row)
         for l in labels:
             self.planned_labels.append({"id": self.uid(), "plannedId": pid, "labelId": self.label(l)})
+        for debt_id, share in shares:
+            self.planned_shares.append({"id": self.uid(), "plannedId": pid, "debtId": debt_id, "value": money(share)})
         for date_ in self.occurrences(start, rule):
             stamp = iso(date_)
             if stamp[:7] in skip:
                 self.planned_entries.append({"id": derived_id(key, "entry:" + stamp), "plannedId": pid, "plannedDate": stamp})
                 continue
             v = amounts(date_) if amounts else value
-            self.add(account, category, v, date_, description, payee, labels, id=derived_id(key, "records:" + stamp), plannedId=pid)
+            # the ids the app gives the record and shares of an occurrence it validates
+            self.add(
+                account, category, v, date_, description, payee, labels, shares,
+                lambda debt_id, stamp=stamp: derived_id(key, f"share:{debt_id}:{stamp}"),
+                id=derived_id(key, "records:" + stamp), plannedId=pid,
+            )
+
+    def new_debt(self, person, description, created, closed=False):
+        """Add a debt without records. Returns its id. The file leaves it out until a record or a planned payment is on it"""
+        d = {"id": self.uid(), "payee": person, "description": description, "closed": closed, "created": iso(created)}
+        self.debts.append(d)
+        return d["id"]
 
     def debt(self, person, description, closed, rows):
-        """Add a debt with its records, each an (account, datetime, value, description). Left out if it started before the start"""
+        """Add a debt with its records, each an (account, datetime, value, description). Left out if it started before the start. Returns its id"""
         if rows[0][1] < self.start:
-            return
-        d = {"id": self.uid(), "payee": person, "description": description, "closed": closed, "created": iso(rows[0][1])}
-        self.debts.append(d)
+            return None
+        debt_id = self.new_debt(person, description, rows[0][1], closed)
         for acc, dt, value, desc in rows:
-            self.add(acc, self.by_key["debts_paid" if value < 0 else "debts_received"], value, dt, desc, person, debtId=d["id"])
+            self.add(acc, self.by_key["debts_paid" if value < 0 else "debts_received"], value, dt, desc, person, debtId=debt_id)
+        return debt_id
 
     def write(self, output_file, name):
         """Write the export as it was on the export date, then print the balances each quarter, at the end, and the lowest each account reached"""
@@ -312,13 +329,14 @@ class TestWallet:
         records = [dict(r, created=min(r["created"], export)) for r in self.records if r["datetime"] <= export]
         kept = {r["id"] for r in records}
         record_labels = [l for l in self.record_labels if l["recordId"] in kept]
-        # a debt is closed only if it was settled by the export
-        cut_debts = {r["debtId"] for r in records if "debtId" in r}
-        open_debts = {r["debtId"] for r in self.records if r["datetime"] > export and "debtId" in r}
-        debts = [dict(d, closed=d["closed"] and d["id"] not in open_debts) for d in self.debts if d["id"] in cut_debts]
         planned = [p for p in self.planned if p["created"] <= export]
         kept = {p["id"] for p in planned}
         planned_labels = [l for l in self.planned_labels if l["plannedId"] in kept]
+        planned_shares = [r for r in self.planned_shares if r["plannedId"] in kept]
+        # a debt is in the file once a record or a planned payment is on it, and closed only if it was settled by the export
+        used_debts = {r["debtId"] for r in records if "debtId" in r} | {r["debtId"] for r in planned_shares}
+        open_debts = {r["debtId"] for r in self.records if r["datetime"] > export and "debtId" in r}
+        debts = [dict(d, closed=d["closed"] and d["id"] not in open_debts) for d in self.debts if d["id"] in used_debts]
         planned_entries = [e for e in self.planned_entries if e["plannedId"] in kept and e["plannedDate"] <= export]
 
         wallet = {
@@ -342,6 +360,7 @@ class TestWallet:
                     "planned": planned,
                     "planned_entries": planned_entries,
                     "planned_labels": planned_labels,
+                    "planned_shares": planned_shares,
                     "records": records,
                     "record_labels": record_labels,
                 },

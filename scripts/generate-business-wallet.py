@@ -178,11 +178,9 @@ for c in CONVENTIONS:
     convention(*c)
 
 # a partner pays for the studio out of their own pocket, so the studio owes them until it pays them back
-on(date(2025, 9, 11), lambda d: add(BANK, C("Vehicle"), -186.40, at(d, 9, 30), "Van rental", "Mobility", ["Conventions"]))
-w.debt("Sasha", "Paid the van rental for the Zurich game fair", True, [
-    (BANK, at(date(2025, 9, 11), 9, 30), 186.40, "Van rental, on Sasha's card"),
-    (BANK, at(date(2025, 9, 25), 18, 4), -186.40, "Paid back"),
-])
+VAN = w.new_debt("Sasha", "Paid the van rental for the Zurich game fair", at(date(2025, 9, 11), 9, 30), closed=True)
+on(date(2025, 9, 11), lambda d: add(BANK, C("Vehicle"), -186.40, at(d, 9, 30), "Van rental, on Sasha's card", "Mobility", ["Conventions"], [(VAN, 186.40)]))
+on(date(2025, 9, 25), lambda d: add(BANK, w.by_key["debts_paid"], -186.40, at(d, 18, 4), "Paid back", "Sasha", debtId=VAN))
 
 # --- webshop ----------------------------------------------------------------
 PRODUCTS = [("Sticker sheet", 6, 5), ("Art print A4", 22, 3), ("Enamel pin", 12, 3), ("T-shirt", 32, 2), ("Tote bag", 24, 1)]
