@@ -14,6 +14,7 @@ import { paymentsOn } from '../deposits/providers'
 import { openBeta, users } from '../db/schema'
 import { MAX_EXTRA_DAYS } from '../lib/paidUntil'
 import { SALT_LENGTH } from '../lib/shared'
+import { createInvite } from '../invites/invites.service'
 import { createUser } from './users.service'
 
 // runs the open beta seats against Postgres
@@ -60,8 +61,8 @@ function newUser(name = `user-${crypto.randomUUID()}`) {
   }
 }
 
-async function signUp(name?: string) {
-  const created = await createUser(newUser(name))
+async function signUp(name?: string, invite?: string) {
+  const created = await createUser(newUser(name), invite)
   if (typeof created === 'string') {
     throw new Error(`signup refused: ${created}`)
   }
@@ -73,10 +74,8 @@ async function signUp(name?: string) {
 }
 
 describe('open beta seats', () => {
-  it('give the first accounts free months, and only them', async () => {
+  it('give the first accounts free months', async () => {
     const seatHolder = await signUp()
-    await signUp()
-    const late = await signUp()
 
     const threeMonths = DateTime.utc().plus({ months: 3 })
     expect(seatHolder.freeMonths).toBe(3)
@@ -88,7 +87,26 @@ describe('open beta seats', () => {
     )
     // as a payment does, so nothing keeps when the account signed up
     expect(seatHolder.createdAt).toBeNull()
-    expect(late).toEqual({
+  })
+
+  it('once all taken, refuse signups until the open beta ends', async () => {
+    await signUp()
+    await signUp()
+
+    expect(await createUser(newUser())).toBe('openBetaFull')
+    vi.stubEnv('OPEN_BETA_END_DATE', DateTime.utc().minus({ days: 1 }).toISO()!)
+    expect((await signUp()).freeMonths).toBeNull()
+  })
+
+  it('once all taken, still let an invite sign up, without free months', async () => {
+    await signUp()
+    await signUp()
+    const invite = await createInvite(null)
+    if (invite === 'usernameTaken') {
+      throw new Error('the invite was refused')
+    }
+
+    expect(await signUp(undefined, invite.token)).toEqual({
       freeMonths: null,
       paidUntil: null,
       createdAt: expect.any(Date),
@@ -101,7 +119,7 @@ describe('open beta seats', () => {
 
     expect(await createUser(newUser(name))).toBe('usernameTaken')
     expect((await signUp()).freeMonths).toBe(3)
-    expect((await signUp()).freeMonths).toBeNull()
+    expect(await createUser(newUser())).toBe('openBetaFull')
   })
 
   it('never go to more accounts than there are seats, even when they sign up at once', async () => {
@@ -113,6 +131,9 @@ describe('open beta seats', () => {
       (result) => typeof result !== 'string' && result.freeMonths !== null,
     )
     expect(seatHolders).toHaveLength(SEATS)
+    expect(created.filter((result) => result === 'openBetaFull')).toHaveLength(
+      2,
+    )
   })
 
   it('are no longer given once the open beta ended', async () => {

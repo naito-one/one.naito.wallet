@@ -84,7 +84,7 @@ The bank account shown for bank and cash deposits, and the payee and email shown
 
 `OPEN_REGISTRATION=true` lets anyone sign up. Unset, only an invite link from `POST /api/invites` can create an account, so set it before `encore run` to sign up locally: `OPEN_REGISTRATION=true encore run`.
 
-`OPEN_BETA=true` runs an open beta until `OPEN_BETA_END_DATE`, an ISO 8601 date such as `2027-04-01T12:00:00Z`. Until then, the app shows a feedback button and a toast at signup and login. The first `OPEN_BETA_SEATS` accounts that sign up get `OPEN_BETA_FREE_MONTHS` months for free, on a server with a payment provider. The `open_beta` table counts the seats taken, so a redeploy doesn't give them out again. The server refuses to boot when `OPEN_BETA=true` comes with a missing or invalid setting.
+`OPEN_BETA=true` runs an open beta until `OPEN_BETA_END_DATE`, an ISO 8601 date such as `2027-04-01T12:00:00Z`. Until then, the app shows a feedback button and a toast at signup and login. The first `OPEN_BETA_SEATS` accounts that sign up get `OPEN_BETA_FREE_MONTHS` months for free, on a server with a payment provider. Once every seat is taken, only an invite link signs up until the end date, which the app gives as the launch date. The `open_beta` table counts the seats taken, so a redeploy doesn't give them out again. The server refuses to boot when `OPEN_BETA=true` comes with a missing or invalid setting.
 
 A deployed server must set `ENCORE_LOG=off` and `ENCORE_NOLOG=1`, which turn off Encore's request logs and its runtime's own logs. Encore's request logs hold a line per request with the account that made it, which the privacy policy promises we never keep; the app writes its own log through `backend/lib/log.ts` instead.
 

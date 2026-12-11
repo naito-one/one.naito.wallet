@@ -19,10 +19,14 @@ export async function orBadRequest<T>(promise: Promise<T>): Promise<T> {
 }
 
 /**
- * Add the key the frontend translates `error` with. Only use it for an error a user can cause
+ * Add the key the frontend translates `error` with, and `details` the translation needs. Only use it for an error a user can cause
  */
-export function translated(error: APIError, i18n: ErrorKey): APIError {
-  return error.withDetails({ i18n })
+export function translated(
+  error: APIError,
+  i18n: ErrorKey,
+  details: Record<string, string> = {},
+): APIError {
+  return error.withDetails({ ...details, i18n })
 }
 
 /**

@@ -6,13 +6,15 @@ import { keepStorage } from '~/lib/persistence'
 import { session, signup } from '~/lib/session'
 import getRequestClient from '~/lib/getRequestClient'
 import { buildStore, offlineAllowed } from '~/lib/store'
+import { APIError } from '~/lib/client'
+import { TranslatedError } from '~/lib/errors'
 import { refreshSubscription, subscription } from '~/lib/subscription'
 
 definePageMeta({
   layout: 'logged-out',
 })
 
-const { t } = useI18n()
+const { t, localeProperties } = useI18n()
 const failed = useErrorToast()
 const welcome = useOpenBetaToast()
 const route = useRoute()
@@ -97,10 +99,24 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     void keepStorage()
     welcome(openBetaEnd, freeMonths)
   } catch (e) {
-    failed(t('pages.signup.failed'), e)
+    failed(t('pages.signup.failed'), withLaunchDate(e))
   } finally {
     busy.value = false
   }
+}
+
+/**
+ * Format the launch date of an `openBetaFull` error in the user's language. Returns any other error unchanged
+ */
+function withLaunchDate(e: unknown): unknown {
+  if (!(e instanceof APIError) || e.details?.i18n !== 'openBetaFull') {
+    return e
+  }
+  return new TranslatedError('openBetaFull', e.message, {
+    date: new Date(e.details.launch).toLocaleDateString(
+      localeProperties.value.language,
+    ),
+  })
 }
 
 /**

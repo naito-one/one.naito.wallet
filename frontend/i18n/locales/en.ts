@@ -61,6 +61,11 @@ export default {
     inviteInvalid:
       'This invite link was already used, has expired, or is for another username. Ask for a new one.',
     /**
+     * Shown when signing up during the open beta once every seat of it is taken. {date} is the launch date, when the open beta ends and signing up opens again
+     */
+    openBetaFull:
+      'Every open beta seat is taken. Come back on {date}, when Naito Wallet launches!',
+    /**
      * Shown when cancelling a Bitcoin top-up whose payment was already sent
      */
     depositPaying:

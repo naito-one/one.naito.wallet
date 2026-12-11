@@ -146,7 +146,8 @@ export const signup = api(
     signupLimit.check()
     checkSalt(user.salt)
 
-    const created = await createUser(user, invite)
+    const now = new Date()
+    const created = await createUser(user, invite, now)
     if (created === 'registrationClosed') {
       throw translated(
         APIError.permissionDenied('registration is closed'),
@@ -157,6 +158,13 @@ export const signup = api(
       throw translated(
         APIError.permissionDenied('the invite is unknown, used or expired'),
         'inviteInvalid',
+      )
+    }
+    if (created === 'openBetaFull') {
+      throw translated(
+        APIError.resourceExhausted('every open beta seat is taken'),
+        'openBetaFull',
+        { launch: openBetaEnd(now)!.toISOString() },
       )
     }
     if (created === 'usernameTaken') {

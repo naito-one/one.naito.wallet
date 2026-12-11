@@ -97,6 +97,7 @@ export const ERROR_KEYS = [
   'tooManyRequests',
   'registrationClosed',
   'inviteInvalid',
+  'openBetaFull',
   'depositPaying',
   'network',
   'unknown',

@@ -85,9 +85,11 @@ export class StaleRowError extends Error {}
 
 /**
  * Why `createUser` refused an account. A refusal changes nothing in the database
+ *
+ * `openBetaFull`: every open beta seat is taken. Until the open beta ends, only an invite can sign up
  */
 export type SignupRefusal =
-  'registrationClosed' | 'inviteInvalid' | 'usernameTaken'
+  'registrationClosed' | 'inviteInvalid' | 'usernameTaken' | 'openBetaFull'
 
 /**
  * Returns true if anyone may sign up without an invite. Only `OPEN_REGISTRATION=true` opens registration, so a server without configuration is closed
@@ -108,6 +110,7 @@ export async function createUser(
     return 'registrationClosed'
   }
   const authKeyHash = await sHASH(user.authKey)
+  let refusal: SignupRefusal = 'usernameTaken'
   try {
     return await db.transaction(async (tx) => {
       if (
@@ -136,7 +139,12 @@ export async function createUser(
         tx.rollback()
       }
       // after the insert, so a taken username never waits for the seat row
-      const freeMonths = paymentsOn() ? await takeSeat(tx, now) : null
+      const seat = paymentsOn() ? await takeSeat(tx, now) : null
+      if (seat === 'full' && invite === undefined) {
+        refusal = 'openBetaFull'
+        tx.rollback()
+      }
+      const freeMonths = typeof seat === 'number' ? seat : null
       if (freeMonths !== null) {
         await tx
           .update(users)
@@ -155,7 +163,7 @@ export async function createUser(
   } catch (err) {
     // rolling back gives back the invite we claimed
     if (err instanceof TransactionRollbackError) {
-      return 'usernameTaken'
+      return refusal
     }
     throw err
   }

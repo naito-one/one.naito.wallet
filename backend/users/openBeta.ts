@@ -58,14 +58,14 @@ export function openBetaEnd(now = new Date()): Date | null {
 }
 
 /**
- * Give a new account one of the open beta's seats, if one is left. Returns how many months it gets for free, or null without a seat
+ * Give a new account one of the open beta's seats. Returns how many months it gets for free, 'full' once every seat is taken, or null outside the open beta
  *
  * The seat row stays locked until `tx` ends, so signups take seats one at a time, and a signup rolled back gives its seat back
  */
 export async function takeSeat(
   tx: Executor,
   now: Date,
-): Promise<number | null> {
+): Promise<number | 'full' | null> {
   const beta = configuredOpenBeta()
   if (!beta || beta.end <= now) {
     return null
@@ -80,5 +80,5 @@ export async function takeSeat(
       setWhere: lt(openBeta.seatsTaken, beta.seats),
     })
     .returning({ seatsTaken: openBeta.seatsTaken })
-  return taken ? beta.freeMonths : null
+  return taken ? beta.freeMonths : 'full'
 }
