@@ -406,8 +406,22 @@ async function onConfirm() {
       >
         <UFormField
           required
+          :label="$t('general.username')"
+          :help="$t('pages.settings.changePassword.form.usernameHelp')"
+        >
+          <UInput
+            :model-value="session?.username"
+            autocomplete="username"
+            disabled
+            variant="subtle"
+          />
+        </UFormField>
+
+        <UFormField
+          required
           :label="$t('pages.settings.changePassword.form.password')"
           name="password"
+          class="mt-2"
         >
           <UInput v-model="state.password" type="password" />
         </UFormField>

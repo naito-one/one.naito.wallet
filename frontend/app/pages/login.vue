@@ -89,7 +89,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       </h3>
       <UFormField
         required
-        :label="$t('pages.login.form.username')"
+        :label="$t('general.username')"
         name="username"
         class="mt-6"
       >

@@ -125,6 +125,10 @@ export default {
     unknown: 'Something went wrong',
   } satisfies Record<ErrorKey, string>,
   general: {
+    /**
+     * Label of the username field in the login and signup forms, and of the disabled field showing it in the settings
+     */
+    username: 'Username',
     debts: {
       /**
        * What a debt where the user lent money says, in the debts list and the debt picker. The payee's name is interpolated as {payee}
@@ -787,10 +791,6 @@ export default {
       login: 'Login',
       form: {
         /**
-         * Label of the username field in the login and signup forms
-         */
-        username: 'Username',
-        /**
          * Label of the password field in the login and signup forms
          */
         password: 'Password',
@@ -1179,6 +1179,10 @@ export default {
         description:
           'Changing your password will re-encrypt all your wallets. You will have to send new greeting links to everyone who is sharing a wallet with you to recover access',
         form: {
+          /**
+           * Shown under the disabled username field of the change password form
+           */
+          usernameHelp: 'Your username cannot be changed',
           /**
            * Label of the current password field in the change password form
            */

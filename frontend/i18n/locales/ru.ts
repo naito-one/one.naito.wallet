@@ -123,6 +123,10 @@ export default {
     unknown: 'Что-то пошло не так',
   },
   general: {
+    /**
+     * Label of the username field in the login and signup forms, and of the disabled field showing it in the settings
+     */
+    username: 'Имя пользователя',
     debts: {
       /**
        * What a debt where the user lent money says, in the debts list and the debt picker. The payee's name is interpolated as {payee}
@@ -782,10 +786,6 @@ export default {
        */
       login: 'Вход',
       form: {
-        /**
-         * Label of the username field in the login and signup forms
-         */
-        username: 'Имя пользователя',
         /**
          * Label of the password field in the login and signup forms
          */

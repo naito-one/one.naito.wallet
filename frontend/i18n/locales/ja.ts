@@ -125,6 +125,10 @@ export default {
     unknown: '問題が発生しました',
   },
   general: {
+    /**
+     * Label of the username field in the login and signup forms, and of the disabled field showing it in the settings
+     */
+    username: 'ユーザー名',
     debts: {
       /**
        * What a debt where the user lent money says, in the debts list and the debt picker. The payee's name is interpolated as {payee}
@@ -778,10 +782,6 @@ export default {
        */
       login: 'ログイン',
       form: {
-        /**
-         * Label of the username field in the login and signup forms
-         */
-        username: 'ユーザー名',
         /**
          * Label of the password field in the login and signup forms
          */

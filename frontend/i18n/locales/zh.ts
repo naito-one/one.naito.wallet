@@ -118,6 +118,10 @@ export default {
     unknown: '出了点问题',
   },
   general: {
+    /**
+     * Label of the username field in the login and signup forms, and of the disabled field showing it in the settings
+     */
+    username: '用户名',
     debts: {
       /**
        * What a debt where the user lent money says, in the debts list and the debt picker. The payee's name is interpolated as {payee}
@@ -762,10 +766,6 @@ export default {
        */
       login: '登录',
       form: {
-        /**
-         * Label of the username field in the login and signup forms
-         */
-        username: '用户名',
         /**
          * Label of the password field in the login and signup forms
          */
