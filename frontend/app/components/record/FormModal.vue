@@ -19,7 +19,11 @@ import {
   type DebtRecordInput,
   insertDebtWithRecord,
   insertRecordOnDebt,
+  insertDebt,
   linkDebt,
+  myPart,
+  shareTotal,
+  sharesError,
 } from '~/lib/debts'
 import { insertLabels, type NewLabel } from '~/lib/labels'
 import {
@@ -43,6 +47,7 @@ import {
 import {
   deletePlanned,
   insertPlanned,
+  loadPlannedShares,
   type PlannedInput,
   plannedZone,
   StartDateError,
@@ -56,6 +61,8 @@ import {
   insertRecord,
   insertTransfer,
   loadRecordPair,
+  loadRecordShares,
+  type RecordShare,
   moveSamePayee,
   samePayeeRecords,
   writeRecord,
@@ -72,13 +79,14 @@ import {
   coercedString,
   isPositive,
   getControlColors,
+  noOpenAutoFocus,
   nameColor,
   runAfterRedraw,
   toSRGB,
   useBlackText,
 } from '~/utils'
 import type { LocalTx } from '~/sync/store'
-import { CategoryPicker, ItemPicker } from '#components'
+import type { NewShareDebt, ShareRow } from './Shares.vue'
 
 const props = defineProps<{
   walletId: string
@@ -126,9 +134,28 @@ const props = defineProps<{
    */
   debtId?: string | null
   /**
+   * Whether a new entry starts as a planned payment settling the debt of `debtId`, a month from now
+   */
+  planRepayment?: boolean
+  /**
+   * Whether a new entry on the debt of `debtId` starts on the Settle tab, with the amount bringing the debt back to zero
+   */
+  settle?: boolean
+  /**
+   * Whether the form starts with an empty debt share, to split the entry with someone
+   */
+  withShare?: boolean
+  /**
    * Whether to confirm an entry dated in the past, because it becomes a record instead of a planned payment
    */
   warnIfPast?: boolean
+}>()
+
+const emit = defineEmits<{
+  /**
+   * The user deleted the record or planned payment, and the modal closed
+   */
+  deleted: []
 }>()
 
 const open = defineModel<boolean>('open', { required: true })
@@ -200,9 +227,18 @@ interface FormState {
   datetime: string
   labelIds: string[]
   debtId: string | null
+  /**
+   * Debt shares of the entry. Its amount is then the total, see `myPart`
+   */
+  shares: ShareRow[]
 }
 
 const state = reactive<FormState>(blank())
+
+/**
+ * Debts the user created in a share's person picker
+ */
+const newShareDebts = ref<NewShareDebt[]>([])
 
 /**
  * Amounts of the edited record as we filled them in. An amount the user leaves as it is keeps all its decimals
@@ -346,33 +382,56 @@ const transferItems = computed(() => [
   ...accountItems.value,
   { value: OUTSIDE, label: t('general.outside') },
 ])
-const kindItems = computed(() =>
-  onDebt.value
-    ? ([
-        {
-          value: 'income',
-          label: t('pages.wallets-walletId-debts.borrowed'),
-        },
-        {
-          value: 'expense',
-          label: t('pages.wallets-walletId-debts.lent'),
-        },
-      ] as const)
-    : ([
-        {
-          value: 'income',
-          label: t('components.recordFormModal.kinds.income'),
-        },
-        {
-          value: 'expense',
-          label: t('components.recordFormModal.kinds.expense'),
-        },
+/**
+ * Kinds the tabs offer. A transfer can't be on a debt or shared with one
+ */
+const kindItems = computed(() => [
+  { value: 'income', label: t('components.recordFormModal.kinds.income') },
+  { value: 'expense', label: t('components.recordFormModal.kinds.expense') },
+  ...(onDebt.value || state.shares.length > 0
+    ? []
+    : [
         {
           value: 'transfer',
           label: t('components.recordFormModal.kinds.transfer'),
         },
-      ] as const),
-)
+      ]),
+  ...(settleable.value
+    ? [{ value: 'settle', label: t('components.recordFormModal.kinds.settle') }]
+    : []),
+])
+
+/**
+ * Whether the Settle tab is chosen. The kind and amount then follow the balance of the debt
+ */
+const settlingDebt = ref(false)
+
+/**
+ * Chosen tab of the kind tabs
+ */
+const kindTab = computed({
+  get: () => (settlingDebt.value ? 'settle' : state.kind),
+  set: (value: string) => {
+    settlingDebt.value = value === 'settle'
+    if (value !== 'settle') {
+      state.kind = value as FormState['kind']
+    }
+  },
+})
+
+watchEffect(() => {
+  if (!settlingDebt.value) {
+    return
+  }
+  const amount = settleable.value ? settling(settleable.value) : null
+  if (!amount) {
+    settlingDebt.value = false
+    return
+  }
+  state.kind = amount.kind
+  state.amount = amount.amount
+  filled.value.amount = amount.amount
+})
 /**
  * Categories the picker offers, without the transfers category
  */
@@ -421,22 +480,22 @@ const formSchema = computed(() =>
             z.string().refine(isPositive, { error: t('validation.positive') }),
           )
         : z.unknown(),
-      // a recurring payment needs a description, its name in the list
       payee: onNewDebt.value
         ? coercedString.pipe(
             z.string().nonempty({ error: t('validation.nonempty') }),
           )
         : coercedString,
-      description: state.recurring
-        ? coercedString.pipe(
-            z.string().nonempty({ error: t('validation.nonempty') }),
-          )
-        : coercedString,
-      // empty keeps the start date of an edited planned payment
+      description: coercedString,
+      // empty keeps the start date of an edited planned payment. A record can't be in the future, only a new entry becomes a planned payment
       datetime: editingPlanned.value
         ? coercedString
         : coercedString.pipe(
-            z.string().nonempty({ error: t('validation.nonempty') }),
+            z
+              .string()
+              .nonempty({ error: t('validation.nonempty') })
+              .refine(() => !recordOnly.value || !future.value, {
+                error: t('validation.notFuture'),
+              }),
           ),
       labelIds: z.array(z.string()),
       autoValidate: z.boolean(),
@@ -465,8 +524,93 @@ const formSchema = computed(() =>
         error: t('components.recordFormModal.sameSide'),
         path: ['toAccountId'],
       },
-    ),
+    )
+    .superRefine((_, context) => {
+      const error = sharesProblem()
+      if (error) {
+        context.addIssue({ code: 'custom', message: error, path: ['shares'] })
+      }
+    }),
 )
+
+/**
+ * Debt shares to store with the entry. An entry on a debt or a transfer has none
+ */
+const shareRows = computed(() =>
+  transfer.value || onDebt.value ? [] : state.shares,
+)
+
+/**
+ * Signed amounts of the shares, negative when the person owes me. Null while a row has no person or no amount
+ */
+const shares = computed((): RecordShare[] | null => {
+  const decimals = accountsById.value.get(state.accountId)?.decimals
+  const read: RecordShare[] = []
+  for (const row of shareRows.value) {
+    const text = row.amount ? readDecimal(row.amount) : null
+    if (!row.debtId || text === null || !isPositive(text)) {
+      return null
+    }
+    const amount = toMoney(text, decimals)
+    read.push({
+      debtId: row.debtId,
+      value: row.owesMe ? negateMoney(amount) : amount,
+    })
+  }
+  return read
+})
+
+/**
+ * Whether the user tried to save since the form opened. Missing shares fields are only pointed out from then on
+ */
+const triedSaving = ref(false)
+
+/**
+ * Message shown beside the shares. A missing person or amount waits for a save attempt, so a row being filled in isn't flagged
+ */
+const sharesMessage = computed(() => {
+  if (shareRows.value.length === 0) {
+    return undefined
+  }
+  if (shares.value === null && !triedSaving.value) {
+    return undefined
+  }
+  return sharesProblem() ?? undefined
+})
+
+/**
+ * Message of what is wrong with the shares, or null when they can be stored
+ */
+function sharesProblem() {
+  if (shares.value === null) {
+    return t('components.recordShares.incomplete')
+  }
+  const debtIds = shares.value.map((share) => share.debtId)
+  if (new Set(debtIds).size < debtIds.length) {
+    return t('components.recordShares.twice')
+  }
+  if (shares.value.length === 0) {
+    return null
+  }
+  const error = sharesError(
+    value.value,
+    shares.value.map((share) => share.value),
+  )
+  return error ? t(`components.recordShares.${error}`) : null
+}
+
+/**
+ * My part of the entry, the amount stored on it once the shares are taken out. Null while an amount can't be read
+ */
+const part = computed(() => {
+  if (shares.value === null || readDecimal(state.amount || '0') === null) {
+    return null
+  }
+  return myPart(
+    value.value,
+    shares.value.map((share) => share.value),
+  )
+})
 
 /**
  * Format a moment for a `datetime-local` input, without zone or seconds
@@ -495,11 +639,43 @@ function blank(): FormState {
     autoValidate: false,
     payee: debt?.payee ?? '',
     description: debt?.description ?? '',
-    datetime: localInput(DateTime.now()),
+    datetime: localInput(
+      props.planRepayment ? DateTime.now().plus({ months: 1 }) : DateTime.now(),
+    ),
     labelIds: [],
     debtId: props.newDebt ? NEW_DEBT : (props.debtId ?? null),
+    shares: props.withShare ? [emptyShare()] : [],
   }
 }
+
+function emptyShare(): ShareRow {
+  return { key: crypto.randomUUID(), debtId: null, amount: '', owesMe: true }
+}
+
+/**
+ * Get the kind and amount of an entry that brings the balance of `debt` back to zero. Null when it is already zero
+ */
+function settling(debt: DebtWithBalance) {
+  const sign = moneySign(debt.balance)
+  if (sign === 0) {
+    return null
+  }
+  return {
+    // a negative balance is money I lent. Settling it brings money in
+    kind: sign < 0 ? ('income' as const) : ('expense' as const),
+    amount: moneyText(debt.balance).replace(/^-/, ''),
+  }
+}
+
+/**
+ * Debt a new entry settles on the Settle tab. Null when the form doesn't offer it
+ */
+const settleable = computed(() => {
+  const debt = props.debts.find((one) => one.id === debtLink.value)
+  return !props.record && !schedule.value && debt && settling(debt)
+    ? debt
+    : null
+})
 
 /**
  * Fill the form from a planned payment, an occurrence or a record
@@ -547,6 +723,53 @@ function fill(source: {
 }
 
 /**
+ * Show the stored shares of the entry, with the total in the amount field
+ *
+ * @param part My part, the stored value of the entry
+ */
+function fillShares(part: Money, shares: RecordShare[]) {
+  if (shares.length === 0) {
+    state.shares = props.withShare ? [emptyShare()] : []
+    return
+  }
+  state.shares = shares.map((share) => ({
+    key: crypto.randomUUID(),
+    debtId: share.debtId,
+    amount: moneyText(share.value).replace(/^-/, ''),
+    owesMe: moneySign(share.value) < 0,
+  }))
+  state.amount = moneyText(
+    shareTotal(
+      part,
+      shares.map((share) => share.value),
+    ),
+  ).replace(/^-/, '')
+  filled.value.amount = state.amount
+}
+
+/**
+ * Load the shares of an entry and show them. The form shows as filling until they arrive
+ */
+function loadShares(
+  owner: object,
+  part: Money,
+  load: () => Promise<RecordShare[]>,
+) {
+  filling.value = true
+  void load()
+    .then((shares) => {
+      if (props.record === owner || schedule.value === owner) {
+        fillShares(part, shares)
+      }
+    })
+    .finally(() => {
+      if (props.record === owner || schedule.value === owner) {
+        filling.value = false
+      }
+    })
+}
+
+/**
  * Whether the form still waits for the values of the edited record
  */
 const filling = ref(false)
@@ -565,11 +788,14 @@ function addLabel(name: string) {
 }
 
 watch(open, () => {
+  triedSaving.value = false
   Object.assign(state, blank())
   filled.value = { amount: null, toAmount: null }
   newLabels.value = []
+  newShareDebts.value = []
   filling.value = false
   startDateError.value = undefined
+  settlingDebt.value = Boolean(props.settle || props.planRepayment)
 
   const planned = props.planned
   if (planned) {
@@ -580,6 +806,7 @@ watch(open, () => {
     // empty keeps the start date. the current one shows as placeholder
     state.datetime = ''
     resetExchange()
+    loadShares(planned, planned.value, () => loadPlannedShares(planned.id))
     return
   }
 
@@ -589,8 +816,15 @@ watch(open, () => {
     state.recurring = occurrence.planned.recurrenceRule !== null
     keepRule(occurrence.planned)
     state.autoValidate = occurrence.planned.autoValidate
-    state.datetime = localInput(DateTime.fromJSDate(occurrence.date))
+    // validating early records the payment now, since a record can't be in the future
+    const now = new Date()
+    state.datetime = localInput(
+      DateTime.fromJSDate(occurrence.date < now ? occurrence.date : now),
+    )
     resetExchange()
+    loadShares(occurrence.planned, occurrence.planned.value, () =>
+      loadPlannedShares(occurrence.planned.id),
+    )
     return
   }
 
@@ -601,6 +835,9 @@ watch(open, () => {
   }
   if (!record.transferId) {
     fillRecord(record, null)
+    if (!record.debtId) {
+      loadShares(record, record.value, () => loadRecordShares(record))
+    }
     return
   }
   // the other account of a transfer record is on its other half
@@ -637,6 +874,11 @@ function fillRecord(record: schema.Record, pair: schema.Record | null) {
     editExchange('toAmount', state.toAmount)
   }
 }
+
+/**
+ * Whether the form can only store a record, which can't be in the future
+ */
+const recordOnly = computed(() => validating.value || Boolean(props.record))
 
 /**
  * Whether the user can't switch between one-time and recurring, because the form edits a planned payment or one of its records
@@ -759,14 +1001,23 @@ function chooseRecurrence(recurrence: Recurrence) {
 
 const busy = ref(false)
 const confirmingDelete = ref(false)
-const confirmingPast = ref(false)
-const confirmingCounted = ref(false)
+/**
+ * Which date the user confirms: a past one recording an entry meant to be planned, or a future one planning a record
+ */
+const confirmingDate = ref<'past' | 'future' | null>(null)
+const confirmingDateOpen = computed({
+  get: () => confirmingDate.value !== null,
+  set: (value) => {
+    if (!value) {
+      confirmingDate.value = null
+    }
+  },
+})
 const pickingFrom = ref(false)
 const pickingTo = ref(false)
 const pickingRecurrence = ref(false)
 useModalHistory(confirmingDelete)
-useModalHistory(confirmingPast)
-useModalHistory(confirmingCounted)
+useModalHistory(confirmingDateOpen)
 const startDateError = ref<string | undefined>()
 const form = useRevalidatedForm(state)
 
@@ -1015,7 +1266,7 @@ function debtRecordFields(): DebtRecordInput {
   return {
     accountId: sides.value.accountId,
     labelIds: state.labelIds,
-    value: sides.value.value,
+    value: part.value ?? sides.value.value,
     description: state.description || null,
     datetime: DateTime.fromISO(state.datetime).toJSDate(),
   }
@@ -1039,8 +1290,9 @@ function plannedFields(): Omit<PlannedInput, 'debtId'> {
     toAccountId: sides.value.toAccountId,
     categoryId,
     labelIds: state.labelIds,
-    value: sides.value.value,
+    value: part.value ?? sides.value.value,
     payee: state.payee || null,
+    shares: shares.value!,
     description: state.description || null,
     startDate: startDate.value,
     recurrenceRule: state.recurring ? rule.value : null,
@@ -1049,26 +1301,26 @@ function plannedFields(): Omit<PlannedInput, 'debtId'> {
 }
 
 /**
- * Whether saving asks the user if the account's balance already counts the new debt. Only asked on the debts page
+ * Whether a new entry is meant to be a planned payment, so a past date needs confirming
  */
-const askingCounted = computed(
-  () => Boolean(props.newDebt) && onNewDebt.value && !planning.value,
-)
+const meantPlanned = computed(() => props.warnIfPast || props.planRepayment)
 
 async function onSubmit() {
+  const fresh = !props.record && !schedule.value
   // a past date stores a record instead of the planned payment
-  if (props.warnIfPast && !planning.value) {
-    confirmingPast.value = true
+  if (fresh && meantPlanned.value && !planning.value) {
+    confirmingDate.value = 'past'
     return
   }
-  if (askingCounted.value) {
-    confirmingCounted.value = true
+  // a future date plans the record. Choosing a recurrence already says so
+  if (fresh && !meantPlanned.value && planning.value && !state.recurring) {
+    confirmingDate.value = 'future'
     return
   }
-  await save(false)
+  await save()
 }
 
-async function save(alreadyCounted: boolean) {
+async function save() {
   if (busy.value) {
     return
   }
@@ -1077,9 +1329,8 @@ async function save(alreadyCounted: boolean) {
   // make sure we draw the submit button as loading before we start doing the work
   await runAfterRedraw()
   try {
-    await store(alreadyCounted)
-    confirmingPast.value = false
-    confirmingCounted.value = false
+    await store()
+    confirmingDate.value = null
     open.value = false
   } catch (e) {
     if (e instanceof StartDateError) {
@@ -1099,7 +1350,7 @@ async function save(alreadyCounted: boolean) {
   }
 }
 
-async function store(alreadyCounted: boolean) {
+async function store() {
   const record = props.record
   await db.transaction(async (tx) => {
     await insertLabels(
@@ -1107,7 +1358,7 @@ async function store(alreadyCounted: boolean) {
       props.walletId,
       newLabels.value.filter((label) => state.labelIds.includes(label.id)),
     )
-    await write(tx, alreadyCounted)
+    await write(tx)
   })
   if (props.occurrence || record?.plannedId) {
     await syncSchedule()
@@ -1117,10 +1368,21 @@ async function store(alreadyCounted: boolean) {
   }
 }
 
-async function write(tx: LocalTx, alreadyCounted: boolean) {
+async function write(tx: LocalTx) {
   const link = onNewDebt.value
     ? { payee: state.payee, description: state.description || null }
     : debtLink.value
+  const used = new Set(shares.value!.map((share) => share.debtId))
+  for (const debt of newShareDebts.value) {
+    if (used.has(debt.id)) {
+      await insertDebt(
+        tx,
+        props.walletId,
+        { payee: debt.payee, description: state.description || null },
+        debt.id,
+      )
+    }
+  }
 
   if (props.planned) {
     await writePlanned(tx, props.planned, {
@@ -1136,6 +1398,7 @@ async function write(tx: LocalTx, alreadyCounted: boolean) {
       debtId: await linkDebt(tx, props.walletId, link),
       toAccountId: sides.value.toAccountId,
       toValue: toValue.value,
+      shares: shares.value!,
     })
     return
   }
@@ -1147,6 +1410,7 @@ async function write(tx: LocalTx, alreadyCounted: boolean) {
       debtId: await linkDebt(tx, props.walletId, link),
       toAccountId: sides.value.toAccountId,
       toValue: toValue.value,
+      shares: shares.value!,
     }
     // the record becomes the first occurrence of a new planned payment
     if (!record.plannedId && state.recurring) {
@@ -1179,7 +1443,6 @@ async function write(tx: LocalTx, alreadyCounted: boolean) {
       props.walletId,
       { payee: state.payee, description: state.description || null },
       debtRecordFields(),
-      alreadyCounted,
     )
     return
   }
@@ -1190,7 +1453,7 @@ async function write(tx: LocalTx, alreadyCounted: boolean) {
     })
     return
   }
-  await insertRecord(tx, fields)
+  await insertRecord(tx, fields, { shares: shares.value! })
 }
 
 /**
@@ -1277,12 +1540,24 @@ async function onDelete() {
     }
     confirmingDelete.value = false
     open.value = false
+    emit('deleted')
   } catch (e) {
-    failed(t('components.recordFormModal.deleteFailed'), e)
+    failed(
+      props.planned
+        ? t('components.recordFormModal.deletePlannedFailed')
+        : t('components.recordFormModal.deleteFailed'),
+      e,
+    )
   } finally {
     busy.value = false
   }
 }
+
+const deleteLabel = computed(() =>
+  props.planned
+    ? t('components.recordFormModal.deletePlanned')
+    : t('components.recordFormModal.delete'),
+)
 
 const title = computed(() => {
   if (props.planned) {
@@ -1310,6 +1585,22 @@ const title = computed(() => {
 })
 
 const md = useBreakpoint('md')
+
+/**
+ * Label of the date field. A new entry in the future becomes a planned payment
+ */
+const dateLabel = computed(() => {
+  if (!planning.value || recordOfPlanned.value) {
+    return t('components.recordFormModal.datetime')
+  }
+  return state.recurring
+    ? t('components.recordFormModal.startDate')
+    : t('components.recordFormModal.futureDate')
+})
+
+const [DefineDebtPicker, ReuseDebtPicker] = createReusableTemplate()
+// the button of the category or destination account picker, whichever the kind uses
+const [DefineToButton, ReuseToButton] = createReusableTemplate()
 
 const currency = computed(
   () =>
@@ -1383,6 +1674,7 @@ watch(
     :fullscreen="!md"
     v-model:open="open"
     :close="false"
+    :content="noOpenAutoFocus"
     :ui="{ content: 'pt-0', body: 'p-0! pb-(--safe-bottom)!' }"
   >
     <template #body>
@@ -1392,6 +1684,7 @@ watch(
         :state="state"
         class="relative flex min-h-full flex-col"
         @submit="onSubmit"
+        @error="triedSaving = true"
       >
         <div
           class="transition-[opacity,filter]"
@@ -1427,15 +1720,13 @@ watch(
                   class="flex h-12 grow cursor-pointer items-center justify-center outline-current/50 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2"
                   :style="{
                     backgroundColor:
-                      state.kind !== kind.value
-                        ? controlsColor.darker
-                        : undefined,
+                      kindTab !== kind.value ? controlsColor.darker : undefined,
                   }"
                   @pointerup="focusAmount"
                 >
                   <input
                     class="sr-only"
-                    v-model="state.kind"
+                    v-model="kindTab"
                     :value="kind.value"
                     type="radio"
                     name="kind"
@@ -1477,12 +1768,17 @@ watch(
               <input
                 ref="amountInput"
                 class="min-w-0 grow [appearance:textfield] border-0 border-b-2 border-current/25 bg-transparent text-end focus:border-current/60 focus:ring-0 focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                :class="exchanging ? 'px-1' : 'ps-2 pe-[15%]'"
+                :class="[
+                  exchanging ? 'px-1' : 'ps-2 pe-[15%]',
+                  // the Settle tab fixes the amount, so it doesn't look like a field
+                  { 'border-transparent!': settlingDebt },
+                ]"
                 :style="{ fontSize: `${fontSize}px` }"
                 :aria-label="$t('general.amount')"
                 id="amount"
                 name="amount"
                 v-model="state.amount"
+                :readonly="settlingDebt"
                 type="text"
                 @input="
                   editExchange(
@@ -1593,27 +1889,7 @@ watch(
             </li>
             <!-- category / to account -->
             <li class="flex grow basis-0" v-if="!onDebt">
-              <component
-                :is="transfer ? ItemPicker : CategoryPicker"
-                v-model:open="pickingTo"
-                v-bind="
-                  transfer
-                    ? {
-                        modelValue: state.toAccountId,
-                        items: transferItems,
-                        title: toLabel,
-                      }
-                    : {
-                        modelValue: state.categoryId,
-                        categories: chosenCategories,
-                        title: toLabel,
-                      }
-                "
-                @update:model-value="
-                  (id: string | null) =>
-                    transfer ? chooseTo(id) : chooseCategory(id)
-                "
-              >
+              <DefineToButton>
                 <UTooltip
                   :open="!pickingTo && Boolean(toError)"
                   :text="toError"
@@ -1637,18 +1913,34 @@ watch(
                     }}</span>
                   </button>
                 </UTooltip>
-              </component>
+              </DefineToButton>
+              <ItemPicker
+                v-if="transfer"
+                v-model:open="pickingTo"
+                :model-value="state.toAccountId"
+                :items="transferItems"
+                :title="toLabel"
+                @update:model-value="chooseTo"
+              >
+                <ReuseToButton />
+              </ItemPicker>
+              <CategoryPicker
+                v-else
+                v-model:open="pickingTo"
+                :model-value="state.categoryId"
+                :categories="chosenCategories"
+                :title="toLabel"
+                @update:model-value="chooseCategory"
+              >
+                <ReuseToButton />
+              </CategoryPicker>
             </li>
           </ul>
         </div>
 
         <!-- elements that have standard padding -->
         <div class="flex grow flex-col p-4 sm:p-6">
-          <UFormField
-            :label="$t('general.description')"
-            :required="state.recurring"
-            name="description"
-          >
+          <UFormField :label="$t('general.description')" name="description">
             <!-- the planned payment sets the description of its records -->
             <UInput
               v-model="state.description"
@@ -1660,7 +1952,7 @@ watch(
           </UFormField>
 
           <UFormField
-            :label="$t('general.payee')"
+            :label="onDebt ? $t('general.person') : $t('general.payee')"
             :required="onDebt"
             name="payee"
             class="mt-2"
@@ -1675,11 +1967,7 @@ watch(
 
           <UFormField
             :required="!editingPlanned"
-            :label="
-              planning && !recordOfPlanned
-                ? $t('components.recordFormModal.startDate')
-                : $t('components.recordFormModal.datetime')
-            "
+            :label="dateLabel"
             :description="
               editingPlanned
                 ? $t('components.recordFormModal.startDateHelp')
@@ -1692,6 +1980,7 @@ watch(
             <DateInput
               v-model="state.datetime"
               type="datetime-local"
+              :max="recordOnly ? localInput(DateTime.now()) : undefined"
               :placeholder="
                 planned
                   ? localInput(DateTime.fromJSDate(planned.startDate))
@@ -1769,12 +2058,12 @@ watch(
             />
           </UFormField>
 
-          <!-- debt controls -->
-          <div class="mt-4 flex gap-2">
+          <DefineDebtPicker>
             <ItemPicker
               :model-value="state.debtId"
               :items="debtItems"
               :title="$t('components.recordFormModal.linkDebt')"
+              class="min-w-0 grow basis-0"
               @update:model-value="chooseDebt"
             >
               <template #item="{ item }">
@@ -1818,9 +2107,29 @@ watch(
                 </UButton>
               </UTooltip>
             </ItemPicker>
+          </DefineDebtPicker>
 
+          <!-- an entry is either split or on a debt. Splitting needs every row, so the debt button moves aside -->
+          <RecordShares
+            v-if="!onDebt"
+            v-model="state.shares"
+            v-model:new-debts="newShareDebts"
+            :debts="debts"
+            :part="part"
+            :currency="currency"
+            :decimals="accountsById.get(state.accountId)?.decimals ?? 2"
+            :error="sharesMessage"
+            :show-missing="triedSaving"
+            :disabled="transfer"
+            class="mt-4"
+          >
+            <template #aside>
+              <ReuseDebtPicker />
+            </template>
+          </RecordShares>
+          <div v-else class="mt-4 flex gap-2">
+            <ReuseDebtPicker />
             <IconButton
-              v-if="onDebt"
               type="button"
               :label="$t('components.recordFormModal.unlinkDebt')"
               square
@@ -1828,7 +2137,6 @@ watch(
               color="neutral"
               variant="soft"
               @click="state.debtId = null"
-              :disabled="transfer"
             />
           </div>
 
@@ -1852,7 +2160,7 @@ watch(
             <IconButton
               v-if="record || planned"
               type="button"
-              :label="$t('components.recordFormModal.delete')"
+              :label="deleteLabel"
               :tooltip="{ content: { side: 'top' } }"
               square
               class="ms-auto rounded-full p-5 shadow-lg"
@@ -1880,66 +2188,38 @@ watch(
   </UModal>
 
   <UModal
-    v-model:open="confirmingPast"
-    :title="$t('components.recordFormModal.pastTitle')"
+    v-model:open="confirmingDateOpen"
+    :title="
+      confirmingDate === 'future'
+        ? $t('components.recordFormModal.futureTitle')
+        : $t('components.recordFormModal.pastTitle')
+    "
   >
     <template #body>
-      <p>{{ $t('components.recordFormModal.pastWarning') }}</p>
+      <p>
+        {{
+          confirmingDate === 'future'
+            ? $t('components.recordFormModal.futureWarning')
+            : $t('components.recordFormModal.pastWarning')
+        }}
+      </p>
       <div class="mt-6 flex gap-2">
         <UButton
           color="neutral"
           block
           variant="soft"
-          @click="confirmingPast = false"
+          @click="confirmingDate = null"
         >
           {{ $t('general.cancel') }}
         </UButton>
-        <UButton block :loading="busy" @click="save(false)">
+        <UButton block :loading="busy" @click="save">
           {{ $t('general.confirm') }}
         </UButton>
       </div>
     </template>
   </UModal>
 
-  <UModal
-    v-model:open="confirmingCounted"
-    :title="$t('components.recordFormModal.countedTitle')"
-  >
-    <template #body>
-      <p>{{ $t('components.recordFormModal.countedQuestion') }}</p>
-      <div class="mt-6 flex flex-col gap-2">
-        <UTooltip
-          arrow
-          :text="$t('components.recordFormModal.changeBalanceTooltip')"
-        >
-          <UButton block :loading="busy" color="secondary" @click="save(false)">
-            {{ $t('components.recordFormModal.changeBalance') }}
-          </UButton>
-        </UTooltip>
-        <UTooltip
-          arrow
-          :text="$t('components.recordFormModal.alreadyCountedTooltip')"
-        >
-          <UButton block :loading="busy" color="secondary" @click="save(true)">
-            {{ $t('components.recordFormModal.alreadyCounted') }}
-          </UButton>
-        </UTooltip>
-        <UButton
-          color="neutral"
-          block
-          variant="soft"
-          @click="confirmingCounted = false"
-        >
-          {{ $t('general.cancel') }}
-        </UButton>
-      </div>
-    </template>
-  </UModal>
-
-  <UModal
-    v-model:open="confirmingDelete"
-    :title="$t('components.recordFormModal.delete')"
-  >
+  <UModal v-model:open="confirmingDelete" :title="deleteLabel">
     <template #body>
       <p>
         {{
@@ -1960,7 +2240,7 @@ watch(
           {{ $t('general.cancel') }}
         </UButton>
         <UButton color="error" block :loading="busy" @click="onDelete">
-          {{ $t('components.recordFormModal.delete') }}
+          {{ deleteLabel }}
         </UButton>
       </div>
     </template>

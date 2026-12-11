@@ -86,6 +86,9 @@ function clearSearch() {
   text.value = ''
 }
 
+// from sm, the clear button shows its label, so it needs no tooltip
+const labelShown = useBreakpoint('sm')
+
 function clear() {
   search.value = ''
   emit('clear')
@@ -239,6 +242,7 @@ const [DefineBar, ReuseBar] = createReusableTemplate()
       <IconButton
         v-if="slots.drawer"
         :label="$t('components.filterBar.clear')"
+        :tooltip="{ disabled: labelShown }"
         color="warning"
         variant="soft"
         icon="material-symbols:filter-list-off-rounded"

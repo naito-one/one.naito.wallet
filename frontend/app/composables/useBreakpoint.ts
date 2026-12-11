@@ -3,7 +3,7 @@
  *
  * A media query can't read a `var()`, so we resolve the breakpoint from the root element, where `main.css` exposes it
  */
-export default function useBreakpoint(name: 'md' | 'lg') {
+export default function useBreakpoint(name: 'sm' | 'md' | 'lg') {
   return useMediaQuery(
     () =>
       `(min-width: ${getComputedStyle(document.documentElement).getPropertyValue(`--breakpoint-${name}`)})`,

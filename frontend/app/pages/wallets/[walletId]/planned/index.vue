@@ -146,10 +146,7 @@ const creating = ref(false)
     />
 
     <ul v-if="loading && inTab.length === 0" class="w-full">
-      <li class="p-2">
-        <PlannedSkeleton />
-      </li>
-      <li class="p-2">
+      <li v-for="n in 5" :key="n" class="p-2">
         <PlannedSkeleton />
       </li>
     </ul>

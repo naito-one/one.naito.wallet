@@ -1495,31 +1495,6 @@ export default {
        * Tooltip of the button at the end of the debts page that opens the modal creating a debt, while the wallet has an account
        */
       createTooltip: '貸したお金や借りたお金を、返済されるまで管理します',
-      /**
-       * Button of the modal opened by "Create debt". Opens the form of a new record booked on a new debt
-       */
-      fromNewRecord: '新しい記録から',
-      /**
-       * Tooltip of the "From a new record" button of the modal opened by "Create debt"
-       */
-      fromNewRecordTooltip: '貸し借りしたお金を今記録し、その債務を作成します',
-      /**
-       * Button of the modal opened by "Create debt". Goes to the list of records, where the user links one of them to a new debt
-       */
-      fromExistingRecord: '既存の記録から',
-      /**
-       * Tooltip of the "From an existing record" button of the modal opened by "Create debt"
-       */
-      fromExistingRecordTooltip: '作成済みの記録を選んで、その債務を作成します',
-      /**
-       * Title of the notification shown on the list of records after the user chose to create a debt from an existing record
-       */
-      pickRecordTitle: '記録を選択',
-      /**
-       * Text of the notification shown on the list of records after the user chose to create a debt from an existing record. "Link to a debt" and "New debt" are the labels of the buttons in the record's form
-       */
-      pickRecordHelp:
-        '債務の起点となる記録を開き、「債務にリンク」、「新しい債務」の順に選んでください。',
     },
     'wallets-walletId-debts-debtId': {
       /**
@@ -2021,31 +1996,6 @@ export default {
        * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
        */
       pastTitle: 'この日付は過ぎています',
-      /**
-       * Title of the modal asking, when creating a debt from the debts page, whether the account's balance already includes the debt
-       */
-      countedTitle: '残高は最新ですか?',
-      /**
-       * Paragraph of the modal asking, when creating a debt from the debts page, whether the account's balance already includes the debt
-       */
-      countedQuestion:
-        'この債務は、既に口座の残高に反映されていますか?反映されていない場合、残高が変わります。',
-      /**
-       * Button of the modal asking whether the balance includes the debt. Stores the debt without changing the account's balance
-       */
-      alreadyCounted: '反映済み',
-      /**
-       * Tooltip of the "Already counted" button of the modal asking whether the balance includes the debt
-       */
-      alreadyCountedTooltip: '債務を保存し、口座の残高はそのままにします',
-      /**
-       * Button of the modal asking whether the balance includes the debt. Stores the debt and changes the account's balance by its amount
-       */
-      changeBalance: '残高を変更',
-      /**
-       * Tooltip of the "Change the balance" button of the modal asking whether the balance includes the debt
-       */
-      changeBalanceTooltip: '債務を保存し、その金額だけ口座の残高を変更します',
       /**
        * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
        */

@@ -5,8 +5,14 @@ import {
   CHART_COLORS,
   type ChartConfiguration,
 } from '~/lib/chart'
-import { categorySubtree } from '~/lib/categories'
-import { addMoney, moneyToNumber, negateMoney, ZERO_MONEY } from '~/lib/money'
+import { categorySubtree, debtCategoryKey } from '~/lib/categories'
+import {
+  addMoney,
+  type Money,
+  moneyToNumber,
+  negateMoney,
+  ZERO_MONEY,
+} from '~/lib/money'
 import type { RecordFilter } from '~/lib/recordFilter'
 import { bucketsOf } from '~/lib/spans'
 import { convertMoney, rateInMain } from '~/lib/rates'
@@ -22,15 +28,26 @@ const props = defineProps<{
 const { t, locale } = useI18n()
 const numberLocale = useNumberLocale()
 
-const { unsettledBetween, queries } = useWalletPlanned(() => props.walletId)
+const { unsettledBetween, sharesByPlanned, queries } = useWalletPlanned(
+  () => props.walletId,
+)
 
-// every query `unsettledBetween` reads, so the charts draw once with every payment
+// every query the occurrences read, so the charts draw once with every payment
 const loading = useFirstSync(
-  ['planned', 'planned_entries', 'records'],
+  ['planned', 'planned_shares', 'planned_entries', 'records'],
   queries.planned,
+  queries.shares,
   queries.entries,
   queries.records,
 )
+
+/**
+ * Id of the category a debt share is recorded under, by the sign of its value
+ */
+function shareCategory(value: Money) {
+  const key = debtCategoryKey(value)
+  return props.view.categories.find((category) => category.key === key)?.id
+}
 
 /**
  * Categories in the filter, and their descendants
@@ -56,29 +73,50 @@ const accountRates = computed(
  */
 const occurrences = computed(() =>
   unsettledBetween(props.view.next.from, props.view.next.to)
-    .filter(({ planned }) => {
+    // each debt share is a separate record, next to the record of the planned payment
+    .flatMap(({ planned, date }) => [
+      {
+        id: `${planned.id}:${date.getTime()}`,
+        accountId: planned.accountId,
+        categoryId: planned.categoryId,
+        value: planned.value,
+        datetime: date,
+      },
+      ...(sharesByPlanned.value.get(planned.id) ?? []).flatMap((share) => {
+        const categoryId = shareCategory(share.value)
+        return categoryId
+          ? [
+              {
+                id: `${planned.id}:${date.getTime()}:${share.debtId}`,
+                accountId: planned.accountId,
+                categoryId,
+                value: share.value,
+                datetime: date,
+              },
+            ]
+          : []
+      }),
+    ])
+    .filter((occurrence) => {
       if (
         props.filter.accountIds.length > 0 &&
-        !props.filter.accountIds.includes(planned.accountId)
+        !props.filter.accountIds.includes(occurrence.accountId)
       ) {
         return false
       }
       return (
         filteredCategories.value.size === 0 ||
-        filteredCategories.value.has(planned.categoryId)
+        filteredCategories.value.has(occurrence.categoryId)
       )
     })
-    .map(({ planned, date }) => ({
-      id: `${planned.id}:${date.getTime()}`,
-      accountId: planned.accountId,
-      categoryId: planned.categoryId,
+    .map((occurrence) => ({
+      ...occurrence,
       // in the main currency, like the records of the view
       value: convertMoney(
-        planned.value,
-        accountRates.value.get(planned.accountId) ?? props.view.rate,
+        occurrence.value,
+        accountRates.value.get(occurrence.accountId) ?? props.view.rate,
         props.view.rate,
       ),
-      datetime: date,
     })),
 )
 

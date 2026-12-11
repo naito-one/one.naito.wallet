@@ -3,12 +3,17 @@ import { DateTime } from 'luxon'
 import type { AccountWithBalance } from '~/lib/accounts'
 import * as schema from '~/db/schema'
 import { isTransfer } from '~/lib/categories'
+import type { Money } from '~/lib/money'
 
 const props = defineProps<{
   record: schema.Record
   account: AccountWithBalance
   category: schema.Category | undefined
   labels: schema.Label[]
+  /**
+   * Full amount of a record split with debts, before the shares came out of it. Undefined when the record isn't split
+   */
+  total?: Money
 }>()
 
 const { t, locale } = useI18n()
@@ -37,6 +42,25 @@ const icon = computed(
   () => props.category?.icon ?? 'material-symbols:question-mark-rounded',
 )
 
+/**
+ * Chip on the category icon of a record made by a planned payment or split from another record
+ */
+const chip = computed(() => {
+  if (props.record.plannedId !== null) {
+    return {
+      icon: 'material-symbols:date-range-outline-rounded',
+      text: t('components.recordItem.planned'),
+    }
+  }
+  if (props.record.shareOf !== null) {
+    return {
+      icon: 'material-symbols:call-split-rounded',
+      text: t('components.recordItem.share'),
+    }
+  }
+  return null
+})
+
 const date = computed(() =>
   DateTime.fromJSDate(props.record.datetime)
     .reconfigure({ locale: locale.value })
@@ -55,7 +79,7 @@ const date = computed(() =>
 <template>
   <div class="flex w-full gap-4">
     <UChip
-      :show="record.plannedId !== null"
+      :show="chip !== null"
       size="3xl"
       inset
       class="shrink-0 self-start"
@@ -64,14 +88,9 @@ const date = computed(() =>
     >
       <CategoryIcon :icon="icon" :color="color" class="size-10" />
       <template #content>
-        <UIcon
-          name="material-symbols:date-range-outline-rounded"
-          class="size-3.5"
-        />
+        <UIcon v-if="chip" :name="chip.icon" class="size-3.5" />
       </template>
-      <span v-if="record.plannedId !== null" class="sr-only">
-        {{ $t('components.recordItem.planned') }}
-      </span>
+      <span v-if="chip" class="sr-only">{{ chip.text }}</span>
     </UChip>
     <div class="flex min-w-0 grow flex-col text-start">
       <span class="font-medium">{{ title }}</span>
@@ -88,8 +107,21 @@ const date = computed(() =>
         :decimals="account.decimals"
         class="font-medium"
       />
-      <!-- TODO maybe: intermediary value -->
       <span class="text-muted text-sm">{{ date }}</span>
+      <!-- the full amount is what a bank statement shows, so a split record can be found by it -->
+      <span
+        v-if="total !== undefined"
+        class="text-muted flex items-center justify-end gap-1 text-sm"
+      >
+        <UIcon name="material-symbols:call-split-rounded" class="size-4" />
+        <span class="sr-only">{{ $t('components.recordItem.total') }}</span>
+        <Money
+          :colored="false"
+          :amount="total"
+          :currency="account.currency"
+          :decimals="account.decimals"
+        />
+      </span>
     </div>
   </div>
 </template>

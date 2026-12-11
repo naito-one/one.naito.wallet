@@ -62,6 +62,7 @@ const PLANNED = uuid(11)
 const PLANNED_KEY = new Uint8Array(32).fill(11)
 const RECORD = uuid(12)
 const LATE_RECORD = uuid(13)
+const ROOMMATE = uuid(14)
 
 const JANUARY = new Date('2026-01-01T00:00:00.000Z')
 const FEBRUARY = new Date('2026-02-01T00:00:00.000Z')
@@ -628,6 +629,61 @@ describe('a wallet exported and imported again', () => {
       .where(eq(schema.wallets.id, COPY.id))
     expect(wallet!.name).toBe('Household')
     expect(wallet!.currency).toBe('CHF')
+  })
+
+  it('holds the debt shares of a planned payment, on the copied debts', async () => {
+    const contents = fixture()
+    const sync = { opTime: JANUARY, deleted: false }
+    contents.set(syncTables.debts, [
+      ...contentRows(contents, 'debts'),
+      {
+        id: ROOMMATE,
+        walletId: WALLET,
+        payee: 'Roommate',
+        description: null,
+        closed: false,
+        created: JANUARY,
+        ...sync,
+      },
+    ])
+    contents.set(syncTables.planned_shares, [
+      {
+        id: uuid(30),
+        plannedId: PLANNED,
+        debtId: ROOMMATE,
+        value: '-10.000000000000000000',
+        ...sync,
+      },
+    ])
+    const selection = selectForExport(contents, filterOf(), IN_SPAN)
+    const detection = detectImport(
+      JSON.stringify(buildWalletExport(WALLET_ROW, selection, new Date())),
+    )
+    await db.transaction((tx) =>
+      writeWallet(
+        tx,
+        COPY,
+        { name: 'Copy', currency: 'CHF', decimals: 2 },
+        {
+          contents: detection.build(COPY, 'CHF'),
+          seedDefaults: detection.seedDefaults,
+        },
+      ),
+    )
+
+    const [planned] = await db.select().from(schema.planned)
+    const [roommate] = await db
+      .select()
+      .from(schema.debts)
+      .where(eq(schema.debts.payee, 'Roommate'))
+    const shares = await db.select().from(schema.plannedShares)
+    expect(shares).toEqual([
+      expect.objectContaining({
+        plannedId: planned!.id,
+        debtId: roommate!.id,
+        value: '-10.000000000000000000',
+      }),
+    ])
   })
 
   it('holds the planned payment with its label, its debt and the occurrence that was dismissed', async () => {

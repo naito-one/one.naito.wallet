@@ -48,6 +48,7 @@ function record(overrides: Partial<schema.Record> = {}): schema.Record {
     categoryId: CATEGORY,
     debtId: null,
     transferId: null,
+    shareOf: null,
     plannedId: null,
     value: '-4.500000000000000000' as Money,
     payee: 'Cafe',
@@ -771,11 +772,20 @@ describe('recordQueryInputs', () => {
   }
 
   /**
-   * Let the span changes reach the queries
+   * Let the span changes reach the queries. A second is past the debounce but before the clock ticks
    */
   async function settle() {
-    await vi.runAllTimersAsync()
+    await vi.advanceTimersByTimeAsync(1000)
   }
+
+  it('keeps the current period open past the present moment as time goes on', async () => {
+    const filter = ref(defaultRecordFilter())
+    const { range } = recordQueryInputs(() => filter.value)
+
+    await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000)
+
+    expect(range.value.to.getTime()).toBeGreaterThan(Date.now())
+  })
 
   it('builds the query again at once when the span changes after a quiet moment', async () => {
     const filter = ref(defaultRecordFilter())

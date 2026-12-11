@@ -217,9 +217,12 @@ export const planned = p.pgTable('planned', {
   toAccountId: p.uuid('to_account_id'),
   categoryId: p.uuid('category_id').notNull(),
   /**
-   * Debt of every record of the planned payment
+   * Debt of every record of the planned payment. A planned payment on a debt has no shares
    */
   debtId: p.uuid('debt_id'),
+  /**
+   * My part of each occurrence. The shares in `planned_shares` come on top, see `records.shareOf`
+   */
   value: money().notNull(),
   payee: p.text(),
   /**
@@ -256,6 +259,22 @@ export const plannedLabels = p.pgTable('planned_labels', {
 })
 
 /**
+ * Debt share of each occurrence of a planned payment. Validating an occurrence writes it as a record with `shareOf`
+ *
+ * One share per debt and planned payment
+ */
+export const plannedShares = p.pgTable('planned_shares', {
+  id: p.uuid().primaryKey().default(defaultUuid),
+  plannedId: p.uuid('planned_id').notNull(),
+  debtId: p.uuid('debt_id').notNull(),
+  /**
+   * Negative when the person owes me, positive when I owe them
+   */
+  value: money().notNull(),
+  ...syncColumns,
+})
+
+/**
  * Dismissed occurrence of a planned payment
  *
  * Restoring the occurrence soft deletes the row
@@ -277,6 +296,12 @@ export const records = p.pgTable(
     categoryId: p.uuid('category_id').notNull(),
     debtId: p.uuid('debt_id'),
     transferId: p.uuid('transfer_id'),
+    /**
+     * Record this one is a debt share of. A share is on a debt and has the same account and date as its record
+     *
+     * A share with the same sign as its record came out of it, so the record holds only my part. A share with the opposite sign is money the person paid or received for me, on top of the record
+     */
+    shareOf: p.uuid('share_of'),
     plannedId: p.uuid('planned_id'),
     value: money().notNull(),
     payee: p.text(),
@@ -412,6 +437,7 @@ export type Label = typeof labels.$inferSelect
 export type Debt = typeof debts.$inferSelect
 export type Planned = typeof planned.$inferSelect
 export type PlannedLabel = typeof plannedLabels.$inferSelect
+export type PlannedShare = typeof plannedShares.$inferSelect
 export type PlannedEntry = typeof plannedEntries.$inferSelect
 export type Record = typeof records.$inferSelect
 export type RecordLabel = typeof recordLabels.$inferSelect

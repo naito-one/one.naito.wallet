@@ -2,6 +2,11 @@
 import type { DebtWithBalance } from '~/composables/useWalletDebts'
 import type { AccountWithBalance } from '~/lib/accounts'
 import * as schema from '~/db/schema'
+import { and, eq, isNotNull, not } from 'drizzle-orm'
+import { db, liveIncrementalQuery } from '~/db/database'
+import { shareTotal } from '~/lib/debts'
+import type { Money } from '~/lib/money'
+import { loadSharedRecord } from '~/lib/records'
 
 const props = defineProps<{
   walletId: string
@@ -25,8 +30,64 @@ const known = computed(() =>
   props.records.filter((record) => accountsById.value.has(record.accountId)),
 )
 
+// every live debt share of the wallet, to show the full amount of the records they came from
+const shares = liveIncrementalQuery(
+  () =>
+    db
+      .select({
+        id: schema.records.id,
+        shareOf: schema.records.shareOf,
+        accountId: schema.records.accountId,
+        value: schema.records.value,
+      })
+      .from(schema.records)
+      .innerJoin(
+        schema.accounts,
+        eq(schema.accounts.id, schema.records.accountId),
+      )
+      .where(
+        and(
+          eq(schema.accounts.walletId, props.walletId),
+          isNotNull(schema.records.shareOf),
+          not(schema.records.deleted),
+        ),
+      ),
+  schema.records.id,
+)
+
+/**
+ * Shares of each split record, by record id
+ */
+const sharesByRecord = computed(() => {
+  const byRecord = new Map<string, { accountId: string; value: Money }[]>()
+  for (const share of shares.rows.value ?? []) {
+    const held = byRecord.get(share.shareOf!) ?? []
+    held.push(share)
+    byRecord.set(share.shareOf!, held)
+  }
+  return byRecord
+})
+
+/**
+ * Get the full amount of a split record, or undefined when it isn't split
+ */
+function total(record: schema.Record): Money | undefined {
+  // a share is always on the account of its record. We ignore a share on another account
+  const values = (sharesByRecord.value.get(record.id) ?? [])
+    .filter((share) => share.accountId === record.accountId)
+    .map((share) => share.value)
+  return values.length > 0 ? shareTotal(record.value, values) : undefined
+}
+
 const editing = ref<schema.Record | null>(null)
 const editingOpen = useTargetModal(editing)
+
+/**
+ * Open the form of a record. A debt share opens the form of the record it was taken from. That form edits every share of the record
+ */
+async function edit(record: schema.Record) {
+  editing.value = (await loadSharedRecord(record)) ?? record
+}
 </script>
 
 <template>
@@ -40,13 +101,14 @@ const editingOpen = useTargetModal(editing)
     <UTooltip arrow :text="$t('general.editRecord')">
       <button
         class="hover:bg-elevated w-full rounded-md p-2"
-        @click="editing = record"
+        @click="edit(record)"
       >
         <RecordItem
           :record="record"
           :account="accountsById.get(record.accountId)!"
           :category="categoriesById.get(record.categoryId)"
           :labels="labelsByRecord.get(record.id) ?? []"
+          :total="total(record)"
         />
       </button>
     </UTooltip>

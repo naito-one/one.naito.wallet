@@ -1503,33 +1503,6 @@ export default {
        */
       createTooltip:
         'Haga un seguimiento del dinero que prestó o le prestaron hasta que se devuelva',
-      /**
-       * Button of the modal opened by "Create debt". Opens the form of a new record booked on a new debt
-       */
-      fromNewRecord: 'Desde un registro nuevo',
-      /**
-       * Tooltip of the "From a new record" button of the modal opened by "Create debt"
-       */
-      fromNewRecordTooltip:
-        'Registrar ahora el dinero prestado o recibido y abrir una deuda para él',
-      /**
-       * Button of the modal opened by "Create debt". Goes to the list of records, where the user links one of them to a new debt
-       */
-      fromExistingRecord: 'Desde un registro existente',
-      /**
-       * Tooltip of the "From an existing record" button of the modal opened by "Create debt"
-       */
-      fromExistingRecordTooltip:
-        'Elegir un registro que ya hizo y abrir una deuda para él',
-      /**
-       * Title of the notification shown on the list of records after the user chose to create a debt from an existing record
-       */
-      pickRecordTitle: 'Elija el registro',
-      /**
-       * Text of the notification shown on the list of records after the user chose to create a debt from an existing record. "Link to a debt" and "New debt" are the labels of the buttons in the record's form
-       */
-      pickRecordHelp:
-        'Abra el registro con el que empieza la deuda, elija "Vincular a una deuda" y luego "Nueva deuda".',
     },
     'wallets-walletId-debts-debtId': {
       /**
@@ -2033,33 +2006,6 @@ export default {
        * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
        */
       pastTitle: 'Esta fecha ya pasó',
-      /**
-       * Title of the modal asking, when creating a debt from the debts page, whether the account's balance already includes the debt
-       */
-      countedTitle: '¿El saldo está al día?',
-      /**
-       * Paragraph of the modal asking, when creating a debt from the debts page, whether the account's balance already includes the debt
-       */
-      countedQuestion:
-        '¿Esta deuda ya está incluida en el saldo de la cuenta? Si no, el saldo cambiará.',
-      /**
-       * Button of the modal asking whether the balance includes the debt. Stores the debt without changing the account's balance
-       */
-      alreadyCounted: 'Ya incluida',
-      /**
-       * Tooltip of the "Already counted" button of the modal asking whether the balance includes the debt
-       */
-      alreadyCountedTooltip:
-        'Guardar la deuda y dejar el saldo de la cuenta como está',
-      /**
-       * Button of the modal asking whether the balance includes the debt. Stores the debt and changes the account's balance by its amount
-       */
-      changeBalance: 'Cambiar el saldo',
-      /**
-       * Tooltip of the "Change the balance" button of the modal asking whether the balance includes the debt
-       */
-      changeBalanceTooltip:
-        'Guardar la deuda y cambiar el saldo de la cuenta según su importe',
       /**
        * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
        */

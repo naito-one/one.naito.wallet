@@ -802,14 +802,21 @@ export async function findKeyedCategory(
 }
 
 /**
- * Get the category of a debt record: `debts_paid` for money leaving the wallet, `debts_received` for money arriving
+ * Get the key of the category of a debt record: `debts_paid` for money leaving the wallet, `debts_received` for money arriving
+ */
+export function debtCategoryKey(value: Money) {
+  return moneyToNumber(value) < 0 ? DEBTS_PAID : DEBTS_RECEIVED
+}
+
+/**
+ * Get the category of a debt record, see `debtCategoryKey`
  */
 export async function debtCategory(
   tx: LocalTx,
   walletId: string,
   value: Money,
 ) {
-  const key = moneyToNumber(value) < 0 ? DEBTS_PAID : DEBTS_RECEIVED
+  const key = debtCategoryKey(value)
   const categoryId = await findKeyedCategory(tx, walletId, key)
   if (!categoryId) {
     throw new Error(

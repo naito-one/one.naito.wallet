@@ -452,6 +452,14 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Historical rates.** Converting each record at the rate of its day would need a rate per date, which the user would have to enter by hand. Totals convert at today's rate, and a transfer between currencies keeps the exact amounts the user entered on both sides.
 
+### Debts
+
+**A debt amount on the record itself.** A column saying how much of a record someone owes would make every balance a sum with exceptions: the account counts the whole record, the category only my part, the debt only the share. A share is a record of its own instead, so each balance stays a plain sum, and a record split with several people needs no list in a column.
+
+**Asking whether the account already counts a new debt.** The debt's first record would then need an adjustment cancelling it, and the question is hard to answer. The case it serves is a payment someone else made part of or owes part of, which a share models directly: splitting an existing record moves part of it onto the debt without changing the account's balance.
+
+**Deleting the split planned payments of a settled debt.** A debt reaching zero offers to delete only its planned repayments. A planned payment split with the debt, such as a shared rent, adds to the debt again next month, so a settled balance says nothing about it. Forgiving the debt is the user saying it is over, so that takes the shares off too.
+
 ## Known gaps and accepted costs
 
 Things the design does not defend against, or pays for, on purpose. None of these is a bug.

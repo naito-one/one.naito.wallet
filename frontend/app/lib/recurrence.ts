@@ -5,9 +5,10 @@ import { derivedId } from './uuid'
 /**
  * Kind of row created for an occurrence, so the rows of one occurrence get different ids
  *
- * `records:in` is the incoming record of a transfer
+ * `records:in` is the incoming record of a transfer, `share:<debt id>` the debt share of the record
  */
-export type OccurrenceDomain = 'entry' | 'records' | 'records:in'
+export type OccurrenceDomain =
+  'entry' | 'records' | 'records:in' | `share:${string}`
 
 /**
  * Get the id of a row of an occurrence. Every device computes the same id

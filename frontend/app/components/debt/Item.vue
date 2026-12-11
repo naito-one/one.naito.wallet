@@ -1,15 +1,42 @@
 <script setup lang="ts">
 import type { DebtWithBalance } from '~/composables/useWalletDebts'
-import { moneyToNumber } from '~/lib/money'
+import { type Money, moneySign, moneyToNumber, negateMoney } from '~/lib/money'
 import { DateTime } from 'luxon'
 
 const props = defineProps<{
   debt: DebtWithBalance
+  /**
+   * Balance once the planned payments on the debt are recorded. Not shown when undefined
+   */
+  projection?: {
+    balance: Money
+    /**
+     * True when planned payments go on past the next year, so the balance only counts that year
+     */
+    capped: boolean
+  }
 }>()
 
 const { locale } = useI18n()
 
 const balance = computed(() => moneyToNumber(props.debt.balance))
+
+// the state already says who owes whom, so the amount has no sign
+const amount = computed(() =>
+  balance.value < 0 ? negateMoney(props.debt.balance) : props.debt.balance,
+)
+
+/**
+ * Projected balance in the direction of the current one: positive while it goes the same way, negative once it flips
+ */
+const shownProjection = computed(() => {
+  const projected = props.projection?.balance
+  if (projected === undefined) {
+    return undefined
+  }
+  const reference = moneySign(props.debt.balance) || moneySign(projected)
+  return reference < 0 ? negateMoney(projected) : projected
+})
 
 const state = computed(() => {
   if (balance.value === 0) {
@@ -55,11 +82,30 @@ const date = computed(() => {
     <div class="flex shrink-0 flex-col text-end">
       <Money
         :colored="false"
-        :amount="debt.balance"
+        :amount="amount"
         :currency="debt.currency"
         :decimals="debt.decimals"
         class="shrink-0 font-medium"
       />
+      <i18n-t
+        v-if="shownProjection !== undefined"
+        :keypath="
+          projection?.capped
+            ? 'components.debtItem.projectedYear'
+            : 'components.debtItem.projected'
+        "
+        tag="span"
+        class="text-muted text-sm"
+      >
+        <template #amount>
+          <Money
+            :colored="false"
+            :amount="shownProjection"
+            :currency="debt.currency"
+            :decimals="debt.decimals"
+          />
+        </template>
+      </i18n-t>
       <span v-if="date" class="text-muted text-sm">{{ date }}</span>
     </div>
   </div>

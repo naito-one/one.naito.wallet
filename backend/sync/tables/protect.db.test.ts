@@ -19,6 +19,7 @@ import { labelsSync } from './labels'
 import { plannedSync } from './planned'
 import { plannedEntriesSync } from './plannedEntries'
 import { plannedLabelsSync } from './plannedLabels'
+import { plannedSharesSync } from './plannedShares'
 import { recordLabelsSync } from './recordLabels'
 import { recordsSync } from './records'
 
@@ -341,6 +342,42 @@ describe.each([
     await expect(
       write(table(), caller(ownerId), own.walletId, [
         { id: link.id, labelId: other.label.id, opTime: LATER },
+      ]),
+    ).rejects.toThrow(ProtectionError)
+  })
+})
+
+describe('a debt share of a planned payment', () => {
+  const table = () => getSyncTable(plannedSharesSync.name)
+
+  it('cannot be created on a debt of another wallet', async () => {
+    const { ownerId, own, other } = await twoWallets()
+    const debt = await fixtures.debt(other.walletId)
+
+    await expect(
+      write(table(), caller(ownerId), own.walletId, [
+        {
+          id: crypto.randomUUID(),
+          plannedId: own.planned.id,
+          debtId: debt.id,
+          ...sealedRow,
+        },
+      ]),
+    ).rejects.toThrow(ProtectionError)
+  })
+
+  it('cannot be created on a planned payment of another wallet', async () => {
+    const { ownerId, own, other } = await twoWallets()
+    const debt = await fixtures.debt(own.walletId)
+
+    await expect(
+      write(table(), caller(ownerId), own.walletId, [
+        {
+          id: crypto.randomUUID(),
+          plannedId: other.planned.id,
+          debtId: debt.id,
+          ...sealedRow,
+        },
       ]),
     ).rejects.toThrow(ProtectionError)
   })

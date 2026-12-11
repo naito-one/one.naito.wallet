@@ -127,6 +127,15 @@ CREATE TABLE "planned_labels" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "planned_shares" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"planned_id" uuid NOT NULL,
+	"debt_id" uuid NOT NULL,
+	"value" numeric(38, 18) NOT NULL,
+	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "record_labels" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"record_id" uuid NOT NULL,
@@ -141,6 +150,7 @@ CREATE TABLE "records" (
 	"category_id" uuid NOT NULL,
 	"debt_id" uuid,
 	"transfer_id" uuid,
+	"share_of" uuid,
 	"planned_id" uuid,
 	"value" numeric(38, 18) NOT NULL,
 	"payee" text,

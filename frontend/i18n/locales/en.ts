@@ -40,6 +40,10 @@ export default {
      * Generic message for validating a field that has to be a number above zero, such as an exchange rate
      */
     positive: 'Must be a number above 0',
+    /**
+     * Message for a date of a record that comes after the current moment. Only planned payments can be in the future
+     */
+    notFuture: 'Cannot be in the future',
   },
   errors: {
     /**
@@ -545,6 +549,10 @@ export default {
      */
     search: 'Search',
     /**
+     * Placeholder of a search field that narrows a list to what matches it, and offers to create an item named after the search when nothing matches
+     */
+    searchOrCreate: 'Search or create',
+    /**
      * Option of a filter that leaves every item in the list
      */
     all: 'All',
@@ -773,9 +781,13 @@ export default {
      */
     color: 'Color',
     /**
-     * Label of the field naming who the money went to or came from, in the record and debt forms
+     * Label of the field naming who the money went to or came from, in the record form
      */
     payee: 'Payee',
+    /**
+     * Label of the field naming who a debt is with, in the debt form and in the record form of an entry on a debt
+     */
+    person: 'Person',
     /**
      * Label of the free text field describing a record or a debt
      */
@@ -1453,6 +1465,10 @@ export default {
     },
     'wallets-walletId-planned-plannedId': {
       /**
+       * Link under the planned payment to a debt it repays or adds to, with the person's name interpolated as {payee}
+       */
+      debt: 'Debt with {payee}',
+      /**
        * Title of the page of one planned payment of a wallet
        */
       'wallets-walletId-planned-plannedId': 'Planned payment',
@@ -1562,32 +1578,35 @@ export default {
       createTooltip:
         'Keep track of money you lent or borrowed until it is paid back',
       /**
-       * Button of the modal opened by "Create debt". Opens the form of a new record booked on a new debt
+       * Button of the modal opened by "Create debt". Opens the form of a new record booked on a new debt, the money lent, borrowed or paid back
        */
-      fromNewRecord: 'From a new record',
+      lend: 'Lend or borrow money',
       /**
-       * Tooltip of the "From a new record" button of the modal opened by "Create debt"
+       * Tooltip of the "Lend or borrow money" button of the modal opened by "Create debt"
        */
-      fromNewRecordTooltip:
-        'Record the money lent or borrowed now, and open a debt for it',
+      lendTooltip: 'Record money that changed hands, and open a debt for it',
       /**
-       * Button of the modal opened by "Create debt". Goes to the list of records, where the user links one of them to a new debt
+       * Button of the modal opened by "Create debt". Opens the form of a new record with a share owed by or to someone
        */
-      fromExistingRecord: 'From an existing record',
+      splitNew: 'Split a new payment',
       /**
-       * Tooltip of the "From an existing record" button of the modal opened by "Create debt"
+       * Tooltip of the "Split a new payment" button of the modal opened by "Create debt"
        */
-      fromExistingRecordTooltip:
-        'Pick a record you already made, and open a debt for it',
+      splitNewTooltip:
+        'Record a payment someone owes you part of, or paid part of for you',
       /**
-       * Title of the notification shown on the list of records after the user chose to create a debt from an existing record
+       * Button of the modal opened by "Create debt". Opens a picker of the records, then the chosen record's form with a share owed by or to someone
        */
-      pickRecordTitle: 'Pick the record',
+      splitExisting: 'Split an existing payment',
       /**
-       * Text of the notification shown on the list of records after the user chose to create a debt from an existing record. "Link to a debt" and "New debt" are the labels of the buttons in the record's form
+       * Tooltip of the "Split an existing payment" button of the modal opened by "Create debt"
        */
-      pickRecordHelp:
-        'Open the record the debt starts with, choose "Link to a debt", then "New debt".',
+      splitExistingTooltip:
+        'Pick a payment you already recorded, and split it with someone',
+      /**
+       * Title of the picker of the records that can be split, opened by "Split an existing payment"
+       */
+      pickRecord: 'Pick the payment',
     },
     'wallets-walletId-debts-debtId': {
       /**
@@ -1614,7 +1633,7 @@ export default {
        * Body of the modal confirming that a debt is closed
        */
       closeWarning:
-        'Every record of the debt remains, but it moves to the "closed" section even though it\'s not settled. You can reopen it later.',
+        'Every record of the debt remains, but it moves to the "closed" section even though it\'s not settled. Its planned repayments are deleted, and planned payments split with this debt stop adding to it. You can reopen it later.',
       /**
        * Body of the modal confirming that a closed debt is opened again
        */
@@ -1623,6 +1642,39 @@ export default {
        * Title of the error notification shown when closing or reopening the debt fails
        */
       closeFailed: 'Could not change the debt',
+      /**
+       * Label of the button opening the form of a planned payment that pays the debt back, by default in full a month from now
+       */
+      planRepayment: 'Plan a repayment',
+      /**
+       * Heading of the planned payments that repay the debt or add to it, above the list of its records
+       */
+      planned: 'Planned',
+      /**
+       * Heading of the records of the debt, under its planned payments
+       */
+      records: 'Records',
+      /**
+       * Title of the modal shown when the debt's balance just reached zero while repayments are still planned
+       */
+      settledTitle: 'Debt settled',
+      /**
+       * Body of the modal shown when the debt's balance just reached zero while repayments are still planned. {n} is how many are planned
+       */
+      settledQuestion:
+        'This debt is settled, but a repayment is still planned. Delete it? | This debt is settled, but {n} repayments are still planned. Delete them?',
+      /**
+       * Button of the modal shown when the debt is settled, keeping the planned repayments
+       */
+      keepRepayments: 'Keep',
+      /**
+       * Button of the modal shown when the debt is settled, deleting the planned repayments
+       */
+      deleteRepayments: 'Delete',
+      /**
+       * Title of the error notification shown when deleting the planned repayments of a settled debt fails
+       */
+      deleteRepaymentsFailed: 'Could not delete the planned repayments',
     },
     'wallets-walletId-categories': {
       /**
@@ -2103,6 +2155,10 @@ export default {
          * Option of the record form field choosing the kind of record, for money moving between two accounts, or in or out of the wallet without being earned or spent
          */
         transfer: 'Transfer',
+        /**
+         * Option of the record form field choosing the kind of record, for an entry on a debt whose amount is fixed to bring the debt back to zero
+         */
+        settle: 'Settle',
       },
       /**
        * Option of the recurrence dropdown making an entry a normal one-time entry
@@ -2141,6 +2197,10 @@ export default {
        */
       startDate: 'Start date and time',
       /**
+       * Label of the field holding when a one-time planned payment is due, as long as no recurrence is chosen
+       */
+      futureDate: 'Future date and time',
+      /**
        * Description under the start date field while a planned payment is being edited, where leaving the field empty keeps the date it has
        */
       startDateHelp:
@@ -2159,9 +2219,9 @@ export default {
       badStartDateHelp:
         'Moving the start date re-plans every payment after it, so it has to come after the last payment already recorded. Nothing already recorded is changed.',
       /**
-       * Label of the button that books the entry on a debt, and title of the modal listing the debts to pick from
+       * Label of the button that books the entry on a debt, as money lent to or borrowed from someone, and title of the modal listing the debts to pick from
        */
-      linkDebt: 'Link to a debt',
+      linkDebt: 'Lend/Borrow',
       /**
        * Tooltip of the disabled button that books the entry on a debt, shown when the entry is a transfer, which can't be booked on a debt
        */
@@ -2199,48 +2259,100 @@ export default {
        */
       pastTitle: 'This date has passed',
       /**
-       * Title of the modal asking, when creating a debt from the debts page, whether the account's balance already includes the debt
-       */
-      countedTitle: 'Is the balance up to date?',
-      /**
-       * Paragraph of the modal asking, when creating a debt from the debts page, whether the account's balance already includes the debt
-       */
-      countedQuestion:
-        "Is this debt already taken into account in the account's balance? If not, the balance will change.",
-      /**
-       * Button of the modal asking whether the balance includes the debt. Stores the debt without changing the account's balance
-       */
-      alreadyCounted: 'Already counted',
-      /**
-       * Tooltip of the "Already counted" button of the modal asking whether the balance includes the debt
-       */
-      alreadyCountedTooltip:
-        "Store the debt and leave the account's balance as it is",
-      /**
-       * Button of the modal asking whether the balance includes the debt. Stores the debt and changes the account's balance by its amount
-       */
-      changeBalance: 'Change the balance',
-      /**
-       * Tooltip of the "Change the balance" button of the modal asking whether the balance includes the debt
-       */
-      changeBalanceTooltip:
-        "Store the debt and change the account's balance by its amount",
-      /**
        * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
        */
       pastWarning:
         'The date you picked has passed, so this will be recorded as an ordinary entry rather than planned. Cancel to change the date.',
       /**
+       * Title of the modal shown when a new record is dated in the future, so it is planned instead of recorded
+       */
+      futureTitle: 'This date is in the future',
+      /**
+       * Paragraph of the modal shown when a new record is dated in the future, so it is planned instead of recorded
+       */
+      futureWarning:
+        'The date you picked is in the future, so this will be a planned payment rather than a record. Cancel to change the date.',
+      /**
        * Paragraph of the modal confirming the deletion of a planned payment, where the records it already produced stay
        */
       deletePlannedWarning:
         'This planned payment will be deleted on every device holding this wallet. The entries it already recorded are kept.',
+      /**
+       * Label of the button deleting a planned payment, and title of the modal confirming it
+       */
+      deletePlanned: 'Delete planned payment',
+      /**
+       * Title of the error notification shown when the planned payment could not be deleted
+       */
+      deletePlannedFailed: 'Could not delete the planned payment',
+    },
+    recordShares: {
+      /**
+       * Label of the list of people a record is split with, each owing part of it or having paid part of it
+       */
+      title: 'Split with',
+      /**
+       * Title of the picker choosing the person, a debt, a share of the record is with
+       */
+      person: 'Person',
+      /**
+       * Button in the person picker creating a new debt with the name typed in the search, interpolated as {payee}
+       */
+      createDebt: 'New debt with {payee}',
+      /**
+       * Accessible name of the amount of a share. Its placeholder is the currency code
+       */
+      amount: 'Amount',
+      /**
+       * Option of a share where the person owes the user that amount, as they paid it for them
+       */
+      owesMe: 'owes me',
+      /**
+       * Option of a share where the user owes the person that amount, as they paid it for the user
+       */
+      iOwe: 'I owe',
+      /**
+       * Accessible name and tooltip of the button removing a share
+       */
+      remove: 'Remove share',
+      /**
+       * Line under the shares giving the part of the total that is the user's own, interpolated as {amount}
+       */
+      part: 'Your part: {amount}',
+      /**
+       * Button adding a person to share the record with
+       */
+      add: 'Split with someone',
+      /**
+       * Short error beside the title of the shares when one has no person or no amount above zero
+       */
+      incomplete: 'Missing person or amount',
+      /**
+       * Short error beside the title of the shares when two of them are with the same person
+       */
+      twice: 'Same person twice',
+      /**
+       * Short error beside the title of the shares when what others owe the user is the whole amount or more, leaving the user no part
+       */
+      owedTooMuch: 'Owed shares too high',
+      /**
+       * Short error beside the title of the shares when what others paid for the user is more than the amount
+       */
+      paidTooMuch: 'Paid shares too high',
     },
     recordItem: {
       /**
        * Screen reader text on a record created by a planned payment. Sighted users only see an icon
        */
       planned: 'From a planned payment',
+      /**
+       * Screen reader text on a record that is someone's share of a record split with them. Sighted users only see an icon
+       */
+      share: 'Share of a split record',
+      /**
+       * Screen reader text before the full amount shown under a split record's own part, the amount a bank statement shows
+       */
+      total: 'Full amount, before the split',
     },
     recordRecurrenceModal: {
       /**
@@ -4187,6 +4299,16 @@ export default {
        * Title of the error notification shown when storing the debt fails
        */
       failed: 'Could not store the debt',
+    },
+    debtItem: {
+      /**
+       * Line under a debt's amount giving what is left once every planned payment on the debt is recorded, interpolated as {amount}
+       */
+      projected: 'After planned: {amount}',
+      /**
+       * Line under a debt's amount giving what is left once the planned payments of the next year are recorded, when some planned payments on the debt go on longer. The amount is interpolated as {amount}
+       */
+      projectedYear: 'After 1 year: {amount}',
     },
     unlockModal: {
       /**

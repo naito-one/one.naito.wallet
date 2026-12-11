@@ -3,6 +3,8 @@ import type { FilterKind } from '~/lib/recordFilter'
 import { isDebtClosed } from '~/composables/useWalletDebts'
 import { moneyToNumber } from '~/lib/money'
 import { matchesSearch } from '~/utils'
+import type * as schema from '~/db/schema'
+import { loadSplittableRecords } from '~/lib/records'
 
 definePageMeta({
   layout: 'wallet',
@@ -17,9 +19,17 @@ const walletId = computed(() => route.params.walletId as string)
 
 useMaterialisePlanned(walletId)
 
-const { accounts, query: accountsQuery } = useWalletAccounts(walletId)
-const { categories } = useWalletCategories(walletId)
-const { labels, query: labelsQuery } = useWalletLabels(walletId)
+const {
+  accounts,
+  accountsById,
+  categories,
+  categoriesById,
+  labels,
+  labelsByRecord,
+  queries,
+} = useWalletData(walletId)
+const accountsQuery = queries.accounts
+const labelsQuery = queries.labels
 const { debts, query: debtsQuery } = useWalletDebts(walletId)
 
 const loading = useFirstSync(
@@ -104,25 +114,51 @@ const tabItems = computed(() =>
 
 const choosing = ref(false)
 useModalHistory(choosing)
-const creating = ref(false)
+const lending = ref(false)
+const splittingNew = ref(false)
 
-const toast = useToast()
+/**
+ * Records the picker offers, loaded when it opens
+ */
+const splittable = ref<schema.Record[]>([])
+const picking = ref(false)
+const splitting = ref<schema.Record | null>(null)
+const splittingOpen = useTargetModal(splitting)
 
-function fromNewRecord() {
+const pickerItems = computed(() =>
+  splittable.value
+    .filter((record) => accountsById.value.has(record.accountId))
+    .map((record) => ({
+      value: record.id,
+      label:
+        record.payee ||
+        record.description ||
+        categoriesById.value.get(record.categoryId)?.name ||
+        '',
+      description: record.payee ? record.description : null,
+      record,
+    })),
+)
+
+function lend() {
   choosing.value = false
-  creating.value = true
+  lending.value = true
 }
 
-// the user links a record to a new debt from the record's form
-async function fromExistingRecord() {
+function splitNew() {
   choosing.value = false
-  await navigateTo(`/wallets/${walletId.value}/records`)
-  toast.add({
-    title: t('pages.wallets-walletId-debts.pickRecordTitle'),
-    description: t('pages.wallets-walletId-debts.pickRecordHelp'),
-    color: 'info',
-    icon: 'material-symbols:info-outline-rounded',
-  })
+  splittingNew.value = true
+}
+
+watch(picking, async (open) => {
+  if (open) {
+    splittable.value = await loadSplittableRecords(walletId.value)
+  }
+})
+
+function pick(id: string | null) {
+  choosing.value = false
+  splitting.value = splittable.value.find((record) => record.id === id) ?? null
 }
 </script>
 
@@ -220,38 +256,68 @@ async function fromExistingRecord() {
         <div class="flex flex-col gap-3">
           <UTooltip
             arrow
-            :text="$t('pages.wallets-walletId-debts.fromNewRecordTooltip')"
+            :text="$t('pages.wallets-walletId-debts.lendTooltip')"
           >
             <UButton
               color="neutral"
               block
               variant="soft"
-              leading-icon="material-symbols:add-rounded"
-              @click="fromNewRecord"
+              leading-icon="material-symbols:handshake-outline-rounded"
+              @click="lend"
             >
-              {{ $t('pages.wallets-walletId-debts.fromNewRecord') }}
+              {{ $t('pages.wallets-walletId-debts.lend') }}
             </UButton>
           </UTooltip>
           <UTooltip
             arrow
-            :text="$t('pages.wallets-walletId-debts.fromExistingRecordTooltip')"
+            :text="$t('pages.wallets-walletId-debts.splitNewTooltip')"
           >
             <UButton
               color="neutral"
               block
               variant="soft"
-              leading-icon="material-symbols:receipt-long-outline-rounded"
-              @click="fromExistingRecord"
+              leading-icon="material-symbols:call-split-rounded"
+              @click="splitNew"
             >
-              {{ $t('pages.wallets-walletId-debts.fromExistingRecord') }}
+              {{ $t('pages.wallets-walletId-debts.splitNew') }}
             </UButton>
           </UTooltip>
+          <ItemPicker
+            v-model:open="picking"
+            :model-value="splitting?.id ?? null"
+            :items="pickerItems"
+            :title="$t('pages.wallets-walletId-debts.pickRecord')"
+            field-width
+            @update:model-value="pick"
+          >
+            <template #item="{ item }">
+              <RecordItem
+                :record="item.record"
+                :account="accountsById.get(item.record.accountId)!"
+                :category="categoriesById.get(item.record.categoryId)"
+                :labels="labelsByRecord.get(item.record.id) ?? []"
+              />
+            </template>
+            <UTooltip
+              arrow
+              :text="$t('pages.wallets-walletId-debts.splitExistingTooltip')"
+            >
+              <UButton
+                color="neutral"
+                block
+                variant="soft"
+                leading-icon="material-symbols:receipt-long-outline-rounded"
+              >
+                {{ $t('pages.wallets-walletId-debts.splitExisting') }}
+              </UButton>
+            </UTooltip>
+          </ItemPicker>
         </div>
       </template>
     </UModal>
 
     <RecordFormModal
-      v-model:open="creating"
+      v-model:open="lending"
       :wallet-id="walletId"
       :accounts="accounts"
       :categories="categories"
@@ -260,6 +326,30 @@ async function fromExistingRecord() {
       :record="null"
       :record-labels="[]"
       new-debt
+    />
+
+    <RecordFormModal
+      v-model:open="splittingNew"
+      :wallet-id="walletId"
+      :accounts="accounts"
+      :categories="categories"
+      :labels="labels"
+      :debts="debts"
+      :record="null"
+      :record-labels="[]"
+      with-share
+    />
+
+    <RecordFormModal
+      v-model:open="splittingOpen"
+      :wallet-id="walletId"
+      :accounts="accounts"
+      :categories="categories"
+      :labels="labels"
+      :debts="debts"
+      :record="splitting"
+      :record-labels="splitting ? (labelsByRecord.get(splitting.id) ?? []) : []"
+      with-share
     />
   </div>
 

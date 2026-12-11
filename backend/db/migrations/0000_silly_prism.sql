@@ -125,6 +125,17 @@ CREATE TABLE "planned_labels" (
 	CONSTRAINT "planned_labels_planned_id_label_id_unique" UNIQUE("planned_id","label_id")
 );
 --> statement-breakpoint
+CREATE TABLE "planned_shares" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"planned_id" uuid NOT NULL,
+	"debt_id" uuid NOT NULL,
+	"payload" "bytea" NOT NULL,
+	"cipher_suite" text NOT NULL,
+	"op_time" timestamp with time zone NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL,
+	"synced_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "postfinance_token_deletions" (
 	"token_id" bigint PRIMARY KEY NOT NULL
 );
@@ -280,6 +291,8 @@ ALTER TABLE "planned" ADD CONSTRAINT "planned_debt_id_debts_id_fk" FOREIGN KEY (
 ALTER TABLE "planned_entries" ADD CONSTRAINT "planned_entries_planned_id_planned_id_fk" FOREIGN KEY ("planned_id") REFERENCES "public"."planned"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "planned_labels" ADD CONSTRAINT "planned_labels_planned_id_planned_id_fk" FOREIGN KEY ("planned_id") REFERENCES "public"."planned"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "planned_labels" ADD CONSTRAINT "planned_labels_label_id_labels_id_fk" FOREIGN KEY ("label_id") REFERENCES "public"."labels"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "planned_shares" ADD CONSTRAINT "planned_shares_planned_id_planned_id_fk" FOREIGN KEY ("planned_id") REFERENCES "public"."planned"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "planned_shares" ADD CONSTRAINT "planned_shares_debt_id_debts_id_fk" FOREIGN KEY ("debt_id") REFERENCES "public"."debts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "record_labels" ADD CONSTRAINT "record_labels_record_id_records_id_fk" FOREIGN KEY ("record_id") REFERENCES "public"."records"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "record_labels" ADD CONSTRAINT "record_labels_label_id_labels_id_fk" FOREIGN KEY ("label_id") REFERENCES "public"."labels"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "records" ADD CONSTRAINT "records_account_id_accounts_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."accounts"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -307,6 +320,8 @@ CREATE INDEX "planned_category_id_index" ON "planned" USING btree ("category_id"
 CREATE INDEX "planned_debt_id_index" ON "planned" USING btree ("debt_id");--> statement-breakpoint
 CREATE INDEX "planned_entries_planned_id_index" ON "planned_entries" USING btree ("planned_id");--> statement-breakpoint
 CREATE INDEX "planned_labels_label_id_index" ON "planned_labels" USING btree ("label_id");--> statement-breakpoint
+CREATE INDEX "planned_shares_planned_id_index" ON "planned_shares" USING btree ("planned_id");--> statement-breakpoint
+CREATE INDEX "planned_shares_debt_id_index" ON "planned_shares" USING btree ("debt_id");--> statement-breakpoint
 CREATE INDEX "record_labels_label_id_index" ON "record_labels" USING btree ("label_id");--> statement-breakpoint
 CREATE INDEX "records_account_id_index" ON "records" USING btree ("account_id");--> statement-breakpoint
 CREATE INDEX "records_category_id_index" ON "records" USING btree ("category_id");--> statement-breakpoint

@@ -140,8 +140,14 @@ export function selectForExport(
   const keptRecordIds = new Set(keptRecords.map((row) => row.id as string))
   const keptPlannedIds = new Set(keptPlanned.map((row) => row.id as string))
 
+  const keptPlannedShares = contentRows(contents, 'planned_shares').filter(
+    (share) => keptPlannedIds.has(share.plannedId as string),
+  )
+
   const accountIds = new Set<string>()
-  const debtIds = new Set<string>()
+  const debtIds = new Set(
+    keptPlannedShares.map((share) => share.debtId as string),
+  )
   const keptCategoryIds = new Set<string>()
   for (const row of [...keptRecords, ...keptPlanned]) {
     accountIds.add(row.accountId as string)
@@ -198,6 +204,7 @@ export function selectForExport(
       keptPlannedIds.has(row.plannedId as string),
     ),
     planned_labels: keptPlannedLabels,
+    planned_shares: keptPlannedShares,
     records: keptRecords,
     record_labels: keptRecordLabels,
   }

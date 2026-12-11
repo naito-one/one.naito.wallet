@@ -1501,33 +1501,6 @@ export default {
        */
       createTooltip:
         'Отслеживайте деньги, которые вы одолжили или взяли в долг, пока их не вернут',
-      /**
-       * Button of the modal opened by "Create debt". Opens the form of a new record booked on a new debt
-       */
-      fromNewRecord: 'Из новой записи',
-      /**
-       * Tooltip of the "From a new record" button of the modal opened by "Create debt"
-       */
-      fromNewRecordTooltip:
-        'Записать одолженные или взятые деньги сейчас и открыть для них долг',
-      /**
-       * Button of the modal opened by "Create debt". Goes to the list of records, where the user links one of them to a new debt
-       */
-      fromExistingRecord: 'Из существующей записи',
-      /**
-       * Tooltip of the "From an existing record" button of the modal opened by "Create debt"
-       */
-      fromExistingRecordTooltip:
-        'Выберите уже созданную запись и откройте для неё долг',
-      /**
-       * Title of the notification shown on the list of records after the user chose to create a debt from an existing record
-       */
-      pickRecordTitle: 'Выберите запись',
-      /**
-       * Text of the notification shown on the list of records after the user chose to create a debt from an existing record. "Link to a debt" and "New debt" are the labels of the buttons in the record's form
-       */
-      pickRecordHelp:
-        'Откройте запись, с которой начинается долг, выберите «Привязать к долгу», затем «Новый долг».',
     },
     'wallets-walletId-debts-debtId': {
       /**
@@ -2032,32 +2005,6 @@ export default {
        * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
        */
       pastTitle: 'Эта дата уже прошла',
-      /**
-       * Title of the modal asking, when creating a debt from the debts page, whether the account's balance already includes the debt
-       */
-      countedTitle: 'Баланс актуален?',
-      /**
-       * Paragraph of the modal asking, when creating a debt from the debts page, whether the account's balance already includes the debt
-       */
-      countedQuestion:
-        'Учтён ли этот долг в балансе счёта? Если нет, баланс изменится.',
-      /**
-       * Button of the modal asking whether the balance includes the debt. Stores the debt without changing the account's balance
-       */
-      alreadyCounted: 'Уже учтён',
-      /**
-       * Tooltip of the "Already counted" button of the modal asking whether the balance includes the debt
-       */
-      alreadyCountedTooltip: 'Сохранить долг, не меняя баланс счёта',
-      /**
-       * Button of the modal asking whether the balance includes the debt. Stores the debt and changes the account's balance by its amount
-       */
-      changeBalance: 'Изменить баланс',
-      /**
-       * Tooltip of the "Change the balance" button of the modal asking whether the balance includes the debt
-       */
-      changeBalanceTooltip:
-        'Сохранить долг и изменить баланс счёта на его сумму',
       /**
        * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
        */

@@ -20,6 +20,10 @@ const route = useRoute()
 const { t, locale } = useI18n()
 const failed = useErrorToast()
 const notFound = usePlannedNotFound()
+const router = useRouter()
+const localePath = useLocalePath()
+const modalHistory = useNuxtApp().$modalHistory
+const editing = ref(false)
 
 // the global wallet middleware already checked that walletId and plannedId are UUIDs, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
@@ -63,9 +67,41 @@ const loading = useFirstSync(
   debtsQuery,
 )
 
-const payment = computed(() =>
-  planned.value.find((one) => one.id === plannedId.value),
+// true once the user deleted the planned payment, while we leave the page
+const leaving = ref(false)
+
+// the form deleting the payment is still open when it disappears. We keep the last one found until we leave, so the form isn't torn down while open
+const payment = computed<PlannedWithSchedule | undefined>(
+  (previous) =>
+    planned.value.find((one) => one.id === plannedId.value) ??
+    (editing.value || leaving.value ? previous : undefined),
 )
+
+/**
+ * Debts the planned payment repays or adds to
+ */
+const paymentDebts = computed(() => {
+  const ids = new Set([
+    ...(payment.value?.debtId ? [payment.value.debtId] : []),
+    ...(payment.value?.shares.map((share) => share.debtId) ?? []),
+  ])
+  return debts.value.filter((debt) => ids.has(debt.id))
+})
+
+/**
+ * Go back to the previous page once the form closed, or to the wallet's planned payments when there is none
+ */
+async function leave() {
+  leaving.value = true
+  await modalHistory.idle()
+  if (window.history.state?.back) {
+    router.back()
+  } else {
+    await navigateTo(localePath(`/wallets/${walletId.value}/planned`), {
+      replace: true,
+    })
+  }
+}
 
 // leave when the planned payment is gone
 watchEffect(() => {
@@ -92,7 +128,6 @@ function dateLabel(date: Date) {
     .toLocaleString({ dateStyle: 'medium', timeStyle: 'short' })
 }
 
-const editing = ref(false)
 const validating = ref<Occurrence | null>(null)
 const validatingOpen = useTargetModal(validating)
 const editingRecord = ref<schema.Record | null>(null)
@@ -178,6 +213,23 @@ async function onToggleArchived() {
         :account="accountsById.get(payment.accountId)"
         :pending-known="!loading && materialised"
       />
+      <ul v-if="paymentDebts.length > 0" class="mt-2 flex flex-wrap gap-2">
+        <li v-for="debt of paymentDebts" :key="debt.id">
+          <UButton
+            :to="`/wallets/${walletId}/debts/${debt.id}`"
+            color="neutral"
+            variant="soft"
+            size="md"
+            icon="material-symbols:handshake-outline-rounded"
+          >
+            {{
+              $t('pages.wallets-walletId-planned-plannedId.debt', {
+                payee: debt.payee,
+              })
+            }}
+          </UButton>
+        </li>
+      </ul>
     </div>
 
     <ul v-if="loading && occurrences.length === 0" class="w-full">
@@ -382,6 +434,7 @@ async function onToggleArchived() {
       :record-labels="[]"
       :planned="payment"
       :planned-labels="labelsByPlanned.get(payment.id) ?? []"
+      @deleted="leave"
     />
 
     <RecordFormModal

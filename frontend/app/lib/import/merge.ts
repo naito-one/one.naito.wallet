@@ -135,6 +135,7 @@ function mergeDrafts(contents: Map<ClientSyncTable, Row[]>): DraftRow[] {
     text: '',
     transferId: (row.transferId as string | undefined) ?? null,
     debtId: (row.debtId as string | undefined) ?? null,
+    shareOf: (row.shareOf as string | undefined) ?? null,
     plannedId: (row.plannedId as string | undefined) ?? null,
     counterpart: false,
   })
@@ -163,7 +164,12 @@ function mergeExtras(
   categorise: Categoriser,
 ): Map<ClientSyncTable, Row[]> {
   const live = (
-    name: 'debts' | 'planned' | 'planned_entries' | 'planned_labels',
+    name:
+      | 'debts'
+      | 'planned'
+      | 'planned_entries'
+      | 'planned_labels'
+      | 'planned_shares',
   ) => contentRows(contents, name).filter((row) => !row.deleted)
   const planned = live('planned').flatMap((row): Row[] => {
     const categoryId =
@@ -197,6 +203,10 @@ function mergeExtras(
       ),
     ],
     [
+      syncTables.planned_shares,
+      live('planned_shares').filter((row) => kept.has(row.plannedId as string)),
+    ],
+    [
       syncTables.planned_labels,
       live('planned_labels').flatMap((row) => {
         const labelId = target('labels', row.labelId as string)
@@ -212,6 +222,8 @@ function mergeExtras(
  * Review the records of a wallet export before merging them into the wallet
  *
  * Every account, category and label of the export is created, whatever records the user picks, along with its debts and planned payments
+ *
+ * A debt share whose record the user leaves out is merged as a plain record on its debt
  */
 export async function reviewMerge(
   tx: LocalDb | LocalTx,

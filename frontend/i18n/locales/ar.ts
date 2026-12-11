@@ -1491,32 +1491,6 @@ export default {
        * Tooltip of the button at the end of the debts page that opens the modal creating a debt, while the wallet has an account
        */
       createTooltip: 'تتبّع الأموال التي أقرضتها أو اقترضتها حتى تُسدَّد',
-      /**
-       * Button of the modal opened by "Create debt". Opens the form of a new record booked on a new debt
-       */
-      fromNewRecord: 'من سجل جديد',
-      /**
-       * Tooltip of the "From a new record" button of the modal opened by "Create debt"
-       */
-      fromNewRecordTooltip:
-        'سجّل المال المُقرَض أو المُقترَض الآن، وافتح دينًا له',
-      /**
-       * Button of the modal opened by "Create debt". Goes to the list of records, where the user links one of them to a new debt
-       */
-      fromExistingRecord: 'من سجل موجود',
-      /**
-       * Tooltip of the "From an existing record" button of the modal opened by "Create debt"
-       */
-      fromExistingRecordTooltip: 'اختر سجلًا أنشأته سابقًا، وافتح دينًا له',
-      /**
-       * Title of the notification shown on the list of records after the user chose to create a debt from an existing record
-       */
-      pickRecordTitle: 'اختر السجل',
-      /**
-       * Text of the notification shown on the list of records after the user chose to create a debt from an existing record. "Link to a debt" and "New debt" are the labels of the buttons in the record's form
-       */
-      pickRecordHelp:
-        'افتح السجل الذي يبدأ به الدين، واختر «ربط بدين»، ثم «دين جديد».',
     },
     'wallets-walletId-debts-debtId': {
       /**
@@ -2018,31 +1992,6 @@ export default {
        * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
        */
       pastTitle: 'هذا التاريخ مضى',
-      /**
-       * Title of the modal asking, when creating a debt from the debts page, whether the account's balance already includes the debt
-       */
-      countedTitle: 'هل الرصيد محدَّث؟',
-      /**
-       * Paragraph of the modal asking, when creating a debt from the debts page, whether the account's balance already includes the debt
-       */
-      countedQuestion:
-        'هل هذا الدين محتسب بالفعل في رصيد الحساب؟ إن لم يكن، فسيتغير الرصيد.',
-      /**
-       * Button of the modal asking whether the balance includes the debt. Stores the debt without changing the account's balance
-       */
-      alreadyCounted: 'محتسب بالفعل',
-      /**
-       * Tooltip of the "Already counted" button of the modal asking whether the balance includes the debt
-       */
-      alreadyCountedTooltip: 'احفظ الدين واترك رصيد الحساب كما هو',
-      /**
-       * Button of the modal asking whether the balance includes the debt. Stores the debt and changes the account's balance by its amount
-       */
-      changeBalance: 'تغيير الرصيد',
-      /**
-       * Tooltip of the "Change the balance" button of the modal asking whether the balance includes the debt
-       */
-      changeBalanceTooltip: 'احفظ الدين وغيّر رصيد الحساب بمبلغه',
       /**
        * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
        */

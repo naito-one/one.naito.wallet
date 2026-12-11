@@ -13,12 +13,15 @@ import {
 import { moneyToNumber, type Money } from './money'
 import {
   accountWallet,
+  hasRecord,
   insertRecord,
   insertTransfer,
   recordPair,
+  recordShares,
   writeRecord,
   type RecordEdit,
   type RecordInput,
+  type RecordShare,
 } from './records'
 import {
   deviceZone,
@@ -62,7 +65,14 @@ export interface PlannedInput extends RecurringInput {
    * Debt of every record of the planned payment
    */
   debtId: string | null
+  /**
+   * Debt shares of each occurrence, see `planned_shares`. Undefined keeps the planned payment's shares
+   */
+  shares?: RecordShare[]
   labelIds: string[]
+  /**
+   * My part of each occurrence
+   */
   value: Money
   payee: string | null
   description: string | null
@@ -122,6 +132,71 @@ async function setLabels(tx: LocalTx, plannedId: string, labelIds: string[]) {
 }
 
 /**
+ * Set the shares of `plannedId` to exactly `shares`, one per debt. Removed shares are soft deleted, so every device learns about it
+ */
+async function setShares(
+  tx: LocalTx,
+  plannedId: string,
+  shares: RecordShare[],
+) {
+  const existing = await tx
+    .select()
+    .from(schema.plannedShares)
+    .where(eq(schema.plannedShares.plannedId, plannedId))
+  const wanted = new Map(shares.map((share) => [share.debtId, share.value]))
+  const held = new Set<string>()
+  for (const row of existing) {
+    const value = wanted.get(row.debtId)
+    // another device may have written a second row on the same debt. We delete it
+    if (value === undefined || held.has(row.debtId)) {
+      if (!row.deleted) {
+        await tx
+          .update(schema.plannedShares)
+          .set({ deleted: true })
+          .where(eq(schema.plannedShares.id, row.id))
+      }
+      continue
+    }
+    held.add(row.debtId)
+    await tx
+      .update(schema.plannedShares)
+      .set({ value, deleted: false })
+      .where(eq(schema.plannedShares.id, row.id))
+  }
+  const added = shares.filter((share) => !held.has(share.debtId))
+  if (added.length > 0) {
+    await tx
+      .insert(schema.plannedShares)
+      .values(added.map((share) => ({ plannedId, ...share })))
+  }
+}
+
+/**
+ * Get the live debt shares of a planned payment
+ */
+export async function plannedShares(
+  tx: LocalTx,
+  plannedId: string,
+): Promise<RecordShare[]> {
+  return tx
+    .select({
+      debtId: schema.plannedShares.debtId,
+      value: schema.plannedShares.value,
+    })
+    .from(schema.plannedShares)
+    .where(
+      and(
+        eq(schema.plannedShares.plannedId, plannedId),
+        not(schema.plannedShares.deleted),
+      ),
+    )
+}
+
+export async function loadPlannedShares(plannedId: string) {
+  return db.transaction((tx) => plannedShares(tx, plannedId))
+}
+
+/**
  * Get the category to store a planned payment under
  *
  * A planned payment on a debt gets the category matching its sign, like the records of the debt
@@ -170,6 +245,9 @@ export async function insertPlanned(
     created: new Date(),
   })
   await setLabels(tx, id, input.labelIds)
+  if (input.shares?.length) {
+    await setShares(tx, id, input.shares)
+  }
   return id
 }
 
@@ -209,6 +287,9 @@ export async function writePlanned(
     })
     .where(eq(schema.planned.id, planned.id))
   await setLabels(tx, planned.id, input.labelIds)
+  if (input.shares) {
+    await setShares(tx, planned.id, input.shares)
+  }
 }
 
 /**
@@ -289,7 +370,7 @@ export async function writeArchived(
 }
 
 /**
- * Soft delete a planned payment and its labels, inside the caller's transaction
+ * Soft delete a planned payment, its labels and its shares, inside the caller's transaction
  *
  * Its records stay, because that money moved
  */
@@ -305,6 +386,10 @@ export async function removePlanned(
     .update(schema.plannedLabels)
     .set({ deleted: true })
     .where(eq(schema.plannedLabels.plannedId, planned.id))
+  await tx
+    .update(schema.plannedShares)
+    .set({ deleted: true })
+    .where(eq(schema.plannedShares.plannedId, planned.id))
 }
 
 /**
@@ -358,9 +443,9 @@ async function occurrenceCategory(
 /**
  * Write the record of an occurrence, inside the caller's transaction. A transfer within the wallet writes both records
  *
- * The record id derives from the occurrence, so two devices validating it write the same row. An existing record is kept unchanged
+ * The record id derives from the occurrence, so two devices validating it write the same row, and so do the ids of its shares. An existing record is kept unchanged, with its shares
  *
- * @param links Debt, receiving account and its value of this occurrence. A debt or account left undefined takes the planned payment's. A value left undefined is converted at the accounts' rates
+ * @param links Debt, shares, receiving account and its value of this occurrence. A debt, shares or account left undefined take the planned payment's. A value left undefined is converted at the accounts' rates
  */
 export async function validateOccurrence(
   tx: LocalTx,
@@ -397,11 +482,20 @@ export async function validateOccurrence(
     })
     return
   }
+  const id = occurrenceId(planned.idKey, date, 'records')
+  if (await hasRecord(tx, id)) {
+    return
+  }
   await insertRecord(tx, fields, {
-    id: occurrenceId(planned.idKey, date, 'records'),
+    id,
     plannedId: planned.id,
     debtId,
     ifAbsent: true,
+    shares:
+      links.shares ??
+      (debtId ? undefined : await plannedShares(tx, planned.id)),
+    shareId: (shareDebt) =>
+      occurrenceId(planned.idKey, date, `share:${shareDebt}`),
   })
 }
 
@@ -849,12 +943,17 @@ export async function makeRecordRecurring(
         not(schema.recordLabels.deleted),
       ),
     )
+  const shares = await recordShares(tx, record)
 
   const plannedId = await insertPlanned(tx, {
     accountId: leaving.accountId,
     toAccountId: pair ? arriving.accountId : null,
     categoryId: record.categoryId,
     debtId: record.debtId,
+    shares: shares.map((share) => ({
+      debtId: share.debtId!,
+      value: share.value,
+    })),
     labelIds: labels.map((label) => label.labelId),
     value: leaving.value,
     payee: record.payee,

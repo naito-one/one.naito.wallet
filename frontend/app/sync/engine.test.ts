@@ -629,6 +629,7 @@ function record(overrides: Partial<schema.Record> = {}): schema.Record {
     categoryId: crypto.randomUUID(),
     debtId: null,
     transferId: null,
+    shareOf: null,
     plannedId: null,
     value: '12.500000000000000000',
     payee: null,

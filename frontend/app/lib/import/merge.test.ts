@@ -441,6 +441,62 @@ describe('merging a wallet export', () => {
     expect(await db.select().from(schema.planned)).toHaveLength(1)
   })
 
+  it('keeps the debt shares of a record and of a planned payment pointing at them', async () => {
+    await db.transaction((tx) => insertDefaultCategories(tx, WALLET))
+    const debt = {
+      id: uuid(500),
+      payee: 'Leo',
+      closed: false,
+      created: CREATED,
+    }
+    const text = exportFile({
+      debts: [debt],
+      planned: [
+        {
+          id: uuid(400),
+          accountId: CASH,
+          categoryId: SHOPPING,
+          value: '-12.000000000000000000',
+          startDate: '2027-01-05T09:00:00.000Z',
+          recurrenceRule: 'FREQ=MONTHLY',
+          timezone: 'Europe/Zurich',
+          autoValidate: false,
+          idKey: toBase64(new Uint8Array(32).fill(3)),
+          created: CREATED,
+        },
+      ],
+      planned_shares: [
+        {
+          id: uuid(401),
+          plannedId: uuid(400),
+          debtId: debt.id,
+          value: '-12.000000000000000000',
+        },
+      ],
+      records: [
+        recordRow(uuid(200)),
+        recordRow(uuid(201), {
+          debtId: debt.id,
+          shareOf: uuid(200),
+          payee: 'Leo',
+        }),
+      ],
+    })
+
+    await mergeChecked(text)
+
+    const records = await stored<schema.Record>(schema.records)
+    const main = records.find((record) => !record.debtId)
+    const share = records.find((record) => record.debtId)
+    expect(share?.shareOf).toBe(main!.id)
+    const [planned] = await db.select().from(schema.planned)
+    const [debtRow] = await db.select().from(schema.debts)
+    const shares = await db.select().from(schema.plannedShares)
+    expect(shares).toEqual([
+      expect.objectContaining({ plannedId: planned!.id, debtId: debtRow!.id }),
+    ])
+  })
+
   it('keeps the occurrence records of a planned payment matching across merges', async () => {
     await db.transaction((tx) => insertDefaultCategories(tx, WALLET))
     const idKey = new Uint8Array(32).fill(3)

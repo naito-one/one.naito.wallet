@@ -62,7 +62,7 @@ DECLARE
     synced_tables TEXT[] := ARRAY[
         'known_users', 'import_templates', 'wallet_grants',
         'wallets', 'accounts', 'categories', 'labels', 'debts',
-        'planned', 'planned_entries', 'planned_labels', 'records', 'record_labels'
+        'planned', 'planned_entries', 'planned_labels', 'planned_shares', 'records', 'record_labels'
     ];
 BEGIN
     FOREACH t IN ARRAY synced_tables LOOP

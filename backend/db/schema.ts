@@ -633,6 +633,25 @@ export const plannedLabels = p.pgTable(
   ],
 )
 
+// debt share of each occurrence of a planned payment, its amount sealed
+export const plannedShares = p.pgTable(
+  'planned_shares',
+  {
+    id: p.uuid().primaryKey().default(defaultUuid),
+    plannedId: p
+      .uuid('planned_id')
+      .notNull()
+      .references(() => planned.id, { onDelete: 'cascade' }),
+    debtId: p
+      .uuid('debt_id')
+      .notNull()
+      .references(() => debts.id, { onDelete: 'cascade' }),
+    ...sealedColumns,
+    ...syncColumns,
+  },
+  (table) => [p.index().on(table.plannedId), p.index().on(table.debtId)],
+)
+
 export const plannedEntries = p.pgTable(
   'planned_entries',
   {

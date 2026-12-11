@@ -70,7 +70,7 @@ async function onSubmit() {
   >
     <template #body>
       <UForm :schema="formSchema" :state="state" @submit="onSubmit">
-        <UFormField required :label="$t('general.payee')" name="payee">
+        <UFormField required :label="$t('general.person')" name="payee">
           <UInput
             v-model="state.payee"
             :placeholder="$t('components.debtFormModal.payeePlaceholder')"

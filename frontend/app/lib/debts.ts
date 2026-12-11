@@ -1,9 +1,17 @@
-import { eq } from 'drizzle-orm'
+import { and, eq, getTableColumns, not } from 'drizzle-orm'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import type { LocalTx } from '~/sync/store'
-import { ADJUSTMENTS, debtCategory, findKeyedCategory } from './categories'
-import { negateMoney, type Money } from './money'
+import { debtCategory } from './categories'
+import {
+  addMoney,
+  moneySign,
+  moneyToNumber,
+  subtractMoney,
+  ZERO_MONEY,
+  type Money,
+} from './money'
+import { removePlanned } from './planned'
 import { insertRecord } from './records'
 
 /**
@@ -41,8 +49,8 @@ export async function insertDebt(
   tx: LocalTx,
   walletId: string,
   input: DebtInput,
+  debtId: string = crypto.randomUUID(),
 ) {
-  const debtId = crypto.randomUUID()
   await tx.insert(schema.debts).values({
     id: debtId,
     walletId,
@@ -66,11 +74,59 @@ export async function linkDebt(tx: LocalTx, walletId: string, link: DebtLink) {
 }
 
 /**
+ * Sum of the shares with the same sign as `amount`, and of those with the opposite sign
+ */
+function shareSums(amount: Money, shares: Money[]) {
+  let same = ZERO_MONEY
+  let opposite = ZERO_MONEY
+  for (const share of shares) {
+    if (moneySign(share) === moneySign(amount)) {
+      same = addMoney(same, share)
+    } else {
+      opposite = addMoney(opposite, share)
+    }
+  }
+  return { same, opposite }
+}
+
+/**
+ * Get my part of a record shared with debts: the total, without the shares that came out of it
+ */
+export function myPart(total: Money, shares: Money[]): Money {
+  return subtractMoney(total, shareSums(total, shares).same)
+}
+
+/**
+ * Get the total of a record shared with debts, from my part. The reverse of `myPart`
+ */
+export function shareTotal(part: Money, shares: Money[]): Money {
+  return addMoney(part, shareSums(part, shares).same)
+}
+
+/**
+ * Check the shares of a total
+ *
+ * @returns `owedTooMuch` when the shares owed to me leave me no part, `paidTooMuch` when the shares paid for me are more than the total, null when they fit
+ */
+export function sharesError(
+  total: Money,
+  shares: Money[],
+): 'owedTooMuch' | 'paidTooMuch' | null {
+  const { same, opposite } = shareSums(total, shares)
+  const whole = Math.abs(moneyToNumber(total))
+  if (Math.abs(moneyToNumber(same)) >= whole) {
+    return 'owedTooMuch'
+  }
+  if (Math.abs(moneyToNumber(opposite)) > whole) {
+    return 'paidTooMuch'
+  }
+  return null
+}
+
+/**
  * Store a debt together with the record that opens it, inside the caller's transaction
  *
  * A negative amount lends money out, a positive one borrows it
- *
- * With `alreadyCounted`, the account's balance already holds the debt's amount. We then book the opposite amount as an adjustment 1 ms before the debt's record. The balance stays the same from the debt on
  *
  * @returns The new debt's id
  */
@@ -79,27 +135,9 @@ export async function insertDebtWithRecord(
   walletId: string,
   input: DebtInput,
   first: DebtRecordInput,
-  alreadyCounted: boolean,
 ) {
   const debtId = await insertDebt(tx, walletId, input)
   await insertDebtRecord(tx, walletId, debtId, input.payee, first)
-  if (alreadyCounted) {
-    const adjustments = await findKeyedCategory(tx, walletId, ADJUSTMENTS)
-    if (!adjustments) {
-      throw new Error(
-        `Wallet ${walletId} has no "${ADJUSTMENTS}" category to book the adjustment under`,
-      )
-    }
-    await insertRecord(tx, {
-      accountId: first.accountId,
-      categoryId: adjustments,
-      labelIds: [],
-      value: negateMoney(first.value),
-      payee: input.payee,
-      description: null,
-      datetime: new Date(first.datetime.getTime() - 1),
-    })
-  }
   return debtId
 }
 
@@ -166,11 +204,85 @@ export async function updateDebt(
 }
 
 /**
+ * Close a debt, writing off its balance, or open it again, inside the caller's transaction
+ *
+ * Closing deletes what is planned on the debt, see `removePlannedOnDebt`
+ */
+export async function writeDebtClosed(
+  tx: LocalTx,
+  id: string,
+  closed: boolean,
+): Promise<void> {
+  await tx.update(schema.debts).set({ closed }).where(eq(schema.debts.id, id))
+  if (closed) {
+    await removePlannedOnDebt(tx, id)
+  }
+}
+
+/**
  * Close a debt, writing off its balance, or open it again
  */
 export async function setDebtClosed(
   id: string,
   closed: boolean,
 ): Promise<void> {
-  await db.update(schema.debts).set({ closed }).where(eq(schema.debts.id, id))
+  await db.transaction((tx) => writeDebtClosed(tx, id, closed))
+}
+
+/**
+ * Delete the planned repayments of a debt: the planned payments with its `debtId`. Planned payments split with the debt are kept
+ */
+export async function deleteRepayments(debtId: string): Promise<void> {
+  await db.transaction((tx) => removeRepayments(tx, debtId))
+}
+
+async function removeRepayments(tx: LocalTx, debtId: string) {
+  const repayments = await tx
+    .select()
+    .from(schema.planned)
+    .where(and(eq(schema.planned.debtId, debtId), not(schema.planned.deleted)))
+  for (const planned of repayments) {
+    await removePlanned(tx, planned)
+  }
+}
+
+/**
+ * Delete the planned payments on a debt, and take the debt's share off the planned payments shared with it, inside the caller's transaction
+ *
+ * A share that came out of the planned payment goes back into it, so I pay the whole amount from now on
+ */
+export async function removePlannedOnDebt(
+  tx: LocalTx,
+  debtId: string,
+): Promise<void> {
+  await removeRepayments(tx, debtId)
+
+  const shared = await tx
+    .select({
+      share: schema.plannedShares,
+      planned: getTableColumns(schema.planned),
+    })
+    .from(schema.plannedShares)
+    .innerJoin(
+      schema.planned,
+      eq(schema.planned.id, schema.plannedShares.plannedId),
+    )
+    .where(
+      and(
+        eq(schema.plannedShares.debtId, debtId),
+        not(schema.plannedShares.deleted),
+      ),
+    )
+  for (const { share, planned } of shared) {
+    await tx
+      .update(schema.plannedShares)
+      .set({ deleted: true })
+      .where(eq(schema.plannedShares.id, share.id))
+    if (moneySign(share.value) === moneySign(planned.value)) {
+      await tx
+        .update(schema.planned)
+        .set({ value: addMoney(planned.value, share.value) })
+        .where(eq(schema.planned.id, planned.id))
+    }
+  }
 }

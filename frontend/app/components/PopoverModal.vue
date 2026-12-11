@@ -43,6 +43,18 @@ watchEffect(() => {
   }
 })
 
+// the popover opens above the trigger when its content doesn't fit below. Shrinking content, such as a search matching nothing, would then move it below. So the popover never gets shorter while it's open
+const body = useTemplateRef<HTMLElement>('body')
+const tallest = ref(0)
+useResizeObserver(body, () => {
+  tallest.value = Math.max(tallest.value, body.value?.offsetHeight ?? 0)
+})
+watch(open, (value) => {
+  if (!value) {
+    tallest.value = 0
+  }
+})
+
 // Back closes the modal, but not the popover
 useModalHistory(
   computed({
@@ -58,14 +70,22 @@ useModalHistory(
   <UPopover
     v-if="wide"
     v-model:open="open"
-    :content="{ align: 'start', collisionPadding: 8, ...noOpenAutoFocus }"
+    :content="{
+      align: 'start',
+      collisionPadding: 8,
+      ...noOpenAutoFocus,
+    }"
   >
     <slot />
     <template #content>
       <!-- no taller than the room between the trigger and the edge of the screen, which the list inside shrinks to fit -->
       <div
+        ref="body"
         class="flex max-h-(--reka-popover-content-available-height) flex-col gap-2 p-2"
         :class="popoverClass"
+        :style="{
+          minHeight: `min(${tallest}px, var(--reka-popover-content-available-height))`,
+        }"
       >
         <slot name="body" :wide="true" />
         <slot name="footer" />

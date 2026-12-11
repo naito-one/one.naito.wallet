@@ -64,6 +64,7 @@ function creatable(name: string) {
     :multiple="multiple as false"
     :items="items"
     :title="title ?? $t('general.labels')"
+    :creates="create !== undefined"
   >
     <template #default="{ picked }">
       <UButton

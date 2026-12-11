@@ -1497,33 +1497,6 @@ export default {
        * Tooltip of the button at the end of the debts page that opens the modal creating a debt, while the wallet has an account
        */
       createTooltip: 'दिया या लिया पैसा लौटाए जाने तक उसका हिसाब रखें',
-      /**
-       * Button of the modal opened by "Create debt". Opens the form of a new record booked on a new debt
-       */
-      fromNewRecord: 'नए रिकॉर्ड से',
-      /**
-       * Tooltip of the "From a new record" button of the modal opened by "Create debt"
-       */
-      fromNewRecordTooltip:
-        'दिया या लिया पैसा अभी दर्ज करें और उसके लिए उधार खोलें',
-      /**
-       * Button of the modal opened by "Create debt". Goes to the list of records, where the user links one of them to a new debt
-       */
-      fromExistingRecord: 'मौजूदा रिकॉर्ड से',
-      /**
-       * Tooltip of the "From an existing record" button of the modal opened by "Create debt"
-       */
-      fromExistingRecordTooltip:
-        'अपना पहले बनाया रिकॉर्ड चुनें और उसके लिए उधार खोलें',
-      /**
-       * Title of the notification shown on the list of records after the user chose to create a debt from an existing record
-       */
-      pickRecordTitle: 'रिकॉर्ड चुनें',
-      /**
-       * Text of the notification shown on the list of records after the user chose to create a debt from an existing record. "Link to a debt" and "New debt" are the labels of the buttons in the record's form
-       */
-      pickRecordHelp:
-        'जिस रिकॉर्ड से उधार शुरू होता है उसे खोलें, "उधार से जोड़ें" चुनें, फिर "नया उधार"।',
     },
     'wallets-walletId-debts-debtId': {
       /**
@@ -2025,33 +1998,6 @@ export default {
        * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
        */
       pastTitle: 'यह तारीख़ बीत चुकी है',
-      /**
-       * Title of the modal asking, when creating a debt from the debts page, whether the account's balance already includes the debt
-       */
-      countedTitle: 'क्या शेष राशि अप टू डेट है?',
-      /**
-       * Paragraph of the modal asking, when creating a debt from the debts page, whether the account's balance already includes the debt
-       */
-      countedQuestion:
-        'क्या यह उधार खाते की शेष राशि में पहले से गिना जा चुका है? नहीं, तो शेष राशि बदल जाएगी।',
-      /**
-       * Button of the modal asking whether the balance includes the debt. Stores the debt without changing the account's balance
-       */
-      alreadyCounted: 'पहले से गिना गया',
-      /**
-       * Tooltip of the "Already counted" button of the modal asking whether the balance includes the debt
-       */
-      alreadyCountedTooltip:
-        'उधार सहेजें और खाते की शेष राशि जैसी है वैसी रखें',
-      /**
-       * Button of the modal asking whether the balance includes the debt. Stores the debt and changes the account's balance by its amount
-       */
-      changeBalance: 'शेष राशि बदलें',
-      /**
-       * Tooltip of the "Change the balance" button of the modal asking whether the balance includes the debt
-       */
-      changeBalanceTooltip:
-        'उधार सहेजें और खाते की शेष राशि को उसकी राशि जितना बदलें',
       /**
        * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
        */

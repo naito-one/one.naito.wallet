@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, eq, not } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import * as schema from '~/db/schema'
 import { createTestDatabase, type TestDatabase } from '~/db/testing'
@@ -566,6 +566,109 @@ describe('validating an occurrence', () => {
     expect(arriving?.accountId).toBe(THERE)
     expect(leaving?.transferId).toBe(arriving?.id)
     expect(leaving?.categoryId).toBe(transfers)
+  })
+})
+
+describe('a planned payment shared with a debt', () => {
+  const sharedPlan = (groceries: string) =>
+    plan({
+      categoryId: groceries,
+      value: '-10.000000000000000000',
+      shares: [{ debtId: DEBT, value: '-10.000000000000000000' }],
+      autoValidate: true,
+    })
+
+  const sharesOf = (recordId: string) =>
+    db
+      .select()
+      .from(schema.records)
+      .where(
+        and(eq(schema.records.shareOf, recordId), not(schema.records.deleted)),
+      )
+
+  it('writes each share of an occurrence under an id every device derives the same', async () => {
+    const { groceries } = await wallet()
+    const id = await db.transaction((tx) =>
+      insertPlanned(tx, sharedPlan(groceries)),
+    )
+
+    for (const _ of [1, 2]) {
+      await db.transaction((tx) =>
+        materialiseDue(tx, WALLET, new Date('2026-01-20T00:00:00.000Z')),
+      )
+    }
+
+    const main = await occurrenceOf(id, JANUARY, 'records')
+    expect(await sharesOf(main)).toEqual([
+      expect.objectContaining({
+        id: await occurrenceOf(id, JANUARY, `share:${DEBT}`),
+        debtId: DEBT,
+        value: '-10.000000000000000000',
+      }),
+    ])
+  })
+
+  it('writes no share again for an occurrence already validated', async () => {
+    const { groceries } = await wallet()
+    const id = await db.transaction((tx) =>
+      insertPlanned(tx, sharedPlan(groceries)),
+    )
+    const due = new Date('2026-01-20T00:00:00.000Z')
+    await db.transaction((tx) => materialiseDue(tx, WALLET, due))
+    const share = await occurrenceOf(id, JANUARY, `share:${DEBT}`)
+    await db
+      .update(schema.records)
+      .set({ deleted: true })
+      .where(eq(schema.records.id, share))
+
+    await db.transaction((tx) => materialiseDue(tx, WALLET, due))
+
+    expect(await sharesOf(await occurrenceOf(id, JANUARY, 'records'))).toEqual(
+      [],
+    )
+  })
+
+  it('takes its shares from the record it is made from', async () => {
+    const { groceries } = await wallet()
+    const recordId = await db.transaction((tx) =>
+      insertRecord(
+        tx,
+        input({ categoryId: groceries, value: '-10.000000000000000000' }),
+        { shares: [{ debtId: DEBT, value: '-10.000000000000000000' }] },
+      ),
+    )
+
+    const record = (await readRecord(recordId))!
+    const plannedId = await db.transaction((tx) =>
+      makeRecordRecurring(tx, record, {
+        recurrenceRule: MONTHLY,
+        autoValidate: false,
+      }),
+    )
+
+    const shares = await db
+      .select({
+        debtId: schema.plannedShares.debtId,
+        value: schema.plannedShares.value,
+      })
+      .from(schema.plannedShares)
+      .where(eq(schema.plannedShares.plannedId, plannedId))
+    expect(shares).toEqual([{ debtId: DEBT, value: '-10.000000000000000000' }])
+  })
+
+  it('deletes its shares with it', async () => {
+    const { groceries } = await wallet()
+    const id = await db.transaction((tx) =>
+      insertPlanned(tx, sharedPlan(groceries)),
+    )
+
+    const planned = await readPlanned(id)
+    await db.transaction((tx) => removePlanned(tx, planned))
+
+    const shares = await db
+      .select({ deleted: schema.plannedShares.deleted })
+      .from(schema.plannedShares)
+    expect(shares).toEqual([{ deleted: true }])
   })
 })
 

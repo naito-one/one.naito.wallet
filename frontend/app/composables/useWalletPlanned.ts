@@ -24,6 +24,10 @@ export type PlannedWithSchedule = schema.Planned & {
    */
   pending: Date[]
   labels: schema.Label[]
+  /**
+   * Debt shares of each occurrence. Validating an occurrence records each share on its debt
+   */
+  shares: schema.PlannedShare[]
 }
 
 /**
@@ -76,6 +80,29 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
           ),
         ),
     schema.plannedLabels.id,
+  )
+
+  const shares = liveIncrementalQuery(
+    () =>
+      db
+        .select(getTableColumns(schema.plannedShares))
+        .from(schema.plannedShares)
+        .innerJoin(
+          schema.planned,
+          eq(schema.planned.id, schema.plannedShares.plannedId),
+        )
+        .innerJoin(
+          schema.accounts,
+          eq(schema.accounts.id, schema.planned.accountId),
+        )
+        .where(
+          and(
+            eq(schema.accounts.walletId, id.value),
+            not(schema.accounts.deleted),
+            not(schema.plannedShares.deleted),
+          ),
+        ),
+    schema.plannedShares.id,
   )
 
   const entries = liveIncrementalQuery(
@@ -150,6 +177,19 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
         held.push(entry)
       } else {
         byPlanned.set(entry.plannedId, [entry])
+      }
+    }
+    return byPlanned
+  })
+
+  const sharesByPlanned = computed(() => {
+    const byPlanned = new Map<string, schema.PlannedShare[]>()
+    for (const share of shares.rows.value ?? []) {
+      const held = byPlanned.get(share.plannedId)
+      if (held) {
+        held.push(share)
+      } else {
+        byPlanned.set(share.plannedId, [share])
       }
     }
     return byPlanned
@@ -237,6 +277,7 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
           .filter((occurrence) => !occurrence.future)
           .map((occurrence) => occurrence.date),
         labels: labelsByPlanned.value.get(row.id) ?? [],
+        shares: sharesByPlanned.value.get(row.id) ?? [],
       }
     })
   })
@@ -244,12 +285,20 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
   return {
     planned: withSchedule,
     labelsByPlanned,
+    sharesByPlanned,
     occurrencesOf,
     unsettledBetween,
     now,
     /**
      * The live queries behind the planned payments, for `useFirstSync`
      */
-    queries: { planned, plannedLabels, entries, records, labels: labelsQuery },
+    queries: {
+      planned,
+      plannedLabels,
+      shares,
+      entries,
+      records,
+      labels: labelsQuery,
+    },
   }
 }

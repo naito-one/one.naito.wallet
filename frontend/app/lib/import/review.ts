@@ -116,6 +116,10 @@ export interface DraftRecord {
   text: string
   transferId: string | null
   debtId: string | null
+  /**
+   * Record this one is a debt share of. Only our own export carries it
+   */
+  shareOf?: string | null
   plannedId: string | null
   /**
    * True for a transfer half we add because the file holds only the other half. Its value is the opposite of the first record's, converted to its account's currency. Its id is derived from the first record's id
@@ -154,6 +158,7 @@ export interface ResolvedRecord {
   description: string | null
   transferId: string | null
   debtId: string | null
+  shareOf?: string | null
   plannedId: string | null
 }
 
@@ -737,6 +742,7 @@ export async function reviewDrafts(
         description: record.description,
         transferId: record.transferId,
         debtId: record.debtId,
+        shareOf: record.shareOf,
         plannedId: record.plannedId,
       })
     }
@@ -1303,6 +1309,7 @@ export async function writeImport(
               id: record.id,
               transferId: record.transferId,
               debtId: record.debtId,
+              shareOf: record.shareOf,
               plannedId: record.plannedId,
             },
           })),

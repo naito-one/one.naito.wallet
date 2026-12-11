@@ -169,8 +169,9 @@
 :root {
   --ui-radius: 0.5rem;
 
-  /* Tailwind only emits a theme variable the stylesheet uses, and the wallet layout reads this one at runtime to build its media query */
+  /* Tailwind only emits a theme variable the stylesheet uses. useBreakpoint reads these at runtime to build its media queries */
   --breakpoint-lg: theme(--breakpoint-lg);
+  --breakpoint-sm: theme(--breakpoint-sm);
   --breakpoint-md: theme(--breakpoint-md);
 
   /* the space bottom bars leave for the system's gesture bar. Firefox for Android never draws the page under it, yet reports an inset that changes while scrolling or tapping (Bugzilla 2057232), which grew empty bands under our bars */

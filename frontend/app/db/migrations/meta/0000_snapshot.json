@@ -1,5 +1,5 @@
 {
-  "id": "acd55ecd-1199-4aad-b34e-1e78743ebb99",
+  "id": "cfc35755-9011-48ba-9e6b-7192af377a64",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -758,6 +758,58 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.planned_shares": {
+      "name": "planned_shares",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv4()"
+        },
+        "planned_id": {
+          "name": "planned_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "debt_id": {
+          "name": "debt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "numeric(38, 18)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "op_time": {
+          "name": "op_time",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted": {
+          "name": "deleted",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.record_labels": {
       "name": "record_labels",
       "schema": "",
@@ -835,6 +887,12 @@
         },
         "transfer_id": {
           "name": "transfer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "share_of": {
+          "name": "share_of",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false

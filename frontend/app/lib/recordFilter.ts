@@ -5,6 +5,7 @@ import type { LocationQuery } from 'vue-router'
 import * as schema from '~/db/schema'
 import { moneySign } from './money'
 import { DateTime } from 'luxon'
+import useClock from '~/composables/useClock'
 import {
   ALL_TIME,
   CUSTOM,
@@ -278,12 +279,13 @@ export function clearedRecordFilter(): Partial<RecordFilter> {
  */
 export function filterRange(
   filter: Pick<RecordFilter, 'spanIndex' | 'page' | 'from' | 'to'>,
+  now: DateTime = DateTime.now(),
 ): Range {
   // `parseRecordFilter` always returns a valid index
   const span = SPANS[filter.spanIndex]!
   return span.type === 'custom'
     ? customRange(filter.from, filter.to)
-    : spanRange(span, filter.page)
+    : spanRange(span, filter.page, now)
 }
 
 /**
@@ -377,10 +379,17 @@ export function recordQueryInputs(filter: () => RecordFilter): {
     }, SPAN_DEBOUNCE)
   })
   tryOnScopeDispose(() => clearTimeout(timer))
+  // the current period ends at the next full hour, so the range moves on with the hour
+  const clock = useClock()
+  const hour = computed(() =>
+    DateTime.fromJSDate(clock.value).startOf('hour').toMillis(),
+  )
   return {
     // `parseRecordFilter` always returns a valid index
     span: computed(() => SPANS[settled.value.spanIndex]!),
-    range: computed(() => filterRange(settled.value)),
+    range: computed(() =>
+      filterRange(settled.value, DateTime.fromMillis(hour.value)),
+    ),
     text: computed(() => filter().text),
   }
 }

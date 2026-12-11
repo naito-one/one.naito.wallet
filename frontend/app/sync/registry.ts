@@ -10,6 +10,7 @@ import {
   planned,
   plannedEntries,
   plannedLabels,
+  plannedShares,
   records,
   recordLabels,
   wallets,
@@ -217,6 +218,18 @@ export const syncTables = {
         query.innerJoin(planned, eq(planned.id, plannedLabels.plannedId)),
       ),
     plaintext: ['plannedId', 'labelId'],
+  }),
+  planned_shares: define({
+    name: 'planned_shares',
+    table: plannedShares,
+    domainType: 'wallet',
+    domain: accounts.walletId,
+    wallet: accounts.walletId,
+    joinDomain: (query) =>
+      throughAccount(planned.accountId)(
+        query.innerJoin(planned, eq(planned.id, plannedShares.plannedId)),
+      ),
+    plaintext: ['plannedId', 'debtId'],
   }),
   records: define({
     name: 'records',

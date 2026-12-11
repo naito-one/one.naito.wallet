@@ -1,4 +1,12 @@
-import { and, eq, inArray, not } from 'drizzle-orm'
+import {
+  and,
+  desc,
+  eq,
+  getTableColumns,
+  inArray,
+  isNull,
+  not,
+} from 'drizzle-orm'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import type { LocalDb, LocalTx } from '~/sync/store'
@@ -76,12 +84,29 @@ async function setLabels(tx: LocalTx, labelsByRecord: Map<string, string[]>) {
 }
 
 /**
+ * Debt share of a record or planned payment. The value is negative when the person owes me, positive when I owe them
+ */
+export interface RecordShare {
+  debtId: string
+  value: Money
+}
+
+/**
  * References and id of a record to insert
  */
 export interface RecordLinks {
   debtId?: string | null
   transferId?: string | null
+  shareOf?: string | null
   plannedId?: string | null
+  /**
+   * Debt shares of the record, see `records.shareOf`
+   */
+  shares?: RecordShare[]
+  /**
+   * Id of the share on each debt. Set for an occurrence of a planned payment, so every device writes the same rows
+   */
+  shareId?: (debtId: string) => string
   /**
    * Id of the record. Set for an occurrence of a planned payment, so every device writes the same row
    */
@@ -107,6 +132,9 @@ export async function insertRecord(
     [{ input, links }],
     links.ifAbsent ? 'keep' : 'fail',
   )
+  if (links.shares?.length) {
+    await writeShares(tx, id!, input, links.shares, links.shareId)
+  }
   return id!
 }
 
@@ -118,7 +146,10 @@ export async function insertRecord(
  */
 export async function insertRecords(
   tx: LocalTx,
-  records: { input: RecordInput; links?: Omit<RecordLinks, 'ifAbsent'> }[],
+  records: {
+    input: RecordInput
+    links?: Omit<RecordLinks, 'ifAbsent' | 'shares' | 'shareId'>
+  }[],
   onConflict: 'fail' | 'keep' | 'replace' = 'fail',
 ) {
   const created = new Date()
@@ -128,6 +159,7 @@ export async function insertRecords(
     categoryId: input.categoryId,
     debtId: links.debtId ?? null,
     transferId: links.transferId ?? null,
+    shareOf: links.shareOf ?? null,
     plannedId: links.plannedId ?? null,
     value: input.value,
     payee: input.payee,
@@ -289,6 +321,10 @@ export interface RecordEdit {
    * Value of the paired record. Undefined means the opposite of the record's value, at the accounts' rates
    */
   toValue?: Money
+  /**
+   * Debt shares of the record. Undefined keeps its shares
+   */
+  shares?: RecordShare[]
 }
 
 /**
@@ -336,6 +372,7 @@ export async function writeRecord(
     })
     .where(eq(schema.records.id, record.id))
   await setLabels(tx, new Map([[record.id, fields.labelIds]]))
+  await writeShares(tx, record.id, fields, links.shares)
 
   if (links.toAccountId !== undefined || !transferId) {
     return
@@ -372,6 +409,141 @@ export async function writeRecord(
       ),
     )
   await setLabels(tx, new Map([[transferId, fields.labelIds]]))
+}
+
+/**
+ * Give a record exactly `shares`, one per debt, each with the account, date, description and labels of the record, inside the caller's transaction
+ *
+ * A share with the same sign as the record came out of it. One with the opposite sign was paid or received by the person, on top of the record. The record's value is my part either way
+ *
+ * @param shares Undefined keeps the shares the record has, and only updates them to match the record
+ * @param shareId Id of a new share on each debt. Random when undefined
+ */
+async function writeShares(
+  tx: LocalTx,
+  recordId: string,
+  input: RecordInput,
+  shares: RecordShare[] | undefined,
+  shareId?: (debtId: string) => string,
+): Promise<void> {
+  const walletId = await accountWallet(tx, input.accountId)
+  // we ignore shares on the debts of another wallet. Nothing checks `shareOf`, so such a share can point here
+  const held = (
+    await tx
+      .select({ record: schema.records, payee: schema.debts.payee })
+      .from(schema.records)
+      .innerJoin(schema.debts, eq(schema.debts.id, schema.records.debtId))
+      .where(
+        and(
+          eq(schema.records.shareOf, recordId),
+          eq(schema.debts.walletId, walletId),
+        ),
+      )
+  ).map(({ record }) => record)
+  const wanted =
+    shares ??
+    held
+      .filter((row) => !row.deleted)
+      .map((row) => ({ debtId: row.debtId!, value: row.value }))
+  if (shares === undefined && wanted.length === 0) {
+    return
+  }
+
+  const payees = new Map(
+    (
+      await tx
+        .select({ id: schema.debts.id, payee: schema.debts.payee })
+        .from(schema.debts)
+        .where(
+          inArray(
+            schema.debts.id,
+            wanted.map((share) => share.debtId),
+          ),
+        )
+    ).map((debt) => [debt.id, debt.payee]),
+  )
+  // a live share wins over a deleted one on the same debt
+  const byDebt = new Map(
+    [...held]
+      .sort((one, other) => Number(other.deleted) - Number(one.deleted))
+      .map((row) => [row.debtId, row]),
+  )
+  for (const share of wanted) {
+    const fields = {
+      accountId: input.accountId,
+      categoryId: await debtCategory(tx, walletId, share.value),
+      labelIds: input.labelIds,
+      value: share.value,
+      payee: payees.get(share.debtId) ?? null,
+      description: input.description,
+      datetime: input.datetime,
+    }
+    const stored = byDebt.get(share.debtId)
+    if (!stored) {
+      await insertRecords(
+        tx,
+        [
+          {
+            input: fields,
+            links: {
+              id: shareId?.(share.debtId),
+              debtId: share.debtId,
+              shareOf: recordId,
+            },
+          },
+        ],
+        // validating an occurrence again also restores the shares deleted with its record
+        'keep',
+      )
+      continue
+    }
+    await tx
+      .update(schema.records)
+      .set({
+        accountId: fields.accountId,
+        categoryId: fields.categoryId,
+        value: fields.value,
+        payee: fields.payee,
+        description: fields.description,
+        datetime: fields.datetime,
+        deleted: false,
+      })
+      .where(eq(schema.records.id, stored.id))
+    await setLabels(tx, new Map([[stored.id, fields.labelIds]]))
+  }
+
+  const kept = new Set(wanted.map((share) => share.debtId))
+  // another device may have written a second live share on the same debt. We delete it too
+  const removed = held
+    .filter(
+      (row) =>
+        !row.deleted &&
+        (!kept.has(row.debtId!) || byDebt.get(row.debtId) !== row),
+    )
+    .map((row) => row.id)
+  if (removed.length > 0) {
+    await softDeleteRecords(tx, removed)
+  }
+}
+
+/**
+ * Get the live debt shares of a record
+ */
+export async function recordShares(
+  tx: LocalTx,
+  record: schema.Record,
+): Promise<schema.Record[]> {
+  return tx
+    .select()
+    .from(schema.records)
+    .where(
+      and(
+        eq(schema.records.shareOf, record.id),
+        // a share is always on the account of its record. We ignore a share on another account
+        eq(schema.records.accountId, record.accountId),
+        not(schema.records.deleted),
+      ),
+    )
 }
 
 /**
@@ -496,6 +668,63 @@ export async function recordPair(
 }
 
 /**
+ * Get the debt shares of a record, as the form edits them
+ */
+export async function loadRecordShares(
+  record: schema.Record,
+): Promise<RecordShare[]> {
+  const shares = await db.transaction((tx) => recordShares(tx, record))
+  return shares.map((share) => ({ debtId: share.debtId!, value: share.value }))
+}
+
+/**
+ * Get the records of a wallet that can be split with a debt, newest first: neither on a debt nor a transfer
+ */
+export async function loadSplittableRecords(
+  walletId: string,
+): Promise<schema.Record[]> {
+  return db
+    .select(getTableColumns(schema.records))
+    .from(schema.records)
+    .innerJoin(
+      schema.accounts,
+      eq(schema.accounts.id, schema.records.accountId),
+    )
+    .where(
+      and(
+        eq(schema.accounts.walletId, walletId),
+        not(schema.accounts.deleted),
+        not(schema.records.deleted),
+        isNull(schema.records.debtId),
+        isNull(schema.records.transferId),
+      ),
+    )
+    .orderBy(desc(schema.records.datetime))
+}
+
+/**
+ * Get the record a debt share was taken from, or null when it is gone
+ */
+export async function loadSharedRecord(
+  share: schema.Record,
+): Promise<schema.Record | null> {
+  if (!share.shareOf) {
+    return null
+  }
+  const [record] = await db
+    .select()
+    .from(schema.records)
+    .where(
+      and(
+        eq(schema.records.id, share.shareOf),
+        eq(schema.records.accountId, share.accountId),
+        not(schema.records.deleted),
+      ),
+    )
+  return record ?? null
+}
+
+/**
  * Get the paired record of a transfer, in its own transaction
  */
 export async function loadRecordPair(
@@ -529,16 +758,18 @@ async function debtWallet(tx: LocalTx, debtId: string) {
 }
 
 /**
- * Soft delete a record and its paired transfer record, inside the caller's transaction
+ * Soft delete a record, its paired transfer record and its debt shares, inside the caller's transaction
  */
 export async function removeRecord(
   tx: LocalTx,
   record: schema.Record,
 ): Promise<void> {
-  await softDeleteRecords(
-    tx,
-    record.transferId ? [record.id, record.transferId] : [record.id],
-  )
+  const shares = await recordShares(tx, record)
+  await softDeleteRecords(tx, [
+    record.id,
+    ...(record.transferId ? [record.transferId] : []),
+    ...shares.map((share) => share.id),
+  ])
 }
 
 /**
@@ -556,7 +787,7 @@ async function softDeleteRecords(tx: LocalTx, ids: string[]): Promise<void> {
 }
 
 /**
- * Soft delete a record and its paired transfer record
+ * Soft delete a record, its paired transfer record and its debt shares
  */
 export async function deleteRecord(record: schema.Record): Promise<void> {
   await db.transaction((tx) => removeRecord(tx, record))

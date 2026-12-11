@@ -1505,33 +1505,6 @@ export default {
        */
       createTooltip:
         "Suivez l'argent que vous avez prêté ou emprunté jusqu'à son remboursement",
-      /**
-       * Button of the modal opened by "Create debt". Opens the form of a new record booked on a new debt
-       */
-      fromNewRecord: "À partir d'une nouvelle opération",
-      /**
-       * Tooltip of the "From a new record" button of the modal opened by "Create debt"
-       */
-      fromNewRecordTooltip:
-        "Enregistrer maintenant l'argent prêté ou emprunté, et ouvrir une dette pour celui-ci",
-      /**
-       * Button of the modal opened by "Create debt". Goes to the list of records, where the user links one of them to a new debt
-       */
-      fromExistingRecord: "À partir d'une opération existante",
-      /**
-       * Tooltip of the "From an existing record" button of the modal opened by "Create debt"
-       */
-      fromExistingRecordTooltip:
-        'Choisir une opération déjà faite, et ouvrir une dette pour celle-ci',
-      /**
-       * Title of the notification shown on the list of records after the user chose to create a debt from an existing record
-       */
-      pickRecordTitle: "Choisissez l'opération",
-      /**
-       * Text of the notification shown on the list of records after the user chose to create a debt from an existing record. "Link to a debt" and "New debt" are the labels of the buttons in the record's form
-       */
-      pickRecordHelp:
-        'Ouvrez l\'opération qui lance la dette, choisissez "Lier à une dette", puis "Nouvelle dette".',
     },
     'wallets-walletId-debts-debtId': {
       /**
@@ -2035,33 +2008,6 @@ export default {
        * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
        */
       pastTitle: 'Cette date est passée',
-      /**
-       * Title of the modal asking, when creating a debt from the debts page, whether the account's balance already includes the debt
-       */
-      countedTitle: 'Le solde est-il à jour ?',
-      /**
-       * Paragraph of the modal asking, when creating a debt from the debts page, whether the account's balance already includes the debt
-       */
-      countedQuestion:
-        'Cette dette est-elle déjà prise en compte dans le solde du compte ? Sinon, le solde changera.',
-      /**
-       * Button of the modal asking whether the balance includes the debt. Stores the debt without changing the account's balance
-       */
-      alreadyCounted: 'Déjà comptée',
-      /**
-       * Tooltip of the "Already counted" button of the modal asking whether the balance includes the debt
-       */
-      alreadyCountedTooltip:
-        'Enregistrer la dette et laisser le solde du compte tel quel',
-      /**
-       * Button of the modal asking whether the balance includes the debt. Stores the debt and changes the account's balance by its amount
-       */
-      changeBalance: 'Modifier le solde',
-      /**
-       * Tooltip of the "Change the balance" button of the modal asking whether the balance includes the debt
-       */
-      changeBalanceTooltip:
-        'Enregistrer la dette et modifier le solde du compte de son montant',
       /**
        * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
        */

@@ -84,6 +84,7 @@ function save(name: string, chosen: number) {
         :model-value="currency"
         :items="currencyItems"
         :title="$t('general.currency')"
+        creates
         @update:model-value="pick($event!)"
       >
         <template #after="{ search }">

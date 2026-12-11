@@ -105,24 +105,27 @@ export const LAST_DAY = '2199-12-31'
 /**
  * Get the range of a span other than custom
  *
+ * Durations and the current period end at the next full hour. A record saved during the hour is then inside the range, and the range only changes once an hour
+ *
  * @param page How many periods back from the current one. Ignored by durations and all time
  */
 export function spanRange(
   span: Exclude<Span, { type: 'custom' }>,
   page: number,
+  now: DateTime = DateTime.now(),
 ): Range {
-  const now = DateTime.now()
   if (span.type === 'all') {
     return { from: ALL_TIME_FROM, to: ALL_TIME_TO }
   }
+  const end = now.startOf('hour').plus({ hours: 1 })
   if (span.type === 'duration') {
-    return { from: now.minus(span.duration).toJSDate(), to: now.toJSDate() }
+    return { from: end.minus(span.duration).toJSDate(), to: end.toJSDate() }
   }
   const start = now.startOf(span.unit)
   return {
     from: start.minus({ [span.unit]: page }).toJSDate(),
-    // the current period ends now, so a record dated later today isn't counted yet
-    to: (page === 0 ? now : start.minus({ [span.unit]: page - 1 })).toJSDate(),
+    // a record dated later in the current period isn't counted yet
+    to: (page === 0 ? end : start.minus({ [span.unit]: page - 1 })).toJSDate(),
   }
 }
 

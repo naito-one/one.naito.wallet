@@ -32,6 +32,14 @@ const props = defineProps<{
    * Make the popover as wide as the button that opens it, instead of a fixed width
    */
   fieldWidth?: boolean
+  /**
+   * Whether the `after` slot offers to create an item from the search. The search field then says so
+   */
+  creates?: boolean
+  /**
+   * Outline the default button in red, such as when a required pick is missing
+   */
+  invalid?: boolean
 }>()
 
 const selected = defineModel<Multiple extends true ? string[] : string | null>({
@@ -69,6 +77,7 @@ const many = computed(
 
 const open = defineModel<boolean>('open', { default: false })
 const search = ref('')
+const scroller = useTemplateRef<HTMLElement>('scroller')
 
 const values = computed<string[]>(() => {
   const value = selected.value as string[] | string | null
@@ -157,7 +166,7 @@ const buttonLabel = computed(() => {
         :ui="{ label: 'grow truncate text-start' }"
         :class="[
           'outline-primary/25 focus-visible:ring-primary',
-          { 'text-dimmed': picked.length === 0 },
+          { 'text-dimmed': picked.length === 0, 'ring-error': invalid },
         ]"
       >
         <slot name="label" :picked="picked" :label="buttonLabel">{{
@@ -170,22 +179,33 @@ const buttonLabel = computed(() => {
       <UInput
         v-model="search"
         icon="material-symbols:search-rounded"
-        :placeholder="$t('general.search')"
-        :aria-label="$t('general.search')"
+        :placeholder="
+          creates ? $t('general.searchOrCreate') : $t('general.search')
+        "
+        :aria-label="
+          creates ? $t('general.searchOrCreate') : $t('general.search')
+        "
         class="w-full"
       />
-      <ul class="flex max-h-[50vh] min-h-0 flex-col gap-1 overflow-y-auto">
-        <li v-if="noneLabel && !many && !search">
-          <button
-            type="button"
-            class="hover:bg-elevated w-full cursor-pointer rounded-md p-2 text-start"
-            :class="{ 'bg-elevated': values.length === 0 }"
-            @click="chooseNone"
-          >
-            {{ noneLabel }}
-          </button>
-        </li>
-        <li v-for="item of shown" :key="item.value">
+      <div ref="scroller" class="max-h-[50vh] min-h-0 overflow-y-auto">
+        <button
+          v-if="noneLabel && !many && !search"
+          type="button"
+          class="hover:bg-elevated mb-1 w-full cursor-pointer rounded-md p-2 text-start"
+          :class="{ 'bg-elevated': values.length === 0 }"
+          @click="chooseNone"
+        >
+          {{ noneLabel }}
+        </button>
+        <!-- 40 is the height of an item without a description -->
+        <VirtualList
+          v-slot="{ item }"
+          :items="shown"
+          :key-of="(item) => item.value"
+          :scroller="scroller"
+          :estimate-size="40"
+          :gap="4"
+        >
           <button
             type="button"
             class="hover:bg-elevated flex w-full cursor-pointer items-center gap-2 rounded-md p-2 text-start"
@@ -212,14 +232,14 @@ const buttonLabel = computed(() => {
               :class="{ invisible: !checked.has(item.value) }"
             />
           </button>
-        </li>
-        <li
+        </VirtualList>
+        <p
           v-if="shown.length === 0 && !$slots.after"
           class="text-muted p-2 text-sm"
         >
           {{ $t('components.itemPicker.empty') }}
-        </li>
-      </ul>
+        </p>
+      </div>
       <slot name="after" :search="search.trim()" :choose="choose" />
     </template>
 

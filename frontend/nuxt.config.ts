@@ -297,6 +297,10 @@ export default defineNuxtConfig({
         'material-symbols:contract-edit-outline-rounded',
         'material-symbols:autoplay-rounded',
         'material-symbols:volunteer-activism-outline-rounded',
+        'material-symbols:group-add-outline-rounded',
+        'material-symbols:call-split-rounded',
+        'material-symbols:event-upcoming-outline-rounded',
+        'material-symbols:done-all-rounded',
         // dev only
         'material-symbols:data-object-rounded',
       ],

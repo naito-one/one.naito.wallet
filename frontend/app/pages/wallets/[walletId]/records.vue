@@ -222,13 +222,7 @@ const importedActions = computed(() => {
     />
 
     <ul v-if="loading && shownRecords.length === 0" class="w-full">
-      <li class="p-2">
-        <RecordSkeleton />
-      </li>
-      <li class="p-2">
-        <RecordSkeleton />
-      </li>
-      <li class="p-2">
+      <li v-for="n in 15" :key="n" class="p-2">
         <RecordSkeleton />
       </li>
     </ul>

@@ -15,6 +15,7 @@ import {
   planned,
   plannedEntries,
   plannedLabels,
+  plannedShares,
   records,
   recordLabels,
   sessions,
@@ -150,6 +151,10 @@ export async function cleanUp(
       .delete(plannedEntries)
       .where(inArray(plannedEntries.plannedId, deletedPlanned))
       .returning({ plannedId: plannedEntries.plannedId })
+    const deletedShares = await tx
+      .delete(plannedShares)
+      .where(inArray(plannedShares.plannedId, deletedPlanned))
+      .returning({ plannedId: plannedShares.plannedId })
     const deletedPlannedLabels = await tx
       .delete(plannedLabels)
       .where(
@@ -171,7 +176,9 @@ export async function cleanUp(
     await recountWallets(
       await walletsOf(tx, {
         accountIds: deletedRecords.map(({ accountId }) => accountId),
-        plannedIds: deletedEntries.map(({ plannedId }) => plannedId),
+        plannedIds: [...deletedEntries, ...deletedShares].map(
+          ({ plannedId }) => plannedId,
+        ),
         labelIds: [...deletedPlannedLabels, ...deletedRecordLabels].map(
           ({ labelId }) => labelId,
         ),

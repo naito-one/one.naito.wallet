@@ -1508,33 +1508,6 @@ export default {
        */
       createTooltip:
         'Geliehenes oder verliehenes Geld im Blick behalten, bis es zurückgezahlt ist',
-      /**
-       * Button of the modal opened by "Create debt". Opens the form of a new record booked on a new debt
-       */
-      fromNewRecord: 'Aus neuer Buchung',
-      /**
-       * Tooltip of the "From a new record" button of the modal opened by "Create debt"
-       */
-      fromNewRecordTooltip:
-        'Das verliehene oder geliehene Geld jetzt buchen und dafür eine Schuld eröffnen',
-      /**
-       * Button of the modal opened by "Create debt". Goes to the list of records, where the user links one of them to a new debt
-       */
-      fromExistingRecord: 'Aus vorhandener Buchung',
-      /**
-       * Tooltip of the "From an existing record" button of the modal opened by "Create debt"
-       */
-      fromExistingRecordTooltip:
-        'Eine bereits erfasste Buchung wählen und dafür eine Schuld eröffnen',
-      /**
-       * Title of the notification shown on the list of records after the user chose to create a debt from an existing record
-       */
-      pickRecordTitle: 'Buchung wählen',
-      /**
-       * Text of the notification shown on the list of records after the user chose to create a debt from an existing record. "Link to a debt" and "New debt" are the labels of the buttons in the record's form
-       */
-      pickRecordHelp:
-        'Öffnen Sie die Buchung, mit der die Schuld beginnt, wählen Sie „Mit Schuld verknüpfen“, dann „Neue Schuld“.',
     },
     'wallets-walletId-debts-debtId': {
       /**
@@ -2041,33 +2014,6 @@ export default {
        * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
        */
       pastTitle: 'Dieses Datum liegt in der Vergangenheit',
-      /**
-       * Title of the modal asking, when creating a debt from the debts page, whether the account's balance already includes the debt
-       */
-      countedTitle: 'Ist der Kontostand aktuell?',
-      /**
-       * Paragraph of the modal asking, when creating a debt from the debts page, whether the account's balance already includes the debt
-       */
-      countedQuestion:
-        'Ist diese Schuld schon im Kontostand berücksichtigt? Wenn nicht, ändert sich der Kontostand.',
-      /**
-       * Button of the modal asking whether the balance includes the debt. Stores the debt without changing the account's balance
-       */
-      alreadyCounted: 'Schon berücksichtigt',
-      /**
-       * Tooltip of the "Already counted" button of the modal asking whether the balance includes the debt
-       */
-      alreadyCountedTooltip:
-        'Die Schuld speichern und den Kontostand unverändert lassen',
-      /**
-       * Button of the modal asking whether the balance includes the debt. Stores the debt and changes the account's balance by its amount
-       */
-      changeBalance: 'Kontostand ändern',
-      /**
-       * Tooltip of the "Change the balance" button of the modal asking whether the balance includes the debt
-       */
-      changeBalanceTooltip:
-        'Die Schuld speichern und den Kontostand um ihren Betrag ändern',
       /**
        * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
        */

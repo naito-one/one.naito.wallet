@@ -1,6 +1,6 @@
 {
-  "id": "b6a37606-70d7-4546-a561-f0d7da24ffbb",
-  "prevId": "51428121-7ad2-47af-96e2-a2817b766d53",
+  "id": "87b52d91-b958-4014-8de2-d48cd548d86c",
+  "prevId": "c6320ef2-10b5-4c54-b4c3-a81d479c2df5",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1146,6 +1146,128 @@
           "nullsNotDistinct": false
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.planned_shares": {
+      "name": "planned_shares",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv4()"
+        },
+        "planned_id": {
+          "name": "planned_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "debt_id": {
+          "name": "debt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cipher_suite": {
+          "name": "cipher_suite",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "op_time": {
+          "name": "op_time",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deleted": {
+          "name": "deleted",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "synced_at": {
+          "name": "synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "planned_shares_planned_id_index": {
+          "name": "planned_shares_planned_id_index",
+          "columns": [
+            {
+              "expression": "planned_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "planned_shares_debt_id_index": {
+          "name": "planned_shares_debt_id_index",
+          "columns": [
+            {
+              "expression": "debt_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "planned_shares_planned_id_planned_id_fk": {
+          "name": "planned_shares_planned_id_planned_id_fk",
+          "tableFrom": "planned_shares",
+          "columnsFrom": [
+            "planned_id"
+          ],
+          "tableTo": "planned",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "planned_shares_debt_id_debts_id_fk": {
+          "name": "planned_shares_debt_id_debts_id_fk",
+          "tableFrom": "planned_shares",
+          "columnsFrom": [
+            "debt_id"
+          ],
+          "tableTo": "debts",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
