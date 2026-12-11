@@ -1683,7 +1683,6 @@ describe('changePassword', () => {
     const template: ImportTemplate = {
       id: crypto.randomUUID(),
       ownerId: session.value!.userId,
-      name: 'My bank',
       signature: 'date valeur|montant',
       mapping: {} as ImportTemplate['mapping'],
       usedAt: new Date(),
@@ -1704,7 +1703,7 @@ describe('changePassword', () => {
       ),
     )
     expect(sent).toMatchObject([
-      { id: template.id, name: 'My bank' },
+      { id: template.id, signature: 'date valeur|montant' },
       { id: gone.id, deleted: true },
     ])
     expect(rekeyed.importTemplates[0]!.opTime > template.opTime).toBe(true)

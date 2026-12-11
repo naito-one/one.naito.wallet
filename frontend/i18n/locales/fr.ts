@@ -126,6 +126,10 @@ export default {
   },
   general: {
     /**
+     * Shown in place of the date of an imported row whose date could not be read
+     */
+    noDate: 'Sans date',
+    /**
      * Label of the username field in the login and signup forms, and of the disabled field showing it in the settings
      */
     username: "Nom d'utilisateur",
@@ -641,10 +645,6 @@ export default {
      * Label of every button that creates a wallet: the one on the home page, the title of the modal it opens
      */
     createWallet: 'Créer un portefeuille',
-    /**
-     * Shown in place of the name of an import template the user didn't name, with the name of the sheet it reads as {sheet}
-     */
-    unnamedTemplate: 'Modèle sans nom ({sheet})',
     /**
      * Label of every button that creates an account: the one at the end of the accounts page, the one on a wallet's overview, and the title and submit button of the modal they open
      */
@@ -1639,27 +1639,6 @@ export default {
        * Label of the button that opens the modal exporting the wallet to a file
        */
       exportWallet: 'Exporter le portefeuille',
-      /**
-       * Heading of the list of import templates
-       */
-      templatesTitle: 'Modèles',
-      /**
-       * Under the templates heading, explaining what a template is
-       */
-      templatesDescription:
-        "L'appli retient comment vous lisez un tableur, et le prochain fichier présenté de la même façon sera lu de la même façon. Les modèles sont conçus pour que vous n'ayez pas à y penser",
-      /**
-       * Tooltip of the button that renames a template, and title of the modal doing it
-       */
-      rename: 'Renommer le modèle',
-      /**
-       * Label of the button that saves the new name of a template
-       */
-      save: 'Enregistrer',
-      /**
-       * Title of the error notification shown when a template could not be renamed
-       */
-      templateFailed: 'Échec de la modification du modèle',
     },
   },
   components: {
@@ -1739,10 +1718,6 @@ export default {
       failed: 'Erreur inattendue : contactez le support',
     },
     categoryPicker: {
-      /**
-       * Label of the category button while no category is picked yet, and title of the modal listing the categories to pick from
-       */
-      choose: 'Choisir une catégorie',
       /**
        * Label of the category button when several categories are picked, where {n} is how many
        */
@@ -2513,21 +2488,6 @@ export default {
         tooLarge: 'Ce fichier est trop volumineux pour être lu',
       },
     },
-    importTemplateDeleteModal: {
-      /**
-       * Title of the modal to confirm the deletion of an import template. The name of the template is interpolated as {name}
-       */
-      title: 'Supprimer le modèle "{name}" ?',
-      /**
-       * Paragraph of the modal saying what deleting an import template changes
-       */
-      deleting:
-        "Les choix précédents sur la façon d'importer ses fichiers seront perdus.",
-      /**
-       * Title of the error notification shown when deleting the import template fails
-       */
-      failed: 'Impossible de supprimer le modèle',
-    },
     importRowsModal: {
       /**
        * Title of the import modal, followed by the name of the current step once the chosen file is ready
@@ -2568,10 +2528,6 @@ export default {
        * Label of the field picking which sheet of a workbook to import
        */
       sheet: 'Feuille',
-      /**
-       * Shown under the columns when a template the user saved before reads this file
-       */
-      templateUsed: 'Lu avec un modèle pour les fichiers comme celui-ci.',
       skipped: {
         /**
          * Shown on the second step of the import modal when it opened there, because a template the user saved before read the columns
@@ -2600,14 +2556,6 @@ export default {
        * Name of the account created for the rows of a file that names no account
        */
       unnamedAccount: 'Compte importé',
-      /**
-       * Label of the field naming the template saved with the import
-       */
-      templateName: 'Nom personnalisé du modèle',
-      /**
-       * Under the template name field
-       */
-      templateNameDescription: 'Facultatif, pour le reconnaître plus tard',
       /**
        * Shown when some picked rows have no category, because the wallet has no "Missing" category. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
        */
@@ -2793,10 +2741,6 @@ export default {
        * Accessible name of the checkbox picking a row
        */
       check: 'Importer cette ligne',
-      /**
-       * Shown in place of the date of a row whose date could not be read
-       */
-      noDate: 'Sans date',
       statuses: {
         duplicate: 'Doublon possible',
         imported: 'Existe déjà',

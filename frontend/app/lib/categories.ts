@@ -18,7 +18,7 @@ export const NEW_CATEGORY_ICON =
   'material-symbols:unknown-document-outline-rounded'
 
 /**
- * Path of the default Missing category. Imports and category deletion fall back to it
+ * Path of the default Missing category. Imports and category deletion fall back to it, so the user can't delete it
  */
 export const MISSING_PATH = 'Others/Missing'
 
@@ -996,7 +996,7 @@ export async function categoryContents(
  * The records and planned payments of the branch move to `destinationId`, deleted records included. Without a destination, the deleted ones stay where they are
  *
  * @param destinationId Null when the branch holds no record or planned payment
- * @throws Error if the branch holds a category with a `key`, or the destination is invalid or missing
+ * @throws Error if the branch holds a category with a `key` or the Missing category, or the destination is invalid or missing
  */
 export async function removeCategory(
   tx: LocalTx,
@@ -1012,10 +1012,17 @@ export async function removeCategory(
   }
   const categories = await walletCategories(tx, category.walletId)
   const subtree = categorySubtree(categories, [id])
-  const keyed = categories.find((one) => subtree.has(one.id) && one.key)
-  if (keyed) {
+  const [wallet] = await tx
+    .select({ idKey: schema.wallets.idKey })
+    .from(schema.wallets)
+    .where(eq(schema.wallets.id, category.walletId))
+  const missingId = wallet && defaultCategoryId(wallet.idKey, MISSING_PATH)
+  const required = categories.find(
+    (one) => subtree.has(one.id) && (one.key || one.id === missingId),
+  )
+  if (required) {
     throw new Error(
-      `Category ${keyed.id} is the wallet's "${keyed.key}" category, which it cannot be without`,
+      `Category ${required.id} is one the wallet cannot be without`,
     )
   }
   const branch = [...subtree]

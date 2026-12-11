@@ -4,7 +4,7 @@ import * as schema from '~/db/schema'
 import { samePayee, type CategorisedRow } from '~/lib/import/categorise'
 import type { PickedCategory, ReviewedRow } from '~/lib/import/review'
 
-const { rows, accounts, categories, missingId, scroller } = defineProps<{
+const { rows, accounts, categories, scroller } = defineProps<{
   rows: ReviewedRow[]
   /**
    * Name, currency and decimals of every account a row can go into, created ones included
@@ -14,10 +14,6 @@ const { rows, accounts, categories, missingId, scroller } = defineProps<{
    * Categories a row can be booked under, created ones included
    */
   categories: schema.Category[]
-  /**
-   * Id of the wallet's Missing category. Rows we could not categorise are put there
-   */
-  missingId: string
   /**
    * Element whose scrolling moves the list. Null until it is mounted
    */
@@ -38,16 +34,11 @@ const picked = defineModel<Map<number, PickedCategory>>('picked', {
 
 const { t, locale } = useI18n()
 
-const TABS = ['categorised', 'missing', 'warnings', 'skipped'] as const
+const TABS = ['toImport', 'warnings', 'skipped'] as const
 type Tab = (typeof TABS)[number]
 
 function categoryOf(row: ReviewedRow) {
   return picked.value.get(row.key)?.categoryId ?? row.categoryId
-}
-
-function isMissing(row: ReviewedRow) {
-  const id = categoryOf(row)
-  return id === null || id === missingId
 }
 
 /**
@@ -61,13 +52,10 @@ function inTab(row: ReviewedRow, tab: Tab) {
   if (!on) {
     return false
   }
-  if (tab === 'missing') {
-    return isMissing(row)
-  }
   if (tab === 'warnings') {
     return row.currencyMismatch || row.status === 'duplicate'
   }
-  return !isMissing(row)
+  return true
 }
 
 const counts = computed(
@@ -77,10 +65,8 @@ const counts = computed(
     ),
 )
 
-// fixing the rows we could not categorise is the user's main job
-const tab = ref<Tab>(counts.value.get('missing') ? 'missing' : 'categorised')
+const tab = ref<Tab>('toImport')
 
-// the missing and warning counts tell the user whether the import is ready. They stand out until they reach zero
 const tabs = computed(() =>
   TABS.map((value) => {
     const count = counts.value.get(value)!
@@ -190,12 +176,12 @@ function applyToSamePayee() {
   offered.value = null
 }
 
-function date(row: ReviewedRow) {
-  return row.shown.datetime
-    ? DateTime.fromJSDate(row.shown.datetime)
+function date(datetime: Date | null) {
+  return datetime
+    ? DateTime.fromJSDate(datetime)
         .setLocale(locale.value)
         .toLocaleString(DateTime.DATE_MED)
-    : t('components.importRows.noDate')
+    : t('general.noDate')
 }
 
 function statusBadge(row: ReviewedRow) {
@@ -291,7 +277,7 @@ function statusBadge(row: ReviewedRow) {
       <UIcon
         name="material-symbols:celebration-outline-rounded"
         class="text-highlighted size-8"
-        v-if="tab !== 'categorised'"
+        v-if="tab !== 'toImport'"
       />
       {{ $t(`components.importRows.empty.${tab}`) }}
     </div>
@@ -316,51 +302,71 @@ function statusBadge(row: ReviewedRow) {
         />
         {{ $t('components.importRows.end') }}
       </div>
-      <div v-else class="bg-elevated flex items-center gap-3 rounded-md p-3">
+      <!-- the first line runs under the amount, since the text and badges can be long. The amount stays centred on the whole row -->
+      <div
+        v-else
+        class="bg-elevated grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1 rounded-md p-3"
+      >
         <!-- the default ring of an unchecked box is barely visible on the elevated row -->
         <UCheckbox
           :model-value="checked.has(item.key)"
           :disabled="item.status === 'unreadable'"
           :aria-label="$t('components.importRows.check')"
           :ui="{ base: 'ring-(--ui-text-dimmed)' }"
+          class="row-span-2 row-start-1"
           @update:model-value="toggle([item.key], $event === true)"
         />
-        <div class="flex w-0 grow flex-col gap-1">
-          <div class="flex items-center gap-2">
-            <span class="truncate font-medium">
-              {{ item.shown.payee ?? item.shown.description ?? '' }}
-            </span>
+        <div
+          class="col-span-2 col-start-2 row-start-1 flex min-w-0 items-center gap-2"
+        >
+          <span class="truncate font-medium">
+            {{ item.shown.payee ?? item.shown.description ?? '' }}
+          </span>
+          <UBadge
+            v-if="statusBadge(item)"
+            size="md"
+            variant="subtle"
+            :color="statusBadge(item)!.color"
+            :label="statusBadge(item)!.label"
+            class="shrink-0"
+          />
+          <UBadge
+            v-if="item.validates && item.status === 'new'"
+            size="md"
+            variant="subtle"
+            color="info"
+            :label="
+              $t('components.importRows.validates', {
+                planned:
+                  item.validates.description ?? item.validates.payee ?? '',
+              })
+            "
+            class="min-w-0 truncate"
+          />
+          <UBadge
+            v-if="item.planned && item.status === 'new'"
+            size="md"
+            variant="subtle"
+            color="info"
+            :label="$t('components.importRows.planned')"
+            class="shrink-0"
+          />
+          <UTooltip
+            v-if="item.currencyMismatch"
+            :text="$t('components.importRows.currencyMismatch')"
+          >
             <UBadge
-              v-if="statusBadge(item)"
               size="md"
               variant="subtle"
-              :color="statusBadge(item)!.color"
-              :label="statusBadge(item)!.label"
+              color="warning"
+              :label="$t('components.importRows.otherCurrency')"
               class="shrink-0"
             />
-            <UBadge
-              v-if="item.planned && item.status === 'new'"
-              size="md"
-              variant="subtle"
-              color="info"
-              :label="$t('components.importRows.planned')"
-              class="shrink-0"
-            />
-            <UTooltip
-              v-if="item.currencyMismatch"
-              :text="$t('components.importRows.currencyMismatch')"
-            >
-              <UBadge
-                size="md"
-                variant="subtle"
-                color="warning"
-                :label="$t('components.importRows.otherCurrency')"
-                class="shrink-0"
-              />
-            </UTooltip>
-          </div>
+          </UTooltip>
+        </div>
+        <div class="col-start-2 row-start-2 flex min-w-0 flex-col gap-1">
           <span class="text-muted truncate text-sm">
-            {{ date(item) }}
+            {{ date(item.shown.datetime) }}
             <template v-if="manyAccounts">
               · {{ accounts.get(item.shown.accountId)?.name }}
             </template>
@@ -368,6 +374,32 @@ function statusBadge(row: ReviewedRow) {
               · {{ item.shown.description }}
             </template>
           </span>
+          <p
+            v-if="item.status === 'duplicate' && item.duplicateOf"
+            class="text-muted flex items-center gap-1 text-sm"
+          >
+            <span class="truncate">
+              {{
+                $t('components.importRows.duplicateOf', {
+                  date: date(item.duplicateOf.datetime),
+                  text:
+                    item.duplicateOf.payee ??
+                    item.duplicateOf.description ??
+                    '',
+                })
+              }}
+            </span>
+            <Money
+              :amount="item.duplicateOf.value"
+              :currency="
+                accounts.get(item.duplicateOf.accountId)?.currency ?? ''
+              "
+              :decimals="
+                accounts.get(item.duplicateOf.accountId)?.decimals ?? 2
+              "
+              class="shrink-0"
+            />
+          </p>
           <div v-if="item.status !== 'unreadable'" class="w-full sm:w-64">
             <CategoryPicker
               :categories="categories"
@@ -381,7 +413,7 @@ function statusBadge(row: ReviewedRow) {
           :amount="item.shown.value"
           :currency="accounts.get(item.shown.accountId)?.currency ?? ''"
           :decimals="accounts.get(item.shown.accountId)?.decimals ?? 2"
-          class="shrink-0"
+          class="col-start-3 row-span-2 row-start-1"
         />
       </div>
     </VirtualList>

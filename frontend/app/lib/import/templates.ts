@@ -105,10 +105,9 @@ export async function findTemplate(
  */
 export async function saveTemplate(
   tx: LocalDb | LocalTx,
-  template: Pick<
-    schema.ImportTemplate,
-    'ownerId' | 'name' | 'signature' | 'mapping'
-  > & { id?: string },
+  template: Pick<schema.ImportTemplate, 'ownerId' | 'signature' | 'mapping'> & {
+    id?: string
+  },
 ): Promise<string> {
   // a template deleted on another device while this import ran comes back
   const values = { ...template, usedAt: new Date(), deleted: false }

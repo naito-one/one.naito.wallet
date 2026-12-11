@@ -1,15 +1,23 @@
-import { eq, not } from 'drizzle-orm'
+import { eq, inArray, not } from 'drizzle-orm'
 import * as XLSX from 'xlsx'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import * as schema from '~/db/schema'
 import { createTestDatabase, type TestDatabase } from '~/db/testing'
-import { defaultCategoryId, insertDefaultCategories } from '../categories'
-import { materialiseDue } from '../planned'
+import {
+  defaultCategoryId,
+  findKeyedCategory,
+  insertDefaultCategories,
+  TRANSFERS,
+} from '../categories'
+import { dismissOccurrence, insertPlanned, materialiseDue } from '../planned'
 import { insertRecord } from '../records'
+import { occurrenceId } from '../recurrence'
 import {
   reviewSheet,
   sheetSources,
   suggestDecisions,
+  unratedCurrencies,
+  walletEntities,
   writeImport,
   type Decisions,
   type ReviewedRow,
@@ -107,7 +115,11 @@ function row(over: Partial<SourceRow> = {}): SourceRow {
  */
 async function review(
   rows: SourceRow[],
-  options: { autoCategorise?: boolean; decisions?: Partial<Decisions> } = {},
+  options: {
+    autoCategorise?: boolean
+    decisions?: Partial<Decisions>
+    rates?: Map<string, string>
+  } = {},
 ) {
   const decisions = await suggestDecisions(db, WALLET.id, sheetSources(rows))
   for (const kind of ['accounts', 'categories', 'labels'] as const) {
@@ -120,6 +132,7 @@ async function review(
     rows,
     decisions,
     autoCategorise: options.autoCategorise ?? true,
+    rates: options.rates,
   })
 }
 
@@ -344,6 +357,7 @@ describe('importing rows', () => {
 
     expect(statuses(reviewed.rows)).toEqual(['new', 'duplicate', 'new'])
     expect(reviewed.rows.map((one) => one.checked)).toEqual([true, false, true])
+    expect(reviewed.rows[1]!.duplicateOf?.payee).toBe('Train')
   })
 
   it('leaves a row without a date or an amount unreadable and unchecked', async () => {
@@ -403,6 +417,44 @@ describe('importing rows', () => {
 
     const [account] = await db.select().from(schema.accounts)
     expect(account?.rate).toBe('2')
+  })
+
+  it('creates an account in a currency new to the wallet at the rate the user gave', async () => {
+    await seedWallet()
+    const rows = [row({ account: 'Euro', currency: 'EUR' })]
+    const reviewed = await review(rows, { rates: new Map([['EUR', '0.9']]) })
+    await writeImport(db, reviewed, reviewed.rows)
+
+    const [account] = await db.select().from(schema.accounts)
+    // the wallet's rate is 2, so 0.9 units of the main currency are 1.8
+    expect(account?.rate).toBe('1.8')
+  })
+
+  it('asks a rate for each currency new to the wallet that an account to create holds', async () => {
+    await seedWallet()
+    await addAccount('Dollars', 'USD')
+    const rows = [
+      row({ account: 'Euro', currency: 'EUR' }),
+      row({ account: 'Euro savings', currency: 'EUR' }),
+      row({ account: 'More dollars', currency: 'USD' }),
+      row({ account: 'Pounds', currency: 'GBP' }),
+      row({ account: 'Francs', currency: 'CHF' }),
+    ]
+    const sources = sheetSources(rows)
+    const decisions = await suggestDecisions(db, WALLET.id, sources)
+    decisions.accounts.set(
+      'Pounds',
+      (await walletEntities(db, WALLET.id)).accounts[0]!.id,
+    )
+
+    expect(
+      unratedCurrencies(
+        sources,
+        decisions,
+        WALLET,
+        (await walletEntities(db, WALLET.id)).accounts,
+      ),
+    ).toEqual(['EUR'])
   })
 
   it('creates an account with the decimals the accounts of its currency share', async () => {
@@ -540,16 +592,75 @@ describe('importing rows', () => {
     expect(reviewed.rows[0]!.categoryId).toBe(category('Others/Missing'))
   })
 
-  it('leaves the category empty when the Missing category is gone', async () => {
+  it('brings back a deleted Missing category to book the rows nothing categorises, at the root when its parent is gone', async () => {
     await seedWallet()
     await db
       .update(schema.categories)
       .set({ deleted: true })
+      .where(
+        inArray(schema.categories.id, [
+          category('Others'),
+          category('Others/Missing'),
+        ]),
+      )
+
+    const reviewed = await importChecked([row({ description: 'Zzyzx 42' })])
+
+    expect(reviewed.rows[0]!.categoryId).toBe(category('Others/Missing'))
+    expect(reviewed.created.categories.has(category('Others/Missing'))).toBe(
+      true,
+    )
+    const [missing] = await db
+      .select()
+      .from(schema.categories)
       .where(eq(schema.categories.id, category('Others/Missing')))
+    expect(missing).toMatchObject({ deleted: false, categoryId: null })
+  })
 
-    const reviewed = await review([row({ description: 'Zzyzx 42' })])
+  it('files a cash withdrawal as a transfer out of the wallet', async () => {
+    await seedWallet()
+    const reviewed = await importChecked([
+      row({ description: 'Retrait Bancomat Lausanne Gare', value: '-100.00' }),
+    ])
 
-    expect(reviewed.rows[0]!.categoryId).toBeNull()
+    const transfers = await findKeyedCategory(db, WALLET.id, TRANSFERS)
+    expect(reviewed.rows[0]!.categoryId).toBe(transfers)
+    expect(await storedRecords()).toMatchObject([{ transferId: null }])
+  })
+
+  it('keeps a card payment through a cash machine network out of the transfers', async () => {
+    await seedWallet()
+    const reviewed = await review([
+      row({ description: 'Pagamento POS Bancomat Coop', value: '-23.40' }),
+      row({ description: 'Compra Multibanco Pingo Doce', value: '-12.10' }),
+    ])
+
+    const transfers = await findKeyedCategory(db, WALLET.id, TRANSFERS)
+    expect(reviewed.rows.map((one) => one.categoryId)).not.toContain(transfers)
+  })
+
+  it('books a cash withdrawal the way the wallet already books its payee', async () => {
+    await seedWallet()
+    const accountId = await addAccount('Compte privé')
+    await db.transaction((tx) =>
+      insertRecord(tx, {
+        accountId,
+        categoryId: category('Food, drinks/Groceries'),
+        labelIds: [],
+        value: '-20.00',
+        payee: 'Bancomat Migros',
+        description: null,
+        datetime: new Date(2026, 9, 1),
+      }),
+    )
+
+    const reviewed = await review([
+      row({ payee: 'Bancomat Migros', value: '-50.00' }),
+    ])
+
+    expect(reviewed.rows[0]!.categoryId).toBe(
+      category('Food, drinks/Groceries'),
+    )
   })
 
   it('books money coming in that the keywords do not know under Income', async () => {
@@ -765,6 +876,149 @@ describe('importing rows', () => {
     )
 
     expect(decisions.accounts.get('Compte privé')).toBe('create')
+  })
+})
+
+describe('rows paying a planned payment', () => {
+  // monthly on the 3rd, from October 2026
+  async function addPlanned(
+    accountId: string,
+    over: { autoValidate?: boolean; value?: string } = {},
+  ) {
+    const id = await db.transaction((tx) =>
+      insertPlanned(tx, {
+        accountId,
+        toAccountId: null,
+        categoryId: category('Housing/Rent'),
+        debtId: null,
+        labelIds: [],
+        value: over.value ?? '-900.00',
+        payee: 'Landlord',
+        description: 'Rent',
+        startDate: new Date(2026, 9, 3),
+        recurrenceRule: 'FREQ=MONTHLY',
+        autoValidate: over.autoValidate ?? false,
+      }),
+    )
+    const [planned] = await db
+      .select()
+      .from(schema.planned)
+      .where(eq(schema.planned.id, id))
+    return planned!
+  }
+
+  const rent = (day: number) =>
+    row({
+      datetime: new Date(2026, 10, day),
+      value: '-900.00',
+      payee: 'Immo SA',
+      description: 'Loyer novembre',
+    })
+
+  it('validates the nearest open occurrence of a planned payment of the same amount', async () => {
+    await seedWallet()
+    const accountId = await addAccount('Compte privé')
+    const planned = await addPlanned(accountId)
+
+    const reviewed = await importChecked([rent(4)])
+
+    expect(reviewed.rows[0]!.validates?.id).toBe(planned.id)
+    expect(await storedRecords()).toMatchObject([
+      {
+        id: occurrenceId(planned.idKey, new Date(2026, 10, 3), 'records'),
+        plannedId: planned.id,
+        categoryId: category('Housing/Rent'),
+        payee: 'Landlord',
+        description: 'Loyer novembre',
+        datetime: new Date(2026, 10, 4),
+      },
+    ])
+  })
+
+  it('replaces the record an occurrence validated itself with by the row', async () => {
+    await seedWallet()
+    const accountId = await addAccount('Compte privé')
+    const planned = await addPlanned(accountId, { autoValidate: true })
+    await db.transaction((tx) =>
+      materialiseDue(tx, WALLET.id, new Date(2026, 10, 10)),
+    )
+
+    const reviewed = await importChecked([rent(4)])
+
+    expect(reviewed.rows[0]).toMatchObject({ status: 'new', checked: true })
+    expect(await storedRecords()).toMatchObject([
+      { datetime: new Date(2026, 9, 3), description: 'Rent' },
+      {
+        id: occurrenceId(planned.idKey, new Date(2026, 10, 3), 'records'),
+        datetime: new Date(2026, 10, 4),
+        description: 'Loyer novembre',
+      },
+    ])
+  })
+
+  it('marks a row that validated an occurrence as already imported when it comes again, keeping what the user edited since', async () => {
+    await seedWallet()
+    const accountId = await addAccount('Compte privé')
+    await addPlanned(accountId)
+    await importChecked([rent(4)])
+    await db.update(schema.records).set({ payee: 'My landlord' })
+
+    const again = await review([rent(4)])
+
+    expect(again.rows[0]).toMatchObject({ status: 'imported', checked: false })
+  })
+
+  it('leaves an occurrence that another imported payment settled to that payment', async () => {
+    await seedWallet()
+    const accountId = await addAccount('Compte privé')
+    await addPlanned(accountId)
+    await importChecked([rent(4)])
+
+    const reviewed = await review([
+      row({
+        datetime: new Date(2026, 10, 5),
+        value: '-900.00',
+        description: 'Ordre permanent',
+      }),
+    ])
+
+    expect(reviewed.rows[0]!.validates).toBeNull()
+  })
+
+  it('leaves a row of another amount out of a planned payment', async () => {
+    await seedWallet()
+    const accountId = await addAccount('Compte privé')
+    await addPlanned(accountId, { value: '-950.00' })
+
+    const reviewed = await review([rent(3)])
+
+    expect(reviewed.rows[0]!.validates).toBeNull()
+  })
+
+  it('leaves a dismissed occurrence dismissed', async () => {
+    await seedWallet()
+    const accountId = await addAccount('Compte privé')
+    const planned = await addPlanned(accountId)
+    await db.transaction((tx) =>
+      dismissOccurrence(tx, planned, new Date(2026, 10, 3)),
+    )
+
+    const reviewed = await review([rent(3)])
+
+    expect(reviewed.rows[0]!.validates).toBeNull()
+  })
+
+  it('validates each occurrence with one row at most, the nearest', async () => {
+    await seedWallet()
+    const accountId = await addAccount('Compte privé')
+    await addPlanned(accountId)
+
+    const reviewed = await review([rent(1), rent(3)])
+
+    expect(reviewed.rows.map((one) => Boolean(one.validates))).toEqual([
+      false,
+      true,
+    ])
   })
 })
 

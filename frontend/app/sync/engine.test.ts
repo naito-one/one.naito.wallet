@@ -47,12 +47,12 @@ import {
   SALT_LENGTH,
 } from '../lib/shared'
 import {
-  claimLocalWallets,
+  claimLocalData,
   createWallet,
   deleteWallet,
   deleteWalletIfEmpty,
   forkWallet,
-  detachWalletsFromAccount,
+  detachFromAccount,
 } from '../lib/wallet'
 import { fromBase64 } from '../utils'
 import * as codec from './codec'
@@ -4839,7 +4839,7 @@ describe('keeping the wallets once the account is gone', () => {
     ])
   }
 
-  it('copies each wallet into a wallet of this device only, and forgets everything else the account synced', async () => {
+  it('copies each wallet and import template into ones of this device only, and forgets everything else the account synced', async () => {
     const SHARED = crypto.randomUUID()
     const DELETED = crypto.randomUUID()
     const UNOPENED = crypto.randomUUID()
@@ -4866,8 +4866,17 @@ describe('keeping the wallets once the account is gone', () => {
         created: JANUARY,
       })
       .returning()
+    const [template] = await db
+      .insert(schema.importTemplates)
+      .values({
+        ownerId: USER,
+        signature: 'date|amount',
+        mapping: {} as schema.ImportTemplate['mapping'],
+        usedAt: JANUARY,
+      })
+      .returning()
 
-    await detachWalletsFromAccount()
+    await detachFromAccount()
 
     const wallets = await db.select().from(schema.wallets)
     expect(wallets.map((w) => w.name).sort()).toEqual([
@@ -4893,6 +4902,9 @@ describe('keeping the wallets once the account is gone', () => {
     expect(await db.select().from(schema.walletGrants)).toEqual([])
     expect(await db.select().from(schema.knownUsers)).toEqual([])
     expect(await db.select().from(schema.keySources)).toEqual([])
+    const [kept] = await db.select().from(schema.importTemplates)
+    expect(kept).toMatchObject({ signature: 'date|amount', ownerId: null })
+    expect(kept!.id).not.toBe(template!.id)
     // the copies wait for a new account to upload them
     expect(
       (await outbox()).filter(
@@ -4901,14 +4913,17 @@ describe('keeping the wallets once the account is gone', () => {
     ).toHaveLength(1)
 
     // another tab doing the same adds nothing
-    await detachWalletsFromAccount()
+    await detachFromAccount()
 
     expect(await db.select().from(schema.wallets)).toHaveLength(3)
 
     loginAgain()
-    await claimLocalWallets()
+    await claimLocalData(USER)
 
     expect(await db.select().from(schema.walletGrants)).toHaveLength(3)
+    expect(await db.select().from(schema.importTemplates)).toMatchObject([
+      { signature: 'date|amount', ownerId: USER },
+    ])
   })
 })
 
@@ -5001,7 +5016,7 @@ describe('a wallet created while logged out', () => {
     ).toEqual([])
 
     loginAgain()
-    await claimLocalWallets()
+    await claimLocalData(USER)
 
     const [claimed] = await db
       .select()

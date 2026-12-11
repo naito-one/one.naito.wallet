@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { desc, eq, not } from 'drizzle-orm'
+import { not } from 'drizzle-orm'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
 import type { ExportFormat } from '~/lib/export'
@@ -18,7 +18,6 @@ definePageMeta({
 
 const route = useRoute()
 const { t } = useI18n()
-const failed = useErrorToast()
 
 // the global wallet middleware already checked that walletId is a UUID, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
@@ -106,41 +105,16 @@ function openExport(format: ExportFormat) {
   exporting.value = item.value ?? null
 }
 
-const templates = liveIncrementalQuery(
+// one row is enough to know there is a history to forget
+const remembered = liveIncrementalQuery(
   db
-    .select()
+    .select({ id: schema.importTemplates.id })
     .from(schema.importTemplates)
     .where(not(schema.importTemplates.deleted))
-    .orderBy(desc(schema.importTemplates.usedAt)),
+    .limit(1),
   schema.importTemplates.id,
 )
-
-const renaming = ref<schema.ImportTemplate | null>(null)
-const renamingOpen = useTargetModal(renaming)
-useModalHistory(renamingOpen)
-const name = ref('')
-
-watch(renaming, (template) => {
-  name.value = template?.name ?? ''
-})
-
-async function rename() {
-  const template = renaming.value
-  if (!template) {
-    return
-  }
-  try {
-    await db
-      .update(schema.importTemplates)
-      .set({ name: name.value.trim() || null })
-      .where(eq(schema.importTemplates.id, template.id))
-    renaming.value = null
-  } catch (e) {
-    failed(t('pages.wallets-walletId-import.templateFailed'), e)
-  }
-}
-
-const deleting = ref<schema.ImportTemplate | null>(null)
+const forgetting = ref(false)
 </script>
 
 <template>
@@ -152,7 +126,7 @@ const deleting = ref<schema.ImportTemplate | null>(null)
     </h2>
 
     <UAlert
-      color="neutral"
+      color="info"
       variant="soft"
       icon="material-symbols:info-outline-rounded"
     >
@@ -206,82 +180,31 @@ const deleting = ref<schema.ImportTemplate | null>(null)
       </div>
     </section>
 
-    <section v-if="(templates.rows.value ?? []).length > 0">
+    <section v-if="(remembered.rows.value ?? []).length > 0">
       <h3 class="text-highlighted font-medium">
-        {{ $t('pages.wallets-walletId-import.templatesTitle') }}
+        {{ $t('pages.wallets-walletId-import.historyTitle') }}
       </h3>
       <p class="text-muted text-sm">
-        {{ $t('pages.wallets-walletId-import.templatesDescription') }}
+        {{ $t('pages.wallets-walletId-import.historyDescription') }}
       </p>
-      <ul class="mt-2 flex flex-col gap-2">
-        <li
-          v-for="template of templates.rows.value"
-          :key="template.id"
-          class="bg-elevated flex rounded-md"
-        >
-          <span
-            class="w-0 grow truncate p-4"
-            :class="{ 'text-muted italic': !template.name }"
-          >
-            {{
-              template.name ??
-              $t('general.unnamedTemplate', {
-                sheet: template.mapping.sheet,
-              })
-            }}
-          </span>
-          <IconButton
-            :label="$t('pages.wallets-walletId-import.rename')"
-            icon="material-symbols:edit-outline-rounded"
-            class="w-13 justify-center"
-            color="neutral"
-            variant="ghost"
-            @click="renaming = template"
-          />
-          <IconButton
-            :label="$t('general.delete')"
-            icon="material-symbols:delete-outline-rounded"
-            class="w-13 justify-center"
-            color="neutral"
-            variant="ghost"
-            @click="deleting = template"
-          />
-        </li>
-      </ul>
+      <UButton
+        class="mt-2"
+        icon="material-symbols:delete-outline-rounded"
+        block
+        color="neutral"
+        variant="soft"
+        @click="forgetting = true"
+      >
+        {{ $t('pages.wallets-walletId-import.forgetHistory') }}
+      </UButton>
     </section>
   </div>
 
   <ImportRowsModal v-if="item" v-model="importing" :wallet="item.wallet" />
-  <ImportTemplateDeleteModal v-model="deleting" />
+  <ImportHistoryModal v-model="forgetting" />
   <WalletExportModal
     v-model="exporting"
     v-model:format="exportFormat"
     :kept-offline="keptOffline.has(walletId)"
   />
-  <UModal
-    v-model:open="renamingOpen"
-    :title="$t('pages.wallets-walletId-import.rename')"
-  >
-    <template #body>
-      <form @submit.prevent="rename()">
-        <UFormField :label="$t('general.name')">
-          <UInput v-model="name" class="w-full" autofocus />
-        </UFormField>
-        <div class="mt-6 flex gap-2">
-          <UButton
-            type="button"
-            color="neutral"
-            variant="soft"
-            block
-            @click="renaming = null"
-          >
-            {{ $t('general.cancel') }}
-          </UButton>
-          <UButton type="submit" block>{{
-            $t('pages.wallets-walletId-import.save')
-          }}</UButton>
-        </div>
-      </form>
-    </template>
-  </UModal>
 </template>

@@ -94,8 +94,9 @@ const pending = computed(() => Math.min(99, props.planned.pending.length))
         <UBadge
           v-if="planned.autoValidate"
           :label="$t('components.plannedItem.autoValidates')"
-          color="success"
+          color="primary"
           size="lg"
+          class="text-inverted! bg-none!"
           icon="material-symbols:autoplay-rounded"
         />
         <LabelBadge

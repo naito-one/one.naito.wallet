@@ -124,6 +124,10 @@ export default {
   },
   general: {
     /**
+     * Shown in place of the date of an imported row whose date could not be read
+     */
+    noDate: 'Нет даты',
+    /**
      * Label of the username field in the login and signup forms, and of the disabled field showing it in the settings
      */
     username: 'Имя пользователя',
@@ -638,10 +642,6 @@ export default {
      * Label of every button that creates a wallet: the one on the home page, the title of the modal it opens
      */
     createWallet: 'Создать кошелёк',
-    /**
-     * Shown in place of the name of an import template the user didn't name, with the name of the sheet it reads as {sheet}
-     */
-    unnamedTemplate: 'Шаблон без названия ({sheet})',
     /**
      * Label of every button that creates an account: the one at the end of the accounts page, the one on a wallet's overview, and the title and submit button of the modal they open
      */
@@ -1635,27 +1635,6 @@ export default {
        * Label of the button that opens the modal exporting the wallet to a file
        */
       exportWallet: 'Экспортировать кошелёк',
-      /**
-       * Heading of the list of import templates
-       */
-      templatesTitle: 'Шаблоны',
-      /**
-       * Under the templates heading, explaining what a template is
-       */
-      templatesDescription:
-        'Приложение запоминает, как вы прочитали таблицу, и следующий файл с такой же структурой читается так же. Шаблоны устроены так, чтобы вам не приходилось о них думать',
-      /**
-       * Tooltip of the button that renames a template, and title of the modal doing it
-       */
-      rename: 'Переименовать шаблон',
-      /**
-       * Label of the button that saves the new name of a template
-       */
-      save: 'Сохранить',
-      /**
-       * Title of the error notification shown when a template could not be renamed
-       */
-      templateFailed: 'Не удалось изменить шаблон',
     },
   },
   components: {
@@ -1735,10 +1714,6 @@ export default {
       failed: 'Непредвиденная ошибка: обратитесь в поддержку',
     },
     categoryPicker: {
-      /**
-       * Label of the category button while no category is picked yet, and title of the modal listing the categories to pick from
-       */
-      choose: 'Выберите категорию',
       /**
        * Label of the category button when several categories are picked, where {n} is how many
        */
@@ -2509,21 +2484,6 @@ export default {
         tooLarge: 'Файл слишком большой для чтения',
       },
     },
-    importTemplateDeleteModal: {
-      /**
-       * Title of the modal to confirm the deletion of an import template. The name of the template is interpolated as {name}
-       */
-      title: 'Удалить шаблон «{name}»?',
-      /**
-       * Paragraph of the modal saying what deleting an import template changes
-       */
-      deleting:
-        'Прежние решения о том, как импортировать его файлы, будут потеряны.',
-      /**
-       * Title of the error notification shown when deleting the import template fails
-       */
-      failed: 'Не удалось удалить шаблон',
-    },
     importRowsModal: {
       /**
        * Title of the import modal, followed by the name of the current step once the chosen file is ready
@@ -2564,10 +2524,6 @@ export default {
        * Label of the field picking which sheet of a workbook to import
        */
       sheet: 'Лист',
-      /**
-       * Shown under the columns when a template the user saved before reads this file
-       */
-      templateUsed: 'Файл прочитан по шаблону для таких файлов.',
       skipped: {
         /**
          * Shown on the second step of the import modal when it opened there, because a template the user saved before read the columns
@@ -2595,14 +2551,6 @@ export default {
        * Name of the account created for the rows of a file that names no account
        */
       unnamedAccount: 'Импортированный счёт',
-      /**
-       * Label of the field naming the template saved with the import
-       */
-      templateName: 'Название шаблона',
-      /**
-       * Under the template name field
-       */
-      templateNameDescription: 'Необязательно, чтобы потом узнать его',
       /**
        * Shown when some picked rows have no category, because the wallet has no "Missing" category. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
        */
@@ -2790,10 +2738,6 @@ export default {
        * Accessible name of the checkbox picking a row
        */
       check: 'Импортировать эту строку',
-      /**
-       * Shown in place of the date of a row whose date could not be read
-       */
-      noDate: 'Нет даты',
       statuses: {
         duplicate: 'Возможный дубликат',
         imported: 'Уже существует',

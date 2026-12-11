@@ -12,7 +12,13 @@ import {
   type DecimalMark,
 } from './values'
 
-export { analyseSheet, type Layout } from './columns'
+export {
+  analyseSheet,
+  askedRoles,
+  fittingRoles,
+  withRole,
+  type Layout,
+} from './columns'
 export { ROLES, type Role } from './keywords'
 export {
   SPREADSHEET_EXTENSIONS,
@@ -35,7 +41,7 @@ export interface ReadSettings {
   dateOrder: DateOrder
   decimal: DecimalMark
   /**
-   * True to read the payee and the purpose of the payment from the description with `cleanText`
+   * True to read the payee and the purpose of the payment from the description with `cleanText`, in rows without a payee of their own
    */
   cleanText: boolean
 }
@@ -158,9 +164,10 @@ export function readRows(sheet: Sheet, settings: ReadSettings): SourceRow[] {
     let payee = textOf(cells, 'payee')
     let description = textOf(cells, 'description')
     const text = [payee, description].filter(Boolean).join('\n')
-    if (settings.cleanText && description) {
+    // a row with a payee of its own has a description that is only a description
+    if (settings.cleanText && description && !payee) {
       const cleaned = cleanText(description)
-      payee ??= cleaned.payee
+      payee = cleaned.payee
       description = cleaned.description
     }
     let category = textOf(cells, 'category')

@@ -1,6 +1,6 @@
 {
-  "id": "4b66c736-39b1-4b28-b6e2-c5a791d41dec",
-  "prevId": "3a401f54-ae1e-4f69-8774-87301349b77f",
+  "id": "c4a9d618-1ec9-4e62-8745-f40a76b67bf3",
+  "prevId": "acd55ecd-1199-4aad-b34e-1e78743ebb99",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -231,12 +231,6 @@
         "owner_id": {
           "name": "owner_id",
           "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
           "primaryKey": false,
           "notNull": false
         },

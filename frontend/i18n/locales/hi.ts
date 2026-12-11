@@ -124,6 +124,10 @@ export default {
   },
   general: {
     /**
+     * Shown in place of the date of an imported row whose date could not be read
+     */
+    noDate: 'तारीख़ नहीं',
+    /**
      * Label of the username field in the login and signup forms, and of the disabled field showing it in the settings
      */
     username: 'यूज़रनेम',
@@ -637,10 +641,6 @@ export default {
      * Label of every button that creates a wallet: the one on the home page, the title of the modal it opens
      */
     createWallet: 'वॉलेट बनाएँ',
-    /**
-     * Shown in place of the name of an import template the user didn't name, with the name of the sheet it reads as {sheet}
-     */
-    unnamedTemplate: 'बिना नाम का टेम्पलेट ({sheet})',
     /**
      * Label of every button that creates an account: the one at the end of the accounts page, the one on a wallet's overview, and the title and submit button of the modal they open
      */
@@ -1630,27 +1630,6 @@ export default {
        * Label of the button that opens the modal exporting the wallet to a file
        */
       exportWallet: 'वॉलेट एक्सपोर्ट करें',
-      /**
-       * Heading of the list of import templates
-       */
-      templatesTitle: 'टेम्पलेट',
-      /**
-       * Under the templates heading, explaining what a template is
-       */
-      templatesDescription:
-        'ऐप याद रखता है कि आप स्प्रेडशीट कैसे पढ़ते हैं, ताकि उसी ढाँचे की अगली फ़ाइल उसी तरह पढ़ी जाए। टेम्पलेट ऐसे बने हैं कि आपको उनके बारे में सोचना न पड़े',
-      /**
-       * Tooltip of the button that renames a template, and title of the modal doing it
-       */
-      rename: 'टेम्पलेट का नाम बदलें',
-      /**
-       * Label of the button that saves the new name of a template
-       */
-      save: 'सहेजें',
-      /**
-       * Title of the error notification shown when a template could not be renamed
-       */
-      templateFailed: 'टेम्पलेट बदला नहीं जा सका',
     },
   },
   components: {
@@ -1730,10 +1709,6 @@ export default {
       failed: 'अनपेक्षित त्रुटि: सहायता से संपर्क करें',
     },
     categoryPicker: {
-      /**
-       * Label of the category button while no category is picked yet, and title of the modal listing the categories to pick from
-       */
-      choose: 'श्रेणी चुनें',
       /**
        * Label of the category button when several categories are picked, where {n} is how many
        */
@@ -2502,21 +2477,6 @@ export default {
         tooLarge: 'यह फ़ाइल पढ़ने के लिए बहुत बड़ी है',
       },
     },
-    importTemplateDeleteModal: {
-      /**
-       * Title of the modal to confirm the deletion of an import template. The name of the template is interpolated as {name}
-       */
-      title: 'टेम्पलेट "{name}" हटाएँ?',
-      /**
-       * Paragraph of the modal saying what deleting an import template changes
-       */
-      deleting:
-        'इसकी फ़ाइलें इम्पोर्ट करने के बारे में पहले लिए गए फ़ैसले खो जाएँगे।',
-      /**
-       * Title of the error notification shown when deleting the import template fails
-       */
-      failed: 'टेम्पलेट हटाया नहीं जा सका',
-    },
     importRowsModal: {
       /**
        * Title of the import modal, followed by the name of the current step once the chosen file is ready
@@ -2557,10 +2517,6 @@ export default {
        * Label of the field picking which sheet of a workbook to import
        */
       sheet: 'शीट',
-      /**
-       * Shown under the columns when a template the user saved before reads this file
-       */
-      templateUsed: 'इस जैसी फ़ाइलों के टेम्पलेट से पढ़ा गया।',
       skipped: {
         /**
          * Shown on the second step of the import modal when it opened there, because a template the user saved before read the columns
@@ -2588,14 +2544,6 @@ export default {
        * Name of the account created for the rows of a file that names no account
        */
       unnamedAccount: 'इम्पोर्ट किया खाता',
-      /**
-       * Label of the field naming the template saved with the import
-       */
-      templateName: 'अपने टेम्पलेट का नाम',
-      /**
-       * Under the template name field
-       */
-      templateNameDescription: 'वैकल्पिक, बाद में पहचानने के लिए',
       /**
        * Shown when some picked rows have no category, because the wallet has no "Missing" category. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
        */
@@ -2782,10 +2730,6 @@ export default {
        * Accessible name of the checkbox picking a row
        */
       check: 'यह पंक्ति इम्पोर्ट करें',
-      /**
-       * Shown in place of the date of a row whose date could not be read
-       */
-      noDate: 'तारीख़ नहीं',
       statuses: {
         duplicate: 'संभावित डुप्लिकेट',
         imported: 'पहले से मौजूद',

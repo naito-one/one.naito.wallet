@@ -119,6 +119,10 @@ export default {
   },
   general: {
     /**
+     * Shown in place of the date of an imported row whose date could not be read
+     */
+    noDate: '无日期',
+    /**
      * Label of the username field in the login and signup forms, and of the disabled field showing it in the settings
      */
     username: '用户名',
@@ -621,10 +625,6 @@ export default {
      * Label of every button that creates a wallet: the one on the home page, the title of the modal it opens
      */
     createWallet: '创建钱包',
-    /**
-     * Shown in place of the name of an import template the user didn't name, with the name of the sheet it reads as {sheet}
-     */
-    unnamedTemplate: '未命名模板（{sheet}）',
     /**
      * Label of every button that creates an account: the one at the end of the accounts page, the one on a wallet's overview, and the title and submit button of the modal they open
      */
@@ -1594,27 +1594,6 @@ export default {
        * Label of the button that opens the modal exporting the wallet to a file
        */
       exportWallet: '导出钱包',
-      /**
-       * Heading of the list of import templates
-       */
-      templatesTitle: '模板',
-      /**
-       * Under the templates heading, explaining what a template is
-       */
-      templatesDescription:
-        '应用会记住您解读电子表格的方式，下次遇到格式相同的文件时会照此解读。模板的设计让您无需操心',
-      /**
-       * Tooltip of the button that renames a template, and title of the modal doing it
-       */
-      rename: '重命名模板',
-      /**
-       * Label of the button that saves the new name of a template
-       */
-      save: '保存',
-      /**
-       * Title of the error notification shown when a template could not be renamed
-       */
-      templateFailed: '更改模板失败',
     },
   },
   components: {
@@ -1693,10 +1672,6 @@ export default {
       failed: '意外错误：请联系支持',
     },
     categoryPicker: {
-      /**
-       * Label of the category button while no category is picked yet, and title of the modal listing the categories to pick from
-       */
-      choose: '选择分类',
       /**
        * Label of the category button when several categories are picked, where {n} is how many
        */
@@ -2452,20 +2427,6 @@ export default {
         tooLarge: '此文件过大，无法读取',
       },
     },
-    importTemplateDeleteModal: {
-      /**
-       * Title of the modal to confirm the deletion of an import template. The name of the template is interpolated as {name}
-       */
-      title: '删除模板“{name}”？',
-      /**
-       * Paragraph of the modal saying what deleting an import template changes
-       */
-      deleting: '之前关于如何导入其文件的设置将会丢失。',
-      /**
-       * Title of the error notification shown when deleting the import template fails
-       */
-      failed: '无法删除模板',
-    },
     importRowsModal: {
       /**
        * Title of the import modal, followed by the name of the current step once the chosen file is ready
@@ -2506,10 +2467,6 @@ export default {
        * Label of the field picking which sheet of a workbook to import
        */
       sheet: '工作表',
-      /**
-       * Shown under the columns when a template the user saved before reads this file
-       */
-      templateUsed: '已用同类文件的模板读取。',
       skipped: {
         /**
          * Shown on the second step of the import modal when it opened there, because a template the user saved before read the columns
@@ -2537,14 +2494,6 @@ export default {
        * Name of the account created for the rows of a file that names no account
        */
       unnamedAccount: '导入的账户',
-      /**
-       * Label of the field naming the template saved with the import
-       */
-      templateName: '自定义模板名称',
-      /**
-       * Under the template name field
-       */
-      templateNameDescription: '可选，便于日后识别',
       /**
        * Shown when some picked rows have no category, because the wallet has no "Missing" category. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
        */
@@ -2726,10 +2675,6 @@ export default {
        * Accessible name of the checkbox picking a row
        */
       check: '导入此行',
-      /**
-       * Shown in place of the date of a row whose date could not be read
-       */
-      noDate: '无日期',
       statuses: {
         duplicate: '可能重复',
         imported: '已存在',

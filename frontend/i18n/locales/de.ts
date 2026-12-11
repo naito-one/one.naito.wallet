@@ -128,6 +128,10 @@ export default {
   },
   general: {
     /**
+     * Shown in place of the date of an imported row whose date could not be read
+     */
+    noDate: 'Kein Datum',
+    /**
      * Label of the username field in the login and signup forms, and of the disabled field showing it in the settings
      */
     username: 'Benutzername',
@@ -642,10 +646,6 @@ export default {
      * Label of every button that creates a wallet: the one on the home page, the title of the modal it opens
      */
     createWallet: 'Wallet erstellen',
-    /**
-     * Shown in place of the name of an import template the user didn't name, with the name of the sheet it reads as {sheet}
-     */
-    unnamedTemplate: 'Unbenannte Vorlage ({sheet})',
     /**
      * Label of every button that creates an account: the one at the end of the accounts page, the one on a wallet's overview, and the title and submit button of the modal they open
      */
@@ -1643,27 +1643,6 @@ export default {
        * Label of the button that opens the modal exporting the wallet to a file
        */
       exportWallet: 'Wallet exportieren',
-      /**
-       * Heading of the list of import templates
-       */
-      templatesTitle: 'Vorlagen',
-      /**
-       * Under the templates heading, explaining what a template is
-       */
-      templatesDescription:
-        'Die App merkt sich, wie Sie eine Tabelle lesen, damit die nächste gleich aufgebaute Datei genauso gelesen wird. Vorlagen sind so gedacht, dass Sie sich nicht um sie kümmern müssen',
-      /**
-       * Tooltip of the button that renames a template, and title of the modal doing it
-       */
-      rename: 'Vorlage umbenennen',
-      /**
-       * Label of the button that saves the new name of a template
-       */
-      save: 'Speichern',
-      /**
-       * Title of the error notification shown when a template could not be renamed
-       */
-      templateFailed: 'Vorlage konnte nicht geändert werden',
     },
   },
   components: {
@@ -1743,10 +1722,6 @@ export default {
       failed: 'Unerwarteter Fehler: Support kontaktieren',
     },
     categoryPicker: {
-      /**
-       * Label of the category button while no category is picked yet, and title of the modal listing the categories to pick from
-       */
-      choose: 'Kategorie wählen',
       /**
        * Label of the category button when several categories are picked, where {n} is how many
        */
@@ -2521,21 +2496,6 @@ export default {
         tooLarge: 'Diese Datei ist zu groß zum Lesen',
       },
     },
-    importTemplateDeleteModal: {
-      /**
-       * Title of the modal to confirm the deletion of an import template. The name of the template is interpolated as {name}
-       */
-      title: 'Vorlage „{name}“ löschen?',
-      /**
-       * Paragraph of the modal saying what deleting an import template changes
-       */
-      deleting:
-        'Frühere Entscheidungen dazu, wie ihre Dateien importiert werden, gehen verloren.',
-      /**
-       * Title of the error notification shown when deleting the import template fails
-       */
-      failed: 'Vorlage konnte nicht gelöscht werden',
-    },
     importRowsModal: {
       /**
        * Title of the import modal, followed by the name of the current step once the chosen file is ready
@@ -2576,10 +2536,6 @@ export default {
        * Label of the field picking which sheet of a workbook to import
        */
       sheet: 'Tabellenblatt',
-      /**
-       * Shown under the columns when a template the user saved before reads this file
-       */
-      templateUsed: 'Mit einer Vorlage für Dateien wie diese gelesen.',
       skipped: {
         /**
          * Shown on the second step of the import modal when it opened there, because a template the user saved before read the columns
@@ -2609,14 +2565,6 @@ export default {
        * Name of the account created for the rows of a file that names no account
        */
       unnamedAccount: 'Importiertes Konto',
-      /**
-       * Label of the field naming the template saved with the import
-       */
-      templateName: 'Eigener Vorlagenname',
-      /**
-       * Under the template name field
-       */
-      templateNameDescription: 'Optional, um sie später wiederzuerkennen',
       /**
        * Shown when some picked rows have no category, because the wallet has no "Missing" category. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
        */
@@ -2803,10 +2751,6 @@ export default {
        * Accessible name of the checkbox picking a row
        */
       check: 'Diese Zeile importieren',
-      /**
-       * Shown in place of the date of a row whose date could not be read
-       */
-      noDate: 'Kein Datum',
       statuses: {
         duplicate: 'Mögliches Duplikat',
         imported: 'Existiert bereits',

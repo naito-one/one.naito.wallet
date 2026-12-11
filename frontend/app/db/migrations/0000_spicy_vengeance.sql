@@ -36,8 +36,7 @@ CREATE TABLE "debts" (
 --> statement-breakpoint
 CREATE TABLE "import_templates" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
-	"owner_id" uuid NOT NULL,
-	"name" text,
+	"owner_id" uuid,
 	"signature" text NOT NULL,
 	"mapping" jsonb NOT NULL,
 	"used_at" timestamp with time zone NOT NULL,

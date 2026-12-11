@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest'
+import { payeeExample } from './examples'
+import { analyseSheet, readSheets } from './sheet'
+
+describe('the example of finding the payee', () => {
+  it('shows a row that keeps a description once its payee is out, over an earlier row holding only a payee', async () => {
+    const csv = [
+      'Date,Text,Amount',
+      '03.11.2026,Migros,-12.40',
+      '04.11.2026,"Bonification Max Muster\nMax Muster\nBeispielgasse 34 77972 Mahlberg\nObjet du paiement: Website Donation",50.00',
+    ].join('\n')
+    const [sheet] = await readSheets(new TextEncoder().encode(csv), 'bank.csv')
+    const layout = analyseSheet(sheet!)
+
+    const example = payeeExample(sheet!, {
+      ...layout,
+      dateOrder: layout.dateOrder!,
+      decimal: layout.decimal!,
+      cleanText: true,
+    })
+
+    expect(example?.on).toMatchObject({
+      payee: 'Max Muster',
+      description: 'Website Donation',
+    })
+  })
+
+  it('shows a row whose payee cell is empty in a file with a payee column', async () => {
+    const csv = [
+      'Date;Payee;Text;Amount',
+      '01.11.2026;Coop;Weekly groceries;-84.35',
+      '03.11.2026;;"Achat carte de débit 03.11.2026 12:41\nMIGROS M GENEVE";-35.45',
+    ].join('\n')
+    const [sheet] = await readSheets(new TextEncoder().encode(csv), 'bank.csv')
+    const layout = analyseSheet(sheet!)
+
+    const example = payeeExample(sheet!, {
+      ...layout,
+      dateOrder: layout.dateOrder!,
+      decimal: layout.decimal!,
+      cleanText: false,
+    })
+
+    expect(example?.off.payee).toBeNull()
+    expect(example?.on.payee).toBeTruthy()
+  })
+})

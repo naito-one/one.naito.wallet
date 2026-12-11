@@ -44,6 +44,10 @@ defineSlots<{
    */
   default?: (props: { picked: Item[] }) => unknown
   /**
+   * The content of the default button. Defaults to `label`, the picked item's label or how many are picked
+   */
+  label?: (props: { picked: Item[]; label: string }) => unknown
+  /**
    * The content of an item's row. Defaults to its label and description
    */
   item?: (props: { item: Item }) => unknown
@@ -156,7 +160,9 @@ const buttonLabel = computed(() => {
           { 'text-dimmed': picked.length === 0 },
         ]"
       >
-        {{ buttonLabel }}
+        <slot name="label" :picked="picked" :label="buttonLabel">{{
+          buttonLabel
+        }}</slot>
       </UButton>
     </slot>
 
@@ -168,12 +174,12 @@ const buttonLabel = computed(() => {
         :aria-label="$t('general.search')"
         class="w-full"
       />
-      <ul class="flex max-h-[50vh] flex-col gap-1 overflow-y-auto">
+      <ul class="flex max-h-[50vh] min-h-0 flex-col gap-1 overflow-y-auto">
         <li v-if="noneLabel && !many && !search">
           <button
             type="button"
             class="hover:bg-elevated w-full cursor-pointer rounded-md p-2 text-start"
-            :class="{ 'bg-elevated font-medium': values.length === 0 }"
+            :class="{ 'bg-elevated': values.length === 0 }"
             @click="chooseNone"
           >
             {{ noneLabel }}
@@ -183,7 +189,7 @@ const buttonLabel = computed(() => {
           <button
             type="button"
             class="hover:bg-elevated flex w-full cursor-pointer items-center gap-2 rounded-md p-2 text-start"
-            :class="{ 'bg-elevated font-medium': checked.has(item.value) }"
+            :class="{ 'bg-elevated': checked.has(item.value) }"
             :aria-pressed="many ? checked.has(item.value) : undefined"
             @click="choose(item.value)"
           >
@@ -198,10 +204,12 @@ const buttonLabel = computed(() => {
                 </span>
               </slot>
             </span>
+            <!-- hidden rather than left out, so checking an item doesn't wrap its label -->
             <UIcon
-              v-if="many && checked.has(item.value)"
+              v-if="many"
               name="material-symbols:check-rounded"
               class="size-5 shrink-0"
+              :class="{ invisible: !checked.has(item.value) }"
             />
           </button>
         </li>

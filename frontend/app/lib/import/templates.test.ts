@@ -93,7 +93,6 @@ describe('import templates', () => {
     const signature = sheetSignature(sheet(BODY), 0)
     await saveTemplate(db, {
       ownerId: OWNER,
-      name: 'My bank',
       signature,
       mapping: MAPPING,
     })
@@ -104,13 +103,12 @@ describe('import templates', () => {
     )
     const found = await findTemplate(db, sheetSignature(other, 0))
 
-    expect(found).toMatchObject({ name: 'My bank', mapping: MAPPING })
+    expect(found?.mapping).toEqual(MAPPING)
   })
 
   it('does not apply a template to a file with another header', async () => {
     await saveTemplate(db, {
       ownerId: OWNER,
-      name: null,
       signature: sheetSignature(sheet(BODY), 0),
       mapping: MAPPING,
     })
@@ -133,7 +131,6 @@ describe('import templates', () => {
     const signature = sheetSignature(sheet(BODY), 0)
     const id = await saveTemplate(db, {
       ownerId: OWNER,
-      name: null,
       signature,
       mapping: MAPPING,
     })
@@ -142,14 +139,13 @@ describe('import templates', () => {
     await saveTemplate(db, {
       ownerId: OWNER,
       id,
-      name: 'Renamed',
       signature,
       mapping: changed,
     })
 
     const stored = await db.select().from(schema.importTemplates)
     expect(stored).toHaveLength(1)
-    expect(stored[0]).toMatchObject({ name: 'Renamed', mapping: changed })
+    expect(stored[0]).toMatchObject({ mapping: changed })
   })
 
   it('applies the most recently used of two templates for the same header', async () => {
@@ -157,28 +153,25 @@ describe('import templates', () => {
     await db.insert(schema.importTemplates).values([
       {
         ownerId: OWNER,
-        name: 'Old',
         signature,
         mapping: MAPPING,
         usedAt: new Date(2026, 0, 1),
       },
       {
         ownerId: OWNER,
-        name: 'Recent',
         signature,
-        mapping: MAPPING,
+        mapping: { ...MAPPING, sheet: 'Recent' },
         usedAt: new Date(2026, 5, 1),
       },
     ])
 
-    expect((await findTemplate(db, signature))?.name).toBe('Recent')
+    expect((await findTemplate(db, signature))?.mapping.sheet).toBe('Recent')
   })
 
   it('does not apply a deleted template', async () => {
     const signature = sheetSignature(sheet(BODY), 0)
     await db.insert(schema.importTemplates).values({
       ownerId: OWNER,
-      name: null,
       signature,
       mapping: MAPPING,
       usedAt: new Date(),

@@ -5,6 +5,11 @@ import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
 import { categorySubtree, TRANSFERS } from '~/lib/categories'
 import {
+  importResult,
+  missingFilter,
+  OUTSIDE_FILTER,
+} from '~/lib/import/result'
+import {
   clearedRecordFilter,
   matchesRecordFilter,
   NO_LABELS,
@@ -121,6 +126,63 @@ const dates = computed(() => {
     .reconfigure({ locale: locale.value })
   return `${from.toLocaleString()} - ${to.toLocaleString()}`
 })
+
+// what the import that brought the user here wrote, until they dismiss it
+const imported = computed(() =>
+  importResult.value?.walletId === walletId.value ? importResult.value : null,
+)
+
+const importedText = computed(() => {
+  const result = imported.value
+  if (!result) {
+    return ''
+  }
+  const page = 'pages.wallets-walletId-records'
+  return [
+    result.missing > 0 ? t(`${page}.importedMissing`, result.missing) : '',
+    result.outside > 0 ? t(`${page}.importedOutside`, result.outside) : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+})
+
+function dismissImported() {
+  importResult.value = null
+}
+
+// a button for each kind of imported record to check, in the order the page first filters on
+const importedActions = computed(() => {
+  const result = imported.value
+  if (!result) {
+    return []
+  }
+  const page = 'pages.wallets-walletId-records'
+  const button = {
+    color: 'neutral' as const,
+    variant: 'outline' as const,
+    size: 'md' as const,
+  }
+  return [
+    ...(result.missing > 0
+      ? [
+          {
+            ...button,
+            label: t(`${page}.showMissing`),
+            onClick: () => setFilter(missingFilter(result)),
+          },
+        ]
+      : []),
+    ...(result.outside > 0
+      ? [
+          {
+            ...button,
+            label: t(`${page}.showOutside`),
+            onClick: () => setFilter(OUTSIDE_FILTER),
+          },
+        ]
+      : []),
+  ]
+})
 </script>
 
 <template>
@@ -131,6 +193,19 @@ const dates = computed(() => {
       {{ $t('pages.wallets-walletId-records.wallets-walletId-records') }}
     </h2>
     <span class="mb-4">{{ dates }}</span>
+
+    <UAlert
+      v-if="imported"
+      color="success"
+      variant="solid"
+      icon="material-symbols:check-circle-outline-rounded"
+      close
+      class="mb-4"
+      :title="$t('pages.wallets-walletId-records.imported', imported.imported)"
+      :description="importedText || undefined"
+      :actions="importedActions"
+      @update:open="dismissImported()"
+    />
 
     <ul v-if="loading && shownRecords.length === 0" class="w-full">
       <li class="p-2">

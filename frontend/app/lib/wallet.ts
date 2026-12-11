@@ -77,7 +77,7 @@ async function claim(tx: LocalTx, walletIds: string[]) {
 /**
  * Store a wallet, and claim it if a session is open (docs/security-whitepaper.md, Section 8.1)
  *
- * Without a session, the wallet stays on this device until `claimLocalWallets` claims it
+ * Without a session, the wallet stays on this device until `claimLocalData` claims it
  */
 async function insertWallet(
   tx: LocalTx,
@@ -256,11 +256,17 @@ export async function unclaimedWallets(): Promise<string[]> {
 }
 
 /**
- * Claim every wallet created without an account, when a session opens, so it syncs
+ * Give `userId` every wallet and import template stored on this device without an account, when a session opens, so they sync
  */
-export async function claimLocalWallets() {
+export async function claimLocalData(userId: string) {
   const unclaimed = await unclaimedWallets()
-  await db.transaction((tx) => claim(tx, unclaimed))
+  await db.transaction(async (tx) => {
+    await claim(tx, unclaimed)
+    await tx
+      .update(schema.importTemplates)
+      .set({ ownerId: userId })
+      .where(isNull(schema.importTemplates.ownerId))
+  })
 }
 
 /**
@@ -409,11 +415,11 @@ export async function forkWallet(walletId: string, name: string) {
 }
 
 /**
- * Replace every wallet on this device with a copy under new ids, and delete everything else the account synced. Called once the account is deleted, with the sync engine stopped
+ * Replace every wallet and import template on this device with a copy under new ids, without an account, and delete everything else the account synced. Called once the account is deleted, with the sync engine stopped
  *
- * The copies get new ids because the server may still hold the old ones, such as for a wallet someone else shared. They upload like any wallet created without an account, once the user signs up again
+ * The copies get new ids because the server may still hold the old ones, such as for a wallet someone else shared. They upload like anything created without an account, once the user signs up again
  */
-export async function detachWalletsFromAccount() {
+export async function detachFromAccount() {
   await db.transaction(async (tx) => {
     // a wallet never opened has no row, so there is nothing of it to keep
     const stored = await tx
@@ -427,10 +433,23 @@ export async function detachWalletsFromAccount() {
       const contents = await store.walletContents(wallet.id, tx)
       copies.push({ copy, contents: remapWallet(contents, wallet, copy) })
     }
+    const templates = await tx
+      .select()
+      .from(schema.importTemplates)
+      .where(not(schema.importTemplates.deleted))
     await clearSynced(tx)
     for (const { copy, contents } of copies) {
       await tx.insert(schema.wallets).values(copy)
       await writeContents(tx, contents)
+    }
+    if (templates.length > 0) {
+      await tx.insert(schema.importTemplates).values(
+        templates.map((template) => ({
+          ...template,
+          id: crypto.randomUUID(),
+          ownerId: null,
+        })),
+      )
     }
   })
 }

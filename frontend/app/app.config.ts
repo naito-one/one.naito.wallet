@@ -255,7 +255,24 @@ export default defineAppConfig({
             root: 'bg-accented',
           },
         },
+        // a link takes the alert's colour, and stands out by its underline. it stays primary on a neutral alert
+        {
+          color: [
+            'primary',
+            'secondary',
+            'success',
+            'info',
+            'warning',
+            'error',
+          ],
+          class: { root: '[&_a]:text-current' },
+        },
         { variant: 'outline', class: { root: 'bg-default' } },
+        // the close button is a neutral link button, which keeps its muted text on the solid colour
+        {
+          variant: 'solid',
+          class: { close: 'text-inverted hover:text-inverted/75' },
+        },
       ],
     },
     badge: {

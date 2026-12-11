@@ -30,7 +30,7 @@ const priceFormatted = computed(() =>
     "
     color="neutral"
     variant="soft"
-    icon="material-symbols:info-outline-rounded"
+    icon="material-symbols:volunteer-activism-outline-rounded"
     close
     @update:open="dismissed = true"
     :actions="[

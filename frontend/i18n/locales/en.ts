@@ -126,6 +126,10 @@ export default {
   } satisfies Record<ErrorKey, string>,
   general: {
     /**
+     * Shown in place of the date of an imported row whose date could not be read
+     */
+    noDate: 'No date',
+    /**
      * Label of the username field in the login and signup forms, and of the disabled field showing it in the settings
      */
     username: 'Username',
@@ -643,10 +647,6 @@ export default {
      * Label of every button that creates a wallet: the one on the home page, the title of the modal it opens
      */
     createWallet: 'Create wallet',
-    /**
-     * Shown in place of the name of an import template the user didn't name, with the name of the sheet it reads as {sheet}
-     */
-    unnamedTemplate: 'Unnamed template ({sheet})',
     /**
      * Label of every button that creates an account: the one at the end of the accounts page, the one on a wallet's overview, and the title and submit button of the modal they open
      */
@@ -1310,6 +1310,28 @@ export default {
        * Title of the records page of a wallet, also shown as label in the sidebar
        */
       'wallets-walletId-records': 'Records',
+      /**
+       * Title of the alert shown on the records page after an import, until the user closes it. The number of rows imported is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      imported: '{count} row imported | {count} rows imported',
+      /**
+       * In the alert shown after an import, when some imported rows got no category, so they went under the "Missing" category. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      importedMissing:
+        'We could not pick a category for {count} of them. | We could not pick a category for {count} of them.',
+      /**
+       * In the alert shown after an import, when some imported rows are transfers whose other account the file doesn't name, so they went to "Outside", meaning out of the wallet. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      importedOutside:
+        '{count} transfer went outside the wallet. If it went to one of your accounts, edit the record to pick it. | {count} transfers went outside the wallet. If they went to your other accounts, edit the records to pick them.',
+      /**
+       * Button of the alert shown after an import, filtering the records page to the imported transfers going outside the wallet
+       */
+      showOutside: 'Show transfers',
+      /**
+       * Button of the alert shown after an import, filtering the records page to the imported rows under the "Missing" category
+       */
+      showMissing: 'Show missing',
     },
     'wallets-walletId-statistics': {
       /**
@@ -1643,26 +1665,18 @@ export default {
        */
       exportWallet: 'Export wallet',
       /**
-       * Heading of the list of import templates
+       * Heading of the section about what the app remembers from past imports
        */
-      templatesTitle: 'Templates',
+      historyTitle: 'Import history',
       /**
-       * Under the templates heading, explaining what a template is
+       * Under the import history heading
        */
-      templatesDescription:
-        "The app remembers how you read a spreadsheet, so the next file laid out the same way is read the same way. Templates are designed so you don't have to think about them",
+      historyDescription:
+        'The app remembers how you set up each kind of file, in all your wallets, so the next one like it imports even smarter.',
       /**
-       * Tooltip of the button that renames a template, and title of the modal doing it
+       * Label of the button that opens the modal forgetting the import history
        */
-      rename: 'Rename template',
-      /**
-       * Label of the button that saves the new name of a template
-       */
-      save: 'Save',
-      /**
-       * Title of the error notification shown when a template could not be renamed
-       */
-      templateFailed: 'Changing the template failed',
+      forgetHistory: 'Forget import history',
     },
   },
   components: {
@@ -1742,10 +1756,6 @@ export default {
       failed: 'Unexpected error: contact support',
     },
     categoryPicker: {
-      /**
-       * Label of the category button while no category is picked yet, and title of the modal listing the categories to pick from
-       */
-      choose: 'Choose a category',
       /**
        * Label of the category button when several categories are picked, where {n} is how many
        */
@@ -2640,19 +2650,24 @@ export default {
         tooLarge: 'This file is too large to read',
       },
     },
-    importTemplateDeleteModal: {
+    importHistoryModal: {
       /**
-       * Title of the modal to confirm the deletion of an import template. The name of the template is interpolated as {name}
+       * Title of the modal confirming that the app forgets how the user set up past imports
        */
-      title: 'Delete the template "{name}"?',
+      title: 'Forget import history?',
       /**
-       * Paragraph of the modal saying what deleting an import template changes
+       * Paragraph of the modal saying what forgetting the import history changes
        */
-      deleting: 'Previous decisions on how to import its files will be lost.',
+      description:
+        'You will set up the next files you import again. Records already imported stay as they are.',
       /**
-       * Title of the error notification shown when deleting the import template fails
+       * Label of the button confirming
        */
-      failed: 'Could not delete the template',
+      forget: 'Forget',
+      /**
+       * Title of the error notification shown when the import history could not be forgotten
+       */
+      failed: 'Could not forget the import history',
     },
     importRowsModal: {
       /**
@@ -2666,9 +2681,9 @@ export default {
         'This Money Manager spreadsheet leaves out repeating transactions, and what a transfer adds to an account in another currency. Import its backup file (.mmbak) instead to keep everything.',
       steps: {
         /**
-         * Title of the import modal while the user says what each column of the file holds
+         * Title of the import modal while the user checks how we read the file, and answers what we couldn't detect
          */
-        columns: 'Columns',
+        columns: 'Your file',
         /**
          * Title of the import modal while the user maps the file's accounts, categories and labels to the wallet's
          */
@@ -2687,36 +2702,18 @@ export default {
        */
       stepNumber: '{step} ({current}/{total})',
       /**
-       * Heading on the first step of the import modal, above the table where the user says what each column of the file holds
-       */
-      mappingTitle: 'Mapping',
-      /**
        * Label of the field picking which sheet of a workbook to import
        */
       sheet: 'Sheet',
       /**
-       * Shown under the columns when a template the user saved before reads this file
+       * Shown on a step of the import modal when the app filled in the earlier steps from how the user set up a similar file before
        */
-      templateUsed: 'Read with a template for files like this one.',
-      skipped: {
-        /**
-         * Shown on the second step of the import modal when it opened there, because a template the user saved before read the columns
-         */
-        mapping: 'Step 1 was skipped because a template was used.',
-        /**
-         * Shown on the third step of the import modal when it opened there, because a template the user saved before read the columns and every account, category and label
-         */
-        rows: 'Steps 1 and 2 were skipped because a template was used.',
-      },
+      skipped:
+        "You've imported a similar file before, so we filled the previous steps automatically.",
       /**
        * Label of the switch that picks a category for each row from its text and the wallet's history
        */
       autoCategorise: 'Pick categories automatically',
-      /**
-       * Under the switch picking categories automatically
-       */
-      autoCategoriseDescription:
-        'From the categories you used before for the same payee, then from keywords. Other money coming in goes to "Income", or to "Refunds" when it looks like a purchase, and other money going out goes to "Missing".',
       /**
        * Shown when the columns hold no date or no amount yet, so the user can't go on
        */
@@ -2727,18 +2724,9 @@ export default {
        */
       unnamedAccount: 'Imported account',
       /**
-       * Label of the field naming the template saved with the import
+       * Shown when an account the import creates has a currency other than the wallet's, and the user hasn't given its exchange rate yet
        */
-      templateName: 'Custom template name',
-      /**
-       * Under the template name field
-       */
-      templateNameDescription: 'Optional, to recognize it later',
-      /**
-       * Shown when some picked rows have no category, because the wallet has no "Missing" category. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
-       */
-      uncategorised:
-        'Pick a category for {count} row | Pick a category for {count} rows',
+      needsRates: 'Give the exchange rate of each new currency.',
       /**
        * Label of the button going back one step
        */
@@ -2751,10 +2739,6 @@ export default {
        * Label of the button importing the picked rows. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
        */
       import: 'Import {count} row | Import {count} rows',
-      /**
-       * Title of the notification shown once the rows are imported. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
-       */
-      imported: '{count} row imported | {count} rows imported',
       /**
        * Title of the error notification shown when the file could not be read or imported
        */
@@ -2781,17 +2765,54 @@ export default {
        */
       discard: 'Discard',
       /**
-       * Above the tabs of the import's rows step, saying what will be imported and what is worth checking first. Categorised, Missing, Warnings and Skipped are the names of the tabs
+       * Above the tabs of the import's rows step, saying what will be imported and what is worth checking first. Warnings and Skipped are the names of tabs
        */
       rowsDescription:
-        'Every row except the Skipped ones will be imported. We picked a category wherever we could, and you can fix the rest now or later. Before importing, check Warnings for rows that look odd, and Skipped for rows we left out by mistake.',
+        'Every picked row will be imported. Rows we could not categorise go to "Missing", and you can fix them after the import. Check Warnings for rows that look odd, and Skipped for rows we left out by mistake.',
+    },
+    importCheck: {
+      /**
+       * Heading above the questions about the file that we could not answer by reading it
+       */
+      questionsTitle: 'A few questions',
+      /**
+       * Label of the field picking the column of the file that holds a value, by what the column holds
+       */
+      which: {
+        date: 'Which column holds the date?',
+        amount: 'Which column holds the amount?',
+      },
+      /**
+       * Placeholder of the field picking a column of the file
+       */
+      pickColumn: 'Pick a column',
+      /**
+       * Label of the field picking how the file writes dates. Each option shows a date of the file read that way
+       */
+      dateOrder: 'Which date is right?',
+      /**
+       * Label of the field picking which mark separates the cents in the file's amounts. Each option shows an amount of the file read that way
+       */
+      decimal: 'Which amount is right?',
+      /**
+       * Heading above the first rows of the file, shown as the file writes them
+       */
+      previewTitle: 'Preview',
+      /**
+       * Under the heading of the preview, saying it shows only the first rows of the file, so the user can tell the file holds what they expect. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      previewDescription:
+        'The first {count} row of your file, to check it holds what you expect. | The first {count} rows of your file, to check they hold what you expect.',
+      /**
+       * Button showing every setting of how we read the file: the sheet, the header row, the formats and what each column holds
+       */
+      advanced: 'Advanced',
     },
     importColumns: {
       /**
-       * Above the columns of the file
+       * Label of the switch that offers every kind of content for each column, not only those its values look like
        */
-      description:
-        'We tried to choose the best parameters automatically. Check that the columns are mapped correctly. Columns set to "Ignore" are not imported.',
+      allRoles: 'Show every column type',
       /**
        * Shown above a column whose file has no header, with the column's position as {position}
        */
@@ -2823,9 +2844,14 @@ export default {
        */
       smartImportTitle: 'Smart import options',
       /**
-       * Label of the field holding which row of the file names the columns
+       * Label of the number field saying how many rows at the top of the file come before the records, such as a title and the row naming the columns
        */
-      header: 'Header rows',
+      header: 'Rows to skip',
+      /**
+       * Under the input of the number field saying how many rows at the top of the file come before the records
+       */
+      headerDescription:
+        'How many rows at the top of your file are not records. The last of them names the columns. Set 0 if your file starts with records.',
       /**
        * Label of the field picking in which order the file writes dates
        */
@@ -2853,18 +2879,30 @@ export default {
        * Label of the switch that reads the payee out of the description and removes card numbers and references from it
        */
       cleanText: 'Separate the payee from the description',
-      /**
-       * Under the switch finding the payee
-       */
-      cleanTextDescription:
-        'Moves the merchant to the payee field. Also drops card numbers, references and dates from the description. If turned off, the raw column chosen above is used as description and payee is empty.',
     },
     importMapping: {
       /**
        * Above the lists of accounts, categories and labels the file names
        */
       description:
-        "We tried to map automatically to existing elements. Check that the elements are mapped correctly. If they don't exist, you can set them to create new ones.",
+        'We matched elements of your file to your wallet. Change any match that looks wrong.',
+      /**
+       * Heading of the column listing the accounts, categories and labels as the file names them
+       */
+      inFile: 'In your file',
+      /**
+       * Heading of the column listing what each value of the file becomes in the wallet
+       */
+      inWallet: 'In your wallet',
+      /**
+       * Heading of the exchange rates of the currencies new to the wallet, which the accounts the import creates hold
+       */
+      ratesTitle: 'Exchange rates',
+      /**
+       * Under the heading of the exchange rates
+       */
+      ratesDescription:
+        'These accounts hold a currency new to your wallet. Give its value in your main currency, so the totals add up.',
       /**
        * Heading of the accounts the file names
        */
@@ -2892,11 +2930,10 @@ export default {
     },
     importRows: {
       /**
-       * Tabs of the import's rows step. Each tab shows how many rows it lists. The first three tabs list rows to import, and Skipped lists the rows left out
+       * Tabs of the import's rows step. Each tab shows how many rows it lists. To import lists every row to import, Warnings those of them worth a second look, and Skipped the rows left out
        */
       tabs: {
-        categorised: 'Categorised',
-        missing: 'Missing',
+        toImport: 'To import',
         warnings: 'Warnings',
         skipped: 'Skipped',
       },
@@ -2904,10 +2941,8 @@ export default {
        * Under the tabs, telling the user what to do with the rows of the selected tab
        */
       hints: {
-        categorised:
-          'We picked these from your past records and from keywords. Change any that look wrong.',
-        missing:
-          'Once you pick a category, the row leaves this list. To do it later, filter the records page by the "Missing" category.',
+        toImport:
+          'We picked categories from your past records and from keywords. Change any that look wrong.',
         warnings:
           'Check the reason on each row, and remove those you do not want to import.',
         skipped: 'Add the ones you want, except unreadable rows.',
@@ -2916,8 +2951,7 @@ export default {
        * Shown with a celebration icon in place of the rows when the selected tab holds none
        */
       empty: {
-        categorised: 'No row to import has a category yet.',
-        missing: 'Every row to import has a category!',
+        toImport: 'No row will be imported.',
         warnings: 'No row to import needs a second look!',
         skipped: 'Every row will be imported!',
       },
@@ -2938,10 +2972,6 @@ export default {
        */
       check: 'Import this row',
       /**
-       * Shown in place of the date of a row whose date could not be read
-       */
-      noDate: 'No date',
-      /**
        * Badge on a row, saying why it was left out of the import at first
        */
       statuses: {
@@ -2954,6 +2984,14 @@ export default {
        * Badge on a row dated in the future, imported as a planned payment that becomes a record on its date
        */
       planned: 'Planned',
+      /**
+       * Badge on a row paying an existing planned payment, whose name is interpolated as {planned}. Importing it confirms that payment
+       */
+      validates: 'Pays {planned}',
+      /**
+       * Under a row that may duplicate an existing record, followed by that record's amount. The record's date is interpolated as {date}, its payee or description as {text}
+       */
+      duplicateOf: 'Like {date}: {text}',
       /**
        * Badge on a row whose currency is not its account's
        */

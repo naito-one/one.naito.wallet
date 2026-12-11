@@ -58,18 +58,19 @@ const counts = computed(
   () => new Map(categories.value.map((one) => [one.id, one.records])),
 )
 
+const missingId = computed(() =>
+  wallet.value ? defaultCategoryId(wallet.value.idKey, MISSING_PATH) : null,
+)
+
+// the categories the wallet can't be without, and their ancestors
 const locked = computed(() => {
   const byId = new Map(categories.value.map((one) => [one.id, one]))
   return new Set(
     categories.value
-      .filter((one) => one.key)
+      .filter((one) => one.key || one.id === missingId.value)
       .flatMap((one) => categoryAncestors(byId, one.id).map(({ id }) => id)),
   )
 })
-
-const missingId = computed(() =>
-  wallet.value ? defaultCategoryId(wallet.value.idKey, MISSING_PATH) : null,
-)
 
 const text = useQueryParam('q', '')
 

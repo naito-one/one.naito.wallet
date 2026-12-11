@@ -254,7 +254,10 @@ function onWheel(event: WheelEvent) {
 <template>
   <!-- the caller places it, such as inset-0 -->
   <div class="fixed" :class="{ 'pointer-events-none': !open }">
-    <div ref="backdrop" class="absolute inset-0 bg-black/50 opacity-0" />
+    <div
+      ref="backdrop"
+      class="bg-elevated/75 absolute inset-0 opacity-0 dark:bg-black/33"
+    />
     <div
       ref="scroller"
       class="relative h-full touch-none scroll-pt-[calc(env(safe-area-inset-top)+2rem)] overflow-hidden"
@@ -272,7 +275,7 @@ function onWheel(event: WheelEvent) {
       <!-- on a very large screen, the sheet keeps a readable width in the middle. A click beside it closes it -->
       <div
         ref="sheet"
-        class="pointer-events-auto relative mx-auto flow-root max-w-5xl rounded-t-xl pb-(--safe-bottom)"
+        class="ring-default pointer-events-auto relative mx-auto flow-root max-w-5xl rounded-t-xl pb-(--safe-bottom) shadow-lg ring"
         :class="$slots.peek ? 'bg-elevated' : 'bg-default'"
         :style="$slots.peek ? { marginTop: `-${peekHeight}px` } : undefined"
       >

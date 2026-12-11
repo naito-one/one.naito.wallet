@@ -1,4 +1,4 @@
-import { and, between, eq, inArray, not } from 'drizzle-orm'
+import { and, between, eq, inArray, isNull, not } from 'drizzle-orm'
 import { Duration } from 'luxon'
 import * as schema from '~/db/schema'
 import type { ClientSyncTable, Row } from '~/sync/registry'
@@ -6,8 +6,11 @@ import type { LocalDb, LocalTx } from '~/sync/store'
 import { nameColor, queryChunks } from '~/utils'
 import {
   categoryDepth,
+  defaultCategoryId,
+  defaultCategoryRows,
   findKeyedCategory,
   MAX_CATEGORY_DEPTH,
+  MISSING_PATH,
   NEW_CATEGORY_COLOR,
   NEW_CATEGORY_ICON,
   TRANSFERS,
@@ -22,8 +25,11 @@ import {
   negateMoney,
   type Money,
 } from '../money'
-import { convertMoney } from '../rates'
+import { plannedZone } from '../planned'
+import { convertMoney, toRate } from '../rates'
 import { insertRecords } from '../records'
+import { occurrenceId, occurrencesBetween } from '../recurrence'
+import { buildConflictUpdateColumns } from '../shared'
 import { derivedId, newIdKey } from '../uuid'
 import { createCategoriser, type Categoriser } from './categorise'
 import { becomesPlanned, plannedFromRecords } from './future'
@@ -185,6 +191,14 @@ export interface ReviewedRow {
    */
   records: ResolvedRecord[]
   /**
+   * Stored record a `duplicate` row may repeat
+   */
+  duplicateOf: schema.Record | null
+  /**
+   * Planned payment whose occurrence the row's record validates, see `markStored`
+   */
+  validates: schema.Planned | null
+  /**
    * True to write the records as a one-time planned payment that records itself on their date, see `becomesPlanned`. It takes the id of the first record
    */
   planned: boolean
@@ -345,6 +359,50 @@ export async function suggestDecisions(
 }
 
 /**
+ * Get the currency of an account to create: the one the file gives it, else the wallet's main currency
+ */
+function createdCurrency(
+  given: string | null | undefined,
+  wallet: ImportWallet,
+  accounts: schema.Account[],
+): string {
+  return (
+    (given &&
+      parseCurrency(given, [
+        wallet.currency,
+        ...accounts.map((account) => account.currency),
+      ])) ||
+    wallet.currency
+  )
+}
+
+/**
+ * Get the currencies of the accounts the decisions create that the wallet has no rate for yet, sorted
+ */
+export function unratedCurrencies(
+  sources: Sources,
+  decisions: Decisions,
+  wallet: ImportWallet,
+  accounts: schema.Account[],
+): string[] {
+  const rated = new Set([
+    wallet.currency,
+    ...accounts.map((account) => account.currency),
+  ])
+  return [
+    ...new Set(
+      sources.accounts
+        .filter(
+          (source) =>
+            (decisions.accounts.get(source.id) ?? 'create') === 'create',
+        )
+        .map((source) => createdCurrency(source.currency, wallet, accounts))
+        .filter((currency) => !rated.has(currency)),
+    ),
+  ].sort()
+}
+
+/**
  * Get the id of a spreadsheet row's record, so importing the same row again finds it
  *
  * @param n How many identical rows come before it in the file, so they don't share an id
@@ -378,6 +436,7 @@ async function resolve(
   sources: Sources,
   decisions: Decisions,
   drafts: DraftRow[],
+  rates: Map<string, string>,
 ) {
   const sourceIds = Object.values(sources)
     .flat()
@@ -418,15 +477,12 @@ async function resolve(
     }
     const id = newId(source)
     const values = drafts.flat().filter((draft) => draft.account === source.id)
-    const given =
-      source.currency ?? values.find((draft) => draft.currency)?.currency
-    const currency =
-      (given &&
-        parseCurrency(given, [
-          wallet.currency,
-          ...own.accounts.map((account) => account.currency),
-        ])) ||
-      wallet.currency
+    const currency = createdCurrency(
+      source.currency ?? values.find((draft) => draft.currency)?.currency,
+      wallet,
+      own.accounts,
+    )
+    const given = rates.get(currency)
     const shared =
       currency === wallet.currency
         ? wallet
@@ -438,8 +494,10 @@ async function resolve(
       name: source.name,
       color: source.color ?? nameColor(source.name),
       currency,
-      // a currency new to the wallet starts at one unit of the main currency. The user corrects it on the account
-      rate: shared?.rate ?? wallet.rate,
+      // the user gives the rate of a new currency in units of the main currency. Without a rate, one unit is worth one unit of the main currency
+      rate:
+        shared?.rate ??
+        (given ? toRate(Number(given) * Number(wallet.rate)) : wallet.rate),
       // a currency new to the wallet shows every decimal its rows have
       decimals:
         shared?.decimals ??
@@ -540,6 +598,16 @@ async function resolve(
       createCategory(source)
     }
   }
+  // the categoriser files rows under Missing. A wallet may have deleted it before Missing became required, so we create it again, at the root if its parent is gone too
+  const missing = defaultCategoryRows(wallet).find(
+    (row) => row.id === defaultCategoryId(wallet.idKey, MISSING_PATH),
+  )!
+  if (!ownById.has(missing.id!)) {
+    created.categories.set(missing.id!, {
+      ...missing,
+      categoryId: ownById.has(missing.categoryId!) ? missing.categoryId : null,
+    })
+  }
   return { created, targets }
 }
 
@@ -559,6 +627,10 @@ export async function reviewDrafts(
     drafts: DraftRow[]
     decisions: Decisions
     autoCategorise: boolean
+    /**
+     * Rate of each currency new to the wallet, in units of the main currency, see `unratedCurrencies`
+     */
+    rates?: Map<string, string>
     /**
      * True to create every account, category and label the decisions create, even one no picked row uses
      */
@@ -581,6 +653,7 @@ export async function reviewDrafts(
     options.sources,
     options.decisions,
     drafts,
+    options.rates ?? new Map(),
   )
   const ownIds = new Set(
     Object.values(own)
@@ -621,6 +694,8 @@ export async function reviewDrafts(
         categoryId: null,
         currencyMismatch: false,
         records: [],
+        duplicateOf: null,
+        validates: null,
         planned: false,
         shown,
       }
@@ -681,6 +756,8 @@ export async function reviewDrafts(
         first.currency && currency && first.currency !== currency,
       ),
       records,
+      duplicateOf: null,
+      validates: null,
       planned: becomesPlanned(records, now),
       shown,
     }
@@ -713,7 +790,7 @@ export async function reviewDrafts(
 /**
  * Set the status of each row the wallet already holds, and uncheck it
  *
- * A row matches stored records or a planned payment by the ids of all its records, then a stored record by content. A record entered by hand with the same amount a few days away makes the nearest row a possible duplicate. Each record matches one row at most
+ * A row matches stored records or a planned payment by the ids of all its records, then a stored record by content, then an occurrence of a planned payment, see `matchPlanned`. A record entered by hand with the same amount a few days away makes the nearest row a possible duplicate. Each record matches one row at most
  */
 async function markStored(tx: LocalDb | LocalTx, rows: ReviewedRow[]) {
   const readable = rows.filter((row) => row.status === 'new')
@@ -793,6 +870,7 @@ async function markStored(tx: LocalDb | LocalTx, rows: ReviewedRow[]) {
       set(row, 'imported', match.id)
     }
   }
+  await matchPlanned(tx, readable, taken)
   const pairs = readable
     .filter((row) => row.status === 'new')
     .flatMap((row) =>
@@ -811,6 +889,168 @@ async function markStored(tx: LocalDb | LocalTx, rows: ReviewedRow[]) {
   for (const { row, record } of pairs) {
     if (row.status === 'new' && !taken.has(record.id)) {
       set(row, 'duplicate', record.id)
+      row.duplicateOf = record
+    }
+  }
+}
+
+/**
+ * Point each new row at the occurrence of a planned payment it pays, so importing it validates the occurrence
+ *
+ * A row pays an occurrence of a planned payment on its account with the same amount, at most `DUPLICATE_WINDOW` away, the nearest first. Each occurrence takes one row at most, and a dismissed one none. We leave out transfers and debts, and rows becoming planned payments themselves
+ *
+ * The row's record takes the occurrence's id, and the planned payment's category, labels and payee. It replaces the record the occurrence holds when that record is still the planned payment's own, as `materialiseDue` writes it. Any other live record already paid the occurrence. When that record has the row's date and description, it is the row imported before. A record the user deleted stays deleted unless the user picks the row
+ *
+ * @param taken Ids of the stored records other rows matched. We add the records we match
+ */
+async function matchPlanned(
+  tx: LocalDb | LocalTx,
+  rows: ReviewedRow[],
+  taken: Set<string>,
+) {
+  const open = rows.filter(
+    (row) => row.status === 'new' && !row.planned && row.records.length === 1,
+  )
+  if (open.length === 0) {
+    return
+  }
+  const times = open.map((row) => row.records[0]!.datetime.getTime())
+  const from = new Date(Math.min(...times) - DUPLICATE_WINDOW)
+  const to = new Date(Math.max(...times) + DUPLICATE_WINDOW + 1)
+  const plans = await tx
+    .select()
+    .from(schema.planned)
+    .where(
+      and(
+        inArray(schema.planned.accountId, [
+          ...new Set(open.map((row) => row.records[0]!.accountId)),
+        ]),
+        not(schema.planned.deleted),
+        isNull(schema.planned.toAccountId),
+        isNull(schema.planned.debtId),
+      ),
+    )
+  const occurrences = plans.flatMap((planned) =>
+    occurrencesBetween(
+      planned.startDate,
+      planned.recurrenceRule,
+      from,
+      to,
+      plannedZone(planned),
+    ).map((date) => ({
+      planned,
+      date,
+      recordId: occurrenceId(planned.idKey, date, 'records'),
+      entryId: occurrenceId(planned.idKey, date, 'entry'),
+    })),
+  )
+  const stored = new Map<string, schema.Record>()
+  const dismissed = new Set<string>()
+  for (const chunk of queryChunks(occurrences.map((one) => one.recordId))) {
+    const held = await tx
+      .select()
+      .from(schema.records)
+      .where(inArray(schema.records.id, chunk))
+    held.forEach((record) => stored.set(record.id, record))
+  }
+  for (const chunk of queryChunks(occurrences.map((one) => one.entryId))) {
+    const entries = await tx
+      .select({ id: schema.plannedEntries.id })
+      .from(schema.plannedEntries)
+      .where(
+        and(
+          inArray(schema.plannedEntries.id, chunk),
+          not(schema.plannedEntries.deleted),
+        ),
+      )
+    entries.forEach((entry) => dismissed.add(entry.id))
+  }
+
+  const sameRow = (held: schema.Record, record: ResolvedRecord) =>
+    held.datetime.getTime() === record.datetime.getTime() &&
+    held.description === record.description
+  const free = (
+    occurrence: (typeof occurrences)[number],
+    record: ResolvedRecord,
+  ) => {
+    const held = stored.get(occurrence.recordId)
+    return (
+      !held ||
+      held.deleted ||
+      sameRow(held, record) ||
+      (held.datetime.getTime() === occurrence.date.getTime() &&
+        held.description === occurrence.planned.description)
+    )
+  }
+  const pairs = open
+    .flatMap((row) => {
+      const record = row.records[0]!
+      return occurrences
+        .filter(
+          (occurrence) =>
+            occurrence.planned.accountId === record.accountId &&
+            !dismissed.has(occurrence.entryId) &&
+            !taken.has(occurrence.recordId) &&
+            moneyToNumber(occurrence.planned.value) ===
+              moneyToNumber(record.value) &&
+            free(occurrence, record),
+        )
+        .map((occurrence) => ({
+          row,
+          occurrence,
+          distance: Math.abs(
+            occurrence.date.getTime() - record.datetime.getTime(),
+          ),
+        }))
+    })
+    .filter((pair) => pair.distance <= DUPLICATE_WINDOW)
+    .sort((a, b) => a.distance - b.distance)
+  const matched: typeof pairs = []
+  for (const pair of pairs) {
+    if (!pair.row.validates && !taken.has(pair.occurrence.recordId)) {
+      pair.row.validates = pair.occurrence.planned
+      taken.add(pair.occurrence.recordId)
+      matched.push(pair)
+    }
+  }
+  if (matched.length === 0) {
+    return
+  }
+
+  const labels = await tx
+    .select()
+    .from(schema.plannedLabels)
+    .where(
+      and(
+        inArray(
+          schema.plannedLabels.plannedId,
+          matched.map(({ occurrence }) => occurrence.planned.id),
+        ),
+        not(schema.plannedLabels.deleted),
+      ),
+    )
+  for (const { row, occurrence } of matched) {
+    const { planned } = occurrence
+    const record = row.records[0]!
+    const held = stored.get(occurrence.recordId)
+    if (held && !held.deleted && sameRow(held, record)) {
+      row.status = 'imported'
+      row.checked = false
+      continue
+    }
+    Object.assign(record, {
+      id: occurrence.recordId,
+      plannedId: planned.id,
+      categoryId: planned.categoryId,
+      labelIds: labels
+        .filter((link) => link.plannedId === planned.id)
+        .map((link) => link.labelId),
+      payee: planned.payee ?? record.payee,
+    })
+    row.categoryId = planned.categoryId
+    if (held?.deleted) {
+      row.status = 'deleted'
+      row.checked = false
     }
   }
 }
@@ -827,6 +1067,7 @@ export async function reviewSheet(
     rows: SourceRow[]
     decisions: Decisions
     autoCategorise: boolean
+    rates?: Map<string, string>
     unnamedAccount?: string
   },
 ): Promise<Review> {
@@ -840,6 +1081,7 @@ export async function reviewSheet(
     sources,
     decisions: options.decisions,
     autoCategorise: options.autoCategorise,
+    rates: options.rates,
     drafts: sheetDrafts(options.rows, options.decisions, transfers),
   })
 }
@@ -955,7 +1197,7 @@ function sheetDrafts(
 /**
  * Write `rows` of a review in one transaction, with the accounts, categories and labels they use that the import creates
  *
- * A record imported before and deleted since is restored. One stored and not deleted is left as it is. A planned row is written as a planned payment instead, see `ReviewedRow.planned`
+ * A record imported before and deleted since is restored. A stored record that isn't deleted stays as it is. The exception is a row validating an occurrence of a planned payment: its record replaces the stored one. A planned row is written as a planned payment instead, see `ReviewedRow.planned`
  *
  * @throws Error if a row has no category
  */
@@ -996,7 +1238,17 @@ export async function writeImport(
       (a, b) => depth(review.created, a.id!) - depth(review.created, b.id!),
     )
     if (categories.length > 0) {
-      await inner.insert(schema.categories).values(categories)
+      // a category we create may have been deleted under the same id, such as Missing
+      await inner
+        .insert(schema.categories)
+        .values(categories)
+        .onConflictDoUpdate({
+          target: schema.categories.id,
+          set: buildConflictUpdateColumns(schema.categories, [
+            'categoryId',
+            'deleted',
+          ]),
+        })
     }
     const labels = pick(review.created.labels)
     if (labels.length > 0) {
@@ -1029,30 +1281,34 @@ export async function writeImport(
           .onConflictDoNothing()
       }
     }
-    await insertRecords(
-      inner,
-      rows
-        .filter((row) => !row.planned)
-        .flatMap(withCategory)
-        .map((record) => ({
-          input: {
-            accountId: record.accountId,
-            categoryId: record.categoryId,
-            labelIds: record.labelIds,
-            value: record.value,
-            payee: record.payee,
-            description: record.description,
-            datetime: record.datetime,
-          },
-          links: {
-            id: record.id,
-            transferId: record.transferId,
-            debtId: record.debtId,
-            plannedId: record.plannedId,
-          },
-        })),
-      true,
-    )
+    const replaces = (row: ReviewedRow) =>
+      row.validates !== null && row.status === 'new'
+    for (const replacing of [false, true]) {
+      await insertRecords(
+        inner,
+        rows
+          .filter((row) => !row.planned && replaces(row) === replacing)
+          .flatMap(withCategory)
+          .map((record) => ({
+            input: {
+              accountId: record.accountId,
+              categoryId: record.categoryId,
+              labelIds: record.labelIds,
+              value: record.value,
+              payee: record.payee,
+              description: record.description,
+              datetime: record.datetime,
+            },
+            links: {
+              id: record.id,
+              transferId: record.transferId,
+              debtId: record.debtId,
+              plannedId: record.plannedId,
+            },
+          })),
+        replacing ? 'replace' : 'keep',
+      )
+    }
   })
 }
 

@@ -102,20 +102,24 @@ export async function insertRecord(
   input: RecordInput,
   links: RecordLinks = {},
 ) {
-  const [id] = await insertRecords(tx, [{ input, links }], links.ifAbsent)
+  const [id] = await insertRecords(
+    tx,
+    [{ input, links }],
+    links.ifAbsent ? 'keep' : 'fail',
+  )
   return id!
 }
 
 /**
  * Store many records inside the caller's transaction, using a few queries for all of them
  *
- * @param ifAbsent True to keep each existing record unchanged instead of failing
+ * @param onConflict What to do with a record stored under the same id: fail, keep it unchanged, or replace it. A deleted one is replaced unless we fail
  * @returns The records' ids, in order, even those that already existed
  */
 export async function insertRecords(
   tx: LocalTx,
   records: { input: RecordInput; links?: Omit<RecordLinks, 'ifAbsent'> }[],
-  ifAbsent = false,
+  onConflict: 'fail' | 'keep' | 'replace' = 'fail',
 ) {
   const created = new Date()
   const rows = records.map(({ input, links = {} }) => ({
@@ -133,12 +137,12 @@ export async function insertRecords(
   }))
   const stored = new Set<string>()
   for (const chunk of queryChunks(rows, Object.keys(rows[0] ?? {}).length)) {
-    if (!ifAbsent) {
+    if (onConflict === 'fail') {
       await tx.insert(schema.records).values(chunk)
       chunk.forEach((row) => stored.add(row.id))
       continue
     }
-    // only set the labels on a row we stored, an existing row keeps its own
+    // only set the labels on a row we stored, a row we kept keeps its own
     const written = await tx
       .insert(schema.records)
       .values(chunk)
@@ -152,7 +156,8 @@ export async function insertRecords(
           deleted: false,
         },
         // overwrite a deleted row, because its occurrence is offered again
-        setWhere: eq(schema.records.deleted, true),
+        setWhere:
+          onConflict === 'keep' ? eq(schema.records.deleted, true) : undefined,
       })
       .returning({ id: schema.records.id })
     written.forEach((row) => stored.add(row.id))

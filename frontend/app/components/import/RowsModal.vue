@@ -13,22 +13,34 @@ export type ImportFile =
 <script setup lang="ts">
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
-import { defaultCategoryId, MISSING_PATH } from '~/lib/categories'
+import { DateTime } from 'luxon'
+import { defaultCategoryId, MISSING_PATH, TRANSFERS } from '~/lib/categories'
+import { createCategoriser, type Categoriser } from '~/lib/import/categorise'
+import { categoryExample, payeeExample } from '~/lib/import/examples'
 import { reviewMerge, suggestMergeDecisions } from '~/lib/import/merge'
+import {
+  importResult,
+  missingFilter,
+  OUTSIDE_FILTER,
+} from '~/lib/import/result'
 import {
   reviewSheet,
   sheetSources,
   suggestDecisions,
+  unratedCurrencies,
   writeImport,
   type Decisions,
   type ImportWallet,
   type Review,
+  type ReviewedRow,
   type PickedCategory,
   type Sources,
 } from '~/lib/import/review'
 import {
   analyseSheet,
+  askedRoles,
   readRows,
+  type Layout,
   type ReadSettings,
   type SourceRow,
 } from '~/lib/import/sheet'
@@ -40,8 +52,11 @@ import {
   sheetSignature,
   templateFits,
 } from '~/lib/import/templates'
+import { readDecimal } from '~/lib/money'
+import { defaultRecordFilter, recordFilterQuery } from '~/lib/recordFilter'
 import { session } from '~/lib/session'
-import { runAfterRedraw, solidToast } from '~/utils'
+import { CUSTOM } from '~/lib/spans'
+import { isPositive, runAfterRedraw } from '~/utils'
 
 const file = defineModel<ImportFile | null>({ required: true })
 
@@ -49,7 +64,6 @@ const { wallet } = defineProps<{ wallet: ImportWallet }>()
 
 const { t } = useI18n()
 const failed = useErrorToast()
-const toast = useToast()
 
 // true while we ask the user to confirm discarding the import
 const discarding = ref(false)
@@ -86,11 +100,8 @@ const steps = computed<Step[]>(() =>
     : ['mapping', 'rows'],
 )
 const stepIndex = computed(() => steps.value.indexOf(step.value))
-// lowest step the user has seen of this file. A template can skip the steps before it
-const reached = ref(0)
-watch(stepIndex, (index) => {
-  reached.value = Math.min(reached.value, index)
-})
+// steps we went past without showing them, because they needed nothing from the user. Going back to one shows it
+const skipped = ref<Step[]>([])
 const busy = ref(false)
 
 // spreadsheet only
@@ -105,8 +116,13 @@ const settings = ref<ReadSettings>({
   cleanText: true,
 })
 const autoCategorise = ref(true)
+// how we read the sheet before the user changed anything
+const layout = shallowRef<Layout | null>(null)
+const categorise = shallowRef<Categoriser | null>(null)
+const missingId = computed(() => defaultCategoryId(wallet.idKey, MISSING_PATH))
+// rate of each currency new to the wallet, as the user typed it
+const rates = ref(new Map<string, string>())
 const template = shallowRef<schema.ImportTemplate | null>(null)
-const templateName = ref('')
 // shallow, because a file can hold thousands of rows
 const sourceRows = shallowRef<SourceRow[]>([])
 
@@ -186,22 +202,28 @@ async function useSheet(
   }
   sheetName.value = name
   forgetRows()
+  skipped.value = []
   const chosen = sheet.value!
-  const { layout, template: found } = detected ?? (await detect(chosen))
-  moneyManager.value = layout.moneyManager
+  const { layout: read, template: found } = detected ?? (await detect(chosen))
+  layout.value = read
+  categorise.value ??= await createCategoriser(db, wallet, true)
+  moneyManager.value = read.moneyManager
   settings.value = {
-    header: layout.header,
-    roles: layout.roles,
-    dateOrder: layout.dateOrder ?? 'dmy',
-    decimal: layout.decimal ?? '.',
-    // a file with a payee column has its payee already
-    cleanText: !layout.roles.includes('payee'),
+    header: read.header,
+    roles: read.roles,
+    dateOrder: read.dateOrder ?? 'dmy',
+    decimal: read.decimal ?? '.',
+    cleanText: true,
   }
   autoCategorise.value = true
   template.value = found
-  templateName.value = found?.name ?? ''
   if (!template.value) {
-    step.value = 'columns'
+    if (needsCheck(chosen, read)) {
+      step.value = 'columns'
+    } else {
+      skipped.value = ['columns']
+      await toMapping()
+    }
     return
   }
   const { mapping } = template.value
@@ -222,12 +244,32 @@ async function useSheet(
     mapping,
   )
   decisions.value = remembered.decisions
+  skipped.value = ['columns']
   // a template the wallet fully answers skips straight to the rows
   if (remembered.settled) {
+    skipped.value.push('mapping')
     await toRows()
   } else {
     step.value = 'mapping'
   }
+}
+
+/**
+ * Returns true if reading `chosen` needs the user: a question we couldn't answer, or a smart option with an example to show
+ */
+function needsCheck(chosen: Sheet, read: Layout) {
+  return (
+    askedRoles(read).length > 0 ||
+    read.dateOrder === null ||
+    read.decimal === null ||
+    payeeExample(chosen, settings.value) !== null ||
+    categoryExample(
+      chosen,
+      settings.value,
+      categorise.value!,
+      missingId.value,
+    ) !== null
+  )
 }
 
 watch(
@@ -236,6 +278,9 @@ watch(
     ready.value = false
     review.value = null
     template.value = null
+    rates.value = new Map()
+    // the wallet's history may have grown since the last file
+    categorise.value = null
     forgetRows()
     if (!chosen) {
       return
@@ -252,9 +297,13 @@ watch(
           wallet.id,
           chosen.prepared,
         )
-        step.value = 'mapping'
+        if (mappingSettled()) {
+          skipped.value = ['mapping']
+          await toRows()
+        } else {
+          step.value = 'mapping'
+        }
       }
-      reached.value = stepIndex.value
       ready.value = true
     } catch (e) {
       failed(t('components.importRowsModal.failed'), e)
@@ -311,14 +360,56 @@ async function toMapping() {
     sources.value,
     decisions.value,
   )
-  step.value = 'mapping'
+  if (mappingSettled()) {
+    skipped.value = [...skipped.value, 'mapping']
+    await toRows()
+  } else {
+    step.value = 'mapping'
+  }
 }
+
+/**
+ * Returns true if the mapping step needs nothing from the user: every account, category and label of the file is one of the wallet's, or the wallet has none to pick instead, and no currency needs a rate
+ */
+function mappingSettled() {
+  const own = {
+    accounts: accounts.value,
+    categories: categories.value,
+    labels: labels.value,
+  }
+  return (
+    currencies.value.length === 0 &&
+    (['accounts', 'categories', 'labels'] as const).every(
+      (kind) =>
+        own[kind].length === 0 ||
+        sources.value[kind].every(
+          (source) => decisions.value[kind].get(source.id) !== 'create',
+        ),
+    )
+  )
+}
+
+const currencies = computed(() =>
+  unratedCurrencies(sources.value, decisions.value, wallet, accounts.value),
+)
+
+const ratesMissing = computed(() =>
+  currencies.value.some(
+    (currency) => !isPositive(rates.value.get(currency) ?? ''),
+  ),
+)
 
 async function toRows() {
   const chosen = file.value
   if (!chosen) {
     return
   }
+  const given = new Map(
+    currencies.value.map((currency) => [
+      currency,
+      readDecimal(rates.value.get(currency) ?? '')!,
+    ]),
+  )
   const reviewed =
     chosen.kind === 'sheet'
       ? await reviewSheet(db, {
@@ -326,9 +417,10 @@ async function toRows() {
           rows: sourceRows.value,
           decisions: decisions.value,
           autoCategorise: autoCategorise.value,
+          rates: given,
           unnamedAccount: t('components.importRowsModal.unnamedAccount'),
         })
-      : await reviewMerge(db, chosen.prepared, decisions.value)
+      : await reviewMerge(db, chosen.prepared, decisions.value, given)
   review.value = reviewed
   // a category the previous review created has another id in this one
   picked.value = new Map(
@@ -360,8 +452,17 @@ async function advance(next: () => Promise<void>) {
 }
 
 function back() {
-  step.value = steps.value[stepIndex.value - 1]!
+  const previous = steps.value[stepIndex.value - 1]!
+  skipped.value = skipped.value.filter((one) => one !== previous)
+  step.value = previous
 }
+
+// true if we filled in a step before this one from the user's import history
+const filledFromHistory = computed(
+  () =>
+    template.value !== null &&
+    skipped.value.some((one) => steps.value.indexOf(one) < stepIndex.value),
+)
 
 const rowAccounts = computed(() => {
   const byId = new Map(
@@ -378,23 +479,6 @@ const rowAccounts = computed(() => {
     })
   }
   return byId
-})
-
-/**
- * Currencies of the accounts the import creates that the wallet has no rate for yet. Those accounts start at one unit of the main currency
- */
-const unratedCurrencies = computed(() => {
-  const rated = new Set([
-    wallet.currency,
-    ...accounts.value.map((row) => row.currency),
-  ])
-  return [
-    ...new Set(
-      [...(review.value?.created.accounts.values() ?? [])]
-        .map((row) => row.currency)
-        .filter((currency) => !rated.has(currency)),
-    ),
-  ].sort()
 })
 
 // a category the import creates is offered too. It has every field the picker reads
@@ -415,16 +499,12 @@ const toImport = computed(() =>
     ),
 )
 
-const uncategorised = computed(
-  () => toImport.value.filter((row) => !row.categoryId).length,
-)
-
 const blocker = computed(() => {
   if (step.value === 'columns' && !readsRecords.value) {
     return t('components.importRowsModal.needsColumns')
   }
-  if (step.value === 'rows' && uncategorised.value > 0) {
-    return t('components.importRowsModal.uncategorised', uncategorised.value)
+  if (step.value === 'mapping' && ratesMissing.value) {
+    return t('components.importRowsModal.needsRates')
   }
   return undefined
 })
@@ -434,8 +514,7 @@ const blocker = computed(() => {
  */
 async function remember() {
   const chosen = sheet.value
-  const ownerId = session.value?.userId
-  if (!chosen || !ownerId) {
+  if (!chosen) {
     return
   }
   const mapping = await rememberDecisions(
@@ -452,9 +531,9 @@ async function remember() {
     decisions.value,
   )
   await saveTemplate(db, {
-    ownerId,
+    // without an account, `claimLocalData` gives it to the next session
+    ownerId: session.value?.userId ?? null,
     id: template.value?.id,
-    name: templateName.value.trim() || null,
     signature: sheetSignature(chosen, settings.value.header),
     mapping,
   })
@@ -462,7 +541,7 @@ async function remember() {
 
 async function onImport() {
   const reviewed = review.value
-  if (!reviewed || uncategorised.value > 0) {
+  if (!reviewed) {
     return
   }
   await advance(async () => {
@@ -474,14 +553,54 @@ async function onImport() {
     } catch (e) {
       failed(t('components.importRowsModal.templateFailed'), e)
     }
-    toast.add({
-      title: t('components.importRowsModal.imported', rows.length),
-      color: 'success',
-      icon: 'material-symbols:check-circle-outline-rounded',
-      ui: solidToast,
-    })
+    const result = summarise(rows)
+    importResult.value = result
     file.value = null
+    // the span of the imported records. A row dated in the future became a planned payment instead
+    const days = rows
+      .filter((row) => !row.planned)
+      .map((row) => DateTime.fromJSDate(row.records[0]!.datetime).toISODate()!)
+      .sort()
+    await navigateTo({
+      path: `/wallets/${wallet.id}/records`,
+      query: recordFilterQuery({
+        ...defaultRecordFilter(),
+        // the first check the alert on the records page offers
+        ...(result.missing > 0
+          ? missingFilter(result)
+          : result.outside > 0 && OUTSIDE_FILTER),
+        ...(days.length > 0 && {
+          spanIndex: CUSTOM,
+          from: days[0]!,
+          to: days.at(-1)!,
+        }),
+      }),
+    })
   })
+}
+
+/**
+ * Count what the import wrote, for the records page
+ */
+function summarise(rows: ReviewedRow[]) {
+  const transfers = new Set(
+    rowCategories.value
+      .filter((category) => category.key === TRANSFERS)
+      .map((category) => category.id),
+  )
+  const records = rows.filter((row) => !row.planned)
+  return {
+    walletId: wallet.id,
+    imported: rows.length,
+    missingId: missingId.value,
+    missing: records.filter((row) => row.categoryId === missingId.value).length,
+    outside: records.filter(
+      (row) =>
+        row.records.length === 1 &&
+        row.records[0]!.transferId === null &&
+        transfers.has(row.categoryId!),
+    ).length,
+  }
 }
 
 // the modal body, which is the column's parent, scrolls every step
@@ -522,45 +641,26 @@ const lg = useBreakpoint('lg')
         </p>
       </div>
       <div v-else ref="column" class="mx-auto flex w-full grow flex-col gap-4">
-        <template v-if="step === 'columns' && sheet">
-          <UAlert
-            color="success"
-            variant="soft"
-            icon="material-symbols:check-circle-outline-rounded"
-            :description="$t('components.importColumns.description')"
-          />
-
-          <h3 class="text-highlighted font-medium">
-            {{ $t('components.importRowsModal.mappingTitle') }}
-          </h3>
-          <UFormField
-            v-if="sheetItems.length > 1"
-            :label="$t('components.importRowsModal.sheet')"
-          >
-            <USelect
-              :model-value="sheetName"
-              :items="sheetItems"
-              class="w-full sm:w-64"
-              @update:model-value="advance(() => useSheet($event))"
-            />
-          </UFormField>
-
+        <template v-if="step === 'columns' && sheet && layout">
           <UAlert
             v-if="moneyManager"
-            color="neutral"
+            color="info"
             variant="soft"
             icon="material-symbols:info-outline-rounded"
             :description="$t('components.importRowsModal.moneyManagerBackup')"
           />
 
-          <ImportColumns v-model="settings" :sheet="sheet" />
-
-          <USwitch
-            v-model="autoCategorise"
-            :label="$t('components.importRowsModal.autoCategorise')"
-            :description="
-              $t('components.importRowsModal.autoCategoriseDescription')
-            "
+          <ImportCheck
+            v-model:settings="settings"
+            v-model:auto-categorise="autoCategorise"
+            :sheet="sheet"
+            :layout="layout"
+            :categorise="categorise"
+            :missing-id="missingId"
+            :categories="categories"
+            :sheet-items="sheetItems"
+            :sheet-name="sheetName"
+            @sheet="advance(() => useSheet($event))"
           />
         </template>
 
@@ -571,42 +671,14 @@ const lg = useBreakpoint('lg')
           :accounts="accounts"
           :categories="categories"
           :labels="labels"
+          v-model:rates="rates"
           :merge="file?.kind === 'merge'"
+          :currencies="currencies"
+          :main-currency="wallet.currency"
         />
 
         <template v-else-if="step === 'rows' && review">
-          <UAlert
-            color="success"
-            variant="soft"
-            icon="material-symbols:check-circle-outline-rounded"
-            :description="$t('components.importRowsModal.rowsDescription')"
-          />
-
-          <UAlert
-            v-if="unratedCurrencies.length > 0"
-            color="warning"
-            variant="soft"
-            icon="material-symbols:warning-outline-rounded"
-            :description="
-              $t('general.checkRates', {
-                currencies: unratedCurrencies.join(', '),
-              })
-            "
-          />
-
-          <UFormField
-            v-if="file?.kind === 'sheet' && session"
-            :label="$t('components.importRowsModal.templateName')"
-            :description="
-              $t('components.importRowsModal.templateNameDescription')
-            "
-            :ui="{
-              root: 'sm:flex sm:items-center sm:gap-4',
-              container: 'grow sm:mt-0',
-            }"
-          >
-            <UInput v-model="templateName" class="w-full" />
-          </UFormField>
+          <p>{{ $t('components.importRowsModal.rowsDescription') }}</p>
 
           <ImportRows
             v-model:checked="checked"
@@ -614,7 +686,6 @@ const lg = useBreakpoint('lg')
             :rows="review.rows"
             :accounts="rowAccounts"
             :categories="rowCategories"
-            :missing-id="defaultCategoryId(wallet.idKey, MISSING_PATH)"
             :scroller="column?.parentElement ?? null"
           />
         </template>
@@ -622,28 +693,22 @@ const lg = useBreakpoint('lg')
         <div
           class="pointer-events-none sticky bottom-0 mt-auto flex flex-col gap-4 *:pointer-events-auto"
         >
-          <UAlert
-            v-if="step === 'columns' && template"
-            color="success"
-            variant="soft"
-            icon="material-symbols:check-circle-outline-rounded"
-            :description="$t('components.importRowsModal.templateUsed')"
-          />
-          <UAlert
-            v-else-if="template && stepIndex > 0 && stepIndex === reached"
-            color="success"
-            variant="soft"
-            icon="material-symbols:check-circle-outline-rounded"
-            :description="$t(`components.importRowsModal.skipped.${step}`)"
-          />
+          <!-- floats above the footer, so the content doesn't move when it comes and goes -->
           <UAlert
             v-if="blocker"
             color="error"
-            variant="soft"
+            variant="solid"
             icon="material-symbols:error-outline-rounded"
             :description="blocker"
+            class="absolute inset-x-0 bottom-full mb-4 shadow-lg"
           />
-
+          <UAlert
+            v-if="filledFromHistory"
+            color="info"
+            variant="soft"
+            icon="material-symbols:info-outline-rounded"
+            :description="$t('components.importRowsModal.skipped')"
+          />
           <div class="flex gap-2">
             <UButton
               v-if="stepIndex > 0"
@@ -678,6 +743,7 @@ const lg = useBreakpoint('lg')
               v-else-if="step === 'mapping'"
               block
               :loading="busy"
+              :disabled="ratesMissing"
               @click="advance(toRows)"
             >
               {{ $t('components.importRowsModal.next') }}
@@ -687,7 +753,7 @@ const lg = useBreakpoint('lg')
               block
               icon="material-symbols:upload-rounded"
               :loading="busy"
-              :disabled="toImport.length === 0 || uncategorised > 0"
+              :disabled="toImport.length === 0"
               @click="onImport()"
             >
               {{ $t('components.importRowsModal.import', toImport.length) }}

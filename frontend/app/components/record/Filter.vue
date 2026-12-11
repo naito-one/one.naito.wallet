@@ -104,12 +104,12 @@ const categoryItems = computed(() =>
         :model-value="filter.categoryIds"
         :categories="categoryItems"
         :title="$t('components.recordFilter.categories')"
-        :placeholder="$t('components.recordFilter.categories')"
         @update:model-value="emit('update', { categoryIds: $event })"
       />
 
       <LabelPicker
         v-if="shown.has('labels')"
+        multiple
         :model-value="filter.labelIds"
         :labels="labels"
         :placeholder="$t('components.recordFilter.labels')"

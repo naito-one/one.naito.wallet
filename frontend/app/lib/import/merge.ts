@@ -217,11 +217,13 @@ export async function reviewMerge(
   tx: LocalDb | LocalTx,
   prepared: PreparedMerge,
   decisions: Decisions,
+  rates?: Map<string, string>,
 ): Promise<Review> {
   return reviewDrafts(tx, {
     wallet: prepared.wallet,
     sources: prepared.sources,
     decisions,
+    rates,
     drafts: mergeDrafts(prepared.contents),
     autoCategorise: true,
     keepCreated: true,

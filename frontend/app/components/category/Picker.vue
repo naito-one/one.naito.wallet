@@ -1,11 +1,11 @@
 <script setup lang="ts" generic="Multiple extends boolean = false">
 import * as schema from '~/db/schema'
+import { matchesSearch } from '~/utils'
 import {
   categoriesMatching,
   categoryTree,
   type CategoryNode,
 } from '~/lib/categories'
-import { useBlackText } from '~/utils'
 
 const props = defineProps<{
   categories: schema.Category[]
@@ -19,13 +19,13 @@ const props = defineProps<{
    */
   title?: string
   /**
-   * Label of the button while no category is picked
-   */
-  placeholder?: string
-  /**
    * Label of a choice above the tree that picks no category. Without it, a picked category can only be swapped for another
    */
   noneLabel?: string
+  /**
+   * Choices listed above the categories, such as creating a new one
+   */
+  choices?: { value: string; label: string }[]
 }>()
 
 const selected = defineModel<Multiple extends true ? string[] : string | null>({
@@ -35,24 +35,21 @@ const open = defineModel<boolean>('open', { default: false })
 
 defineSlots<{
   /**
-   * The button that opens the picker. Defaults to one in the colour of the picked category
+   * The button that opens the picker. Defaults to the picker's own, which shows the picked category with its icon
    */
   default?: () => unknown
 }>()
 
-const { t } = useI18n()
-
 /**
- * The categories in the order of the tree, each with its depth from 1
+ * The choices, then the categories in the order of the tree, each category with its depth from 1
  */
 const items = computed(() => {
-  const rows: (CategoryNode & {
-    value: string
-    label: string
-    depth: number
-  })[] = []
+  const rows: (
+    | { value: string; label: string; category?: undefined }
+    | { value: string; label: string; category: CategoryNode; depth: number }
+  )[] = [...(props.choices ?? [])]
   const visit = (node: CategoryNode, depth: number) => {
-    rows.push({ ...node, value: node.id, label: node.name, depth })
+    rows.push({ value: node.id, label: node.name, category: node, depth })
     node.children.forEach((child) => visit(child, depth + 1))
   }
   categoryTree(props.categories).forEach((root) => visit(root, 1))
@@ -64,7 +61,11 @@ function filter(rows: typeof items.value, search: string) {
   const kept = new Set(
     categoriesMatching(props.categories, search).map((category) => category.id),
   )
-  return rows.filter((row) => kept.has(row.id))
+  return rows.filter((row) =>
+    row.category
+      ? kept.has(row.category.id)
+      : matchesSearch(search, [row.label]),
+  )
 }
 
 const ids = computed<string[]>(() => {
@@ -80,20 +81,6 @@ const current = computed(() =>
     ? props.categories.find((category) => category.id === ids.value[0])
     : undefined,
 )
-
-const label = computed(() => {
-  if (ids.value.length > 1) {
-    return t('components.categoryPicker.count', ids.value.length)
-  }
-  return (
-    current.value?.name ??
-    props.noneLabel ??
-    props.placeholder ??
-    t('components.categoryPicker.choose')
-  )
-})
-
-const defaultColor = '#eee'
 </script>
 
 <template>
@@ -109,32 +96,39 @@ const defaultColor = '#eee'
     :none-label="noneLabel"
     :title="title ?? $t('general.category')"
   >
-    <slot>
-      <UButton
-        color="neutral"
-        variant="subtle"
-        block
-        :disabled="disabled"
-        :icon="current?.icon"
-        :ui="{
-          base: useBlackText(current?.color ?? defaultColor)
-            ? 'text-black'
-            : 'text-white',
-        }"
-        :style="{ 'background-color': current?.color ?? defaultColor }"
-      >
-        {{ label }}
-      </UButton>
-    </slot>
+    <template v-if="$slots.default" #default>
+      <slot />
+    </template>
+
+    <template #label="{ label }">
+      <span v-if="current" class="flex items-center gap-2">
+        <CategoryIcon
+          :icon="current.icon"
+          :color="current.color"
+          class="-my-0.5 size-6"
+        />
+        {{ current.name }}
+      </span>
+      <template v-else-if="ids.length > 1">{{
+        $t('components.categoryPicker.count', ids.length)
+      }}</template>
+      <template v-else>{{ label }}</template>
+    </template>
 
     <template #item="{ item }">
       <span
+        v-if="item.category"
         class="flex items-center gap-2"
         :style="{ paddingInlineStart: `${(item.depth - 1) * 1.25}rem` }"
       >
-        <CategoryIcon :icon="item.icon" :color="item.color" class="size-7" />
-        {{ item.name }}
+        <CategoryIcon
+          :icon="item.category.icon"
+          :color="item.category.color"
+          class="size-7"
+        />
+        {{ item.label }}
       </span>
+      <template v-else>{{ item.label }}</template>
     </template>
   </ItemPicker>
 </template>

@@ -95,9 +95,8 @@ export const knownUsers = p.pgTable('known_users', {
  */
 export const importTemplates = p.pgTable('import_templates', {
   id: p.uuid().primaryKey().default(defaultUuid),
-  ownerId: p.uuid('owner_id').notNull(),
-  // null until the user names it
-  name: p.text(),
+  // null on a device without an account, until `claimLocalData` gives it to the account that logs in
+  ownerId: p.uuid('owner_id'),
   // see `sheetSignature`
   signature: p.text().notNull(),
   mapping: p.jsonb().$type<TemplateMapping>().notNull(),

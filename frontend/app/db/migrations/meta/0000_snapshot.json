@@ -1,5 +1,5 @@
 {
-  "id": "3a401f54-ae1e-4f69-8774-87301349b77f",
+  "id": "acd55ecd-1199-4aad-b34e-1e78743ebb99",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -231,12 +231,6 @@
         "owner_id": {
           "name": "owner_id",
           "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
           "primaryKey": false,
           "notNull": false
         },

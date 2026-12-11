@@ -142,7 +142,7 @@ function onCancelled(id: string) {
         <UAlert
           v-if="paymentsOff"
           icon="material-symbols:info-outline-rounded"
-          color="neutral"
+          color="info"
           variant="subtle"
           :title="t('pages.subscription.paymentsOff.title')"
           :description="t('pages.subscription.paymentsOff.description')"
@@ -179,7 +179,7 @@ function onCancelled(id: string) {
         <UAlert
           v-if="otherStore"
           icon="material-symbols:info-outline-rounded"
-          color="neutral"
+          color="info"
           variant="subtle"
           :description="t(`pages.subscription.managedInStore.${otherStore}`)"
           class="mt-3 max-w-sm"

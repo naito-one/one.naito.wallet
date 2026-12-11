@@ -11,10 +11,12 @@ import {
   categoryTree,
   type CategoryInput,
   DEBTS_PAID,
+  defaultCategoryId,
   insertCategory,
   insertDefaultCategories,
   isTransfer,
   MAX_CATEGORY_DEPTH,
+  MISSING_PATH,
   moveCategory,
   recordCategories,
   recordCategory,
@@ -628,6 +630,23 @@ describe('moveCategory', () => {
 })
 
 describe('removeCategory', () => {
+  it('refuses the Missing category, which imports book rows under', async () => {
+    await db.insert(schema.wallets).values({
+      id: WALLET,
+      name: 'Wallet',
+      currency: 'CHF',
+      idKey: SEEDED.idKey,
+      created: new Date(),
+    })
+    await db.transaction((tx) => insertDefaultCategories(tx, SEEDED))
+    const missing = defaultCategoryId(SEEDED.idKey, MISSING_PATH)
+    const destination = await store()
+
+    await expect(
+      db.transaction((tx) => removeCategory(tx, missing, destination.id)),
+    ).rejects.toThrow(/cannot be without/)
+  })
+
   it('refuses a category the wallet cannot be without', async () => {
     const stored = await store({ key: TRANSFERS })
     const destination = await store()

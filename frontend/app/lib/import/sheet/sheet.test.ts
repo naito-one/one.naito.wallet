@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import * as XLSX from 'xlsx'
-import { analyseSheet, readRows, readSheets, type Sheet } from '.'
+import {
+  analyseSheet,
+  askedRoles,
+  readRows,
+  readSheets,
+  withRole,
+  type Sheet,
+} from '.'
 import { readImportFile } from '../file'
 
 type Cells = (string | number | null)[][]
@@ -113,7 +120,7 @@ const local = (year: number, month: number, day: number) =>
 describe('a bank export', () => {
   it('finds every column', async () => {
     const sheet = await onlySheet(workbook(BANK, 'xlsx'), 'export.xlsx')
-    expect(analyseSheet(sheet)).toEqual({
+    expect(analyseSheet(sheet)).toMatchObject({
       header: 0,
       roles: [
         'ignore',
@@ -166,6 +173,23 @@ describe('a bank export', () => {
       payee: 'Migros M Dorigny',
       description: null,
     })
+  })
+
+  it('cleans up the booking text only of rows without a payee of their own', async () => {
+    const csv = [
+      'Date;Payee;Text;Amount',
+      '01.11.2026;Coop;Weekly groceries;-84.35',
+      '03.11.2026;;Débit TWINT SBB Mobile 0400005069593876;-2.40',
+    ].join('\n')
+    const sheet = await onlySheet(new TextEncoder().encode(csv), 'bank.csv')
+
+    const [given, found] = readRows(sheet, detected(sheet, true))
+
+    expect(given).toMatchObject({
+      payee: 'Coop',
+      description: 'Weekly groceries',
+    })
+    expect(found).toMatchObject({ payee: 'SBB Mobile' })
   })
 
   it('reads the same rows from xlsx, ods, xls and csv', async () => {
@@ -332,6 +356,73 @@ describe('column detection', () => {
       dateOrder: null,
       decimal: null,
     })
+  })
+})
+
+describe('what the user is asked about the columns', () => {
+  it('asks nothing when the headers name the date and the amount', async () => {
+    const text = ['Date,Description,Amount', '2026-11-03,Coffee,-4.50'].join(
+      '\n',
+    )
+    const sheet = await onlySheet(utf8(text), 'statement.csv')
+
+    expect(askedRoles(analyseSheet(sheet))).toEqual([])
+  })
+
+  it('asks nothing when a file without a header has one column for each', async () => {
+    const text = [
+      '2026-11-03,-35.45,Migros Dorigny',
+      '2026-11-04,1200.00,Salary November',
+    ].join('\n')
+    const sheet = await onlySheet(utf8(text), 'export.csv')
+
+    expect(askedRoles(analyseSheet(sheet))).toEqual([])
+  })
+
+  it('asks which column holds the date when several unnamed columns hold dates', async () => {
+    const text = [
+      '2026-11-03,2026-11-04,-35.45,Migros Dorigny',
+      '2026-11-04,2026-11-05,1200.00,Salary November',
+    ].join('\n')
+    const sheet = await onlySheet(utf8(text), 'export.csv')
+
+    expect(askedRoles(analyseSheet(sheet))).toEqual(['date'])
+  })
+
+  it('asks which column holds the amount when no column holds one', async () => {
+    const text = ['Date,Description,Note', '2026-11-03,Coffee,Work'].join('\n')
+    const sheet = await onlySheet(utf8(text), 'statement.csv')
+
+    expect(askedRoles(analyseSheet(sheet))).toEqual(['amount'])
+  })
+})
+
+describe('giving a column a role', () => {
+  it('takes the role off the column that held it', () => {
+    expect(withRole(['date', 'ignore', 'amount'], 1, 'date')).toEqual([
+      'ignore',
+      'date',
+      'amount',
+    ])
+  })
+
+  it('lets several columns hold the description', () => {
+    expect(withRole(['description', 'ignore'], 1, 'description')).toEqual([
+      'description',
+      'description',
+    ])
+  })
+
+  it('takes the money in and out off their columns when a column becomes the amount, and the reverse', () => {
+    expect(withRole(['credit', 'debit', 'ignore'], 2, 'amount')).toEqual([
+      'ignore',
+      'ignore',
+      'amount',
+    ])
+    expect(withRole(['amount', 'ignore'], 1, 'credit')).toEqual([
+      'ignore',
+      'credit',
+    ])
   })
 })
 

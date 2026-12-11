@@ -1762,6 +1762,7 @@ watch(
           >
             <LabelPicker
               v-model="state.labelIds"
+              multiple
               :labels="pickableLabels"
               :create="addLabel"
               :placeholder="$t('general.choose')"

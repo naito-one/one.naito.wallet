@@ -81,7 +81,8 @@ export const solidToast = {
   root: 'bg-(--toast-color) ring-(--toast-color)',
   icon: 'text-inverted',
   title: 'text-inverted',
-  description: 'text-inverted',
+  // a link takes the toast's text colour, and stands out by its underline
+  description: 'text-inverted [&_a]:text-current',
   close: 'text-inverted hover:text-inverted/75',
   progress:
     '[&_[data-slot=base]]:bg-transparent [&_[data-slot=indicator]]:bg-(--ui-text-inverted)',

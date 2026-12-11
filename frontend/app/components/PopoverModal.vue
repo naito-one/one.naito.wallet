@@ -58,11 +58,15 @@ useModalHistory(
   <UPopover
     v-if="wide"
     v-model:open="open"
-    :content="{ align: 'start', ...noOpenAutoFocus }"
+    :content="{ align: 'start', collisionPadding: 8, ...noOpenAutoFocus }"
   >
     <slot />
     <template #content>
-      <div class="flex flex-col gap-2 p-2" :class="popoverClass">
+      <!-- no taller than the room between the trigger and the edge of the screen, which the list inside shrinks to fit -->
+      <div
+        class="flex max-h-(--reka-popover-content-available-height) flex-col gap-2 p-2"
+        :class="popoverClass"
+      >
         <slot name="body" :wide="true" />
         <slot name="footer" />
       </div>

@@ -33,7 +33,7 @@ import {
   untrustedSession,
 } from '~/lib/session'
 import { refreshSubscription, subscription } from '~/lib/subscription'
-import { claimLocalWallets, detachWalletsFromAccount } from '~/lib/wallet'
+import { claimLocalData, detachFromAccount } from '~/lib/wallet'
 import * as codec from '~/sync/codec'
 import { SyncEngine } from '~/sync/engine'
 import { KeyRotation, PaymentRequiredError } from '~/sync/rotation'
@@ -117,7 +117,7 @@ export default defineNuxtPlugin(async () => {
     clear: () => engine.clear(),
     async detachFromAccount() {
       await engine.stop()
-      await detachWalletsFromAccount()
+      await detachFromAccount()
     },
   })
   await discardUntrusted()
@@ -147,8 +147,8 @@ export default defineNuxtPlugin(async () => {
     try {
       // the engine's live queries need the connection itself. `db` only defers plain queries until it is ready
       await whenDatabaseReady()
-      // wallets created without an account have no key, so we claim them before uploading anything
-      await claimLocalWallets()
+      // what was stored without an account has no key or owner, so we claim it before uploading anything
+      await claimLocalData(userId)
       await engine.start(userId)
     } finally {
       // even after a failed start, so the wallet list stops waiting for the rotations. each one retries until the engine runs

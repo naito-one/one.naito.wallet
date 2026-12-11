@@ -1,7 +1,12 @@
 import { and, eq, isNull, not } from 'drizzle-orm'
 import * as schema from '~/db/schema'
 import type { LocalDb, LocalTx } from '~/sync/store'
-import { defaultCategoryId, MISSING_PATH } from '../categories'
+import {
+  defaultCategoryId,
+  findKeyedCategory,
+  MISSING_PATH,
+  TRANSFERS,
+} from '../categories'
 import { moneySign, type Money } from '../money'
 import { containsPhrase, words } from './sheet/keywords'
 
@@ -15,9 +20,9 @@ export interface CategorisedRow {
 }
 
 /**
- * Picks the category of an imported row. Null if there is none to pick
+ * Picks the category of an imported row
  */
-export type Categoriser = (row: CategorisedRow) => string | null
+export type Categoriser = (row: CategorisedRow) => string
 
 // categories the fallbacks pick, by path
 const INCOME_PATH = 'Income'
@@ -659,6 +664,27 @@ const RULES = (
   ] satisfies { path: string; sign: -1 | 1; phrases: string[] }[]
 ).map((rule) => ({ ...rule, phrases: rule.phrases.map(words) }))
 
+// words of a cash withdrawal, in the languages of `sheet/keywords.ts`. The cash leaves the wallet, unless the user tells us which account it went to. Card networks such as Bancomat and Multibanco are left out, because statements name them on purchases too
+const WITHDRAWAL = [
+  'atm',
+  'cash withdrawal',
+  'retrait',
+  'distributeur',
+  'geldautomat',
+  'bargeldbezug',
+  'prelievo',
+  'prelevamento',
+  'cajero',
+  'retirada',
+  'levantamento',
+  'geldopname',
+  'pinautomaat',
+  'uttag',
+  'kontantuttag',
+  'bankomat',
+  'wyplata',
+].map(words)
+
 /**
  * Get the payee of a row as the categoriser compares it: the payee, or the description when there is no payee, without case, accents or punctuation
  */
@@ -719,9 +745,9 @@ export function learnedRecords(tx: LocalDb | LocalTx, walletId: string) {
 /**
  * Build the function picking the category of an imported row
  *
- * We pick the category the wallet uses most for the same payee with money going the same way, then the default category whose keywords match. Failing both, money coming in goes under Refunds when an expense keyword matches, and under Income otherwise. Money going out goes under Missing
+ * We pick the category the wallet uses most for the same payee with money going the same way. Then a cash withdrawal goes under Transfers, as a transfer out of the wallet, and other rows under the default category whose keywords match. Failing all, money coming in goes under Refunds when an expense keyword matches, and under Income otherwise. Money going out goes under Missing
  *
- * A default category the user deleted is never picked. We fall back to the next step instead
+ * A default category the user deleted is never picked. We fall back to the next step instead. Missing is picked even when deleted, because the review creates it again
  *
  * @param autoCategorise False to put every row in the Missing category
  */
@@ -747,7 +773,7 @@ export async function createCategoriser(
     const id = defaultCategoryId(wallet.idKey, path)
     return live.has(id) ? id : null
   }
-  const missing = existing(MISSING_PATH)
+  const missing = defaultCategoryId(wallet.idKey, MISSING_PATH)
   if (!autoCategorise) {
     return () => missing
   }
@@ -774,6 +800,7 @@ export async function createCategoriser(
   })).filter((rule) => rule.id !== null)
   const income = existing(INCOME_PATH)
   const refunds = existing(REFUNDS_PATH)
+  const transfers = await findKeyedCategory(tx, wallet.id, TRANSFERS)
 
   return (row) => {
     const key = historyKey(row)
@@ -783,7 +810,12 @@ export async function createCategoriser(
     }
     const text = words(`${row.payee ?? ''} ${row.description ?? ''}`)
     if (!isIncome(row.value)) {
-      return bestRule(rules, -1, text)?.id ?? missing
+      const withdrawal = WITHDRAWAL.some((phrase) =>
+        containsPhrase(text, phrase),
+      )
+      return (
+        (withdrawal && transfers) || bestRule(rules, -1, text)?.id || missing
+      )
     }
     return (
       bestRule(rules, 1, text)?.id ??

@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { ROLES, type ReadSettings, type Sheet } from '~/lib/import/sheet'
+import {
+  fittingRoles,
+  ROLES,
+  withRole,
+  type ReadSettings,
+  type Role,
+  type Sheet,
+} from '~/lib/import/sheet'
 
 const { sheet } = defineProps<{ sheet: Sheet }>()
 
@@ -25,12 +32,24 @@ const preview = computed(() =>
     .slice(0, PREVIEW_ROWS),
 )
 
-const roleItems = computed(() =>
-  ROLES.map((value) => ({
+// true to offer every role, even those the data of a column doesn't fit
+const allRoles = ref(false)
+
+const fitting = computed(() => fittingRoles(sheet, settings.value.header))
+
+/**
+ * The roles offered for column `c`: those its data fits, and the one it holds
+ */
+function roleItems(c: number) {
+  const held = settings.value.roles[c] ?? 'ignore'
+  return ROLES.filter(
+    (role) =>
+      allRoles.value || role === held || fitting.value[c]?.includes(role),
+  ).map((value) => ({
     value,
     label: t(`components.importColumns.roles.${value}`),
-  })),
-)
+  }))
+}
 
 const dateOrderItems = computed(() =>
   (['dmy', 'mdy', 'ymd'] as const).map((value) => ({
@@ -56,11 +75,8 @@ const headerNumber = computed({
   set: (value: number | null) => patch({ header: Math.max(0, value ?? 0) - 1 }),
 })
 
-function setRole(column: number, role: ReadSettings['roles'][number]) {
-  const roles = Array.from({ length: width.value }, (_, c) =>
-    c === column ? role : (settings.value.roles[c] ?? 'ignore'),
-  )
-  patch({ roles })
+function setRole(column: number, role: Role) {
+  patch({ roles: withRole(settings.value.roles, column, role) })
 }
 
 const scroller = useTemplateRef('scroller')
@@ -90,7 +106,7 @@ function patch(fields: Partial<ReadSettings>) {
               </p>
               <USelect
                 :model-value="settings.roles[c] ?? 'ignore'"
-                :items="roleItems"
+                :items="roleItems(c)"
                 class="w-full"
                 :color="
                   (settings.roles[c] ?? 'ignore') === 'ignore'
@@ -123,11 +139,19 @@ function patch(fields: Partial<ReadSettings>) {
       </table>
     </div>
 
+    <USwitch
+      v-model="allRoles"
+      :label="$t('components.importColumns.allRoles')"
+    />
+
     <h3 class="text-highlighted font-medium">
       {{ $t('components.importColumns.parsingTitle') }}
     </h3>
     <div class="grid gap-4 sm:grid-cols-3">
-      <UFormField :label="$t('components.importColumns.header')">
+      <UFormField
+        :label="$t('components.importColumns.header')"
+        :help="$t('components.importColumns.headerDescription')"
+      >
         <NumberInput v-model="headerNumber" :min="0" :max="sheet.rows.length" />
       </UFormField>
       <UFormField :label="$t('components.importColumns.dateOrder')">
@@ -147,15 +171,5 @@ function patch(fields: Partial<ReadSettings>) {
         />
       </UFormField>
     </div>
-
-    <h3 class="text-highlighted font-medium">
-      {{ $t('components.importColumns.smartImportTitle') }}
-    </h3>
-    <USwitch
-      :model-value="settings.cleanText"
-      :label="$t('components.importColumns.cleanText')"
-      :description="$t('components.importColumns.cleanTextDescription')"
-      @update:model-value="patch({ cleanText: $event })"
-    />
   </div>
 </template>

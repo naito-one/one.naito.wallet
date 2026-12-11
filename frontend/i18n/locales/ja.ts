@@ -126,6 +126,10 @@ export default {
   },
   general: {
     /**
+     * Shown in place of the date of an imported row whose date could not be read
+     */
+    noDate: '日付なし',
+    /**
      * Label of the username field in the login and signup forms, and of the disabled field showing it in the settings
      */
     username: 'ユーザー名',
@@ -636,10 +640,6 @@ export default {
      * Label of every button that creates a wallet: the one on the home page, the title of the modal it opens
      */
     createWallet: 'ウォレットを作成',
-    /**
-     * Shown in place of the name of an import template the user didn't name, with the name of the sheet it reads as {sheet}
-     */
-    unnamedTemplate: '名前のないテンプレート({sheet})',
     /**
      * Label of every button that creates an account: the one at the end of the accounts page, the one on a wallet's overview, and the title and submit button of the modal they open
      */
@@ -1626,27 +1626,6 @@ export default {
        * Label of the button that opens the modal exporting the wallet to a file
        */
       exportWallet: 'ウォレットをエクスポート',
-      /**
-       * Heading of the list of import templates
-       */
-      templatesTitle: 'テンプレート',
-      /**
-       * Under the templates heading, explaining what a template is
-       */
-      templatesDescription:
-        'アプリはスプレッドシートの読み取り方を記憶するので、同じ形式の次のファイルも同じように読み取られます。テンプレートは意識しなくても使えるように作られています',
-      /**
-       * Tooltip of the button that renames a template, and title of the modal doing it
-       */
-      rename: 'テンプレート名を変更',
-      /**
-       * Label of the button that saves the new name of a template
-       */
-      save: '保存',
-      /**
-       * Title of the error notification shown when a template could not be renamed
-       */
-      templateFailed: 'テンプレートを変更できませんでした',
     },
   },
   components: {
@@ -1725,10 +1704,6 @@ export default {
       failed: '予期しないエラー:サポートにお問い合わせください',
     },
     categoryPicker: {
-      /**
-       * Label of the category button while no category is picked yet, and title of the modal listing the categories to pick from
-       */
-      choose: 'カテゴリを選択',
       /**
        * Label of the category button when several categories are picked, where {n} is how many
        */
@@ -2494,21 +2469,6 @@ export default {
         tooLarge: 'このファイルは大きすぎて読み込めません',
       },
     },
-    importTemplateDeleteModal: {
-      /**
-       * Title of the modal to confirm the deletion of an import template. The name of the template is interpolated as {name}
-       */
-      title: 'テンプレート「{name}」を削除しますか?',
-      /**
-       * Paragraph of the modal saying what deleting an import template changes
-       */
-      deleting:
-        'このテンプレートで行った、ファイルの取り込み方の選択は失われます。',
-      /**
-       * Title of the error notification shown when deleting the import template fails
-       */
-      failed: 'テンプレートを削除できませんでした',
-    },
     importRowsModal: {
       /**
        * Title of the import modal, followed by the name of the current step once the chosen file is ready
@@ -2549,10 +2509,6 @@ export default {
        * Label of the field picking which sheet of a workbook to import
        */
       sheet: 'シート',
-      /**
-       * Shown under the columns when a template the user saved before reads this file
-       */
-      templateUsed: 'このようなファイル用のテンプレートで読み取りました。',
       skipped: {
         /**
          * Shown on the second step of the import modal when it opened there, because a template the user saved before read the columns
@@ -2580,14 +2536,6 @@ export default {
        * Name of the account created for the rows of a file that names no account
        */
       unnamedAccount: 'インポートした口座',
-      /**
-       * Label of the field naming the template saved with the import
-       */
-      templateName: 'テンプレート名(任意)',
-      /**
-       * Under the template name field
-       */
-      templateNameDescription: '後で見分けるためのものです(任意)',
       /**
        * Shown when some picked rows have no category, because the wallet has no "Missing" category. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
        */
@@ -2771,10 +2719,6 @@ export default {
        * Accessible name of the checkbox picking a row
        */
       check: 'この行をインポート',
-      /**
-       * Shown in place of the date of a row whose date could not be read
-       */
-      noDate: '日付なし',
       statuses: {
         duplicate: '重複の可能性',
         imported: '既に存在',

@@ -1,0 +1,48 @@
+import type { Categoriser } from './categorise'
+import {
+  readRows,
+  type ReadSettings,
+  type Sheet,
+  type SourceRow,
+} from './sheet'
+
+/**
+ * Get a row whose payee we find in its description, read with and without finding it. We prefer a row that keeps a description once the payee is out. Null without such a row
+ *
+ * A row with a payee of its own keeps it, so in a file with a payee column only the rows where that cell is empty count
+ */
+export function payeeExample(
+  sheet: Sheet,
+  settings: ReadSettings,
+): { on: SourceRow; off: SourceRow } | null {
+  const found = readRows(sheet, { ...settings, cleanText: true })
+  const raw = readRows(sheet, { ...settings, cleanText: false })
+  const changed = found.flatMap((row, i) =>
+    row.payee !== null && raw[i]!.payee === null ? [i] : [],
+  )
+  const i = changed.find((one) => found[one]!.description) ?? changed[0]
+  return i === undefined ? null : { on: found[i]!, off: raw[i]! }
+}
+
+/**
+ * Get the first row without a category in the file that the automatic categories book elsewhere than under Missing, with that category. Null without such a row
+ *
+ * We read the rows with the payee taken out of the description, whatever `settings.cleanText` says, so the example stays the same while the user toggles it
+ */
+export function categoryExample(
+  sheet: Sheet,
+  settings: ReadSettings,
+  categorise: Categoriser,
+  missingId: string,
+): { row: SourceRow; categoryId: string } | null {
+  for (const row of readRows(sheet, { ...settings, cleanText: true })) {
+    if (row.category || row.value === null) {
+      continue
+    }
+    const categoryId = categorise({ ...row, value: row.value })
+    if (categoryId !== missingId) {
+      return { row, categoryId }
+    }
+  }
+  return null
+}

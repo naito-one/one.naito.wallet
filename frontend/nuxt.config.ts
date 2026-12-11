@@ -186,7 +186,7 @@ export default defineNuxtConfig({
         // nuxt ui icons
         // 'material-symbols:arrow-downward-rounded',
         'material-symbols:arrow-back-rounded',
-        // 'material-symbols:arrow-forward-rounded',
+        'material-symbols:arrow-forward-rounded',
         // 'material-symbols:arrow-upward-rounded',
         'material-symbols:error-outline-rounded',
         'material-symbols:check-rounded',
@@ -297,6 +297,7 @@ export default defineNuxtConfig({
         'material-symbols:table-eye-outline-rounded',
         'material-symbols:contract-edit-outline-rounded',
         'material-symbols:autoplay-rounded',
+        'material-symbols:volunteer-activism-outline-rounded',
       ],
     },
   },

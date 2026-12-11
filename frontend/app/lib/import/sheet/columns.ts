@@ -1,5 +1,6 @@
 import {
   headerMeanings,
+  ROLES,
   words,
   type HeaderMeaning,
   type Role,
@@ -24,6 +25,14 @@ export interface Layout {
    */
   header: number
   roles: Role[]
+  /**
+   * True for each column whose header named the role it holds
+   */
+  named: boolean[]
+  /**
+   * Columns whose data reads as dates, and as amounts
+   */
+  fitting: { date: number[]; amount: number[] }
   /**
    * Null if the dates read either way
    */
@@ -176,6 +185,15 @@ function mostlyNegative(cells: Cell[]): boolean {
   )
 }
 
+function readsAsDates(cells: Cell[]): boolean {
+  return share(cells, isDate) >= INFERS
+}
+
+// an amount has cents somewhere, which tells it from a column of reference numbers
+function readsAsAmounts(cells: Cell[]): boolean {
+  return share(cells, isAmount) >= INFERS && cells.some(hasCents)
+}
+
 /**
  * Give each column a role from its header, then the columns left over a role from their data
  *
@@ -185,7 +203,7 @@ function assignRoles(
   columns: Cell[][],
   headers: Cell[],
   body: Cell[][],
-): Role[] {
+): { roles: Role[]; named: boolean[] } {
   const roles: Role[] = columns.map(() => 'ignore')
   const matches = columns.map((cells, c) => {
     const header = headers[c]
@@ -227,25 +245,22 @@ function assignRoles(
     }
   }
 
+  const named = roles.map((role) => role !== 'ignore')
+
   const unread = (c: number) => meanings[c] === undefined
   const free = (role: Role) => !roles.includes(role)
   const has = (c: number, test: (cell: Cell) => boolean) =>
     share(columns[c]!, test) >= INFERS
   const indexes = columns.map((_, c) => c)
   for (const c of indexes.filter(unread)) {
-    if (free('date') && has(c, isDate)) {
+    if (free('date') && readsAsDates(columns[c]!)) {
       roles[c] = 'date'
     } else if (free('currency') && has(c, isCurrency)) {
       roles[c] = 'currency'
     }
   }
-  // an amount has cents somewhere, which tells it from a column of reference numbers
   const amounts = indexes.filter(
-    (c) =>
-      unread(c) &&
-      roles[c] === 'ignore' &&
-      has(c, isAmount) &&
-      columns[c]!.some(hasCents),
+    (c) => unread(c) && roles[c] === 'ignore' && readsAsAmounts(columns[c]!),
   )
   if (free('amount') && free('credit') && free('debit') && amounts.length > 0) {
     const [a, b] = amounts as [number, number | undefined]
@@ -274,7 +289,7 @@ function assignRoles(
       roles[longest] = 'description'
     }
   }
-  return roles
+  return { roles, named }
 }
 
 /**
@@ -295,9 +310,13 @@ export function analyseSheet(sheet: Sheet): Layout {
   )
   const headers = header === -1 ? [] : sheet.rows[header]!
   const moneyManager = isMoneyManager(headers)
-  const roles = moneyManager
-    ? [...MONEY_MANAGER_ROLES]
+  const { roles, named } = moneyManager
+    ? {
+        roles: [...MONEY_MANAGER_ROLES],
+        named: MONEY_MANAGER_ROLES.map(() => true),
+      }
     : assignRoles(columns, headers, body)
+  const indexes = columns.map((_, c) => c)
 
   const cellsOf = (...wanted: Role[]) =>
     columns.filter((_, c) => wanted.includes(roles[c]!)).flat()
@@ -305,8 +324,89 @@ export function analyseSheet(sheet: Sheet): Layout {
   return {
     header,
     roles,
+    named,
+    fitting: {
+      date: indexes.filter((c) => readsAsDates(columns[c]!)),
+      amount: indexes.filter((c) => readsAsAmounts(columns[c]!)),
+    },
     dateOrder: dates.length > 0 ? guessDateOrder(dates) : null,
     decimal: guessDecimal(cellsOf('amount', 'credit', 'debit')),
     moneyManager,
   }
+}
+
+const AMOUNT_ROLES: Role[] = ['amount', 'credit', 'debit']
+
+/**
+ * Get the roles every record needs that we could not settle from the file: no column holds it, or several columns could and no header names the one we picked
+ */
+export function askedRoles(layout: Layout): ('date' | 'amount')[] {
+  const settled = (roles: Role[], candidates: number[]) => {
+    const held = layout.roles.flatMap((role, c) =>
+      roles.includes(role) ? [c] : [],
+    )
+    return (
+      held.length > 0 &&
+      (held.some((c) => layout.named[c]) ||
+        candidates.every((c) => held.includes(c)))
+    )
+  }
+  return [
+    ...(settled(['date'], layout.fitting.date) ? [] : (['date'] as const)),
+    ...(settled(AMOUNT_ROLES, layout.fitting.amount)
+      ? []
+      : (['amount'] as const)),
+  ]
+}
+
+// roles several columns can hold, their texts joined
+const SHARED_ROLES: Role[] = ['ignore', 'description', 'labels']
+
+/**
+ * Give `column` the role `role`, taking it off the column that held it. The amount and the pair of money in and out exclude each other
+ */
+export function withRole(roles: Role[], column: number, role: Role): Role[] {
+  const excluded = SHARED_ROLES.includes(role)
+    ? []
+    : role === 'amount'
+      ? AMOUNT_ROLES
+      : role === 'credit' || role === 'debit'
+        ? [role, 'amount']
+        : [role]
+  return Array.from({ length: Math.max(roles.length, column + 1) }, (_, c) => {
+    if (c === column) {
+      return role
+    }
+    const held = roles[c] ?? 'ignore'
+    return excluded.includes(held) ? 'ignore' : held
+  })
+}
+
+/**
+ * Get the roles the data of each column of `sheet` fits, below the header row `header`. A column fits `ignore` whatever it holds
+ */
+export function fittingRoles(sheet: Sheet, header: number): Role[][] {
+  const body = sheet.rows.slice(header + 1, header + 1 + SAMPLE)
+  const width = body.reduce((widest, row) => Math.max(widest, row.length), 0)
+  return Array.from({ length: width }, (_, c) => {
+    const cells = body.map((row) => row[c] ?? null).filter(filled)
+    const fit = (test: (cell: Cell) => boolean) =>
+      share(cells, test) >= CONFIRMS
+    return ROLES.filter((role) => {
+      switch (role) {
+        case 'ignore':
+          return true
+        case 'date':
+          return fit(isDate)
+        case 'amount':
+        case 'credit':
+        case 'debit':
+          return fit(isAmount)
+        case 'currency':
+          return fit(isCurrencyName)
+        default:
+          return fit(isText)
+      }
+    })
+  })
 }

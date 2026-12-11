@@ -1,22 +1,20 @@
 <script setup lang="ts">
-import { eq } from 'drizzle-orm'
+import { not } from 'drizzle-orm'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import { runAfterRedraw } from '~/utils'
 
-const template = defineModel<schema.ImportTemplate | null>({ required: true })
+const open = defineModel<boolean>({ required: true })
 
 const { t } = useI18n()
 const failed = useErrorToast()
 
-const open = useTargetModal(template)
 useModalHistory(open)
 
 const busy = ref(false)
 
 async function onConfirm() {
-  const deleted = template.value
-  if (busy.value || !deleted) {
+  if (busy.value) {
     return
   }
   busy.value = true
@@ -26,10 +24,10 @@ async function onConfirm() {
     await db
       .update(schema.importTemplates)
       .set({ deleted: true })
-      .where(eq(schema.importTemplates.id, deleted.id))
-    template.value = null
+      .where(not(schema.importTemplates.deleted))
+    open.value = false
   } catch (e) {
-    failed(t('components.importTemplateDeleteModal.failed'), e)
+    failed(t('components.importHistoryModal.failed'), e)
   } finally {
     busy.value = false
   }
@@ -39,26 +37,16 @@ async function onConfirm() {
 <template>
   <UModal
     v-model:open="open"
-    :title="
-      $t('components.importTemplateDeleteModal.title', {
-        name:
-          template?.name ??
-          $t('general.unnamedTemplate', {
-            sheet: template?.mapping.sheet ?? '',
-          }),
-      })
-    "
+    :title="$t('components.importHistoryModal.title')"
   >
     <template #body>
-      <p>
-        {{ $t('components.importTemplateDeleteModal.deleting') }}
-      </p>
+      <p>{{ $t('components.importHistoryModal.description') }}</p>
       <div class="mt-6 flex gap-2">
-        <UButton color="neutral" block variant="soft" @click="template = null">
+        <UButton color="neutral" block variant="soft" @click="open = false">
           {{ $t('general.cancel') }}
         </UButton>
         <UButton color="error" block :loading="busy" @click="onConfirm">
-          {{ $t('general.delete') }}
+          {{ $t('components.importHistoryModal.forget') }}
         </UButton>
       </div>
     </template>
