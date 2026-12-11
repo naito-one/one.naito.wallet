@@ -147,6 +147,7 @@ const payments = computed<ChartConfiguration>(() => ({
     datasets: categories.value.map((category) => ({
       label: category.name,
       backgroundColor: category.color,
+      borderWidth: 1,
       data: bucketSums(
         occurrences.value
           .filter((one) => one.categoryId === category.id)

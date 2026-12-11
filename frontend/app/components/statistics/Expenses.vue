@@ -159,9 +159,8 @@ const pie = computed<ChartConfiguration>(() => ({
         label: t('components.statisticsExpenses.perCategory'),
         data: slices.value.map((slice) => moneyToNumber(slice.total)),
         backgroundColor: slices.value.map((slice) => slice.color),
-        // Chart.js draws a 2px outline by default
         borderWidth: slices.value.map((slice) =>
-          slice.id === picked.value ? 6 : 2,
+          slice.id === picked.value ? 6 : 1,
         ),
       },
     ],
@@ -231,6 +230,7 @@ const stacks = computed<ChartConfiguration>(() => ({
     datasets: slices.value.map((slice) => ({
       label: slice.name,
       backgroundColor: slice.color,
+      borderWidth: 1,
       data: bucketSums(
         outgoing.value.filter((record) =>
           grouping.value === 'labels'

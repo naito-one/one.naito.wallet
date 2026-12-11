@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { clone } from 'chart.js/helpers'
 import { Chart, type ChartConfiguration } from '~/lib/chart'
 
 const props = withDefaults(
@@ -32,6 +33,7 @@ const canvas = useTemplateRef<HTMLCanvasElement>('canvas')
 let chart: Chart | undefined
 
 const hidden = useAmountsHidden()
+const colorMode = useColorMode()
 
 /**
  * Chart configuration with the shared options, such as hidden amounts
@@ -64,12 +66,33 @@ const resolved = computed<ChartConfiguration>(() => ({
  */
 let shown = ''
 
-onMounted(() => {
+/**
+ * Copy the theme's font and colours into the Chart.js defaults. A canvas can't use CSS
+ */
+function applyTheme() {
   // Chart.js asks for Helvetica, which Windows replaces with a thin system font
   Chart.defaults.font.family = getComputedStyle(canvas.value!).fontFamily
-  // serialised first, because Chart.js writes its resolved scales into the options we pass it
+  const style = getComputedStyle(document.documentElement)
+  Chart.defaults.color = style.getPropertyValue('--ui-text-muted')
+  const border = style.getPropertyValue('--ui-border-muted')
+  Chart.defaults.borderColor = border
+  // pie slices have a white outline of their own by default
+  Chart.defaults.elements.arc.borderColor = border
+}
+
+/**
+ * Draw a new chart from a copy of the given configuration
+ *
+ * Chart.js writes resolved options such as the grid colour into the configuration it gets. A rebuild from the same object would keep the old theme
+ */
+function build(config: ChartConfiguration): Chart {
+  return new Chart(canvas.value!, clone(config))
+}
+
+onMounted(() => {
+  applyTheme()
   shown = JSON.stringify(resolved.value)
-  chart = new Chart(canvas.value!, resolved.value)
+  chart = build(resolved.value)
 })
 
 // update the chart instead of rebuilding it, so bars don't animate from zero. only a type change rebuilds it
@@ -85,15 +108,31 @@ watch(resolved, (next) => {
   shown = serialised
   if (chartType(chart.config) !== chartType(next)) {
     chart.destroy()
-    chart = new Chart(canvas.value!, next)
+    chart = build(next)
     return
   }
   // we skip the animation when only the style changed, such as the outline of the picked slice. An animation would look like new data
   const restyled = values(chart.config) === values(next)
   chart.data = next.data
-  chart.options = next.options ?? {}
+  // a copy, because Chart.js writes resolved options into it
+  chart.options = clone(next.options ?? {})
   chart.update(restyled ? 'none' : undefined)
 })
+
+// the color mode module updates the class of <html> after this change, so we wait for the DOM
+// we rebuild the chart, because an update keeps the defaults it already resolved
+watch(
+  () => colorMode.value,
+  async () => {
+    await nextTick()
+    if (!chart) {
+      return
+    }
+    applyTheme()
+    chart.destroy()
+    chart = build(resolved.value)
+  },
+)
 
 onBeforeUnmount(() => {
   chart?.destroy()
