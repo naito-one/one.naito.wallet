@@ -459,10 +459,6 @@ async function onSubmit() {
           </ul>
         </UFormField>
 
-        <p class="text-muted text-sm">
-          {{ t('components.depositModal.saveCredentials') }}
-        </p>
-
         <UFormField name="accept">
           <UCheckbox required v-model="state.accept" size="xl">
             <template #label>

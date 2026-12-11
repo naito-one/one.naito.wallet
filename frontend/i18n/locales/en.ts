@@ -4450,11 +4450,6 @@ export default {
        * Shown after the name of a payment method in the tooltip of its logo, when this server isn't set up to take it
        */
       unavailable: 'Not available',
-      /**
-       * Shown in the top-up modal above the checkbox accepting the payment terms. We want to avoid the user loosing their account after they paid
-       */
-      saveCredentials:
-        'Make sure you saved your username and password before paying.',
       acceptTerms: {
         /**
          * Label of the checkbox in the deposit modal accepting the Payment Policy and giving up the EU right of withdrawal. We credit the payment as soon as it arrives, so the user can't withdraw afterwards
