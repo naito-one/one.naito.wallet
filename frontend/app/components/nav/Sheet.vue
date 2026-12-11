@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // a bottom sheet for phones. a full-screen scroller holds an empty screen above the sheet, so the sheet and its content scroll as one: one swipe can scroll the menu back to its top and keep going to close it
 // we move the scroller ourselves instead of letting the browser scroll it. the WebView's flings stop too soon, and its scrolling fights our animations when the user drags or presses the menu button while the sheet still moves
+// we cancel touchmove on the sheet too. without it, Chrome ignores the first tap anywhere on the page after a swipe on the sheet, even with touch-action: none
 
 const open = defineModel<boolean>('open', { required: true })
 
@@ -221,6 +222,7 @@ function onWheel(event: WheelEvent) {
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
       @pointercancel="onPointerUp"
+      @touchmove.prevent
       @click.capture="onClickCapture"
       @wheel.prevent="onWheel"
     >
