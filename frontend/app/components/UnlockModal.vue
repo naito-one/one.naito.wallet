@@ -79,7 +79,11 @@ async function onSubmit() {
       <UForm :schema="schema" :state="state" @submit="onSubmit" class="w-full">
         <UFormField
           required
-          :label="$t('pages.login.form.password')"
+          :label="
+            $t('components.unlockModal.password', {
+              username: lockedSession?.username,
+            })
+          "
           name="password"
         >
           <UInput

@@ -4357,6 +4357,10 @@ export default {
        */
       failed: 'Unlocking failed',
       /**
+       * Label of the password field. The username of the locked account is interpolated as {username}
+       */
+      password: 'Password for "{username}"',
+      /**
        * Tooltip of the button in the unlock modal that exports every wallet this device holds, for a user who forgot their password. The files hold only what the device downloaded, so some may be incomplete
        */
       recoverTooltip:
