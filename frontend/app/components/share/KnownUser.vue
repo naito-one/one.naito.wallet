@@ -57,23 +57,29 @@ const note = computed<Note | null>(() => {
         <span class="grow truncate rounded-s-md p-4">{{ peer.nickname }}</span>
       </UTooltip>
 
-      <UTooltip arrow :text="$t('components.shareKnownUser.versionTooltip')">
-        <UBadge
-          size="lg"
-          color="secondary"
-          variant="solid"
-          :label="`v${peer.version}`"
-        />
-      </UTooltip>
-      <UTooltip arrow :text="$t('components.shareKnownUser.dateTooltip')">
-        <UBadge
-          :class="$slots.default ? '' : 'me-4'"
-          size="lg"
-          color="secondary"
-          variant="solid"
-          :label="peer.verifiedAt.toLocaleDateString(localeProperties.language)"
-        />
-      </UTooltip>
+      <div class="flex flex-col items-center gap-0.5">
+        <UTooltip arrow :text="$t('components.shareKnownUser.versionTooltip')">
+          <UBadge
+            size="sm"
+            color="neutral"
+            variant="solid"
+            :label="
+              $t('components.shareKnownUser.version', { version: peer.version })
+            "
+          />
+        </UTooltip>
+        <UTooltip arrow :text="$t('components.shareKnownUser.dateTooltip')">
+          <UBadge
+            :class="$slots.default ? '' : 'me-4'"
+            size="sm"
+            color="neutral"
+            variant="solid"
+            :label="
+              peer.verifiedAt.toLocaleDateString(localeProperties.language)
+            "
+          />
+        </UTooltip>
+      </div>
 
       <!-- the buttons touch each other, and each one is as tall as the row -->
       <div v-if="$slots.default" class="flex self-stretch">

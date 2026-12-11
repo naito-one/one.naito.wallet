@@ -3072,6 +3072,10 @@ export default {
       nicknameTooltip:
         "The nickname you last chose for this user. If it doesn't match, something isn't right.",
       /**
+       * Badge showing the version of a known user, a number that counts up each time the current user verifies them again
+       */
+      version: 'version {version}',
+      /**
        * Tooltip when hovering the version of a known user, mentioning it should not decrease
        */
       versionTooltip:
