@@ -68,7 +68,7 @@ async function onSubmit() {
         class="flex flex-col gap-4"
         @submit="onSubmit"
       >
-        <div class="flex items-center gap-2">
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
           <UFormField name="userId" class="min-w-0 grow">
             <ItemPicker
               v-model="state.userId"

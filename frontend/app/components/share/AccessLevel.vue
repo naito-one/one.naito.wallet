@@ -34,7 +34,7 @@ const look = computed(() =>
         },
         class: 'w-13',
       }
-    : { class: 'w-40' },
+    : { class: 'w-full sm:w-40' },
 )
 </script>
 
