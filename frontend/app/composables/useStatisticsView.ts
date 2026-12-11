@@ -1,5 +1,5 @@
 import * as schema from '~/db/schema'
-import { categorySubtree } from '~/lib/categories'
+import { categorySubtree, TRANSFERS } from '~/lib/categories'
 import type { Money } from '~/lib/money'
 import {
   matchesRecordFilter,
@@ -114,12 +114,11 @@ export default function useStatisticsView(
   // every amount is shown in the currency, so the charts wait for it too
   const loading = computed(() => syncing.value || !main.value)
 
-  /**
-   * Categories in the filter, and their descendants
-   */
-  const filteredCategories = computed(() =>
-    categorySubtree(categories.value, filter().categoryIds),
-  )
+  const filterContext = computed(() => ({
+    categoryIds: categorySubtree(categories.value, filter().categoryIds),
+    transfersId: categories.value.find((category) => category.key === TRANSFERS)
+      ?.id,
+  }))
 
   function shown(rows: typeof statistics.rows.value, range: Range) {
     return rows.filter(
@@ -129,7 +128,7 @@ export default function useStatisticsView(
         matchesRecordFilter(
           row,
           filter(),
-          filteredCategories.value,
+          filterContext.value,
           statistics.labelIdsByRecord.value.get(row.id) ?? NO_LABELS,
         ),
     )

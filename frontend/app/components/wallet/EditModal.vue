@@ -2,8 +2,8 @@
 import * as z from 'zod'
 import { db } from '~/db/database'
 import type * as schema from '~/db/schema'
-import { sharedCurrencies } from '~/lib/accounts'
-import { DEFAULT_CURRENCY, standardDecimals } from '~/lib/currencies'
+import { renameCurrency, sharedCurrencies } from '~/lib/accounts'
+import { currencyDecimals, DEFAULT_CURRENCY } from '~/lib/currencies'
 import { rateBetween, rateText } from '~/lib/rates'
 import { updateWallet } from '~/lib/wallet'
 import {
@@ -21,11 +21,16 @@ const failed = useErrorToast()
 const open = useTargetModal(wallet)
 useModalHistory(open)
 
+// the name the wallet stores the chosen currency under, when the user renamed it
+const renamedFrom = ref<string | null>(null)
+
 /**
  * Whether the user changes the main currency. The form then asks for its rate in the previous one
  */
 const changing = computed(
-  () => Boolean(wallet.value) && state.currency !== wallet.value!.currency,
+  () =>
+    Boolean(wallet.value) &&
+    (renamedFrom.value ?? state.currency) !== wallet.value!.currency,
 )
 
 const formSchema = computed(() =>
@@ -41,7 +46,8 @@ const formSchema = computed(() =>
     // keeping the main currency needs no rate
     .refine(
       (fields) =>
-        fields.currency === wallet.value?.currency || isPositive(fields.rate),
+        (renamedFrom.value ?? fields.currency) === wallet.value?.currency ||
+        isPositive(fields.rate),
       { error: t('validation.positive'), path: ['rate'] },
     ),
 )
@@ -60,33 +66,38 @@ useRevalidatedForm(state)
 const shared = ref(new Map<string, { rate: string; decimals: number }>())
 
 /**
- * Currencies the wallet already uses
+ * Currencies the wallet already uses, with their decimals
  */
-const used = computed(() => [
-  ...(wallet.value ? [wallet.value.currency] : []),
-  ...shared.value.keys(),
-])
+const used = computed(
+  () =>
+    new Map([
+      ...[...shared.value].map(
+        ([currency, { decimals }]) => [currency, decimals] as const,
+      ),
+      ...(wallet.value
+        ? [[wallet.value.currency, wallet.value.decimals] as const]
+        : []),
+    ]),
+)
 
 watch(wallet, async (edited) => {
   state.name = edited?.name ?? ''
   state.currency = edited?.currency ?? DEFAULT_CURRENCY
-  state.decimals = edited?.decimals ?? 2
+  state.decimals = edited
+    ? currencyDecimals(edited.currency, edited.decimals)
+    : 2
+  renamedFrom.value = null
   shared.value = edited ? await sharedCurrencies(edited.id) : new Map()
 })
 
-// prefill the rate and decimals from the accounts of the new main currency, if this device holds one
-watch([() => state.currency, shared], ([currency]) => {
+// prefill the rate from the accounts of the new main currency, if this device holds one
+watch([() => renamedFrom.value ?? state.currency, shared], ([currency]) => {
   const edited = wallet.value
-  state.rate = '1'
-  if (!edited || currency === edited.currency) {
-    state.decimals = edited?.decimals ?? 2
-    return
-  }
   const found = shared.value.get(currency)
-  if (found) {
-    state.rate = rateText(rateBetween(found.rate, edited.rate))
-  }
-  state.decimals = found?.decimals ?? standardDecimals(currency)
+  state.rate =
+    edited && changing.value && found
+      ? rateText(rateBetween(found.rate, edited.rate))
+      : '1'
 })
 
 const busy = ref(false)
@@ -100,8 +111,11 @@ async function onSubmit() {
   // make sure we draw the submit button as loading before we start doing the work
   await runAfterRedraw()
   try {
-    await db.transaction((tx) =>
-      updateWallet(
+    await db.transaction(async (tx) => {
+      if (renamedFrom.value) {
+        await renameCurrency(tx, edited.id, renamedFrom.value, state.currency)
+      }
+      await updateWallet(
         tx,
         edited.id,
         {
@@ -110,8 +124,8 @@ async function onSubmit() {
           decimals: state.decimals,
         },
         Number(rateText(state.rate)),
-      ),
-    )
+      )
+    })
     wallet.value = null
   } catch (e) {
     failed(t('components.walletEditModal.failed'), e)
@@ -142,6 +156,7 @@ async function onSubmit() {
           <CurrencyInput
             v-model:currency="state.currency"
             v-model:decimals="state.decimals"
+            v-model:renamed-from="renamedFrom"
             :used="used"
           />
         </UFormField>

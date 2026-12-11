@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import type { FilterKind } from '~/components/FilterBar.vue'
+import type { FilterKind } from '~/lib/recordFilter'
 import { isDebtClosed } from '~/composables/useWalletDebts'
 import { moneyToNumber } from '~/lib/money'
 import { matchesSearch } from '~/utils'
 
 definePageMeta({
   layout: 'wallet',
+  rememberQuery: true,
 })
 
 const route = useRoute()
-const router = useRouter()
 const { t } = useI18n()
 
 // the global wallet middleware already checked that walletId is a UUID, and the wallet layout that the wallet exists
@@ -29,15 +29,19 @@ const loading = useFirstSync(
   labelsQuery,
 )
 
-const tab = computed(() => (route.query.tab === 'closed' ? 'closed' : 'open'))
+const tab = useQueryParam('tab', 'open', ['open', 'closed'] as const)
 
 const inTab = computed(() =>
   debts.value.filter((debt) => isDebtClosed(debt) === (tab.value === 'closed')),
 )
 
-const kind = ref<FilterKind>('all')
-const text = ref('')
-const sort = ref<'name' | 'recent'>('recent')
+const kind = useQueryParam<FilterKind>('kind', 'all', [
+  'all',
+  'income',
+  'expense',
+])
+const text = useQueryParam('q', '')
+const sort = useQueryParam('sort', 'recent', ['name', 'recent'] as const)
 
 // a closed debt can have a zero balance, so it is neither borrowed nor lent
 const kindItems = computed(() =>
@@ -136,7 +140,7 @@ async function fromExistingRecord() {
       :model-value="tab"
       :items="tabItems"
       class="w-full"
-      @update:model-value="router.replace({ query: { tab: $event } })"
+      @update:model-value="tab = $event as 'open' | 'closed'"
     />
 
     <template v-if="loading && debts.length === 0">

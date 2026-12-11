@@ -509,6 +509,10 @@ export default {
         'Puede que se haya eliminado o que el enlace sea incorrecto. Ábralo desde la lista de pagos programados de la cartera.',
     },
     /**
+     * Placeholder and accessible name of the box the user types text to look for in, on the records and statistics pages
+     */
+    searchRecords: 'Buscar beneficiario o descripción',
+    /**
      * Placeholder of a search field that narrows a list to what matches it
      */
     search: 'Buscar',
@@ -1861,10 +1865,6 @@ export default {
     },
     recordFilter: {
       /**
-       * Placeholder and accessible name of the box the user types text to look for in, on the records page
-       */
-      search: 'Buscar beneficiario o descripción',
-      /**
        * Placeholder and accessible name of the control narrowing the records to some of the wallet's accounts
        */
       accounts: 'Cuentas',
@@ -1876,26 +1876,6 @@ export default {
        * Placeholder and accessible name of the control narrowing the records to some of the wallet's labels
        */
       labels: 'Etiquetas',
-      /**
-       * Accessible name of the control narrowing the records to money coming in or money going out
-       */
-      sign: 'Ingresos o gastos',
-      /**
-       * Option of the records page filter narrowing to money coming in or going out, which narrows to neither side. The records page starts on it
-       */
-      anySign: 'Ambos',
-      /**
-       * Option of the records page filter narrowing to money coming in or going out, which keeps only the records bringing money in
-       */
-      income: 'Ingresos',
-      /**
-       * Option of the records page filter narrowing to money coming in or going out, which keeps only the records taking money out
-       */
-      expense: 'Gastos',
-      /**
-       * Button of the records page filter putting every part of it but the span back to showing everything
-       */
-      clear: 'Borrar',
     },
     colorInput: {
       /**
@@ -1909,17 +1889,19 @@ export default {
     },
     currencyInput: {
       /**
-       * Option of the field next to the currency picker, setting how many decimals the amounts of that currency show. The number is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
-       */
-      decimals: '{count} decimal | {count} decimales',
-      /**
-       * Accessible name of the field next to the currency picker, setting how many decimals the amounts of that currency show
-       */
-      decimalsLabel: 'Decimales',
-      /**
        * Option of the currency picker using the currency the user typed, when the list doesn't have it. The typed currency is interpolated as {currency}
        */
       use: 'Usar {currency}',
+    },
+    currencyModal: {
+      /**
+       * Option of the decimals field in the custom currency modal, setting how many decimals the amounts of that currency show. The number is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      decimals: '{count} decimal | {count} decimales',
+      /**
+       * Label of the field in the custom currency modal setting how many decimals the amounts of that currency show
+       */
+      decimalsLabel: 'Decimales',
     },
     rateSearchButton: {
       /**

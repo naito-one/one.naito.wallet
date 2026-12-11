@@ -201,12 +201,13 @@ export async function updateWallet(
 }
 
 /**
- * Create a wallet from an imported file
+ * Create a wallet from an imported file, inside the caller's transaction
  *
  * @param categoryNames Translated names of the keyed default categories, by key. Used when the file has no categories of its own
  * @returns The new wallet's id
  */
 export async function importWallet(
+  tx: LocalTx,
   detection: ImportDetection,
   input: WalletInput,
   categoryNames: Partial<Record<string, string>> = {},
@@ -222,14 +223,12 @@ export async function importWallet(
     )?.rate ??
     detection.wallet.rate ??
     undefined
-  await db.transaction((tx) =>
-    writeWallet(
-      tx,
-      wallet,
-      { ...input, rate: rate as string | undefined },
-      { contents, seedDefaults: detection.seedDefaults },
-      categoryNames,
-    ),
+  await writeWallet(
+    tx,
+    wallet,
+    { ...input, rate: rate as string | undefined },
+    { contents, seedDefaults: detection.seedDefaults },
+    categoryNames,
   )
   return wallet.id
 }

@@ -5,6 +5,7 @@ import { categoriesMatching, type CategoryNode } from '~/lib/categories'
 
 definePageMeta({
   layout: 'wallet',
+  rememberQuery: true,
 })
 
 const route = useRoute()
@@ -16,7 +17,7 @@ const { categories, query } = useWalletCategories(walletId)
 
 const loading = useFirstSync(['categories'], query)
 
-const text = ref('')
+const text = useQueryParam('q', '')
 
 const shown = computed(() => categoriesMatching(categories.value, text.value))
 

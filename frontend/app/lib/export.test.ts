@@ -20,7 +20,7 @@ import {
 import { buildWalletExport } from './import/one.naito.wallet'
 import { detectImport } from './import/registry'
 import { analyseSheet, readRows, readSheets } from './import/sheet'
-import { defaultRecordFilter, type RecordFilter } from './recordFilter'
+import { defaultRecordFilter, OUTSIDE, type RecordFilter } from './recordFilter'
 import { occurrenceId } from './recurrence'
 import { spanRange, type Range } from './spans'
 import { writeWallet } from './wallet'
@@ -326,6 +326,24 @@ describe('selectForExport', () => {
       IN_SPAN,
     )
     expect(idsOf(selection, 'planned')).toEqual([])
+  })
+
+  it('keeps the transfers with the outside, and only them, when the Outside account is chosen', () => {
+    const contents = fixture()
+    const records = contentRows(contents, 'records')
+    records[0] = { ...records[0]!, categoryId: TRANSFERS_CATEGORY }
+    const planned = contentRows(contents, 'planned')
+    planned[0] = { ...planned[0]!, categoryId: TRANSFERS_CATEGORY }
+    const between = { ...planned[0]!, id: uuid(30), toAccountId: ACCOUNT }
+    planned.push(between)
+
+    const selection = selectForExport(
+      contents,
+      filterOf({ accountIds: [OUTSIDE] }),
+      IN_SPAN,
+    )
+    expect(idsOf(selection, 'records')).toEqual([RECORD])
+    expect(idsOf(selection, 'planned')).toEqual([PLANNED])
   })
 
   it('keeps an account, debt and label that only a planned payment references', () => {

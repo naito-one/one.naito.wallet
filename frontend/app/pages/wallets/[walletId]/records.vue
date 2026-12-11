@@ -3,11 +3,13 @@ import { and, asc, desc, eq, getTableColumns, not } from 'drizzle-orm'
 import { DateTime } from 'luxon'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
-import { categorySubtree } from '~/lib/categories'
+import { categorySubtree, TRANSFERS } from '~/lib/categories'
 import {
+  clearedRecordFilter,
   matchesRecordFilter,
   NO_LABELS,
   parseRecordFilter,
+  recordFilterActive,
   recordFilterConditions,
   recordFilterQuery,
   recordQueryInputs,
@@ -16,11 +18,12 @@ import {
 
 definePageMeta({
   layout: 'wallet',
+  rememberQuery: true,
 })
 
 const route = useRoute()
 const router = useRouter()
-const { locale } = useI18n()
+const { t, locale } = useI18n()
 
 // the global wallet middleware already checked that walletId is a UUID, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
@@ -88,12 +91,11 @@ const labelIdsByRecord = computed(
     ),
 )
 
-/**
- * The filtered categories and all their descendants
- */
-const filteredCategories = computed(() =>
-  categorySubtree(categories.value, filter.value.categoryIds),
-)
+const filterContext = computed(() => ({
+  categoryIds: categorySubtree(categories.value, filter.value.categoryIds),
+  transfersId: categories.value.find((category) => category.key === TRANSFERS)
+    ?.id,
+}))
 
 // these filters apply to the query's result, so changing them doesn't rerun it
 const shownRecords = computed(() =>
@@ -101,7 +103,7 @@ const shownRecords = computed(() =>
     matchesRecordFilter(
       record,
       filter.value,
-      filteredCategories.value,
+      filterContext.value,
       labelIdsByRecord.value.get(record.id) ?? NO_LABELS,
     ),
   ),
@@ -123,20 +125,12 @@ const dates = computed(() => {
 
 <template>
   <div
-    class="flex w-full grow flex-col items-center p-3 pt-0! sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6 lg:max-w-2xl xl:max-w-4xl"
+    class="flex w-full grow flex-col items-center p-3 pt-0! pb-24 [--fab-bottom:6rem] sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6 lg:max-w-2xl xl:max-w-4xl"
   >
     <h2 class="text-center text-lg font-medium">
       {{ $t('pages.wallets-walletId-records.wallets-walletId-records') }}
     </h2>
     <span class="mb-4">{{ dates }}</span>
-
-    <RecordFilter
-      :accounts="accounts"
-      :categories="categories"
-      :labels="labels"
-      :filter="filter"
-      @update="setFilter"
-    />
 
     <ul v-if="loading && shownRecords.length === 0" class="w-full">
       <li class="p-2">
@@ -175,5 +169,31 @@ const dates = computed(() => {
       :debts="debts"
     />
   </div>
-  <RecordSpanPicker :filter="filter" @update="setFilter($event)" />
+  <FilterBar
+    :text="filter.text"
+    :placeholder="t('general.searchRecords')"
+    :clearable="recordFilterActive(filter)"
+    @update:text="setFilter({ text: $event })"
+    @clear="setFilter(clearedRecordFilter())"
+  >
+    <template #span="{ collapsed, expand }">
+      <RecordSpanPicker
+        :filter="filter"
+        :collapsed="collapsed"
+        @update="setFilter"
+        @expand="expand"
+      />
+    </template>
+    <template #drawer>
+      <RecordFilter
+        :accounts="accounts"
+        :categories="categories"
+        :labels="labels"
+        :filter="filter"
+        :controls="['kind', 'accounts', 'categories', 'labels']"
+        outside
+        @update="setFilter"
+      />
+    </template>
+  </FilterBar>
 </template>

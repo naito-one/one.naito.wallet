@@ -206,9 +206,14 @@ const items = computed<NavigationMenuItem[]>(() =>
       >
         <ReuseMenu />
       </USidebar>
-      <NavSheet v-else v-model:open="open">
+      <BottomSheet
+        v-else
+        v-model:open="open"
+        class="inset-0 z-100"
+        :handle-label="$t('general.toggleSidebar')"
+      >
         <ReuseMenu />
-      </NavSheet>
+      </BottomSheet>
     </template>
     <main
       class="relative flex min-h-screen w-full grow flex-col pt-[env(safe-area-inset-top)] pb-(--safe-bottom)"

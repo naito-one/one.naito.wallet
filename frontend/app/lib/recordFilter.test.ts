@@ -18,6 +18,7 @@ import {
   clearedRecordFilter,
   defaultRecordFilter,
   matchesRecordFilter,
+  OUTSIDE,
   parseRecordFilter,
   recordFilterActive,
   recordFilterConditions,
@@ -33,6 +34,7 @@ const ACCOUNT = '00000000-0000-4000-8000-00000000000a'
 const OTHER_ACCOUNT = '00000000-0000-4000-8000-00000000000b'
 const CATEGORY = '00000000-0000-4000-8000-0000000000a1'
 const OTHER_CATEGORY = '00000000-0000-4000-8000-0000000000a2'
+const TRANSFERS = '00000000-0000-4000-8000-0000000000a3'
 const LABEL = '00000000-0000-4000-8000-0000000000b1'
 const OTHER_LABEL = '00000000-0000-4000-8000-0000000000b2'
 
@@ -182,13 +184,14 @@ describe('parseRecordFilter', () => {
     expect(parseRecordFilter({ span: '30days', page: '3' }).page).toBe(0)
   })
 
-  it('reads the sign the records must have', () => {
-    expect(parseRecordFilter({ sign: 'income' }).sign).toBe('income')
-    expect(parseRecordFilter({ sign: 'expense' }).sign).toBe('expense')
+  it('reads the kind of records to show', () => {
+    expect(parseRecordFilter({ kind: 'income' }).kind).toBe('income')
+    expect(parseRecordFilter({ kind: 'expense' }).kind).toBe('expense')
+    expect(parseRecordFilter({ kind: 'transfer' }).kind).toBe('transfer')
   })
 
-  it('ignores an unknown sign', () => {
-    expect(parseRecordFilter({ sign: 'both' }).sign).toBe(null)
+  it('reads an unknown kind as every kind', () => {
+    expect(parseRecordFilter({ kind: 'both' }).kind).toBe('all')
   })
 
   it('reads the text to search for', () => {
@@ -211,7 +214,7 @@ describe('recordFilterQuery', () => {
       accountIds: [ACCOUNT, OTHER_ACCOUNT],
       categoryIds: [CATEGORY],
       labelIds: [LABEL],
-      sign: 'expense',
+      kind: 'expense',
       text: 'coffee',
       spanIndex: MONTH,
       page: 2,
@@ -247,7 +250,7 @@ describe('recordFilterQuery', () => {
         accountIds: [ACCOUNT],
         categoryIds: [CATEGORY],
         labelIds: [LABEL],
-        sign: 'income',
+        kind: 'income',
         text: 'coffee',
         spanIndex: MONTH,
         page: 1,
@@ -258,7 +261,7 @@ describe('recordFilterQuery', () => {
       'accounts',
       'categories',
       'labels',
-      'sign',
+      'kind',
       'q',
       'span',
       'page',
@@ -281,7 +284,7 @@ describe('recordFilterActive', () => {
     expect(recordFilterActive(filter({ accountIds: [ACCOUNT] }))).toBe(true)
     expect(recordFilterActive(filter({ categoryIds: [CATEGORY] }))).toBe(true)
     expect(recordFilterActive(filter({ labelIds: [LABEL] }))).toBe(true)
-    expect(recordFilterActive(filter({ sign: 'income' }))).toBe(true)
+    expect(recordFilterActive(filter({ kind: 'income' }))).toBe(true)
     expect(recordFilterActive(filter({ text: 'coffee' }))).toBe(true)
   })
 
@@ -303,7 +306,7 @@ describe('clearedRecordFilter', () => {
       accountIds: [],
       categoryIds: [],
       labelIds: [],
-      sign: null,
+      kind: 'all',
       text: '',
     })
   })
@@ -401,7 +404,7 @@ describe('chooseDates', () => {
 })
 
 describe('matchesRecordFilter', () => {
-  const every = new Set<string>()
+  const every = { categoryIds: new Set<string>(), transfersId: TRANSFERS }
   const noLabels = new Set<string>()
 
   it('takes every record when nothing is narrowed', () => {
@@ -425,7 +428,10 @@ describe('matchesRecordFilter', () => {
   })
 
   it('takes a record of a category in the set', () => {
-    const categories = new Set([CATEGORY])
+    const categories = {
+      categoryIds: new Set([CATEGORY]),
+      transfersId: TRANSFERS,
+    }
 
     expect(
       matchesRecordFilter(
@@ -446,7 +452,7 @@ describe('matchesRecordFilter', () => {
   })
 
   it('takes only income when the filter asks for income', () => {
-    const income = filter({ sign: 'income' })
+    const income = filter({ kind: 'income' })
 
     expect(
       matchesRecordFilter(
@@ -467,7 +473,7 @@ describe('matchesRecordFilter', () => {
   })
 
   it('takes only expenses when the filter asks for expenses', () => {
-    const expense = filter({ sign: 'expense' })
+    const expense = filter({ kind: 'expense' })
 
     expect(
       matchesRecordFilter(
@@ -492,7 +498,7 @@ describe('matchesRecordFilter', () => {
     expect(
       matchesRecordFilter(
         record({ value: '0.000000000000000000' }),
-        filter({ sign: 'income' }),
+        filter({ kind: 'income' }),
         every,
         noLabels,
       ),
@@ -500,11 +506,108 @@ describe('matchesRecordFilter', () => {
     expect(
       matchesRecordFilter(
         record({ value: '0.000000000000000000' }),
-        filter({ sign: 'expense' }),
+        filter({ kind: 'expense' }),
         every,
         noLabels,
       ),
     ).toBe(false)
+  })
+
+  it('leaves transfers out of income and expenses', () => {
+    const incoming = record({
+      categoryId: TRANSFERS,
+      transferId: crypto.randomUUID(),
+      value: '12.000000000000000000' as Money,
+    })
+    const outgoing = record({
+      categoryId: TRANSFERS,
+      value: '-12.000000000000000000' as Money,
+    })
+
+    expect(
+      matchesRecordFilter(
+        incoming,
+        filter({ kind: 'income' }),
+        every,
+        noLabels,
+      ),
+    ).toBe(false)
+    expect(
+      matchesRecordFilter(
+        outgoing,
+        filter({ kind: 'expense' }),
+        every,
+        noLabels,
+      ),
+    ).toBe(false)
+  })
+
+  it('takes only transfers, between accounts or with the outside, when the filter asks for transfers', () => {
+    const transfers = filter({ kind: 'transfer' })
+
+    expect(
+      matchesRecordFilter(
+        record({ categoryId: TRANSFERS, transferId: crypto.randomUUID() }),
+        transfers,
+        every,
+        noLabels,
+      ),
+    ).toBe(true)
+    expect(
+      matchesRecordFilter(
+        record({ categoryId: TRANSFERS }),
+        transfers,
+        every,
+        noLabels,
+      ),
+    ).toBe(true)
+    expect(matchesRecordFilter(record(), transfers, every, noLabels)).toBe(
+      false,
+    )
+  })
+
+  it('takes a transfer with the outside when the filter names the Outside account', () => {
+    const outside = filter({ accountIds: [OUTSIDE] })
+
+    expect(
+      matchesRecordFilter(
+        record({ categoryId: TRANSFERS }),
+        outside,
+        every,
+        noLabels,
+      ),
+    ).toBe(true)
+    expect(
+      matchesRecordFilter(
+        record({ categoryId: TRANSFERS, transferId: crypto.randomUUID() }),
+        outside,
+        every,
+        noLabels,
+      ),
+    ).toBe(false)
+    expect(matchesRecordFilter(record(), outside, every, noLabels)).toBe(false)
+  })
+
+  it('takes a record of a named account or a transfer with the outside when the filter names both', () => {
+    const both = filter({ accountIds: [OTHER_ACCOUNT, OUTSIDE] })
+
+    expect(
+      matchesRecordFilter(
+        record({ categoryId: TRANSFERS }),
+        both,
+        every,
+        noLabels,
+      ),
+    ).toBe(true)
+    expect(
+      matchesRecordFilter(
+        record({ accountId: OTHER_ACCOUNT }),
+        both,
+        every,
+        noLabels,
+      ),
+    ).toBe(true)
+    expect(matchesRecordFilter(record(), both, every, noLabels)).toBe(false)
   })
 
   it('takes a record carrying any of the filtered labels', () => {
@@ -535,7 +638,7 @@ describe('matchesRecordFilter', () => {
     ).toBe(true)
   })
 
-  it('takes a zero record when no sign is filtered', () => {
+  it('takes a zero record when every kind is shown', () => {
     expect(
       matchesRecordFilter(
         record({ value: '0.000000000000000000' }),
@@ -729,7 +832,7 @@ describe('recordQueryInputs', () => {
 
     filter.value = { ...filter.value, accountIds: ['a'] }
     filter.value = { ...filter.value, categoryIds: ['c'] }
-    filter.value = { ...filter.value, sign: 'income' }
+    filter.value = { ...filter.value, kind: 'income' }
     await settle()
 
     expect(rebuilds.count).toBe(1)

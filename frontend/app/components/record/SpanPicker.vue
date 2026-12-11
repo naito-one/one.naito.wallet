@@ -20,21 +20,25 @@ const emit = defineEmits<{
    * Span fields the user changed
    */
   update: [patch: Partial<RecordFilter>]
+  /**
+   * The user tapped the collapsed picker, to see it in full
+   */
+  expand: []
 }>()
 
 const props = withDefaults(
   defineProps<{
     filter: RecordFilter
     /**
-     * Don't dock the page bar to the bottom of the screen, such as inside a form
+     * Below sm, show only a calendar icon, which expands the picker when tapped
      */
-    inline?: boolean
+    collapsed?: boolean
     /**
      * Offer the all-time span. Only for the export, because a page would load the whole wallet
      */
     allTime?: boolean
   }>(),
-  { inline: false, allTime: false },
+  { collapsed: false, allTime: false },
 )
 
 const { t, locale } = useI18n()
@@ -92,6 +96,12 @@ const pageable = computed(() => span.value.type === 'period')
 
 const custom = computed(() => span.value.type === 'custom')
 
+// a span without pages hides its arrows. A custom span's days then get their room
+const arrowClass = computed(() => [
+  !pageable.value && 'pointer-events-none w-0 px-0 opacity-0',
+  props.collapsed && 'max-sm:w-0 max-sm:px-0 max-sm:opacity-0',
+])
+
 // the menu opens against the whole bar, since a custom span's select is only a square
 const bar = useTemplateRef('bar')
 
@@ -138,95 +148,102 @@ const current = computed(() => {
 </script>
 
 <template>
-  <div
-    class="flex justify-center"
-    :class="
-      props.inline
-        ? ''
-        : 'bg-elevated w-stretch fixed bottom-0 pb-(--safe-bottom)'
-    "
-  >
+  <div class="relative flex w-full items-center overflow-hidden">
+    <!-- the arrows slide out from behind the select when the picker expands -->
+    <IconButton
+      :label="$t('components.recordSpanPicker.older')"
+      color="neutral"
+      variant="ghost"
+      square
+      @click="emit('update', { page: props.filter.page + 1 })"
+      class="shrink-0 p-1.5 transition-[width,padding,opacity] duration-300"
+      :class="arrowClass"
+      icon="material-symbols:chevron-left-rounded"
+      :ui="{ leadingIcon: 'size-6! rtl:-scale-x-100' }"
+    />
+    <!-- start, dropdown, end -->
+    <!-- as tall as the collapsed picker and the bar's other buttons -->
+    <!-- collapsed, the fields squeezed behind the icon would show at its rounded corners -->
     <div
-      class="flex w-full items-center"
-      :class="props.inline ? '' : 'lg:w-2/3 xl:w-1/2 2xl:w-1/3'"
+      ref="bar"
+      class="grid h-9 min-w-0 grow grid-cols-[1fr_auto_1fr] gap-2 transition-opacity duration-300"
+      :class="props.collapsed && 'max-sm:opacity-0'"
     >
-      <IconButton
-        :label="$t('components.recordSpanPicker.older')"
-        color="neutral"
-        variant="ghost"
-        square
-        @click="emit('update', { page: props.filter.page + 1 })"
-        class="p-3"
-        :class="[!pageable ? 'pointer-events-none opacity-0' : '']"
-        icon="material-symbols:chevron-left-rounded"
-        :ui="{ leadingIcon: 'size-6! rtl:-scale-x-100' }"
-      />
-      <!-- start, dropdown, end -->
-      <div ref="bar" class="my-2 grid grow grid-cols-[1fr_auto_1fr] gap-2">
-        <label
-          v-for="(end, index) in custom ? ['from', 'to'] : []"
-          :key="end"
-          class="bg-default text-highlighted ring-accented outline-primary/25 has-focus-visible:ring-primary relative flex cursor-pointer items-center justify-center rounded-md px-2.5 py-1.5 text-base/5 ring transition-colors ring-inset has-focus-visible:outline-3 md:text-sm"
-          :class="index === 0 ? 'col-start-1' : 'col-start-3'"
-        >
-          {{ short(props.filter[end]) }}
-          <input
-            type="date"
-            required
-            :min="FIRST_DAY"
-            :max="LAST_DAY"
-            :value="props.filter[end]"
-            :aria-label="$t(`components.recordSpanPicker.${end}`)"
-            class="absolute inset-0 cursor-pointer opacity-0"
-            @click="openPicker"
-            @change="pick($event, end)"
-          />
-        </label>
-        <TouchSelect
-          :model-value="props.filter.spanIndex"
-          @update:model-value="
-            emit('update', chooseSpan(props.filter, $event as number))
-          "
-          :items="items"
-          class="group row-start-1"
-          :class="custom ? 'col-start-2 aspect-square h-full' : 'col-span-3'"
-          :aria-label="$t('components.recordSpanPicker.span')"
-          :content="{ reference: bar ?? undefined }"
-          :ui="{
-            // without the padding for the chevron, the select's height decides its width
-            base: custom ? 'px-0!' : '',
-            value: 'w-full text-center',
-            // a custom span's select only shows the chevron, centered
-            trailing: custom ? 'inset-x-0 justify-center pe-0' : '',
-          }"
-        >
-          <template #default>
-            <!-- the days are outside the select, so a screen reader only hears the span's name -->
-            <span v-if="custom" class="sr-only">{{ name(span) }}</span>
-            <template v-else>
-              <span
-                class="hidden group-hover:inline group-data-[state=open]:inline"
-                >{{ name(span) }}</span
-              >
-              <span class="group-hover:hidden group-data-[state=open]:hidden">{{
-                current
-              }}</span>
-            </template>
+      <label
+        v-for="(end, index) in custom ? ['from', 'to'] : []"
+        :key="end"
+        class="bg-default text-highlighted ring-accented outline-primary/25 has-focus-visible:ring-primary relative flex cursor-pointer items-center justify-center rounded-md px-2.5 py-1.5 text-base/5 ring transition-colors ring-inset has-focus-visible:outline-3 md:text-sm"
+        :class="index === 0 ? 'col-start-1' : 'col-start-3'"
+      >
+        {{ short(props.filter[end]) }}
+        <input
+          type="date"
+          required
+          :min="FIRST_DAY"
+          :max="LAST_DAY"
+          :value="props.filter[end]"
+          :aria-label="$t(`components.recordSpanPicker.${end}`)"
+          class="absolute inset-0 cursor-pointer opacity-0"
+          @click="openPicker"
+          @change="pick($event, end)"
+        />
+      </label>
+      <TouchSelect
+        :model-value="props.filter.spanIndex"
+        @update:model-value="
+          emit('update', chooseSpan(props.filter, $event as number))
+        "
+        :items="items"
+        class="group row-start-1"
+        :class="custom ? 'col-start-2 aspect-square h-full' : 'col-span-3'"
+        :aria-label="$t('components.recordSpanPicker.span')"
+        :content="{ reference: bar ?? undefined }"
+        :ui="{
+          // without the padding for the chevron, the select's height decides its width
+          base: custom ? 'px-0!' : '',
+          value: 'w-full text-center',
+          // a custom span's select only shows the chevron, centered
+          trailing: custom ? 'inset-x-0 justify-center pe-0' : '',
+        }"
+      >
+        <template #default>
+          <!-- the days are outside the select, so a screen reader only hears the span's name -->
+          <span v-if="custom" class="sr-only">{{ name(span) }}</span>
+          <template v-else>
+            <span
+              class="hidden group-hover:inline group-data-[state=open]:inline"
+              >{{ name(span) }}</span
+            >
+            <span class="group-hover:hidden group-data-[state=open]:hidden">{{
+              current
+            }}</span>
           </template>
-        </TouchSelect>
-      </div>
-      <IconButton
-        :label="$t('components.recordSpanPicker.newer')"
-        color="neutral"
-        variant="ghost"
-        square
-        :disabled="pageable && props.filter.page === 0"
-        @click="emit('update', { page: props.filter.page - 1 })"
-        class="p-3"
-        :class="[!pageable ? 'pointer-events-none opacity-0' : '']"
-        icon="material-symbols:chevron-right-rounded"
-        :ui="{ leadingIcon: 'size-6! rtl:-scale-x-100' }"
-      />
+        </template>
+      </TouchSelect>
     </div>
+    <IconButton
+      :label="$t('components.recordSpanPicker.newer')"
+      color="neutral"
+      variant="ghost"
+      square
+      :disabled="pageable && props.filter.page === 0"
+      @click="emit('update', { page: props.filter.page - 1 })"
+      class="shrink-0 p-1.5 transition-[width,padding,opacity] duration-300"
+      :class="arrowClass"
+      icon="material-symbols:chevron-right-rounded"
+      :ui="{ leadingIcon: 'size-6! rtl:-scale-x-100' }"
+    />
+    <button
+      v-if="props.collapsed"
+      type="button"
+      class="bg-default ring-accented absolute inset-0 flex cursor-pointer items-center justify-center rounded-md ring ring-inset sm:hidden"
+      :aria-label="$t('components.recordSpanPicker.span')"
+      @click="emit('expand')"
+    >
+      <UIcon
+        name="material-symbols:calendar-today-outline-rounded"
+        class="size-5"
+      />
+    </button>
   </div>
 </template>

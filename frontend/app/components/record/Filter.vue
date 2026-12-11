@@ -1,27 +1,32 @@
 <script setup lang="ts">
+import type { TabsItem } from '@nuxt/ui'
 import * as schema from '~/db/schema'
+import { TRANSFERS } from '~/lib/categories'
 import {
-  clearedRecordFilter,
-  EVERY_RECORD_FILTER_CONTROL,
-  recordFilterActive,
+  KIND_ICON_COLORS,
+  KIND_ICONS,
+  OUTSIDE,
+  type FilterKind,
   type RecordFilter,
   type RecordFilterControl,
-  type RecordSign,
 } from '~/lib/recordFilter'
 
-const props = withDefaults(
-  defineProps<{
-    accounts: schema.Account[]
-    categories: schema.Category[]
-    labels: schema.Label[]
-    filter: RecordFilter
-    /**
-     * Controls to show. The clear button shows whenever any filter is set, even a hidden one
-     */
-    controls?: RecordFilterControl[]
-  }>(),
-  { controls: () => EVERY_RECORD_FILTER_CONTROL },
-)
+// the filters a user picks from a list, such as in the filter bar's drawer. The search box belongs to the caller
+
+const props = defineProps<{
+  accounts: schema.Account[]
+  categories: schema.Category[]
+  labels: schema.Label[]
+  filter: RecordFilter
+  /**
+   * Controls to show. A 'text' control is left to the caller
+   */
+  controls: RecordFilterControl[]
+  /**
+   * Offer Outside among the accounts, for lists holding transfers
+   */
+  outside?: boolean
+}>()
 
 const emit = defineEmits<{
   /**
@@ -32,102 +37,84 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-// the filter follows once the typing stops, because changing it updates the URL and runs the query
-const text = ref(props.filter.text)
-const settled = refDebounced(text, 300)
+const shown = computed(() => new Set(props.controls))
 
-watch(
-  () => props.filter.text,
-  (next) => {
-    text.value = next
-  },
-)
-
-watch(settled, (next) => {
-  if (next !== props.filter.text) {
-    emit('update', { text: next })
-  }
-})
-
-const accountItems = computed(() =>
-  props.accounts.map((account) => ({
-    value: account.id,
-    label: account.name,
+const kindItems = computed<TabsItem[]>(() =>
+  (['all', 'income', 'expense', 'transfer'] as const).map((value) => ({
+    value,
+    label: t(`components.recordFilter.kinds.${value}`),
+    icon: KIND_ICONS[value],
   })),
 )
 
-// typed, otherwise the select emits a plain string
-const signItems = computed<{ value: RecordSign | null; label: string }[]>(
-  () => [
-    { value: null, label: t('components.recordFilter.anySign') },
-    { value: 'income', label: t('components.recordFilter.income') },
-    { value: 'expense', label: t('components.recordFilter.expense') },
-  ],
+const accountItems = computed(() => [
+  ...props.accounts.map((account) => ({
+    value: account.id,
+    label: account.name,
+  })),
+  ...(props.outside ? [{ value: OUTSIDE, label: t('general.outside') }] : []),
+])
+
+// the transfers tab already shows the transfers
+const categoryItems = computed(() =>
+  shown.value.has('kind')
+    ? props.categories.filter((category) => category.key !== TRANSFERS)
+    : props.categories,
 )
-
-const shown = computed(() => new Set(props.controls))
-
-const active = computed(() => recordFilterActive(props.filter))
 </script>
 
 <template>
-  <div class="mb-4 flex w-full flex-wrap items-center gap-2">
-    <UInput
-      v-if="shown.has('text')"
-      v-model="text"
-      class="w-full sm:w-auto sm:grow"
-      icon="material-symbols:search-rounded"
-      :placeholder="$t('components.recordFilter.search')"
-      :aria-label="$t('components.recordFilter.search')"
-    />
+  <!-- in a wide container, the four controls take two rows of two -->
+  <div class="@container w-full">
+    <div class="grid gap-2 @2xl:grid-cols-2">
+      <UTabs
+        v-if="shown.has('kind')"
+        :model-value="filter.kind"
+        color="secondary"
+        :content="false"
+        :items="kindItems"
+        :aria-label="$t('components.recordFilter.kind')"
+        :ui="{ list: 'bg-default', label: 'max-sm:sr-only' }"
+        @update:model-value="emit('update', { kind: $event as FilterKind })"
+      >
+        <template #leading="{ item }">
+          <UIcon
+            :name="item.icon!"
+            :class="[
+              'size-4 shrink-0',
+              filter.kind !== item.value &&
+                KIND_ICON_COLORS[item.value as FilterKind],
+            ]"
+          />
+        </template>
+      </UTabs>
 
-    <div v-if="shown.has('accounts')" class="w-full sm:w-44">
       <ItemPicker
+        v-if="shown.has('accounts')"
         multiple
         :model-value="filter.accountIds"
         :items="accountItems"
         :title="$t('components.recordFilter.accounts')"
         @update:model-value="emit('update', { accountIds: $event })"
       />
-    </div>
 
-    <div v-if="shown.has('categories')" class="w-full sm:w-44">
       <CategoryPicker
+        v-if="shown.has('categories')"
         multiple
         :model-value="filter.categoryIds"
-        :categories="categories"
+        :categories="categoryItems"
         :title="$t('components.recordFilter.categories')"
         :placeholder="$t('components.recordFilter.categories')"
         @update:model-value="emit('update', { categoryIds: $event })"
       />
-    </div>
 
-    <div v-if="shown.has('labels')" class="w-full sm:w-44">
       <LabelPicker
+        v-if="shown.has('labels')"
         :model-value="filter.labelIds"
         :labels="labels"
         :placeholder="$t('components.recordFilter.labels')"
         @update:model-value="emit('update', { labelIds: $event })"
       />
     </div>
-
-    <USelect
-      v-if="shown.has('sign')"
-      :model-value="filter.sign"
-      :items="signItems"
-      class="w-full sm:w-36"
-      :aria-label="$t('components.recordFilter.sign')"
-      @update:model-value="emit('update', { sign: $event })"
-    />
-
-    <UButton
-      v-if="active"
-      color="neutral"
-      variant="soft"
-      icon="material-symbols:close-rounded"
-      @click="emit('update', clearedRecordFilter())"
-    >
-      {{ $t('components.recordFilter.clear') }}
-    </UButton>
   </div>
 </template>

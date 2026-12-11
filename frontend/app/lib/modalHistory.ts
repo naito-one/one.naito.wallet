@@ -1,5 +1,5 @@
 import { onScopeDispose, watch, type Ref } from 'vue'
-import type { RouteLocationNormalized, Router } from 'vue-router'
+import type { RouteLocation, RouteLocationNormalized, Router } from 'vue-router'
 
 /**
  * A modal or drawer that Back can close
@@ -39,6 +39,8 @@ export function createModalHistory(router: Router): ModalHistory {
   let ours = false
   // true while the navigation in flight is Back, Forward or a reload
   let popping = false
+  // the first location of each navigation we redirected to the modal's entry. A redirect keeps the history state we gave, so the redirects that follow need nothing more from us
+  const replaced = new WeakSet<RouteLocation>()
   let scheduled = false
   let waiting: (() => void)[] = []
 
@@ -74,12 +76,15 @@ export function createModalHistory(router: Router): ModalHistory {
       return { path, query, hash, replace: true }
     }
     // a push from a modal's entry to another page replaces that entry, so Back returns to the page in one press
+    // another guard may have redirected the push already, such as the route middleware bringing back a page's query
+    const first = to.redirectedFrom ?? to
     if (
       !popping &&
       depth() > 0 &&
       to.path !== from.path &&
-      !to.redirectedFrom
+      !replaced.has(first)
     ) {
+      replaced.add(first)
       const { path, query, hash } = to
       return { path, query, hash, replace: true, state: { modal: 0 } }
     }

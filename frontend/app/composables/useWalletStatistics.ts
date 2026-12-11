@@ -32,13 +32,14 @@ import {
 import type { StatisticsRecord } from '~/lib/statistics'
 
 /**
- * Record fields queried for statistics, with the key of its category
+ * Record fields queried for statistics, with the key of its category and the other side of a transfer
  *
- * The key tells transfers and adjustments apart from income and expenses
+ * The key tells transfers and adjustments apart from income and expenses. The filters read the other side
  */
-export type StatisticsRow = StatisticsRecord & {
-  categoryKey: string | null
-}
+export type StatisticsRow = StatisticsRecord &
+  Pick<schema.Record, 'transferId'> & {
+    categoryKey: string | null
+  }
 
 /**
  * Account with its current balance, and its balances at the start and end of the shown period, all in the wallet's main currency
@@ -102,6 +103,7 @@ export default function useWalletStatistics(
           id: schema.records.id,
           accountId: schema.records.accountId,
           categoryId: schema.records.categoryId,
+          transferId: schema.records.transferId,
           value: inMainCurrency(schema.records.value).as('value'),
           datetime: schema.records.datetime,
           categoryKey: schema.categories.key,

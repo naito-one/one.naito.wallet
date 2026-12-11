@@ -22,26 +22,42 @@ import {
 } from './spans'
 
 /**
- * Sign of a record
+ * Kind of items a list shows
  */
-export type RecordSign = 'income' | 'expense'
+export type FilterKind = 'all' | 'income' | 'expense' | 'transfer'
+
+const KINDS: FilterKind[] = ['all', 'income', 'expense', 'transfer']
 
 /**
- * Control of the filter bar. A page can show only some of them
+ * Icon of each kind, in the kind tabs
+ */
+export const KIND_ICONS: Record<FilterKind, string> = {
+  all: 'material-symbols:filter-alt-off-outline-rounded',
+  income: 'material-symbols:add-rounded',
+  expense: 'material-symbols:remove-rounded',
+  transfer: 'material-symbols:sync-alt-rounded',
+}
+
+/**
+ * Colour of each kind's icon while its tab isn't chosen, the same as `Money`'s
+ */
+export const KIND_ICON_COLORS: Record<FilterKind, string> = {
+  all: '',
+  income: 'text-green-700 dark:text-green-400',
+  expense: 'text-red-700 dark:text-red-400',
+  transfer: '',
+}
+
+/**
+ * Fake account id in the account filter, standing for anywhere outside the wallet. It matches the transfers to or from outside
+ */
+export const OUTSIDE = 'outside'
+
+/**
+ * Filter a page can offer. The text is searched in the filter bar, the others are chosen in its drawer
  */
 export type RecordFilterControl =
-  'text' | 'accounts' | 'categories' | 'labels' | 'sign'
-
-/**
- * Every control of the filter bar
- */
-export const EVERY_RECORD_FILTER_CONTROL: RecordFilterControl[] = [
-  'text',
-  'accounts',
-  'categories',
-  'labels',
-  'sign',
-]
+  'text' | 'accounts' | 'categories' | 'labels' | 'kind'
 
 /**
  * Filters of a record list
@@ -60,9 +76,9 @@ export interface RecordFilter {
    */
   labelIds: string[]
   /**
-   * Sign of the records to show. Null means both, and also shows records of zero
+   * Kind of records to show. Income and expenses leave transfers out, and every kind also shows records of zero
    */
-  sign: RecordSign | null
+  kind: FilterKind
   /**
    * Text to find in a record's payee or description
    */
@@ -93,7 +109,7 @@ export function defaultRecordFilter(): RecordFilter {
     accountIds: [],
     categoryIds: [],
     labelIds: [],
-    sign: null,
+    kind: 'all',
     text: '',
     spanIndex: DEFAULT_SPAN,
     page: 0,
@@ -183,12 +199,12 @@ export function parseRecordFilter(query: LocationQuery): RecordFilter {
       spanIndex = DEFAULT_SPAN
     }
   }
-  const sign = single(query, 'sign')
+  const kind = single(query, 'kind') as FilterKind
   return {
     accountIds: ids(single(query, 'accounts')),
     categoryIds: ids(single(query, 'categories')),
     labelIds: ids(single(query, 'labels')),
-    sign: sign === 'income' || sign === 'expense' ? sign : null,
+    kind: KINDS.includes(kind) ? kind : 'all',
     text: single(query, 'q').trim(),
     spanIndex,
     // a duration always ends now, so it has no pages
@@ -211,8 +227,8 @@ export function recordFilterQuery(filter: RecordFilter): LocationQuery {
   if (filter.labelIds.length > 0) {
     query.labels = filter.labelIds.join(',')
   }
-  if (filter.sign) {
-    query.sign = filter.sign
+  if (filter.kind !== 'all') {
+    query.kind = filter.kind
   }
   if (filter.text) {
     query.q = filter.text
@@ -239,7 +255,7 @@ export function recordFilterActive(filter: RecordFilter): boolean {
     filter.accountIds.length > 0 ||
     filter.categoryIds.length > 0 ||
     filter.labelIds.length > 0 ||
-    filter.sign !== null ||
+    filter.kind !== 'all' ||
     filter.text.length > 0
   )
 }
@@ -370,24 +386,49 @@ export function recordQueryInputs(filter: () => RecordFilter): {
 export const NO_LABELS: ReadonlySet<string> = new Set()
 
 /**
+ * What `matchesRecordFilter` needs to know about the wallet, the same for every record
+ */
+export interface RecordFilterContext {
+  /**
+   * Filtered categories with their children, from `categorySubtree`. Empty means every category
+   */
+  categoryIds: ReadonlySet<string>
+  /**
+   * Id of the wallet's `transfers` category
+   */
+  transfersId: string | undefined
+}
+
+/**
  * Returns true if a record matches the filters not handled in SQL
  *
- * @param categoryIds Filtered categories with their children, from `categorySubtree`. Empty means every category
+ * @param record A record. A planned payment passes its `toAccountId` as `transferId`, since that is its other side
  * @param labelIds Labels of the record
  */
 export function matchesRecordFilter(
-  record: Pick<schema.Record, 'accountId' | 'categoryId' | 'value'>,
+  record: Pick<
+    schema.Record,
+    'accountId' | 'categoryId' | 'value' | 'transferId'
+  >,
   filter: RecordFilter,
-  categoryIds: ReadonlySet<string>,
+  context: RecordFilterContext,
   labelIds: ReadonlySet<string>,
 ): boolean {
+  // the same rule as `isTransfer`
+  const transfer =
+    record.categoryId === context.transfersId || record.transferId !== null
+  const outside = transfer && record.transferId === null
   if (
     filter.accountIds.length > 0 &&
-    !filter.accountIds.includes(record.accountId)
+    !filter.accountIds.includes(record.accountId) &&
+    !(outside && filter.accountIds.includes(OUTSIDE))
   ) {
     return false
   }
-  if (categoryIds.size > 0 && !categoryIds.has(record.categoryId)) {
+  if (
+    context.categoryIds.size > 0 &&
+    !context.categoryIds.has(record.categoryId)
+  ) {
     return false
   }
   if (
@@ -396,11 +437,14 @@ export function matchesRecordFilter(
   ) {
     return false
   }
-  if (filter.sign === 'income') {
-    return moneySign(record.value) > 0
+  if (filter.kind === 'transfer') {
+    return transfer
   }
-  if (filter.sign === 'expense') {
-    return moneySign(record.value) < 0
+  if (filter.kind === 'income') {
+    return !transfer && moneySign(record.value) > 0
+  }
+  if (filter.kind === 'expense') {
+    return !transfer && moneySign(record.value) < 0
   }
   return true
 }

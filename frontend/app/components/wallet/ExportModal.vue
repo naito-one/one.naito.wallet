@@ -221,14 +221,10 @@ async function onExport() {
           :labels="labels"
           :filter="filter"
           :controls="['accounts', 'categories', 'labels']"
+          outside
           @update="patch($event)"
         />
-        <RecordSpanPicker
-          inline
-          all-time
-          :filter="filter"
-          @update="patch($event)"
-        />
+        <RecordSpanPicker all-time :filter="filter" @update="patch($event)" />
       </div>
 
       <p class="mt-4 flex items-center gap-2">

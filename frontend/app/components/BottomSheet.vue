@@ -1,13 +1,37 @@
 <script setup lang="ts">
-// a bottom sheet for phones. a full-screen scroller holds an empty screen above the sheet, so the sheet and its content scroll as one: one swipe can scroll the menu back to its top and keep going to close it
+// a bottom sheet. a full-screen scroller holds an empty screen above the sheet, so the sheet and its content scroll as one: one swipe can scroll the menu back to its top and keep going to close it
 // we move the scroller ourselves instead of letting the browser scroll it. the WebView's flings stop too soon, and its scrolling fights our animations when the user drags or presses the menu button while the sheet still moves
 // we cancel touchmove on the sheet too. without it, Chrome ignores the first tap anywhere on the page after a swipe on the sheet, even with touch-action: none
+
+// with a peek, the handle and the peek stay at the bottom of the screen while the sheet is closed. Pulling the handle up opens the sheet
+// only a finger drags the sheet. a mouse clicks the handle instead
+
+const props = defineProps<{
+  /**
+   * Accessible name of the handle, which opens and closes the sheet
+   */
+  handleLabel: string
+}>()
+
+const slots = defineSlots<{
+  /**
+   * Shown above the content, also while the sheet is closed
+   */
+  peek?(): unknown
+  default(): unknown
+}>()
 
 const open = defineModel<boolean>('open', { required: true })
 
 const scroller = useTemplateRef('scroller')
 const sheet = useTemplateRef('sheet')
 const backdrop = useTemplateRef('backdrop')
+const peek = useTemplateRef('peek')
+
+// with a peek, the sheet sits this much higher than the bottom of the screen, so the handle and the peek show while it is closed
+const { height: peekHeight } = useElementSize(peek, undefined, {
+  box: 'border-box',
+})
 
 useModalHistory(open)
 
@@ -146,6 +170,11 @@ let samples: { time: number; y: number }[] = []
 // the browser may count a short drag as a tap. we swallow the click after a drag, so letting go over a menu item doesn't open it
 let dragged = false
 
+// a picker filling up or the keyboard opening changes the sizes. We settle again, so the sheet stays at its open position
+useResizeObserver([sheet, peek, scroller], () => {
+  if (!pointer) settle()
+})
+
 // a finger landing while the sheet moves catches it where it is
 function onPointerDown(event: PointerEvent) {
   dragged = false
@@ -192,6 +221,8 @@ function onPointerUp(event: PointerEvent) {
   const { momentumCloses, dragging } = pointer
   pointer = undefined
   dragged = dragging
+  // a select opens when a finger lifts from it, so the end of a drag must not reach the control under the finger
+  if (dragging) event.stopPropagation()
   velocity = releaseVelocity(event.timeStamp)
   const rest = momentumCloses ? y + velocity * FLING_TIME : y
   const closing = rest < openTop() * (1 - CLOSE_THRESHOLD)
@@ -207,32 +238,61 @@ function onClickCapture(event: MouseEvent) {
 
 // a mouse wheel scrolls the menu but never moves the sheet
 function onWheel(event: WheelEvent) {
+  // while closed, the wheel scrolls the page instead
+  if (!open.value) return
+  event.preventDefault()
+  // a sheet with a peek holds a few controls over the page, so the wheel means the user wants the page back
+  if (slots.peek) {
+    open.value = false
+    return
+  }
   stop()
   y = Math.min(Math.max(y + event.deltaY, openTop()), endTop())
   render()
 }
 </script>
 <template>
-  <div class="fixed inset-0 z-100" :class="{ 'pointer-events-none': !open }">
+  <!-- the caller places it, such as inset-0 -->
+  <div class="fixed" :class="{ 'pointer-events-none': !open }">
     <div ref="backdrop" class="absolute inset-0 bg-black/50 opacity-0" />
     <div
       ref="scroller"
       class="relative h-full touch-none scroll-pt-[calc(env(safe-area-inset-top)+2rem)] overflow-hidden"
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"
-      @pointerup="onPointerUp"
+      @pointerup.capture="onPointerUp"
       @pointercancel="onPointerUp"
       @touchmove.prevent
       @click.capture="onClickCapture"
-      @wheel.prevent="onWheel"
+      @wheel="onWheel"
+      @click.self="open = false"
     >
       <div class="h-full" @click="open = false" />
+      <!-- a closed sheet's peek has no backdrop behind it, so its own colour sets it apart from the page -->
+      <!-- on a very large screen, the sheet keeps a readable width in the middle. A click beside it closes it -->
       <div
         ref="sheet"
-        class="bg-default relative flow-root rounded-t-xl pb-(--safe-bottom)"
+        class="pointer-events-auto relative mx-auto flow-root max-w-5xl rounded-t-xl pb-(--safe-bottom)"
+        :class="$slots.peek ? 'bg-elevated' : 'bg-default'"
+        :style="$slots.peek ? { marginTop: `-${peekHeight}px` } : undefined"
       >
-        <div class="bg-accented mx-auto mt-4 mb-4 h-1.5 w-12 rounded-full" />
-        <slot />
+        <!-- the peek keeps clear of the phone's navigation bar while the sheet is closed -->
+        <div ref="peek" :class="{ 'pb-(--safe-bottom)': $slots.peek }">
+          <button
+            type="button"
+            class="block w-full cursor-pointer"
+            :class="$slots.peek ? 'py-2' : 'py-4'"
+            :aria-label="props.handleLabel"
+            :aria-expanded="open"
+            @click="open = !open"
+          >
+            <span class="bg-accented mx-auto block h-1.5 w-12 rounded-full" />
+          </button>
+          <slot name="peek" />
+        </div>
+        <div :inert="!open">
+          <slot />
+        </div>
       </div>
     </div>
   </div>

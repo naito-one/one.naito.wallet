@@ -145,6 +145,18 @@ export function standardDecimals(currency: string): number {
   )
 }
 
+/**
+ * Get the decimals the forms give `currency`: the browser's for a currency it knows, otherwise the ones the wallet stores for it
+ *
+ * @param stored Decimals the wallet's rows hold for `currency`, if any
+ */
+export function currencyDecimals(
+  currency: string,
+  stored: number | undefined,
+): number {
+  return isKnownCurrency(currency) ? standardDecimals(currency) : (stored ?? 2)
+}
+
 // one of our currencies writes each of these symbols, in short form, in English
 let symbols: Map<string, string | null> | undefined
 

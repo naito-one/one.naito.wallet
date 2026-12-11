@@ -505,6 +505,10 @@ export default {
         '削除されたか、リンクが間違っている可能性があります。代わりに、ウォレットの予定支払い一覧から開いてください。',
     },
     /**
+     * Placeholder and accessible name of the box the user types text to look for in, on the records and statistics pages
+     */
+    searchRecords: '支払先または説明を検索',
+    /**
      * Placeholder of a search field that narrows a list to what matches it
      */
     search: '検索',
@@ -1849,10 +1853,6 @@ export default {
     },
     recordFilter: {
       /**
-       * Placeholder and accessible name of the box the user types text to look for in, on the records page
-       */
-      search: '支払先または説明を検索',
-      /**
        * Placeholder and accessible name of the control narrowing the records to some of the wallet's accounts
        */
       accounts: '口座',
@@ -1864,26 +1864,6 @@ export default {
        * Placeholder and accessible name of the control narrowing the records to some of the wallet's labels
        */
       labels: 'ラベル',
-      /**
-       * Accessible name of the control narrowing the records to money coming in or money going out
-       */
-      sign: '収入または支出',
-      /**
-       * Option of the records page filter narrowing to money coming in or going out, which narrows to neither side. The records page starts on it
-       */
-      anySign: '両方',
-      /**
-       * Option of the records page filter narrowing to money coming in or going out, which keeps only the records bringing money in
-       */
-      income: '収入',
-      /**
-       * Option of the records page filter narrowing to money coming in or going out, which keeps only the records taking money out
-       */
-      expense: '支出',
-      /**
-       * Button of the records page filter putting every part of it but the span back to showing everything
-       */
-      clear: 'クリア',
     },
     colorInput: {
       /**
@@ -1897,17 +1877,19 @@ export default {
     },
     currencyInput: {
       /**
-       * Option of the field next to the currency picker, setting how many decimals the amounts of that currency show. The number is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
-       */
-      decimals: '小数{count}桁',
-      /**
-       * Accessible name of the field next to the currency picker, setting how many decimals the amounts of that currency show
-       */
-      decimalsLabel: '小数桁数',
-      /**
        * Option of the currency picker using the currency the user typed, when the list doesn't have it. The typed currency is interpolated as {currency}
        */
       use: '{currency}を使う',
+    },
+    currencyModal: {
+      /**
+       * Option of the decimals field in the custom currency modal, setting how many decimals the amounts of that currency show. The number is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      decimals: '小数{count}桁',
+      /**
+       * Label of the field in the custom currency modal setting how many decimals the amounts of that currency show
+       */
+      decimalsLabel: '小数桁数',
     },
     rateSearchButton: {
       /**

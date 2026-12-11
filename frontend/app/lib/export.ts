@@ -13,6 +13,7 @@ import {
   categoryAncestors,
   categorySubtree,
   PROTECTED_KEYS,
+  TRANSFERS,
 } from './categories'
 import { FORMAT_NAME, buildWalletExport } from './import/one.naito.wallet'
 import { moneyText, type Money } from './money'
@@ -61,6 +62,9 @@ function filterable(row: Row) {
     accountId: row.accountId as string,
     categoryId: row.categoryId as string,
     value: row.value as Money,
+    // a record's other side is in `transferId`, a planned payment's in `toAccountId`
+    transferId:
+      ((row.transferId ?? row.toAccountId) as string | undefined) ?? null,
   }
 }
 
@@ -78,7 +82,10 @@ export function selectForExport(
   range: Range,
 ): Map<ClientSyncTable, Row[]> {
   const categories = contentRows(contents, 'categories') as schema.Category[]
-  const categoryIds = categorySubtree(categories, filter.categoryIds)
+  const context = {
+    categoryIds: categorySubtree(categories, filter.categoryIds),
+    transfersId: categories.find((category) => category.key === TRANSFERS)?.id,
+  }
   const recordLabels = labelsByParent(
     contentRows(contents, 'record_labels'),
     'recordId',
@@ -97,7 +104,7 @@ export function selectForExport(
       matchesRecordFilter(
         filterable(row),
         filter,
-        categoryIds,
+        context,
         recordLabels.get(row.id as string) ?? NO_LABELS,
       )
     )
@@ -123,7 +130,7 @@ export function selectForExport(
       matchesRecordFilter(
         filterable(row),
         filter,
-        categoryIds,
+        context,
         plannedLabels.get(row.id as string) ?? NO_LABELS,
       )
     )

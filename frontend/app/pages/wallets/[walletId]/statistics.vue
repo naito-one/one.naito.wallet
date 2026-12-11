@@ -3,7 +3,9 @@ import { DateTime } from 'luxon'
 import type { StatisticsRecord } from '~/lib/statistics'
 import { runAfterRedraw } from '~/utils'
 import {
+  clearedRecordFilter,
   parseRecordFilter,
+  recordFilterActive,
   recordFilterQuery,
   type RecordFilter,
   type RecordFilterControl,
@@ -13,6 +15,7 @@ import { ADJUSTMENTS, TRANSFERS } from '~/lib/categories'
 
 definePageMeta({
   layout: 'wallet',
+  rememberQuery: true,
 })
 
 /**
@@ -39,7 +42,7 @@ const icons: Record<Tab, string> = {
 /**
  * The filters each tab shows. Only those its charts use
  *
- * No tab filters by sign, because every chart splits income from expenses itself
+ * No tab filters by kind, because every chart splits income from expenses itself
  */
 const CONTROLS: Record<Tab, RecordFilterControl[]> = {
   balance: ['accounts'],
@@ -103,6 +106,7 @@ const applied = computed<RecordFilter>(() => {
       ? filter.value.categoryIds
       : [],
     labelIds: controls.includes('labels') ? filter.value.labelIds : [],
+    kind: controls.includes('kind') ? filter.value.kind : 'all',
   }
 })
 
@@ -190,7 +194,7 @@ const dates = computed(() => {
 
 <template>
   <div
-    class="flex w-full grow flex-col items-center p-3 pt-0! sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6 lg:max-w-2xl xl:max-w-4xl"
+    class="flex w-full grow flex-col items-center p-3 pt-0! pb-24 sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6 lg:max-w-2xl xl:max-w-4xl"
   >
     <ScrollTabs
       color="secondary"
@@ -200,15 +204,6 @@ const dates = computed(() => {
       @update:model-value="setQuery({}, $event as Tab)"
     />
     <span class="mb-4">{{ dates }}</span>
-
-    <RecordFilter
-      :accounts="view.allAccounts"
-      :categories="filterCategories"
-      :labels="view.labels"
-      :filter="filter"
-      :controls="CONTROLS[tab]"
-      @update="setQuery($event)"
-    />
 
     <!-- charts wait for the data, so they draw once instead of drawing empty and then again -->
     <USkeleton v-if="view.loading" class="h-64 w-full" />
@@ -245,5 +240,31 @@ const dates = computed(() => {
 
     <StatisticsReports v-else :view="view" />
   </div>
-  <RecordSpanPicker :filter="filter" @update="setQuery($event)" />
+  <!-- a tab whose charts ignore the text has no search box -->
+  <FilterBar
+    :text="CONTROLS[tab].includes('text') ? filter.text : undefined"
+    :placeholder="t('general.searchRecords')"
+    :clearable="recordFilterActive(filter)"
+    @update:text="setQuery({ text: $event })"
+    @clear="setQuery(clearedRecordFilter())"
+  >
+    <template #span="{ collapsed, expand }">
+      <RecordSpanPicker
+        :filter="filter"
+        :collapsed="collapsed"
+        @update="setQuery($event)"
+        @expand="expand"
+      />
+    </template>
+    <template #drawer>
+      <RecordFilter
+        :accounts="view.allAccounts"
+        :categories="filterCategories"
+        :labels="view.labels"
+        :filter="filter"
+        :controls="CONTROLS[tab]"
+        @update="setQuery($event)"
+      />
+    </template>
+  </FilterBar>
 </template>

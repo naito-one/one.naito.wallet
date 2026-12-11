@@ -104,6 +104,35 @@ async function shareCurrency(
 }
 
 /**
+ * Rename a currency on every account of the wallet in it, and on the wallet if it is its main currency
+ *
+ * Accounts this device doesn't hold yet keep the old name. Deleted accounts keep it too
+ */
+export async function renameCurrency(
+  tx: LocalTx,
+  walletId: string,
+  from: string,
+  to: string,
+) {
+  await tx
+    .update(schema.wallets)
+    .set({ currency: to })
+    .where(
+      and(eq(schema.wallets.id, walletId), eq(schema.wallets.currency, from)),
+    )
+  await tx
+    .update(schema.accounts)
+    .set({ currency: to })
+    .where(
+      and(
+        eq(schema.accounts.walletId, walletId),
+        eq(schema.accounts.currency, from),
+        not(schema.accounts.deleted),
+      ),
+    )
+}
+
+/**
  * Convert an amount of an account to the wallet's main currency, as a column of a query joining `accounts` and `wallets`. See `rateInMain`
  */
 export function inMainCurrency(value: SQL | AnyColumn): SQL<Money> {
@@ -232,37 +261,36 @@ export async function writeAccountBalance(
 }
 
 /**
- * Store an account, with its opening balance as a record in the `adjustments` category
+ * Store an account inside the caller's transaction, with its opening balance as a record in the `adjustments` category
  *
  * There is no opening balance column. It is an ordinary record, like a later correction
  *
  * @returns The new account's id
  */
 export async function createAccount(
+  tx: LocalTx,
   walletId: string,
   input: AccountInput,
   openingBalance: BalanceInput | null,
 ) {
   const accountId = crypto.randomUUID()
-  await db.transaction(async (tx) => {
-    await tx.insert(schema.accounts).values({
-      id: accountId,
-      walletId,
-      name: input.name,
-      color: input.color,
-      currency: input.currency,
-      created: new Date(),
-    })
-    await shareCurrency(tx, walletId, input)
-    if (openingBalance) {
-      await writeAccountBalance(
-        tx,
-        accountId,
-        openingBalance.value,
-        openingBalance.datetime,
-      )
-    }
+  await tx.insert(schema.accounts).values({
+    id: accountId,
+    walletId,
+    name: input.name,
+    color: input.color,
+    currency: input.currency,
+    created: new Date(),
   })
+  await shareCurrency(tx, walletId, input)
+  if (openingBalance) {
+    await writeAccountBalance(
+      tx,
+      accountId,
+      openingBalance.value,
+      openingBalance.datetime,
+    )
+  }
   return accountId
 }
 
@@ -287,17 +315,6 @@ export async function writeAccount(
   if (balance) {
     await writeAccountBalance(tx, id, balance.value, balance.datetime)
   }
-}
-
-/**
- * Update an account, and its balance if the user entered one, in one transaction
- */
-export async function updateAccount(
-  id: string,
-  input: AccountInput,
-  balance: BalanceInput | null,
-) {
-  await db.transaction((tx) => writeAccount(tx, id, input, balance))
 }
 
 /**

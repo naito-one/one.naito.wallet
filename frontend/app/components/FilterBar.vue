@@ -1,7 +1,13 @@
 <script setup lang="ts" generic="Sort extends string">
 import type { TabsItem } from '@nuxt/ui'
+import {
+  KIND_ICON_COLORS,
+  KIND_ICONS,
+  type FilterKind,
+} from '~/lib/recordFilter'
 
-export type FilterKind = 'all' | 'income' | 'expense' | 'transfer'
+// the bar at the bottom of a list, with its search and its main filters
+// with a drawer, the other filters are in a sheet pulled up from the bar. A button at the end of the bar clears them
 
 const props = defineProps<{
   /**
@@ -12,6 +18,32 @@ const props = defineProps<{
    * Sort options to show, in order. No sort button when left out
    */
   sorts?: { value: Sort; label: string }[]
+  /**
+   * Placeholder and accessible name of the search box
+   */
+  placeholder?: string
+  /**
+   * Enables the clear button, shown only with a drawer
+   */
+  clearable?: boolean
+}>()
+
+const emit = defineEmits<{
+  /**
+   * The user pressed the clear button. The page then resets every filter except the span
+   */
+  clear: []
+}>()
+
+const slots = defineSlots<{
+  /**
+   * Span picker, at the start of the bar. Collapsed below sm while another control is expanded
+   */
+  span?(props: { collapsed: boolean; expand: () => void }): unknown
+  /**
+   * Filters shown in the drawer
+   */
+  drawer?(): unknown
 }>()
 
 /**
@@ -20,32 +52,51 @@ const props = defineProps<{
 const kind = defineModel<FilterKind>('kind')
 
 /**
- * Text to search in the items
+ * Text to search in the items. No search box when left out
  */
-const text = defineModel<string>('text', { required: true })
+const text = defineModel<string>('text')
 
 /**
  * Sort order of the list
  */
 const sort = defineModel<Sort>('sort')
 
-const kindIcons = {
-  all: 'material-symbols:filter-alt-off-outline-rounded',
-  income: 'material-symbols:add-rounded',
-  expense: 'material-symbols:remove-rounded',
-  transfer: 'material-symbols:sync-alt-rounded',
+const { t } = useI18n()
+
+// we update the text once the typing stops, because each update changes the URL and filters the list again
+const search = ref(text.value ?? '')
+
+watch(text, (next) => {
+  search.value = next ?? ''
+})
+
+// a debounced ref would miss the same text typed again just after the box was emptied, so we debounce the watcher instead
+watchDebounced(
+  search,
+  (next) => {
+    if (text.value !== undefined && next !== text.value) {
+      text.value = next
+    }
+  },
+  { debounce: 300 },
+)
+
+function clearSearch() {
+  search.value = ''
+  text.value = ''
 }
 
-// same colours as Money
-const kindIconColors = {
-  all: '',
-  income: 'text-green-700 dark:text-green-400',
-  expense: 'text-red-700 dark:text-red-400',
-  transfer: '',
+function clear() {
+  search.value = ''
+  emit('clear')
 }
 
-// below sm, only one of the kind tabs and the search box is shown in full. The other one collapses to its icon
-const expanded = ref<'kind' | 'text'>('text')
+// below sm, only one of the span, the kind tabs and the search box is shown in full. The others collapse to their icon
+// the search starts expanded. Text typed in it is the only filter the user would not see otherwise
+const expanded = ref<'span' | 'kind' | 'text'>('text')
+
+// without a search box, the span takes its room on every screen
+const spanGrows = computed(() => text.value === undefined)
 
 const kindItems = computed(() =>
   (props.kinds ?? []).map(
@@ -53,7 +104,7 @@ const kindItems = computed(() =>
       ({
         value,
         label,
-        icon: kindIcons[value],
+        icon: KIND_ICONS[value],
         ui: {
           label: 'sr-only',
           // the padding is on the tooltip's span, so hovering anywhere on the tab shows the tooltip
@@ -69,114 +120,158 @@ const kindItems = computed(() =>
   ),
 )
 
-const touch = useTouch()
-const sorting = ref(false)
-// on a touch screen, the sort options open as a list in a modal instead of the popover
-const listingSorts = ref(false)
+const drawerOpen = ref(false)
 
-const popoverOpen = computed({
-  get: () => sorting.value,
-  set: (open) => {
-    if (open && touch.value) {
-      listingSorts.value = true
-      return
-    }
-    sorting.value = open
-  },
-})
-
-function chooseSort(value: Sort) {
-  sort.value = value
-  sorting.value = false
-}
+const [DefineBar, ReuseBar] = createReusableTemplate()
 </script>
 
 <template>
-  <div
-    class="w-stretch pointer-events-none fixed bottom-(--safe-bottom) flex h-13 items-center gap-4 p-1.5 *:pointer-events-auto print:hidden"
-  >
-    <!-- below sm, the tabs start from the width of one tab, not from the width of their content. Chrome doesn't update that content width while the tabs animate, so they would jump at the end -->
-    <UTabs
-      v-if="kindItems.length > 0"
-      v-model="kind"
-      color="secondary"
-      :content="false"
-      :items="kindItems"
-      :ui="{ indicator: 'duration-100' }"
-      class="min-w-0 transition-[flex-grow] duration-300 max-sm:basis-14"
-      :class="expanded === 'kind' && 'max-sm:grow'"
-      @click="expanded = 'kind'"
-      @focusin="expanded = 'kind'"
+  <DefineBar>
+    <!-- the gaps between the controls let taps through to what is behind the bar -->
+    <div
+      class="pointer-events-none flex h-13 items-center gap-2 px-3 *:pointer-events-auto sm:gap-4 sm:px-6"
     >
-      <template #leading="{ item }">
-        <UTooltip arrow :text="item.label">
-          <span class="flex px-4 py-2">
-            <UIcon
-              :name="item.icon"
-              :class="[
-                'size-4',
-                kind !== item.value && kindIconColors[item.value as FilterKind],
-              ]"
-            />
-          </span>
-        </UTooltip>
-      </template>
-    </UTabs>
-    <UInput
-      v-model="text"
-      icon="material-symbols:search-rounded"
-      :placeholder="$t('general.search')"
-      class="min-w-0 grow basis-9 transition-[flex-grow] duration-300"
-      :class="expanded !== 'text' && 'max-sm:grow-0'"
-      :ui="{
-        leading: [
-          'pointer-events-none transition-[padding] duration-300',
-          expanded !== 'text' && 'max-sm:ps-2',
-        ],
-        // collapsed, the box is as wide as it is tall and shows only the icon
-        base: [
-          'transition-[padding,color] duration-300 bg-default',
-          expanded !== 'text' &&
-            'max-sm:px-0 max-sm:text-transparent max-sm:placeholder:text-transparent',
-        ],
-      }"
-      @focus="expanded = 'text'"
-    />
-    <UPopover
-      v-if="sorts"
-      v-model:open="popoverOpen"
-      arrow
-      :content="{ align: 'end' }"
-    >
+      <div
+        v-if="slots.span"
+        class="min-w-0 shrink-0 transition-[flex-grow] duration-300 max-sm:basis-9 sm:w-80"
+        :class="spanGrows ? 'grow' : expanded === 'span' && 'max-sm:grow'"
+        @focusin="expanded = 'span'"
+      >
+        <slot
+          name="span"
+          :collapsed="!spanGrows && expanded !== 'span'"
+          :expand="() => (expanded = 'span')"
+        />
+      </div>
+      <!-- below sm, the tabs start from a square as wide as the bar's other buttons, not from the width of their content. Chrome doesn't update that content width while the tabs animate, so they would jump at the end -->
+      <UTabs
+        v-if="kindItems.length > 0"
+        v-model="kind"
+        color="secondary"
+        :content="false"
+        :items="kindItems"
+        :ui="{ list: 'bg-default', indicator: 'duration-100' }"
+        class="min-w-0 transition-[flex-grow] duration-300 max-sm:basis-9"
+        :class="expanded === 'kind' && 'max-sm:grow'"
+        @click="expanded = 'kind'"
+        @focusin="expanded = 'kind'"
+      >
+        <template #leading="{ item }">
+          <UTooltip arrow :text="item.label">
+            <span class="flex px-4 py-1.5">
+              <UIcon
+                :name="item.icon"
+                :class="[
+                  'size-4',
+                  kind !== item.value &&
+                    KIND_ICON_COLORS[item.value as FilterKind],
+                ]"
+              />
+            </span>
+          </UTooltip>
+        </template>
+      </UTabs>
+      <UInput
+        v-if="text !== undefined"
+        v-model="search"
+        icon="material-symbols:search-rounded"
+        :placeholder="placeholder ?? $t('general.search')"
+        :aria-label="placeholder ?? $t('general.search')"
+        class="min-w-0 grow basis-9 transition-[flex-grow] duration-300"
+        :class="expanded !== 'text' && 'max-sm:grow-0'"
+        :ui="{
+          leading: [
+            'pointer-events-none transition-[padding] duration-300',
+            expanded !== 'text' && 'max-sm:ps-2',
+          ],
+          // collapsed, the box is as wide as it is tall and shows only the icon
+          base: [
+            'transition-[padding,color] duration-300 bg-default',
+            expanded !== 'text' &&
+              'max-sm:px-0 max-sm:text-transparent max-sm:placeholder:text-transparent',
+          ],
+          trailing: expanded !== 'text' && 'max-sm:hidden',
+        }"
+        @focus="expanded = 'text'"
+      >
+        <template v-if="search" #trailing>
+          <IconButton
+            :label="$t('components.filterBar.clearSearch')"
+            icon="material-symbols:close-rounded"
+            color="neutral"
+            variant="link"
+            size="sm"
+            class="p-0"
+            @click="clearSearch"
+          />
+        </template>
+      </UInput>
+      <UTooltip
+        v-if="sorts && sort !== undefined"
+        arrow
+        :text="$t('components.filterBar.sort')"
+      >
+        <!-- the tooltip needs one element to attach to, and the select renders two -->
+        <div class="flex shrink-0">
+          <TouchSelect
+            v-model="sort"
+            :items="sorts"
+            :aria-label="$t('components.filterBar.sort')"
+            color="neutral"
+            variant="soft"
+            leading-icon="material-symbols:sort-by-alpha-rounded"
+            trailing-icon=""
+            :content="{ align: 'end' }"
+            class="size-9"
+            :ui="{
+              // the sheet behind the bar is elevated already
+              base: 'h-full px-0 bg-default',
+              leading: 'inset-x-0 justify-center ps-0',
+              leadingIcon: 'text-default',
+              content: 'w-max',
+            }"
+          >
+            <template #default>&#8203;</template>
+          </TouchSelect>
+        </div>
+      </UTooltip>
+      <!-- below sm, only the icon shows -->
       <IconButton
-        :label="$t('components.filterBar.sort')"
-        square
-        color="neutral"
+        v-if="slots.drawer"
+        :label="$t('components.filterBar.clear')"
+        color="warning"
         variant="soft"
-        icon="material-symbols:sort-by-alpha-rounded"
-      />
+        icon="material-symbols:filter-list-off-rounded"
+        class="shrink-0 max-sm:size-9 max-sm:justify-center max-sm:p-0"
+        :disabled="!clearable && !search"
+        @click="clear"
+      >
+        <span class="max-sm:hidden">{{
+          $t('components.filterBar.clear')
+        }}</span>
+      </IconButton>
+    </div>
+  </DefineBar>
 
-      <template #content>
-        <ul class="w-56 p-1">
-          <li v-for="item of sorts" :key="item.value">
-            <button
-              type="button"
-              class="hover:bg-elevated w-full rounded-md p-2 text-start"
-              :class="{ 'bg-elevated font-medium': item.value === sort }"
-              @click="chooseSort(item.value)"
-            >
-              {{ item.label }}
-            </button>
-          </li>
-        </ul>
-      </template>
-    </UPopover>
-    <SelectModal
-      v-if="sorts && sort !== undefined"
-      v-model="sort"
-      v-model:open="listingSorts"
-      :items="sorts"
-      :title="$t('components.filterBar.sort')"
-    />
+  <BottomSheet
+    v-if="slots.drawer"
+    v-model:open="drawerOpen"
+    class="w-stretch inset-y-0 z-40 print:hidden"
+    :handle-label="t('components.filterBar.filters')"
+  >
+    <template #peek>
+      <ReuseBar />
+    </template>
+    <div class="px-3 pt-1 pb-3">
+      <slot name="drawer" />
+    </div>
+  </BottomSheet>
+  <!-- without a drawer, the bar sits on a sheet like the drawer's peek, with no handle since nothing opens -->
+  <div v-else class="w-stretch fixed bottom-0 z-40 print:hidden">
+    <div
+      class="bg-elevated mx-auto max-w-5xl rounded-t-xl pt-1.5 pb-(--safe-bottom)"
+    >
+      <ReuseBar />
+    </div>
   </div>
 </template>

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import * as z from 'zod'
 import {
+  currencyDecimals,
   DEFAULT_CURRENCY,
   parseCurrency,
-  standardDecimals,
 } from '~/lib/currencies'
 import { TRANSFERS } from '~/lib/categories'
 import { IMPORT_ACCEPT, readImportFile } from '~/lib/import/file'
@@ -14,6 +14,8 @@ import {
   type ImportFailure,
 } from '~/lib/import/types'
 import { incomingFile } from '~/lib/incomingFile'
+import { db } from '~/db/database'
+import { renameCurrency } from '~/lib/accounts'
 import { createWallet, importWallet } from '~/lib/wallet'
 import { coercedString, runAfterRedraw } from '~/utils'
 
@@ -40,8 +42,11 @@ const form = useTemplateRef('form')
 const state = reactive<Schema>({
   name: '',
   currency: DEFAULT_CURRENCY,
-  decimals: standardDecimals(DEFAULT_CURRENCY),
+  decimals: currencyDecimals(DEFAULT_CURRENCY, undefined),
 })
+
+// the name the file gives the chosen currency, when the user renamed it
+const renamedFrom = ref<string | null>(null)
 
 // whether the user picked the currency or its decimals, so a file doesn't overwrite them
 const currencyPicked = ref(false)
@@ -54,23 +59,33 @@ const spreadsheet = shallowRef<File | null>(null)
 const failure = ref<ImportFailure | null>(null)
 const reading = ref(false)
 
-function pickCurrency(currency: string) {
-  currencyPicked.value = true
-  const fromFile = detection.value?.wallet
-  state.decimals =
-    (fromFile?.currency === currency ? fromFile.decimals : null) ??
-    standardDecimals(currency)
-}
+/**
+ * Currencies the chosen file uses, with the decimals it gives its main currency
+ */
+const used = computed(() => {
+  const found = detection.value
+  const main = found?.wallet.currency
+    ? parseCurrency(found.wallet.currency, [])
+    : null
+  return new Map(
+    (found?.currencies ?? []).map((currency) => [
+      currency,
+      (currency === main ? found!.wallet.decimals : null) ?? 2,
+    ]),
+  )
+})
 
 function reset() {
   state.name = ''
   state.currency = DEFAULT_CURRENCY
-  state.decimals = standardDecimals(DEFAULT_CURRENCY)
+  state.decimals = currencyDecimals(DEFAULT_CURRENCY, undefined)
   currencyPicked.value = false
   clear()
 }
 
 function clear() {
+  // the user can only rename a currency of the file, so the rename goes with the file
+  renamedFrom.value = null
   file.value = null
   detection.value = null
   spreadsheet.value = null
@@ -117,7 +132,10 @@ async function read(chosen: File | null | undefined) {
       found.wallet.currency && parseCurrency(found.wallet.currency, [])
     if (!currencyPicked.value && currency) {
       state.currency = currency
-      state.decimals = found.wallet.decimals ?? standardDecimals(currency)
+      state.decimals = currencyDecimals(
+        currency,
+        found.wallet.decimals ?? undefined,
+      )
     }
   } catch (e) {
     if (file.value !== chosen) {
@@ -197,7 +215,19 @@ async function onSubmit() {
     const found = detection.value
     const sheet = spreadsheet.value
     if (found) {
-      await importWallet(found, state, categoryNames)
+      // the file's accounts hold the currency under the name the file gives it
+      const from = renamedFrom.value
+      await db.transaction(async (tx) => {
+        const id = await importWallet(
+          tx,
+          found,
+          { ...state, currency: from ?? state.currency },
+          categoryNames,
+        )
+        if (from) {
+          await renameCurrency(tx, id, from, state.currency)
+        }
+      })
     } else {
       const id = await createWallet(state, categoryNames)
       if (sheet) {
@@ -239,8 +269,9 @@ async function onSubmit() {
           <CurrencyInput
             v-model:currency="state.currency"
             v-model:decimals="state.decimals"
-            :used="detection?.currencies ?? []"
-            @update:currency="pickCurrency"
+            v-model:renamed-from="renamedFrom"
+            :used="used"
+            @update:currency="currencyPicked = true"
             @update:decimals="currencyPicked = true"
           />
         </UFormField>

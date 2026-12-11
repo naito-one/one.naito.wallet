@@ -2,14 +2,14 @@
 import { isTransfer } from '~/lib/categories'
 import { moneyToNumber } from '~/lib/money'
 import { matchesSearch } from '~/utils'
-import type { FilterKind } from '~/components/FilterBar.vue'
+import type { FilterKind } from '~/lib/recordFilter'
 
 definePageMeta({
   layout: 'wallet',
+  rememberQuery: true,
 })
 
 const route = useRoute()
-const router = useRouter()
 const { t } = useI18n()
 const { describePlanned } = useRecurrenceText()
 const sides = useInlineSides()
@@ -42,7 +42,7 @@ const loading = useFirstSync(
 
 const materialised = useMaterialisePlanned(walletId)
 
-const tab = computed(() => (route.query.tab === 'ended' ? 'ended' : 'active'))
+const tab = useQueryParam('tab', 'active', ['active', 'ended'] as const)
 
 const tabItems = computed(() =>
   (['active', 'ended'] as const).map((value) => ({
@@ -58,9 +58,14 @@ const inTab = computed(() =>
   ),
 )
 
-const kind = ref<FilterKind>('all')
-const text = ref('')
-const sort = ref<'name' | 'next'>('next')
+const kind = useQueryParam<FilterKind>('kind', 'all', [
+  'all',
+  'income',
+  'expense',
+  'transfer',
+])
+const text = useQueryParam('q', '')
+const sort = useQueryParam('sort', 'next', ['name', 'next'] as const)
 
 const kindItems = computed(() => [
   { value: 'all' as const, label: t('general.all') },
@@ -128,6 +133,9 @@ const creating = ref(false)
     <h2 class="text-center text-lg font-medium">
       {{ $t('pages.wallets-walletId-planned.wallets-walletId-planned') }}
     </h2>
+    <p class="text-muted -mt-3 text-center text-sm">
+      {{ $t('pages.wallets-walletId-planned.showsAll') }}
+    </p>
 
     <UTabs
       color="secondary"
@@ -135,7 +143,7 @@ const creating = ref(false)
       :model-value="tab"
       :items="tabItems"
       class="w-full"
-      @update:model-value="router.replace({ query: { tab: $event } })"
+      @update:model-value="tab = $event as 'active' | 'ended'"
     />
 
     <ul v-if="loading && inTab.length === 0" class="w-full">

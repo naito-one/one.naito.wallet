@@ -507,6 +507,10 @@ export default {
         "It may have been deleted, or the link may be wrong. Open it from the list of the wallet's planned payments instead.",
     },
     /**
+     * Placeholder and accessible name of the box the user types text to look for in, on the records and statistics pages
+     */
+    searchRecords: 'Search payee or description',
+    /**
      * Placeholder of a search field that narrows a list to what matches it
      */
     search: 'Search',
@@ -1341,6 +1345,10 @@ export default {
        */
       'wallets-walletId-planned': 'Planned payments',
       /**
+       * Shown under the title of the planned payments page, saying the list has no span to choose: it holds every planned payment, whenever it falls due
+       */
+      showsAll: 'The planned payment of all periods',
+      /**
        * Shown in place of the list when the wallet has no planned payment
        */
       empty: 'This wallet has no planned payment.',
@@ -1859,10 +1867,6 @@ export default {
     },
     recordFilter: {
       /**
-       * Placeholder and accessible name of the box the user types text to look for in, on the records page
-       */
-      search: 'Search payee or description',
-      /**
        * Placeholder and accessible name of the control narrowing the records to some of the wallet's accounts
        */
       accounts: 'Accounts',
@@ -1875,25 +1879,27 @@ export default {
        */
       labels: 'Labels',
       /**
-       * Accessible name of the control narrowing the records to money coming in or money going out
+       * Accessible name of the tabs narrowing the records to income, expenses or transfers
        */
-      sign: 'Income or expenses',
-      /**
-       * Option of the records page filter narrowing to money coming in or going out, which narrows to neither side. The records page starts on it
-       */
-      anySign: 'Both',
-      /**
-       * Option of the records page filter narrowing to money coming in or going out, which keeps only the records bringing money in
-       */
-      income: 'Income',
-      /**
-       * Option of the records page filter narrowing to money coming in or going out, which keeps only the records taking money out
-       */
-      expense: 'Expenses',
-      /**
-       * Button of the records page filter putting every part of it but the span back to showing everything
-       */
-      clear: 'Clear',
+      kind: 'Kind of records',
+      kinds: {
+        /**
+         * Tab showing every kind of record
+         */
+        all: 'All',
+        /**
+         * Tab showing only the records bringing money in, transfers left out
+         */
+        income: 'Income',
+        /**
+         * Tab showing only the records taking money out, transfers left out
+         */
+        expense: 'Expenses',
+        /**
+         * Tab showing only the transfers, between the wallet's accounts or with the outside
+         */
+        transfer: 'Transfers',
+      },
     },
     colorInput: {
       /**
@@ -1907,17 +1913,35 @@ export default {
     },
     currencyInput: {
       /**
-       * Option of the field next to the currency picker, setting how many decimals the amounts of that currency show. The number is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
-       */
-      decimals: '{count} decimal | {count} decimals',
-      /**
-       * Accessible name of the field next to the currency picker, setting how many decimals the amounts of that currency show
-       */
-      decimalsLabel: 'Decimals',
-      /**
        * Option of the currency picker using the currency the user typed, when the list doesn't have it. The typed currency is interpolated as {currency}
        */
       use: 'Use {currency}',
+      /**
+       * Tooltip and accessible name of the button next to the currency picker, shown when the chosen currency is a custom one. It opens a modal to rename it or change its decimals
+       */
+      edit: 'Edit currency',
+    },
+    currencyModal: {
+      /**
+       * Option of the decimals field in the custom currency modal, setting how many decimals the amounts of that currency show. The number is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      decimals: '{count} decimal | {count} decimals',
+      /**
+       * Label of the field in the custom currency modal setting how many decimals the amounts of that currency show
+       */
+      decimalsLabel: 'Decimals',
+      /**
+       * Message under the fields of the custom currency modal, when the wallet already uses that currency. The currency's name before the edit is interpolated as {currency}
+       */
+      shared: 'Applies to everything in this wallet in {currency}',
+      /**
+       * Error under the name field of the custom currency modal, when the name is a currency the wallet already uses or a standard one. The typed name is interpolated as {currency}
+       */
+      exists: '{currency} already exists. Pick it from the list',
+      /**
+       * Title of the modal adding a currency that isn't in the list, such as a cryptocurrency or loyalty points, or renaming one
+       */
+      title: 'Custom currency',
     },
     rateSearchButton: {
       /**
@@ -2247,6 +2271,18 @@ export default {
        * Tooltip of the button at the bottom of a list that opens the options to sort it
        */
       sort: 'Sort',
+      /**
+       * Accessible name of the handle above the filter bar, which opens and closes the drawer holding the other filters
+       */
+      filters: 'Filters',
+      /**
+       * Button at the end of the filter bar putting every filter but the span back to showing everything, the search included
+       */
+      clear: 'Clear filters',
+      /**
+       * Tooltip of the button at the end of a search box that empties it
+       */
+      clearSearch: 'Clear search',
     },
     persistenceModal: {
       /**

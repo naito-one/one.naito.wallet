@@ -506,6 +506,10 @@ export default {
         'हो सकता है इसे हटा दिया गया हो, या लिंक गलत हो। इसके बजाय वॉलेट के नियोजित भुगतानों की सूची से इसे खोलें।',
     },
     /**
+     * Placeholder and accessible name of the box the user types text to look for in, on the records and statistics pages
+     */
+    searchRecords: 'प्राप्तकर्ता या विवरण खोजें',
+    /**
      * Placeholder of a search field that narrows a list to what matches it
      */
     search: 'खोजें',
@@ -1854,10 +1858,6 @@ export default {
     },
     recordFilter: {
       /**
-       * Placeholder and accessible name of the box the user types text to look for in, on the records page
-       */
-      search: 'प्राप्तकर्ता या विवरण खोजें',
-      /**
        * Placeholder and accessible name of the control narrowing the records to some of the wallet's accounts
        */
       accounts: 'खाते',
@@ -1869,26 +1869,6 @@ export default {
        * Placeholder and accessible name of the control narrowing the records to some of the wallet's labels
        */
       labels: 'लेबल',
-      /**
-       * Accessible name of the control narrowing the records to money coming in or money going out
-       */
-      sign: 'आय या खर्च',
-      /**
-       * Option of the records page filter narrowing to money coming in or going out, which narrows to neither side. The records page starts on it
-       */
-      anySign: 'दोनों',
-      /**
-       * Option of the records page filter narrowing to money coming in or going out, which keeps only the records bringing money in
-       */
-      income: 'आय',
-      /**
-       * Option of the records page filter narrowing to money coming in or going out, which keeps only the records taking money out
-       */
-      expense: 'खर्च',
-      /**
-       * Button of the records page filter putting every part of it but the span back to showing everything
-       */
-      clear: 'साफ़ करें',
     },
     colorInput: {
       /**
@@ -1902,17 +1882,19 @@ export default {
     },
     currencyInput: {
       /**
-       * Option of the field next to the currency picker, setting how many decimals the amounts of that currency show. The number is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
-       */
-      decimals: '{count} दशमलव | {count} दशमलव',
-      /**
-       * Accessible name of the field next to the currency picker, setting how many decimals the amounts of that currency show
-       */
-      decimalsLabel: 'दशमलव',
-      /**
        * Option of the currency picker using the currency the user typed, when the list doesn't have it. The typed currency is interpolated as {currency}
        */
       use: '{currency} इस्तेमाल करें',
+    },
+    currencyModal: {
+      /**
+       * Option of the decimals field in the custom currency modal, setting how many decimals the amounts of that currency show. The number is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      decimals: '{count} दशमलव | {count} दशमलव',
+      /**
+       * Label of the field in the custom currency modal setting how many decimals the amounts of that currency show
+       */
+      decimalsLabel: 'दशमलव',
     },
     rateSearchButton: {
       /**

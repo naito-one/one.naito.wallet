@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { DateTime } from 'luxon'
 import * as z from 'zod'
+import { db } from '~/db/database'
 import type * as schema from '~/db/schema'
 import {
   createAccount,
-  updateAccount,
+  renameCurrency,
   sharedCurrencies,
+  writeAccount,
   type BalanceInput,
 } from '~/lib/accounts'
-import { standardDecimals } from '~/lib/currencies'
+import { currencyDecimals } from '~/lib/currencies'
 import { readDecimal, toMoney } from '~/lib/money'
 import { rateBetween, rateText } from '~/lib/rates'
 import {
@@ -38,11 +40,16 @@ const creating = computed(() => props.account === null)
 // new accounts default to the wallet's currency
 const main = useMainCurrency()
 
+// the name the wallet stores the chosen currency under, when the user renamed it
+const renamedFrom = ref<string | null>(null)
+
 /**
  * Whether the account's currency needs a rate to the main currency
  */
 const foreign = computed(
-  () => Boolean(main.value) && state.currency !== main.value!.currency,
+  () =>
+    Boolean(main.value) &&
+    (renamedFrom.value ?? state.currency) !== main.value!.currency,
 )
 
 const formSchema = computed(() =>
@@ -74,7 +81,8 @@ const formSchema = computed(() =>
     // an account in the main currency has no rate to set
     .refine(
       (fields) =>
-        fields.currency === main.value?.currency || isPositive(fields.rate),
+        (renamedFrom.value ?? fields.currency) === main.value?.currency ||
+        isPositive(fields.rate),
       { error: t('validation.positive'), path: ['rate'] },
     ),
 )
@@ -91,7 +99,9 @@ function blank(): Schema {
     // empty when the wallet's row isn't stored yet, until the watch below fills it
     currency: main.value?.currency ?? '',
     rate: '1',
-    decimals: main.value?.decimals ?? 2,
+    decimals: main.value
+      ? currencyDecimals(main.value.currency, main.value.decimals)
+      : 2,
     balance: '',
     balanceDate: localInput(DateTime.now()),
   }
@@ -110,15 +120,23 @@ function localInput(moment: DateTime) {
 const shared = ref(new Map<string, { rate: string; decimals: number }>())
 
 /**
- * Currencies the wallet already uses
+ * Currencies the wallet already uses, with their decimals
  */
-const used = computed(() => [
-  ...(main.value ? [main.value.currency] : []),
-  ...shared.value.keys(),
-])
+const used = computed(
+  () =>
+    new Map([
+      ...[...shared.value].map(
+        ([currency, { decimals }]) => [currency, decimals] as const,
+      ),
+      ...(main.value
+        ? [[main.value.currency, main.value.decimals] as const]
+        : []),
+    ]),
+)
 
 watch(open, async (opened) => {
   Object.assign(state, blank())
+  renamedFrom.value = null
   if (props.account) {
     state.name = props.account.name
     state.color = props.account.color
@@ -126,33 +144,31 @@ watch(open, async (opened) => {
   }
   if (opened) {
     shared.value = await sharedCurrencies(props.walletId)
+    state.decimals = currencyDecimals(
+      state.currency,
+      used.value.get(state.currency),
+    )
   }
 })
 
 watch(
-  () => main.value?.currency,
-  (currency) => {
-    if (currency && !state.currency) {
-      state.currency = currency
+  () => main.value,
+  (wallet) => {
+    if (wallet && !state.currency) {
+      state.currency = wallet.currency
+      state.decimals = currencyDecimals(wallet.currency, wallet.decimals)
     }
   },
 )
 
-// prefill the rate and decimals the accounts of the chosen currency share
+// prefill the rate the accounts of the chosen currency share
 watch(
-  [() => state.currency, shared, () => main.value?.currency],
+  [() => renamedFrom.value ?? state.currency, shared, () => main.value?.rate],
   ([currency]) => {
     const wallet = main.value
-    if (!wallet) {
-      return
-    }
     const found = shared.value.get(currency)
-    state.rate = found ? rateText(rateBetween(found.rate, wallet.rate)) : '1'
-    state.decimals =
-      found?.decimals ??
-      (currency === wallet.currency
-        ? wallet.decimals
-        : standardDecimals(currency))
+    state.rate =
+      wallet && found ? rateText(rateBetween(found.rate, wallet.rate)) : '1'
   },
 )
 
@@ -180,11 +196,20 @@ async function onSubmit() {
             value: toMoney(state.balance, state.decimals),
             datetime: DateTime.fromISO(state.balanceDate).toJSDate(),
           }
-    if (props.account) {
-      await updateAccount(props.account.id, input, balance)
-    } else {
-      await createAccount(props.walletId, input, balance)
-    }
+    const account = props.account
+    await db.transaction(async (tx) => {
+      if (renamedFrom.value) {
+        await renameCurrency(
+          tx,
+          props.walletId,
+          renamedFrom.value,
+          state.currency,
+        )
+      }
+      await (account
+        ? writeAccount(tx, account.id, input, balance)
+        : createAccount(tx, props.walletId, input, balance))
+    })
     open.value = false
   } catch (e) {
     failed(t('components.accountFormModal.failed'), e)
@@ -223,6 +248,7 @@ async function onSubmit() {
           <CurrencyInput
             v-model:currency="state.currency"
             v-model:decimals="state.decimals"
+            v-model:renamed-from="renamedFrom"
             :used="used"
           />
         </UFormField>

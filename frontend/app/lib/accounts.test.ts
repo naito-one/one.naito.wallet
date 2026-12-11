@@ -5,6 +5,7 @@ import { createTestDatabase, type TestDatabase } from '~/db/testing'
 import {
   accountBalanceAt,
   inMainCurrency,
+  renameCurrency,
   writeAccount,
   writeAccountBalance,
 } from './accounts'
@@ -538,5 +539,80 @@ describe('the decimals of an account', () => {
       .from(schema.wallets)
     expect(row?.decimals).toBe(0)
     expect(await decimals()).toEqual({ [ACCOUNT]: 0 })
+  })
+})
+
+describe('renaming a currency', () => {
+  const OTHER = '00000000-0000-4000-8000-00000000000b'
+  const DELETED = '00000000-0000-4000-8000-00000000000c'
+
+  const currencies = async () =>
+    Object.fromEntries(
+      (
+        await db
+          .select({
+            id: schema.accounts.id,
+            currency: schema.accounts.currency,
+            decimals: schema.accounts.decimals,
+          })
+          .from(schema.accounts)
+      ).map((row) => [row.id, [row.currency, row.decimals]]),
+    )
+
+  it('moves every account of the wallet in that currency to the new name, with the decimals the form saves', async () => {
+    await wallet()
+    await db.insert(schema.accounts).values([
+      {
+        id: OTHER,
+        walletId: WALLET,
+        name: 'Miles',
+        color: '#fff',
+        currency: 'pts',
+        created: new Date(),
+      },
+      {
+        id: DELETED,
+        walletId: WALLET,
+        name: 'Old miles',
+        color: '#fff',
+        currency: 'pts',
+        created: new Date(),
+        deleted: true,
+      },
+    ])
+
+    await db.transaction(async (tx) => {
+      await renameCurrency(tx, WALLET, 'pts', 'Points')
+      await writeAccount(
+        tx,
+        ACCOUNT,
+        {
+          name: 'Card',
+          color: '#fff',
+          currency: 'Points',
+          rate: 1,
+          decimals: 1,
+        },
+        null,
+      )
+    })
+
+    expect(await currencies()).toEqual({
+      [ACCOUNT]: ['Points', 1],
+      [OTHER]: ['Points', 1],
+      [DELETED]: ['pts', 2],
+    })
+  })
+
+  it("renames the wallet's main currency when it is that currency", async () => {
+    await wallet()
+
+    await db.transaction((tx) => renameCurrency(tx, WALLET, 'CHF', 'Franc'))
+
+    const [row] = await db
+      .select({ currency: schema.wallets.currency })
+      .from(schema.wallets)
+    expect(row?.currency).toBe('Franc')
+    expect(await currencies()).toEqual({ [ACCOUNT]: ['Franc', 2] })
   })
 })

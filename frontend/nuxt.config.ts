@@ -274,6 +274,7 @@ export default defineNuxtConfig({
         'material-symbols:photo-camera-outline-rounded',
         'material-symbols:undo-rounded',
         'material-symbols:filter-alt-off-outline-rounded',
+        'material-symbols:filter-list-off-rounded',
         'material-symbols:sort-by-alpha-rounded',
         'material-symbols:cloud-done-outline-rounded',
         'material-symbols:cloud-download-outline-rounded',

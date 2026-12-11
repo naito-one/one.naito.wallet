@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { effectScope, ref } from 'vue'
-import { createMemoryHistory, createRouter } from 'vue-router'
+import {
+  createMemoryHistory,
+  createRouter,
+  type NavigationGuard,
+} from 'vue-router'
 import { createModalHistory } from './modalHistory'
 
 /**
@@ -15,8 +19,9 @@ function browserLikeHistory() {
 
 /**
  * @param history Where the tab already is, such as after a reload. The first navigation goes to `/page`
+ * @param guard Runs before the modal history's own guard, like the app's route middleware
  */
-async function setup(history = browserLikeHistory()) {
+async function setup(history = browserLikeHistory(), guard?: NavigationGuard) {
   const fresh = history.location === ''
   const router = createRouter({
     history,
@@ -25,6 +30,9 @@ async function setup(history = browserLikeHistory()) {
       component: {},
     })),
   })
+  if (guard) {
+    router.beforeEach(guard)
+  }
   const modalHistory = createModalHistory(router)
   if (fresh) {
     await router.push('/start')
@@ -154,6 +162,29 @@ describe('modal history', () => {
     await back()
     expect(path()).toBe('/page')
     expect(form.open.value).toBe(false)
+    await back()
+    expect(path()).toBe('/start')
+  })
+
+  it('following a link out of a modal that a guard redirects still lets Back return to the page in one press', async () => {
+    const { router, modalHistory, modal, back, path } = await setup(
+      undefined,
+      (to) => {
+        if (to.path === '/other' && !to.query.q) {
+          return { path: '/other', query: { q: 'kept' }, replace: true }
+        }
+      },
+    )
+    const form = modal()
+
+    form.open.value = true
+    await modalHistory.idle()
+    await router.push('/other')
+    await modalHistory.idle()
+    expect(router.currentRoute.value.fullPath).toBe('/other?q=kept')
+
+    await back()
+    expect(path()).toBe('/page')
     await back()
     expect(path()).toBe('/start')
   })

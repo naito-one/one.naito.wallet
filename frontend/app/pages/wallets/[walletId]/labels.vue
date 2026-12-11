@@ -4,6 +4,7 @@ import { matchesSearch } from '~/utils'
 
 definePageMeta({
   layout: 'wallet',
+  rememberQuery: true,
 })
 
 const route = useRoute()
@@ -16,8 +17,8 @@ const { labels, query } = useWalletLabels(walletId)
 
 const loading = useFirstSync(['labels'], query)
 
-const text = ref('')
-const sort = ref<'name' | 'recent'>('name')
+const text = useQueryParam('q', '')
+const sort = useQueryParam('sort', 'name', ['name', 'recent'] as const)
 
 const sortItems = computed(() =>
   (['name', 'recent'] as const).map((value) => ({

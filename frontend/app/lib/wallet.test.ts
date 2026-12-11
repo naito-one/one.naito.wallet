@@ -9,6 +9,7 @@ import {
   type Row,
   type SyncTableName,
 } from '~/sync/registry'
+import { renameCurrency } from './accounts'
 import { defaultCategoryId } from './categories'
 import { occurrenceId, occurrencesFrom } from './recurrence'
 import { remapWallet, updateWallet } from './wallet'
@@ -431,6 +432,22 @@ describe('changing the main currency of a wallet', () => {
         5,
       ),
     )
+
+    expect(await rateOf(schema.wallets, WALLET)).toBe(2)
+  })
+
+  it('keeps the rate of a main currency the user renamed', async () => {
+    await wallet()
+
+    await db.transaction(async (tx) => {
+      await renameCurrency(tx, WALLET, 'CHF', 'Franc')
+      await updateWallet(
+        tx,
+        WALLET,
+        { name: 'Wallet', currency: 'Franc', decimals: 2 },
+        5,
+      )
+    })
 
     expect(await rateOf(schema.wallets, WALLET)).toBe(2)
   })
