@@ -22,13 +22,9 @@ async function copyLink() {
 }
 
 /**
- * True if the device has a share sheet, as in the apps and most phone browsers
+ * Only the apps open the share sheet. Firefox on Android keeps reopening its share sheet, so the web copies the link instead
  */
-const canShare = ref(false)
-onMounted(async () => {
-  const { Share } = await import('@capacitor/share')
-  canShare.value = (await Share.canShare()).value
-})
+const canShare = Boolean(import.meta.native)
 
 const failed = useErrorToast()
 async function shareLink() {
@@ -38,11 +34,6 @@ async function shareLink() {
       dialogTitle: t('components.shareGreetingModal.share'),
     })
   } catch (e) {
-    // Firefox on Android never settles a dismissed share. It then refuses every later share as still in progress
-    if (e instanceof DOMException && e.name === 'InvalidStateError') {
-      await copyLink()
-      return
-    }
     failed(t('components.shareGreetingModal.shareFailed'), e)
   }
 }
