@@ -49,7 +49,12 @@ const priceFormatted = computed(() =>
           date: trialEnd.toLocaleDateString(localeProperties.language),
         })
       }}</span>
-      <i18n-t v-else keypath="components.alertUsingOffline.base" tag="span">
+      <i18n-t
+        scope="global"
+        v-else
+        keypath="components.alertUsingOffline.base"
+        tag="span"
+      >
         <template v-slot:forever>
           <NaitoOneLink
             page="commitments"

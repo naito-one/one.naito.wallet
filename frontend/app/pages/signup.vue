@@ -94,10 +94,9 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       invite,
     )
 
-    await navigateTo(await firstPage())
-    // after navigating, because leaving a page closes its modals
-    void keepStorage()
-    welcome(openBetaEnd, freeMonths)
+    await navigateTo(await firstPage(freeMonths))
+    // after navigating, because leaving a page closes its modals. The toast waits for the modal, so they don't show at once
+    void keepStorage().finally(() => welcome(openBetaEnd, freeMonths))
   } catch (e) {
     failed(t('pages.signup.failed'), withLaunchDate(e))
   } finally {
@@ -122,9 +121,12 @@ function withLaunchDate(e: unknown): unknown {
 /**
  * Get the page to open after signup
  *
- * A new account has no paid time, so we show where to add it, unless the user came from a link to another page or the server takes no payments
+ * A new account has no paid time, so we show where to add it, unless the user came from a link to another page, the server takes no payments, or an open beta seat gave free months
  */
-async function firstPage(): Promise<string> {
+async function firstPage(freeMonths: number | null): Promise<string> {
+  if (freeMonths !== null) {
+    return afterLogin.value
+  }
   // the store apps would send it to the paywall right after anyway
   if (buildStore) {
     return '/paywall'
@@ -226,7 +228,11 @@ onMounted(() => {
       <UFormField name="noRecovery">
         <UCheckbox required v-model="state.noRecovery" size="xl" class="mt-2">
           <template #label>
-            <i18n-t keypath="pages.signup.form.noRecovery" tag="span">
+            <i18n-t
+              scope="global"
+              keypath="pages.signup.form.noRecovery"
+              tag="span"
+            >
               <template v-slot:more>
                 <NaitoOneLink
                   page="noPasswordRecovery"
@@ -242,7 +248,11 @@ onMounted(() => {
       <UFormField name="acceptTerms">
         <UCheckbox required v-model="state.acceptTerms" size="xl" class="mt-2">
           <template #label>
-            <i18n-t keypath="pages.signup.form.acceptTerms" tag="span">
+            <i18n-t
+              scope="global"
+              keypath="pages.signup.form.acceptTerms"
+              tag="span"
+            >
               <template v-slot:terms>
                 <NaitoOneLink page="terms">{{
                   $t('general.termsOfService')

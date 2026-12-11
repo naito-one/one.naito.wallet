@@ -41,6 +41,7 @@ import {
 import { forgetHomeSnapshot } from './homeSnapshot'
 import { resetPreferences } from './preferences'
 import { forgetSyncReminder } from './syncReminder'
+import { claimDebugLog, forgetDebugLog } from './debugLog'
 import { fromBase64, toBase64 } from '../utils'
 
 export interface Session {
@@ -339,6 +340,7 @@ export async function startSession(
   if (stored.value && stored.value.userId !== issued.userId) {
     await localData?.clear()
   }
+  claimDebugLog(issued.userId)
   clearDomainKeys()
   forgetSyncReminder()
   remember(
@@ -643,6 +645,7 @@ export async function logout() {
     : undefined
   try {
     await endSession()
+    forgetDebugLog()
   } finally {
     await ending
   }

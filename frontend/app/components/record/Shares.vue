@@ -200,6 +200,7 @@ function creatable(search: string) {
     <!-- the line keeps its height while the part can't be read, so the buttons below don't move -->
     <p v-if="rows.length > 0" class="text-muted mt-2 min-h-5 text-sm">
       <i18n-t
+        scope="global"
         v-if="unsignedPart !== null && currency"
         keypath="components.recordShares.part"
         tag="span"

@@ -463,6 +463,7 @@ async function onSubmit() {
           <UCheckbox required v-model="state.accept" size="xl">
             <template #label>
               <i18n-t
+                scope="global"
                 keypath="components.depositModal.acceptTerms.base"
                 tag="span"
               >

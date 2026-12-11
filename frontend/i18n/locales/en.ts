@@ -68,7 +68,7 @@ export default {
      * Shown when signing up during the open beta once every seat of it is taken. {date} is the launch date, when the open beta ends and signing up opens again
      */
     openBetaFull:
-      'Every open beta seat is taken. Come back on {date}, when Naito Wallet launches!',
+      "We're sorry, every open beta seat is taken. Come back on {date}, when Naito Wallet launches!",
     /**
      * Shown when cancelling a Bitcoin top-up whose payment was already sent
      */
@@ -166,6 +166,15 @@ export default {
        */
       description:
         'Until {date}, please report any issues or share comments with the feedback button at the top left. Enjoy Naito Wallet!',
+      /**
+       * Title of the toast shown once after signing up during the open beta, to an account that got free months
+       */
+      seatTitle: 'Thanks for being one of our first testers!',
+      /**
+       * Body of the toast shown once after signing up during the open beta, to an account that got free months. The feedback button is a square icon button at the top of the screen, which opens the support page. {n} is how many months the account got for free, {date} is when the open beta ends
+       */
+      seatDescription:
+        'As thanks, your account is free for {n} month. Until {date}, please report any issues or share comments with the feedback button at the top left. | As thanks, your account is free for {n} months. Until {date}, please report any issues or share comments with the feedback button at the top left.',
     },
     updateToast: {
       /**
@@ -194,17 +203,6 @@ export default {
        * Button of the update toast in the store apps, which opens the app's page in the store
        */
       update: 'Update',
-    },
-    seatToast: {
-      /**
-       * Title of the toast shown once after signing up, to one of the first accounts of the open beta, which got free months
-       */
-      title: 'Thanks for being one of our first testers!',
-      /**
-       * Body of the toast shown once after signing up, to one of the first accounts of the open beta. {n} is how many months the account got for free
-       */
-      description:
-        'As thanks, your account is free for {n} month. | As thanks, your account is free for {n} months.',
     },
     /**
      * Tooltip of the link to the Naito Wallet documentation about sharing safely, section about secure channels, on the greeting page and in the greeting link modal
@@ -3574,9 +3572,45 @@ export default {
     },
     navFeedback: {
       /**
-       * Tooltip of the header button shown during the open beta, which opens the support page in a new tab so the user can send feedback
+       * Tooltip of the header button shown during the open beta, which opens a modal explaining how to report a problem or send feedback
        */
       tooltip: 'Send us feedback during the beta!',
+      /**
+       * Title of the modal the feedback button opens during the open beta
+       */
+      title: 'Beta feedback',
+      /**
+       * First paragraph of the feedback modal, above its three steps
+       */
+      description:
+        'Thank you for helping us during the beta! Right after something goes wrong:',
+      /**
+       * First step of the feedback modal
+       */
+      screenshot: 'Take a screenshot of the problem.',
+      /**
+       * Second step of the feedback modal, above the button that downloads the debug report. The report is a file listing what the app did lately and the state of the device's data, without its content
+       */
+      report:
+        'If you agree to expose which account is yours, download the debug report. It does not hold any personnal data but we can identify which account is yours. Feel free to check for yourself what it contains before sending.',
+      /**
+       * Label of the button in the feedback modal that downloads the debug report
+       */
+      download: 'Download debug report',
+      /**
+       * Third step of the feedback modal, above the button opening the support page
+       */
+      send: 'Send both to our support and explain what went wrong and what you did.',
+      wentWell:
+        'Nothing went wrong? Good to hear! Feel free to also send us your questions, feedback and feature requests!',
+      /**
+       * Label of the button in the feedback modal that opens the support page in a new tab
+       */
+      contact: 'Contact support',
+      /**
+       * Title of the error notification shown when the debug report could not be built or saved. Its description says why
+       */
+      downloadFailed: "Couldn't download the debug report",
     },
     navLogin: {
       /**

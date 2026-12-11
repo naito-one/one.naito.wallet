@@ -32,6 +32,7 @@ useModalHistory(open)
         <p>{{ $t(`components.settingsBackupModal.${platform}.what`) }}</p>
         <p>{{ $t('components.settingsBackupModal.contents') }}</p>
         <i18n-t
+          scope="global"
           :keypath="`components.settingsBackupModal.${platform}.encryption`"
           tag="p"
         >

@@ -184,6 +184,7 @@ async function onConfirm() {
           </p>
           <!-- list everyone keeping access, so the user can spot a replayed known user -->
           <i18n-t
+            scope="global"
             v-if="withOthers.length"
             keypath="components.shareForgetModal.verify"
             tag="p"

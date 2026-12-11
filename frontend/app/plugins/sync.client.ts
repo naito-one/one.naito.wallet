@@ -33,6 +33,7 @@ import {
   untrustedSession,
 } from '~/lib/session'
 import { refreshSubscription, subscription } from '~/lib/subscription'
+import { record } from '~/lib/debugLog'
 import { claimLocalData, detachFromAccount } from '~/lib/wallet'
 import * as codec from '~/sync/codec'
 import { SyncEngine } from '~/sync/engine'
@@ -227,6 +228,17 @@ export default defineNuxtPlugin(async () => {
   // device settings are shared by every tab
   window.addEventListener('storage', onPreferencesStorage)
   window.addEventListener('storage', onSyncReminderStorage)
+
+  watch(
+    () => {
+      const { liveStreams, sessionEnded, accountInactive, accountSuspended } =
+        engine.status
+      return `live streams ${liveStreams}, session ended ${sessionEnded}, inactive ${accountInactive}, suspended ${accountSuspended}`
+    },
+    (state) => record('sync', state),
+    { immediate: true },
+  )
+  watch(leaderEpoch, (epoch) => record('sync', `leader epoch ${epoch}`))
 
   // when the leader tab goes away, the engine's live queries silently stop receiving writes, so we restart it. `liveIncrementalQuery` follows `leaderEpoch` by itself
   watch(leaderEpoch, () => {

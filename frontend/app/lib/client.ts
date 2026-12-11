@@ -285,6 +285,16 @@ export namespace health {
          * Version of the app the server runs, from the root package.json
          */
         version: string
+
+        /**
+         * When the open beta ends. Null outside the open beta. Public, so the app shows the beta's support button before anyone logs in
+         */
+        openBetaEnd: string | null
+
+        /**
+         * The server's clock, so a debug report shows how far the device's clock is off
+         */
+        now: string
     }
 
     export class ServiceClient {
@@ -296,7 +306,7 @@ export namespace health {
         }
 
         /**
-         * Answer 200 once the server serves requests, with the version it runs. Encore serves nothing until every module has loaded, and database.ts migrates while it loads
+         * Answer 200 once the server serves requests, with the version it runs and the open beta's end. Encore serves nothing until every module has loaded, and database.ts migrates while it loads
          * 
          * We don't query Postgres. A database outage must not take the container out of the proxy, because the app keeps working offline
          */
@@ -806,11 +816,6 @@ export namespace users {
          * The stores the server can read subscriptions from
          */
         stores: lib.StoreName[]
-
-        /**
-         * When the open beta ends. Null outside the open beta
-         */
-        openBetaEnd: string | null
 
         /**
          * End of the time paid for, through the website or a store. Null if the user never paid

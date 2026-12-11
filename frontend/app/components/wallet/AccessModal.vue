@@ -161,6 +161,7 @@ async function onConfirm() {
           }}
         </p>
         <i18n-t
+          scope="global"
           v-if="!alone"
           keypath="components.walletAccessModal.verify"
           tag="p"

@@ -46,6 +46,7 @@ async function shareLink() {
     <template #body>
       <section class="flex flex-col gap-6">
         <i18n-t
+          scope="global"
           keypath="components.shareGreetingModal.description.base"
           tag="p"
         >

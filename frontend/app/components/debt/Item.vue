@@ -88,6 +88,7 @@ const date = computed(() => {
         class="shrink-0 font-medium"
       />
       <i18n-t
+        scope="global"
         v-if="shownProjection !== undefined"
         :keypath="
           projection?.capped

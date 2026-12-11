@@ -123,7 +123,11 @@ async function onConfirm() {
           }}
         </p>
         <!-- list everyone keeping access, so the user can spot a replayed known user -->
-        <i18n-t keypath="components.shareRekeyModal.verify" tag="p">
+        <i18n-t
+          scope="global"
+          keypath="components.shareRekeyModal.verify"
+          tag="p"
+        >
           <template v-slot:more>
             <NaitoOneLink
               page="knownUsers"

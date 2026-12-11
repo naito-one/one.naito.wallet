@@ -81,7 +81,11 @@ async function onDelete() {
             {{ $t('general.accountDeletion.appleSubscription') }}
           </li>
         </ul>
-        <i18n-t keypath="components.settingsDeleteAccountModal.backup" tag="p">
+        <i18n-t
+          scope="global"
+          keypath="components.settingsDeleteAccountModal.backup"
+          tag="p"
+        >
           <template v-slot:portability>
             <NaitoOneLink
               page="leaving"

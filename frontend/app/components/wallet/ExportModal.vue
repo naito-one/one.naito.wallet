@@ -182,6 +182,7 @@ async function onExport() {
       </p>
 
       <i18n-t
+        scope="global"
         v-if="item"
         :keypath="`components.walletExportModal.elsewhere.${filter ? 'all' : 'filtered'}.base`"
         tag="p"

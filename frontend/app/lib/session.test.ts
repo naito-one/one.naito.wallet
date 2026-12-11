@@ -316,18 +316,27 @@ afterEach(async () => {
   vi.restoreAllMocks()
 })
 
+/**
+ * How many items the account keeps in `localStorage`. The debug log outlives a session the server ended, so it can tell support why
+ */
+function accountItems(): number {
+  return [...storage.keys()].filter(
+    (key) => !key.startsWith('nt1:wallet:debugLog'),
+  ).length
+}
+
 describe('logout', () => {
   it('clears the session, the keys, the server token, local data and the home list snapshot', async () => {
     await signup(USERNAME, PASSWORD)
     claimWallet(WALLET)
     saveHomeSnapshot('build', session.value!.userId, [])
     expect(session.value?.username).toBe(USERNAME)
-    expect(storage.size).toBe(2)
+    expect(accountItems()).toBe(2)
 
     await logout()
 
     expect(session.value).toBeNull()
-    expect(storage.size).toBe(0)
+    expect(accountItems()).toBe(0)
     expect(getUserKey()).toBeUndefined()
     expect(getDomainKey(WALLET)).toBeUndefined()
     expect(server.tokens.size).toBe(0)
@@ -342,7 +351,7 @@ describe('logout', () => {
     await logout()
 
     expect(session.value).toBeNull()
-    expect(storage.size).toBe(0)
+    expect(accountItems()).toBe(0)
     expect(getUserKey()).toBeUndefined()
     expect(local.clear).toHaveBeenCalledOnce()
     expect(error).toHaveBeenCalled()
@@ -355,7 +364,7 @@ describe('logout', () => {
 
     await expect(logout()).rejects.toThrow(/worker gone/)
 
-    expect(storage.size).toBe(1)
+    expect(accountItems()).toBe(1)
     expect(session.value).toBeNull()
     expect(getUserKey()).toBeUndefined()
   })
@@ -395,7 +404,7 @@ describe('login', () => {
     await expect(login(USERNAME, 'wrong')).rejects.toThrow(/authentication key/)
 
     expect(session.value).toBeNull()
-    expect(storage.size).toBe(0)
+    expect(accountItems()).toBe(0)
     expect(getUserKey()).toBeUndefined()
   })
 
@@ -523,7 +532,7 @@ describe('authenticatedFetch', () => {
     expect(response.status).toBe(401)
     await told
     expect(session.value).toBeNull()
-    expect(storage.size).toBe(0)
+    expect(accountItems()).toBe(0)
     expect(local.clear).toHaveBeenCalledOnce()
   })
 })
@@ -549,7 +558,7 @@ describe('endRefusedSession', () => {
     expect(local.clear).not.toHaveBeenCalled()
     expect(session.value).toBeNull()
     expect(lockedSession.value).toBeNull()
-    expect(storage.size).toBe(0)
+    expect(accountItems()).toBe(0)
     expect(accountDeleted.value).toBe(true)
     expect(loggedOutElsewhere.value).toBe(false)
   })
@@ -637,7 +646,7 @@ describe('checkSession', () => {
 
     expect(reloaded.lockedSession.value).toBeNull()
     expect(reloaded.loggedOutElsewhere.value).toBe(true)
-    expect(storage.size).toBe(0)
+    expect(accountItems()).toBe(0)
     expect(local.clear).toHaveBeenCalledOnce()
   })
 
@@ -667,7 +676,7 @@ describe('discardUntrusted', () => {
 
     await reloaded.discardUntrusted()
 
-    expect(storage.size).toBe(0)
+    expect(accountItems()).toBe(0)
     expect(server.tokens.size).toBe(0)
     expect(local.clear).toHaveBeenCalledOnce()
   })

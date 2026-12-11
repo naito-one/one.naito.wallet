@@ -121,7 +121,11 @@ const forgetting = ref(false)
       icon="material-symbols:info-outline-rounded"
     >
       <template #description>
-        <i18n-t keypath="pages.wallets-walletId-import.newWallet" tag="span">
+        <i18n-t
+          scope="global"
+          keypath="pages.wallets-walletId-import.newWallet"
+          tag="span"
+        >
           <template v-slot:home>
             <ULink class="text-primary underline" to="/">{{
               $t('pages.wallets-walletId-import.homePage')

@@ -184,17 +184,6 @@ export default {
        */
       update: 'अपडेट करें',
     },
-    seatToast: {
-      /**
-       * Title of the toast shown once after signing up, to one of the first accounts of the open beta, which got free months
-       */
-      title: 'हमारे पहले टेस्टरों में शामिल होने के लिए धन्यवाद!',
-      /**
-       * Body of the toast shown once after signing up, to one of the first accounts of the open beta. {n} is how many months the account got for free
-       */
-      description:
-        'धन्यवाद के रूप में आपका खाता {n} महीने के लिए मुफ़्त है। | धन्यवाद के रूप में आपका खाता {n} महीने के लिए मुफ़्त है।',
-    },
     /**
      * Tooltip of the link to the Naito Wallet documentation about sharing safely, section about secure channels, on the greeting page and in the greeting link modal
      *

@@ -84,10 +84,6 @@ interface CurrentUser extends Payment {
    * The stores the server can read subscriptions from
    */
   stores: StoreName[]
-  /**
-   * When the open beta ends. Null outside the open beta
-   */
-  openBetaEnd: Date | null
 }
 
 interface PublishedKeysParams {
@@ -311,7 +307,6 @@ export const getCurrent = api(
       ),
       providers: PROVIDERS.filter(providerConfigured),
       stores: STORES.filter(storeConfigured),
-      openBetaEnd: openBetaEnd(now),
     }
   },
 )

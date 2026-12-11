@@ -229,6 +229,7 @@ const notice = computed<Notice>(() => {
       />
       <!-- the payment may have gone through all the same, and support can give a receipt for it -->
       <i18n-t
+        scope="global"
         v-else
         keypath="components.depositResult.receipt.base"
         tag="p"

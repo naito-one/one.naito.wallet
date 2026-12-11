@@ -181,17 +181,6 @@ export default {
        */
       update: 'تحديث',
     },
-    seatToast: {
-      /**
-       * Title of the toast shown once after signing up, to one of the first accounts of the open beta, which got free months
-       */
-      title: 'شكرًا لكونك من أوائل المختبرين!',
-      /**
-       * Body of the toast shown once after signing up, to one of the first accounts of the open beta. {n} is how many months the account got for free
-       */
-      description:
-        'شكرًا لك، حسابك مجاني لمدة {n} شهر. | شكرًا لك، حسابك مجاني لمدة شهر واحد. | شكرًا لك، حسابك مجاني لمدة شهرين. | شكرًا لك، حسابك مجاني لمدة {n} أشهر. | شكرًا لك، حسابك مجاني لمدة {n} شهرًا. | شكرًا لك، حسابك مجاني لمدة {n} شهر.',
-    },
     /**
      * Tooltip of the link to the Naito Wallet documentation about sharing safely, section about secure channels, on the greeting page and in the greeting link modal
      *

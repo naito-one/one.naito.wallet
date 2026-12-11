@@ -16,6 +16,9 @@ useHead({
 </script>
 <template>
   <main class="flex w-full pt-[env(safe-area-inset-top)] pb-(--safe-bottom)">
+    <div class="fixed top-[env(safe-area-inset-top)] left-0 z-20 p-6">
+      <ClientOnly><NavFeedback /></ClientOnly>
+    </div>
     <slot />
   </main>
 </template>

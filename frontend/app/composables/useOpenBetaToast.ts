@@ -14,22 +14,22 @@ export default function useOpenBetaToast() {
     if (!openBetaEnd) {
       return
     }
-    if (freeMonths !== null) {
-      toast.add({
-        title: t('general.seatToast.title'),
-        description: t('general.seatToast.description', freeMonths),
-        color: 'info',
-        icon: 'i-material-symbols-celebration-outline-rounded',
-        duration: 10000,
-      })
-    }
+    const date = new Date(openBetaEnd).toLocaleDateString(
+      localeProperties.value.language,
+    )
     toast.add({
-      title: t('general.openBetaToast.title'),
-      description: t('general.openBetaToast.description', {
-        date: new Date(openBetaEnd).toLocaleDateString(
-          localeProperties.value.language,
-        ),
-      }),
+      title:
+        freeMonths === null
+          ? t('general.openBetaToast.title')
+          : t('general.openBetaToast.seatTitle'),
+      description:
+        freeMonths === null
+          ? t('general.openBetaToast.description', { date })
+          : t(
+              'general.openBetaToast.seatDescription',
+              { n: freeMonths, date },
+              freeMonths,
+            ),
       color: 'info',
       icon: 'i-material-symbols-feedback-outline-rounded',
       duration: 10000,

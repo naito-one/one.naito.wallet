@@ -1997,6 +1997,7 @@ watch(
           >
             <template v-if="recordOfPlanned" #description>
               <i18n-t
+                scope="global"
                 keypath="components.recordFormModal.recurrenceFromPlanned.base"
                 tag="span"
               >

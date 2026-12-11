@@ -448,7 +448,11 @@ async function onConfirm() {
         <UFormField name="noRecovery" v-if="!untrusted">
           <UCheckbox required v-model="state.noRecovery" size="xl" class="mt-2">
             <template #label>
-              <i18n-t keypath="pages.signup.form.noRecovery" tag="span">
+              <i18n-t
+                scope="global"
+                keypath="pages.signup.form.noRecovery"
+                tag="span"
+              >
                 <template v-slot:more>
                   <NaitoOneLink
                     page="noPasswordRecovery"
@@ -554,6 +558,7 @@ async function onConfirm() {
       <div v-if="confirming" class="flex flex-col gap-3">
         <!-- we list everyone who keeps access, because the server could swap a peer for an old known-users entry whose keys it knows -->
         <i18n-t
+          scope="global"
           v-if="shared.length > 0"
           keypath="pages.settings.changePassword.confirm.verify"
           tag="p"
@@ -593,6 +598,7 @@ async function onConfirm() {
                 }}
               </p>
               <i18n-t
+                scope="global"
                 keypath="general.takeOverWarning"
                 tag="p"
                 class="mt-2 font-semibold"

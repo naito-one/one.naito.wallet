@@ -185,17 +185,6 @@ export default {
        */
       update: 'Actualizar',
     },
-    seatToast: {
-      /**
-       * Title of the toast shown once after signing up, to one of the first accounts of the open beta, which got free months
-       */
-      title: '¡Gracias por ser de nuestros primeros probadores!',
-      /**
-       * Body of the toast shown once after signing up, to one of the first accounts of the open beta. {n} is how many months the account got for free
-       */
-      description:
-        'Como agradecimiento, su cuenta es gratis durante {n} mes. | Como agradecimiento, su cuenta es gratis durante {n} meses.',
-    },
     /**
      * Tooltip of the link to the Naito Wallet documentation about sharing safely, section about secure channels, on the greeting page and in the greeting link modal
      *

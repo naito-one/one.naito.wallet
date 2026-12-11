@@ -426,6 +426,10 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Storing who did what, to find abusive accounts.** The live view needs an account and its request counts, which is exactly what the totals must never hold, so it lives in the server's memory for 15 minutes and is gone at the next deploy.
 
+**Scrubbing ids out of the debug report.** The report a beta user downloads for support holds their user id and the ids of their wallets and rows, which ties the support ticket to the account, against what proof codes avoid. Without the ids, support can't compare the device with the server's rows, which is how most sync bugs are found. The modal says the report identifies the account, and the user decides whether to send it. **Keeping error messages whole** was rejected: Postgres quotes values in some messages, and live queries inline their params into the SQL, so every quoted text is replaced, and some table and column names are lost with it.
+
+**Recording the debug log outside the open beta.** It costs a write to `localStorage` per second of activity at most, but nobody would read it. It can be turned on for everyone if the beta shows it is worth it.
+
 ---
 
 ### Importing rows

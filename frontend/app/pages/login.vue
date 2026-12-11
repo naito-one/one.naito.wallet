@@ -69,9 +69,8 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     }
 
     await navigateTo(afterLogin.value)
-    // after navigating, because leaving a page closes its modals
-    void keepStorage()
-    welcome(openBetaEnd)
+    // after navigating, because leaving a page closes its modals. The toast waits for the modal, so they don't show at once
+    void keepStorage().finally(() => welcome(openBetaEnd))
   } catch (e) {
     failed(t('pages.login.failed'), e)
   } finally {

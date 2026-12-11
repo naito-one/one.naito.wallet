@@ -94,7 +94,12 @@ async function onConfirm() {
             })
           }}
         </p>
-        <i18n-t keypath="general.takeOverWarning" tag="p" class="font-semibold">
+        <i18n-t
+          scope="global"
+          keypath="general.takeOverWarning"
+          tag="p"
+          class="font-semibold"
+        >
           <template v-slot:more>
             <NaitoOneLink
               page="keyRotations"
@@ -106,6 +111,7 @@ async function onConfirm() {
         <!-- we list everyone who keeps access, because the server could swap a peer for an old known-users entry whose keys it knows -->
         <template v-if="issued.length > 0">
           <i18n-t
+            scope="global"
             keypath="components.walletTakeOverRotationModal.verify"
             tag="p"
           >
