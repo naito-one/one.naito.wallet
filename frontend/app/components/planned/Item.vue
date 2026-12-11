@@ -105,10 +105,7 @@ const pending = computed(() => Math.min(99, props.planned.pending.length))
       />
       <span
         v-if="date"
-        :class="[
-          'text-sm',
-          planned.overdue ? 'text-red-700 dark:text-red-400' : 'text-muted',
-        ]"
+        :class="['text-sm', planned.overdue ? 'text-warning' : 'text-muted']"
         >{{ date }}</span
       >
     </div>

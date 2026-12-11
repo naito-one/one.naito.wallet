@@ -239,7 +239,13 @@ async function onToggleArchived() {
           <span :class="occurrence.dismissed ? 'text-muted line-through' : ''">
             {{ dateLabel(occurrence.date) }}
           </span>
-          <span class="text-muted">
+          <span
+            :class="
+              occurrence.dismissed || occurrence.future
+                ? 'text-muted'
+                : 'text-warning'
+            "
+          >
             {{
               occurrence.dismissed
                 ? $t('pages.wallets-walletId-planned-plannedId.dismissed')
