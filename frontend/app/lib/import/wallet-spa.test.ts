@@ -499,8 +499,7 @@ describe('a wallet-spa planned payment', () => {
   it('keeps its labels, and its schedule in the zone of this device and in the form the record form writes', () => {
     const contents = contentsOf(file([planned()]))
     const row = contentRows(contents, 'planned')[0]!
-    expect(row.name).toBe('Rent')
-    expect(row.description).toBe('landlord')
+    expect(row.description).toBe('Rent')
     expect(row.startDate).toEqual(new Date(JULY))
     expect(row.recurrenceRule).toBe('FREQ=MONTHLY')
     expect(row.timezone).toBe('Europe/Zurich')

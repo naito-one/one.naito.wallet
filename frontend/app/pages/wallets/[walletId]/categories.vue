@@ -1,7 +1,16 @@
 <script setup lang="ts">
-// TODO: placeholder interface. the tree, the modals and their logic work. the layout, the icon picker and the per-row create and delete buttons are still to be designed
-import type * as schema from '~/db/schema'
-import { categoriesMatching, type CategoryNode } from '~/lib/categories'
+import { and, asc, count, eq, getTableColumns, not } from 'drizzle-orm'
+import { routeWalletKey } from '~/composables/useMainCurrency'
+import { db, liveIncrementalQuery } from '~/db/database'
+import * as schema from '~/db/schema'
+import {
+  categoriesMatching,
+  categoryAncestors,
+  categoryTree,
+  defaultCategoryId,
+  MISSING_PATH,
+  type CategoryNode,
+} from '~/lib/categories'
 
 definePageMeta({
   layout: 'wallet',
@@ -12,75 +21,138 @@ const route = useRoute()
 
 // the global wallet middleware already checked that walletId is a UUID, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
+const wallet = inject(routeWalletKey)!
 
-const { categories, query } = useWalletCategories(walletId)
+// the categories with how many records each holds directly
+const query = liveIncrementalQuery(
+  () =>
+    db
+      .select({
+        ...getTableColumns(schema.categories),
+        records: count(schema.records.id).as('records'),
+      })
+      .from(schema.categories)
+      .leftJoin(
+        schema.records,
+        and(
+          eq(schema.records.categoryId, schema.categories.id),
+          not(schema.records.deleted),
+        ),
+      )
+      .where(
+        and(
+          eq(schema.categories.walletId, walletId.value),
+          not(schema.categories.deleted),
+        ),
+      )
+      .groupBy(schema.categories.id)
+      .orderBy(asc(schema.categories.name)),
+  schema.categories.id,
+)
+
+const categories = computed(() => query.rows.value ?? [])
 
 const loading = useFirstSync(['categories'], query)
 
+const counts = computed(
+  () => new Map(categories.value.map((one) => [one.id, one.records])),
+)
+
+const locked = computed(() => {
+  const byId = new Map(categories.value.map((one) => [one.id, one]))
+  return new Set(
+    categories.value
+      .filter((one) => one.key)
+      .flatMap((one) => categoryAncestors(byId, one.id).map(({ id }) => id)),
+  )
+})
+
+const missingId = computed(() =>
+  wallet.value ? defaultCategoryId(wallet.value.idKey, MISSING_PATH) : null,
+)
+
 const text = useQueryParam('q', '')
 
-const shown = computed(() => categoriesMatching(categories.value, text.value))
+const roots = computed(() =>
+  categoryTree(categoriesMatching(categories.value, text.value)),
+)
 
-const editing = ref<schema.Category | null>(null)
+// the categories the wallet needs go last, so they aren't mistaken for the page's settings
+const ownRoots = computed(() => roots.value.filter((root) => !root.key))
+const neededRoots = computed(() => roots.value.filter((root) => root.key))
+
+const editing = ref<CategoryNode | null>(null)
 const editingOpen = useTargetModal(editing)
 
-const deleting = ref<schema.Category | null>(null)
+const deleting = ref<CategoryNode | null>(null)
 const deletingOpen = useTargetModal(deleting)
 
 const creating = ref(false)
 const parentId = ref<string | null>(null)
 
-function createRoot() {
-  parentId.value = null
+function create(parent: CategoryNode | null) {
+  parentId.value = parent?.id ?? null
   creating.value = true
-}
-
-function edit(category: CategoryNode) {
-  editing.value = category
-}
-
-// TODO: deleting is reached from the edit modal until each row carries its own buttons
-function remove(category: schema.Category) {
-  editing.value = null
-  deleting.value = category
 }
 </script>
 
 <template>
   <div
-    class="flex w-full grow flex-col items-center gap-4 p-3 pt-0! pb-20 sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6"
+    class="flex w-full grow flex-col items-center gap-2 p-3 pt-0! pb-20 sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6"
   >
-    <USkeleton v-if="loading && categories.length === 0" class="h-24 w-full" />
+    <h2 class="mb-2 text-center text-lg font-medium">
+      {{ $t('pages.wallets-walletId-categories.wallets-walletId-categories') }}
+    </h2>
+
+    <template v-if="loading && categories.length === 0">
+      <USkeleton class="h-14 w-full" />
+      <USkeleton class="h-14 w-full" />
+    </template>
 
     <p
-      v-if="categories.length > 0 && shown.length === 0"
-      class="text-muted text-center italic"
+      v-if="categories.length > 0 && roots.length === 0"
+      class="text-muted flex h-14 items-center justify-center text-center italic"
     >
       {{ $t('pages.wallets-walletId-categories.noMatch') }}
     </p>
 
     <CategoryTree
-      selectable
-      :tooltip="$t('general.editCategory')"
-      :categories="shown"
-      @select="edit"
+      :roots="ownRoots"
+      :counts="counts"
+      :locked="locked"
+      @edit="editing = $event"
+      @create="create"
+      @delete="deleting = $event"
     />
 
     <UTooltip
       arrow
       :text="$t('pages.wallets-walletId-categories.createTooltip')"
     >
-      <UButton block @click="createRoot">
+      <UButton class="mt-2" block @click="create(null)">
         {{ $t('general.createCategory') }}
       </UButton>
     </UTooltip>
+
+    <template v-if="neededRoots.length > 0">
+      <h3 class="text-muted mt-6 self-start text-sm font-medium">
+        {{ $t('pages.wallets-walletId-categories.needed') }}
+      </h3>
+      <CategoryTree
+        :roots="neededRoots"
+        :counts="counts"
+        :locked="locked"
+        @edit="editing = $event"
+        @create="create"
+        @delete="deleting = $event"
+      />
+    </template>
 
     <CategoryFormModal
       v-model:open="editingOpen"
       :wallet-id="walletId"
       :categories="categories"
       :category="editing"
-      @delete="remove"
     />
 
     <CategoryFormModal
@@ -95,6 +167,7 @@ function remove(category: schema.Category) {
       v-model:open="deletingOpen"
       :categories="categories"
       :category="deleting"
+      :missing-id="missingId"
     />
   </div>
 

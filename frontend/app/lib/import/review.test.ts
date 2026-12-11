@@ -235,7 +235,7 @@ describe('importing rows', () => {
     expect(await storedRecords()).toEqual([])
     const [planned] = await db.select().from(schema.planned)
     expect(planned).toMatchObject({
-      name: 'Rent',
+      description: 'Rent',
       payee: 'Landlord',
       value: '-900.000000000000000000',
       startDate: datetime,

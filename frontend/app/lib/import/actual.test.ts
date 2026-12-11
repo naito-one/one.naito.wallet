@@ -639,9 +639,8 @@ describe('an Actual schedule', () => {
 
     expect(rows).toEqual([
       expect.objectContaining({
-        name: 'Rent',
         payee: 'Landlord',
-        description: 'Flat #home',
+        description: 'Rent',
         value: '-1200',
         categoryId: categories.find((row) => row.name === 'Bills')!.id,
         toAccountId: null,
@@ -721,7 +720,6 @@ describe('an Actual schedule', () => {
     const [transfer] = rows
 
     expect(transfer).toMatchObject({
-      name: '',
       payee: null,
       value: '-50',
       categoryId: category('Transfers'),
@@ -757,10 +755,13 @@ describe('an Actual schedule', () => {
     const { planned: rows } = await planned({ schedules: [twice] })
 
     expect(
-      rows.map(({ name, recurrenceRule }) => ({ name, recurrenceRule })),
+      rows.map(({ description, recurrenceRule }) => ({
+        description,
+        recurrenceRule,
+      })),
     ).toEqual([
-      { name: 'Cleaning', recurrenceRule: 'FREQ=MONTHLY;BYMONTHDAY=15' },
-      { name: 'Cleaning', recurrenceRule: 'FREQ=MONTHLY;BYDAY=-1FR' },
+      { description: 'Cleaning', recurrenceRule: 'FREQ=MONTHLY;BYMONTHDAY=15' },
+      { description: 'Cleaning', recurrenceRule: 'FREQ=MONTHLY;BYDAY=-1FR' },
     ])
   })
 

@@ -352,7 +352,6 @@ function buildMoneyManager(
           : null,
       categoryId: categoryFor(type, repeat.ctgUid),
       debtId: null,
-      name: text(repeat.MEMO) ?? text(repeat.PAYEE) ?? '',
       // the user picks the currency of a repeat apart from its account
       value: signed(
         convertMoney(

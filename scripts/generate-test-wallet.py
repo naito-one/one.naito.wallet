@@ -52,13 +52,10 @@ for n in ["Side jobs", "Holidays", "Gaming PC", "Festival", "Moving"]:
 
 
 # --- planned payments -------------------------------------------------------
-# a record made from a planned payment doesn't show its name, so each one says what it is in its payee or its description
 # a payee is set only where the user could have picked another one. Taxes, Serafe or the half-fare travelcard can only go to one place
 
 
-def yearly_plans(
-    name, category, latest, rise, month, day, months_left, payee=None, description=None
-):
+def yearly_plans(description, category, latest, rise, month, day, months_left, payee=None):
     """One plan per calendar year, as when a price changes each January. The last one stays open
 
     Under three months left in the first year join the next year's plan"""
@@ -81,32 +78,29 @@ def yearly_plans(
             if y == NOW.year and months_left == 12
             else f"FREQ=MONTHLY;COUNT={count}"
         )
-        named = name if y == NOW.year else f"{name} {y}"
         plan(
-            named,
+            description if y == NOW.year else f"{description} {y}",
             PF,
             C(category),
             value,
             start,
             rule,
             payee,
-            description.format(y) if description else None,
         )
 
 
 salary = lambda d: earn(2432.10 / 1.02 ** (NOW.year - d.year))
 plan(
-    "Rent",
+    "Room rent",
     PF,
     C("Rent"),
     -820,
     first_after_start(1),
     "FREQ=MONTHLY",
     "Immo Lindenweg AG",
-    "Room rent",
 )
 yearly_plans(
-    "Health insurance",
+    "Basic health insurance",
     "Insurances",
     361.75,
     1.069,
@@ -114,17 +108,15 @@ yearly_plans(
     1,
     12,
     "Helvetia Care",
-    "Basic health insurance",
 )
 plan(
-    "Internet",
+    "Home fibre, my share",
     PF,
     C("Internet"),
     -49.90,
     first_after_start(28),
     "FREQ=MONTHLY",
     "Swisscom",
-    "Home fibre, my share",
     auto=True,
 )
 plan(
@@ -138,13 +130,12 @@ plan(
     auto=True,
 )
 plan(
-    "Bank package",
+    "Account package",
     PF,
     C("Charges, Fees"),
     -5,
     first_after_start(28),
     "FREQ=MONTHLY",
-    description="Account package",
     auto=True,
 )
 plan(
@@ -158,37 +149,32 @@ plan(
     auto=True,
 )
 plan(
-    "Gym",
+    "Gym membership",
     PF,
     C("Active sport, fitness"),
     -69,
     first_after_start(5),
     "FREQ=MONTHLY",
     "Fitpoint",
-    "Gym membership",
     skip={f"{y}-08" for y in YEARS} | {f"{y}-07" for y in YEARS if y % 2},
 )
-yearly_plans(
-    "Tax installment", "Taxes", 130, 1.13, 2, 10, 10, description="Tax installment {}"
-)
+yearly_plans("Tax installment", "Taxes", 130, 1.13, 2, 10, 10)
 plan(
-    "Serafe",
+    "Radio and TV fee",
     PF,
     C("TV, streaming"),
     -335,
     first_after_start(14, 2),
     "FREQ=YEARLY",
-    description="Radio and TV fee",
 )
 plan(
-    "Household insurance",
+    "Household contents and liability",
     PF,
     C("Property insurance"),
     -184.60,
     first_after_start(1, 3),
     "FREQ=YEARLY",
     "La Mobilière",
-    "Household contents and liability",
 )
 plan(
     "Half-fare travelcard",
@@ -197,17 +183,15 @@ plan(
     -190,
     first_after_start(8, 4),
     "FREQ=YEARLY",
-    description="Half-fare travelcard",
 )
 plan(
-    "Salary",
+    "Salary 60%",
     PF,
     C("Wage, invoices"),
     salary(NOW),
     first_after_start(25),
     "FREQ=MONTHLY",
     "Bergmann Books AG",
-    "Salary 60%",
     auto=True,
     amounts=salary,
 )
@@ -231,14 +215,13 @@ plan(
     None,
 )
 plan(
-    "Dentist",
+    "Check-up and filling",
     PF,
     C("Health care, doctor"),
     -286.50,
     NOW.date() + timedelta(days=16),
     None,
     "Dr. Keller dental practice",
-    "Check-up and filling",
 )
 
 # --- opening balances -------------------------------------------------------

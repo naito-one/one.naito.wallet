@@ -1794,11 +1794,6 @@ export default {
        */
       title: 'حذف الفئة «{name}»؟',
       /**
-       * Explanation in the delete modal, telling the user that a record must belong to a category so the ones in this category have to move to another
-       */
-      explanation:
-        'يجب نقل كل سجل ودفعة مخطّطة فيها إلى فئة أخرى. اختر وجهتها.',
-      /**
        * Label of the field choosing which category the records move to
        */
       destination: 'نقلها إلى',

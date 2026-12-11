@@ -1421,6 +1421,10 @@ export default {
        */
       upcoming: 'Still to come',
       /**
+       * Shown under the date of the next payment of a planned payment that validates itself. That payment becomes a record on its own when its date passes
+       */
+      upcomingAuto: 'Will get recorded automatically',
+      /**
        * Shown under the date of a payment that has come due and is waiting for the user to confirm it
        */
       waiting: 'Pending your approval',
@@ -1577,6 +1581,10 @@ export default {
        * Shown in place of the tree when no category matches the search
        */
       noMatch: 'No category matches.',
+      /**
+       * Heading of the section at the end of the categories page listing the categories the wallet needs, such as transfers and adjustments, which can't be deleted
+       */
+      needed: 'Needed by the wallet',
     },
     'wallets-walletId-labels': {
       /**
@@ -1785,9 +1793,28 @@ export default {
       named:
         'The wallet needs this category, and the app names it, so only its colour and icon can be changed.',
       /**
+       * Button beside the colour field of the category form, shown when the category's colour differs from the one of the category it sits under. Sets the colour to that one
+       */
+      parentColor: "Use parent's colour",
+      /**
        * Error toast shown when a category could not be saved
        */
       failed: 'Could not store the category',
+    },
+    categoryTreeNode: {
+      /**
+       * Tooltip of the button on a row of the categories page that creates a category inside that one
+       */
+      create: 'Add a sub-category',
+      /**
+       * Tooltip of the lock shown in place of the delete button on a category the wallet needs, such as transfers or adjustments
+       */
+      needed: "The wallet needs this category, so it can't be deleted",
+      /**
+       * Tooltip of the lock shown in place of the delete button on a category holding, somewhere under it, a category the wallet needs
+       */
+      holdsNeeded:
+        "A category inside it is needed by the wallet, so it can't be deleted",
     },
     categoryIconPicker: {
       /**
@@ -1810,12 +1837,32 @@ export default {
        */
       title: 'Delete the category "{name}"?',
       /**
-       * Explanation in the delete modal, telling the user that a record must belong to a category so the ones in this category have to move to another
+       * Shown in the delete modal above the list of the category's sub-categories, which are deleted with it
        */
-      explanation:
-        'Every record and planned payment in it has to move to another category. Choose where they go.',
+      branch: 'Its sub-categories are deleted too:',
       /**
-       * Label of the field choosing which category the records move to
+       * Label of the field choosing where the records of the deleted category and its sub-categories go, when they hold records but no planned payment. {n} is the number of records
+       */
+      movingRecords: 'Its record moves to | Its {n} records move to',
+      /**
+       * Label of the field choosing where the planned payments of the deleted category and its sub-categories go, when they hold planned payments but no record. {n} is the number of planned payments
+       */
+      movingPlanned:
+        'Its planned payment moves to | Its {n} planned payments move to',
+      /**
+       * Label of the field choosing where the records and planned payments of the deleted category and its sub-categories go. {records} is `records` and {planned} is `planned`
+       */
+      movingBoth: 'Its {records} and {planned} move to',
+      /**
+       * Number of records, inserted into `movingBoth`. {n} is the number
+       */
+      records: '{n} record | {n} records',
+      /**
+       * Number of planned payments, inserted into `movingBoth`. {n} is the number
+       */
+      planned: '{n} planned payment | {n} planned payments',
+      /**
+       * Title of the list choosing which category the records and planned payments move to
        */
       destination: 'Move them to',
       /**
@@ -2113,6 +2160,10 @@ export default {
        */
       validate: 'Record this payment',
       /**
+       * Title of the form, and label of the button opening it, when the next payment of a planned payment that validates itself is turned into a record before its date
+       */
+      validateEarly: 'Record this payment early',
+      /**
        * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
        */
       pastTitle: 'This date has passed',
@@ -2265,6 +2316,10 @@ export default {
        * Badge counting the payments of one planned payment that have come due and are waiting for the user to confirm them
        */
       waiting: '{n} waiting | {n} waiting | {n} waiting',
+      /**
+       * Badge on a planned payment whose payments become records on their own when their date passes. The user doesn't have to approve them
+       */
+      autoValidates: 'Auto validates',
     },
     filterBar: {
       /**

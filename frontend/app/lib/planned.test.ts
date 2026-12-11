@@ -141,7 +141,6 @@ const plan = (overrides: Partial<PlannedInput> = {}): PlannedInput => ({
   categoryId: '',
   debtId: null,
   labelIds: [],
-  name: 'Rent',
   value: '-1200.000000000000000000',
   payee: null,
   description: null,
@@ -1010,12 +1009,12 @@ describe('moving a start date', () => {
       writePlanned(
         tx,
         planned,
-        plan({ categoryId: groceries, name: 'Rent 2' }),
+        plan({ categoryId: groceries, description: 'Rent 2' }),
         MARCH,
       ),
     )
 
-    expect((await readPlanned(id)).name).toBe('Rent 2')
+    expect((await readPlanned(id)).description).toBe('Rent 2')
   })
 })
 
@@ -1029,7 +1028,6 @@ describe('making an existing record recurring', () => {
 
     const plannedId = await db.transaction((tx) =>
       makeRecordRecurring(tx, record, {
-        name: 'Rent',
         recurrenceRule: MONTHLY,
         autoValidate: false,
       }),
@@ -1068,7 +1066,6 @@ describe('making an existing record recurring', () => {
 
     const plannedId = await db.transaction((tx) =>
       makeRecordRecurring(tx, arriving, {
-        name: 'Pocket money',
         recurrenceRule: MONTHLY,
         autoValidate: false,
       }),
@@ -1100,7 +1097,6 @@ describe('making an existing record recurring', () => {
 
     const plannedId = await db.transaction((tx) =>
       makeRecordRecurring(tx, record, {
-        name: 'Rent',
         recurrenceRule: MONTHLY,
         autoValidate: false,
       }),
@@ -1357,7 +1353,6 @@ describe('listing the occurrences of a planned payment', () => {
     const record = (await readRecord(recordId))!
     const id = await db.transaction((tx) =>
       makeRecordRecurring(tx, record, {
-        name: 'Rent',
         recurrenceRule: MONTHLY,
         autoValidate: false,
       }),
@@ -1506,7 +1501,7 @@ describe('editing a record and putting it on a schedule at once', () => {
           description: 'Rent',
         }),
         {},
-        { name: 'Rent', recurrenceRule: MONTHLY, autoValidate: false },
+        { recurrenceRule: MONTHLY, autoValidate: false },
       ),
     )
 
@@ -1529,7 +1524,7 @@ describe('editing a record and putting it on a schedule at once', () => {
         record,
         input({ categoryId: groceries, datetime: MARCH }),
         {},
-        { name: 'Rent', recurrenceRule: MONTHLY, autoValidate: false },
+        { recurrenceRule: MONTHLY, autoValidate: false },
       ),
     )
 
@@ -1553,7 +1548,6 @@ describe('editing a record and putting it on a schedule at once', () => {
     const record = (await readRecord(recordId))!
     const plannedId = await db.transaction((tx) =>
       makeRecordRecurring(tx, record, {
-        name: 'Rent',
         recurrenceRule: MONTHLY,
         autoValidate: false,
       }),

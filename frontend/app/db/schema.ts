@@ -221,9 +221,11 @@ export const planned = p.pgTable('planned', {
    * Debt of every record of the planned payment
    */
   debtId: p.uuid('debt_id'),
-  name: p.text().notNull(),
   value: money().notNull(),
   payee: p.text(),
+  /**
+   * Also the name of the planned payment
+   */
   description: p.text(),
   startDate: p.timestamp('start_date', { withTimezone: true }).notNull(),
   // null means a one-time payment

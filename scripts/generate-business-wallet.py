@@ -50,11 +50,11 @@ plan = w.plan
 plan("Webshop plan", BANK, C("Software, apps, games"), -39, w.first_after_start(5), "FREQ=MONTHLY", "Shopkeep", auto=True)
 plan("Creative suite", BANK, C("Software, apps, games"), -64.90, w.first_after_start(12), "FREQ=MONTHLY", "Adobe", auto=True)
 plan("Website hosting", BANK, C("Internet"), -14, w.first_after_start(1), "FREQ=MONTHLY", "Infomaniak", auto=True)
-plan("Bank package", BANK, C("Charges, Fees"), -10, w.first_after_start(28), "FREQ=MONTHLY", description="Business account package", auto=True)
-plan("Domain", BANK, C("Internet"), -42, w.first_after_start(15, 3), "FREQ=YEARLY", "Infomaniak", "studio domain and mail")
+plan("Business account package", BANK, C("Charges, Fees"), -10, w.first_after_start(28), "FREQ=MONTHLY", auto=True)
+plan("Studio domain and mail", BANK, C("Internet"), -42, w.first_after_start(15, 3), "FREQ=YEARLY", "Infomaniak")
 plan("Liability insurance", BANK, C("Insurances"), -385, date(2025, 1, 20), "FREQ=YEARLY", "Helvetia")
-plan("Accountant", BANK, C("Advisory"), -950, date(2025, 4, 30), "FREQ=YEARLY", "Treuhand Meier", "annual accounts")
-plan("Taxes", BANK, C("Taxes"), -1200, date(2025, 9, 30), "FREQ=YEARLY", description="business taxes", amounts=lambda d: -chf(600, 1800, 50))
+plan("Annual accounts", BANK, C("Advisory"), -950, date(2025, 4, 30), "FREQ=YEARLY", "Treuhand Meier")
+plan("Business taxes", BANK, C("Taxes"), -1200, date(2025, 9, 30), "FREQ=YEARLY", amounts=lambda d: -chf(600, 1800, 50))
 plan("Booth Lausanne comic con 2027", BANK, BOOTHS, -480, date(2027, 1, 15), None, "Lausanne comic con", labels=["Conventions"])
 
 # --- what happens on given days ---------------------------------------------

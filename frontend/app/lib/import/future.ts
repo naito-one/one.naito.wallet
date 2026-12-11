@@ -57,7 +57,6 @@ export function plannedFromRecords(
       toAccountId: arriving?.accountId ?? null,
       categoryId: leaving.categoryId,
       debtId: leaving.debtId,
-      name: leaving.description || leaving.payee || '',
       value: leaving.value,
       payee: leaving.payee,
       description: leaving.description,

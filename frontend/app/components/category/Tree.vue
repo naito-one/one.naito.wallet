@@ -1,39 +1,44 @@
 <script setup lang="ts">
-import { categoryTree, type CategoryNode } from '~/lib/categories'
-import * as schema from '~/db/schema'
+// the categories page's list. each top-level category and everything under it share one card
+import type { CategoryNode } from '~/lib/categories'
 
-const props = defineProps<{
-  categories: schema.Category[]
+defineProps<{
   /**
-   * Whether categories can be clicked
+   * Top-level categories, as `categoryTree` builds them
    */
-  selectable?: boolean
+  roots: CategoryNode[]
   /**
-   * Tooltip of every category, when they can be clicked
+   * Number of records filed directly under each category, by id
    */
-  tooltip?: string
+  counts: Map<string, number>
+  /**
+   * Categories that hold a category with a `key`, themselves included
+   */
+  locked: Set<string>
 }>()
 
 defineEmits<{
-  select: [category: CategoryNode]
+  edit: [category: CategoryNode]
+  create: [parent: CategoryNode]
+  delete: [category: CategoryNode]
 }>()
-
-const tree = computed(() => categoryTree(props.categories))
 </script>
 
 <template>
   <ul class="flex w-full flex-col gap-2">
     <li
-      v-for="node of tree"
-      :key="node.id"
-      class="flex flex-col overflow-hidden rounded-md"
+      v-for="root of roots"
+      :key="root.id"
+      class="bg-elevated divide-default flex flex-col divide-y rounded-md"
     >
       <CategoryTreeNode
-        :node="node"
+        :node="root"
         :depth="1"
-        :selectable="selectable"
-        :tooltip="tooltip"
-        @select="$emit('select', $event)"
+        :counts="counts"
+        :locked="locked"
+        @edit="$emit('edit', $event)"
+        @create="$emit('create', $event)"
+        @delete="$emit('delete', $event)"
       />
     </li>
   </ul>

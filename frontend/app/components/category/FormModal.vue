@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// TODO: placeholder design
 import * as z from 'zod'
 import * as schema from '~/db/schema'
 import {
@@ -32,16 +31,12 @@ const props = defineProps<{
 const open = defineModel<boolean>('open', { required: true })
 useModalHistory(open)
 
-const emit = defineEmits<{
-  delete: [category: schema.Category]
-}>()
-
 const { t } = useI18n()
 const failed = useErrorToast()
 
 const creating = computed(() => props.category === null)
 
-// a default category can't be deleted
+// the wallet needs this category, so the user can't delete it
 const keyed = computed(() => Boolean(props.category?.key))
 
 // records show "Transfer" instead of this category's name, so the user can't rename it
@@ -67,7 +62,9 @@ const state = reactive<Schema>(blank())
 function blank(): Schema {
   return {
     name: '',
-    color: '',
+    // a new sub-category starts with its parent's colour
+    color:
+      props.categories.find((one) => one.id === props.parentId)?.color ?? '',
     icon: 'material-symbols:apps',
     categoryId: props.parentId ?? null,
   }
@@ -93,6 +90,17 @@ const parents = computed(() => {
   )
   return props.categories.filter((one) => !below.has(one.id))
 })
+
+const parent = computed(() =>
+  props.categories.find((one) => one.id === state.categoryId),
+)
+
+const colorDiffers = computed(
+  () =>
+    parent.value !== undefined &&
+    (state.color || nameColor(state.name)).toLowerCase() !==
+      parent.value.color.toLowerCase(),
+)
 
 const busy = ref(false)
 
@@ -148,7 +156,23 @@ async function onSubmit() {
           name="color"
           class="mt-2"
         >
-          <ColorInput v-model="state.color" :fallback="nameColor(state.name)" />
+          <div class="flex gap-2">
+            <ColorInput
+              v-model="state.color"
+              :fallback="nameColor(state.name)"
+              class="grow"
+            />
+            <IconButton
+              v-if="colorDiffers"
+              type="button"
+              :label="$t('components.categoryFormModal.parentColor')"
+              square
+              icon="material-symbols:colorize-outline-rounded"
+              color="neutral"
+              variant="soft"
+              @click="state.color = parent!.color"
+            />
+          </div>
         </UFormField>
 
         <UFormField
@@ -180,18 +204,6 @@ async function onSubmit() {
               : $t('components.categoryFormModal.keyed')
           }}
         </p>
-
-        <UButton
-          v-if="category && !keyed"
-          type="button"
-          color="error"
-          variant="soft"
-          block
-          class="mt-4"
-          @click="emit('delete', category)"
-        >
-          {{ $t('general.delete') }}
-        </UButton>
 
         <div class="mt-6 flex gap-2">
           <UButton

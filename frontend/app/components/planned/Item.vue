@@ -26,7 +26,7 @@ const transfer = computed(() =>
  * Description of the planned payment, or a default name if it has none
  */
 const name = computed(
-  () => props.planned.name || t('components.plannedItem.unnamed'),
+  () => props.planned.description || t('components.plannedItem.unnamed'),
 )
 
 const recurrence = computed(() => describePlanned(props.planned))
@@ -87,7 +87,17 @@ const pending = computed(() => Math.min(99, props.planned.pending.length))
         >{{ date ? recurrence : $t('components.plannedItem.ended') }} ·
         {{ title }}</span
       >
-      <ul v-if="planned.labels.length" class="mt-2 flex flex-wrap gap-2">
+      <ul
+        v-if="planned.autoValidate || planned.labels.length"
+        class="mt-2 flex flex-wrap gap-2"
+      >
+        <UBadge
+          v-if="planned.autoValidate"
+          :label="$t('components.plannedItem.autoValidates')"
+          color="success"
+          size="lg"
+          icon="material-symbols:autoplay-rounded"
+        />
         <LabelBadge
           v-for="label of planned.labels"
           :key="label.id"

@@ -70,13 +70,13 @@ A change to wallet data usually touches both schemas. A new value goes only in `
 
 Run from `frontend/`.
 
-| Command                        | What it does                                                                                                                                                                         |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pnpm dev`                     | Dev server                                                                                                                                                                           |
-| `pnpm build` / `pnpm generate` | SSR build / static generation. `generate` is what CI runs, and its output is embedded into the backend Docker image                                                                  |
-| `pnpm preview`                 | Serve a built app                                                                                                                                                                    |
-| `pnpm typecheck`               | `vue-tsc` over the whole app, `.vue` files included. Use this to verify a change type checks. TypeScript stays on 6, since `vue-tsc` doesn't run on 7                                |
-| `pnpm test`                    | Vitest. The sync engine tests run against an in-memory PGlite and a fake server, the session tests against a fake accounts server and an in-memory `localStorage`, no backend needed |
+| Command                        | What it does                                                                                                                                                                                                |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                     | Dev server                                                                                                                                                                                                  |
+| `pnpm build` / `pnpm generate` | SSR build / static generation. `generate` is what CI runs, and its output is embedded into the backend Docker image                                                                                         |
+| `pnpm preview`                 | Serve a built app                                                                                                                                                                                           |
+| `pnpm typecheck`               | `vue-tsc` over the whole app, `.vue` files included. Too slow to verify a change: check the touched files through the editor's diagnostics instead. TypeScript stays on 6, since `vue-tsc` doesn't run on 7 |
+| `pnpm test`                    | Vitest. The sync engine tests run against an in-memory PGlite and a fake server, the session tests against a fake accounts server and an in-memory `localStorage`, no backend needed                        |
 
 To run one test and see its `console.log` output, use `pnpm exec vitest run <file> -t '<name>' --reporter=verbose`. The default reporter drops the output of passing tests, even with `--silent=false`.
 

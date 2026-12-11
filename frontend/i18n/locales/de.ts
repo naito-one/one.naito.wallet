@@ -1814,11 +1814,6 @@ export default {
        */
       title: 'Kategorie „{name}“ löschen?',
       /**
-       * Explanation in the delete modal, telling the user that a record must belong to a category so the ones in this category have to move to another
-       */
-      explanation:
-        'Alle Buchungen und geplanten Zahlungen darin müssen in eine andere Kategorie wechseln. Wählen Sie, wohin sie gehen.',
-      /**
        * Label of the field choosing which category the records move to
        */
       destination: 'Verschieben nach',

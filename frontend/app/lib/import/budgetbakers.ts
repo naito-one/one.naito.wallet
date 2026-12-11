@@ -404,10 +404,9 @@ function buildBudgetBakers(
       categoryId:
         categoryIds.get(String(planned.categoryId)) ?? fallbackCategory,
       debtId: null,
-      name: text(planned.name) ?? 'Planned payment',
       value: centsToMoney(planned.amount, signOf(planned.type)),
       payee: null,
-      description: text(planned.note),
+      description: text(planned.name) ?? text(planned.note),
       startDate,
       recurrenceRule: rule && normaliseRule(rule, startDate, timezone),
       timezone,

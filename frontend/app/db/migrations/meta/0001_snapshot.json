@@ -1,6 +1,6 @@
 {
-  "id": "3291a3f7-b571-4d0f-abed-a96f2c3d68fd",
-  "prevId": "70426fae-df25-4f8b-b8c4-7e6ce04f6290",
+  "id": "4b66c736-39b1-4b28-b6e2-c5a791d41dec",
+  "prevId": "3a401f54-ae1e-4f69-8774-87301349b77f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -593,12 +593,6 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
         },
         "value": {
           "name": "value",

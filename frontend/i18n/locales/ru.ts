@@ -1807,11 +1807,6 @@ export default {
        */
       title: 'Удалить категорию «{name}»?',
       /**
-       * Explanation in the delete modal, telling the user that a record must belong to a category so the ones in this category have to move to another
-       */
-      explanation:
-        'Каждую запись и плановый платёж в ней нужно перенести в другую категорию. Выберите, куда.',
-      /**
        * Label of the field choosing which category the records move to
        */
       destination: 'Перенести в',

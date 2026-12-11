@@ -1762,11 +1762,6 @@ export default {
        */
       title: '删除分类“{name}”？',
       /**
-       * Explanation in the delete modal, telling the user that a record must belong to a category so the ones in this category have to move to another
-       */
-      explanation:
-        '其中的所有记录和计划付款都必须移到另一个分类。请选择移到哪里。',
-      /**
        * Label of the field choosing which category the records move to
        */
       destination: '移到',

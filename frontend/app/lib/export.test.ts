@@ -202,10 +202,9 @@ function fixture(): Map<ClientSyncTable, Row[]> {
         toAccountId: null,
         categoryId: GROCERIES,
         debtId: DEBT,
-        name: 'Weekly shop',
         value: '-40.000000000000000000',
         payee: null,
-        description: null,
+        description: 'Weekly shop',
         startDate: DISMISSED_DATE,
         recurrenceRule: 'FREQ=MONTHLY',
         timezone: 'UTC',
@@ -634,7 +633,7 @@ describe('a wallet exported and imported again', () => {
     const [entry] = await db.select().from(schema.plannedEntries)
     const labels = await db.select().from(schema.labels)
     expect(planned).toMatchObject({
-      name: 'Weekly shop',
+      description: 'Weekly shop',
       value: '-40.000000000000000000',
       recurrenceRule: 'FREQ=MONTHLY',
       timezone: 'UTC',

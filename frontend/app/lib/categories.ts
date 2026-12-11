@@ -1,4 +1,4 @@
-import { and, eq, not } from 'drizzle-orm'
+import { and, count, eq, inArray, not } from 'drizzle-orm'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import type { LocalDb, LocalTx } from '~/sync/store'
@@ -16,6 +16,11 @@ export const NEW_CATEGORY_COLOR = '#707070'
  */
 export const NEW_CATEGORY_ICON =
   'material-symbols:unknown-document-outline-rounded'
+
+/**
+ * Path of the default Missing category. Imports and category deletion fall back to it
+ */
+export const MISSING_PATH = 'Others/Missing'
 
 /**
  * Key of the category of transfers
@@ -964,58 +969,96 @@ export async function moveCategory(
 }
 
 /**
- * Soft delete a category inside the caller's transaction
+ * Count the records and planned payments filed under `ids`, without deleted ones
+ */
+export async function categoryContents(
+  tx: LocalDb | LocalTx,
+  ids: string[],
+): Promise<{ records: number; planned: number }> {
+  const [records] = await tx
+    .select({ count: count() })
+    .from(schema.records)
+    .where(
+      and(inArray(schema.records.categoryId, ids), not(schema.records.deleted)),
+    )
+  const [planned] = await tx
+    .select({ count: count() })
+    .from(schema.planned)
+    .where(
+      and(inArray(schema.planned.categoryId, ids), not(schema.planned.deleted)),
+    )
+  return { records: records?.count ?? 0, planned: planned?.count ?? 0 }
+}
+
+/**
+ * Soft delete a category and every category under it, inside the caller's transaction
  *
- * Its records and planned payments move to `destinationId`, deleted records included. Its child categories move up to its parent, which can't exceed the depth limit
+ * The records and planned payments of the branch move to `destinationId`, deleted records included. Without a destination, the deleted ones stay where they are
  *
- * @throws Error if the category has a `key`, or the destination is invalid
+ * @param destinationId Null when the branch holds no record or planned payment
+ * @throws Error if the branch holds a category with a `key`, or the destination is invalid or missing
  */
 export async function removeCategory(
   tx: LocalTx,
   id: string,
-  destinationId: string,
+  destinationId: string | null,
 ): Promise<void> {
   const category = await loadCategory(tx, id)
-  if (category.key) {
-    throw new Error(
-      `Category ${id} is the wallet's "${category.key}" category, which it cannot be without`,
-    )
-  }
   if (category.deleted) {
     throw new Error(`Category ${id} is already deleted`)
   }
   if (destinationId === id) {
     throw new Error(`Category ${id} cannot be merged into itself`)
   }
-  const destination = await loadCategory(tx, destinationId)
-  if (destination.walletId !== category.walletId) {
-    throw new Error(`Category ${destinationId} belongs to another wallet`)
-  }
-  if (destination.deleted) {
-    throw new Error(`Category ${destinationId} is deleted`)
-  }
-  if (destination.key === TRANSFERS) {
+  const categories = await walletCategories(tx, category.walletId)
+  const subtree = categorySubtree(categories, [id])
+  const keyed = categories.find((one) => subtree.has(one.id) && one.key)
+  if (keyed) {
     throw new Error(
-      `Every record moved to category ${destinationId} would read as a transfer`,
+      `Category ${keyed.id} is the wallet's "${keyed.key}" category, which it cannot be without`,
     )
+  }
+  const branch = [...subtree]
+
+  if (destinationId === null) {
+    const contents = await categoryContents(tx, branch)
+    if (contents.records > 0 || contents.planned > 0) {
+      throw new Error(
+        `Category ${id} needs a destination for what its branch holds`,
+      )
+    }
+  } else {
+    if (branch.includes(destinationId)) {
+      throw new Error(
+        `Category ${destinationId} is inside the branch of category ${id}, which is deleted`,
+      )
+    }
+    const destination = await loadCategory(tx, destinationId)
+    if (destination.walletId !== category.walletId) {
+      throw new Error(`Category ${destinationId} belongs to another wallet`)
+    }
+    if (destination.deleted) {
+      throw new Error(`Category ${destinationId} is deleted`)
+    }
+    if (destination.key === TRANSFERS) {
+      throw new Error(
+        `Every record moved to category ${destinationId} would read as a transfer`,
+      )
+    }
+    await tx
+      .update(schema.records)
+      .set({ categoryId: destinationId })
+      .where(inArray(schema.records.categoryId, branch))
+    await tx
+      .update(schema.planned)
+      .set({ categoryId: destinationId })
+      .where(inArray(schema.planned.categoryId, branch))
   }
 
   await tx
-    .update(schema.records)
-    .set({ categoryId: destinationId })
-    .where(eq(schema.records.categoryId, id))
-  await tx
-    .update(schema.planned)
-    .set({ categoryId: destinationId })
-    .where(eq(schema.planned.categoryId, id))
-  await tx
-    .update(schema.categories)
-    .set({ categoryId: category.categoryId })
-    .where(eq(schema.categories.categoryId, id))
-  await tx
     .update(schema.categories)
     .set({ deleted: true })
-    .where(eq(schema.categories.id, id))
+    .where(inArray(schema.categories.id, branch))
 }
 
 /**
@@ -1032,8 +1075,8 @@ export async function updateCategory(id: string, input: CategoryInput) {
 }
 
 /**
- * Soft delete a category, moving everything filed under it to `destinationId`
+ * Soft delete a category and its branch, moving everything filed under them to `destinationId`
  */
-export async function deleteCategory(id: string, destinationId: string) {
+export async function deleteCategory(id: string, destinationId: string | null) {
   await db.transaction((tx) => removeCategory(tx, id, destinationId))
 }

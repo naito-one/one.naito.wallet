@@ -99,7 +99,6 @@ CREATE TABLE "planned" (
 	"to_account_id" uuid,
 	"category_id" uuid NOT NULL,
 	"debt_id" uuid,
-	"name" text NOT NULL,
 	"value" numeric(38, 18) NOT NULL,
 	"payee" text,
 	"description" text,

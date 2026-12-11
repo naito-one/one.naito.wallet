@@ -103,7 +103,6 @@ const shown = computed(() => {
     (payment) =>
       (kind.value === 'all' || kindOf(payment) === kind.value) &&
       matchesSearch(text.value, [
-        payment.name,
         payment.description,
         payment.payee,
         categoriesById.value.get(payment.categoryId)?.name,
@@ -113,7 +112,7 @@ const shown = computed(() => {
   )
   return matching.sort((one, other) => {
     if (sort.value === 'name') {
-      return one.name.localeCompare(other.name)
+      return (one.description ?? '').localeCompare(other.description ?? '')
     }
     // payments with no next occurrence go last
     return (

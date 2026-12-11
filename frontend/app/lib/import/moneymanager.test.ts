@@ -414,7 +414,6 @@ describe('a Money Manager repeating transaction', () => {
       value: '-6',
       payee: 'La note',
       description: 'Desc',
-      name: 'Desc',
       categoryId: category('Food, drinks'),
       startDate: day(6),
       recurrenceRule: 'FREQ=WEEKLY;BYDAY=SA,SU',

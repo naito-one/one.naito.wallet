@@ -1796,11 +1796,6 @@ export default {
        */
       title: 'カテゴリ「{name}」を削除しますか?',
       /**
-       * Explanation in the delete modal, telling the user that a record must belong to a category so the ones in this category have to move to another
-       */
-      explanation:
-        'このカテゴリのすべての記録と予定支払いを、別のカテゴリに移す必要があります。移動先を選んでください。',
-      /**
        * Label of the field choosing which category the records move to
        */
       destination: '移動先',

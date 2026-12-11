@@ -369,10 +369,9 @@ function buildWalletSpa(
         ? transfersCategory
         : mappedCategory(planned.categoryId),
       debtId: null,
-      name: text(planned.name) ?? 'Planned payment',
       value: toMoney(income ? magnitude : -magnitude),
       payee: text(planned.payee),
-      description: text(planned.description),
+      description: text(planned.name) ?? text(planned.description),
       startDate,
       recurrenceRule,
       timezone,

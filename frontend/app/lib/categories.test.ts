@@ -333,7 +333,6 @@ async function storePlanned(categoryId: string) {
     id,
     accountId: ACCOUNT,
     categoryId,
-    name: 'Rent',
     value: '-900.000000000000000000',
     startDate: new Date(),
     idKey: new Uint8Array(32),
@@ -719,42 +718,77 @@ describe('removeCategory', () => {
     expect(moved?.categoryId).toBe(destination.id)
   })
 
-  it('moves its children up to its own parent rather than into the destination', async () => {
+  it('deletes the whole branch and moves what its descendants hold to the destination', async () => {
     const root = await store()
-    const merging = await store({ categoryId: root.id })
-    const child = await store({ categoryId: merging.id })
+    const child = await store({ categoryId: root.id })
+    const grandchild = await store({ categoryId: child.id })
     const destination = await store()
+    const record = await storeRecord(grandchild.id)
+    const plan = await storePlanned(child.id)
 
-    await db.transaction((tx) => removeCategory(tx, merging.id, destination.id))
+    await db.transaction((tx) => removeCategory(tx, root.id, destination.id))
 
-    expect((await read(child.id))?.categoryId).toBe(root.id)
-  })
-
-  it('turns the children of a deleted root into roots', async () => {
-    const merging = await store()
-    const child = await store({ categoryId: merging.id })
-    const destination = await store()
-
-    await db.transaction((tx) => removeCategory(tx, merging.id, destination.id))
-
-    expect((await read(child.id))?.categoryId).toBeNull()
-  })
-
-  it('merges a category into one of its own descendants', async () => {
-    // the records move to the descendant, and the branch moves up to where the category was
-    const merging = await store()
-    const destination = await store({ categoryId: merging.id })
-    const record = await storeRecord(merging.id)
-
-    await db.transaction((tx) => removeCategory(tx, merging.id, destination.id))
-
-    const [moved] = await db
+    const [movedRecord] = await db
       .select()
       .from(schema.records)
       .where(eq(schema.records.id, record))
-    expect(moved?.categoryId).toBe(destination.id)
-    expect((await read(destination.id))?.categoryId).toBeNull()
-    expect((await read(merging.id))?.deleted).toBe(true)
+    const [movedPlan] = await db
+      .select()
+      .from(schema.planned)
+      .where(eq(schema.planned.id, plan))
+    expect(movedRecord?.categoryId).toBe(destination.id)
+    expect(movedPlan?.categoryId).toBe(destination.id)
+    expect((await read(child.id))?.deleted).toBe(true)
+    expect((await read(grandchild.id))?.deleted).toBe(true)
+  })
+
+  it('refuses a branch holding a category the wallet cannot be without', async () => {
+    const root = await store()
+    await store({ categoryId: root.id, key: ADJUSTMENTS })
+    const destination = await store()
+
+    await expect(
+      db.transaction((tx) => removeCategory(tx, root.id, destination.id)),
+    ).rejects.toThrow(/cannot be without/)
+  })
+
+  it('refuses a destination inside the branch it deletes', async () => {
+    const root = await store()
+    const child = await store({ categoryId: root.id })
+
+    await expect(
+      db.transaction((tx) => removeCategory(tx, root.id, child.id)),
+    ).rejects.toThrow(/inside the branch/)
+  })
+
+  it('deletes a branch without a destination when it holds only deleted records', async () => {
+    const root = await store()
+    const child = await store({ categoryId: root.id })
+    await storeRecord(child.id, true)
+
+    await db.transaction((tx) => removeCategory(tx, root.id, null))
+
+    expect((await read(root.id))?.deleted).toBe(true)
+    expect((await read(child.id))?.deleted).toBe(true)
+  })
+
+  it('refuses no destination while the branch holds a record', async () => {
+    const root = await store()
+    const child = await store({ categoryId: root.id })
+    await storeRecord(child.id)
+
+    await expect(
+      db.transaction((tx) => removeCategory(tx, root.id, null)),
+    ).rejects.toThrow(/needs a destination/)
+  })
+
+  it('refuses no destination while the branch holds a planned payment', async () => {
+    const root = await store()
+    await storePlanned(root.id)
+
+    await expect(
+      db.transaction((tx) => removeCategory(tx, root.id, null)),
+    ).rejects.toThrow(/needs a destination/)
   })
 })
 

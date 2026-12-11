@@ -1,5 +1,5 @@
 {
-  "id": "70426fae-df25-4f8b-b8c4-7e6ce04f6290",
+  "id": "3a401f54-ae1e-4f69-8774-87301349b77f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -593,12 +593,6 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
         },
         "value": {
           "name": "value",

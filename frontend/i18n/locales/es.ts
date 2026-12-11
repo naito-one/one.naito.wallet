@@ -1808,11 +1808,6 @@ export default {
        */
       title: '¿Eliminar la categoría "{name}"?',
       /**
-       * Explanation in the delete modal, telling the user that a record must belong to a category so the ones in this category have to move to another
-       */
-      explanation:
-        'Todos los registros y pagos programados que contiene deben pasar a otra categoría. Elija adónde van.',
-      /**
        * Label of the field choosing which category the records move to
        */
       destination: 'Moverlos a',

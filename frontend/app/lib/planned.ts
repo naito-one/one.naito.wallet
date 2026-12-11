@@ -36,7 +36,6 @@ import { newIdKey } from './uuid'
  * Form values to make an existing record recurring. The other fields come from the record
  */
 export interface RecurringInput {
-  name: string
   /**
    * RFC 5545 RRULE without `DTSTART`. Null for a one-time payment
    */
@@ -160,7 +159,6 @@ export async function insertPlanned(
     toAccountId: input.toAccountId,
     categoryId: await plannedCategory(tx, input),
     debtId: input.debtId,
-    name: input.name,
     value: input.value,
     payee: input.payee,
     description: input.description,
@@ -202,7 +200,6 @@ export async function writePlanned(
       toAccountId: input.toAccountId,
       categoryId: await plannedCategory(tx, input),
       debtId: input.debtId,
-      name: input.name,
       value: input.value,
       payee: input.payee,
       description: input.description,
@@ -859,7 +856,6 @@ export async function makeRecordRecurring(
     categoryId: record.categoryId,
     debtId: record.debtId,
     labelIds: labels.map((label) => label.labelId),
-    name: input.name,
     value: leaving.value,
     payee: record.payee,
     description: record.description,

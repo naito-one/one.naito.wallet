@@ -1039,8 +1039,6 @@ function plannedFields(): Omit<PlannedInput, 'debtId'> {
     toAccountId: sides.value.toAccountId,
     categoryId,
     labelIds: state.labelIds,
-    // a one-time planned payment may have no description
-    name: state.description || t('components.plannedItem.unnamed'),
     value: sides.value.value,
     payee: state.payee || null,
     description: state.description || null,
@@ -1153,7 +1151,6 @@ async function write(tx: LocalTx, alreadyCounted: boolean) {
     // the record becomes the first occurrence of a new planned payment
     if (!record.plannedId && state.recurring) {
       await writeRecordAndMakeRecurring(tx, record, fields, links, {
-        name: state.description || t('components.plannedItem.unnamed'),
         recurrenceRule: rule.value,
         autoValidate: state.autoValidate,
       })
@@ -1261,7 +1258,6 @@ async function syncSchedule() {
     return
   }
   await updatePlannedSchedule(planned, {
-    name: planned.name,
     recurrenceRule: stored,
     autoValidate: state.autoValidate,
   })
@@ -1293,7 +1289,10 @@ const title = computed(() => {
     return t('components.recordFormModal.editPlanned')
   }
   if (props.occurrence) {
-    return t('components.recordFormModal.validate')
+    return props.occurrence.planned.autoValidate &&
+      props.occurrence.date > new Date()
+      ? t('components.recordFormModal.validateEarly')
+      : t('components.recordFormModal.validate')
   }
   if (props.record) {
     return t('general.saveRecord')

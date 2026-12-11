@@ -13,8 +13,7 @@ export type ImportFile =
 <script setup lang="ts">
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
-import { defaultCategoryId } from '~/lib/categories'
-import { MISSING_PATH } from '~/lib/import/categorise'
+import { defaultCategoryId, MISSING_PATH } from '~/lib/categories'
 import { reviewMerge, suggestMergeDecisions } from '~/lib/import/merge'
 import {
   reviewSheet,

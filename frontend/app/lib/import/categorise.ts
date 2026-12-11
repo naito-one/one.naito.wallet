@@ -1,7 +1,7 @@
 import { and, eq, isNull, not } from 'drizzle-orm'
 import * as schema from '~/db/schema'
 import type { LocalDb, LocalTx } from '~/sync/store'
-import { defaultCategoryId } from '../categories'
+import { defaultCategoryId, MISSING_PATH } from '../categories'
 import { moneySign, type Money } from '../money'
 import { containsPhrase, words } from './sheet/keywords'
 
@@ -20,7 +20,6 @@ export interface CategorisedRow {
 export type Categoriser = (row: CategorisedRow) => string | null
 
 // categories the fallbacks pick, by path
-export const MISSING_PATH = 'Others/Missing'
 const INCOME_PATH = 'Income'
 const REFUNDS_PATH = 'Income/Refunds (tax, purchase)'
 

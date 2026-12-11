@@ -262,7 +262,7 @@ class TestWallet:
             i += 1
         return out
 
-    def plan(self, name, account, category, value, start, rule, payee=None, description=None, auto=False, labels=(), skip=(), amounts=None):
+    def plan(self, description, account, category, value, start, rule, payee=None, auto=False, labels=(), skip=(), amounts=None):
         """Add a planned payment and the records validated from it. `skip` holds the months, as YYYY-MM, whose occurrence was skipped. `amounts` gives the value of a date when it varies"""
         key = self.rng.randbytes(32)
         pid = self.uid()
@@ -271,13 +271,11 @@ class TestWallet:
             "id": pid,
             "accountId": account,
             "categoryId": category,
-            "name": name,
             "value": money(value),
+            "description": description,
         }
         if payee:
             row["payee"] = payee
-        if description:
-            row["description"] = description
         row["startDate"] = iso(start)
         if rule:
             row["recurrenceRule"] = rule

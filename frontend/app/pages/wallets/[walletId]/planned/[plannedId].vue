@@ -250,7 +250,11 @@ async function onToggleArchived() {
               occurrence.dismissed
                 ? $t('pages.wallets-walletId-planned-plannedId.dismissed')
                 : occurrence.future
-                  ? $t('pages.wallets-walletId-planned-plannedId.upcoming')
+                  ? payment?.autoValidate
+                    ? $t(
+                        'pages.wallets-walletId-planned-plannedId.upcomingAuto',
+                      )
+                    : $t('pages.wallets-walletId-planned-plannedId.upcoming')
                   : $t('pages.wallets-walletId-planned-plannedId.waiting')
             }}
           </span>
@@ -266,7 +270,18 @@ async function onToggleArchived() {
           @click="onDismiss(occurrence, false)"
         />
         <template v-else>
+          <!-- recording a payment that validates itself before its date skips the automatic recording -->
           <IconButton
+            v-if="occurrence.future && payment?.autoValidate"
+            :label="$t('components.recordFormModal.validateEarly')"
+            color="neutral"
+            square
+            variant="soft"
+            icon="material-symbols:check-rounded"
+            @click="validating = occurrence"
+          />
+          <IconButton
+            v-else
             :label="$t('pages.wallets-walletId-planned-plannedId.validate')"
             square
             variant="soft"

@@ -1801,11 +1801,6 @@ export default {
        */
       title: 'श्रेणी "{name}" हटाएँ?',
       /**
-       * Explanation in the delete modal, telling the user that a record must belong to a category so the ones in this category have to move to another
-       */
-      explanation:
-        'इसके हर रिकॉर्ड और नियोजित भुगतान को किसी दूसरी श्रेणी में ले जाना होगा। चुनें कि वे कहाँ जाएँ।',
-      /**
        * Label of the field choosing which category the records move to
        */
       destination: 'इन्हें यहाँ ले जाएँ',
