@@ -56,6 +56,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     return
   }
   busy.value = true
+  failed.clear()
   // make sure we draw the submit button as loading before we start doing the work
   await runAfterRedraw()
   try {

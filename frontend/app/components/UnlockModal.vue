@@ -43,6 +43,7 @@ async function onSubmit() {
     return
   }
   busy.value = true
+  failed.clear()
   await runAfterRedraw()
   try {
     await unlock(state.password)

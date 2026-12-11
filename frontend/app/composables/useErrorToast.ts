@@ -3,11 +3,12 @@ import { TranslatedError } from '~/lib/errors'
 import { ERROR_KEYS, type ErrorKey } from '~/lib/shared'
 
 /**
- * Show an error to the user and log it
+ * Show an error to the user and log it. The returned function has a `clear()` that removes the toasts it showed
  */
 export default function useErrorToast() {
   const toast = useToast()
   const { t } = useI18n()
+  const shown: (string | number)[] = []
 
   function describe(e: unknown): string {
     const { i18n, params } =
@@ -22,13 +23,20 @@ export default function useErrorToast() {
       : t('errors.unknown')
   }
 
-  return function failed(title: string, e: unknown) {
+  function failed(title: string, e: unknown) {
     console.error(title, e)
-    toast.add({
+    const { id } = toast.add({
       title,
       description: describe(e),
       color: 'error',
       icon: 'i-material-symbols-error-outline-rounded',
     })
+    shown.push(id)
   }
+
+  function clear() {
+    shown.splice(0).forEach((id) => toast.remove(id))
+  }
+
+  return Object.assign(failed, { clear })
 }
