@@ -255,7 +255,7 @@ export default defineAppConfig({
             root: 'bg-accented',
           },
         },
-        // a link takes the alert's colour, and stands out by its underline. it stays primary on a neutral alert
+        // a link in the text takes the alert's colour, and stands out by its underline. it stays primary on a neutral alert. the action buttons keep their own colours
         {
           color: [
             'primary',
@@ -265,7 +265,7 @@ export default defineAppConfig({
             'warning',
             'error',
           ],
-          class: { root: '[&_a]:text-current' },
+          class: { description: '[&_a]:text-current' },
         },
         { variant: 'outline', class: { root: 'bg-default' } },
         // the close button is a neutral link button, which keeps its muted text on the solid colour

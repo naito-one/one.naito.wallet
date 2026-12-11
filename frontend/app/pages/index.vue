@@ -83,6 +83,21 @@ const access = ref<
 >(null)
 const deleting = ref<WalletItem | null>(null)
 const exporting = ref<WalletItem | null>(null)
+
+// the export modal of the records page links here with `?export=<walletId>` to export the whole wallet
+const route = useRoute()
+watch(
+  [items, () => route.query.export],
+  async ([list, walletId]) => {
+    if (!list || typeof walletId !== 'string') {
+      return
+    }
+    // the query goes first, so a reload doesn't open the modal again
+    await navigateTo({ query: {} }, { replace: true })
+    exporting.value = list.find((item) => item.wallet.id === walletId) ?? null
+  },
+  { immediate: true },
+)
 const takingOver = ref<WalletItem | null>(null)
 // id of the wallet being copied
 const forking = ref<string | null>(null)

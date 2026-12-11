@@ -34,7 +34,7 @@ const props = withDefaults(
      */
     collapsed?: boolean
     /**
-     * Offer the all-time span. Only for the export, because a page would load the whole wallet
+     * Offer the all-time span. Showing it loads the whole wallet, so only the records page offers it, for exports
      */
     allTime?: boolean
   }>(),

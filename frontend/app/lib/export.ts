@@ -20,11 +20,12 @@ import { moneyText, type Money } from './money'
 import { plannedZone } from './planned'
 import { occurrencesBetween } from './recurrence'
 import {
+  filterRange,
   matchesRecordFilter,
   NO_LABELS,
   type RecordFilter,
 } from './recordFilter'
-import type { Range } from './spans'
+import { rangeDates, SPANS, type Range } from './spans'
 
 /**
  * Get the label ids of each row, from a link table
@@ -235,39 +236,54 @@ export function exportedRecordCount(
 }
 
 /**
- * Format of an export file. `json` is the full backup the app can import, `csv` holds only the records, for spreadsheets
+ * Format of an export file. `json` is a file the app can import, `csv` holds only the records, for spreadsheets
  */
 export type ExportFormat = 'json' | 'csv'
 
 /**
- * Get the name of the export file, with the wallet name, the date and the format, so backups sort by wallet then date
+ * Get the name of the export file, with the wallet name, what the file covers and the format, so backups sort by wallet then date
+ *
+ * A whole wallet is named after the day it was written. A filtered export is named after the days of its span. A filtered export of all time is marked as filtered instead, so it never takes the name of a full backup
  *
  * Falls back to `wallet` when nothing of the wallet name is usable, like a name of only emoji
+ *
+ * @param filter The filter of a filtered export. Left out for the whole wallet
  */
 export function exportFileName(
   walletName: string,
   exportedAt: Date,
   format: ExportFormat,
+  filter?: RecordFilter,
 ): string {
   const slug = walletName
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
   const day = DateTime.fromJSDate(exportedAt).toISODate()
+  let covered = day
+  if (filter && SPANS[filter.spanIndex]!.type === 'all') {
+    covered = `filtered-${day}`
+  } else if (filter) {
+    const { from, to } = rangeDates(filterRange(filter))
+    covered = `${from}-to-${to}`
+  }
   const extension = format === 'json' ? `${FORMAT_NAME}.json` : 'csv'
-  return `${slug || 'wallet'}-${day}.${extension}`
+  return `${slug || 'wallet'}-${covered}.${extension}`
 }
 
 /**
  * Get the export file of the selection, to hand to `saveFiles`
+ *
+ * @param filter Filter used for the selection. The file name shows its span. Left out for the whole wallet
  */
 export function walletExportFile(
   wallet: schema.Wallet,
   selection: Map<ClientSyncTable, Row[]>,
+  filter?: RecordFilter,
 ): TextFile {
   const exportedAt = new Date()
   return {
-    name: exportFileName(wallet.name, exportedAt, 'json'),
+    name: exportFileName(wallet.name, exportedAt, 'json', filter),
     type: 'application/json',
     text: JSON.stringify(buildWalletExport(wallet, selection, exportedAt)),
   }
@@ -308,10 +324,13 @@ function namesById(rows: Row[]): Map<string, string> {
  * Get the CSV file of the records of the selection, to hand to `saveFiles`
  *
  * Accounts, categories and labels are written by name. Planned payments and debts are left out. The two records of a transfer become two unlinked rows
+ *
+ * @param filter Filter used for the selection. The file name shows its span. Left out for the whole wallet
  */
 export function walletCsvFile(
   wallet: schema.Wallet,
   selection: Map<ClientSyncTable, Row[]>,
+  filter?: RecordFilter,
 ): TextFile {
   const accounts = contentRows(selection, 'accounts') as schema.Account[]
   const accountById = new Map(accounts.map((account) => [account.id, account]))
@@ -350,7 +369,7 @@ export function walletCsvFile(
   })
   const exportedAt = new Date()
   return {
-    name: exportFileName(wallet.name, exportedAt, 'csv'),
+    name: exportFileName(wallet.name, exportedAt, 'csv', filter),
     type: 'text/csv',
     // the byte order mark makes Excel read the file as UTF-8
     text: `\uFEFF${[CSV_HEADERS.join(','), ...lines].join('\r\n')}\r\n`,

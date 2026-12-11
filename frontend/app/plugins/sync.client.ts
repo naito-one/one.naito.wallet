@@ -39,6 +39,7 @@ import { SyncEngine } from '~/sync/engine'
 import { KeyRotation, PaymentRequiredError } from '~/sync/rotation'
 import { createWalletRules } from '~/sync/walletRules'
 import usePing from '~/composables/usePing'
+import { solidToast } from '~/utils'
 
 export default defineNuxtPlugin(async () => {
   const client = authenticatedClient()
@@ -152,9 +153,40 @@ export default defineNuxtPlugin(async () => {
       await engine.start(userId)
     } finally {
       // even after a failed start, so the wallet list stops waiting for the rotations. each one retries until the engine runs
-      await rotation.resume()
+      const resumed = await rotation.resume()
       engine.setStarting(false)
+      if (resumed.length > 0) {
+        warnResumedRotations()
+      }
     }
+  }
+
+  /**
+   * Warn the user that this device continues rotations it left unfinished. The warning stays until every rotation completes
+   */
+  function warnResumedRotations() {
+    // useI18n needs a component
+    const { t } = useNuxtApp().$i18n
+    const toast = useToast()
+    const id = 'rotations-resumed'
+    toast.add({
+      id,
+      title: t('general.rotationsResumed.title'),
+      description: t('general.rotationsResumed.description'),
+      color: 'warning',
+      icon: 'material-symbols:arming-countdown-outline-rounded',
+      duration: 0,
+      ui: solidToast,
+    })
+    const stop = watch(
+      () => rotation.status.rotating.length === 0,
+      (done) => {
+        if (done) {
+          toast.remove(id)
+          stop()
+        }
+      },
+    )
   }
 
   // we only listen while leaving would lose changes, so the browser warns only then. a `beforeunload` listener doesn't block the back/forward cache

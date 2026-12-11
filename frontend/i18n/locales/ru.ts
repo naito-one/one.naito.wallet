@@ -1622,19 +1622,6 @@ export default {
        * Name of the link to the home page, interpolated in the info box at the top of the import page
        */
       homePage: 'главной странице',
-      /**
-       * Heading of the export section
-       */
-      exportTitle: 'Экспорт',
-      /**
-       * Under the export heading
-       */
-      exportDescription:
-        'Экспортируйте кошелёк для резервной копии или для другого приложения',
-      /**
-       * Label of the button that opens the modal exporting the wallet to a file
-       */
-      exportWallet: 'Экспортировать кошелёк',
     },
   },
   components: {
@@ -2349,16 +2336,6 @@ export default {
        * Title of the modal that writes a wallet to a file the user downloads
        */
       title: 'Экспорт кошелька',
-      modes: {
-        /**
-         * Label of the tab of the export modal that exports everything in the wallet
-         */
-        all: 'Экспортировать всё',
-        /**
-         * Label of the tab of the export modal that exports only the records a filter narrows the wallet to
-         */
-        filtered: 'С фильтром',
-      },
       formats: {
         json: {
           /**

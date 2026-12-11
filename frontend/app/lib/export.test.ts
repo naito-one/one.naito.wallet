@@ -22,7 +22,7 @@ import { detectImport } from './import/registry'
 import { analyseSheet, readRows, readSheets } from './import/sheet'
 import { defaultRecordFilter, OUTSIDE, type RecordFilter } from './recordFilter'
 import { occurrenceId } from './recurrence'
-import { spanRange, type Range } from './spans'
+import { ALL_TIME, CUSTOM, spanRange, type Range } from './spans'
 import { writeWallet } from './wallet'
 
 let database: TestDatabase
@@ -470,6 +470,27 @@ describe('exportFileName', () => {
   it('names a CSV file with the csv extension only', () => {
     expect(exportFileName('Household budget', JANUARY, 'csv')).toBe(
       `household-budget-${DAY}.csv`,
+    )
+  })
+
+  it('names a filtered export after the days of its span', () => {
+    const filter = {
+      ...defaultRecordFilter(),
+      spanIndex: CUSTOM,
+      from: '2026-01-01',
+      to: '2026-03-31',
+    }
+
+    expect(exportFileName('Household budget', JANUARY, 'csv', filter)).toBe(
+      'household-budget-2026-01-01-to-2026-03-31.csv',
+    )
+  })
+
+  it('marks a filtered export of all time, so it never takes the name of a full backup', () => {
+    const filter = { ...defaultRecordFilter(), spanIndex: ALL_TIME }
+
+    expect(exportFileName('Household budget', JANUARY, 'json', filter)).toBe(
+      `household-budget-filtered-${DAY}.one.naito.wallet.json`,
     )
   })
 })

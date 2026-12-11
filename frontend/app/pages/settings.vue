@@ -400,7 +400,7 @@ async function onConfirm() {
         ref="form"
         :schema="schema"
         :state="state"
-        :disabled="loggedOut"
+        :disabled="loggedOut || unpaid"
         @submit="onSubmit"
         class="mt-6 w-full"
       >
@@ -471,9 +471,6 @@ async function onConfirm() {
           />
         </UFormField>
 
-        <p v-if="unpaid" class="text-warning mt-6">
-          {{ $t('errors.paymentRequired') }}
-        </p>
         <UButton
           :loading="!cannotChange && (busy || waitForRotations)"
           :disabled="cannotChange"

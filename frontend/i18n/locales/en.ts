@@ -102,7 +102,7 @@ export default {
     peerKeysChanged:
       'The keys of {nickname} changed since you verified them. Verify them again with a new greeting link.',
     /**
-     * Shown as a warning in the password change form and the modals that share, unshare or rotate wallets while the account has no time paid, and as an error when the server refuses one of these changes for that reason. The grace period after the paid time ends doesn't count
+     * Shown as an error when the server refuses to share a wallet, change the password or replace a wallet's key, because the account has no time paid. Also shown in the modals that unshare or rotate wallets, as the reason their confirmation is disabled. The grace period after the paid time ends doesn't count
      */
     paymentRequired:
       'Sharing wallets and updating your password need time on your account.',
@@ -487,6 +487,27 @@ export default {
        */
       description:
         'It may have been deleted, or the link may be wrong. Open it from the list of your wallets instead.',
+    },
+    walletRotating: {
+      /**
+       * Title of the toast shown when the user opens a wallet whose key is being replaced, on this device or another. The user is sent to the wallets overview at the same time
+       */
+      title: 'This wallet is getting new keys',
+      /**
+       * Description of the toast shown when the user opens a wallet whose key is being replaced. The user is sent to the wallets overview at the same time
+       */
+      description: 'You can open it again once the replacement is done.',
+    },
+    rotationsResumed: {
+      /**
+       * Title of the toast shown at startup when this device continues replacing the key of wallets, which a previous visit left unfinished, such as after a reload during a password change. It goes away once every replacement is done
+       */
+      title: 'Continuing to replace wallet keys',
+      /**
+       * Description of the toast shown at startup when this device continues replacing the key of wallets a previous visit left unfinished. It goes away once every replacement is done
+       */
+      description:
+        'This device was interrupted while giving wallets a new key. Keep the app open until it is done.',
     },
     debtNotFound: {
       /**
@@ -1311,6 +1332,14 @@ export default {
        */
       'wallets-walletId-records': 'Records',
       /**
+       * Shown under the title of the records page in place of its dates when the page shows records of all time
+       */
+      allTime: 'All time',
+      /**
+       * Button at the bottom of the filter sheet of the records page, which opens the export modal for the records the page shows
+       */
+      export: 'Export visible records',
+      /**
        * Title of the alert shown on the records page after an import, until the user closes it. The number of rows imported is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
        */
       imported: '{count} row imported | {count} rows imported',
@@ -1628,9 +1657,9 @@ export default {
     },
     'wallets-walletId-import': {
       /**
-       * Title of the page of a wallet that imports files into it and exports it, also shown as label in the sidebar
+       * Title of the page of a wallet that imports files into it, also shown as label in the sidebar
        */
-      'wallets-walletId-import': 'Import/Export',
+      'wallets-walletId-import': 'Import',
       /**
        * Heading of the import section
        */
@@ -1651,19 +1680,6 @@ export default {
        * Name of the link to the home page, interpolated in the info box at the top of the import page
        */
       homePage: 'home page',
-      /**
-       * Heading of the export section
-       */
-      exportTitle: 'Export',
-      /**
-       * Under the export heading
-       */
-      exportDescription:
-        'Export this wallet to make a backup or to use it in another app',
-      /**
-       * Label of the button that opens the modal exporting the wallet to a file
-       */
-      exportWallet: 'Export wallet',
       /**
        * Heading of the section about what the app remembers from past imports
        */
@@ -2443,6 +2459,10 @@ export default {
          */
         openUnopened: 'This wallet cannot be opened',
         /**
+         * Tooltip of the link of a wallet whose key is being replaced, on this device or another. It can be opened again once the replacement is done
+         */
+        openRotating: 'This wallet can be opened once its keys are replaced',
+        /**
          * Tooltip of the button that opens the modal to take over a key rotation another device started and never finished
          */
         takeOverRotation: 'Take over the key replacement',
@@ -2516,16 +2536,6 @@ export default {
        * Title of the modal that writes a wallet to a file the user downloads
        */
       title: 'Export wallet',
-      modes: {
-        /**
-         * Label of the tab of the export modal that exports everything in the wallet
-         */
-        all: 'Export all',
-        /**
-         * Label of the tab of the export modal that exports only the records a filter narrows the wallet to
-         */
-        filtered: 'Filtered export',
-      },
       formats: {
         json: {
           /**
@@ -2535,7 +2545,7 @@ export default {
           /**
            * Under the wallet file choice of the export modal
            */
-          description: 'A full backup the app can import again',
+          description: 'A file the app can import again',
         },
         csv: {
           /**
@@ -2554,10 +2564,10 @@ export default {
          */
         all: 'The file holds every record, one per row, with its account, category and labels written out. Links to planned payments and debts are lost.',
         /**
-         * Paragraph of the export modal, shown when exporting the records a filter narrows the wallet to as CSV, saying what the file holds
+         * Paragraph of the export modal opened from the records page, shown when exporting the records the page shows as CSV, saying what the file holds
          */
         filtered:
-          'The file holds the records you choose here, one per row, with their account, category and labels written out.',
+          'The file holds the records the page shows, one per row, with their account, category and labels written out.',
       },
       descriptions: {
         /**
@@ -2565,10 +2575,32 @@ export default {
          */
         all: 'The file holds everything in the wallet: every record, planned payment, account, category, label and debt.',
         /**
-         * Paragraph of the export modal, shown when exporting the records a filter narrows the wallet to, saying what the file holds
+         * Paragraph of the export modal opened from the records page, shown when exporting the records the page shows, saying what the file holds
          */
         filtered:
-          'The file holds the records you choose here, and everything they name.',
+          'The file holds the records the page shows, and everything they are linked to.',
+      },
+      elsewhere: {
+        all: {
+          /**
+           * Line at the bottom of the export modal opened from the records page, which exports only the records the page shows. A link to the wallet list, which opens the export of the whole wallet, is interpolated as {page}
+           */
+          base: 'To export the whole wallet, go to {page}.',
+          /**
+           * Name of the link to the wallet list, interpolated at the bottom of the export modal
+           */
+          page: 'the wallet list',
+        },
+        filtered: {
+          /**
+           * Line at the bottom of the export modal that exports the whole wallet. A link to the records page is interpolated as {page}
+           */
+          base: 'To export only some records, filter them on {page} and export from there.',
+          /**
+           * Name of the link to the records page, interpolated at the bottom of the export modal
+           */
+          page: 'the records page',
+        },
       },
       /**
        * Warning at the top of the export modal, shown when we can't confirm this device holds the whole wallet, whose name is interpolated as {name}, and couldn't download what may be missing, so the file may be incomplete

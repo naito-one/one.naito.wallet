@@ -1613,19 +1613,6 @@ export default {
        * Name of the link to the home page, interpolated in the info box at the top of the import page
        */
       homePage: 'ホームページ',
-      /**
-       * Heading of the export section
-       */
-      exportTitle: 'エクスポート',
-      /**
-       * Under the export heading
-       */
-      exportDescription:
-        'このウォレットをバックアップしたり、他のアプリで使ったりするためにエクスポートします',
-      /**
-       * Label of the button that opens the modal exporting the wallet to a file
-       */
-      exportWallet: 'ウォレットをエクスポート',
     },
   },
   components: {
@@ -2336,16 +2323,6 @@ export default {
        * Title of the modal that writes a wallet to a file the user downloads
        */
       title: 'ウォレットをエクスポート',
-      modes: {
-        /**
-         * Label of the tab of the export modal that exports everything in the wallet
-         */
-        all: 'すべてエクスポート',
-        /**
-         * Label of the tab of the export modal that exports only the records a filter narrows the wallet to
-         */
-        filtered: '絞り込んでエクスポート',
-      },
       formats: {
         json: {
           /**

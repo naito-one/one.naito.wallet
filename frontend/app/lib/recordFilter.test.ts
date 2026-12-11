@@ -109,6 +109,11 @@ describe('parseRecordFilter', () => {
     )
   })
 
+  it('reads the all-time span only on a page that allows it', () => {
+    expect(parseRecordFilter({ span: 'all' }, true).spanIndex).toBe(ALL_TIME)
+    expect(parseRecordFilter({ span: 'all' }).spanIndex).toBe(DEFAULT_SPAN)
+  })
+
   it('reads how many periods back the page is', () => {
     expect(parseRecordFilter({ span: 'month', page: '3' }).page).toBe(3)
   })

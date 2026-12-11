@@ -1582,18 +1582,6 @@ export default {
        * Name of the link to the home page, interpolated in the info box at the top of the import page
        */
       homePage: '首页',
-      /**
-       * Heading of the export section
-       */
-      exportTitle: '导出',
-      /**
-       * Under the export heading
-       */
-      exportDescription: '导出此钱包以备份，或在其他应用中使用',
-      /**
-       * Label of the button that opens the modal exporting the wallet to a file
-       */
-      exportWallet: '导出钱包',
     },
   },
   components: {
@@ -2296,16 +2284,6 @@ export default {
        * Title of the modal that writes a wallet to a file the user downloads
        */
       title: '导出钱包',
-      modes: {
-        /**
-         * Label of the tab of the export modal that exports everything in the wallet
-         */
-        all: '全部导出',
-        /**
-         * Label of the tab of the export modal that exports only the records a filter narrows the wallet to
-         */
-        filtered: '筛选导出',
-      },
       formats: {
         json: {
           /**

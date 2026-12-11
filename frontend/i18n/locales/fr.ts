@@ -1626,19 +1626,6 @@ export default {
        * Name of the link to the home page, interpolated in the info box at the top of the import page
        */
       homePage: "page d'accueil",
-      /**
-       * Heading of the export section
-       */
-      exportTitle: 'Export',
-      /**
-       * Under the export heading
-       */
-      exportDescription:
-        "Exportez ce portefeuille pour le sauvegarder ou l'utiliser dans une autre appli",
-      /**
-       * Label of the button that opens the modal exporting the wallet to a file
-       */
-      exportWallet: 'Exporter le portefeuille',
     },
   },
   components: {
@@ -2354,16 +2341,6 @@ export default {
        * Title of the modal that writes a wallet to a file the user downloads
        */
       title: 'Exporter le portefeuille',
-      modes: {
-        /**
-         * Label of the tab of the export modal that exports everything in the wallet
-         */
-        all: 'Tout exporter',
-        /**
-         * Label of the tab of the export modal that exports only the records a filter narrows the wallet to
-         */
-        filtered: 'Export filtré',
-      },
       formats: {
         json: {
           /**

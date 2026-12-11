@@ -20,6 +20,8 @@ import {
   recordQueryInputs,
   type RecordFilter,
 } from '~/lib/recordFilter'
+import { SPANS } from '~/lib/spans'
+import type { WalletItem } from '~/lib/walletItem'
 
 definePageMeta({
   layout: 'wallet',
@@ -37,11 +39,20 @@ useMaterialisePlanned(walletId)
 
 const { accounts, categories, labels, labelsByRecord } = useWalletData(walletId)
 const { debts } = useWalletDebts(walletId)
+const { items, keptOffline } = useWalletItems(t('pages.index.sharedWallet'))
+
+const exporting = ref<WalletItem | null>(null)
+
+function openExport() {
+  exporting.value =
+    items.value?.find((one) => one.wallet.id === walletId.value) ?? null
+}
 
 /**
  * Parsed filters from the route's query params
  */
-const filter = computed(() => parseRecordFilter(route.query))
+// the records page is the one place offering all time, so a filtered export can cover every record
+const filter = computed(() => parseRecordFilter(route.query, true))
 
 /**
  * Update some of the filters in the route's query params
@@ -117,6 +128,9 @@ const shownRecords = computed(() =>
 const loading = useFirstSync(['records', 'record_labels'], records)
 
 const dates = computed(() => {
+  if (SPANS[filter.value.spanIndex]!.type === 'all') {
+    return t('pages.wallets-walletId-records.allTime')
+  }
   const from = DateTime.fromJSDate(range.value.from).reconfigure({
     locale: locale.value,
   })
@@ -253,6 +267,7 @@ const importedActions = computed(() => {
   >
     <template #span="{ collapsed, expand }">
       <RecordSpanPicker
+        all-time
         :filter="filter"
         :collapsed="collapsed"
         @update="setFilter"
@@ -269,6 +284,22 @@ const importedActions = computed(() => {
         outside
         @update="setFilter"
       />
+      <UButton
+        block
+        color="neutral"
+        variant="soft"
+        icon="material-symbols:download-rounded"
+        class="mt-3"
+        :loading="!items"
+        @click="openExport"
+      >
+        {{ $t('pages.wallets-walletId-records.export') }}
+      </UButton>
     </template>
   </FilterBar>
+  <WalletExportModal
+    v-model="exporting"
+    :filter="filter"
+    :kept-offline="keptOffline.has(walletId)"
+  />
 </template>

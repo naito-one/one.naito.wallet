@@ -137,6 +137,10 @@ export class KeyRotation {
   })
   private cachedStore?: { db: LocalDb; store: LocalStore }
   private running = new Map<string, Promise<void>>()
+  /**
+   * Wallets whose rotation this tab stored or resumed. `resume` reports only the others
+   */
+  private known = new Set<string>()
 
   constructor(private deps: RotationDeps) {
     // synchronous, so the interface never reads the new keys as resumed
@@ -222,6 +226,7 @@ export class KeyRotation {
     signingPublicKey: Uint8Array,
     fromLocalCopy = false,
   ): Promise<boolean> {
+    this.known.add(walletId)
     const replaced = await this.deps.db().transaction(async (tx) => {
       const [stored] = await tx
         .select()
@@ -288,17 +293,25 @@ export class KeyRotation {
 
   /**
    * Continue in the background every rotation this device started with the current account keys. Retries until each completes or waits for `takeOver`
+   *
+   * @returns Ids of the wallets whose rotation this tab didn't store or resume before, such as one left by an earlier visit
    */
-  async resume() {
+  async resume(): Promise<string[]> {
     const resuming = account.value
+    const resumed: string[] = []
     try {
       for (const rotation of await this.store.rotations()) {
         if (!holdsSigningKey(rotation.signingPublicKey)) {
           continue
         }
+        if (!this.known.has(rotation.walletId)) {
+          this.known.add(rotation.walletId)
+          resumed.push(rotation.walletId)
+        }
         this.track(rotation.walletId, 'rotating', true)
         void this.untilDone(rotation.walletId)
       }
+      return resumed
     } finally {
       // a failed read still ends the wait. a run for older account keys doesn't
       if (account.value === resuming) {

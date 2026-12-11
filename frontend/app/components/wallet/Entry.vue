@@ -228,12 +228,15 @@ const menu = computed<DropdownMenuItem[]>(() =>
         :text="
           item.unopened
             ? $t('components.walletEntry.actions.openUnopened')
-            : $t('components.walletEntry.actions.open')
+            : item.rotating
+              ? $t('components.walletEntry.actions.openRotating')
+              : $t('components.walletEntry.actions.open')
         "
       >
+        <!-- the wallet layout also sends the user away from a rotating wallet -->
         <ULink
           :to="`wallets/${item.wallet.id}`"
-          :disabled="item.unopened"
+          :disabled="item.unopened || item.rotating"
           class="text-default flex w-0 grow flex-col p-4"
         >
           <span class="truncate">{{ item.wallet.name }}</span>

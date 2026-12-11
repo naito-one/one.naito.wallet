@@ -290,7 +290,6 @@ export default defineNuxtConfig({
         'material-symbols:rocket-launch-outline-rounded',
         'material-symbols:currency-exchange-rounded',
         'material-symbols:forum-outline-rounded',
-        'material-symbols:data-object-rounded',
         'material-symbols:table-outline',
         'material-symbols:account-circle-outline',
         'material-symbols:report-outline-rounded',
@@ -298,6 +297,8 @@ export default defineNuxtConfig({
         'material-symbols:contract-edit-outline-rounded',
         'material-symbols:autoplay-rounded',
         'material-symbols:volunteer-activism-outline-rounded',
+        // dev only
+        'material-symbols:data-object-rounded',
       ],
     },
   },

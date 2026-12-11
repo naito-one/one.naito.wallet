@@ -6,6 +6,7 @@ import * as schema from '~/db/schema'
 import type { NavigationMenuItem } from '@nuxt/ui'
 import { createReusableTemplate } from '@vueuse/core'
 import { routeWalletKey } from '~/composables/useMainCurrency'
+import { flaggedWallets } from '~/sync/store'
 
 // `<DevOnly>` only renders under the dev server, so a deployed dev build checks its environment instead
 const showDevTools = useIsDev()
@@ -59,6 +60,34 @@ const wallet = computed(() =>
   (wallets.rows.value ?? []).find((row) => row.id === walletId.value),
 )
 provide(routeWalletKey, wallet)
+
+const { $rotation } = useNuxtApp()
+const toast = useToast()
+const localePath = useLocalePath()
+const rotationFlags = liveIncrementalQuery(
+  flaggedWallets(db),
+  schema.walletRotations.walletId,
+)
+// send the user away while this session or another one rotates the wallet
+watch(
+  () =>
+    $rotation.status.rotating.includes(walletId.value) ||
+    (rotationFlags.rows.value ?? []).some(
+      (row) => row.walletId === walletId.value,
+    ),
+  (rotating) => {
+    if (rotating) {
+      toast.add({
+        title: t('general.walletRotating.title'),
+        description: t('general.walletRotating.description'),
+        color: 'warning',
+        icon: 'material-symbols:arming-countdown-outline-rounded',
+      })
+      void navigateTo(localePath('/'), { replace: true })
+    }
+  },
+  { immediate: true },
+)
 
 // a deleted wallet counts as missing, like on the overview
 // adding a toast reads and writes the toast list, so a watchEffect here would run again forever
@@ -270,7 +299,7 @@ const items = computed<NavigationMenuItem[]>(() =>
       </details>
       <div
         v-if="routeName && !alertSubscriptionIgnoredPages.includes(routeName)"
-        class="pointer-events-none sticky bottom-[calc(4.5rem+var(--safe-bottom))] z-10 mb-18 flex w-full md:justify-center"
+        class="pointer-events-none sticky bottom-[calc(5.5rem+var(--safe-bottom))] z-10 mb-18 flex w-full md:justify-center"
       >
         <AlertSubscription
           class="pointer-events-auto mx-6 w-[calc(100%-8.75rem)] md:w-xl"

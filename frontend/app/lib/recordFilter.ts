@@ -154,11 +154,11 @@ function page(value: string): number {
 }
 
 /**
- * Parse a span key into an index into `SPANS`. All time becomes the default span, because only the export offers it
+ * Parse a span key into an index into `SPANS`. All time becomes the default span unless `allTime` allows it
  */
-function spanIndexOf(key: string): number {
+function spanIndexOf(key: string, allTime: boolean): number {
   const index = spanIndexFromKey(key)
-  if (index === null || SPANS[index]!.type === 'all') {
+  if (index === null || (!allTime && SPANS[index]!.type === 'all')) {
     return DEFAULT_SPAN
   }
   return index
@@ -186,9 +186,14 @@ export function chooseDates(
 
 /**
  * Parsed filters from the route's query params. Invalid values fall back to their default
+ *
+ * @param allTime Accept the all-time span. Only for a page that can load every record of the wallet
  */
-export function parseRecordFilter(query: LocationQuery): RecordFilter {
-  let spanIndex = spanIndexOf(single(query, 'span'))
+export function parseRecordFilter(
+  query: LocationQuery,
+  allTime = false,
+): RecordFilter {
+  let spanIndex = spanIndexOf(single(query, 'span'), allTime)
   let dates = { from: '', to: '' }
   if (spanIndex === CUSTOM) {
     const from = day(single(query, 'from'))

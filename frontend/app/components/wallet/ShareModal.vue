@@ -138,9 +138,6 @@ async function share(userId: string, accessLevel: AccessLevel) {
   >
     <template #body>
       <div v-if="item" class="flex flex-col gap-4">
-        <p v-if="unpaid" class="text-warning">
-          {{ $t('errors.paymentRequired') }}
-        </p>
         <ul v-if="grantees.length" class="flex flex-col gap-2">
           <li v-for="{ grant, peer } of grantees" :key="grant.id">
             <ShareKnownUser

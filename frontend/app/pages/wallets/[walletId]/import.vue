@@ -2,13 +2,11 @@
 import { not } from 'drizzle-orm'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
-import type { ExportFormat } from '~/lib/export'
 import { IMPORT_ACCEPT, readImportFile } from '~/lib/import/file'
 import { prepareMerge } from '~/lib/import/merge'
 import { ImportError, type ImportFailure } from '~/lib/import/types'
 import { incomingFile } from '~/lib/incomingFile'
 import { deleteWalletIfEmpty } from '~/lib/wallet'
-import type { WalletItem } from '~/lib/walletItem'
 import { runAfterRedraw } from '~/utils'
 import type { ImportFile } from '~/components/import/RowsModal.vue'
 
@@ -22,7 +20,7 @@ const { t } = useI18n()
 // the global wallet middleware already checked that walletId is a UUID, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
 
-const { items, keptOffline } = useWalletItems(t('pages.index.sharedWallet'))
+const { items } = useWalletItems(t('pages.index.sharedWallet'))
 const item = computed(() =>
   items.value?.find((one) => one.wallet.id === walletId.value),
 )
@@ -97,14 +95,6 @@ watch(importing, async (open) => {
   }
 })
 
-const exporting = ref<WalletItem | null>(null)
-const exportFormat = ref<ExportFormat>('json')
-
-function openExport(format: ExportFormat) {
-  exportFormat.value = format
-  exporting.value = item.value ?? null
-}
-
 // one row is enough to know there is a history to forget
 const remembered = liveIncrementalQuery(
   db
@@ -159,27 +149,6 @@ const forgetting = ref(false)
       <ImportDropzoneNote class="mt-2" :failure="failure" />
     </section>
 
-    <section>
-      <h3 class="text-highlighted font-medium">
-        {{ $t('pages.wallets-walletId-import.exportTitle') }}
-      </h3>
-      <p class="text-muted text-sm">
-        {{ $t('pages.wallets-walletId-import.exportDescription') }}
-      </p>
-      <div class="mt-2 flex flex-wrap gap-2">
-        <UButton
-          icon="material-symbols:download-rounded"
-          :loading="!item"
-          @click="openExport('json')"
-          block
-          color="neutral"
-          variant="soft"
-        >
-          {{ $t('pages.wallets-walletId-import.exportWallet') }}
-        </UButton>
-      </div>
-    </section>
-
     <section v-if="(remembered.rows.value ?? []).length > 0">
       <h3 class="text-highlighted font-medium">
         {{ $t('pages.wallets-walletId-import.historyTitle') }}
@@ -202,9 +171,4 @@ const forgetting = ref(false)
 
   <ImportRowsModal v-if="item" v-model="importing" :wallet="item.wallet" />
   <ImportHistoryModal v-model="forgetting" />
-  <WalletExportModal
-    v-model="exporting"
-    v-model:format="exportFormat"
-    :kept-offline="keptOffline.has(walletId)"
-  />
 </template>
