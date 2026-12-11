@@ -1061,7 +1061,7 @@ export default {
       /**
        * Button under the account's state on the subscription page, shown while the user has automatic top-ups or pending payments. It opens their list
        */
-      pending: 'See automatic and pending top-ups',
+      pending: 'Automatic and pending top-ups',
       /**
        * Title of the error shown when the list of the user's top-ups could not be loaded on the subscription page
        */

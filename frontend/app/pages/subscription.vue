@@ -169,7 +169,7 @@ function onCancelled(id: string) {
         </div>
         <UButton
           v-if="pending?.length"
-          variant="ghost"
+          variant="soft"
           color="neutral"
           class="mt-3"
           icon="material-symbols:receipt-long-outline-rounded"
