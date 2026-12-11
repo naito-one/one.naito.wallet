@@ -115,15 +115,43 @@ const tabItems = computed(() =>
 const choosing = ref(false)
 useModalHistory(choosing)
 const lending = ref(false)
-const splittingNew = ref(false)
+
+type Direction = 'owesMe' | 'iOwe'
+
+/**
+ * Buttons of the create modal that split a payment. Each one starts the form with a share in its direction
+ */
+const shareEntries = [
+  {
+    direction: 'owesMe',
+    icon: 'material-symbols:call-split-rounded',
+    label: 'split',
+    tooltip: 'splitTooltip',
+  },
+  {
+    direction: 'iOwe',
+    icon: 'material-symbols:volunteer-activism-outline-rounded',
+    label: 'paidForMe',
+    tooltip: 'paidForMeTooltip',
+  },
+] as const
 
 /**
  * Records the picker offers, loaded when it opens
  */
 const splittable = ref<schema.Record[]>([])
-const picking = ref(false)
-const splitting = ref<schema.Record | null>(null)
-const splittingOpen = useTargetModal(splitting)
+/**
+ * Direction of the entry whose record picker is open
+ */
+const picking = ref<Direction | null>(null)
+/**
+ * Payment the form splits, and the direction of its first share. `record` is null for a new payment
+ */
+const sharing = ref<{
+  direction: Direction
+  record: schema.Record | null
+} | null>(null)
+const sharingOpen = useTargetModal(sharing)
 
 const pickerItems = computed(() =>
   splittable.value
@@ -145,20 +173,22 @@ function lend() {
   lending.value = true
 }
 
-function splitNew() {
-  choosing.value = false
-  splittingNew.value = true
-}
-
-watch(picking, async (open) => {
-  if (open) {
+watch(picking, async (direction) => {
+  if (direction) {
     splittable.value = await loadSplittableRecords(walletId.value)
   }
 })
 
-function pick(id: string | null) {
+/**
+ * Open the form splitting the record of `id`, or a new payment when `id` is null
+ */
+function share(direction: Direction, id: string | null) {
+  picking.value = null
   choosing.value = false
-  splitting.value = splittable.value.find((record) => record.id === id) ?? null
+  sharing.value = {
+    direction,
+    record: splittable.value.find((record) => record.id === id) ?? null,
+  }
 }
 </script>
 
@@ -268,27 +298,16 @@ function pick(id: string | null) {
               {{ $t('pages.wallets-walletId-debts.lend') }}
             </UButton>
           </UTooltip>
-          <UTooltip
-            arrow
-            :text="$t('pages.wallets-walletId-debts.splitNewTooltip')"
-          >
-            <UButton
-              color="neutral"
-              block
-              variant="soft"
-              leading-icon="material-symbols:call-split-rounded"
-              @click="splitNew"
-            >
-              {{ $t('pages.wallets-walletId-debts.splitNew') }}
-            </UButton>
-          </UTooltip>
           <ItemPicker
-            v-model:open="picking"
-            :model-value="splitting?.id ?? null"
+            v-for="entry in shareEntries"
+            :key="entry.direction"
+            :open="picking === entry.direction"
+            :model-value="sharing?.record?.id ?? null"
             :items="pickerItems"
             :title="$t('pages.wallets-walletId-debts.pickRecord')"
             field-width
-            @update:model-value="pick"
+            @update:open="picking = $event ? entry.direction : null"
+            @update:model-value="share(entry.direction, $event)"
           >
             <template #item="{ item }">
               <RecordItem
@@ -298,17 +317,30 @@ function pick(id: string | null) {
                 :labels="labelsByRecord.get(item.record.id) ?? []"
               />
             </template>
+            <template #before>
+              <button
+                type="button"
+                class="hover:bg-elevated mb-1 flex min-h-16 w-full cursor-pointer items-center gap-4 rounded-md p-2 text-start font-medium"
+                @click="share(entry.direction, null)"
+              >
+                <!-- sized like a record's category icon, so the row lines up with the records under it -->
+                <span class="flex size-10 shrink-0 items-center justify-center">
+                  <UIcon name="material-symbols:add-rounded" class="size-6" />
+                </span>
+                {{ $t('pages.wallets-walletId-debts.newPayment') }}
+              </button>
+            </template>
             <UTooltip
               arrow
-              :text="$t('pages.wallets-walletId-debts.splitExistingTooltip')"
+              :text="$t(`pages.wallets-walletId-debts.${entry.tooltip}`)"
             >
               <UButton
                 color="neutral"
                 block
                 variant="soft"
-                leading-icon="material-symbols:receipt-long-outline-rounded"
+                :leading-icon="entry.icon"
               >
-                {{ $t('pages.wallets-walletId-debts.splitExisting') }}
+                {{ $t(`pages.wallets-walletId-debts.${entry.label}`) }}
               </UButton>
             </UTooltip>
           </ItemPicker>
@@ -329,27 +361,17 @@ function pick(id: string | null) {
     />
 
     <RecordFormModal
-      v-model:open="splittingNew"
+      v-model:open="sharingOpen"
       :wallet-id="walletId"
       :accounts="accounts"
       :categories="categories"
       :labels="labels"
       :debts="debts"
-      :record="null"
-      :record-labels="[]"
-      with-share
-    />
-
-    <RecordFormModal
-      v-model:open="splittingOpen"
-      :wallet-id="walletId"
-      :accounts="accounts"
-      :categories="categories"
-      :labels="labels"
-      :debts="debts"
-      :record="splitting"
-      :record-labels="splitting ? (labelsByRecord.get(splitting.id) ?? []) : []"
-      with-share
+      :record="sharing?.record ?? null"
+      :record-labels="
+        sharing?.record ? (labelsByRecord.get(sharing.record.id) ?? []) : []
+      "
+      :with-share="sharing?.direction"
     />
   </div>
 

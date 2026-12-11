@@ -60,6 +60,10 @@ defineSlots<{
    */
   item?: (props: { item: Item }) => unknown
   /**
+   * Above the items, inside the list, such as a row starting something new instead of picking an item
+   */
+  before?: () => unknown
+  /**
    * Below the items, such as an option to create one. `choose` acts like a click on the item of that value
    */
   after?: (props: {
@@ -188,6 +192,7 @@ const buttonLabel = computed(() => {
         class="w-full"
       />
       <div ref="scroller" class="max-h-[50vh] min-h-0 overflow-y-auto">
+        <slot name="before" />
         <button
           v-if="noneLabel && !many && !search"
           type="button"

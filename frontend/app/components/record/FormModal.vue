@@ -142,9 +142,9 @@ const props = defineProps<{
    */
   settle?: boolean
   /**
-   * Whether the form starts with an empty debt share, to split the entry with someone
+   * Start the form with an empty debt share in this direction. An "I owe" share gets the whole amount, for a payment someone made for the user
    */
-  withShare?: boolean
+  withShare?: 'owesMe' | 'iOwe'
   /**
    * Whether to confirm an entry dated in the past, because it becomes a record instead of a planned payment
    */
@@ -649,7 +649,28 @@ function blank(): FormState {
 }
 
 function emptyShare(): ShareRow {
-  return { key: crypto.randomUUID(), debtId: null, amount: '', owesMe: true }
+  return {
+    key: crypto.randomUUID(),
+    debtId: null,
+    amount: '',
+    owesMe: props.withShare !== 'iOwe',
+  }
+}
+
+/**
+ * Give the whole amount to the only share, if it is an "I owe" share without an amount. We only fill an empty share, so we never overwrite what the user typed
+ */
+function fillOwedShare() {
+  const [row, ...others] = state.shares
+  if (
+    row &&
+    others.length === 0 &&
+    !row.owesMe &&
+    !row.amount &&
+    state.amount
+  ) {
+    row.amount = state.amount
+  }
 }
 
 /**
@@ -730,6 +751,7 @@ function fill(source: {
 function fillShares(part: Money, shares: RecordShare[]) {
   if (shares.length === 0) {
     state.shares = props.withShare ? [emptyShare()] : []
+    fillOwedShare()
     return
   }
   state.shares = shares.map((share) => ({
@@ -1786,6 +1808,7 @@ watch(
                     ($event.target as HTMLInputElement).value,
                   )
                 "
+                @blur="fillOwedShare"
                 inputmode="decimal"
                 placeholder="0"
               />

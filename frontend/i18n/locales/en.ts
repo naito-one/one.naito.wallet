@@ -1584,23 +1584,26 @@ export default {
        */
       lendTooltip: 'Record money that changed hands, and open a debt for it',
       /**
-       * Button of the modal opened by "Create debt". Opens the form of a new record with a share owed by or to someone
+       * Button of the modal opened by "Create debt". Opens a picker of the records, then the chosen record's form, or a new one, with a share someone owes the user
        */
-      splitNew: 'Split a new payment',
+      split: 'Split a payment',
       /**
-       * Tooltip of the "Split a new payment" button of the modal opened by "Create debt"
+       * Tooltip of the "Split a payment" button of the modal opened by "Create debt"
        */
-      splitNewTooltip:
-        'Record a payment someone owes you part of, or paid part of for you',
+      splitTooltip: 'Record a payment you share with others',
       /**
-       * Button of the modal opened by "Create debt". Opens a picker of the records, then the chosen record's form with a share owed by or to someone
+       * Button of the modal opened by "Create debt". Opens a picker of the records, then the chosen record's form, or a new one, with a share the user owes for the whole amount
        */
-      splitExisting: 'Split an existing payment',
+      paidForMe: 'Someone paid for me',
       /**
-       * Tooltip of the "Split an existing payment" button of the modal opened by "Create debt"
+       * Tooltip of the "Someone paid for me" button of the modal opened by "Create debt"
        */
-      splitExistingTooltip:
-        'Pick a payment you already recorded, and split it with someone',
+      paidForMeTooltip:
+        'Record a payment someone made for you, which you now owe them',
+      /**
+       * First row of the picker opened by "Split a payment" or "Someone paid for me", opening the form of a new payment instead of a recorded one
+       */
+      newPayment: 'New payment',
       /**
        * Title of the picker of the records that can be split, opened by "Split an existing payment"
        */
