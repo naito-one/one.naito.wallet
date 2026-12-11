@@ -124,6 +124,7 @@ async function onConfirm() {
             :disabled="busy"
           />
         </template>
+        <p>{{ $t('general.rotationDuration') }}</p>
         <UCheckbox
           v-model="understood"
           size="xl"

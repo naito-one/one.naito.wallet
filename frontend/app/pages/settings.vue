@@ -610,6 +610,7 @@ async function onConfirm() {
             })
           }}
         </p>
+        <p>{{ $t('general.rotationDuration') }}</p>
 
         <!-- with nothing to confirm, we show the buttons only after a failure, to try again -->
         <div v-if="!progress && !(busy && nothingToConfirm)" class="flex gap-2">

@@ -208,6 +208,7 @@ async function onConfirm() {
               :locked="peer.userId"
             />
           </div>
+          <p>{{ $t('general.rotationDuration') }}</p>
         </template>
 
         <template v-if="received.length">

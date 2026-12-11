@@ -3071,7 +3071,7 @@ export default {
        * Paragraph of the forget modal explaining what happens to the wallets shared with the known user, where the name the current user gave them is interpolated as {nickname}
        */
       shared:
-        'Jedes Wallet, das Sie mit „{nickname}“ geteilt haben, erhält zuerst einen neuen Schlüssel, damit der Zugriff endet, bevor Sie die Person vergessen. Sie behält die Kopie auf ihrem Gerät und erhält keine weiteren Änderungen. Das dauert länger, je mehr diese Wallets enthalten, lassen Sie dieses Fenster also offen, bis es fertig ist.',
+        'Jedes Wallet, das Sie mit „{nickname}“ geteilt haben, erhält zuerst einen neuen Schlüssel, damit der Zugriff endet, bevor Sie die Person vergessen. Sie behält die Kopie auf ihrem Gerät und erhält keine weiteren Änderungen.',
       /**
        * Paragraph of the forget modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
        */
@@ -3138,7 +3138,7 @@ export default {
        * Paragraph of the rekey modal explaining why the wallets need a new key, where the name the current user gave the known user is interpolated as {nickname}
        */
       intro:
-        'Diese Wallets sind noch mit den alten Schlüsseln von „{nickname}“ geteilt, die jeder öffnen kann, der das alte Passwort kennt. Jedes erhält einen neuen Schlüssel, für alle, die angehakt bleiben, „{nickname}“ eingeschlossen. Das dauert länger, je mehr diese Wallets enthalten, lassen Sie dieses Fenster also offen, bis es fertig ist.',
+        'Diese Wallets sind noch mit den alten Schlüsseln von „{nickname}“ geteilt, die jeder öffnen kann, der das alte Passwort kennt. Jedes erhält einen neuen Schlüssel, für alle, die angehakt bleiben, „{nickname}“ eingeschlossen.',
       /**
        * Paragraph of the rekey modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
        */

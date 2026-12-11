@@ -537,6 +537,11 @@ export default {
     takeOverUnderstand:
       "I understand that changes only the other device holds and rows that already have the new key but aren't on this device are lost for good",
     /**
+     * Shown in every modal whose confirmation gives wallets a new key, such as revoking access, forgetting a user or changing the password. Re-encrypting a wallet's rows takes longer the more it holds, and closing the app stops it until it is resumed
+     */
+    rotationDuration:
+      'Giving wallets a new key takes longer the more they hold, so keep this open until it is done.',
+    /**
      * Label of the button that closes a modal showing information, where there is nothing to cancel
      */
     close: 'Close',
@@ -3100,7 +3105,7 @@ export default {
        * Paragraph of the forget modal explaining what happens to the wallets shared with the known user, where the name the current user gave them is interpolated as {nickname}
        */
       shared:
-        'Every wallet you shared with "{nickname}" gets a new key first, so their access ends before you forget them. They keep the copy already on their device and receive no further change. This takes longer the more those wallets hold, so keep this open until it is done.',
+        'Every wallet you shared with "{nickname}" gets a new key first, so their access ends before you forget them. They keep the copy already on their device and receive no further change.',
       /**
        * Paragraph of the forget modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
        */
@@ -3166,7 +3171,7 @@ export default {
        * Paragraph of the rekey modal explaining why the wallets need a new key, where the name the current user gave the known user is interpolated as {nickname}
        */
       intro:
-        'These wallets are still shared with the old keys of "{nickname}", which anyone holding their old password can open. Each one gets a new key, for everyone you keep checked, "{nickname}" included. This takes longer the more those wallets hold, so keep this open until it is done.',
+        'These wallets are still shared with the old keys of "{nickname}", which anyone holding their old password can open. Each one gets a new key, for everyone you keep checked, "{nickname}" included.',
       /**
        * Paragraph of the rekey modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
        */

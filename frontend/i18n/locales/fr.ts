@@ -3035,7 +3035,7 @@ export default {
        * Paragraph of the forget modal explaining what happens to the wallets shared with the known user, where the name the current user gave them is interpolated as {nickname}
        */
       shared:
-        "Chaque portefeuille partagé avec \"{nickname}\" reçoit d'abord une nouvelle clé, son accès prend donc fin avant que vous l'oubliiez. Elle garde la copie déjà présente sur son appareil et ne reçoit plus de modifications. Cela prend d'autant plus de temps que ces portefeuilles sont volumineux, gardez donc cette fenêtre ouverte jusqu'à la fin.",
+        'Chaque portefeuille partagé avec "{nickname}" reçoit d\'abord une nouvelle clé, son accès prend donc fin avant que vous l\'oubliiez. Elle garde la copie déjà présente sur son appareil et ne reçoit plus de modifications.',
       /**
        * Paragraph of the forget modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
        */
@@ -3102,7 +3102,7 @@ export default {
        * Paragraph of the rekey modal explaining why the wallets need a new key, where the name the current user gave the known user is interpolated as {nickname}
        */
       intro:
-        'Ces portefeuilles sont encore partagés avec les anciennes clés de "{nickname}", que toute personne détenant son ancien mot de passe peut ouvrir. Chacun reçoit une nouvelle clé, pour toutes les personnes que vous laissez cochées, "{nickname}" comprise. Cela prend d\'autant plus de temps que ces portefeuilles sont volumineux, gardez donc cette fenêtre ouverte jusqu\'à la fin.',
+        'Ces portefeuilles sont encore partagés avec les anciennes clés de "{nickname}", que toute personne détenant son ancien mot de passe peut ouvrir. Chacun reçoit une nouvelle clé, pour toutes les personnes que vous laissez cochées, "{nickname}" comprise.',
       /**
        * Paragraph of the rekey modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
        */

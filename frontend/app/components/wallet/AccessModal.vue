@@ -181,6 +181,7 @@ async function onConfirm() {
           :disabled="busy"
           :locked="target.sharing?.userId"
         />
+        <p>{{ $t('general.rotationDuration') }}</p>
         <div class="mt-3 flex gap-2">
           <UButton color="neutral" block variant="soft" @click="target = null">
             {{ $t('general.cancel') }}

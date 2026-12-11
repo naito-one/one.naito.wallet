@@ -143,6 +143,7 @@ async function onConfirm() {
             :disabled="busy"
           />
         </div>
+        <p>{{ $t('general.rotationDuration') }}</p>
 
         <p v-if="blocked" class="text-warning">{{ blocked }}</p>
 

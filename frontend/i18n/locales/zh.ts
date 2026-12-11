@@ -2983,7 +2983,7 @@ export default {
        * Paragraph of the forget modal explaining what happens to the wallets shared with the known user, where the name the current user gave them is interpolated as {nickname}
        */
       shared:
-        '您与“{nickname}”共享的每个钱包都会先换上新密钥，使其访问权在移除前结束。对方保留设备上已有的副本，但不再收到任何更改。钱包内容越多耗时越长，请保持此窗口打开直到完成。',
+        '您与“{nickname}”共享的每个钱包都会先换上新密钥，使其访问权在移除前结束。对方保留设备上已有的副本，但不再收到任何更改。',
       /**
        * Paragraph of the forget modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
        */
@@ -3049,7 +3049,7 @@ export default {
        * Paragraph of the rekey modal explaining why the wallets need a new key, where the name the current user gave the known user is interpolated as {nickname}
        */
       intro:
-        '这些钱包仍以“{nickname}”的旧密钥共享，任何持有其旧密码的人都能打开。每个钱包都会换上新密钥，供您保持勾选的所有人使用，包括“{nickname}”。钱包内容越多耗时越长，请保持此窗口打开直到完成。',
+        '这些钱包仍以“{nickname}”的旧密钥共享，任何持有其旧密码的人都能打开。每个钱包都会换上新密钥，供您保持勾选的所有人使用，包括“{nickname}”。',
       /**
        * Paragraph of the rekey modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
        */

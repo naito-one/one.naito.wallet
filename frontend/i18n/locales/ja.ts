@@ -3034,7 +3034,7 @@ export default {
        * Paragraph of the forget modal explaining what happens to the wallets shared with the known user, where the name the current user gave them is interpolated as {nickname}
        */
       shared:
-        '「{nickname}」さんと共有していたすべてのウォレットに先に新しい鍵を設定し、除外する前にアクセスを終了させます。既にデバイスにあるコピーは残りますが、以降の変更は受け取りません。ウォレットの内容が多いほど時間がかかるので、完了するまでこの画面を開いたままにしてください。',
+        '「{nickname}」さんと共有していたすべてのウォレットに先に新しい鍵を設定し、除外する前にアクセスを終了させます。既にデバイスにあるコピーは残りますが、以降の変更は受け取りません。',
       /**
        * Paragraph of the forget modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
        */
@@ -3100,7 +3100,7 @@ export default {
        * Paragraph of the rekey modal explaining why the wallets need a new key, where the name the current user gave the known user is interpolated as {nickname}
        */
       intro:
-        'これらのウォレットは、「{nickname}」さんの古い鍵で共有されたままで、古いパスワードを知る人なら誰でも開けます。チェックを入れたままの全員(「{nickname}」さんを含む)のために、それぞれに新しい鍵を設定します。ウォレットの内容が多いほど時間がかかるので、完了するまでこの画面を開いたままにしてください。',
+        'これらのウォレットは、「{nickname}」さんの古い鍵で共有されたままで、古いパスワードを知る人なら誰でも開けます。チェックを入れたままの全員(「{nickname}」さんを含む)のために、それぞれに新しい鍵を設定します。',
       /**
        * Paragraph of the rekey modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
        */

@@ -3044,7 +3044,7 @@ export default {
        * Paragraph of the forget modal explaining what happens to the wallets shared with the known user, where the name the current user gave them is interpolated as {nickname}
        */
       shared:
-        '"{nickname}" के साथ साझा किए हर वॉलेट को पहले नई कुंजी मिलती है, ताकि उन्हें भूलने से पहले उनकी पहुँच खत्म हो जाए। उनके डिवाइस पर पहले से मौजूद कॉपी उनके पास रहती है और उन्हें आगे कोई बदलाव नहीं मिलता। वॉलेट में जितना ज़्यादा डेटा हो, इसमें उतना ज़्यादा समय लगता है, इसलिए इसे पूरा होने तक खुला रखें।',
+        '"{nickname}" के साथ साझा किए हर वॉलेट को पहले नई कुंजी मिलती है, ताकि उन्हें भूलने से पहले उनकी पहुँच खत्म हो जाए। उनके डिवाइस पर पहले से मौजूद कॉपी उनके पास रहती है और उन्हें आगे कोई बदलाव नहीं मिलता।',
       /**
        * Paragraph of the forget modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
        */
@@ -3110,7 +3110,7 @@ export default {
        * Paragraph of the rekey modal explaining why the wallets need a new key, where the name the current user gave the known user is interpolated as {nickname}
        */
       intro:
-        'ये वॉलेट अब भी "{nickname}" की पुरानी कुंजियों से साझा हैं, जिन्हें उनका पुराना पासवर्ड रखने वाला कोई भी खोल सकता है। हर एक को नई कुंजी मिलेगी, उन सबके लिए जिन्हें आप चिह्नित रखेंगे, "{nickname}" समेत। वॉलेट में जितना ज़्यादा डेटा हो, इसमें उतना ज़्यादा समय लगता है, इसलिए इसे पूरा होने तक खुला रखें।',
+        'ये वॉलेट अब भी "{nickname}" की पुरानी कुंजियों से साझा हैं, जिन्हें उनका पुराना पासवर्ड रखने वाला कोई भी खोल सकता है। हर एक को नई कुंजी मिलेगी, उन सबके लिए जिन्हें आप चिह्नित रखेंगे, "{nickname}" समेत।',
       /**
        * Paragraph of the rekey modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
        */

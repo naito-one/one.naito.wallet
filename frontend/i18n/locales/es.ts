@@ -3057,7 +3057,7 @@ export default {
        * Paragraph of the forget modal explaining what happens to the wallets shared with the known user, where the name the current user gave them is interpolated as {nickname}
        */
       shared:
-        'Cada cartera que compartió con "{nickname}" recibe antes una clave nueva, así su acceso termina antes de olvidarlo. Conserva la copia que ya tiene en su dispositivo y no recibe más cambios. Tarda más cuanto más contengan esas carteras, así que mantenga esto abierto hasta que termine.',
+        'Cada cartera que compartió con "{nickname}" recibe antes una clave nueva, así su acceso termina antes de olvidarlo. Conserva la copia que ya tiene en su dispositivo y no recibe más cambios.',
       /**
        * Paragraph of the forget modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
        */
@@ -3124,7 +3124,7 @@ export default {
        * Paragraph of the rekey modal explaining why the wallets need a new key, where the name the current user gave the known user is interpolated as {nickname}
        */
       intro:
-        'Estas carteras siguen compartidas con las claves antiguas de "{nickname}", que puede abrir quien tenga su contraseña anterior. Cada una recibe una clave nueva, para todas las personas que deje marcadas, "{nickname}" incluido. Tarda más cuanto más contengan esas carteras, así que mantenga esto abierto hasta que termine.',
+        'Estas carteras siguen compartidas con las claves antiguas de "{nickname}", que puede abrir quien tenga su contraseña anterior. Cada una recibe una clave nueva, para todas las personas que deje marcadas, "{nickname}" incluido.',
       /**
        * Paragraph of the rekey modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
        */

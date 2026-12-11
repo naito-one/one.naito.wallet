@@ -3054,7 +3054,7 @@ export default {
        * Paragraph of the forget modal explaining what happens to the wallets shared with the known user, where the name the current user gave them is interpolated as {nickname}
        */
       shared:
-        'Каждый кошелёк, которым вы поделились с «{nickname}», сначала получит новый ключ, чтобы доступ закончился до того, как вы забудете пользователя. У него останется копия, уже лежащая на устройстве, но новых изменений он не получит. Чем больше в кошельках данных, тем дольше это длится, поэтому не закрывайте окно до конца.',
+        'Каждый кошелёк, которым вы поделились с «{nickname}», сначала получит новый ключ, чтобы доступ закончился до того, как вы забудете пользователя. У него останется копия, уже лежащая на устройстве, но новых изменений он не получит.',
       /**
        * Paragraph of the forget modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
        */
@@ -3120,7 +3120,7 @@ export default {
        * Paragraph of the rekey modal explaining why the wallets need a new key, where the name the current user gave the known user is interpolated as {nickname}
        */
       intro:
-        'Эти кошельки всё ещё доступны по старым ключам «{nickname}», и их может открыть любой, у кого есть старый пароль. Каждый получит новый ключ для всех, кого вы оставите отмеченными, включая «{nickname}». Чем больше в кошельках данных, тем дольше это длится, поэтому не закрывайте окно до конца.',
+        'Эти кошельки всё ещё доступны по старым ключам «{nickname}», и их может открыть любой, у кого есть старый пароль. Каждый получит новый ключ для всех, кого вы оставите отмеченными, включая «{nickname}».',
       /**
        * Paragraph of the rekey modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
        */

@@ -3034,7 +3034,7 @@ export default {
        * Paragraph of the forget modal explaining what happens to the wallets shared with the known user, where the name the current user gave them is interpolated as {nickname}
        */
       shared:
-        'كل محفظة شاركتها مع «{nickname}» تحصل أولًا على مفتاح جديد، فينتهي وصوله قبل أن تنساه. يحتفظ بالنسخة الموجودة على جهازه ولا يتلقى أي تغيير بعد ذلك. يطول ذلك كلما زاد محتوى تلك المحافظ، فأبقِ هذه النافذة مفتوحة حتى ينتهي.',
+        'كل محفظة شاركتها مع «{nickname}» تحصل أولًا على مفتاح جديد، فينتهي وصوله قبل أن تنساه. يحتفظ بالنسخة الموجودة على جهازه ولا يتلقى أي تغيير بعد ذلك.',
       /**
        * Paragraph of the forget modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
        */
@@ -3100,7 +3100,7 @@ export default {
        * Paragraph of the rekey modal explaining why the wallets need a new key, where the name the current user gave the known user is interpolated as {nickname}
        */
       intro:
-        'ما زالت هذه المحافظ مشاركة بمفاتيح «{nickname}» القديمة، التي يستطيع فتحها كل من يملك كلمة مروره القديمة. تحصل كل منها على مفتاح جديد، لكل من تُبقيه محدّدًا، ومنهم «{nickname}». يطول ذلك كلما زاد محتوى تلك المحافظ، فأبقِ هذه النافذة مفتوحة حتى ينتهي.',
+        'ما زالت هذه المحافظ مشاركة بمفاتيح «{nickname}» القديمة، التي يستطيع فتحها كل من يملك كلمة مروره القديمة. تحصل كل منها على مفتاح جديد، لكل من تُبقيه محدّدًا، ومنهم «{nickname}».',
       /**
        * Paragraph of the rekey modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
        */
