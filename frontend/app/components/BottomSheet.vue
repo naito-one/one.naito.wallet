@@ -2,6 +2,7 @@
 // a bottom sheet. a full-screen scroller holds an empty screen above the sheet, so the sheet and its content scroll as one: one swipe can scroll the menu back to its top and keep going to close it
 // we move the scroller ourselves instead of letting the browser scroll it. the WebView's flings stop too soon, and its scrolling fights our animations when the user drags or presses the menu button while the sheet still moves
 // we cancel touchmove on the sheet too. without it, Chrome ignores the first tap anywhere on the page after a swipe on the sheet, even with touch-action: none
+// with a peek, a vertical swipe above the sheet scrolls the page and closes the sheet
 
 // with a peek, the handle and the peek stay at the bottom of the screen while the sheet is closed. Pulling the handle up opens the sheet
 // only a finger drags the sheet. a mouse clicks the handle instead
@@ -164,7 +165,13 @@ watch(open, settle)
 
 // the finger moving the sheet. a second finger takes over from the first
 let pointer:
-  | { id: number; lastY: number; momentumCloses: boolean; dragging: boolean }
+  | {
+      id: number
+      lastY: number
+      momentumCloses: boolean
+      dragging: boolean
+      onSheet: boolean
+    }
   | undefined
 let samples: { time: number; y: number }[] = []
 // the browser may count a short drag as a tap. we swallow the click after a drag, so letting go over a menu item doesn't open it
@@ -190,6 +197,7 @@ function onPointerDown(event: PointerEvent) {
       endTop() <= sheet.value!.offsetTop ||
       event.clientY < innerHeight * CLOSE_REGION,
     dragging: false,
+    onSheet: sheet.value!.contains(event.target as Node),
   }
   samples = [{ time: event.timeStamp, y }]
 }
@@ -218,9 +226,14 @@ function releaseVelocity(time: number) {
 // we close when the swipe would carry the sheet past the threshold
 function onPointerUp(event: PointerEvent) {
   if (event.pointerId !== pointer?.id) return
-  const { momentumCloses, dragging } = pointer
+  const { momentumCloses, dragging, onSheet } = pointer
   pointer = undefined
   dragged = dragging
+  // the browser cancels a pointer when it takes the swipe over to scroll the page
+  if (event.type === 'pointercancel' && !onSheet) {
+    open.value = false
+    return
+  }
   // a select opens when a finger lifts from it, so the end of a drag must not reach the control under the finger
   if (dragging) event.stopPropagation()
   velocity = releaseVelocity(event.timeStamp)
@@ -228,6 +241,11 @@ function onPointerUp(event: PointerEvent) {
   const closing = rest < openTop() * (1 - CLOSE_THRESHOLD)
   if (open.value === !closing) settle()
   else open.value = !closing
+}
+
+function onTouchMove(event: TouchEvent) {
+  if (!slots.peek || sheet.value!.contains(event.target as Node))
+    event.preventDefault()
 }
 
 function onClickCapture(event: MouseEvent) {
@@ -260,12 +278,13 @@ function onWheel(event: WheelEvent) {
     />
     <div
       ref="scroller"
-      class="relative h-full touch-none scroll-pt-[calc(env(safe-area-inset-top)+2rem)] overflow-hidden"
+      class="relative h-full scroll-pt-[calc(env(safe-area-inset-top)+2rem)] overflow-hidden"
+      :class="$slots.peek ? 'touch-pan-y' : 'touch-none'"
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"
       @pointerup.capture="onPointerUp"
       @pointercancel="onPointerUp"
-      @touchmove.prevent
+      @touchmove="onTouchMove"
       @click.capture="onClickCapture"
       @wheel="onWheel"
       @click.self="open = false"
@@ -275,7 +294,7 @@ function onWheel(event: WheelEvent) {
       <!-- on a very large screen, the sheet keeps a readable width in the middle. A click beside it closes it -->
       <div
         ref="sheet"
-        class="ring-default pointer-events-auto relative mx-auto flow-root max-w-5xl rounded-t-xl pb-(--safe-bottom) shadow-lg ring"
+        class="ring-default pointer-events-auto relative mx-auto flow-root max-w-5xl touch-none rounded-t-xl pb-(--safe-bottom) shadow-lg ring"
         :class="$slots.peek ? 'bg-elevated' : 'bg-default'"
         :style="$slots.peek ? { marginTop: `-${peekHeight}px` } : undefined"
       >
