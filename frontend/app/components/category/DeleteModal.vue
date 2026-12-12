@@ -25,7 +25,7 @@ const props = defineProps<{
 const open = defineModel<boolean>('open', { required: true })
 useModalHistory(open)
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const failed = useErrorToast()
 
 const branch = computed(() =>
@@ -39,7 +39,7 @@ const descendants = computed(() =>
 )
 
 /**
- * Categories the records and planned payments can move to. Excludes the branch and the transfers category
+ * Categories the contents of the branch can move to. Excludes the branch and the transfers category
  */
 const destinations = computed(() =>
   recordCategories(props.categories).filter((one) => !branch.value.has(one.id)),
@@ -50,10 +50,12 @@ const destination = ref<string | null>(null)
 /**
  * What the branch holds, without deleted rows. Null while we count
  */
-const contents = ref<{ records: number; planned: number } | null>(null)
+const contents = ref<Awaited<ReturnType<typeof categoryContents>> | null>(null)
 
 const empty = computed(
-  () => contents.value?.records === 0 && contents.value?.planned === 0,
+  () =>
+    !!contents.value &&
+    Object.values(contents.value).every((held) => held === 0),
 )
 
 watch(open, async (isOpen) => {
@@ -79,16 +81,25 @@ async function count() {
 }
 
 const moveLabel = computed(() => {
-  const { records, planned } = contents.value ?? { records: 0, planned: 0 }
-  if (planned === 0) {
+  const { records = 0, planned = 0, budgets = 0 } = contents.value ?? {}
+  if (planned === 0 && budgets === 0) {
     return t('components.categoryDeleteModal.movingRecords', records)
   }
-  if (records === 0) {
+  if (records === 0 && budgets === 0) {
     return t('components.categoryDeleteModal.movingPlanned', planned)
   }
-  return t('components.categoryDeleteModal.movingBoth', {
-    records: t('components.categoryDeleteModal.records', records),
-    planned: t('components.categoryDeleteModal.planned', planned),
+  if (records === 0 && planned === 0) {
+    return t('components.categoryDeleteModal.movingBudgets', budgets)
+  }
+  const parts = [
+    [records, t('components.categoryDeleteModal.records', records)],
+    [planned, t('components.categoryDeleteModal.planned', planned)],
+    [budgets, t('components.categoryDeleteModal.budgets', budgets)],
+  ] as const
+  return t('components.categoryDeleteModal.movingSeveral', {
+    contents: new Intl.ListFormat(locale.value, { type: 'conjunction' }).format(
+      parts.filter(([held]) => held > 0).map(([, text]) => text),
+    ),
   })
 })
 

@@ -2,6 +2,9 @@ import { eq, getTableColumns, getTableName } from 'drizzle-orm'
 import type { PgColumn, PgSelect, PgTable } from 'drizzle-orm/pg-core'
 import {
   accounts,
+  budgetAmounts,
+  budgetLabels,
+  budgets,
   categories,
   debts,
   importTemplates,
@@ -251,6 +254,34 @@ export const syncTables = {
         query.innerJoin(records, eq(records.id, recordLabels.recordId)),
       ),
     plaintext: ['recordId', 'labelId'],
+  }),
+  budgets: define({
+    name: 'budgets',
+    table: budgets,
+    domainType: 'wallet',
+    domain: budgets.walletId,
+    wallet: budgets.walletId,
+    plaintext: ['walletId', 'categoryId'],
+  }),
+  budget_labels: define({
+    name: 'budget_labels',
+    table: budgetLabels,
+    domainType: 'wallet',
+    domain: budgets.walletId,
+    wallet: budgets.walletId,
+    joinDomain: (query) =>
+      query.innerJoin(budgets, eq(budgets.id, budgetLabels.budgetId)),
+    plaintext: ['budgetId', 'labelId'],
+  }),
+  budget_amounts: define({
+    name: 'budget_amounts',
+    table: budgetAmounts,
+    domainType: 'wallet',
+    domain: budgets.walletId,
+    wallet: budgets.walletId,
+    joinDomain: (query) =>
+      query.innerJoin(budgets, eq(budgets.id, budgetAmounts.budgetId)),
+    plaintext: ['budgetId'],
   }),
 } as const
 

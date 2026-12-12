@@ -8,6 +8,9 @@ import { paymentsOn } from '../deposits/providers'
 import {
   accounts,
   btcpayInvoices,
+  budgetAmounts,
+  budgetLabels,
+  budgets,
   categories,
   deposits,
   domainStorage,
@@ -267,6 +270,47 @@ describe('cleanUp', () => {
       expect(await ids(tx, labels, [deletedLabel.id])).toEqual([
         deletedLabel.id,
       ])
+    })
+  })
+
+  it('hard deletes the amounts and label links of budgets and labels deleted more than 90 days ago', async () => {
+    await rolledBack(async (tx) => {
+      const fixtures = createFixtures(tx)
+      const { walletId, category } = await ownedWallet(fixtures)
+      const deletedBudget = await fixtures.budget(walletId, category.id)
+      const budget = await fixtures.budget(walletId)
+      const label = await fixtures.label(walletId)
+      const deletedLabel = await fixtures.label(walletId)
+      const amount = await fixtures.budgetAmount(deletedBudget.id)
+      const keptAmount = await fixtures.budgetAmount(budget.id)
+      const ofDeletedBudget = await fixtures.budgetLabel(
+        deletedBudget.id,
+        label.id,
+      )
+      const toDeletedLabel = await fixtures.budgetLabel(
+        budget.id,
+        deletedLabel.id,
+      )
+      const keptLink = await fixtures.budgetLabel(budget.id, label.id)
+      await softDelete(tx, budgets, deletedBudget.id)
+      await softDelete(tx, labels, deletedLabel.id)
+      const cutoff = await now(tx)
+
+      await cleanUp(tx, cutoff)
+
+      expect(await ids(tx, budgetAmounts, [amount.id, keptAmount.id])).toEqual([
+        keptAmount.id,
+      ])
+      expect(
+        await ids(tx, budgetLabels, [
+          ofDeletedBudget.id,
+          toDeletedLabel.id,
+          keptLink.id,
+        ]),
+      ).toEqual([keptLink.id])
+      expect(
+        await ids(tx, budgets, [deletedBudget.id, budget.id]),
+      ).toHaveLength(2)
     })
   })
 

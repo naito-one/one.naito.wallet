@@ -261,3 +261,16 @@ export function formatMoney(
   const formatted = numberFormat(locale, currency, decimals).format(amount)
   return isKnownCurrency(currency) ? formatted : `${formatted} ${currency}`
 }
+
+/**
+ * Text colours of an amount that adds to the user's money and of one that takes from it
+ */
+export const moneyColors = {
+  positive: 'text-green-700 dark:text-green-400',
+  negative: 'text-red-700 dark:text-red-400',
+}
+
+export const moneyBgColors = {
+  positive: 'bg-green-600 dark:bg-green-500',
+  negative: 'bg-red-600 dark:bg-red-500',
+}

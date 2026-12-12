@@ -14,6 +14,39 @@ CREATE TABLE "btcpay_invoices" (
 	"monitoring_end" timestamp with time zone NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "budget_amounts" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"budget_id" uuid NOT NULL,
+	"payload" "bytea" NOT NULL,
+	"cipher_suite" text NOT NULL,
+	"op_time" timestamp with time zone NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL,
+	"synced_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "budget_labels" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"budget_id" uuid NOT NULL,
+	"label_id" uuid NOT NULL,
+	"payload" "bytea" NOT NULL,
+	"cipher_suite" text NOT NULL,
+	"op_time" timestamp with time zone NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL,
+	"synced_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "budget_labels_budget_id_label_id_unique" UNIQUE("budget_id","label_id")
+);
+--> statement-breakpoint
+CREATE TABLE "budgets" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"wallet_id" uuid NOT NULL,
+	"category_id" uuid,
+	"payload" "bytea" NOT NULL,
+	"cipher_suite" text NOT NULL,
+	"op_time" timestamp with time zone NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL,
+	"synced_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "categories" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"wallet_id" uuid NOT NULL,
@@ -278,6 +311,11 @@ CREATE TABLE "wallets" (
 );
 --> statement-breakpoint
 ALTER TABLE "accounts" ADD CONSTRAINT "accounts_wallet_id_wallets_id_fk" FOREIGN KEY ("wallet_id") REFERENCES "public"."wallets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "budget_amounts" ADD CONSTRAINT "budget_amounts_budget_id_budgets_id_fk" FOREIGN KEY ("budget_id") REFERENCES "public"."budgets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "budget_labels" ADD CONSTRAINT "budget_labels_budget_id_budgets_id_fk" FOREIGN KEY ("budget_id") REFERENCES "public"."budgets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "budget_labels" ADD CONSTRAINT "budget_labels_label_id_labels_id_fk" FOREIGN KEY ("label_id") REFERENCES "public"."labels"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "budgets" ADD CONSTRAINT "budgets_wallet_id_wallets_id_fk" FOREIGN KEY ("wallet_id") REFERENCES "public"."wallets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "budgets" ADD CONSTRAINT "budgets_category_id_categories_id_fk" FOREIGN KEY ("category_id") REFERENCES "public"."categories"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "categories" ADD CONSTRAINT "categories_wallet_id_wallets_id_fk" FOREIGN KEY ("wallet_id") REFERENCES "public"."wallets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "debts" ADD CONSTRAINT "debts_wallet_id_wallets_id_fk" FOREIGN KEY ("wallet_id") REFERENCES "public"."wallets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "deposits" ADD CONSTRAINT "deposits_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -307,6 +345,10 @@ ALTER TABLE "wallet_grants" ADD CONSTRAINT "wallet_grants_wallet_id_wallets_id_f
 ALTER TABLE "wallet_grants" ADD CONSTRAINT "wallet_grants_granted_by_users_id_fk" FOREIGN KEY ("granted_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "wallet_rotations" ADD CONSTRAINT "wallet_rotations_wallet_id_wallets_id_fk" FOREIGN KEY ("wallet_id") REFERENCES "public"."wallets"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "accounts_wallet_id_index" ON "accounts" USING btree ("wallet_id");--> statement-breakpoint
+CREATE INDEX "budget_amounts_budget_id_index" ON "budget_amounts" USING btree ("budget_id");--> statement-breakpoint
+CREATE INDEX "budget_labels_label_id_index" ON "budget_labels" USING btree ("label_id");--> statement-breakpoint
+CREATE INDEX "budgets_wallet_id_index" ON "budgets" USING btree ("wallet_id");--> statement-breakpoint
+CREATE INDEX "budgets_category_id_index" ON "budgets" USING btree ("category_id");--> statement-breakpoint
 CREATE INDEX "categories_wallet_id_index" ON "categories" USING btree ("wallet_id");--> statement-breakpoint
 CREATE INDEX "debts_wallet_id_index" ON "debts" USING btree ("wallet_id");--> statement-breakpoint
 CREATE INDEX "deposits_next_charge_on_index" ON "deposits" USING btree ("next_charge_on");--> statement-breakpoint

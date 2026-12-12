@@ -1,6 +1,9 @@
 import { eq, inArray, sql, TransactionRollbackError } from 'drizzle-orm'
 import { db, type Executor } from '../../db/database'
 import {
+  budgetAmounts,
+  budgetLabels,
+  budgets,
   accounts,
   categories,
   debts,
@@ -248,6 +251,30 @@ export function createFixtures(executor: Executor = db) {
         .values({ plannedId, labelId, ...sealed, opTime: BEFORE })
         .returning()
       return link!
+    },
+
+    async budget(walletId: string, categoryId: string | null = null) {
+      const [row] = await executor
+        .insert(budgets)
+        .values({ walletId, categoryId, ...sealed, opTime: BEFORE })
+        .returning()
+      return row!
+    },
+
+    async budgetLabel(budgetId: string, labelId: string) {
+      const [link] = await executor
+        .insert(budgetLabels)
+        .values({ budgetId, labelId, ...sealed, opTime: BEFORE })
+        .returning()
+      return link!
+    },
+
+    async budgetAmount(budgetId: string) {
+      const [amount] = await executor
+        .insert(budgetAmounts)
+        .values({ budgetId, ...sealed, opTime: BEFORE })
+        .returning()
+      return amount!
     },
 
     async recordLabel(recordId: string, labelId: string) {

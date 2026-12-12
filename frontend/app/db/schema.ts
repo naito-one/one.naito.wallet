@@ -9,7 +9,7 @@ import type { TemplateMapping } from '../lib/import/templates'
 const defaultUuid = sql`uuidv4()`
 
 // 18 decimals cover the smallest unit of Ether, without float rounding. a currency's `decimals` only change how amounts are shown
-const money = () => p.numeric({ precision: 38, scale: 18 })
+const money = (name = '') => p.numeric(name, { precision: 38, scale: 18 })
 
 // raw binary key/signature material, as PGlite returns bytea
 const bytea = p.customType<{ data: Uint8Array }>({
@@ -329,6 +329,76 @@ export const recordLabels = p.pgTable('record_labels', {
 })
 
 /**
+ * Expected total of the records it matches over each period, see app/lib/budgets.ts
+ *
+ * Each occurrence of `recurrenceRule` from `startDate` starts a period, and the next occurrence ends it
+ */
+export const budgets = p.pgTable('budgets', {
+  id: p.uuid().primaryKey().default(defaultUuid),
+  walletId: p.uuid('wallet_id').notNull(),
+  /**
+   * Matches records in this category and the ones under it. Null matches every category
+   */
+  categoryId: p.uuid('category_id'),
+  /**
+   * Null shows the category's name, or the labels'
+   */
+  name: p.text(),
+  /**
+   * Whether the budget counts income instead of expenses. A budget only matches records of its sign
+   */
+  income: p.boolean().notNull().default(false),
+  /**
+   * Amount prefilled on a record created from the budget, positive like `budget_amounts.value`. Null for none
+   */
+  recordValue: money('record_value'),
+  startDate: p.timestamp('start_date', { withTimezone: true }).notNull(),
+  /**
+   * Null means a single period, from `startDate` to `endDate`
+   */
+  recurrenceRule: p.text('recurrence_rule'),
+  /**
+   * IANA time zone of `recurrenceRule`. Null means UTC
+   */
+  timezone: p.text(),
+  /**
+   * End of the last period, excluded. Null if the budget never ends
+   */
+  endDate: p.timestamp('end_date', { withTimezone: true }),
+  /**
+   * Key the ids of the amounts derive from, see `budgetAmountId`
+   */
+  idKey: bytea('id_key').notNull(),
+  created: p.timestamp({ withTimezone: true }).notNull(),
+  ...syncColumns,
+})
+
+// labels a budget matches, any one of them. many-to-many
+// sealed with an empty payload, which binds its references (docs/security-whitepaper.md, Section 6.3)
+export const budgetLabels = p.pgTable('budget_labels', {
+  id: p.uuid().primaryKey().default(defaultUuid),
+  budgetId: p.uuid('budget_id').notNull(),
+  labelId: p.uuid('label_id').notNull(),
+  ...syncColumns,
+})
+
+/**
+ * Expected total of a budget's periods from `from` on, until the next amount
+ *
+ * The id derives from the budget's `idKey` and `from`, so two devices setting the amount of the same period write the same row
+ */
+export const budgetAmounts = p.pgTable('budget_amounts', {
+  id: p.uuid().primaryKey().default(defaultUuid),
+  budgetId: p.uuid('budget_id').notNull(),
+  from: p.timestamp({ withTimezone: true }).notNull(),
+  /**
+   * Positive. The budget's `income` gives the sign
+   */
+  value: money().notNull(),
+  ...syncColumns,
+})
+
+/**
  * Local rows waiting to be uploaded. Filled by the `queue_upload` trigger. Never synced
  */
 export const syncOutbox = p.pgTable(
@@ -441,3 +511,6 @@ export type PlannedShare = typeof plannedShares.$inferSelect
 export type PlannedEntry = typeof plannedEntries.$inferSelect
 export type Record = typeof records.$inferSelect
 export type RecordLabel = typeof recordLabels.$inferSelect
+export type Budget = typeof budgets.$inferSelect
+export type BudgetLabel = typeof budgetLabels.$inferSelect
+export type BudgetAmount = typeof budgetAmounts.$inferSelect

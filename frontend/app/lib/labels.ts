@@ -1,7 +1,9 @@
-import { eq } from 'drizzle-orm'
+import { and, eq, isNull, ne, not, notExists } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
-import type { LocalTx } from '~/sync/store'
+import type { LocalDb, LocalTx } from '~/sync/store'
+import { removeBudgets } from './budgets'
 
 export const LABEL_NAME_MAX = 25
 
@@ -57,21 +59,71 @@ export async function updateLabel(id: string, input: LabelInput) {
 }
 
 /**
- * Soft delete a label and its links to records and planned payments
+ * Get the budgets whose only rule is `labelId`: they have no category and no other label
+ */
+export async function budgetsOnlyOn(
+  tx: LocalDb | LocalTx,
+  labelId: string,
+): Promise<string[]> {
+  const other = alias(schema.budgetLabels, 'other')
+  const rows = await tx
+    .select({ id: schema.budgets.id })
+    .from(schema.budgetLabels)
+    .innerJoin(
+      schema.budgets,
+      eq(schema.budgets.id, schema.budgetLabels.budgetId),
+    )
+    .where(
+      and(
+        eq(schema.budgetLabels.labelId, labelId),
+        not(schema.budgetLabels.deleted),
+        not(schema.budgets.deleted),
+        isNull(schema.budgets.categoryId),
+        notExists(
+          tx
+            .select({ id: other.id })
+            .from(other)
+            .where(
+              and(
+                eq(other.budgetId, schema.budgets.id),
+                ne(other.labelId, labelId),
+                not(other.deleted),
+              ),
+            ),
+        ),
+      ),
+    )
+  return rows.map(({ id }) => id)
+}
+
+/**
+ * Soft delete a label and its links to records, planned payments and budgets, inside the caller's transaction
+ *
+ * A budget left with neither category nor label would count every record, so it is deleted too
+ */
+export async function removeLabel(tx: LocalTx, id: string): Promise<void> {
+  await removeBudgets(tx, await budgetsOnlyOn(tx, id))
+  await tx
+    .update(schema.labels)
+    .set({ deleted: true })
+    .where(eq(schema.labels.id, id))
+  await tx
+    .update(schema.recordLabels)
+    .set({ deleted: true })
+    .where(eq(schema.recordLabels.labelId, id))
+  await tx
+    .update(schema.plannedLabels)
+    .set({ deleted: true })
+    .where(eq(schema.plannedLabels.labelId, id))
+  await tx
+    .update(schema.budgetLabels)
+    .set({ deleted: true })
+    .where(eq(schema.budgetLabels.labelId, id))
+}
+
+/**
+ * Soft delete a label, see `removeLabel`
  */
 export async function deleteLabel(id: string): Promise<void> {
-  await db.transaction(async (tx) => {
-    await tx
-      .update(schema.labels)
-      .set({ deleted: true })
-      .where(eq(schema.labels.id, id))
-    await tx
-      .update(schema.recordLabels)
-      .set({ deleted: true })
-      .where(eq(schema.recordLabels.labelId, id))
-    await tx
-      .update(schema.plannedLabels)
-      .set({ deleted: true })
-      .where(eq(schema.plannedLabels.labelId, id))
-  })
+  await db.transaction((tx) => removeLabel(tx, id))
 }

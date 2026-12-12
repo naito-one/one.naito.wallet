@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { BudgetWithRules } from '~/lib/budgets'
 import {
   isDebtClosed,
   type DebtWithBalance,
@@ -149,6 +150,10 @@ const props = defineProps<{
    * Whether to confirm an entry dated in the past, because it becomes a record instead of a planned payment
    */
   warnIfPast?: boolean
+  /**
+   * Budget a new entry counts in. Prefills its kind, category, labels and amount
+   */
+  budget?: BudgetWithRules | null
 }>()
 
 const emit = defineEmits<{
@@ -744,6 +749,19 @@ function fill(source: {
 }
 
 /**
+ * Fill a new entry with what a budget counts
+ */
+function fillBudget(budget: BudgetWithRules) {
+  state.kind = budget.income ? 'income' : 'expense'
+  state.categoryId = budget.categoryId
+  state.labelIds = [...budget.labelIds]
+  if (budget.recordValue) {
+    state.amount = moneyText(budget.recordValue)
+    filled.value = { amount: state.amount, toAmount: null }
+  }
+}
+
+/**
  * Show the stored shares of the entry, with the total in the amount field
  *
  * @param part My part, the stored value of the entry
@@ -852,6 +870,9 @@ watch(open, () => {
 
   const record = props.record
   if (!record) {
+    if (props.budget) {
+      fillBudget(props.budget)
+    }
     resetExchange()
     return
   }
@@ -1024,9 +1045,9 @@ function chooseRecurrence(recurrence: Recurrence) {
 const busy = ref(false)
 const confirmingDelete = ref(false)
 /**
- * Which date the user confirms: a past one recording an entry meant to be planned, or a future one planning a record
+ * Which date the user confirms: a past one recording an entry meant to be planned, a future one planning a record, or one outside the budget the form was opened from
  */
-const confirmingDate = ref<'past' | 'future' | null>(null)
+const confirmingDate = ref<'past' | 'future' | 'outsideBudget' | null>(null)
 const confirmingDateOpen = computed({
   get: () => confirmingDate.value !== null,
   set: (value) => {
@@ -1327,6 +1348,21 @@ function plannedFields(): Omit<PlannedInput, 'debtId'> {
  */
 const meantPlanned = computed(() => props.warnIfPast || props.planRepayment)
 
+/**
+ * True when the budget the form was opened from doesn't count the entry, because of its date. A repeating entry is only checked against the budget's end, since its later dates may fall inside
+ */
+const outsideBudget = computed(() => {
+  const budget = props.budget
+  if (!budget) {
+    return false
+  }
+  const date = startDate.value
+  return (
+    (budget.endDate !== null && date >= budget.endDate) ||
+    (!state.recurring && date < budget.startDate)
+  )
+})
+
 async function onSubmit() {
   const fresh = !props.record && !schedule.value
   // a past date stores a record instead of the planned payment
@@ -1337,6 +1373,10 @@ async function onSubmit() {
   // a future date plans the record. Choosing a recurrence already says so
   if (fresh && !meantPlanned.value && planning.value && !state.recurring) {
     confirmingDate.value = 'future'
+    return
+  }
+  if (fresh && outsideBudget.value) {
+    confirmingDate.value = 'outsideBudget'
     return
   }
   await save()
@@ -2087,7 +2127,6 @@ watch(
               :model-value="state.debtId"
               :items="debtItems"
               :title="$t('components.recordFormModal.linkDebt')"
-              class="min-w-0 grow basis-0"
               @update:model-value="chooseDebt"
             >
               <template #item="{ item }">
@@ -2126,6 +2165,7 @@ watch(
                   block
                   icon="material-symbols:handshake-outline-rounded"
                   :disabled="transfer"
+                  class="min-w-0 grow basis-0"
                 >
                   {{ debtLabel }}
                 </UButton>
@@ -2213,18 +2253,12 @@ watch(
 
   <UModal
     v-model:open="confirmingDateOpen"
-    :title="
-      confirmingDate === 'future'
-        ? $t('components.recordFormModal.futureTitle')
-        : $t('components.recordFormModal.pastTitle')
-    "
+    :title="$t(`components.recordFormModal.${confirmingDate ?? 'past'}Title`)"
   >
     <template #body>
       <p>
         {{
-          confirmingDate === 'future'
-            ? $t('components.recordFormModal.futureWarning')
-            : $t('components.recordFormModal.pastWarning')
+          $t(`components.recordFormModal.${confirmingDate ?? 'past'}Warning`)
         }}
       </p>
       <div class="mt-6 flex gap-2">

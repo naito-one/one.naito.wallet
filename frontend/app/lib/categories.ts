@@ -976,12 +976,12 @@ export async function moveCategory(
 }
 
 /**
- * Count the records and planned payments filed under `ids`, without deleted ones
+ * Count the records, planned payments and budgets filed under `ids`, without deleted ones
  */
 export async function categoryContents(
   tx: LocalDb | LocalTx,
   ids: string[],
-): Promise<{ records: number; planned: number }> {
+): Promise<{ records: number; planned: number; budgets: number }> {
   const [records] = await tx
     .select({ count: count() })
     .from(schema.records)
@@ -994,15 +994,25 @@ export async function categoryContents(
     .where(
       and(inArray(schema.planned.categoryId, ids), not(schema.planned.deleted)),
     )
-  return { records: records?.count ?? 0, planned: planned?.count ?? 0 }
+  const [budgets] = await tx
+    .select({ count: count() })
+    .from(schema.budgets)
+    .where(
+      and(inArray(schema.budgets.categoryId, ids), not(schema.budgets.deleted)),
+    )
+  return {
+    records: records?.count ?? 0,
+    planned: planned?.count ?? 0,
+    budgets: budgets?.count ?? 0,
+  }
 }
 
 /**
  * Soft delete a category and every category under it, inside the caller's transaction
  *
- * The records and planned payments of the branch move to `destinationId`, deleted records included. Without a destination, the deleted ones stay where they are
+ * The records, planned payments and budgets of the branch move to `destinationId`, deleted ones included. Without a destination, the deleted ones stay where they are
  *
- * @param destinationId Null when the branch holds no record or planned payment
+ * @param destinationId Null when the branch holds no record, planned payment or budget
  * @throws Error if the branch holds a category with a `key` or the Missing category, or the destination is invalid or missing
  */
 export async function removeCategory(
@@ -1036,7 +1046,7 @@ export async function removeCategory(
 
   if (destinationId === null) {
     const contents = await categoryContents(tx, branch)
-    if (contents.records > 0 || contents.planned > 0) {
+    if (Object.values(contents).some((held) => held > 0)) {
       throw new Error(
         `Category ${id} needs a destination for what its branch holds`,
       )
@@ -1067,6 +1077,10 @@ export async function removeCategory(
       .update(schema.planned)
       .set({ categoryId: destinationId })
       .where(inArray(schema.planned.categoryId, branch))
+    await tx
+      .update(schema.budgets)
+      .set({ categoryId: destinationId })
+      .where(inArray(schema.budgets.categoryId, branch))
   }
 
   await tx

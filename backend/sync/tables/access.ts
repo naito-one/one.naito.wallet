@@ -3,6 +3,7 @@ import { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import type { Executor } from '../../db/database'
 import {
   accounts,
+  budgets,
   categories,
   debts,
   labels,
@@ -366,6 +367,24 @@ export function accessibleDebts(
   executor: Executor,
 ): Promise<Set<string>> {
   return inWallet(walletId, debts, debts.id, debts.walletId, ids, executor)
+}
+
+/**
+ * Get the budgets among `ids` that exist in `walletId`. Null ids are skipped
+ */
+export function accessibleBudgets(
+  walletId: string,
+  ids: (string | null | undefined)[],
+  executor: Executor,
+): Promise<Set<string>> {
+  return inWallet(
+    walletId,
+    budgets,
+    budgets.id,
+    budgets.walletId,
+    ids,
+    executor,
+  )
 }
 
 /**

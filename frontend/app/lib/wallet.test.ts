@@ -10,6 +10,7 @@ import {
   type SyncTableName,
 } from '~/sync/registry'
 import { renameCurrency } from './accounts'
+import { budgetAmountId } from './budgets'
 import { defaultCategoryId } from './categories'
 import { occurrenceId, occurrencesFrom } from './recurrence'
 import { remapWallet, updateWallet } from './wallet'
@@ -105,6 +106,28 @@ function record(over: Partial<Row> = {}): Row {
     payee: null,
     description: null,
     datetime: JANUARY,
+    created: JANUARY,
+    opTime: JANUARY,
+    deleted: false,
+    ...over,
+  }
+}
+
+const BUDGET = uuid(8)
+
+function budget(over: Partial<Row> = {}): Row {
+  return {
+    id: BUDGET,
+    walletId: WALLET,
+    categoryId: CATEGORY,
+    name: null,
+    income: false,
+    recordValue: null,
+    startDate: JANUARY,
+    recurrenceRule: 'FREQ=MONTHLY',
+    timezone: 'UTC',
+    endDate: null,
+    idKey: ID_KEY,
     created: JANUARY,
     opTime: JANUARY,
     deleted: false,
@@ -261,6 +284,41 @@ describe('remapWallet', () => {
     expect(contentRows(copies, 'planned_entries')[0]!.id).toBe(
       occurrenceId(copiedKey, FEBRUARY, 'entry'),
     )
+  })
+
+  it("derives a budget's amount from the copy of its budget", () => {
+    const copies = remapWallet(
+      contentsOf({
+        categories: [category()],
+        budgets: [budget()],
+        budget_amounts: [
+          {
+            id: budgetAmountId(ID_KEY, FEBRUARY),
+            budgetId: BUDGET,
+            from: FEBRUARY,
+            value: '600.000000000000000000',
+            opTime: JANUARY,
+            deleted: false,
+          },
+        ],
+      }),
+      SOURCE,
+      TARGET,
+    )
+    const copiedKey = contentRows(copies, 'budgets')[0]!.idKey as Uint8Array
+    expect(copiedKey).not.toEqual(ID_KEY)
+    expect(contentRows(copies, 'budget_amounts')[0]!.id).toBe(
+      budgetAmountId(copiedKey, FEBRUARY),
+    )
+  })
+
+  it('leaves out a budget whose category was left out, rather than make it count every record', () => {
+    const copies = remapWallet(
+      contentsOf({ budgets: [budget()] }),
+      SOURCE,
+      TARGET,
+    )
+    expect(contentRows(copies, 'budgets')).toEqual([])
   })
 
   it('derives the occurrence of a one-time planned payment', () => {

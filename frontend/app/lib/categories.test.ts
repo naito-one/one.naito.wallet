@@ -343,6 +343,20 @@ async function storePlanned(categoryId: string) {
   return id
 }
 
+async function storeBudget(categoryId: string) {
+  const id = crypto.randomUUID()
+  await db.insert(schema.budgets).values({
+    id,
+    walletId: WALLET,
+    categoryId,
+    startDate: new Date(),
+    recurrenceRule: 'FREQ=MONTHLY',
+    idKey: new Uint8Array(32),
+    created: new Date(),
+  })
+  return id
+}
+
 const read = (id: string) =>
   db
     .select()
@@ -702,11 +716,12 @@ describe('removeCategory', () => {
     ).rejects.toThrow(/is deleted/)
   })
 
-  it('moves every record and planned payment to the destination, then deletes it', async () => {
+  it('moves every record, planned payment and budget to the destination, then deletes it', async () => {
     const stored = await store()
     const destination = await store()
     const record = await storeRecord(stored.id)
     const plan = await storePlanned(stored.id)
+    const budget = await storeBudget(stored.id)
 
     await db.transaction((tx) => removeCategory(tx, stored.id, destination.id))
 
@@ -718,8 +733,13 @@ describe('removeCategory', () => {
       .select()
       .from(schema.planned)
       .where(eq(schema.planned.id, plan))
+    const [movedBudget] = await db
+      .select()
+      .from(schema.budgets)
+      .where(eq(schema.budgets.id, budget))
     expect(movedRecord?.categoryId).toBe(destination.id)
     expect(movedPlan?.categoryId).toBe(destination.id)
+    expect(movedBudget?.categoryId).toBe(destination.id)
     expect((await read(stored.id))?.deleted).toBe(true)
   })
 
@@ -804,6 +824,15 @@ describe('removeCategory', () => {
   it('refuses no destination while the branch holds a planned payment', async () => {
     const root = await store()
     await storePlanned(root.id)
+
+    await expect(
+      db.transaction((tx) => removeCategory(tx, root.id, null)),
+    ).rejects.toThrow(/needs a destination/)
+  })
+
+  it('refuses no destination while the branch holds a budget', async () => {
+    const root = await store()
+    await storeBudget(root.id)
 
     await expect(
       db.transaction((tx) => removeCategory(tx, root.id, null)),

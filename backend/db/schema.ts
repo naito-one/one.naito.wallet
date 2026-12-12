@@ -720,6 +720,61 @@ export const recordLabels = p.pgTable(
   ],
 )
 
+// a budget's category is a reference like a planned payment's: categories are only hard deleted with their wallet
+export const budgets = p.pgTable(
+  'budgets',
+  {
+    id: p.uuid().primaryKey().default(defaultUuid),
+    walletId: p
+      .uuid('wallet_id')
+      .notNull()
+      .references(() => wallets.id, { onDelete: 'cascade' }),
+    categoryId: p
+      .uuid('category_id')
+      .references(() => categories.id, { onDelete: 'cascade' }),
+    ...sealedColumns,
+    ...syncColumns,
+  },
+  (table) => [p.index().on(table.walletId), p.index().on(table.categoryId)],
+)
+
+// labels a budget matches, many-to-many
+export const budgetLabels = p.pgTable(
+  'budget_labels',
+  {
+    id: p.uuid().primaryKey().default(defaultUuid),
+    budgetId: p
+      .uuid('budget_id')
+      .notNull()
+      .references(() => budgets.id, { onDelete: 'cascade' }),
+    labelId: p
+      .uuid('label_id')
+      .notNull()
+      .references(() => labels.id, { onDelete: 'cascade' }),
+    ...sealedColumns,
+    ...syncColumns,
+  },
+  (table) => [
+    p.unique().on(table.budgetId, table.labelId),
+    p.index().on(table.labelId),
+  ],
+)
+
+// expected total of a budget from a date on, its date and amount sealed
+export const budgetAmounts = p.pgTable(
+  'budget_amounts',
+  {
+    id: p.uuid().primaryKey().default(defaultUuid),
+    budgetId: p
+      .uuid('budget_id')
+      .notNull()
+      .references(() => budgets.id, { onDelete: 'cascade' }),
+    ...sealedColumns,
+    ...syncColumns,
+  },
+  (table) => [p.index().on(table.budgetId)],
+)
+
 export type User = typeof users.$inferSelect
 export type Session = typeof sessions.$inferSelect
 export type Deposit = typeof deposits.$inferSelect
@@ -737,3 +792,4 @@ export type PlannedLabel = typeof plannedLabels.$inferSelect
 export type PlannedEntry = typeof plannedEntries.$inferSelect
 export type Record = typeof records.$inferSelect
 export type RecordLabel = typeof recordLabels.$inferSelect
+export type Budget = typeof budgets.$inferSelect

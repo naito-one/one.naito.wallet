@@ -11,6 +11,40 @@ CREATE TABLE "accounts" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "budget_amounts" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"budget_id" uuid NOT NULL,
+	"from" timestamp with time zone NOT NULL,
+	"value" numeric(38, 18) NOT NULL,
+	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "budget_labels" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"budget_id" uuid NOT NULL,
+	"label_id" uuid NOT NULL,
+	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "budgets" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"wallet_id" uuid NOT NULL,
+	"category_id" uuid,
+	"name" text,
+	"income" boolean DEFAULT false NOT NULL,
+	"record_value" numeric(38, 18),
+	"start_date" timestamp with time zone NOT NULL,
+	"recurrence_rule" text,
+	"timezone" text,
+	"end_date" timestamp with time zone,
+	"id_key" "bytea" NOT NULL,
+	"created" timestamp with time zone NOT NULL,
+	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "categories" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"wallet_id" uuid NOT NULL,

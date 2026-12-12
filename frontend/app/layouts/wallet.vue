@@ -166,6 +166,10 @@ const base = computed(() => [
     icon: 'material-symbols:analytics-outline-rounded',
   },
   {
+    rel: 'budgets',
+    icon: 'material-symbols:drafts-outline-rounded',
+  },
+  {
     rel: 'planned',
     icon: 'material-symbols:date-range-outline-rounded',
   },

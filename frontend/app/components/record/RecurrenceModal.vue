@@ -159,13 +159,7 @@ function onSubmit() {
           name="interval"
         >
           <div class="flex gap-2">
-            <UInput
-              v-model="state.interval"
-              type="number"
-              min="1"
-              step="1"
-              class="w-24"
-            />
+            <NumberInput v-model="state.interval" :min="1" class="w-28" />
             <TouchSelect
               v-model="state.frequency"
               :items="frequencyItems"

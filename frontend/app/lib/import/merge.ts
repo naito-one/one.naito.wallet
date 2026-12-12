@@ -154,9 +154,9 @@ function mergeDrafts(contents: Map<ClientSyncTable, Row[]>): DraftRow[] {
 }
 
 /**
- * Get the debts and planned payments of a wallet export, pointing at the wallet's accounts, categories and labels
+ * Get the debts, planned payments and budgets of a wallet export, pointing at the wallet's accounts, categories and labels
  *
- * A planned payment whose category maps to nothing goes to the category the categoriser picks for its name, and is left out with its labels and entries if there is none
+ * A planned payment whose category maps to nothing goes to the category the categoriser picks for its name, and is left out with its labels and entries if there is none. A budget whose category or every label maps to nothing is left out, rather than count more records than it did
  */
 function mergeExtras(
   contents: Map<ClientSyncTable, Row[]>,
@@ -169,7 +169,10 @@ function mergeExtras(
       | 'planned'
       | 'planned_entries'
       | 'planned_labels'
-      | 'planned_shares',
+      | 'planned_shares'
+      | 'budgets'
+      | 'budget_labels'
+      | 'budget_amounts',
   ) => contentRows(contents, name).filter((row) => !row.deleted)
   const planned = live('planned').flatMap((row): Row[] => {
     const categoryId =
@@ -193,6 +196,27 @@ function mergeExtras(
     ]
   })
   const kept = new Set(planned.map((row) => row.id as string))
+
+  const budgetLabels = live('budget_labels').flatMap((row): Row[] => {
+    const labelId = target('labels', row.labelId as string)
+    return labelId ? [{ ...row, labelId }] : []
+  })
+  const labelled = new Set(budgetLabels.map((row) => row.budgetId as string))
+  const labelsLost = new Set(
+    live('budget_labels')
+      .map((row) => row.budgetId as string)
+      .filter((id) => !labelled.has(id)),
+  )
+  const budgets = live('budgets').flatMap((row): Row[] => {
+    const source = row.categoryId as string | null
+    const categoryId = source && target('categories', source)
+    if ((source && !categoryId) || labelsLost.has(row.id as string)) {
+      return []
+    }
+    return [{ ...row, categoryId: categoryId ?? null }]
+  })
+  const keptBudgets = new Set(budgets.map((row) => row.id as string))
+
   return new Map([
     [syncTables.debts, live('debts')],
     [syncTables.planned, planned],
@@ -214,6 +238,17 @@ function mergeExtras(
           ? [{ ...row, labelId }]
           : []
       }),
+    ],
+    [syncTables.budgets, budgets],
+    [
+      syncTables.budget_labels,
+      budgetLabels.filter((row) => keptBudgets.has(row.budgetId as string)),
+    ],
+    [
+      syncTables.budget_amounts,
+      live('budget_amounts').filter((row) =>
+        keptBudgets.has(row.budgetId as string),
+      ),
     ],
   ])
 }

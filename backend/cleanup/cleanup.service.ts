@@ -9,6 +9,9 @@ import {
 import {
   accounts,
   btcpayInvoices,
+  budgetAmounts,
+  budgetLabels,
+  budgets,
   deposits,
   labels,
   postFinanceTransactions,
@@ -136,11 +139,11 @@ export async function cleanUp(
         ),
       )
 
-    // the children of a deleted account, planned payment, record or label. clients hide a row under a deleted parent, so a stale edit of one stays out of sight
+    // the children of a deleted account, planned payment, budget, record or label. clients hide a row under a deleted parent, so a stale edit of one stays out of sight
     // a deleted category's children stay. deleting a category moves them, and a record left in it shows as an unknown category
     // a deleted account's planned payments stay too. the other half of a transfer made from one still references it, and nulling that reference would break the record's seal
     // the deleted rows return their parents, through which we find the wallets to count again
-    // a label link's label is in the same wallet as its record or planned payment
+    // a label link's label is in the same wallet as its record, planned payment or budget
     const deletedRecords = await tx
       .delete(records)
       .where(inArray(records.accountId, expired(tx, accounts, cutoff)))
@@ -164,6 +167,20 @@ export async function cleanUp(
         ),
       )
       .returning({ labelId: plannedLabels.labelId })
+    const deletedBudgets = expired(tx, budgets, cutoff)
+    const deletedAmounts = await tx
+      .delete(budgetAmounts)
+      .where(inArray(budgetAmounts.budgetId, deletedBudgets))
+      .returning({ budgetId: budgetAmounts.budgetId })
+    const deletedBudgetLabels = await tx
+      .delete(budgetLabels)
+      .where(
+        or(
+          inArray(budgetLabels.budgetId, deletedBudgets),
+          inArray(budgetLabels.labelId, deletedLabels),
+        ),
+      )
+      .returning({ budgetId: budgetLabels.budgetId })
     const deletedRecordLabels = await tx
       .delete(recordLabels)
       .where(
@@ -181,6 +198,9 @@ export async function cleanUp(
         ),
         labelIds: [...deletedPlannedLabels, ...deletedRecordLabels].map(
           ({ labelId }) => labelId,
+        ),
+        budgetIds: [...deletedAmounts, ...deletedBudgetLabels].map(
+          ({ budgetId }) => budgetId,
         ),
       }),
       tx,
@@ -235,11 +255,16 @@ export async function cleanUp(
 }
 
 /**
- * Get the wallets of the accounts, planned payments and labels given, without repeats
+ * Get the wallets of the accounts, planned payments, labels and budgets given, without repeats
  */
 async function walletsOf(
   executor: Executor,
-  parents: { accountIds: string[]; plannedIds: string[]; labelIds: string[] },
+  parents: {
+    accountIds: string[]
+    plannedIds: string[]
+    labelIds: string[]
+    budgetIds: string[]
+  },
 ): Promise<string[]> {
   const unique = (ids: string[]) => [...new Set(ids)]
   const rows = await executor
@@ -259,6 +284,12 @@ async function walletsOf(
         .from(labels)
         .where(inArray(labels.id, unique(parents.labelIds))),
     )
+    .union(
+      executor
+        .select({ walletId: budgets.walletId })
+        .from(budgets)
+        .where(inArray(budgets.id, unique(parents.budgetIds))),
+    )
   return rows.map(({ walletId }) => walletId)
 }
 
@@ -267,7 +298,12 @@ async function walletsOf(
  */
 function expired(
   executor: Executor,
-  table: typeof accounts | typeof planned | typeof records | typeof labels,
+  table:
+    | typeof accounts
+    | typeof planned
+    | typeof records
+    | typeof labels
+    | typeof budgets,
   cutoff: Date,
 ) {
   return executor

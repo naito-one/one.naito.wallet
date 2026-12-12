@@ -464,9 +464,17 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Deleting the split planned payments of a settled debt.** A debt reaching zero offers to delete only its planned repayments. A planned payment split with the debt, such as a shared rent, adds to the debt again next month, so a settled balance says nothing about it. Forgiving the debt is the user saying it is over, so that takes the shares off too.
 
+### Budgets
+
+**A budget row per amount, each chained to the one before.** Changing a budget's amount would end one row and start the next, so a budget's history would be a chain the client has to walk, and two devices changing the amount offline would fork it. `budget_amounts` keeps one budget with one row per amount instead, under an identifier derived from the period it starts with, so the same change on two devices writes one row.
+
+**Rescaling the averaged amount when the period changes.** The button beside the amount fills it once from the last 12 months. Rescaling it on every change of the period would overwrite what the user typed after it, so the amount only changes again on the next click.
+
 ## Known gaps and accepted costs
 
 Things the design does not defend against, or pays for, on purpose. None of these is a bug.
+
+**Budgets that cross can overestimate a projection.** A budget on a category and one on a label some of its records carry each expect their full amount. A record both count goes to the first one in `compare`'s order only, so the other still expects its whole amount. Working out how much of each amount the other already covers would need the user to say how they overlap, which they never set.
 
 **A user's storage count is approximate.** Rows are measured before Postgres compresses them, so compressible data counts for more than it takes until cleanup measures the wallet again. A grant counts for the stream that wrote it, which may be the grantee's rather than the wallet owner's. None of these moves the count by more than a few megabytes, which is all the limit needs.
 

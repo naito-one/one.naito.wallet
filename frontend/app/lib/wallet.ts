@@ -11,6 +11,7 @@ import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import {
   contentRows,
+  syncTables,
   tablesOf,
   type ClientSyncTable,
   type Row,
@@ -22,6 +23,7 @@ import {
   defaultCategoryRows,
   insertDefaultCategories,
 } from './categories'
+import { budgetAmountId } from './budgets'
 import { futureToPlanned } from './import/future'
 import { shareDecimals } from './import/rows'
 import { RANDOM_IDS, type IdSource, type ImportDetection } from './import/types'
@@ -457,7 +459,7 @@ export async function detachFromAccount() {
 /**
  * Copy the rows of a wallet for another wallet, with new ids and updated references. Writes nothing
  *
- * A row whose required reference is missing is left out, and the rows requiring it too. The copy of a planned payment gets a new `idKey`. Its occurrences get ids derived from that key
+ * A row whose required reference is missing is left out, and the rows requiring it too. The copy of a planned payment or a budget gets a new `idKey`. Its occurrences or amounts get ids derived from that key
  *
  * @param source Wallet the rows come from. Without its `idKey`, its default categories get random ids like any other row, and the app no longer recognises them
  */
@@ -484,14 +486,15 @@ export function remapWallet(
       idMatcher.set(id, defaults.get(id) ?? ids.id(id))
     }
   }
-  // new idKey by old planned payment id
+  // new idKey by old planned payment or budget id
   const idKeys = new Map(
-    contentRows(contents, 'planned').map((row) => [
-      row.id as string,
-      ids.idKey(row.id as string),
-    ]),
+    [
+      ...contentRows(contents, 'planned'),
+      ...contentRows(contents, 'budgets'),
+    ].map((row) => [row.id as string, ids.idKey(row.id as string)]),
   )
   deriveOccurrenceIds(contents, idMatcher, idKeys)
+  deriveAmountIds(contents, idMatcher, idKeys)
 
   const copies = new Map<ClientSyncTable, Row[]>()
   // parents first, so a row whose parent was left out is left out too
@@ -572,7 +575,37 @@ function deriveOccurrenceIds(
 }
 
 /**
+ * Set in `idMatcher` the new id of every budget amount, derived from the copy of its budget
+ *
+ * @param idKeys `idKey` of each budget's copy, by the original's id
+ */
+function deriveAmountIds(
+  contents: Map<ClientSyncTable, Row[]>,
+  idMatcher: Map<string, string>,
+  idKeys: Map<string, Uint8Array>,
+) {
+  const budgets = new Map(
+    contentRows(contents, 'budgets').map((row) => [row.id as string, row]),
+  )
+  for (const amount of contentRows(contents, 'budget_amounts')) {
+    const budget = budgets.get(amount.budgetId as string)
+    const from = amount.from as Date
+    if (
+      budget &&
+      amount.id === budgetAmountId(budget.idKey as Uint8Array, from)
+    ) {
+      idMatcher.set(
+        amount.id as string,
+        budgetAmountId(idKeys.get(budget.id as string)!, from),
+      )
+    }
+  }
+}
+
+/**
  * Copy `row` with its new id and references. Undefined if a required reference has no copy
+ *
+ * Every reference of a budget is required once set, because a budget without its category would count every record
  */
 function copyWithIds(
   table: ClientSyncTable,
@@ -588,7 +621,7 @@ function copyWithIds(
       continue
     }
     const target = idMatcher.get(row[key] as string)
-    if (!target && column.notNull) {
+    if (!target && (column.notNull || table === syncTables.budgets)) {
       return undefined
     }
     copy[key] = target ?? null

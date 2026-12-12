@@ -47,7 +47,7 @@ const tab = useQueryParam('tab', 'active', ['active', 'ended'] as const)
 const tabItems = computed(() =>
   (['active', 'ended'] as const).map((value) => ({
     value,
-    label: t(`pages.wallets-walletId-planned.tabs.${value}`),
+    label: t(`general.tabs.${value}`),
   })),
 )
 

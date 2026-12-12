@@ -124,6 +124,16 @@ export default {
     unknown: 'Algo salió mal',
   },
   general: {
+    tabs: {
+      /**
+       * Tab of the items still running or starting later, such as the planned payments with a payment to come or waiting for approval, or the budgets not over yet
+       */
+      active: 'Activos',
+      /**
+       * Tab of the items that are over, such as the planned payments with nothing left to come or approve, or the budgets whose last period is over
+       */
+      ended: 'Finalizados',
+    },
     /**
      * Shown in place of the date of an imported row whose date could not be read
      */
@@ -1365,16 +1375,6 @@ export default {
        * Option ordering the planned payments by when they next come round, soonest first
        */
       sortNext: 'Por próxima fecha',
-      tabs: {
-        /**
-         * Tab of the planned payments that still have a payment to come or one waiting for the user's approval
-         */
-        active: 'Activos',
-        /**
-         * Tab of the planned payments whose schedule is over and that have no payment waiting for the user's approval
-         */
-        ended: 'Finalizados',
-      },
       emptyTab: {
         /**
          * Shown in place of the list when the wallet has planned payments but none of them is active

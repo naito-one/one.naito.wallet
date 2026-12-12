@@ -141,6 +141,37 @@ export const CHART_COLORS = {
 } as const
 
 /**
+ * Get the red, green and blue of a `#rgb` or `#rrggbb` colour
+ */
+function channels(color: string): [number, number, number] {
+  const hex = color.slice(1)
+  const full =
+    hex.length === 3 ? [...hex].map((digit) => digit + digit).join('') : hex
+  return [0, 2, 4].map((at) => parseInt(full.slice(at, at + 2), 16)) as [
+    number,
+    number,
+    number,
+  ]
+}
+
+/**
+ * Get a colour at `opacity`, from 0 to 1, for faded bars
+ */
+export function withOpacity(color: string, opacity: number): string {
+  return `rgb(${channels(color).join(' ')} / ${opacity})`
+}
+
+/**
+ * Get a lighter shade of a colour, mixed with `share` of white, from 0 to 1
+ */
+export function lighter(color: string, share: number): string {
+  const mixed = channels(color).map((channel) =>
+    Math.round(channel + (255 - channel) * share),
+  )
+  return `rgb(${mixed.join(' ')})`
+}
+
+/**
  * Format a number from Chart.js as an amount, for a tooltip or an axis label
  */
 export function chartMoney(

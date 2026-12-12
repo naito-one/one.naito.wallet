@@ -5,6 +5,7 @@ import {
   CHART_COLORS,
   type ChartConfiguration,
 } from '~/lib/chart'
+import { expectedWithin, spentIn } from '~/lib/budgets'
 import { categoryAncestors } from '~/lib/categories'
 import { distinctChartColors } from '~/utils'
 import { moneyToNumber, negateMoney, type Money } from '~/lib/money'
@@ -18,9 +19,14 @@ import {
   totalsByLabel,
   type StatisticsRecord,
 } from '~/lib/statistics'
+import type { RecordFilter } from '~/lib/recordFilter'
 import type { StatisticsView } from '~/composables/useStatisticsView'
 
-const props = defineProps<{ view: StatisticsView }>()
+const props = defineProps<{
+  view: StatisticsView
+  filter: RecordFilter
+  walletId: string
+}>()
 
 /**
  * Ids of the records shown in full. The page queries them by id
@@ -358,6 +364,69 @@ const mainChart = computed<ChartConfiguration>(() => ({
     },
   },
 }))
+
+const { budgets, matcher, nameOf } = useWalletBudgets(() => props.walletId)
+
+/**
+ * What each expense budget spent over the period, next to what it expected. Empty under a text or account filter, because a budget also counts the records those filters hide
+ */
+const budgetFigures = computed(() => {
+  if (props.filter.text || props.filter.accountIds.length > 0) {
+    return []
+  }
+  const items = props.view.current.map((record) => ({
+    ...record,
+    labelIds: [...(props.view.labelIdsByRecord.get(record.id) ?? [])],
+  }))
+  const { range } = props.view
+  return budgets.value.flatMap((budget) => {
+    const from = budget.startDate > range.from ? budget.startDate : range.from
+    const to =
+      budget.endDate && budget.endDate < range.to ? budget.endDate : range.to
+    if (budget.income || from >= to) {
+      return []
+    }
+    return [
+      {
+        name: nameOf(budget),
+        spent: moneyToNumber(
+          spentIn(budget, matcher.value, items, { from, to }),
+        ),
+        expected: moneyToNumber(expectedWithin(budget, range)),
+      },
+    ]
+  })
+})
+
+const budgetsChart = computed<ChartConfiguration>(() => ({
+  type: 'bar',
+  data: {
+    labels: budgetFigures.value.map((figure) => figure.name),
+    datasets: [
+      {
+        label: t('components.statisticsExpenses.budgetSpent'),
+        data: budgetFigures.value.map((figure) => figure.spent),
+        backgroundColor: CHART_COLORS.expense,
+      },
+      {
+        label: t('components.statisticsExpenses.budgetExpected'),
+        data: budgetFigures.value.map((figure) => figure.expected),
+        backgroundColor: CHART_COLORS.earlier,
+      },
+    ],
+  },
+  options: {
+    indexAxis: 'y',
+    plugins: {
+      tooltip: {
+        callbacks: {
+          label: (item) =>
+            `${item.dataset.label}: ${chartMoney(item.parsed.x, props.view.currency, props.view.decimals, numberLocale.value)}`,
+        },
+      },
+    },
+  },
+}))
 </script>
 
 <template>
@@ -451,6 +520,18 @@ const mainChart = computed<ChartConfiguration>(() => ({
         value-axis="x"
         height="12rem"
         :label="$t('components.statisticsExpenses.main')"
+      />
+    </section>
+
+    <section v-if="budgetFigures.length > 0" class="flex flex-col gap-2">
+      <h3 class="text-muted text-sm">
+        {{ $t('components.statisticsExpenses.budgets') }}
+      </h3>
+      <StatisticsChart
+        :config="budgetsChart"
+        value-axis="x"
+        :height="`${4 + budgetFigures.length * 2.5}rem`"
+        :label="$t('components.statisticsExpenses.budgets')"
       />
     </section>
   </div>

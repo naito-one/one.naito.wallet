@@ -9,6 +9,7 @@ import {
   insertDefaultCategories,
   TRANSFERS,
 } from '../categories'
+import { budgetAmountId } from '../budgets'
 import { insertRecord } from '../records'
 import { occurrenceId } from '../recurrence'
 import {
@@ -495,6 +496,84 @@ describe('merging a wallet export', () => {
     expect(shares).toEqual([
       expect.objectContaining({ plannedId: planned!.id, debtId: debtRow!.id }),
     ])
+  })
+
+  it('adds the export’s budgets with their labels and amounts, once across merges', async () => {
+    await db.transaction((tx) => insertDefaultCategories(tx, WALLET))
+    const idKey = new Uint8Array(32).fill(4)
+    const from = new Date('2026-01-01T00:00:00.000Z')
+    const budget = {
+      id: uuid(600),
+      categoryId: SHOPPING,
+      income: false,
+      startDate: from.toISOString(),
+      recurrenceRule: 'FREQ=MONTHLY',
+      timezone: 'Europe/Zurich',
+      idKey: toBase64(idKey),
+      created: CREATED,
+    }
+    const text = exportFile({
+      budgets: [budget],
+      budget_labels: [{ id: uuid(601), budgetId: budget.id, labelId: HOLIDAY }],
+      budget_amounts: [
+        {
+          id: budgetAmountId(idKey, from),
+          budgetId: budget.id,
+          from: from.toISOString(),
+          value: '600.000000000000000000',
+        },
+      ],
+    })
+
+    await mergeChecked(text)
+    await mergeChecked(text)
+
+    const [category] = (
+      await stored<schema.Category>(schema.categories)
+    ).filter((row) => row.name === 'Shopping')
+    const [label] = await db.select().from(schema.labels)
+    const budgets = await db.select().from(schema.budgets)
+    expect(budgets).toEqual([
+      expect.objectContaining({
+        walletId: WALLET.id,
+        categoryId: category!.id,
+      }),
+    ])
+    expect(await db.select().from(schema.budgetLabels)).toEqual([
+      expect.objectContaining({ budgetId: budgets[0]!.id, labelId: label!.id }),
+    ])
+    expect(await db.select().from(schema.budgetAmounts)).toEqual([
+      expect.objectContaining({
+        id: budgetAmountId(budgets[0]!.idKey, from),
+        budgetId: budgets[0]!.id,
+      }),
+    ])
+  })
+
+  it('leaves out a budget whose every label is ignored, rather than count its whole category', async () => {
+    await db.transaction((tx) => insertDefaultCategories(tx, WALLET))
+    const budget = {
+      id: uuid(610),
+      categoryId: SHOPPING,
+      income: false,
+      startDate: '2026-01-01T00:00:00.000Z',
+      recurrenceRule: 'FREQ=MONTHLY',
+      timezone: 'Europe/Zurich',
+      idKey: toBase64(new Uint8Array(32).fill(5)),
+      created: CREATED,
+    }
+    const reviewed = await review(
+      exportFile({
+        budgets: [budget],
+        budget_labels: [
+          { id: uuid(611), budgetId: budget.id, labelId: HOLIDAY },
+        ],
+      }),
+      { labels: new Map([[mergeIds(WALLET.idKey).id(HOLIDAY), 'ignore']]) },
+    )
+    await writeImport(db, reviewed, [])
+
+    expect(await db.select().from(schema.budgets)).toEqual([])
   })
 
   it('keeps the occurrence records of a planned payment matching across merges', async () => {

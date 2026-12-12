@@ -134,6 +134,16 @@ export default {
     unknown: 'Something went wrong',
   } satisfies Record<ErrorKey, string>,
   general: {
+    tabs: {
+      /**
+       * Tab of the items still running or starting later, such as the planned payments with a payment to come or waiting for approval, or the budgets not over yet
+       */
+      active: 'Active',
+      /**
+       * Tab of the items that are over, such as the planned payments with nothing left to come or approve, or the budgets whose last period is over
+       */
+      ended: 'Ended',
+    },
     /**
      * Shown in place of the date of an imported row whose date could not be read
      */
@@ -538,6 +548,17 @@ export default {
       description:
         "It may have been deleted, or the link may be wrong. Open it from the list of the wallet's planned payments instead.",
     },
+    budgetNotFound: {
+      /**
+       * Title of the toast shown when the budget a link names doesn't exist on this device. The user is sent to the wallet's budgets at the same time
+       */
+      title: "This budget doesn't exist",
+      /**
+       * Description of the toast shown when the budget a link names doesn't exist on this device. The user is sent to the wallet's budgets at the same time
+       */
+      description:
+        "It may have been deleted, or the link may be wrong. Open it from the list of the wallet's budgets instead.",
+    },
     /**
      * Placeholder and accessible name of the box the user types text to look for in, on the records and statistics pages
      */
@@ -708,6 +729,22 @@ export default {
      * Label of every button that edits a category: a row of the category tree on the categories page, and the title and submit button of the modal it opens
      */
     editCategory: 'Edit category',
+    /**
+     * Button opening the form of a new budget, and title of that form
+     */
+    createBudget: 'Create budget',
+    /**
+     * Button opening the form of an existing budget, and title of that form
+     */
+    editBudget: 'Edit budget',
+    /**
+     * Name of a budget counting every expense, when the user gave it no name and it has no category or label
+     */
+    allExpenses: 'All expenses',
+    /**
+     * Name of a budget counting every income, when the user gave it no name and it has no category or label
+     */
+    allIncome: 'All income',
     /**
      * Label of every button that creates a debt: the one at the end of the debts page, and the title and submit button of the modal it opens
      */
@@ -1440,16 +1477,6 @@ export default {
        * Option ordering the planned payments by when they next come round, soonest first
        */
       sortNext: 'By next date',
-      tabs: {
-        /**
-         * Tab of the planned payments that still have a payment to come or one waiting for the user's approval
-         */
-        active: 'Active',
-        /**
-         * Tab of the planned payments whose schedule is over and that have no payment waiting for the user's approval
-         */
-        ended: 'Ended',
-      },
       emptyTab: {
         /**
          * Shown in place of the list when the wallet has planned payments but none of them is active
@@ -1524,6 +1551,102 @@ export default {
        */
       unarchiveWarning:
         'The recurrence will no longer have an end date, so payments are planned again. Could create many new payments pending approval.',
+    },
+    'wallets-walletId-budgets': {
+      /**
+       * Title of the budgets page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-budgets': 'Budgets',
+      /**
+       * Shown in place of the list when the wallet has no budget
+       */
+      empty: 'This wallet has no budget.',
+      /**
+       * Shown in place of the list when the wallet has budgets but none matches the search
+       */
+      noMatch: 'No budget matches.',
+      emptyTab: {
+        /**
+         * Shown in place of the list when the wallet has budgets but all of them ended
+         */
+        active: 'No budget is active.',
+        /**
+         * Shown in place of the list when the wallet has budgets but none of them ended
+         */
+        ended: 'No budget has ended.',
+      },
+      /**
+       * Tooltip of the button at the end of the budgets page that opens the form of a new budget
+       */
+      createTooltip:
+        'Set how much you expect to spend or receive in a category or with certain labels, recurring or for a specific period',
+      /**
+       * Sort of the budgets by how much of the current period's amount they already spent or received
+       */
+      sortSpent: 'Spent',
+    },
+    'wallets-walletId-budgets-budgetId': {
+      /**
+       * Title of the page of one budget
+       */
+      'wallets-walletId-budgets-budgetId': 'Budget',
+      /**
+       * Heading of the chart of what the budget's past periods spent or received, against the amount each one expected
+       */
+      periods: 'Past periods',
+      /**
+       * Bars of the chart of the past periods: what the matching records came to in each period
+       */
+      spent: 'Recorded',
+      /**
+       * Line of the chart of the past periods: the amount each period expected
+       */
+      expected: 'Budgeted',
+      /**
+       * Button before the dates of the shown period, which shows the period before it
+       */
+      older: 'Earlier period',
+      /**
+       * Button after the dates of the shown period, which shows the period after it
+       */
+      newer: 'Later period',
+      /**
+       * Heading of the planned payments the budget counts
+       */
+      planned: 'Planned payments',
+      /**
+       * Heading of the records the budget counts in the shown period
+       */
+      records: 'Records of this period',
+      /**
+       * Shown in place of the records when the shown period has none the budget counts
+       */
+      noRecords: 'Nothing recorded in this period.',
+      /**
+       * Floating button opening the form of a new planned payment counted in the budget
+       */
+      planPayment: 'Plan a payment',
+      /**
+       * Floating button deleting the budget, and title of the modal confirming it
+       */
+      delete: 'Delete budget',
+      /**
+       * Body of the modal confirming the deletion of a budget
+       */
+      deleteWarning:
+        'The budget and its history are deleted. Its records stay.',
+      /**
+       * Second paragraph of the modal confirming the deletion of a budget. {link} is the endInsteadLink text, which opens the budget form
+       */
+      endInstead: 'To keep its history, {link} instead.',
+      /**
+       * Link of the endInstead paragraph, which closes the modal and opens the budget form
+       */
+      endInsteadLink: 'set an end date',
+      /**
+       * Error toast shown when the budget could not be deleted
+       */
+      deleteFailed: 'Could not delete the budget',
     },
     'wallets-walletId-debts': {
       /**
@@ -1915,6 +2038,154 @@ export default {
       broader:
         "Didn't find what you want? Try generic and alternative words (photo instead of picture, bowl instead of food)",
     },
+    budgetItem: {
+      /**
+       * What a budget spent or received in its current period, against what it expects. {spent} and {amount} are amounts
+       */
+      spent: '{spent} of {amount}',
+      /**
+       * Days left in the budget's current period. {n} is the number of days
+       */
+      daysLeft: 'Last day | {n} days left',
+      /**
+       * Shown in place of the days left by a budget whose first period is yet to come. {date} is its start
+       */
+      startsOn: 'Starts on {date}',
+      /**
+       * Shown in place of the days left by a budget whose last period is over. {date} is its end
+       */
+      endedOn: 'Ended on {date}',
+      /**
+       * Shown in place of the days left when the user looks at a past period of a budget that goes on
+       */
+      past: 'Past period',
+      /**
+       * Shown under the progress of an expense budget that spent more than it expects. {amount} is how much more
+       */
+      over: '{amount} over',
+      /**
+       * Shown under the progress of a budget that hasn't reached what it expects. {amount} is how much is missing
+       */
+      left: '{amount} left',
+      /**
+       * Shown under the progress of an income budget that received more than it expects. {amount} is how much more
+       */
+      extra: '{amount} extra',
+    },
+    budgetFormModal: {
+      kinds: {
+        /**
+         * Tab of the budget form for a budget counting expenses
+         */
+        expense: 'Expenses',
+        /**
+         * Tab of the budget form for a budget counting income
+         */
+        income: 'Income',
+      },
+      /**
+       * Label of the field naming the budget
+       */
+      name: 'Name',
+      /**
+       * Help of the name field, which may stay empty
+       */
+      nameHelp: 'Optional, defaults to category name or labels',
+      /**
+       * Label of the field holding what the budget expects in each period
+       */
+      amount: 'Amount per period',
+      /**
+       * Help of the amounts of the budget, listed with the period each one starts from
+       */
+      amountHelp: 'Each amount applies from its period until the next one',
+      /**
+       * Period an amount applies from. {date} is the start of that period
+       */
+      from: 'From {date}',
+      /**
+       * Accessible name of the field choosing the period a new amount applies from
+       */
+      period: 'First period',
+      /**
+       * Button inside an amount that fills it with what the matching records came to per period while that amount applies, over the last 12 months at most
+       */
+      average: 'Fill with the average of the matching records',
+      /**
+       * Button removing one amount. The amount before it then applies until the next one
+       */
+      deleteAmount: 'Delete amount',
+      /**
+       * Button adding an amount that applies from a period the user picks
+       */
+      addAmount: 'Add an amount',
+      /**
+       * Label of the field choosing the category the budget counts
+       */
+      category: 'Category',
+      /**
+       * Choice of the category field that counts records of every category
+       */
+      anyCategory: 'Any category',
+      /**
+       * Help of the labels field
+       */
+      labelsHelp: 'Counts records with at least one of them',
+      /**
+       * Label of the field holding the start of the budget's first period
+       */
+      start: 'Start',
+      /**
+       * Label of the field choosing how long each period of the budget lasts
+       */
+      repeats: 'Period',
+      /**
+       * Choice of the period field for a budget with a single period, from its start to its end, such as a trip
+       */
+      once: 'Once, until the end date',
+      periods: {
+        /**
+         * Choice of the period field. {n} is the number of days each period lasts
+         */
+        daily: 'Every day | Every {n} days',
+        /**
+         * Choice of the period field. {n} is the number of weeks each period lasts
+         */
+        weekly: 'Every week | Every {n} weeks',
+        /**
+         * Choice of the period field. {n} is the number of months each period lasts
+         */
+        monthly: 'Every month | Every {n} months',
+        /**
+         * Choice of the period field. {n} is the number of years each period lasts
+         */
+        yearly: 'Every year | Every {n} years',
+      },
+      /**
+       * Accessible name of the field beside the period, holding how many days, weeks, months or years each period lasts
+       */
+      interval: 'Length',
+      /**
+       * Label of the field holding the day the budget stops, excluded
+       */
+      end: 'End',
+      /**
+       * Error of the end field when it is not after the start
+       */
+      endBeforeStart: 'Must be after the start',
+      /**
+       * Label of the field holding the amount prefilled on the records added from the budget
+       */
+      recordValue: 'Amount per record',
+      /**
+       * Help of the amount per record field
+       */
+      recordValueHelp: 'Prefilled on the records you add from the budget',
+      /**
+       * Error toast shown when the budget could not be saved
+       */
+      failed: 'Could not save the budget',
+    },
     categoryDeleteModal: {
       /**
        * Title of the modal to confirm the deletion of a category. The name of the category is interpolated as {name}
@@ -1934,19 +2205,27 @@ export default {
       movingPlanned:
         'Its planned payment moves to | Its {n} planned payments move to',
       /**
-       * Label of the field choosing where the records and planned payments of the deleted category and its sub-categories go. {records} is `records` and {planned} is `planned`
+       * Label of the field choosing where the budgets of the deleted category and its sub-categories go, when they hold budgets but no record or planned payment. {n} is the number of budgets
        */
-      movingBoth: 'Its {records} and {planned} move to',
+      movingBudgets: 'Its budget moves to | Its {n} budgets move to',
       /**
-       * Number of records, inserted into `movingBoth`. {n} is the number
+       * Label of the field choosing where the contents of the deleted category and its sub-categories go, when they hold several kinds of things. {contents} is a list of `records`, `planned` and `budgets`, such as "3 records and 1 budget"
+       */
+      movingSeveral: 'Its {contents} move to',
+      /**
+       * Number of records, inserted into `movingSeveral`. {n} is the number
        */
       records: '{n} record | {n} records',
       /**
-       * Number of planned payments, inserted into `movingBoth`. {n} is the number
+       * Number of planned payments, inserted into `movingSeveral`. {n} is the number
        */
       planned: '{n} planned payment | {n} planned payments',
       /**
-       * Title of the list choosing which category the records and planned payments move to
+       * Number of budgets, inserted into `movingSeveral`. {n} is the number
+       */
+      budgets: '{n} budget | {n} budgets',
+      /**
+       * Title of the list choosing which category the records, planned payments and budgets move to
        */
       destination: 'Move them to',
       /**
@@ -2265,6 +2544,15 @@ export default {
       pastWarning:
         'The date you picked has passed, so this will be recorded as an ordinary entry rather than planned. Cancel to change the date.',
       /**
+       * Title of the modal shown when an entry added from a budget is dated outside that budget, so the budget doesn't count it
+       */
+      outsideBudgetTitle: 'Outside the budget',
+      /**
+       * Paragraph of the modal shown when an entry added from a budget is dated outside that budget
+       */
+      outsideBudgetWarning:
+        'The date you picked is before the budget starts or after it ends, so the budget will not count this entry. Cancel to change the date.',
+      /**
        * Title of the modal shown when a new record is dated in the future, so it is planned instead of recorded
        */
       futureTitle: 'This date is in the future',
@@ -2323,7 +2611,7 @@ export default {
       /**
        * Button adding a person to share the record with
        */
-      add: 'Split with someone',
+      add: 'Split',
       /**
        * Short error beside the title of the shares when one has no person or no amount above zero
        */
@@ -4190,23 +4478,43 @@ export default {
        */
       main: 'Main specific categories',
       /**
+       * Title of the chart comparing what each expense budget spent over the shown period with what it expected
+       */
+      budgets: 'Budgets',
+      /**
+       * Bar of the budgets chart holding what the budget's records spent over the shown period
+       */
+      budgetSpent: 'Spent',
+      /**
+       * Bar of the budgets chart holding what the budget expected over the shown period
+       */
+      budgetExpected: 'Budgeted',
+      /**
        * Shown in place of the charts when the period holds no expense
        */
       noExpenses: 'No expenses over this period',
     },
     statisticsProjections: {
       /**
-       * Title of the chart drawing what the planned payments of the period ahead come to, per category
+       * Title of the chart drawing what the planned payments and budgets come to until the end of the period ahead, per category
        */
       payments: 'Payments next period',
       /**
-       * Figure holding what every planned payment of the period ahead comes to
+       * Figure holding what every planned payment and budget comes to until the end of the period ahead
        */
-      plannedTotal: 'Planned',
+      plannedTotal: 'Expected',
       /**
-       * Shown in place of the chart drawing what the planned payments of the period ahead come to, when nothing is planned for the period ahead
+       * Dataset of the payments chart holding what a budget still expects, after its records and planned payments. {name} is the name of the budget
        */
-      noPayments: 'Nothing planned for the next period',
+      remaining: '{name}, rest of budget',
+      /**
+       * Dataset of the payments chart holding records outside any running budget, drawn faded. {name} is the name of the category
+       */
+      recorded: '{name}, recorded',
+      /**
+       * Shown in place of the chart drawing what the planned payments and budgets come to, when nothing is planned or budgeted for the period ahead
+       */
+      noPayments: 'Nothing planned or budgeted for the next period',
       /**
        * Title of the chart drawing what the accounts would hold at the end of the period ahead
        */
@@ -4216,13 +4524,21 @@ export default {
        */
       starting: 'Now',
       /**
-       * Bar of the chart drawing what the accounts would hold at the end of the period ahead, holding what the planned payments of the period ahead bring in
+       * Bar of the chart drawing what the accounts held at the end of the period ahead, once that period is over, holding what they held when it started
        */
-      income: 'Planned income',
+      periodStart: 'Start of period',
       /**
-       * Bar of the chart drawing what the accounts would hold at the end of the period ahead, holding what the planned payments of the period ahead take out
+       * Bar of the chart drawing what the accounts would hold at the end of the period ahead, holding what the planned payments and budgets bring in until then
        */
-      expense: 'Planned expenses',
+      income: 'Expected income',
+      /**
+       * Bar of the chart drawing what the accounts would hold at the end of the period ahead, holding what the planned payments and budgets take out until then
+       */
+      expense: 'Expected expenses',
+      /**
+       * Accessible name of the line of the payments chart holding the income minus the expenses of each bar
+       */
+      net: 'Net',
       /**
        * Bar of the chart drawing what the accounts would hold at the end of the period ahead, holding what the accounts would hold once the period ahead is over
        */
@@ -4317,7 +4633,12 @@ export default {
        * Paragraph of the modal warning that deleting a label removes it from records
        */
       deleting:
-        'It removes it from records and planned payments it was associated with.',
+        'It removes it from records, planned payments and budgets it was associated with.',
+      /**
+       * Paragraph of the modal warning that deleting the label also deletes the budgets that only counted records with this label. {n} is the number of budgets
+       */
+      budgets:
+        'The budget counting only this label is deleted too. | The {n} budgets counting only this label are deleted too.',
       /**
        * Title of the error notification shown when deleting the label fails
        */

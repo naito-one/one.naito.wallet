@@ -1,0 +1,192 @@
+<script setup lang="ts">
+import { DateTime } from 'luxon'
+import type * as schema from '~/db/schema'
+import type { BudgetWithRules } from '~/lib/budgets'
+import {
+  moneyBgColors,
+  moneyColors,
+  moneyToNumber,
+  subtractMoney,
+  type Money,
+} from '~/lib/money'
+import type { Range } from '~/lib/spans'
+
+const props = defineProps<{
+  budget: BudgetWithRules
+  name: string
+  category: schema.Category | undefined
+  labels: schema.Label[]
+  /**
+   * Period the progress is about: the current one, a past one the user picked, or the first or last when the budget hasn't started or has ended. Undefined if the budget has none
+   */
+  period: Range | undefined
+  /**
+   * What the period's records spent or received, as a positive amount
+   */
+  spent: Money
+  /**
+   * What the period expects, as a positive amount
+   */
+  amount: Money
+  currency: string
+  decimals: number
+  now: Date
+}>()
+
+const { locale } = useI18n()
+
+const ratio = computed(() => {
+  const amount = moneyToNumber(props.amount)
+  return amount > 0 ? moneyToNumber(props.spent) / amount : 0
+})
+
+const remainder = computed(() => {
+  if (ratio.value <= 1) {
+    return {
+      key: 'components.budgetItem.left',
+      amount: subtractMoney(props.amount, props.spent),
+      class: 'text-dimmed',
+    }
+  }
+  const amount = subtractMoney(props.spent, props.amount)
+  return props.budget.income
+    ? {
+        key: 'components.budgetItem.extra',
+        amount,
+        class: moneyColors.positive,
+      }
+    : { key: 'components.budgetItem.over', amount, class: moneyColors.negative }
+})
+
+function day(date: Date) {
+  return DateTime.fromJSDate(date)
+    .reconfigure({ locale: locale.value })
+    .toLocaleString(DateTime.DATE_MED)
+}
+
+const status = computed(() => {
+  const { period, now } = props
+  if (props.budget.startDate > now) {
+    return {
+      key: 'components.budgetItem.startsOn',
+      params: { date: day(props.budget.startDate) },
+    }
+  }
+  const { endDate } = props.budget
+  if (!period || (endDate && period.to >= endDate && endDate <= now)) {
+    return {
+      key: 'components.budgetItem.endedOn',
+      params: { date: day(endDate ?? now) },
+    }
+  }
+  if (period.to <= now) {
+    return { key: 'components.budgetItem.past', params: {} }
+  }
+  // the day of the end is excluded, so a period ending tomorrow at midnight has today left
+  const days = Math.ceil(
+    DateTime.fromJSDate(period.to).diff(DateTime.fromJSDate(now), 'days').days,
+  )
+  return { key: 'components.budgetItem.daysLeft', count: days }
+})
+</script>
+
+<template>
+  <div class="flex w-full items-center gap-4">
+    <CategoryIcon
+      v-if="category"
+      :icon="category.icon"
+      :color="category.color"
+      class="size-10"
+    />
+    <CategoryIcon
+      v-else-if="labels.length === 1 && !budget.name"
+      icon="material-symbols:label-outline-rounded"
+      :color="labels[0]!.color"
+      class="size-10"
+    />
+    <div
+      v-else
+      class="bg-accented flex size-10 shrink-0 items-center justify-center rounded-full"
+    >
+      <UIcon
+        :name="
+          labels.length > 0
+            ? 'material-symbols:label-outline-rounded'
+            : 'material-symbols:drafts-outline-rounded'
+        "
+      />
+    </div>
+    <div class="flex min-w-0 grow flex-col gap-1 text-start">
+      <div class="flex items-baseline justify-between gap-2">
+        <span class="truncate font-medium">{{ name }}</span>
+        <i18n-t
+          scope="global"
+          keypath="components.budgetItem.spent"
+          tag="span"
+          class="hidden shrink-0 text-sm sm:inline"
+        >
+          <template #spent>
+            <Money
+              :colored="false"
+              :amount="spent"
+              :currency="currency"
+              :decimals="decimals"
+            />
+          </template>
+          <template #amount>
+            <Money
+              :colored="false"
+              :amount="amount"
+              :currency="currency"
+              :decimals="decimals"
+            />
+          </template>
+        </i18n-t>
+        <Money
+          :colored="false"
+          :amount="amount"
+          :currency="currency"
+          :decimals="decimals"
+          class="shrink-0 text-sm sm:hidden"
+        />
+      </div>
+      <UProgress
+        :model-value="Math.min(ratio, 1) * 100"
+        :ui="{
+          indicator: budget.income
+            ? moneyBgColors.positive
+            : moneyBgColors.negative,
+        }"
+        size="sm"
+      />
+      <div class="text-muted flex justify-between gap-2 text-sm">
+        <span>{{
+          status.count === undefined
+            ? $t(status.key, status.params)
+            : $t(status.key, status.count)
+        }}</span>
+        <i18n-t
+          scope="global"
+          :keypath="remainder.key"
+          tag="span"
+          :class="remainder.class"
+        >
+          <template #amount>
+            <Money
+              :colored="false"
+              :amount="remainder.amount"
+              :currency="currency"
+              :decimals="decimals"
+            />
+          </template>
+        </i18n-t>
+      </div>
+      <div
+        v-if="labels.length > 0 && (category || budget.name)"
+        class="flex flex-wrap gap-1"
+      >
+        <LabelBadge v-for="label of labels" :key="label.id" :label="label" />
+      </div>
+    </div>
+  </div>
+</template>

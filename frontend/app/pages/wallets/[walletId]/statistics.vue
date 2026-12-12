@@ -224,6 +224,8 @@ const dates = computed(() => {
       v-else-if="shownTab === 'expenses'"
       v-model:detail-ids="detailIds"
       :view="view"
+      :filter="applied"
+      :wallet-id="walletId"
     >
       <template #highest="{ records }">
         <RecordList

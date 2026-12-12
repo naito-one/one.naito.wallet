@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { formatMoney, moneySign, toMoney, type Money } from '~/lib/money'
+import {
+  formatMoney,
+  moneyColors,
+  moneySign,
+  toMoney,
+  type Money,
+} from '~/lib/money'
 
 const props = withDefaults(
   defineProps<{
@@ -26,11 +32,7 @@ const negative = computed(
   <span
     :class="[
       'transition-[filter]',
-      colored
-        ? negative
-          ? 'text-red-700 dark:text-red-400'
-          : 'text-green-700 dark:text-green-400'
-        : '',
+      colored ? (negative ? moneyColors.negative : moneyColors.positive) : '',
       hidden ? 'blur-md' : '',
     ]"
     >{{ formatMoney(amount, currency, decimals, numberLocale) }}</span
