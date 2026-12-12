@@ -342,6 +342,8 @@ function resetExchange() {
   const rate = storedRate()
   state.rate = rate === null ? null : rateText(rate)
   editExchange('rate', state.rate)
+  // the amount is the user's, the rate only a default, so editing the received amount changes the rate
+  edited.value = ['toAmount', 'rate', 'amount']
 }
 
 /**
