@@ -2609,6 +2609,15 @@ export default {
        */
       part: 'Your part: {amount}',
       /**
+       * Button beside the user's part giving every share and the user's part the same amount
+       */
+      splitEvenly: 'Split evenly',
+      /**
+       * Tooltip of the button splitting the total evenly. Warns that it replaces the amount of every share
+       */
+      splitEvenlyTooltip:
+        'Give everyone, you included, the same part of the total',
+      /**
        * Button adding a person to share the record with
        */
       add: 'Split',
@@ -4508,7 +4517,7 @@ export default {
        */
       remaining: '{name}, rest of budget',
       /**
-       * Dataset of the payments chart holding records outside any running budget, drawn faded. {name} is the name of the category
+       * Dataset of the payments chart holding records outside any running budget. {name} is the name of the category
        */
       recorded: '{name}, recorded',
       /**

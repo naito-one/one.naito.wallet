@@ -4,6 +4,7 @@
 # --export-at cuts the file to what the wallet held on that day. Its history is the same as the file made without it, so scripts/bank-csv.py can write the following days from that file
 # Paypal is in EUR, so a transfer to it from a CHF account converts at EUR_RATE
 # --income multiplies every amount earned, salary and side jobs alike
+# budgets come last: monthly ones on food, groceries, coffee and side jobs, yearly ones on clothes and presents, and one per trip. Their amounts come from what the records came to each year
 # --expenses below 1 makes discretionary spending (eating out, bars, shopping, culture) less frequent and grocery baskets slightly smaller, never cheaper. Fixed bills and one-off events stay
 # usage: python3 scripts/generate-test-wallet.py <reference-export> <output-file> [--start 2024-11-16] [--end 2026-11-16] [--export-at <end>] [--income 1] [--expenses 1]
 # refs/lowmoney.one.naito.wallet.json used --start 2023-11-16 --income 0.85
@@ -807,6 +808,12 @@ while day <= NOW.date():
         tabs = tabs[-1:]
     day += timedelta(days=1)
 
+# a trip still to come gets a label of its own. The flights are already paid
+booked = NOW.date() - timedelta(days=27)
+trip = NOW.date() + timedelta(days=130)
+w.add_label("Japan", at(booked, 20, 30))
+add(PF, C("Long distance"), -1180, at(booked, 20, 45), "Flights to Tokyo", "Swiss", ["Japan"])
+
 # no account goes below zero: an ATM withdrawal or a Paypal top-up comes just before, and money from savings outside the wallet when PostFinance runs out
 records.sort(key=lambda r: r["datetime"])
 running = {CASH: 0.0, PP: 0.0, PF: 0.0}
@@ -823,4 +830,40 @@ for r in list(records):
         amount = math.ceil((-running[PF] + 300) / 100) * 100
         add(PF, TRANSFER, amount, dt - timedelta(minutes=2), "From savings")
         running[PF] += amount
+
+# --- budgets ----------------------------------------------------------------
+# added after everything else, so they draw no random number the history above depends on
+# the coffees move to a category of their own, for a budget that prefills the price of a coffee
+COFFEE = w.add_category("Coffee", "Food, drinks", "material-symbols:coffee-outline-rounded")
+for r in records:
+    if r.get("description") in ("Coffee", "Coffee and croissant") or r.get("payee") == "Starbucks":
+        r["categoryId"] = COFFEE
+FIRST_MONTH = (START.date().replace(day=1) + timedelta(days=32)).replace(day=1)
+FIRST_YEAR = date(START.year + 1, 1, 1)
+
+
+
+for name, category, labels, step, income in [
+    (None, C("Food, drinks"), (), 50, False),
+    (None, C("Groceries"), (), 10, False),
+    (None, COFFEE, (), 5, False),
+    (None, None, ["Side jobs"], 50, True),
+]:
+    w.add_budget(
+        name, FIRST_MONTH, "FREQ=MONTHLY",
+        w.yearly_amounts(FIRST_MONTH, 1, step, category=category, labels=labels, income=income),
+        category=category, labels=labels, income=income, record_value=4.5 if category == COFFEE else None,
+    )
+w.add_budget(None, FIRST_YEAR, "FREQ=YEARLY", w.yearly_amounts(FIRST_YEAR, 12, 50, category=C("Clothes, shoes")), category=C("Clothes, shoes"))
+w.add_budget("Presents", FIRST_YEAR, "FREQ=YEARLY", [(FIRST_YEAR, 250)], category=C("Charity, gifts"), record_value=40)
+# one budget per trip, over the trip's dates
+for name, start, end, value in [
+    ("Lisbon", date(2025, 7, 1), date(2025, 7, 21), 650),
+    ("Road trip in Italy", date(2026, 8, 1), date(2026, 8, 20), 900),
+]:
+    if START.date() <= start and end <= NOW.date():
+        w.add_budget(name, start, None, [(start, value)], end, labels=["Holidays"], created=at(start - timedelta(days=40), 21))
+# the trip still to come, with its hotel planned
+plan("Ryokan in Kyoto", PF, C("Holiday, trips, hotels"), -640, NOW.date() + timedelta(days=45), None, labels=["Japan"])
+w.add_budget(f"Japan {trip.year}", trip, None, [(trip, 3200)], trip + timedelta(days=22), labels=["Japan"], created=at(booked, 20, 40))
 w.write(args.output_file, "Test wallet")

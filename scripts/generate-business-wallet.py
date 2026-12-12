@@ -2,6 +2,7 @@
 # generate a test wallet for a small studio shared by two partners, selling a video game, an art book and merch, through scripts/test_wallet.py
 # small sales come in every week through the webshop and at conventions. Large income is rare and irregular: a crowdfunding campaign, a grant, the game's launch and its seasonal sales, commissions and competition prizes
 # the partners pay themselves a salary each quarter when the bank account allows it, and put money in before a large expense it can't cover
+# budgets come last: the crowdfunding goal, monthly merch sales and software, yearly conventions, and the console port
 # usage: python3 scripts/generate-business-wallet.py <reference-export> <output-file> [--start 2024-03-01] [--end 2026-11-30]
 
 import argparse
@@ -222,5 +223,25 @@ while day <= NOW.date():
             for p in PARTNERS:
                 add(BANK, SALARY, -each, at(day, 18), f"Salary Q{(day.month - 1) // 3 + 1}", p)
     day += timedelta(days=1)
+
+# --- budgets ----------------------------------------------------------------
+# added after everything else, so they draw no random number the history above depends on
+
+
+
+# the crowdfunding goal. The campaign raised more
+w.add_budget("Art book campaign", date(2024, 9, 15), None, [(date(2024, 9, 15), 15000)], date(2024, 11, 1), category=SALE, labels=["Art book"], income=True, created=at(date(2024, 8, 28), 21))
+MONTHLY, YEARLY = date(2024, 4, 1), date(2025, 1, 1)
+w.add_budget("Merch sales", MONTHLY, "FREQ=MONTHLY", w.yearly_amounts(MONTHLY, 1, 50, labels=["Merch"], income=True), labels=["Merch"], income=True)
+w.add_budget(None, MONTHLY, "FREQ=MONTHLY", [(MONTHLY, 110)], category=C("Software, apps, games"))
+w.add_budget(None, YEARLY, "FREQ=YEARLY", w.yearly_amounts(YEARLY, 12, 100, labels=["Conventions"]), labels=["Conventions"])
+# the console port gets a label of its own. The first milestone is paid, and the second one is planned
+PORT = date(2026, 2, 1)
+w.add_label("Console port", at(PORT, 10))
+for r in w.records:
+    if r.get("description") == "Port to consoles, first milestone":
+        w.record_labels.append({"id": w.uid(), "recordId": r["id"], "labelId": w.label("Console port")})
+plan("Port to consoles, second milestone", BANK, FREELANCERS, -1800, date(2027, 1, 20), None, "Brightforge", labels=["Console port", GAME])
+w.add_budget("Console port", PORT, None, [(PORT, 4500)], date(2027, 7, 1), labels=["Console port"], created=at(PORT, 10, 5))
 
 w.write(args.output_file, "Studio Lanterna")

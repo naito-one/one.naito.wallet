@@ -3,7 +3,15 @@ import {
   isDebtClosed,
   type DebtWithBalance,
 } from '~/composables/useWalletDebts'
-import { type Money, moneySign, negateMoney, readDecimal } from '~/lib/money'
+import {
+  type Money,
+  divideMoney,
+  moneySign,
+  moneyText,
+  negateMoney,
+  readDecimal,
+  toMoney,
+} from '~/lib/money'
 import { isPositive } from '~/utils'
 
 /**
@@ -35,6 +43,10 @@ export interface NewShareDebt {
 
 const props = defineProps<{
   debts: DebtWithBalance[]
+  /**
+   * Amount of the whole entry, before the shares are taken out. Null while it can't be read
+   */
+  total: Money | null
   /**
    * My part of the total, once the shares are taken out. Null while an amount can't be read
    */
@@ -111,6 +123,23 @@ const unsignedPart = computed(() =>
     ? negateMoney(props.part)
     : props.part,
 )
+
+/**
+ * Give every share and my part the same amount. My part takes the rounding difference
+ */
+function splitEvenly() {
+  if (props.total === null) {
+    return
+  }
+  const total =
+    moneySign(props.total) < 0 ? negateMoney(props.total) : props.total
+  const share = moneyText(
+    toMoney(divideMoney(total, rows.value.length + 1), props.decimals),
+  )
+  for (const row of rows.value) {
+    row.amount = share
+  }
+}
 
 function amountMissing(row: ShareRow) {
   const amount = row.amount ? readDecimal(row.amount) : null
@@ -198,7 +227,10 @@ function creatable(search: string) {
       </li>
     </ul>
     <!-- the line keeps its height while the part can't be read, so the buttons below don't move -->
-    <p v-if="rows.length > 0" class="text-muted mt-2 min-h-5 text-sm">
+    <div
+      v-if="rows.length > 0"
+      class="text-muted mt-2 flex min-h-5 items-center justify-between gap-2 text-sm"
+    >
       <i18n-t
         scope="global"
         v-if="unsignedPart !== null && currency"
@@ -214,7 +246,20 @@ function creatable(search: string) {
           />
         </template>
       </i18n-t>
-    </p>
+      <UTooltip :text="$t('components.recordShares.splitEvenlyTooltip')">
+        <UButton
+          type="button"
+          size="sm"
+          color="neutral"
+          variant="soft"
+          :disabled="total === null"
+          class="ms-auto shrink-0 px-4"
+          @click="splitEvenly"
+        >
+          {{ $t('components.recordShares.splitEvenly') }}
+        </UButton>
+      </UTooltip>
+    </div>
     <div class="flex gap-2" :class="{ 'mt-2': rows.length > 0 }">
       <UButton
         type="button"

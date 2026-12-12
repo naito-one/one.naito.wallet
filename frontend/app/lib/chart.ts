@@ -155,13 +155,6 @@ function channels(color: string): [number, number, number] {
 }
 
 /**
- * Get a colour at `opacity`, from 0 to 1, for faded bars
- */
-export function withOpacity(color: string, opacity: number): string {
-  return `rgb(${channels(color).join(' ')} / ${opacity})`
-}
-
-/**
  * Get a lighter shade of a colour, mixed with `share` of white, from 0 to 1
  */
 export function lighter(color: string, share: number): string {

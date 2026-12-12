@@ -2179,6 +2179,7 @@ watch(
             v-model="state.shares"
             v-model:new-debts="newShareDebts"
             :debts="debts"
+            :total="readDecimal(state.amount || '') === null ? null : value"
             :part="part"
             :currency="currency"
             :decimals="accountsById.get(state.accountId)?.decimals ?? 2"

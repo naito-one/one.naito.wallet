@@ -2,10 +2,11 @@
 # every random choice comes from one seeded generator, so the same calls in the same order give the same file
 # the default categories come from a reference export, any export of a wallet that has them. Their ids derive from the wallet's idKey and their path of names, the way frontend/app/lib/categories.ts derives them, so the app recognises them after import
 # the ids of records validated from a planned payment derive from its idKey the way frontend/app/lib/recurrence.ts derives them, so the import recognises them
+# the ids of a budget's amounts derive from its idKey the way budgetAmountId in frontend/app/lib/budgets.ts derives them
 # account and label colours derive from their names the way nameColor in frontend/app/utils.ts derives them
 
 import base64, hashlib, hmac, json, math, random, uuid
-from datetime import datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 ZONE = ZoneInfo("Europe/Zurich")
@@ -123,6 +124,7 @@ class TestWallet:
         self.years = range(self.start.year, self.now.year + 1)
         self.accounts, self.labels, self.records, self.record_labels = [], [], [], []
         self.debts, self.planned, self.planned_entries, self.planned_labels, self.planned_shares = [], [], [], [], []
+        self.budgets, self.budget_labels, self.budget_amounts = [], [], []
         # value of one unit of each account's currency in the wallet's
         self.rate = {}
 
@@ -181,6 +183,7 @@ class TestWallet:
 
     def add_label(self, name, created):
         self.labels.append({"id": self.uid(), "name": name, "color": name_color(name), "created": iso(created)})
+        return self.labels[-1]["id"]
 
     def label(self, name):
         return next(l["id"] for l in self.labels if l["name"] == name)
@@ -307,6 +310,72 @@ class TestWallet:
                 id=derived_id(key, "records:" + stamp), plannedId=pid,
             )
 
+    def add_budget(self, name, start, rule, amounts, end=None, category=None, labels=(), income=False, record_value=None, created=None):
+        """Add a budget. `start` and `end` are local days: the start of its first period, and the end of its last, excluded. A `rule` of None makes a single period. `amounts` holds (local day, positive value) pairs, each day the start of a period. Returns its id"""
+        key = self.rng.randbytes(32)
+        bid = self.uid()
+        midnight = lambda d: datetime(d.year, d.month, d.day, tzinfo=ZONE)
+        row = {"id": bid}
+        if category:
+            row["categoryId"] = category
+        if name:
+            row["name"] = name
+        row["income"] = income
+        if record_value:
+            row["recordValue"] = money(record_value)
+        row["startDate"] = iso(midnight(start))
+        if rule:
+            row["recurrenceRule"] = rule
+        row["timezone"] = "Europe/Zurich"
+        if end:
+            row["endDate"] = iso(midnight(end))
+        row.update(
+            idKey=base64.b64encode(key).decode(),
+            created=iso(created or min(self.now, midnight(start) + timedelta(days=self.rng.randint(0, 3), hours=20))),
+        )
+        self.budgets.append(row)
+        for l in labels:
+            self.budget_labels.append({"id": self.uid(), "budgetId": bid, "labelId": self.label(l)})
+        for day, value in amounts:
+            stamp = iso(midnight(day))
+            self.budget_amounts.append({"id": derived_id(key, "amount:" + stamp), "budgetId": bid, "from": stamp, "value": money(value)})
+        return bid
+
+    def spent(self, start, end, category=None, labels=(), income=False):
+        """Get the total of the records a budget on `category` and `labels` counts, from local day `start` to `end`, excluded, as a positive amount. Records match the way budgetMatcher in frontend/app/lib/budgets.ts matches them"""
+        within = {category}
+        while category and (more := {c["id"] for c in self.categories if c.get("categoryId") in within} - within):
+            within |= more
+        label_ids = {self.label(l) for l in labels}
+        labelled = {}
+        for l in self.record_labels:
+            labelled.setdefault(l["recordId"], set()).add(l["labelId"])
+        excluded = {self.by_key["transfers"], self.by_key["adjustments"]}
+        frm, to = (iso(datetime(d.year, d.month, d.day, tzinfo=ZONE)) for d in (start, end))
+        total = sum(
+            float(r["value"])
+            for r in self.records
+            if frm <= r["datetime"] < to
+            and (float(r["value"]) > 0) == income
+            and r["categoryId"] not in excluded
+            and (not category or r["categoryId"] in within)
+            and (not label_ids or labelled.get(r["id"], set()) & label_ids)
+        )
+        return abs(total)
+
+    def yearly_amounts(self, start, months, step, **match):
+        """Get one budget amount per calendar year from `start`: what the records `spent` matches came to that year per `months` months, rounded up to `step`. A year with the same amount as the year before adds none"""
+        amounts = []
+        for y in range(start.year, self.now.year + 1):
+            frm, to = max(start, date(y, 1, 1)), min(date(y + 1, 1, 1), self.now.date().replace(day=1))
+            length = (to.year - frm.year) * 12 + to.month - frm.month
+            if length < 1:
+                continue
+            value = math.ceil(self.spent(frm, to, **match) / length * months / step) * step
+            if not amounts or amounts[-1][1] != value:
+                amounts.append((frm, value))
+        return amounts
+
     def new_debt(self, person, description, created, closed=False):
         """Add a debt without records. Returns its id. The file leaves it out until a record or a planned payment is on it"""
         d = {"id": self.uid(), "payee": person, "description": description, "closed": closed, "created": iso(created)}
@@ -338,6 +407,12 @@ class TestWallet:
         open_debts = {r["debtId"] for r in self.records if r["datetime"] > export and "debtId" in r}
         debts = [dict(d, closed=d["closed"] and d["id"] not in open_debts) for d in self.debts if d["id"] in used_debts]
         planned_entries = [e for e in self.planned_entries if e["plannedId"] in kept and e["plannedDate"] <= export]
+        labels = [l for l in self.labels if l["created"] <= export]
+        budgets = [b for b in self.budgets if b["created"] <= export]
+        kept = {b["id"] for b in budgets}
+        budget_labels = [l for l in self.budget_labels if l["budgetId"] in kept]
+        # the user sets an amount when its period starts, so a later amount isn't in the file yet. The first amount comes with the budget
+        budget_amounts = [a for a in self.budget_amounts if a["budgetId"] in kept and (a["from"] <= export or a["from"] == next(b["startDate"] for b in budgets if b["id"] == a["budgetId"]))]
 
         wallet = {
             "id": self.uid(),
@@ -355,7 +430,7 @@ class TestWallet:
                 "contents": {
                     "accounts": self.accounts,
                     "categories": self.categories,
-                    "labels": self.labels,
+                    "labels": labels,
                     "debts": debts,
                     "planned": planned,
                     "planned_entries": planned_entries,
@@ -363,6 +438,9 @@ class TestWallet:
                     "planned_shares": planned_shares,
                     "records": records,
                     "record_labels": record_labels,
+                    "budgets": budgets,
+                    "budget_labels": budget_labels,
+                    "budget_amounts": budget_amounts,
                 },
             },
         }
@@ -379,5 +457,5 @@ class TestWallet:
             n = names[r["accountId"]]
             bal[n] += float(r["value"])
             lowest[n] = min(lowest[n], bal[n])
-        print("end", {k: round(v, 2) for k, v in bal.items()}, "records", len(records), "debts", len(debts))
+        print("end", {k: round(v, 2) for k, v in bal.items()}, "records", len(records), "debts", len(debts), "budgets", len(budgets))
         print("lowest", {k: round(v, 2) for k, v in lowest.items()})

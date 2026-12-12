@@ -74,10 +74,9 @@ function applyTheme() {
   Chart.defaults.font.family = getComputedStyle(canvas.value!).fontFamily
   const style = getComputedStyle(document.documentElement)
   Chart.defaults.color = style.getPropertyValue('--ui-text-muted')
-  const border = style.getPropertyValue('--ui-border-muted')
-  Chart.defaults.borderColor = border
-  // pie slices have a white outline of their own by default
-  Chart.defaults.elements.arc.borderColor = border
+  Chart.defaults.borderColor = style.getPropertyValue('--ui-border-muted')
+  Chart.defaults.elements.arc.borderColor =
+    style.getPropertyValue('--ui-bg-inverted')
 }
 
 /**

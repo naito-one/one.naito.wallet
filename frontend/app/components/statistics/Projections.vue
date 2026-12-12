@@ -12,7 +12,6 @@ import {
   chartMoney,
   CHART_COLORS,
   lighter,
-  withOpacity,
   type ChartConfiguration,
 } from '~/lib/chart'
 import { ADJUSTMENTS, categorySubtree, TRANSFERS } from '~/lib/categories'
@@ -34,11 +33,6 @@ const props = defineProps<{
   filter: RecordFilter
   walletId: string
 }>()
-
-/**
- * Opacity of the records no running budget counts. We draw them only for context
- */
-const FADED = 0.3
 
 /**
  * Share of white mixed into a category's colour for what its budgets still expect
@@ -217,21 +211,23 @@ const inSpan = computed(() => {
 
 /**
  * Income and expenses the payments chart draws
+ *
+ * `recorded` holds the records before now that no running budget counts. We draw them only for context
  */
 const drawn = computed(() => {
-  const solid: ProjectedItem[] = []
-  const faded: ProjectedItem[] = []
+  const counted: ProjectedItem[] = []
+  const recorded: ProjectedItem[] = []
   for (const item of inSpan.value) {
     if (!isCashFlow(item)) {
       continue
     }
     if (item.datetime >= now.value || inRunningBudget(item)) {
-      solid.push(item)
+      counted.push(item)
     } else {
-      faded.push(item)
+      recorded.push(item)
     }
   }
-  return { solid, faded }
+  return { counted, recorded }
 })
 
 /**
@@ -275,11 +271,7 @@ function categoryName(id: string) {
 /**
  * Bars of the items of each category, income and expenses in their own stacks
  */
-function categoryBars(
-  items: ProjectedItem[],
-  label: (name: string) => string,
-  color: (color: string) => string,
-) {
+function categoryBars(items: ProjectedItem[], label: (name: string) => string) {
   const groups = new Map<string, ProjectedItem[]>()
   for (const item of items) {
     const key = `${moneySign(item.value) > 0 ? 'income' : 'expense'}:${item.categoryId}`
@@ -290,8 +282,7 @@ function categoryBars(
     return {
       label: label(categoryName(categoryId)),
       stack: key.split(':')[0],
-      backgroundColor: color(categoryColor(categoryId)),
-      borderWidth: 1,
+      backgroundColor: categoryColor(categoryId),
       data: bucketTotals(group),
     }
   })
@@ -324,7 +315,6 @@ function budgetBars() {
               : CHART_COLORS.expense,
           REMAINDER_LIGHTNESS,
         ),
-        borderWidth: 1,
         data: bucketRemainders(segments),
       },
     ]
@@ -332,16 +322,10 @@ function budgetBars() {
 }
 
 const bars = computed(() => [
-  ...categoryBars(
-    drawn.value.solid,
-    (name) => name,
-    (color) => color,
-  ),
+  ...categoryBars(drawn.value.counted, (name) => name),
   ...budgetBars(),
-  ...categoryBars(
-    drawn.value.faded,
-    (name) => t('components.statisticsProjections.recorded', { name }),
-    (color) => withOpacity(color, FADED),
+  ...categoryBars(drawn.value.recorded, (name) =>
+    t('components.statisticsProjections.recorded', { name }),
   ),
 ])
 
@@ -379,15 +363,8 @@ const payments = computed<ChartConfiguration>(() => ({
   options: {
     scales: { x: { stacked: true }, y: { stacked: true } },
     plugins: {
-      legend: {
-        labels: {
-          // a category with both income and expenses has a bar in each stack, under one name
-          filter: (item, data) =>
-            data.datasets.findIndex(
-              (dataset) => dataset.label === item.text,
-            ) === item.datasetIndex,
-        },
-      },
+      // every category has a bar, so a legend would take more room than the chart. the tooltip names each bar
+      legend: { display: false },
       tooltip: {
         callbacks: {
           label: (item) =>
