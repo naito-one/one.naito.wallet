@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { runAfterRedraw } from '~/utils'
-
 definePageMeta({
   layout: 'wallet',
 })
@@ -27,20 +25,6 @@ const loading = useFirstSync(
   queries.labels,
 )
 
-const highlightCreate = ref(false)
-let timeout: ReturnType<typeof setTimeout> | undefined
-
-async function onRequiresAccount() {
-  clearTimeout(timeout)
-  highlightCreate.value = false
-  await runAfterRedraw()
-  highlightCreate.value = true
-  // timeout should match animation duration
-  timeout = setTimeout(() => {
-    highlightCreate.value = false
-  }, 1000)
-}
-
 /**
  * Ids of the accounts the page is filtered to. Empty means every account
  */
@@ -58,7 +42,6 @@ const shown = ref(new Set<string>())
       :loading="loading"
       :wallet-id="walletId"
       :accounts="accounts"
-      :highlight-create="highlightCreate"
     />
 
     <OverviewRecords
@@ -85,7 +68,6 @@ const shown = ref(new Set<string>())
       :labels="labels"
       :debts="debts"
       :account-id="shown.size === 1 ? [...shown][0] : null"
-      @requires-account="onRequiresAccount"
     />
   </div>
 </template>

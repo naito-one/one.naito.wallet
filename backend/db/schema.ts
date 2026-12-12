@@ -510,6 +510,26 @@ export const importTemplates = p.pgTable(
   (table) => [p.index().on(table.ownerId)],
 )
 
+/**
+ * Tips a user closed, one row per tip, so no device shows them again
+ *
+ * Like `known_users`, only `id` and `ownerId` are plaintext, and `payload` is sealed under the owner's user key
+ */
+export const seenTips = p.pgTable(
+  'seen_tips',
+  {
+    id: p.uuid().primaryKey().default(defaultUuid),
+    ownerId: p
+      .uuid('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+
+    ...sealedColumns,
+    ...syncColumns,
+  },
+  (table) => [p.index().on(table.ownerId)],
+)
+
 export const wallets = p.pgTable('wallets', {
   id: p.uuid().primaryKey().default(defaultUuid),
   /**

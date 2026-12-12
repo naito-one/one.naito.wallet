@@ -105,6 +105,18 @@ export const importTemplates = p.pgTable('import_templates', {
   ...syncColumns,
 })
 
+/**
+ * Tips the user closed, so no device shows them again. Belongs to the user across their wallets, and is never shared
+ */
+export const seenTips = p.pgTable('seen_tips', {
+  id: p.uuid().primaryKey().default(defaultUuid),
+  // null on a device without an account, until `claimLocalData` gives it to the account that logs in
+  ownerId: p.uuid('owner_id'),
+  // a `TipId`, or `all` while the user has turned tips off
+  tip: p.text().notNull(),
+  ...syncColumns,
+})
+
 export const wallets = p.pgTable('wallets', {
   id: p.uuid().primaryKey().default(defaultUuid),
   name: p.text().notNull(),
@@ -496,6 +508,7 @@ export type KeySource = typeof keySources.$inferSelect
 export type KeptGrant = Pick<WalletGrant, 'id' | 'userId' | 'accessLevel'>
 export type KnownUser = typeof knownUsers.$inferSelect
 export type ImportTemplate = typeof importTemplates.$inferSelect
+export type SeenTip = typeof seenTips.$inferSelect
 export type KeyRotation = typeof keyRotations.$inferSelect
 export type SyncCursor = typeof syncCursors.$inferSelect
 export type SyncUndecoded = typeof syncUndecoded.$inferSelect

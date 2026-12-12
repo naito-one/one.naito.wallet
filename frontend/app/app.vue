@@ -37,9 +37,10 @@ const { localeProperties } = useI18n()
     <NuxtLayout>
       <NuxtPage />
     </NuxtLayout>
-    <!-- the modal calls the browser's storage API, which the build-time prerender doesn't have -->
+    <!-- the modal calls the browser's storage API, and the tips read the local database, neither of which the build-time prerender has -->
     <ClientOnly>
       <PersistenceModal />
+      <TipHost />
     </ClientOnly>
   </UApp>
 </template>

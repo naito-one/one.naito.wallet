@@ -1080,7 +1080,7 @@ export function nextAccountKeys(newPassword: string): AccountKeys {
 export async function changePassword(
   password: string,
   next: AccountKeys,
-  { grants, knownUsers, importTemplates }: UserRows,
+  { grants, knownUsers, importTemplates, seenTips }: UserRows,
 ): Promise<UserRows> {
   const { userId } = unlocked()
   const current = checkPassword(password)
@@ -1114,6 +1114,10 @@ export async function changePassword(
     ...template,
     opTime: after(template.opTime),
   }))
+  const rekeyedTips = seenTips.map((tip) => ({
+    ...tip,
+    opTime: after(tip.opTime),
+  }))
 
   await authenticatedClient().users.replaceKeys({
     authKey: toBase64(current.authKey),
@@ -1133,11 +1137,17 @@ export async function changePassword(
         encode(syncTables.import_templates, template, undefined, next.userKey),
       ),
     ),
+    seenTips: await Promise.all(
+      rekeyedTips.map((tip) =>
+        encode(syncTables.seen_tips, tip, undefined, next.userKey),
+      ),
+    ),
   })
   remember(stored.value!, next)
   return {
     grants: rekeyedGrants,
     knownUsers: rekeyedPeers,
     importTemplates: rekeyedTemplates,
+    seenTips: rekeyedTips,
   }
 }

@@ -1,6 +1,6 @@
 {
-  "id": "6fcba94f-d9e5-4dca-b5d0-2d7db6d02557",
-  "prevId": "031accf7-84ff-4190-8259-cd8e7c5203bc",
+  "id": "d9aa0123-a8a3-4c8c-a173-e37072e0daf8",
+  "prevId": "85d0877e-aa33-4b7b-8115-30ddb8355c5b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1947,6 +1947,94 @@
           ],
           "onUpdate": "no action",
           "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.seen_tips": {
+      "name": "seen_tips",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv4()"
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cipher_suite": {
+          "name": "cipher_suite",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "op_time": {
+          "name": "op_time",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deleted": {
+          "name": "deleted",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "synced_at": {
+          "name": "synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "seen_tips_owner_id_index": {
+          "name": "seen_tips_owner_id_index",
+          "columns": [
+            {
+              "expression": "owner_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "seen_tips_owner_id_users_id_fk": {
+          "name": "seen_tips_owner_id_users_id_fk",
+          "tableFrom": "seen_tips",
+          "columnsFrom": [
+            "owner_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},

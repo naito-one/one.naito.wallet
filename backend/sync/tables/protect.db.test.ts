@@ -14,6 +14,7 @@ import {
   type Fixtures,
 } from './fixtures'
 import { importTemplatesSync } from './importTemplates'
+import { seenTipsSync } from './seenTips'
 import { knownUsersSync } from './knownUsers'
 import { labelsSync } from './labels'
 import { plannedSync } from './planned'
@@ -418,6 +419,19 @@ describe('an import template', () => {
 
     await expect(
       write(getSyncTable(importTemplatesSync.name), caller(userId), userId, [
+        { id: crypto.randomUUID(), ownerId: victimId, ...sealedRow },
+      ]),
+    ).rejects.toThrow(ProtectionError)
+  })
+})
+
+describe('a seen tip', () => {
+  it("cannot be created in another user's list", async () => {
+    const userId = await fixtures.user()
+    const victimId = await fixtures.user()
+
+    await expect(
+      write(getSyncTable(seenTipsSync.name), caller(userId), userId, [
         { id: crypto.randomUUID(), ownerId: victimId, ...sealedRow },
       ]),
     ).rejects.toThrow(ProtectionError)

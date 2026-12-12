@@ -195,6 +195,14 @@ CREATE TABLE "records" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "seen_tips" (
+	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
+	"owner_id" uuid,
+	"tip" text NOT NULL,
+	"op_time" timestamp with time zone DEFAULT now() NOT NULL,
+	"deleted" boolean DEFAULT false NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "sync_cursors" (
 	"stream" text PRIMARY KEY NOT NULL,
 	"synced_at" timestamp with time zone NOT NULL,

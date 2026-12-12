@@ -3,10 +3,10 @@ import { incomingFile } from '~/lib/incomingFile'
 import { not } from 'drizzle-orm'
 import { db, liveIncrementalQuery, pg } from '~/db/database'
 import * as schema from '~/db/schema'
-import type { NavigationMenuItem } from '@nuxt/ui'
 import { createReusableTemplate } from '@vueuse/core'
 import { routeWalletKey } from '~/composables/useMainCurrency'
 import { flaggedWallets } from '~/sync/store'
+import { triggeredTips } from '~/lib/tips'
 
 // `<DevOnly>` only renders under the dev server, so a deployed dev build checks its environment instead
 const showDevTools = useIsDev()
@@ -148,6 +148,19 @@ watch(lg, (value) => {
 })
 const [DefineMenu, ReuseMenu] = createReusableTemplate()
 
+// the record form triggers it when it saves a new planned payment. The link is hidden while the menu is closed, so we point at the button opening it
+useTip(
+  'planned-saved',
+  () => [
+    {
+      target: open.value ? 'nav-planned' : 'menu',
+      title: t('general.plannedTip.title'),
+      body: t('general.plannedTip.body'),
+    },
+  ],
+  () => triggeredTips.has('planned-saved'),
+)
+
 const base = computed(() => [
   {
     rel: '',
@@ -191,9 +204,10 @@ const base = computed(() => [
   },
 ])
 
-const items = computed<NavigationMenuItem[]>(() =>
+const items = computed(() =>
   base.value.map((x) => ({
     href: `${basePath.value}/${x.rel}`,
+    tip: x.rel === 'planned' ? 'nav-planned' : undefined,
     label: t(
       `pages.wallets-walletId${x.rel ? '-' + x.rel : ''}.wallets-walletId${x.rel ? '-' + x.rel : ''}`,
     ),
@@ -209,6 +223,7 @@ const items = computed<NavigationMenuItem[]>(() =>
           <UButton
             :icon="item.icon"
             :to="item.href"
+            :data-tip="item.tip"
             active-color="secondary"
             color="neutral"
             variant="ghost"
@@ -274,6 +289,7 @@ const items = computed<NavigationMenuItem[]>(() =>
           <UButton
             :aria-label="$t('general.toggleSidebar')"
             icon="material-symbols:menu-rounded"
+            data-tip="menu"
             square
             color="neutral"
             variant="soft"

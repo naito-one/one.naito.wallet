@@ -258,7 +258,7 @@ export async function unclaimedWallets(): Promise<string[]> {
 }
 
 /**
- * Give `userId` every wallet and import template stored on this device without an account, when a session opens, so they sync
+ * Give `userId` every wallet, import template and seen tip stored on this device without an account, when a session opens, so they sync
  */
 export async function claimLocalData(userId: string) {
   const unclaimed = await unclaimedWallets()
@@ -268,6 +268,10 @@ export async function claimLocalData(userId: string) {
       .update(schema.importTemplates)
       .set({ ownerId: userId })
       .where(isNull(schema.importTemplates.ownerId))
+    await tx
+      .update(schema.seenTips)
+      .set({ ownerId: userId })
+      .where(isNull(schema.seenTips.ownerId))
   })
 }
 
@@ -417,7 +421,7 @@ export async function forkWallet(walletId: string, name: string) {
 }
 
 /**
- * Replace every wallet and import template on this device with a copy under new ids, without an account, and delete everything else the account synced. Called once the account is deleted, with the sync engine stopped
+ * Replace every wallet, import template and seen tip on this device with a copy under new ids, without an account, and delete everything else the account synced. Called once the account is deleted, with the sync engine stopped
  *
  * The copies get new ids because the server may still hold the old ones, such as for a wallet someone else shared. They upload like anything created without an account, once the user signs up again
  */
@@ -439,6 +443,10 @@ export async function detachFromAccount() {
       .select()
       .from(schema.importTemplates)
       .where(not(schema.importTemplates.deleted))
+    const tips = await tx
+      .select()
+      .from(schema.seenTips)
+      .where(not(schema.seenTips.deleted))
     await clearSynced(tx)
     for (const { copy, contents } of copies) {
       await tx.insert(schema.wallets).values(copy)
@@ -452,6 +460,17 @@ export async function detachFromAccount() {
           ownerId: null,
         })),
       )
+    }
+    if (tips.length > 0) {
+      await tx
+        .insert(schema.seenTips)
+        .values(
+          tips.map((tip) => ({
+            ...tip,
+            id: crypto.randomUUID(),
+            ownerId: null,
+          })),
+        )
     }
   })
 }

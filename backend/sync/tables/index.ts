@@ -4,6 +4,7 @@
 // a new table also needs the sync columns, the triggers of `db/migrations/0001_triggers.sql`, and a client registration
 import './knownUsers'
 import './importTemplates'
+import './seenTips'
 import './walletGrants'
 import './wallets'
 import './accounts'

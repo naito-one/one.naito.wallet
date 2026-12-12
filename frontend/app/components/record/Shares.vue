@@ -65,6 +65,10 @@ const props = defineProps<{
    * Whether the entry can't be split, such as a transfer
    */
   disabled?: boolean
+  /**
+   * True when the form opened to split the entry, such as from the debts page
+   */
+  startsSplit?: boolean
 }>()
 
 defineSlots<{
@@ -78,6 +82,24 @@ const rows = defineModel<ShareRow[]>({ required: true })
 const newDebts = defineModel<NewShareDebt[]>('newDebts', { required: true })
 
 const { t } = useI18n()
+
+/**
+ * True once the user added a share in this form
+ */
+const added = ref(false)
+
+// we explain what a split can do once the user asked for one, and not on a record opened with its shares
+useTip(
+  'record-split',
+  () => [
+    {
+      target: 'record-split',
+      title: t('components.recordShares.tip.title'),
+      body: t('components.recordShares.tip.body'),
+    },
+  ],
+  () => (added.value || props.startsSplit) && rows.value.length > 0,
+)
 
 /**
  * Open debts, the ones the rows already use, and those created in this form
@@ -102,6 +124,7 @@ const directionItems = computed(() => [
 ])
 
 function add() {
+  added.value = true
   rows.value = [
     ...rows.value,
     { key: crypto.randomUUID(), debtId: null, amount: '', owesMe: true },
@@ -171,7 +194,11 @@ function creatable(search: string) {
     :hint="error"
     :ui="{ hint: 'text-error' }"
   >
-    <ul v-if="rows.length > 0" class="flex flex-col gap-2">
+    <ul
+      v-if="rows.length > 0"
+      class="flex flex-col gap-2"
+      data-tip="record-split"
+    >
       <li v-for="row of rows" :key="row.key" class="flex gap-2">
         <ItemPicker
           v-model="row.debtId"

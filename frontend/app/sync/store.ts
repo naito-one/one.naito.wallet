@@ -29,6 +29,7 @@ export interface UserRows {
   grants: schema.WalletGrant[]
   knownUsers: schema.KnownUser[]
   importTemplates: schema.ImportTemplate[]
+  seenTips: schema.SeenTip[]
 }
 
 export type LocalDb = PgliteDatabase<typeof schema>
@@ -452,15 +453,18 @@ export function createLocalStore(db: LocalDb) {
     },
 
     /**
-     * Get every stored grant, known user and import template, deleted ones included. All of them belong to the current user
+     * Get every stored grant, known user, import template and seen tip, deleted ones included. All of them belong to the current user
      */
     async userRows(): Promise<UserRows> {
-      const [grants, knownUsers, importTemplates] = await Promise.all([
-        db.select().from(schema.walletGrants),
-        db.select().from(schema.knownUsers),
-        db.select().from(schema.importTemplates),
-      ])
-      return { grants, knownUsers, importTemplates }
+      const [grants, knownUsers, importTemplates, seenTips] = await Promise.all(
+        [
+          db.select().from(schema.walletGrants),
+          db.select().from(schema.knownUsers),
+          db.select().from(schema.importTemplates),
+          db.select().from(schema.seenTips),
+        ],
+      )
+      return { grants, knownUsers, importTemplates, seenTips }
     },
 
     /**

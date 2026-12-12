@@ -111,6 +111,10 @@ interface ReplaceKeysParams {
    * Every import template of the user, sealed again with `keys`. Same shape as `import_templates` rows
    */
   importTemplates: Row[]
+  /**
+   * Every seen tip of the user, sealed again with `keys`. Same shape as `seen_tips` rows
+   */
+  seenTips: Row[]
 }
 
 function checkSalt(salt: string) {
@@ -221,6 +225,7 @@ export const replaceKeys = api(
     grants,
     knownUsers,
     importTemplates,
+    seenTips,
   }: ReplaceKeysParams): Promise<void> => {
     checkSalt(keys.salt)
     // auth: true guarantees auth data
@@ -232,7 +237,7 @@ export const replaceKeys = api(
         { userId: userID, sessionId },
         authKey,
         keys,
-        { grants, knownUsers, importTemplates },
+        { grants, knownUsers, importTemplates, seenTips },
       )
     } catch (err) {
       if (err instanceof StaleRowError) {

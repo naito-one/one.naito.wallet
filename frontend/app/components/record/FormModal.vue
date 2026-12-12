@@ -87,6 +87,7 @@ import {
   useBlackText,
 } from '~/utils'
 import type { LocalTx } from '~/sync/store'
+import { closeTip, triggerTip } from '~/lib/tips'
 import type { NewShareDebt, ShareRow } from './Shares.vue'
 
 const props = defineProps<{
@@ -1416,6 +1417,8 @@ async function save() {
 
 async function store() {
   const record = props.record
+  const newPlanned =
+    !props.planned && !props.occurrence && !record && planning.value
   await db.transaction(async (tx) => {
     await insertLabels(
       tx,
@@ -1429,6 +1432,22 @@ async function store() {
   }
   if (record) {
     await offerSamePayee(record)
+  }
+  if (newPlanned) {
+    showWherePlannedGo()
+  }
+}
+
+const route = useRoute()
+
+/**
+ * Tell the user where the planned payment they saved is listed. On that list, they already see it
+ */
+function showWherePlannedGo() {
+  if (route.name === 'wallets-walletId-planned') {
+    closeTip('planned-saved').catch(console.error)
+  } else {
+    triggerTip('planned-saved')
   }
 }
 
@@ -1768,7 +1787,7 @@ watch(
             :style="{ backgroundColor: controlsColor.darker }"
           />
           <!-- kind -->
-          <ul class="flex w-full font-medium">
+          <ul class="flex w-full font-medium" data-tip="record-kinds">
             <li
               v-for="kind in kindItems"
               :key="kind.value"
@@ -2030,85 +2049,86 @@ watch(
             />
           </UFormField>
 
-          <UFormField
-            :required="!editingPlanned"
-            :label="dateLabel"
-            :description="
-              editingPlanned
-                ? $t('components.recordFormModal.startDateHelp')
-                : undefined
-            "
-            :error="startDateError"
-            name="datetime"
-            class="mt-2"
-          >
-            <DateInput
-              v-model="state.datetime"
-              type="datetime-local"
-              :max="recordOnly ? localInput(DateTime.now()) : undefined"
-              :placeholder="
-                planned
-                  ? localInput(DateTime.fromJSDate(planned.startDate))
-                  : ''
+          <!-- one tip target for when the record happens -->
+          <div class="mt-2 flex flex-col gap-2" data-tip="record-schedule">
+            <UFormField
+              :required="!editingPlanned"
+              :label="dateLabel"
+              :description="
+                editingPlanned
+                  ? $t('components.recordFormModal.startDateHelp')
+                  : undefined
               "
-            />
-          </UFormField>
+              :error="startDateError"
+              name="datetime"
+            >
+              <DateInput
+                v-model="state.datetime"
+                type="datetime-local"
+                :max="recordOnly ? localInput(DateTime.now()) : undefined"
+                :placeholder="
+                  planned
+                    ? localInput(DateTime.fromJSDate(planned.startDate))
+                    : ''
+                "
+              />
+            </UFormField>
 
-          <UFormField
-            required
-            :label="$t('components.recordFormModal.recurrence')"
-            name="recurrence"
-            class="mt-2"
-          >
-            <template v-if="recordOfPlanned" #description>
-              <i18n-t
-                scope="global"
-                keypath="components.recordFormModal.recurrenceFromPlanned.base"
-                tag="span"
-              >
-                <template v-slot:page>
-                  <ULink
-                    :to="`/wallets/${walletId}/planned/${record!.plannedId}`"
-                    class="text-primary underline"
-                    @click="open = false"
-                    >{{
-                      $t(
-                        'components.recordFormModal.recurrenceFromPlanned.page',
-                      )
-                    }}</ULink
-                  >
-                </template>
-              </i18n-t>
-            </template>
-            <div v-if="!recordOfPlanned" class="flex flex-col gap-2">
-              <TouchSelect
-                v-model="recurrenceChoice"
-                :items="recurrenceItems"
-                class="min-w-0 flex-1"
-              >
-                <template v-if="state.recurring" #default>
-                  <span class="pointer-events-none truncate">{{
-                    recurrenceText()
-                  }}</span>
-                </template>
-              </TouchSelect>
-              <RecordRecurrenceModal
-                v-model:open="pickingRecurrence"
-                :recurrence="state.recurrence"
-                :start="startDate"
-                :zone="zone"
-                @choose="chooseRecurrence"
-              />
-              <!-- invisible rather than removed, so the fields below don't shift when the record becomes recurring -->
-              <UCheckbox
-                v-model="state.autoValidate"
-                size="xl"
-                :label="$t('components.recordFormModal.autoValidate')"
-                class="shrink-0"
-                :class="{ invisible: !state.recurring }"
-              />
-            </div>
-          </UFormField>
+            <UFormField
+              required
+              :label="$t('components.recordFormModal.recurrence')"
+              name="recurrence"
+            >
+              <template v-if="recordOfPlanned" #description>
+                <i18n-t
+                  scope="global"
+                  keypath="components.recordFormModal.recurrenceFromPlanned.base"
+                  tag="span"
+                >
+                  <template v-slot:page>
+                    <ULink
+                      :to="`/wallets/${walletId}/planned/${record!.plannedId}`"
+                      class="text-primary underline"
+                      @click="open = false"
+                      >{{
+                        $t(
+                          'components.recordFormModal.recurrenceFromPlanned.page',
+                        )
+                      }}</ULink
+                    >
+                  </template>
+                </i18n-t>
+              </template>
+              <div v-if="!recordOfPlanned" class="flex flex-col gap-2">
+                <TouchSelect
+                  v-model="recurrenceChoice"
+                  :items="recurrenceItems"
+                  class="min-w-0 flex-1"
+                >
+                  <template v-if="state.recurring" #default>
+                    <span class="pointer-events-none truncate">{{
+                      recurrenceText()
+                    }}</span>
+                  </template>
+                </TouchSelect>
+                <RecordRecurrenceModal
+                  v-model:open="pickingRecurrence"
+                  :recurrence="state.recurrence"
+                  :start="startDate"
+                  :zone="zone"
+                  @choose="chooseRecurrence"
+                />
+                <!-- invisible rather than removed, so the fields below don't shift when the record becomes recurring -->
+                <UCheckbox
+                  v-model="state.autoValidate"
+                  size="xl"
+                  :label="$t('components.recordFormModal.autoValidate')"
+                  class="shrink-0"
+                  :class="{ invisible: !state.recurring }"
+                />
+              </div>
+            </UFormField>
+          </div>
 
           <UFormField
             :label="$t('general.labels')"
@@ -2188,6 +2208,7 @@ watch(
             :error="sharesMessage"
             :show-missing="triedSaving"
             :disabled="transfer"
+            :starts-split="Boolean(withShare)"
             class="mt-4"
           >
             <template #aside>

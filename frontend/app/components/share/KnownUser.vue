@@ -19,6 +19,16 @@ defineSlots<{
 
 const { t, localeProperties } = useI18n()
 
+// every known user registers it, and we point at the first one on screen
+useTip('known-user-version', () => [
+  {
+    target: 'known-user-version',
+    title: t('components.shareKnownUser.versionTip.title'),
+    body: t('components.shareKnownUser.versionTip.body'),
+    link: 'knownUsers',
+  },
+])
+
 /**
  * Warning shown on a peer whose identity isn't confirmed
  */
@@ -63,6 +73,7 @@ const note = computed<Note | null>(() => {
             size="sm"
             color="neutral"
             variant="solid"
+            data-tip="known-user-version"
             :label="
               $t('components.shareKnownUser.version', { version: peer.version })
             "

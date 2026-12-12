@@ -97,7 +97,7 @@ export interface AccountKeys {
   crypt: { publicKey: Uint8Array; secretKey: Uint8Array }
   sign: { publicKey: Uint8Array; secretKey: Uint8Array }
   /**
-   * Key of the rows only the user reads, such as `known_users` and `import_templates` (docs/security-whitepaper.md, Section 7.3)
+   * Key of the rows only the user reads, such as `known_users`, `import_templates` and `seen_tips` (docs/security-whitepaper.md, Section 7.3)
    */
   userKey: Uint8Array
 }

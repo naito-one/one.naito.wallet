@@ -17,8 +17,6 @@ defineProps<{
 
 const openForm = ref(false)
 const sides = useInlineSides()
-
-defineEmits<{ requiresAccount: [] }>()
 </script>
 
 <template>
@@ -35,7 +33,6 @@ defineEmits<{ requiresAccount: [] }>()
     class="fixed inset-e-8 bottom-[calc(var(--fab-bottom,4.5rem)+var(--safe-bottom))] z-20 rounded-full p-5 shadow-lg print:hidden"
     :disabled="accounts.length === 0"
     @click="openForm = true"
-    @pointerup="accounts.length === 0 ? $emit('requiresAccount') : undefined"
     icon="material-symbols:add-rounded"
     :ui="{ leadingIcon: 'size-5!' }"
   />

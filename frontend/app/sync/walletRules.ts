@@ -20,6 +20,7 @@ export const REKEYED_TABLES = [
   'wallet_grants_held',
   'known_users',
   'import_templates',
+  'seen_tips',
   'wallet_grants_issued',
 ] as const satisfies SyncTableName[]
 

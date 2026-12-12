@@ -1,6 +1,6 @@
 {
-  "id": "ec8b6cb0-73ac-4371-8d4f-10eab2a93580",
-  "prevId": "eb9f388f-946f-400f-ab4b-5befd2fc9202",
+  "id": "c31df795-916f-49f6-bcbb-c29a8dad4257",
+  "prevId": "2c3f7903-8a46-421c-be8a-cfe07a2ed8ba",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1171,6 +1171,52 @@
           "concurrently": false
         }
       },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.seen_tips": {
+      "name": "seen_tips",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "uuidv4()"
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tip": {
+          "name": "tip",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "op_time": {
+          "name": "op_time",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "deleted": {
+          "name": "deleted",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},

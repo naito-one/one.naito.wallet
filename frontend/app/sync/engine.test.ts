@@ -2689,7 +2689,7 @@ describe('sync engine', () => {
     expect(server.stored).toHaveLength(1)
   })
 
-  it('downloads the known users and import templates again, deleted rows included', async () => {
+  it('downloads the rows sealed under the user key again, deleted rows included', async () => {
     const current = knownPeer({ version: 2 })
     const forgotten = knownPeer({ deleted: true })
     server.initial.set(`known_users:${USER}`, [
@@ -2711,6 +2711,7 @@ describe('sync engine', () => {
     expect(stream.handshake.withDeleted).toEqual([
       'known_users',
       'import_templates',
+      'seen_tips',
     ])
   })
 
@@ -4840,7 +4841,7 @@ describe('keeping the wallets once the account is gone', () => {
     ])
   }
 
-  it('copies each wallet and import template into ones of this device only, and forgets everything else the account synced', async () => {
+  it('copies each wallet, import template and seen tip into ones of this device only, and forgets everything else the account synced', async () => {
     const SHARED = crypto.randomUUID()
     const DELETED = crypto.randomUUID()
     const UNOPENED = crypto.randomUUID()
@@ -4876,6 +4877,10 @@ describe('keeping the wallets once the account is gone', () => {
         usedAt: JANUARY,
       })
       .returning()
+    const [tip] = await db
+      .insert(schema.seenTips)
+      .values({ ownerId: USER, tip: 'statistics' })
+      .returning()
 
     await detachFromAccount()
 
@@ -4906,6 +4911,9 @@ describe('keeping the wallets once the account is gone', () => {
     const [kept] = await db.select().from(schema.importTemplates)
     expect(kept).toMatchObject({ signature: 'date|amount', ownerId: null })
     expect(kept!.id).not.toBe(template!.id)
+    const [keptTip] = await db.select().from(schema.seenTips)
+    expect(keptTip).toMatchObject({ tip: 'statistics', ownerId: null })
+    expect(keptTip!.id).not.toBe(tip!.id)
     // the copies wait for a new account to upload them
     expect(
       (await outbox()).filter(
@@ -4924,6 +4932,9 @@ describe('keeping the wallets once the account is gone', () => {
     expect(await db.select().from(schema.walletGrants)).toHaveLength(3)
     expect(await db.select().from(schema.importTemplates)).toMatchObject([
       { signature: 'date|amount', ownerId: USER },
+    ])
+    expect(await db.select().from(schema.seenTips)).toMatchObject([
+      { tip: 'statistics', ownerId: USER },
     ])
   })
 })

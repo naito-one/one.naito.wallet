@@ -18,6 +18,7 @@ definePageMeta({
 })
 
 const route = useRoute()
+const { t } = useI18n()
 
 // the global wallet middleware already checked that walletId is a UUID, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
@@ -53,6 +54,19 @@ const query = liveIncrementalQuery(
 const categories = computed(() => query.rows.value ?? [])
 
 const loading = useFirstSync(['categories'], query)
+
+// the same tip on the categories and labels pages, so the user meets it on whichever they open first
+useTip(
+  'categories-labels',
+  () => [
+    {
+      target: 'sorting-title',
+      title: t('general.categoriesLabelsTip.title'),
+      body: t('general.categoriesLabelsTip.body'),
+    },
+  ],
+  () => !loading.value,
+)
 
 const counts = computed(
   () => new Map(categories.value.map((one) => [one.id, one.records])),
@@ -101,7 +115,7 @@ function create(parent: CategoryNode | null) {
   <div
     class="flex w-full grow flex-col items-center gap-2 p-3 pt-0! pb-20 sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6"
   >
-    <h2 class="mb-2 text-center text-lg font-medium">
+    <h2 class="mb-2 text-center text-lg font-medium" data-tip="sorting-title">
       {{ $t('pages.wallets-walletId-categories.wallets-walletId-categories') }}
     </h2>
 

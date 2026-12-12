@@ -74,6 +74,28 @@ watch([opened, grouping], () => {
   picked.value = null
 })
 
+useTip(
+  'statistics',
+  () => [
+    {
+      target: 'statistics-pie',
+      title: t('components.statisticsExpenses.tip.pieTitle'),
+      body: t('components.statisticsExpenses.tip.pieBody'),
+    },
+    {
+      target: 'statistics-grouping',
+      title: t('components.statisticsExpenses.tip.groupingTitle'),
+      body: t('components.statisticsExpenses.tip.groupingBody'),
+    },
+    {
+      target: 'statistics-pie',
+      title: t('components.statisticsExpenses.tip.adjustmentsTitle'),
+      body: t('components.statisticsExpenses.tip.adjustmentsBody'),
+    },
+  ],
+  () => slices.value.length > 0,
+)
+
 const openedCategory = computed(() =>
   opened.value ? props.view.categoriesById.get(opened.value) : undefined,
 )
@@ -438,6 +460,7 @@ const budgetsChart = computed<ChartConfiguration>(() => ({
         <TouchSelect
           v-model="grouping"
           :items="groupingItems"
+          data-tip="statistics-grouping"
           value-key="value"
           class="w-40"
           :aria-label="$t('components.statisticsExpenses.groupedBy')"
@@ -491,6 +514,7 @@ const budgetsChart = computed<ChartConfiguration>(() => ({
       <StatisticsChart
         v-else
         :config="pie"
+        data-tip="statistics-pie"
         value-axis="none"
         :label="$t('components.statisticsExpenses.perCategory')"
         @pick="openSlice"

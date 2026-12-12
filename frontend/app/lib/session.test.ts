@@ -10,6 +10,7 @@ import {
 import { watch } from 'vue'
 import type {
   ImportTemplate,
+  SeenTip,
   KeySource,
   KnownUser,
   WalletGrant,
@@ -253,7 +254,12 @@ function held(
   }
 }
 
-const NO_ROWS = { grants: [], knownUsers: [], importTemplates: [] }
+const NO_ROWS = {
+  grants: [],
+  knownUsers: [],
+  importTemplates: [],
+  seenTips: [],
+}
 
 // a known-users entry as stored in the local database
 function known(peer: VerifiedPeer): KnownUser {
@@ -1716,6 +1722,35 @@ describe('changePassword', () => {
       { id: gone.id, deleted: true },
     ])
     expect(rekeyed.importTemplates[0]!.opTime > template.opTime).toBe(true)
+  })
+
+  it('moves the seen tips to the key from the new password, deleted ones included', async () => {
+    await signup(USERNAME, PASSWORD)
+    const tip: SeenTip = {
+      id: crypto.randomUUID(),
+      ownerId: session.value!.userId,
+      tip: 'statistics',
+      opTime: new Date(),
+      deleted: false,
+    }
+    const gone = { ...tip, id: crypto.randomUUID(), deleted: true }
+
+    const rekeyed = await changePassword(
+      PASSWORD,
+      nextAccountKeys(NEW_PASSWORD),
+      { ...NO_ROWS, seenTips: [tip, gone] },
+    )
+
+    const sent = await Promise.all(
+      server.replaced[0]!.seenTips.map((wire) =>
+        decode(syncTables.seen_tips, wire),
+      ),
+    )
+    expect(sent).toMatchObject([
+      { id: tip.id, tip: 'statistics' },
+      { id: gone.id, deleted: true },
+    ])
+    expect(rekeyed.seenTips[0]!.opTime > tip.opTime).toBe(true)
   })
 
   it('refuses a wrong current password before contacting the server', async () => {

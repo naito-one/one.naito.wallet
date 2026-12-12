@@ -163,6 +163,25 @@ const state = computed(() => {
   }
   return balance.value > 0 ? 'borrowed' : 'lent'
 })
+useTip(
+  'debt-details',
+  () => [
+    {
+      target: 'debt-edit',
+      side: 'top',
+      title: t('pages.wallets-walletId-debts-debtId.tip.editTitle'),
+      body: t('pages.wallets-walletId-debts-debtId.tip.editBody'),
+    },
+    {
+      target: 'debt-plan',
+      side: 'top',
+      title: t('pages.wallets-walletId-debts-debtId.tip.planTitle'),
+      body: t('pages.wallets-walletId-debts-debtId.tip.planBody'),
+    },
+  ],
+  () => Boolean(debt.value) && state.value !== 'closed',
+)
+
 const stateLabel = computed(() =>
   debt.value
     ? t('pages.wallets-walletId-debts-debtId.state', {
@@ -322,6 +341,7 @@ async function onToggleClosed() {
           square
           color="secondary"
           class="rounded-full p-5 shadow-lg"
+          data-tip="debt-plan"
           @click="planningRepayment = true"
           :disabled="!debt || state === 'closed'"
           icon="material-symbols:event-upcoming-outline-rounded"
@@ -335,6 +355,7 @@ async function onToggleClosed() {
           square
           color="secondary"
           class="rounded-full p-5 shadow-lg"
+          data-tip="debt-edit"
           @click="editing = true"
           :disabled="!debt"
           icon="material-symbols:edit-outline-rounded"

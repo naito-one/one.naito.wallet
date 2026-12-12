@@ -9,6 +9,7 @@ import {
   debts,
   domainStorage,
   importTemplates,
+  seenTips,
   knownUsers,
   labels,
   planned,
@@ -302,6 +303,17 @@ export function createFixtures(executor: Executor = db) {
         .values({ ownerId, ...sealed, opTime: BEFORE, deleted })
         .returning()
       return template!
+    },
+
+    /**
+     * Create a seen tip of `ownerId`
+     */
+    async seenTip(ownerId: string, deleted = false) {
+      const [tip] = await executor
+        .insert(seenTips)
+        .values({ ownerId, ...sealed, opTime: BEFORE, deleted })
+        .returning()
+      return tip!
     },
 
     /**

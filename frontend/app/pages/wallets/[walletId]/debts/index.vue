@@ -153,6 +153,29 @@ const sharing = ref<{
 } | null>(null)
 const sharingOpen = useTargetModal(sharing)
 
+useTip(
+  'debts-open',
+  () => [
+    {
+      target: 'debt-item',
+      title: t('pages.wallets-walletId-debts.openTip.title'),
+      body: t('pages.wallets-walletId-debts.openTip.body'),
+    },
+  ],
+  () => shown.value.length > 0,
+)
+useTip(
+  'debts-form',
+  () => [
+    {
+      target: 'record-kinds',
+      title: t('pages.wallets-walletId-debts.formTip.title'),
+      body: t('pages.wallets-walletId-debts.formTip.body'),
+    },
+  ],
+  () => lending.value || sharingOpen.value,
+)
+
 const pickerItems = computed(() =>
   splittable.value
     .filter((record) => accountsById.value.has(record.accountId))

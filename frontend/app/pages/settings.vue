@@ -212,7 +212,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
     checkPassword(state.password)
     checkCanChange()
     const { userId } = session.value!
-    // the server refuses a change missing any known-users entry or import template, and a first sync skips the deleted ones
+    // the server refuses a change missing any row sealed under the user key, and a first sync skips the deleted ones
     await $sync.resyncUserRows()
     await $sync.settle(REKEYED_TABLES, [], { everyRowOpened: true })
     // their rows carry the rotation flags we take over. a wallet shared by someone unverified never opens, so we don't wait for every row
@@ -349,6 +349,7 @@ async function onConfirm() {
     await $sync.applyRemote('wallet_grants_issued', rekeyed.grants)
     await $sync.applyRemote('known_users', rekeyed.knownUsers)
     await $sync.applyRemote('import_templates', rekeyed.importTemplates)
+    await $sync.applyRemote('seen_tips', rekeyed.seenTips)
   } catch (e) {
     failed(t('pages.settings.changePassword.failed'), e)
     busy.value = false
@@ -502,6 +503,8 @@ async function onConfirm() {
     <AlertUntrustedDevice class="mt-6 mb-3" v-if="untrusted" />
 
     <SettingsSupportProof class="mt-3 mb-6" />
+
+    <SettingsTips class="mb-6" />
 
     <section class="w-full">
       <h2 class="text-center text-2xl">

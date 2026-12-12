@@ -94,7 +94,7 @@ function newKeys(authKey: string): AccountKeys {
 }
 
 /**
- * Create a user with a wallet shared with a peer, two known-users entries, and two import templates of which one is deleted
+ * Create a user with a wallet shared with a peer, two known-users entries, two import templates of which one is deleted, and two seen tips of which one is deleted
  */
 async function account() {
   const userId = await fixtures.user()
@@ -121,12 +121,15 @@ async function account() {
   const replaced = await fixtures.knownUser(userId)
   const template = await fixtures.importTemplate(userId)
   const gone = await fixtures.importTemplate(userId, true)
+  const tip = await fixtures.seenTip(userId)
+  const shownAgain = await fixtures.seenTip(userId, true)
   return {
     userId,
     rows: {
       grants: [own, shared],
       knownUsers: [known, replaced],
       importTemplates: [template, gone],
+      seenTips: [tip, shownAgain],
     },
   }
 }
@@ -143,6 +146,7 @@ function rekeyed(rows: UserRows, opTime = LATER) {
     grants: rows.grants.map((row) => ({ ...row, signature: 'AQ==', opTime })),
     knownUsers: resealed(rows.knownUsers),
     importTemplates: resealed(rows.importTemplates),
+    seenTips: resealed(rows.seenTips),
   }
 }
 
@@ -188,6 +192,20 @@ describe('replaceKeys', () => {
           ...rows,
           importTemplates: rows.importTemplates.slice(0, 1),
         }),
+      ),
+    ).rejects.toThrow(InvalidRowError)
+  })
+
+  it('refuses a request that leaves out a seen tip, even a deleted one', async () => {
+    const { userId, rows } = await account()
+    const sessionId = await fixtures.session(userId)
+
+    await expect(
+      replaceKeys(
+        caller(userId, sessionId),
+        AUTH_KEY,
+        newKeys('next-auth-key'),
+        rekeyed({ ...rows, seenTips: rows.seenTips.slice(0, 1) }),
       ),
     ).rejects.toThrow(InvalidRowError)
   })

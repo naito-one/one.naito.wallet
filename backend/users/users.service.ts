@@ -13,6 +13,7 @@ import { db, type Executor } from '../db/database'
 import {
   deposits,
   importTemplates,
+  seenTips,
   knownUsers,
   postFinanceTokenDeletions,
   supportProofs,
@@ -37,6 +38,7 @@ import { getSyncTable } from '../sync/registry'
 import { storageUsage } from '../sync/storage'
 import { createDrizzleSyncStore } from '../sync/store'
 import { importTemplatesSync } from '../sync/tables/importTemplates'
+import { seenTipsSync } from '../sync/tables/seenTips'
 import { knownUsersSync } from '../sync/tables/knownUsers'
 import { userDomain } from '../sync/tables/domains'
 import { issuedWalletGrantsSync } from '../sync/tables/walletGrants'
@@ -221,6 +223,8 @@ export interface UserRows {
   knownUsers: Row[]
   /** Every template of the account, deleted ones too */
   importTemplates: Row[]
+  /** Every seen tip of the account, deleted ones too */
+  seenTips: Row[]
 }
 
 /**
@@ -289,6 +293,14 @@ export async function replaceKeys(
         .where(eq(importTemplates.ownerId, userId)),
       'import template',
     )
+    await assertComplete(
+      rows.seenTips,
+      tx
+        .select({ id: seenTips.id })
+        .from(seenTips)
+        .where(eq(seenTips.ownerId, userId)),
+      'seen tip',
+    )
 
     await tx
       .update(users)
@@ -311,6 +323,7 @@ export async function replaceKeys(
         { table: issuedWalletGrantsSync.name, rows: rows.grants },
         { table: knownUsersSync.name, rows: rows.knownUsers },
         { table: importTemplatesSync.name, rows: rows.importTemplates },
+        { table: seenTipsSync.name, rows: rows.seenTips },
       ],
       store,
       { storageUsage },

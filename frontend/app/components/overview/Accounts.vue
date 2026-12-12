@@ -6,7 +6,6 @@ const props = defineProps<{
   loading: boolean
   walletId: string
   accounts: AccountWithBalance[]
-  highlightCreate: boolean
 }>()
 
 /**
@@ -15,6 +14,19 @@ const props = defineProps<{
 const shown = defineModel<Set<string>>('shown', { required: true })
 
 const creating = ref(false)
+
+const { t } = useI18n()
+useTip(
+  'first-account',
+  () => [
+    {
+      target: 'first-account',
+      title: t('components.overviewAccounts.tip.title'),
+      body: t('components.overviewAccounts.tip.body'),
+    },
+  ],
+  () => !props.loading && props.accounts.length === 0,
+)
 
 /**
  * Show only the given account. Show every account if it already was the only one shown
@@ -150,15 +162,7 @@ const elementBaseClass = 'w-1/2 p-1 sm:w-1/3'
           </button>
         </UTooltip>
       </li>
-      <li :class="`${elementBaseClass} relative print:hidden`">
-        <div
-          class="bg-primary/50 pointer-events-none absolute top-0 left-0 -z-10 h-full w-full rounded-md transition-opacity"
-          :class="[
-            highlightCreate
-              ? 'motion-safe:animate-small-ping motion-safe:opacity-100'
-              : 'opacity-0',
-          ]"
-        ></div>
+      <li :class="`${elementBaseClass} print:hidden`">
         <UButton
           v-if="shown.size > 0"
           color="neutral"
@@ -176,6 +180,7 @@ const elementBaseClass = 'w-1/2 p-1 sm:w-1/3'
             variant="outline"
             block
             class="h-full"
+            data-tip="first-account"
             @click="creating = true"
           >
             {{ $t('general.createAccount') }}

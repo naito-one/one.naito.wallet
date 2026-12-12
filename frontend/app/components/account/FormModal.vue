@@ -52,6 +52,18 @@ const foreign = computed(
     (renamedFrom.value ?? state.currency) !== main.value!.currency,
 )
 
+useTip(
+  'account-rate',
+  () => [
+    {
+      target: 'account-rate',
+      title: t('components.accountFormModal.rateTip.title'),
+      body: t('components.accountFormModal.rateTip.body'),
+    },
+  ],
+  () => open.value && foreign.value,
+)
+
 const formSchema = computed(() =>
   z
     .object({
@@ -270,7 +282,7 @@ async function onSubmit() {
           name="rate"
           class="mt-2"
         >
-          <div class="flex gap-2">
+          <div class="flex gap-2" data-tip="account-rate">
             <UInput
               v-model="state.rate"
               type="text"

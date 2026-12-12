@@ -26,6 +26,18 @@ const loading = useFirstSync(
   queries.knownUsers,
 )
 
+useTip(
+  'first-wallet',
+  () => [
+    {
+      target: 'wallet',
+      title: t('pages.index.tip.title'),
+      body: t('pages.index.tip.body'),
+    },
+  ],
+  () => !loading.value && items.value?.length === 1,
+)
+
 function issuerName(item: WalletItem) {
   return latest.value.get(item.held?.grantedBy || '')?.nickname
 }
@@ -200,6 +212,7 @@ async function copy(item: WalletItem) {
       <WalletEntry
         v-for="{ item, ...row } of rows ?? []"
         :key="item.wallet.id"
+        data-tip="wallet"
         :item="item"
         :issuer-name="row.issuerName"
         :unverified-issuer-known="row.unverifiedIssuerKnown"

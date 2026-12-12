@@ -123,6 +123,29 @@ const shown = computed(() => {
 })
 
 const creating = ref(false)
+
+useTip(
+  'planned-open',
+  () => [
+    {
+      target: 'planned-item',
+      title: t('pages.wallets-walletId-planned.openTip.title'),
+      body: t('pages.wallets-walletId-planned.openTip.body'),
+    },
+  ],
+  () => shown.value.length > 0,
+)
+useTip(
+  'planned-form',
+  () => [
+    {
+      target: 'record-schedule',
+      title: t('pages.wallets-walletId-planned.formTip.title'),
+      body: t('pages.wallets-walletId-planned.formTip.body'),
+    },
+  ],
+  () => creating.value,
+)
 </script>
 
 <template>
@@ -166,6 +189,7 @@ const creating = ref(false)
     <ul class="w-full">
       <li v-for="payment of shown" :key="payment.id">
         <NuxtLink
+          data-tip="planned-item"
           :to="`/wallets/${walletId}/planned/${payment.id}`"
           class="hover:bg-elevated block w-full rounded-md p-2"
         >

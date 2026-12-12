@@ -830,7 +830,11 @@ export class SyncEngine {
     if (!userId) {
       throw new Error('Not syncing')
     }
-    await this.downloadAgain(userId, ['known_users', 'import_templates'])
+    await this.downloadAgain(userId, [
+      'known_users',
+      'import_templates',
+      'seen_tips',
+    ])
   }
 
   /**

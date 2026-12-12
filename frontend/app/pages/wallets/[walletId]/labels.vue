@@ -17,6 +17,19 @@ const { labels, query } = useWalletLabels(walletId)
 
 const loading = useFirstSync(['labels'], query)
 
+// the same tip on the categories and labels pages, so the user meets it on whichever they open first
+useTip(
+  'categories-labels',
+  () => [
+    {
+      target: 'sorting-title',
+      title: t('general.categoriesLabelsTip.title'),
+      body: t('general.categoriesLabelsTip.body'),
+    },
+  ],
+  () => !loading.value,
+)
+
 const text = useQueryParam('q', '')
 const sort = useQueryParam('sort', 'name', ['name', 'recent'] as const)
 
@@ -52,7 +65,7 @@ function openWith(account: schema.Label | null) {
   <div
     class="flex w-full grow flex-col items-center p-3 pt-0! pb-20 sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6"
   >
-    <h2 class="mb-4 text-center text-lg font-medium">
+    <h2 class="mb-4 text-center text-lg font-medium" data-tip="sorting-title">
       {{ $t('pages.wallets-walletId-labels.wallets-walletId-labels') }}
     </h2>
     <ul class="flex w-full flex-col gap-2">

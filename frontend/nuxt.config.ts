@@ -225,7 +225,7 @@ export default defineNuxtConfig({
         // 'material-symbols:star-outline-rounded',
         'material-symbols:check-circle-outline-rounded',
         // 'material-symbols:desktop-windows-outline-rounded',
-        // 'material-symbols:lightbulb-outline-rounded',
+        'material-symbols:lightbulb-outline-rounded',
         'material-symbols:upload-rounded',
         'material-symbols:warning-outline-rounded',
         // naito wallet ui icons

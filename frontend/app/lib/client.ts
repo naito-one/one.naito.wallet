@@ -913,6 +913,11 @@ export namespace users {
          * Every import template of the user, sealed again with `keys`. Same shape as `import_templates` rows
          */
         importTemplates: sync.Row[]
+
+        /**
+         * Every seen tip of the user, sealed again with `keys`. Same shape as `seen_tips` rows
+         */
+        seenTips: sync.Row[]
     }
 
     export interface SignedUp {

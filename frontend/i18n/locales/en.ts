@@ -859,6 +859,26 @@ export default {
      * Title of the error notification shown when the payments that have come due could not be recorded
      */
     materialiseFailed: 'Could not record the payments that are due',
+    plannedTip: {
+      /**
+       * Title of the tip shown after the user saved their first planned payment, pointing at the menu entry that lists them
+       */
+      title: 'Saved under Planned payments',
+      /**
+       * Text of the tip on the "Planned payments" menu entry. Validating turns one occurrence of the planned payment into a record
+       */
+      body: 'It becomes a record once you validate it, or by itself with "Auto validate".',
+    },
+    categoriesLabelsTip: {
+      /**
+       * Title of the tip shown the first time the user opens the categories page or the labels page
+       */
+      title: 'Categories and labels',
+      /**
+       * Text of the tip on the categories and labels pages. A record has one category and any number of labels
+       */
+      body: 'Categories sort records. Labels follow records across categories, such as a trip, a project or a habit.',
+    },
   },
   pages: {
     login: {
@@ -978,6 +998,16 @@ export default {
        * Title of the error notification shown when a wallet could not be copied
        */
       forkFailed: 'Duplicating failed',
+      tip: {
+        /**
+         * Title of the tip on the only wallet of the home page, shown once the user has their first wallet
+         */
+        title: 'Your first wallet',
+        /**
+         * Text of the tip on the only wallet of the home page, inviting the user to open it
+         */
+        body: 'Congratulations on your first wallet! Open it to add your accounts.',
+      },
     },
     share: {
       /**
@@ -1487,6 +1517,26 @@ export default {
          */
         ended: 'No planned payment has ended.',
       },
+      openTip: {
+        /**
+         * Title of the tip on the first planned payment of the list
+         */
+        title: 'Open a planned payment',
+        /**
+         * Text of the tip on the first planned payment of the list
+         */
+        body: 'Click a planned payment to see its details, its upcoming dates and the records it already made.',
+      },
+      formTip: {
+        /**
+         * Title of the tip on the date and repeat fields of the form, shown the first time the user creates a planned payment from this page
+         */
+        title: 'Once or repeating',
+        /**
+         * Text of the tip on the date and repeat fields of the form. The form is the one used for records everywhere in the app
+         */
+        body: "It's the same form as for records. A planned payment can happen once on a future date, or repeat.",
+      },
     },
     'wallets-walletId-planned-plannedId': {
       /**
@@ -1731,6 +1781,26 @@ export default {
        * Title of the picker of the records that can be split, opened by "Split an existing payment"
        */
       pickRecord: 'Pick the payment',
+      openTip: {
+        /**
+         * Title of the tip on the first debt of the list
+         */
+        title: 'Open a debt',
+        /**
+         * Text of the tip on the first debt of the list
+         */
+        body: 'Click a debt to see its records, edit it or plan its repayment.',
+      },
+      formTip: {
+        /**
+         * Title of the tip on the record form, shown the first time the user adds a debt from this page
+         */
+        title: 'The same form as records',
+        /**
+         * Text of the tip on the record form opened from the debts page. The wallet overview is the wallet's home page, whose add button offers the same choices
+         */
+        body: "A debt is made of records, so it's the same form on purpose. You can also add debts from the wallet overview.",
+      },
     },
     'wallets-walletId-debts-debtId': {
       /**
@@ -1799,6 +1869,26 @@ export default {
        * Title of the error notification shown when deleting the planned repayments of a settled debt fails
        */
       deleteRepaymentsFailed: 'Could not delete the planned repayments',
+      tip: {
+        /**
+         * Title of the first step of the tip on a debt's page, pointing at the button editing the debt
+         */
+        editTitle: 'Edit the debt',
+        /**
+         * Text of the first step of the tip on a debt's page. A debt is a list of records, each with a description of its own
+         */
+        editBody:
+          'Editing the debt changes its name and details, while each record keeps its own description.',
+        /**
+         * Title of the second step of the tip on a debt's page, pointing at the "Plan a repayment" button
+         */
+        planTitle: 'Plan a repayment',
+        /**
+         * Text of the second step of the tip on a debt's page, on the button that opens the form of a planned payment settling the debt
+         */
+        planBody:
+          "Schedule the repayment of what's left of this debt, at once or in several payments.",
+      },
     },
     'wallets-walletId-categories': {
       /**
@@ -1921,6 +2011,16 @@ export default {
        * Title of the error notification shown when the account could not be stored
        */
       failed: 'Could not save the account',
+      rateTip: {
+        /**
+         * Title of the tip on the exchange rate field, shown the first time the user picks a currency other than the wallet's main one
+         */
+        title: 'Exchange rate',
+        /**
+         * Text of the tip on the exchange rate field and the button beside it, which looks the rate up online
+         */
+        body: "This rate converts the account's total into the main currency, and the button beside it looks it up for you anonymously. You can change it at any time. Each transfer keeps its own custom rate from the day it was made.",
+      },
     },
     busyIndicator: {
       /**
@@ -2251,6 +2351,16 @@ export default {
          * Tooltip of the only account tile the page is narrowed to, and button replacing the new account button while the page is narrowed. Both widen the page back to every account
          */
         all: 'Show all accounts',
+      },
+      tip: {
+        /**
+         * Title of the tip on the button creating an account, shown while the wallet has none
+         */
+        title: 'Create your first account',
+        /**
+         * Text of the tip on the button creating an account, saying what an account is
+         */
+        body: 'An account is where your money is, such as a bank account, a card or cash. Records need one.',
       },
     },
     overviewRecords: {
@@ -2637,6 +2747,16 @@ export default {
        * Short error beside the title of the shares when what others paid for the user is more than the amount
        */
       paidTooMuch: 'Paid shares too high',
+      tip: {
+        /**
+         * Title of the tip shown once the user split a record with someone for the first time
+         */
+        title: 'Splitting a record',
+        /**
+         * Text of the tip on the shares of a record. "Owes me" and "I owe" are the two options of the select on each share
+         */
+        body: 'You paid 90 for dinner with two friends who each owe you a third: record one 90 expense and add each friend for 30 under "owes me". Only your share counts in the category, and each friend\'s debt goes up. "I owe" covers the reverse, like a friend paying for your pizza or a purchase you\'ll finish paying later.',
+      },
     },
     recordItem: {
       /**
@@ -2794,6 +2914,59 @@ export default {
        * Button of the modal that closes it, after which the browser may ask its question
        */
       continue: 'Continue',
+    },
+    tipHost: {
+      /**
+       * Accessible name of the button closing a tip, which then never shows again
+       */
+      close: 'Close the tip',
+      /**
+       * Button of every tip that stops showing tips until the user turns them back on in the settings
+       */
+      turnOff: 'Turn off tour',
+      /**
+       * Button of a tip with several steps, going back to the previous step
+       */
+      back: 'Back',
+      /**
+       * Button of a tip with several steps, going to the next step
+       */
+      next: 'Next',
+      /**
+       * Button of the last step of a tip, closing it for good
+       */
+      gotIt: 'Got it',
+      /**
+       * Title of the toast shown after the user turned tips off
+       */
+      turnedOff: 'Tour disabled',
+      /**
+       * Text of the toast shown after the user turned tips off
+       */
+      turnedOffDescription:
+        'You can enable it again or restart it in the settings.',
+    },
+    settingsTips: {
+      /**
+       * Title of the settings section about the tips that explain the app the first time the user meets a feature
+       */
+      title: 'Tour',
+      /**
+       * Label of the switch turning every tip on or off
+       */
+      show: 'Show tour',
+      /**
+       * Button that shows again every tip the user already closed, and turns tips back on
+       */
+      showAgain: 'Restart the tour',
+      /**
+       * Toast shown after the user asked to see every tip again. Each tip shows when the user next reaches what it explains
+       */
+      shownAgain: 'The tour will start over as you use the app',
+      /**
+       * Title of the error toast shown when the tip settings could not be saved
+       */
+      failed: 'Could not save the tip settings',
     },
     logoutModal: {
       /**
@@ -3670,6 +3843,16 @@ export default {
        */
       dateTooltip:
         "The date when you verified this version of this user. If it doesn't match, something isn't right.",
+      versionTip: {
+        /**
+         * Title of the tip on the version badge of a known user, shown the first time the user sees someone they verified
+         */
+        title: 'Verification version',
+        /**
+         * Text of the tip on the version badge of a known user. Reverifying is checking again the identity of someone whose keys changed. A link to the documentation follows
+         */
+        body: 'This number increments every time you reverify this user. Do not share with them if it ever decreases, as it means something fishy is going on.',
+      },
     },
     shareForgetModal: {
       /**
@@ -4502,6 +4685,34 @@ export default {
        * Shown in place of the charts when the period holds no expense
        */
       noExpenses: 'No expenses over this period',
+      tip: {
+        /**
+         * Title of the first step of the tip on the statistics page, pointing at the pie of expenses
+         */
+        pieTitle: 'Open a slice',
+        /**
+         * Text of the first step of the tip on the statistics page, on the pie of expenses per category
+         */
+        pieBody: 'Click a slice to see its sub-categories.',
+        /**
+         * Title of the second step of the tip on the statistics page, pointing at the select switching the pie between categories and labels
+         */
+        groupingTitle: 'Totals per label',
+        /**
+         * Text of the second step of the tip on the statistics page. A record has one category and any number of labels
+         */
+        groupingBody:
+          'Switch the pie to labels to see how much each label totals, whatever the category of its records.',
+        /**
+         * Title of the third step of the tip on the statistics page, pointing at the pie again
+         */
+        adjustmentsTitle: 'Adjustments are left out',
+        /**
+         * Text of the third step of the tip on the statistics page. "Adjustments" is the category of the records the app creates when the user corrects an account's balance
+         */
+        adjustmentsBody:
+          'Adjustment records, such as when you correct the current balance of your accounts, are not counted in the statistics.',
+      },
     },
     statisticsProjections: {
       /**
