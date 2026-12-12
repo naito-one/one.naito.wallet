@@ -3,6 +3,10 @@ import { noOpenAutoFocus } from '~/utils'
 
 defineProps<{
   /**
+   * Classes of the element that opens it, such as its width in a flex row
+   */
+  class?: string
+  /**
    * Title of the modal. The popover has none
    */
   title: string
@@ -70,6 +74,7 @@ useModalHistory(
   <UPopover
     v-if="wide"
     v-model:open="open"
+    :class="$props.class"
     :content="{
       align: 'start',
       collisionPadding: 8,
@@ -94,8 +99,8 @@ useModalHistory(
   </UPopover>
 
   <template v-else>
-    <!-- `contents` keeps the trigger in the layout of its parent -->
-    <div class="contents" @click="open = true">
+    <!-- the wrapper takes the given classes. Without any, `contents` keeps the trigger in the layout of its parent -->
+    <div :class="$props.class ?? 'contents'" @click="open = true">
       <slot />
     </div>
     <UModal
