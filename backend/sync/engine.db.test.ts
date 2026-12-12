@@ -78,14 +78,13 @@ describe('a sync stream', () => {
       const category = await fixtures.category(walletId)
       const record = await fixtures.record(account.id, category.id)
       const { stream, run } = open(userId, walletId)
+      const tables = walletDomain.registrations.map((config) => config.name)
 
       await stream.until(
-        (msg) => msg.initial === true && msg.table === 'record_labels',
+        (msg) => msg.initial === true && msg.table === tables.at(-1),
       )
 
-      expect(stream.sent.map((msg) => msg.table)).toEqual(
-        walletDomain.registrations.map((config) => config.name),
-      )
+      expect(stream.sent.map((msg) => msg.table)).toEqual(tables)
       expect(stream.sent.every((msg) => msg.initial)).toBe(true)
       const ids = (table: string) =>
         stream.sent
