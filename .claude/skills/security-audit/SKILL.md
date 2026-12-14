@@ -13,7 +13,7 @@ This is not the `/code-review` or `/security-review` diff review. Those look at 
 
 - **Assume nothing that is not in the repository.** Ignore your memories and any `CLAUDE.md` claim about how the system behaves. Those files are useful only for the mechanics of running the app, the tests and the tools. Every statement about behaviour must come from code you read or an experiment you ran.
 - **Documentation is a claim, not evidence.** A doc, a comment, a function name and a test name are all claims to be checked against the code.
-- **Read-only on anything shared.** Never touch a deployed environment, a remote database or the git history. Never commit, stage or push.
+- **Read-only on anything shared, and only as far as the task grants.** By default never touch a deployed environment, a remote database or the git history, and never commit, stage or push. The task's scope may grant read access to a named shared environment, such as a staging database standing in for a server-side adversary; take exactly that access and no more — never a write, and never an environment other than the one named.
 - **Temporary edits are allowed, and must be reverted.** You may edit real code, add logging, write throwaway scripts and run the app to learn how it behaves. Keep scratch files in the scratchpad directory. Before starting, save `git status` and `git diff` to the scratchpad as the baseline. Before writing the report, remove your own changes and compare against that baseline.
 - **The user may be editing the tree while you audit.** Remove only what you or your agents created, never a change you can't account for. Give every temporary file a prefix that names its author, such as `zz-audit-<agent>-`. Report any change that is in neither the baseline nor your own work, and leave it alone.
 - **Depth over breadth.** Twenty confirmed findings with evidence beat a hundred guesses. A finding you could not confirm is still reportable, but must be labelled as unconfirmed with the experiment that would settle it.
@@ -34,6 +34,10 @@ The framing produces more false positives, so the evidence rules do not change: 
 ## Workflow
 
 Work through the phases in order. Keep a running notes file in the scratchpad (`audit-notes.md`) with the claims inventory, the candidate findings and the state of each one. Do not hold this in your head.
+
+### Phase 0 — Access check
+
+Only when the task grants access to a shared environment. Before Phase 1, confirm that access path works with one minimal read, such as a single-row query. If it is blocked — a missing credential, a sandbox denial, a permission you cannot grant yourself — tell the user at once, ask them to open it or to run the read themselves, then carry on with the static work while you wait. The same read discovered blocked in Phase 5, after the static audit is done, costs a round-trip this up-front check avoids.
 
 ### Phase 1 — Orientation
 
@@ -96,6 +100,8 @@ A finding is confirmed when you have watched it happen. In order of preference:
 4. **A temporary edit.** Add logging or flip a condition to see what depends on it, then revert.
 
 A passing experiment is evidence only once you have seen it fail. Before recording "the code is safe", make the test go red once, such as by deleting the check or asserting the opposite. A fixture can make a test pass without exercising anything.
+
+A negative structural fact — no code path stores a decryption key, no call site logs a username — is confirmed by an exhaustive read and grep of the schema and every call site, not by observation. An environment read only spot-checks it against live data and adds nothing to the proof, so a blocked or unavailable environment does not leave such a claim unconfirmed: record it as confirmed by the exhaustive read, and note the spot-check you could not run as an open question.
 
 Record for each finding: confirmed, refuted, or unconfirmed plus the experiment that would settle it.
 

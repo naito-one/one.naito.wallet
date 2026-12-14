@@ -2,7 +2,7 @@ import { DrizzleQueryError } from 'drizzle-orm'
 import pg from 'pg'
 
 // the servers run with ENCORE_LOG=off and ENCORE_NOLOG, since Encore's own logs hold a line per request with the account that made it. this is the only way anything reaches the container's log
-// the privacy policy promises the log holds no data about an account or a payment. so we never pass an id, and `scrub` replaces the ids that error messages hold
+// the privacy policy promises the log holds no data about an account or a payment. so we never pass an id or a username, and `scrub` replaces the ids that error messages hold. it only knows the shape of an id: a username, such as `brave-otter-lamp`, goes through it unchanged
 
 /**
  * Patterns of ids an error message may hold: UUIDs, numbers such as PostFinance's ids, and tokens such as BTCPay's invoice ids or Google's purchase tokens
