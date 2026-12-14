@@ -38,6 +38,10 @@ export default {
      * Generic message for validating a field that has to be a number above zero, such as an exchange rate
      */
     positive: 'Число больше 0',
+    /**
+     * Message for a date of a record that comes after the current moment. Only planned payments can be in the future
+     */
+    notFuture: 'Не может быть в будущем',
   },
   errors: {
     /**
@@ -58,6 +62,11 @@ export default {
      */
     inviteInvalid:
       'Эта ссылка-приглашение уже использована, истекла или выдана для другого имени. Попросите новую.',
+    /**
+     * Shown when signing up during the open beta once every seat of it is taken. {date} is the launch date, when the open beta ends and signing up opens again
+     */
+    openBetaFull:
+      'Извините, все места в открытой бете заняты. Возвращайтесь {date}, когда Naito Wallet запустится!',
     /**
      * Shown when cancelling a Bitcoin top-up whose payment was already sent
      */
@@ -99,7 +108,7 @@ export default {
     peerKeysChanged:
       'Ключи пользователя {nickname} изменились с момента проверки. Проверьте их снова по новой ссылке-приветствию.',
     /**
-     * Shown as a warning in the password change form and the modals that share, unshare or rotate wallets while the account has no time paid, and as an error when the server refuses one of these changes for that reason. The grace period after the paid time ends doesn't count
+     * Shown as an error when the server refuses to share a wallet, change the password or replace a wallet's key, because the account has no time paid. Also shown in the modals that unshare or rotate wallets, as the reason their confirmation is disabled. The grace period after the paid time ends doesn't count
      */
     paymentRequired:
       'Для общего доступа к кошелькам и смены пароля на аккаунте должно быть оплачено время.',
@@ -165,6 +174,15 @@ export default {
        */
       description:
         'До {date} сообщайте о проблемах и делитесь отзывами через кнопку обратной связи вверху слева. Приятного пользования Naito Wallet!',
+      /**
+       * Title of the toast shown once after signing up during the open beta, to an account that got free months
+       */
+      seatTitle: 'Спасибо, что вы среди наших первых тестировщиков!',
+      /**
+       * Body of the toast shown once after signing up during the open beta, to an account that got free months. The feedback button is a square icon button at the top of the screen, which opens the support page. {n} is how many months the account got for free, {date} is when the open beta ends
+       */
+      seatDescription:
+        'В знак благодарности ваш аккаунт бесплатен на {n} месяц. До {date} сообщайте о проблемах и делитесь отзывами через кнопку обратной связи вверху слева. | В знак благодарности ваш аккаунт бесплатен на {n} месяца. До {date} сообщайте о проблемах и делитесь отзывами через кнопку обратной связи вверху слева. | В знак благодарности ваш аккаунт бесплатен на {n} месяцев. До {date} сообщайте о проблемах и делитесь отзывами через кнопку обратной связи вверху слева.',
     },
     updateToast: {
       /**
@@ -487,6 +505,27 @@ export default {
       description:
         'Возможно, он удалён или ссылка неверна. Откройте его из списка своих кошельков.',
     },
+    walletRotating: {
+      /**
+       * Title of the toast shown when the user opens a wallet whose key is being replaced, on this device or another. The user is sent to the wallets overview at the same time
+       */
+      title: 'Этот кошелёк получает новые ключи',
+      /**
+       * Description of the toast shown when the user opens a wallet whose key is being replaced. The user is sent to the wallets overview at the same time
+       */
+      description: 'Его можно будет открыть снова, когда замена закончится.',
+    },
+    rotationsResumed: {
+      /**
+       * Title of the toast shown at startup when this device continues replacing the key of wallets, which a previous visit left unfinished, such as after a reload during a password change. It goes away once every replacement is done
+       */
+      title: 'Продолжаем менять ключи кошельков',
+      /**
+       * Description of the toast shown at startup when this device continues replacing the key of wallets a previous visit left unfinished. It goes away once every replacement is done
+       */
+      description:
+        'Это устройство прервалось, пока создавало новые ключи для кошельков. Держите приложение открытым, пока это не закончится.',
+    },
     debtNotFound: {
       /**
        * Title of the toast shown when the debt a link names doesn't exist on this device. The user is sent to the wallet's debts at the same time
@@ -509,6 +548,17 @@ export default {
       description:
         'Возможно, он удалён или ссылка неверна. Откройте его из списка плановых платежей кошелька.',
     },
+    budgetNotFound: {
+      /**
+       * Title of the toast shown when the budget a link names doesn't exist on this device. The user is sent to the wallet's budgets at the same time
+       */
+      title: 'Такого бюджета не существует',
+      /**
+       * Description of the toast shown when the budget a link names doesn't exist on this device. The user is sent to the wallet's budgets at the same time
+       */
+      description:
+        'Возможно, он удалён или ссылка неверна. Откройте его из списка бюджетов кошелька.',
+    },
     /**
      * Placeholder and accessible name of the box the user types text to look for in, on the records and statistics pages
      */
@@ -517,6 +567,10 @@ export default {
      * Placeholder of a search field that narrows a list to what matches it
      */
     search: 'Поиск',
+    /**
+     * Placeholder of a search field that narrows a list to what matches it, and offers to create an item named after the search when nothing matches
+     */
+    searchOrCreate: 'Найти или создать',
     /**
      * Option of a filter that leaves every item in the list
      */
@@ -546,7 +600,12 @@ export default {
      * Label of the checkbox confirming the user understands the warning before taking over a key rotation another device started
      */
     takeOverUnderstand:
-      'Я понимаю, что изменения, которые есть только на другом устройстве, и уже обновлённые строки, которых нет на этом устройстве, будут безвозвратно потеряны',
+      'Я понимаю, что изменения, которые есть только на другом устройстве, и строки, которые уже получили новый ключ, но отсутствуют на этом устройстве, будут безвозвратно потеряны',
+    /**
+     * Shown in every modal whose confirmation gives wallets a new key, such as revoking access, forgetting a user or changing the password. Re-encrypting a wallet's rows takes longer the more it holds, and closing the app stops it until it is resumed
+     */
+    rotationDuration:
+      'Чем больше кошелёк хранит, тем дольше он получает новый ключ, поэтому не закрывайте это окно, пока всё не закончится.',
     /**
      * Label of the button that closes a modal showing information, where there is nothing to cancel
      */
@@ -573,13 +632,13 @@ export default {
     forget: 'Забыть',
     accessLevel: {
       /**
-       * Access level that lets a known user read a wallet without changing it, shown in the list of people a wallet is shared with and as an option of the access level selector
+       * Access level that lets a known user see a wallet without changing it, shown in the list of people a wallet is shared with and as an option of the access level selector
        */
-      read: 'Чтение',
+      read: 'Просмотр',
       /**
-       * Access level that lets a known user change a wallet, shown in the list of people a wallet is shared with and as an option of the access level selector
+       * Access level that lets a known user see and change a wallet, shown in the list of people a wallet is shared with and as an option of the access level selector
        */
-      write: 'Запись',
+      write: 'Редактирование',
     },
     /**
      * Label of the button that confirms an action such as in a modal
@@ -671,6 +730,22 @@ export default {
      */
     editCategory: 'Изменить категорию',
     /**
+     * Button opening the form of a new budget, and title of that form
+     */
+    createBudget: 'Создать бюджет',
+    /**
+     * Button opening the form of an existing budget, and title of that form
+     */
+    editBudget: 'Изменить бюджет',
+    /**
+     * Name of a budget counting every expense, when the user gave it no name and it has no category or label
+     */
+    allExpenses: 'Все расходы',
+    /**
+     * Name of a budget counting every income, when the user gave it no name and it has no category or label
+     */
+    allIncome: 'Все доходы',
+    /**
      * Label of every button that creates a debt: the one at the end of the debts page, and the title and submit button of the modal it opens
      */
     createDebt: 'Создать долг',
@@ -742,9 +817,13 @@ export default {
      */
     color: 'Цвет',
     /**
-     * Label of the field naming who the money went to or came from, in the record and debt forms
+     * Label of the field naming who the money went to or came from, in the record form
      */
     payee: 'Получатель',
+    /**
+     * Label of the field naming who a debt is with, in the debt form and in the record form of an entry on a debt
+     */
+    person: 'Человек',
     /**
      * Label of the free text field describing a record or a debt
      */
@@ -781,6 +860,26 @@ export default {
      * Title of the error notification shown when the payments that have come due could not be recorded
      */
     materialiseFailed: 'Не удалось записать наступившие платежи',
+    plannedTip: {
+      /**
+       * Title of the tip shown after the user saved their first planned payment, pointing at the menu entry that lists them
+       */
+      title: 'Сохранено в разделе «Плановые платежи»',
+      /**
+       * Text of the tip on the "Planned payments" menu entry. Validating turns one occurrence of the planned payment into a record
+       */
+      body: 'Он станет записью, когда вы его запишете, или сам, с «Автоподтверждением».',
+    },
+    categoriesLabelsTip: {
+      /**
+       * Title of the tip shown the first time the user opens the categories page or the labels page
+       */
+      title: 'Категории и метки',
+      /**
+       * Text of the tip on the categories and labels pages. A record has one category and any number of labels
+       */
+      body: 'Категории сортируют записи. Метки идут за записями по всем категориям, например поездка, проект или привычка.',
+    },
   },
   pages: {
     login: {
@@ -901,6 +1000,16 @@ export default {
        * Title of the error notification shown when a wallet could not be copied
        */
       forkFailed: 'Не удалось создать копию',
+      tip: {
+        /**
+         * Title of the tip on the only wallet of the home page, shown once the user has their first wallet
+         */
+        title: 'Ваш первый кошелёк',
+        /**
+         * Text of the tip on the only wallet of the home page, inviting the user to open it
+         */
+        body: 'Поздравляем с первым кошельком! Откройте его, чтобы добавить счета.',
+      },
     },
     share: {
       /**
@@ -1052,14 +1161,6 @@ export default {
         'Перестать платить и удалить аккаунт. Ваши кошельки останутся на этом устройстве',
       status: {
         /**
-         * Heading of the state of the user's account on the subscription page
-         */
-        title: 'Статус',
-        /**
-         * State of an account that never paid
-         */
-        never: 'Время закончилось',
-        /**
          * State of an account with paid time left, where the last paid day is interpolated as {date}
          */
         paidUntil: 'Оплачено до {date}',
@@ -1069,9 +1170,9 @@ export default {
         expiredOn: 'Время закончилось {date}',
       },
       /**
-       * Tooltip of the button next to the account's state on the subscription page. The button opens the list of the user's automatic top-ups and pending payments
+       * Button under the account's state on the subscription page, shown while the user has automatic top-ups or pending payments. It opens their list
        */
-      pending: 'Показать автоматические и ожидающие пополнения',
+      pending: 'Автоматические и ожидающие пополнения',
       /**
        * Title of the error shown when the list of the user's top-ups could not be loaded on the subscription page
        */
@@ -1190,6 +1291,10 @@ export default {
           'Смена пароля заново зашифрует все ваши кошельки. Чтобы вернуть доступ, вам придётся отправить новые ссылки-приветствия всем, кто делится с вами кошельком',
         form: {
           /**
+           * Shown under the disabled username field of the change password form
+           */
+          usernameHelp: 'Имя пользователя изменить нельзя',
+          /**
            * Label of the current password field in the change password form
            */
           password: 'Текущий пароль',
@@ -1205,7 +1310,7 @@ export default {
            * Label of the checkbox to confirm the user understands that losing this device during the key rotation loses their data, in the change password form
            */
           understandRotation:
-            'Я понимаю: если это устройство будет потеряно во время смены пароля, я лишусь доступа ко всем данным, даже если помню пароли, разве что другое доверенное устройство хранит данные офлайн. Прерванную смену всегда можно продолжить.',
+            'Я понимаю: если это устройство будет потеряно во время смены ключей, я лишусь доступа ко всем данным, даже если помню пароли, разве что другое доверенное устройство хранит данные офлайн. Прерванную смену ключей всегда можно продолжить.',
         },
         /**
          * Shown when the session does not trust the device, which cannot see the key rotations the password change is followed by through
@@ -1264,7 +1369,7 @@ export default {
            * Paragraph of the confirmation modal naming the wallets another device started giving a new key and never finished, whose rotation the password change takes over. The quoted names of the wallets are interpolated as {names}
            */
           takeOver:
-            'Другое устройство начало менять ключи {names} и не закончило. Смена пароля сначала перехватит эту операцию.',
+            'Другое устройство начало менять ключи {names} и не закончило. Смена пароля сначала перехватит эту смену ключей.',
           /**
            * Paragraph of the confirmation modal naming the wallets another device is giving a new key that this device doesn't store, so the password change can't take their rotation over. Their ids are interpolated as {ids}
            */
@@ -1313,6 +1418,37 @@ export default {
        * Title of the records page of a wallet, also shown as label in the sidebar
        */
       'wallets-walletId-records': 'Записи',
+      /**
+       * Shown under the title of the records page in place of its dates when the page shows records of all time
+       */
+      allTime: 'За всё время',
+      /**
+       * Button at the bottom of the filter sheet of the records page, which opens the export modal for the records the page shows
+       */
+      export: 'Экспортировать видимые записи',
+      /**
+       * Title of the alert shown on the records page after an import, until the user closes it. The number of rows imported is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      imported:
+        '{count} строка импортирована | {count} строки импортированы | {count} строк импортировано',
+      /**
+       * In the alert shown after an import, when some imported rows got no category, so they went under the "Missing" category. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      importedMissing:
+        'Не удалось подобрать категорию для {count} из них. | Не удалось подобрать категорию для {count} из них. | Не удалось подобрать категорию для {count} из них.',
+      /**
+       * In the alert shown after an import, when some imported rows are transfers whose other account the file doesn't name, so they went to "Outside", meaning out of the wallet. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      importedOutside:
+        '{count} перевод вышел за пределы кошелька. Если он относился к одному из ваших счетов, измените запись, чтобы его выбрать. | {count} перевода вышли за пределы кошелька. Если они относились к другим вашим счетам, измените записи, чтобы их выбрать. | {count} переводов вышли за пределы кошелька. Если они относились к другим вашим счетам, измените записи, чтобы их выбрать.',
+      /**
+       * Button of the alert shown after an import, filtering the records page to the imported transfers going outside the wallet
+       */
+      showOutside: 'Показать переводы',
+      /**
+       * Button of the alert shown after an import, filtering the records page to the imported rows under the "Missing" category
+       */
+      showMissing: 'Показать без категории',
     },
     'wallets-walletId-statistics': {
       /**
@@ -1347,6 +1483,10 @@ export default {
        * Title of the planned payments page of a wallet, also shown as label in the sidebar
        */
       'wallets-walletId-planned': 'Плановые платежи',
+      /**
+       * Shown under the title of the planned payments page, saying the list has no span to choose: it holds every planned payment, whenever it falls due
+       */
+      showsAll: 'Плановые платежи за всё время',
       /**
        * Shown in place of the list when the wallet has no planned payment
        */
@@ -1383,8 +1523,32 @@ export default {
          */
         ended: 'Нет завершённых плановых платежей.',
       },
+      openTip: {
+        /**
+         * Title of the tip on the first planned payment of the list
+         */
+        title: 'Откройте плановый платёж',
+        /**
+         * Text of the tip on the first planned payment of the list
+         */
+        body: 'Нажмите на плановый платёж, чтобы увидеть его подробности, ближайшие даты и записи, которые он уже создал.',
+      },
+      formTip: {
+        /**
+         * Title of the tip on the date and repeat fields of the form, shown the first time the user creates a planned payment from this page
+         */
+        title: 'Разовый или повторяющийся',
+        /**
+         * Text of the tip on the date and repeat fields of the form. The form is the one used for records everywhere in the app
+         */
+        body: 'Это та же форма, что и для записей. Плановый платёж может быть разовым на будущую дату или повторяться.',
+      },
     },
     'wallets-walletId-planned-plannedId': {
+      /**
+       * Link under the planned payment to a debt it repays or adds to, with the person's name interpolated as {payee}
+       */
+      debt: 'Долг с {payee}',
       /**
        * Title of the page of one planned payment of a wallet
        */
@@ -1409,6 +1573,10 @@ export default {
        * Shown under the date of the next payment, which has not come due yet
        */
       upcoming: 'Ожидается',
+      /**
+       * Shown under the date of the next payment of a planned payment that validates itself. That payment becomes a record on its own when its date passes
+       */
+      upcomingAuto: 'Запишется автоматически',
       /**
        * Shown under the date of a payment that has come due and is waiting for the user to confirm it
        */
@@ -1439,6 +1607,101 @@ export default {
        */
       unarchiveWarning:
         'У повторения больше не будет даты окончания, поэтому платежи снова будут планироваться. Может появиться много новых платежей, ожидающих подтверждения.',
+    },
+    'wallets-walletId-budgets': {
+      /**
+       * Title of the budgets page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-budgets': 'Бюджеты',
+      /**
+       * Shown in place of the list when the wallet has no budget
+       */
+      empty: 'В этом кошельке нет бюджетов.',
+      /**
+       * Shown in place of the list when the wallet has budgets but none matches the search
+       */
+      noMatch: 'Нет подходящих бюджетов.',
+      emptyTab: {
+        /**
+         * Shown in place of the list when the wallet has budgets but all of them ended
+         */
+        active: 'Нет активных бюджетов.',
+        /**
+         * Shown in place of the list when the wallet has budgets but none of them ended
+         */
+        ended: 'Нет завершённых бюджетов.',
+      },
+      /**
+       * Tooltip of the button at the end of the budgets page that opens the form of a new budget
+       */
+      createTooltip:
+        'Задайте, сколько вы планируете потратить или получить в категории или с определёнными метками, повторно или на конкретный период',
+      /**
+       * Sort of the budgets by how much of the current period's amount they already spent or received
+       */
+      sortSpent: 'Потрачено',
+    },
+    'wallets-walletId-budgets-budgetId': {
+      /**
+       * Title of the page of one budget
+       */
+      'wallets-walletId-budgets-budgetId': 'Бюджет',
+      /**
+       * Heading of the chart of what the budget's past periods spent or received, against the amount each one expected
+       */
+      periods: 'Прошлые периоды',
+      /**
+       * Bars of the chart of the past periods: what the matching records came to in each period
+       */
+      spent: 'Записано',
+      /**
+       * Line of the chart of the past periods: the amount each period expected
+       */
+      expected: 'По бюджету',
+      /**
+       * Button before the dates of the shown period, which shows the period before it
+       */
+      older: 'Предыдущий период',
+      /**
+       * Button after the dates of the shown period, which shows the period after it
+       */
+      newer: 'Следующий период',
+      /**
+       * Heading of the planned payments the budget counts
+       */
+      planned: 'Плановые платежи',
+      /**
+       * Heading of the records the budget counts in the shown period
+       */
+      records: 'Записи этого периода',
+      /**
+       * Shown in place of the records when the shown period has none the budget counts
+       */
+      noRecords: 'В этом периоде ничего не записано.',
+      /**
+       * Floating button opening the form of a new planned payment counted in the budget
+       */
+      planPayment: 'Запланировать платёж',
+      /**
+       * Floating button deleting the budget, and title of the modal confirming it
+       */
+      delete: 'Удалить бюджет',
+      /**
+       * Body of the modal confirming the deletion of a budget
+       */
+      deleteWarning: 'Бюджет и его история удаляются. Его записи остаются.',
+      /**
+       * Second paragraph of the modal confirming the deletion of a budget. {link} is the endInsteadLink text, which opens the budget form
+       */
+      endInstead: 'Чтобы сохранить историю, {link}.',
+      /**
+       * Link of the endInstead paragraph, which closes the modal and opens the budget form
+       */
+      endInsteadLink: 'укажите дату окончания',
+      /**
+       * Error toast shown when the budget could not be deleted
+       */
+      deleteFailed: 'Не удалось удалить бюджет',
     },
     'wallets-walletId-debts': {
       /**
@@ -1490,6 +1753,59 @@ export default {
        */
       createTooltip:
         'Отслеживайте деньги, которые вы одолжили или взяли в долг, пока их не вернут',
+      /**
+       * Button of the modal opened by "Create debt". Opens the form of a new record booked on a new debt, the money lent, borrowed or paid back
+       */
+      lend: 'Дать или взять в долг',
+      /**
+       * Tooltip of the "Lend or borrow money" button of the modal opened by "Create debt"
+       */
+      lendTooltip: 'Запишите переданные деньги и откройте для них долг',
+      /**
+       * Button of the modal opened by "Create debt". Opens a picker of the records, then the chosen record's form, or a new one, with a share someone owes the user
+       */
+      split: 'Разделить платёж',
+      /**
+       * Tooltip of the "Split a payment" button of the modal opened by "Create debt"
+       */
+      splitTooltip: 'Запишите платёж, который вы делите с другими',
+      /**
+       * Button of the modal opened by "Create debt". Opens a picker of the records, then the chosen record's form, or a new one, with a share the user owes for the whole amount
+       */
+      paidForMe: 'За меня заплатили',
+      /**
+       * Tooltip of the "Someone paid for me" button of the modal opened by "Create debt"
+       */
+      paidForMeTooltip:
+        'Запишите платёж, который сделали за вас и который вы теперь должны',
+      /**
+       * First row of the picker opened by "Split a payment" or "Someone paid for me", opening the form of a new payment instead of a recorded one
+       */
+      newPayment: 'Новый платёж',
+      /**
+       * Title of the picker of the records that can be split, opened by "Split an existing payment"
+       */
+      pickRecord: 'Выберите платёж',
+      openTip: {
+        /**
+         * Title of the tip on the first debt of the list
+         */
+        title: 'Откройте долг',
+        /**
+         * Text of the tip on the first debt of the list
+         */
+        body: 'Нажмите на долг, чтобы увидеть его записи, изменить его или запланировать возврат.',
+      },
+      formTip: {
+        /**
+         * Title of the tip on the record form, shown the first time the user adds a debt from this page
+         */
+        title: 'Та же форма, что и для записей',
+        /**
+         * Text of the tip on the record form opened from the debts page. The wallet overview is the wallet's home page, whose add button offers the same choices
+         */
+        body: 'Долг состоит из записей, поэтому форма та же намеренно. Добавлять долги можно и с главной страницы кошелька.',
+      },
     },
     'wallets-walletId-debts-debtId': {
       /**
@@ -1516,7 +1832,7 @@ export default {
        * Body of the modal confirming that a debt is closed
        */
       closeWarning:
-        'Все записи долга останутся, но он перейдёт в раздел «Закрытые», хотя не погашен. Позже его можно открыть снова.',
+        'Все записи долга останутся, но он перейдёт в раздел «Закрытые», хотя не погашен. Его плановые возвраты удалятся, а плановые платежи, разделённые с этим долгом, перестанут его пополнять. Позже его можно открыть снова.',
       /**
        * Body of the modal confirming that a closed debt is opened again
        */
@@ -1525,6 +1841,59 @@ export default {
        * Title of the error notification shown when closing or reopening the debt fails
        */
       closeFailed: 'Не удалось изменить долг',
+      /**
+       * Label of the button opening the form of a planned payment that pays the debt back, by default in full a month from now
+       */
+      planRepayment: 'Запланировать возврат',
+      /**
+       * Heading of the planned payments that repay the debt or add to it, above the list of its records
+       */
+      planned: 'Плановые',
+      /**
+       * Heading of the records of the debt, under its planned payments
+       */
+      records: 'Записи',
+      /**
+       * Title of the modal shown when the debt's balance just reached zero while repayments are still planned
+       */
+      settledTitle: 'Долг погашен',
+      /**
+       * Body of the modal shown when the debt's balance just reached zero while repayments are still planned. {n} is how many are planned
+       */
+      settledQuestion:
+        'Долг погашен, но запланирован ещё {n} возврат. Удалить его? | Долг погашен, но запланированы ещё {n} возврата. Удалить их? | Долг погашен, но запланированы ещё {n} возвратов. Удалить их?',
+      /**
+       * Button of the modal shown when the debt is settled, keeping the planned repayments
+       */
+      keepRepayments: 'Оставить',
+      /**
+       * Button of the modal shown when the debt is settled, deleting the planned repayments
+       */
+      deleteRepayments: 'Удалить',
+      /**
+       * Title of the error notification shown when deleting the planned repayments of a settled debt fails
+       */
+      deleteRepaymentsFailed: 'Не удалось удалить плановые возвраты',
+      tip: {
+        /**
+         * Title of the first step of the tip on a debt's page, pointing at the button editing the debt
+         */
+        editTitle: 'Измените долг',
+        /**
+         * Text of the first step of the tip on a debt's page. A debt is a list of records, each with a description of its own
+         */
+        editBody:
+          'Изменение долга меняет его название и подробности, а у каждой записи остаётся своё описание.',
+        /**
+         * Title of the second step of the tip on a debt's page, pointing at the "Plan a repayment" button
+         */
+        planTitle: 'Запланируйте возврат',
+        /**
+         * Text of the second step of the tip on a debt's page, on the button that opens the form of a planned payment settling the debt
+         */
+        planBody:
+          'Запланируйте возврат остатка долга — сразу или несколькими платежами.',
+      },
     },
     'wallets-walletId-categories': {
       /**
@@ -1539,6 +1908,10 @@ export default {
        * Shown in place of the tree when no category matches the search
        */
       noMatch: 'Нет подходящих категорий.',
+      /**
+       * Heading of the section at the end of the categories page listing the categories the wallet needs, such as transfers and adjustments, which can't be deleted
+       */
+      needed: 'Нужны кошельку',
     },
     'wallets-walletId-labels': {
       /**
@@ -1561,9 +1934,9 @@ export default {
     },
     'wallets-walletId-import': {
       /**
-       * Title of the page of a wallet that imports files into it and exports it, also shown as label in the sidebar
+       * Title of the page of a wallet that imports files into it, also shown as label in the sidebar
        */
-      'wallets-walletId-import': 'Импорт и экспорт',
+      'wallets-walletId-import': 'Импорт',
       /**
        * Heading of the import section
        */
@@ -1584,6 +1957,19 @@ export default {
        * Name of the link to the home page, interpolated in the info box at the top of the import page
        */
       homePage: 'главной странице',
+      /**
+       * Heading of the section about what the app remembers from past imports
+       */
+      historyTitle: 'История импорта',
+      /**
+       * Under the import history heading
+       */
+      historyDescription:
+        'Приложение запоминает, как вы настроили каждый вид файла, во всех ваших кошельках, чтобы следующий такой файл импортировался ещё точнее.',
+      /**
+       * Label of the button that opens the modal forgetting the import history
+       */
+      forgetHistory: 'Забыть историю импорта',
     },
   },
   components: {
@@ -1631,20 +2017,30 @@ export default {
        * Title of the error notification shown when the account could not be stored
        */
       failed: 'Не удалось сохранить счёт',
+      rateTip: {
+        /**
+         * Title of the tip on the exchange rate field, shown the first time the user picks a currency other than the wallet's main one
+         */
+        title: 'Курс обмена',
+        /**
+         * Text of the tip on the exchange rate field and the button beside it, which looks the rate up online
+         */
+        body: 'Этот курс переводит итог счёта в основную валюту, а кнопка рядом подбирает его анонимно. Его можно изменить в любое время. Каждый перевод сохраняет свой курс с того дня, когда был создан.',
+      },
     },
     busyIndicator: {
       /**
-       * Tooltip of the sync indicator in the header while the app is syncing data with the server
+       * Tooltip of the sync indicator in the header while the app is syncing data with the server, which the user knows as the cloud
        */
-      busy: 'Синхронизация',
+      busy: 'Синхронизация с облаком',
       /**
        * Tooltip of the sync indicator in the header while the app can't reach the server, so changes stay on this device until it can
        */
       offline: 'Офлайн',
       /**
-       * Tooltip of the sync indicator in the header once everything is synced with the server
+       * Tooltip of the sync indicator in the header once everything is synced with the server, which the user knows as the cloud
        */
-      online: 'Всё синхронизировано',
+      online: 'Устройство и облако синхронизированы',
       /**
        * Tooltip of the sync indicator in the header when the account has no paid time left, but support lets it download for a while so the user can export their data. The changes made on this device don't upload
        */
@@ -1711,9 +2107,28 @@ export default {
       named:
         'Кошельку нужна эта категория, а название задаёт приложение, поэтому можно изменить только цвет и значок.',
       /**
+       * Button beside the colour field of the category form, shown when the category's colour differs from the one of the category it sits under. Sets the colour to that one
+       */
+      parentColor: 'Взять цвет родительской категории',
+      /**
        * Error toast shown when a category could not be saved
        */
       failed: 'Не удалось сохранить категорию',
+    },
+    categoryTreeNode: {
+      /**
+       * Tooltip of the button on a row of the categories page that creates a category inside that one
+       */
+      create: 'Добавить подкатегорию',
+      /**
+       * Tooltip of the lock shown in place of the delete button on a category the wallet needs, such as transfers or adjustments
+       */
+      needed: 'Кошельку нужна эта категория, поэтому её нельзя удалить',
+      /**
+       * Tooltip of the lock shown in place of the delete button on a category holding, somewhere under it, a category the wallet needs
+       */
+      holdsNeeded:
+        'Внутри неё есть нужная кошельку категория, поэтому её нельзя удалить',
     },
     categoryIconPicker: {
       /**
@@ -1724,6 +2139,160 @@ export default {
        * Placeholder of the field searching the list of icons by their English name
        */
       search: 'Поиск значков по английскому названию',
+      /**
+       * Hint below the icons found by a search, also shown alone when none matched. It suggests searching generic and alternative words. In the translations, keep the examples in English, as the icons can only be searched for in English
+       */
+      broader:
+        'Не нашли нужное? Попробуйте более общие или другие слова (photo вместо picture, bowl вместо food)',
+    },
+    budgetItem: {
+      /**
+       * What a budget spent or received in its current period, against what it expects. {spent} and {amount} are amounts
+       */
+      spent: '{spent} из {amount}',
+      /**
+       * Days left in the budget's current period. {n} is the number of days
+       */
+      daysLeft: 'Остался {n} день | Осталось {n} дня | Осталось {n} дней',
+      /**
+       * Shown in place of the days left by a budget whose first period is yet to come. {date} is its start
+       */
+      startsOn: 'Начало {date}',
+      /**
+       * Shown in place of the days left by a budget whose last period is over. {date} is its end
+       */
+      endedOn: 'Конец {date}',
+      /**
+       * Shown in place of the days left when the user looks at a past period of a budget that goes on
+       */
+      past: 'Прошлый период',
+      /**
+       * Shown under the progress of an expense budget that spent more than it expects. {amount} is how much more
+       */
+      over: 'Перерасход {amount}',
+      /**
+       * Shown under the progress of a budget that hasn't reached what it expects. {amount} is how much is missing
+       */
+      left: 'Осталось {amount}',
+      /**
+       * Shown under the progress of an income budget that received more than it expects. {amount} is how much more
+       */
+      extra: 'Сверх плана {amount}',
+    },
+    budgetFormModal: {
+      kinds: {
+        /**
+         * Tab of the budget form for a budget counting expenses
+         */
+        expense: 'Расходы',
+        /**
+         * Tab of the budget form for a budget counting income
+         */
+        income: 'Доходы',
+      },
+      /**
+       * Label of the field naming the budget
+       */
+      name: 'Название',
+      /**
+       * Help of the name field, which may stay empty
+       */
+      nameHelp: 'Необязательно, по умолчанию — название категории или метки',
+      /**
+       * Label of the field holding what the budget expects in each period
+       */
+      amount: 'Сумма за период',
+      /**
+       * Help of the amounts of the budget, listed with the period each one starts from
+       */
+      amountHelp: 'Каждая сумма действует со своего периода до следующей',
+      /**
+       * Period an amount applies from. {date} is the start of that period
+       */
+      from: 'С {date}',
+      /**
+       * Accessible name of the field choosing the period a new amount applies from
+       */
+      period: 'Первый период',
+      /**
+       * Button inside an amount that fills it with what the matching records came to per period while that amount applies, over the last 12 months at most
+       */
+      average: 'Заполнить средним по подходящим записям',
+      /**
+       * Button removing one amount. The amount before it then applies until the next one
+       */
+      deleteAmount: 'Удалить сумму',
+      /**
+       * Button adding an amount that applies from a period the user picks
+       */
+      addAmount: 'Добавить сумму',
+      /**
+       * Label of the field choosing the category the budget counts
+       */
+      category: 'Категория',
+      /**
+       * Choice of the category field that counts records of every category
+       */
+      anyCategory: 'Любая категория',
+      /**
+       * Help of the labels field
+       */
+      labelsHelp: 'Учитывает записи хотя бы с одной из них',
+      /**
+       * Label of the field holding the start of the budget's first period
+       */
+      start: 'Начало',
+      /**
+       * Label of the field choosing how long each period of the budget lasts
+       */
+      repeats: 'Период',
+      /**
+       * Choice of the period field for a budget with a single period, from its start to its end, such as a trip
+       */
+      once: 'Один раз, до даты окончания',
+      periods: {
+        /**
+         * Choice of the period field. {n} is the number of days each period lasts
+         */
+        daily: 'Каждый {n} день | Каждые {n} дня | Каждые {n} дней',
+        /**
+         * Choice of the period field. {n} is the number of weeks each period lasts
+         */
+        weekly: 'Каждую {n} неделю | Каждые {n} недели | Каждые {n} недель',
+        /**
+         * Choice of the period field. {n} is the number of months each period lasts
+         */
+        monthly: 'Каждый {n} месяц | Каждые {n} месяца | Каждые {n} месяцев',
+        /**
+         * Choice of the period field. {n} is the number of years each period lasts
+         */
+        yearly: 'Каждый {n} год | Каждые {n} года | Каждые {n} лет',
+      },
+      /**
+       * Accessible name of the field beside the period, holding how many days, weeks, months or years each period lasts
+       */
+      interval: 'Длина',
+      /**
+       * Label of the field holding the day the budget stops, excluded
+       */
+      end: 'Конец',
+      /**
+       * Error of the end field when it is not after the start
+       */
+      endBeforeStart: 'Должна быть позже начала',
+      /**
+       * Label of the field holding the amount prefilled on the records added from the budget
+       */
+      recordValue: 'Сумма на запись',
+      /**
+       * Help of the amount per record field
+       */
+      recordValueHelp:
+        'Подставляется в записи, которые вы добавляете из бюджета',
+      /**
+       * Error toast shown when the budget could not be saved
+       */
+      failed: 'Не удалось сохранить бюджет',
     },
     categoryDeleteModal: {
       /**
@@ -1731,7 +2300,43 @@ export default {
        */
       title: 'Удалить категорию «{name}»?',
       /**
-       * Label of the field choosing which category the records move to
+       * Shown in the delete modal above the list of the category's sub-categories, which are deleted with it
+       */
+      branch: 'Её подкатегории тоже удаляются:',
+      /**
+       * Label of the field choosing where the records of the deleted category and its sub-categories go, when they hold records but no planned payment. {n} is the number of records
+       */
+      movingRecords:
+        'Её {n} запись перенести в | Её {n} записи перенести в | Её {n} записей перенести в',
+      /**
+       * Label of the field choosing where the planned payments of the deleted category and its sub-categories go, when they hold planned payments but no record. {n} is the number of planned payments
+       */
+      movingPlanned:
+        'Её {n} плановый платёж перенести в | Её {n} плановых платежа перенести в | Её {n} плановых платежей перенести в',
+      /**
+       * Label of the field choosing where the budgets of the deleted category and its sub-categories go, when they hold budgets but no record or planned payment. {n} is the number of budgets
+       */
+      movingBudgets:
+        'Её {n} бюджет перенести в | Её {n} бюджета перенести в | Её {n} бюджетов перенести в',
+      /**
+       * Label of the field choosing where the contents of the deleted category and its sub-categories go, when they hold several kinds of things. {contents} is a list of `records`, `planned` and `budgets`, such as "3 records and 1 budget"
+       */
+      movingSeveral: 'Её {contents} перенести в',
+      /**
+       * Number of records, inserted into `movingSeveral`. {n} is the number
+       */
+      records: '{n} запись | {n} записи | {n} записей',
+      /**
+       * Number of planned payments, inserted into `movingSeveral`. {n} is the number
+       */
+      planned:
+        '{n} плановый платёж | {n} плановых платежа | {n} плановых платежей',
+      /**
+       * Number of budgets, inserted into `movingSeveral`. {n} is the number
+       */
+      budgets: '{n} бюджет | {n} бюджета | {n} бюджетов',
+      /**
+       * Title of the list choosing which category the records, planned payments and budgets move to
        */
       destination: 'Перенести в',
       /**
@@ -1757,6 +2362,16 @@ export default {
          * Tooltip of the only account tile the page is narrowed to, and button replacing the new account button while the page is narrowed. Both widen the page back to every account
          */
         all: 'Показать все счета',
+      },
+      tip: {
+        /**
+         * Title of the tip on the button creating an account, shown while the wallet has none
+         */
+        title: 'Создайте первый счёт',
+        /**
+         * Text of the tip on the button creating an account, saying what an account is
+         */
+        body: 'Счёт — это место, где лежат ваши деньги: банковский счёт, карта или наличные. Записям нужен счёт.',
       },
     },
     overviewRecords: {
@@ -1794,6 +2409,28 @@ export default {
        * Placeholder and accessible name of the control narrowing the records to some of the wallet's labels
        */
       labels: 'Метки',
+      /**
+       * Accessible name of the tabs narrowing the records to income, expenses or transfers
+       */
+      kind: 'Тип записей',
+      kinds: {
+        /**
+         * Tab showing every kind of record
+         */
+        all: 'Все',
+        /**
+         * Tab showing only the records bringing money in, transfers left out
+         */
+        income: 'Доходы',
+        /**
+         * Tab showing only the records taking money out, transfers left out
+         */
+        expense: 'Расходы',
+        /**
+         * Tab showing only the transfers, between the wallet's accounts or with the outside
+         */
+        transfer: 'Переводы',
+      },
     },
     colorInput: {
       /**
@@ -1810,6 +2447,10 @@ export default {
        * Option of the currency picker using the currency the user typed, when the list doesn't have it. The typed currency is interpolated as {currency}
        */
       use: 'Использовать {currency}',
+      /**
+       * Tooltip and accessible name of the button next to the currency picker, shown when the chosen currency is a custom one. It opens a modal to rename it or change its decimals
+       */
+      edit: 'Изменить валюту',
     },
     currencyModal: {
       /**
@@ -1820,6 +2461,18 @@ export default {
        * Label of the field in the custom currency modal setting how many decimals the amounts of that currency show
        */
       decimalsLabel: 'Знаков после запятой',
+      /**
+       * Message under the fields of the custom currency modal, when the wallet already uses that currency. The currency's name before the edit is interpolated as {currency}
+       */
+      shared: 'Относится ко всему в этом кошельке в валюте {currency}',
+      /**
+       * Error under the name field of the custom currency modal, when the name is a currency the wallet already uses or a standard one. The typed name is interpolated as {currency}
+       */
+      exists: '{currency} уже есть. Выберите из списка',
+      /**
+       * Title of the modal adding a currency that isn't in the list, such as a cryptocurrency or loyalty points, or renaming one
+       */
+      title: 'Своя валюта',
     },
     rateSearchButton: {
       /**
@@ -1903,6 +2556,10 @@ export default {
          * Option of the record form field choosing the kind of record, for money moving between two accounts, or in or out of the wallet without being earned or spent
          */
         transfer: 'Перевод',
+        /**
+         * Option of the record form field choosing the kind of record, for an entry on a debt whose amount is fixed to bring the debt back to zero
+         */
+        settle: 'Погашение',
       },
       /**
        * Option of the recurrence dropdown making an entry a normal one-time entry
@@ -1941,6 +2598,10 @@ export default {
        */
       startDate: 'Дата и время начала',
       /**
+       * Label of the field holding when a one-time planned payment is due, as long as no recurrence is chosen
+       */
+      futureDate: 'Будущие дата и время',
+      /**
        * Description under the start date field while a planned payment is being edited, where leaving the field empty keeps the date it has
        */
       startDateHelp:
@@ -1959,9 +2620,9 @@ export default {
       badStartDateHelp:
         'Перенос даты начала перепланирует все последующие платежи, поэтому она должна быть позже последнего записанного платежа. Уже записанное не меняется.',
       /**
-       * Label of the button that books the entry on a debt, and title of the modal listing the debts to pick from
+       * Label of the button that books the entry on a debt, as money lent to or borrowed from someone, and title of the modal listing the debts to pick from
        */
-      linkDebt: 'Привязать к долгу',
+      linkDebt: 'Дать/взять в долг',
       /**
        * Tooltip of the disabled button that books the entry on a debt, shown when the entry is a transfer, which can't be booked on a debt
        */
@@ -1991,6 +2652,10 @@ export default {
        */
       validate: 'Записать этот платёж',
       /**
+       * Title of the form, and label of the button opening it, when the next payment of a planned payment that validates itself is turned into a record before its date
+       */
+      validateEarly: 'Записать этот платёж заранее',
+      /**
        * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
        */
       pastTitle: 'Эта дата уже прошла',
@@ -2000,16 +2665,122 @@ export default {
       pastWarning:
         'Выбранная дата уже прошла, поэтому запись будет создана как обычная, а не плановая. Отмените, чтобы изменить дату.',
       /**
+       * Title of the modal shown when an entry added from a budget is dated outside that budget, so the budget doesn't count it
+       */
+      outsideBudgetTitle: 'Вне бюджета',
+      /**
+       * Paragraph of the modal shown when an entry added from a budget is dated outside that budget
+       */
+      outsideBudgetWarning:
+        'Выбранная дата раньше начала бюджета или позже его окончания, поэтому бюджет не учтёт эту запись. Отмените, чтобы изменить дату.',
+      /**
+       * Title of the modal shown when a new record is dated in the future, so it is planned instead of recorded
+       */
+      futureTitle: 'Эта дата в будущем',
+      /**
+       * Paragraph of the modal shown when a new record is dated in the future, so it is planned instead of recorded
+       */
+      futureWarning:
+        'Выбранная дата в будущем, поэтому это будет плановый платёж, а не запись. Отмените, чтобы изменить дату.',
+      /**
        * Paragraph of the modal confirming the deletion of a planned payment, where the records it already produced stay
        */
       deletePlannedWarning:
         'Этот плановый платёж будет удалён на всех устройствах с этим кошельком. Уже созданные им записи сохранятся.',
+      /**
+       * Label of the button deleting a planned payment, and title of the modal confirming it
+       */
+      deletePlanned: 'Удалить плановый платёж',
+      /**
+       * Title of the error notification shown when the planned payment could not be deleted
+       */
+      deletePlannedFailed: 'Не удалось удалить плановый платёж',
+    },
+    recordShares: {
+      /**
+       * Label of the list of people a record is split with, each owing part of it or having paid part of it
+       */
+      title: 'Разделить с',
+      /**
+       * Title of the picker choosing the person, a debt, a share of the record is with
+       */
+      person: 'Человек',
+      /**
+       * Button in the person picker creating a new debt with the name typed in the search, interpolated as {payee}
+       */
+      createDebt: 'Новый долг с {payee}',
+      /**
+       * Accessible name of the amount of a share. Its placeholder is the currency code
+       */
+      amount: 'Сумма',
+      /**
+       * Option of a share where the person owes the user that amount, as they paid it for them
+       */
+      owesMe: 'мне должны',
+      /**
+       * Option of a share where the user owes the person that amount, as they paid it for the user
+       */
+      iOwe: 'мой долг',
+      /**
+       * Accessible name and tooltip of the button removing a share
+       */
+      remove: 'Удалить долю',
+      /**
+       * Line under the shares giving the part of the total that is the user's own, interpolated as {amount}
+       */
+      part: 'Ваша доля: {amount}',
+      /**
+       * Button beside the user's part giving every share and the user's part the same amount
+       */
+      splitEvenly: 'Разделить поровну',
+      /**
+       * Tooltip of the button splitting the total evenly. Warns that it replaces the amount of every share
+       */
+      splitEvenlyTooltip: 'Дать всем, включая вас, одинаковую долю суммы',
+      /**
+       * Button adding a person to share the record with
+       */
+      add: 'Разделить',
+      /**
+       * Short error beside the title of the shares when one has no person or no amount above zero
+       */
+      incomplete: 'Нет человека или суммы',
+      /**
+       * Short error beside the title of the shares when two of them are with the same person
+       */
+      twice: 'Один человек дважды',
+      /**
+       * Short error beside the title of the shares when what others owe the user is the whole amount or more, leaving the user no part
+       */
+      owedTooMuch: 'Вам должны слишком много',
+      /**
+       * Short error beside the title of the shares when what others paid for the user is more than the amount
+       */
+      paidTooMuch: 'За вас заплатили слишком много',
+      tip: {
+        /**
+         * Title of the tip shown once the user split a record with someone for the first time
+         */
+        title: 'Разделение записи',
+        /**
+         * Text of the tip on the shares of a record. "Owes me" and "I owe" are the two options of the select on each share
+         */
+        body: 'Вы заплатили 90 за ужин с двумя друзьями, и каждый должен вам треть: создайте один расход на 90 и добавьте каждого друга на 30 как «мне должны». В категории учитывается только ваша доля, а долг каждого друга растёт. «Мой долг» — обратный случай: друг заплатил за вашу пиццу или за покупку, которую вы оплатите позже.',
+      },
     },
     recordItem: {
       /**
        * Screen reader text on a record created by a planned payment. Sighted users only see an icon
        */
       planned: 'Из планового платежа',
+      /**
+       * Screen reader text on a record that is someone's share of a record split with them. Sighted users only see an icon
+       */
+      share: 'Доля разделённой записи',
+      /**
+       * Screen reader text before the full amount shown under a split record's own part, the amount a bank statement shows
+       */
+      total: 'Полная сумма, до разделения',
     },
     recordRecurrenceModal: {
       /**
@@ -2116,12 +2887,96 @@ export default {
        * Badge counting the payments of one planned payment that have come due and are waiting for the user to confirm them
        */
       waiting: '{n} ожидает | {n} ожидают | {n} ожидают',
+      /**
+       * Badge on a planned payment whose payments become records on their own when their date passes. The user doesn't have to approve them
+       */
+      autoValidates: 'Автоподтверждение',
     },
     filterBar: {
       /**
        * Tooltip of the button at the bottom of a list that opens the options to sort it
        */
       sort: 'Сортировка',
+      /**
+       * Accessible name of the handle above the filter bar, which opens and closes the drawer holding the other filters
+       */
+      filters: 'Фильтры',
+      /**
+       * Button at the end of the filter bar putting every filter but the span back to showing everything, the search included
+       */
+      clear: 'Сбросить фильтры',
+      /**
+       * Tooltip of the button at the end of a search box that empties it
+       */
+      clearSearch: 'Очистить поиск',
+    },
+    persistenceModal: {
+      /**
+       * Title of the modal shown after login or signup in the web app, before the app asks the browser to keep its data. Some browsers then ask the user whether to allow it
+       */
+      title: 'Сохранение данных',
+      /**
+       * Text of the modal shown before the app asks the browser to keep its data
+       */
+      description:
+        'Браузер может удалить ваши кошельки, если на диске закончится место. Чтобы этого не случилось, мы сейчас попросим его сохранять ваши данные. Некоторые браузеры спросят разрешение, когда вы нажмёте «Продолжить».',
+      /**
+       * Button of the modal that closes it, after which the browser may ask its question
+       */
+      continue: 'Продолжить',
+    },
+    tipHost: {
+      /**
+       * Accessible name of the button closing a tip, which then never shows again
+       */
+      close: 'Закрыть подсказку',
+      /**
+       * Button of every tip that stops showing tips until the user turns them back on in the settings
+       */
+      turnOff: 'Выключить подсказки',
+      /**
+       * Button of a tip with several steps, going back to the previous step
+       */
+      back: 'Назад',
+      /**
+       * Button of a tip with several steps, going to the next step
+       */
+      next: 'Далее',
+      /**
+       * Button of the last step of a tip, closing it for good
+       */
+      gotIt: 'Понятно',
+      /**
+       * Title of the toast shown after the user turned tips off
+       */
+      turnedOff: 'Подсказки выключены',
+      /**
+       * Text of the toast shown after the user turned tips off
+       */
+      turnedOffDescription:
+        'Включить их снова или начать заново можно в настройках.',
+    },
+    settingsTips: {
+      /**
+       * Title of the settings section about the tips that explain the app the first time the user meets a feature
+       */
+      title: 'Подсказки',
+      /**
+       * Label of the switch turning every tip on or off
+       */
+      show: 'Показывать подсказки',
+      /**
+       * Button that shows again every tip the user already closed, and turns tips back on
+       */
+      showAgain: 'Начать подсказки заново',
+      /**
+       * Toast shown after the user asked to see every tip again. Each tip shows when the user next reaches what it explains
+       */
+      shownAgain: 'Подсказки начнутся заново по мере пользования приложением',
+      /**
+       * Title of the error toast shown when the tip settings could not be saved
+       */
+      failed: 'Не удалось сохранить настройки подсказок',
     },
     logoutModal: {
       /**
@@ -2139,7 +2994,7 @@ export default {
       deletion:
         'Ваш аккаунт не оплачен, поэтому он будет удалён {date} вместе со всеми кошельками на сервере. Чтобы сохранить кошельки на этом устройстве, лучше перейдите на офлайн-версию.',
       rotating:
-        'Ключ кошелька сейчас меняется на этом устройстве. Выход сейчас повредит его. Восстановить его можно только с другого доверенного устройства с полной копией кошелька.',
+        'На этом устройстве сейчас меняется ключ кошелька. Выход сейчас повредит его. Восстановить его можно только с другого доверенного устройства с полной копией этого кошелька.',
       /**
        * Paragraph of the logout modal shown when changes are still waiting to be uploaded
        *
@@ -2160,7 +3015,7 @@ export default {
         /**
          * Shown under the name of a wallet whose key is being replaced by this device right now
          */
-        rotatingHere: 'Идёт смена ключа…',
+        rotatingHere: 'Меняем ключи…',
         /**
          * Shown under the name of a wallet whose key replacement was interrupted and waits to be continued on this device
          */
@@ -2172,7 +3027,7 @@ export default {
         /**
          * Shown under the name of a wallet whose key is being replaced by its owner on another device
          */
-        rotating: 'Идёт смена ключа на другом устройстве…',
+        rotating: 'Другое устройство меняет ключи…',
         /**
          * Shown under the name of a wallet someone shared with the current user who the current user hasn't verified, or no longer has among their known users. Usually under a placeholder name, since neither the wallet's name nor who shared it can be shown
          */
@@ -2198,6 +3053,11 @@ export default {
          * Tooltip of the link of a wallet shared with the current user that they cannot open
          */
         openUnopened: 'Этот кошелёк нельзя открыть',
+        /**
+         * Tooltip of the link of a wallet whose key is being replaced, on this device or another. It can be opened again once the replacement is done
+         */
+        openRotating:
+          'Этот кошелёк можно будет открыть, когда его ключи заменят',
         /**
          * Tooltip of the button that opens the modal to take over a key rotation another device started and never finished
          */
@@ -2281,8 +3141,7 @@ export default {
           /**
            * Under the wallet file choice of the export modal
            */
-          description:
-            'Полная резервная копия, которую приложение сможет импортировать снова',
+          description: 'Файл, который приложение сможет импортировать снова',
         },
         csv: {
           /**
@@ -2301,10 +3160,10 @@ export default {
          */
         all: 'В файле все записи, по одной в строке, с названиями счёта, категории и меток. Связи с плановыми платежами и долгами теряются.',
         /**
-         * Paragraph of the export modal, shown when exporting the records a filter narrows the wallet to as CSV, saying what the file holds
+         * Paragraph of the export modal opened from the records page, shown when exporting the records the page shows as CSV, saying what the file holds
          */
         filtered:
-          'В файле записи, которые вы выберете здесь, по одной в строке, с названиями счёта, категории и меток.',
+          'В файле записи, показанные на странице, по одной в строке, с названиями счёта, категории и меток.',
       },
       descriptions: {
         /**
@@ -2312,10 +3171,32 @@ export default {
          */
         all: 'В файле всё из кошелька: все записи, плановые платежи, счета, категории, метки и долги.',
         /**
-         * Paragraph of the export modal, shown when exporting the records a filter narrows the wallet to, saying what the file holds
+         * Paragraph of the export modal opened from the records page, shown when exporting the records the page shows, saying what the file holds
          */
         filtered:
-          'В файле записи, которые вы выберете здесь, и всё, что в них упоминается.',
+          'В файле записи, показанные на странице, и всё, с чем они связаны.',
+      },
+      elsewhere: {
+        all: {
+          /**
+           * Line at the bottom of the export modal opened from the records page, which exports only the records the page shows. A link to the wallet list, which opens the export of the whole wallet, is interpolated as {page}
+           */
+          base: 'Чтобы экспортировать весь кошелёк, перейдите на {page}.',
+          /**
+           * Name of the link to the wallet list, interpolated at the bottom of the export modal
+           */
+          page: 'страницу кошельков',
+        },
+        filtered: {
+          /**
+           * Line at the bottom of the export modal that exports the whole wallet. A link to the records page is interpolated as {page}
+           */
+          base: 'Чтобы экспортировать только часть записей, отфильтруйте их на {page} и экспортируйте оттуда.',
+          /**
+           * Name of the link to the records page, interpolated at the bottom of the export modal
+           */
+          page: 'странице записей',
+        },
       },
       /**
        * Warning at the top of the export modal, shown when we can't confirm this device holds the whole wallet, whose name is interpolated as {name}, and couldn't download what may be missing, so the file may be incomplete
@@ -2397,6 +3278,25 @@ export default {
         tooLarge: 'Файл слишком большой для чтения',
       },
     },
+    importHistoryModal: {
+      /**
+       * Title of the modal confirming that the app forgets how the user set up past imports
+       */
+      title: 'Забыть историю импорта?',
+      /**
+       * Paragraph of the modal saying what forgetting the import history changes
+       */
+      description:
+        'Следующие файлы придётся настраивать заново. Уже импортированные записи останутся как есть.',
+      /**
+       * Label of the button confirming
+       */
+      forget: 'Забыть',
+      /**
+       * Title of the error notification shown when the import history could not be forgotten
+       */
+      failed: 'Не удалось забыть историю импорта',
+    },
     importRowsModal: {
       /**
        * Title of the import modal, followed by the name of the current step once the chosen file is ready
@@ -2409,9 +3309,9 @@ export default {
         'В этой таблице Money Manager нет повторяющихся операций и сумм, зачисленных на счёт в другой валюте при переводе. Чтобы сохранить всё, импортируйте вместо неё файл резервной копии (.mmbak).',
       steps: {
         /**
-         * Title of the import modal while the user says what each column of the file holds
+         * Title of the import modal while the user checks how we read the file, and answers what we couldn't detect
          */
-        columns: 'Столбцы',
+        columns: 'Ваш файл',
         /**
          * Title of the import modal while the user maps the file's accounts, categories and labels to the wallet's
          */
@@ -2430,32 +3330,18 @@ export default {
        */
       stepNumber: '{step} ({current}/{total})',
       /**
-       * Heading on the first step of the import modal, above the table where the user says what each column of the file holds
-       */
-      mappingTitle: 'Сопоставление',
-      /**
        * Label of the field picking which sheet of a workbook to import
        */
       sheet: 'Лист',
-      skipped: {
-        /**
-         * Shown on the second step of the import modal when it opened there, because a template the user saved before read the columns
-         */
-        mapping: 'Шаг 1 пропущен, так как использован шаблон.',
-        /**
-         * Shown on the third step of the import modal when it opened there, because a template the user saved before read the columns and every account, category and label
-         */
-        rows: 'Шаги 1 и 2 пропущены, так как использован шаблон.',
-      },
+      /**
+       * Shown on a step of the import modal when the app filled in the earlier steps from how the user set up a similar file before
+       */
+      skipped:
+        'Вы уже импортировали похожий файл, поэтому мы заполнили предыдущие шаги автоматически.',
       /**
        * Label of the switch that picks a category for each row from its text and the wallet's history
        */
       autoCategorise: 'Выбирать категории автоматически',
-      /**
-       * Under the switch picking categories automatically
-       */
-      autoCategoriseDescription:
-        'По категориям, которые вы раньше использовали для того же получателя, затем по ключевым словам. Прочие поступления попадают в «Доходы» или в «Возвраты», если похожи на покупку, а прочие расходы — в «Не указано».',
       /**
        * Shown when the columns hold no date or no amount yet, so the user can't go on
        */
@@ -2465,10 +3351,9 @@ export default {
        */
       unnamedAccount: 'Импортированный счёт',
       /**
-       * Shown when some picked rows have no category, because the wallet has no "Missing" category. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       * Shown when an account the import creates has a currency other than the wallet's, and the user hasn't given its exchange rate yet
        */
-      uncategorised:
-        'Выберите категорию для {count} строки | Выберите категорию для {count} строк | Выберите категорию для {count} строк',
+      needsRates: 'Укажите курс каждой новой валюты.',
       /**
        * Label of the button going back one step
        */
@@ -2482,11 +3367,6 @@ export default {
        */
       import:
         'Импортировать {count} строку | Импортировать {count} строки | Импортировать {count} строк',
-      /**
-       * Title of the notification shown once the rows are imported. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
-       */
-      imported:
-        'Импортирована {count} строка | Импортированы {count} строки | Импортировано {count} строк',
       /**
        * Title of the error notification shown when the file could not be read or imported
        */
@@ -2513,17 +3393,51 @@ export default {
        */
       discard: 'Отменить',
       /**
-       * Above the tabs of the import's rows step, saying what will be imported and what is worth checking first. Categorised, Missing, Warnings and Skipped are the names of the tabs
+       * Above the tabs of the import's rows step, saying what will be imported and what is worth checking first. Warnings and Skipped are the names of tabs
        */
       rowsDescription:
-        'Будут импортированы все строки, кроме пропущенных. Мы подобрали категорию, где смогли, а остальное можно исправить сейчас или позже. Перед импортом проверьте вкладку «Предупреждения» со странными строками и «Пропущено» со строками, которые мы могли исключить по ошибке.',
+        'Будут импортированы все выбранные строки. Строки, которым мы не смогли подобрать категорию, попадут в «Без категории», и их можно исправить после импорта. Проверьте «Предупреждения» на странные строки и «Пропущено» на строки, которые мы исключили по ошибке.',
+    },
+    importCheck: {
+      /**
+       * Heading above the questions about the file that we could not answer by reading it
+       */
+      questionsTitle: 'Несколько вопросов',
+      which: {
+        date: 'В каком столбце дата?',
+        amount: 'В каком столбце сумма?',
+      },
+      /**
+       * Placeholder of the field picking a column of the file
+       */
+      pickColumn: 'Выберите столбец',
+      /**
+       * Label of the field picking how the file writes dates. Each option shows a date of the file read that way
+       */
+      dateOrder: 'Какая дата верна?',
+      /**
+       * Label of the field picking which mark separates the cents in the file's amounts. Each option shows an amount of the file read that way
+       */
+      decimal: 'Какая сумма верна?',
+      /**
+       * Heading above the first rows of the file, shown as the file writes them
+       */
+      previewTitle: 'Предпросмотр',
+      /**
+       * Under the heading of the preview, saying it shows only the first rows of the file, so the user can tell the file holds what they expect. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      previewDescription:
+        'Первая строка вашего файла ({count}), чтобы проверить, что в ней есть ожидаемое. | Первые строки вашего файла ({count}), чтобы проверить, что в них есть ожидаемое. | Первые строки вашего файла ({count}), чтобы проверить, что в них есть ожидаемое.',
+      /**
+       * Button showing every setting of how we read the file: the sheet, the header row, the formats and what each column holds
+       */
+      advanced: 'Дополнительно',
     },
     importColumns: {
       /**
-       * Above the columns of the file
+       * Label of the switch that offers every kind of content for each column, not only those its values look like
        */
-      description:
-        'Мы постарались автоматически выбрать лучшие параметры. Проверьте, верно ли сопоставлены столбцы. Столбцы со значением «Игнорировать» не импортируются.',
+      allRoles: 'Показывать все типы столбцов',
       /**
        * Shown above a column whose file has no header, with the column's position as {position}
        */
@@ -2552,9 +3466,14 @@ export default {
        */
       smartImportTitle: 'Умный импорт',
       /**
-       * Label of the field holding which row of the file names the columns
+       * Label of the number field saying how many rows at the top of the file come before the records, such as a title and the row naming the columns
        */
-      header: 'Строки заголовка',
+      header: 'Строки для пропуска',
+      /**
+       * Under the input of the number field saying how many rows at the top of the file come before the records
+       */
+      headerDescription:
+        'Сколько строк в начале файла не относятся к записям. Последняя из них называет столбцы. Укажите 0, если файл начинается с записей.',
       /**
        * Label of the field picking in which order the file writes dates
        */
@@ -2576,18 +3495,30 @@ export default {
        * Label of the switch that reads the payee out of the description and removes card numbers and references from it
        */
       cleanText: 'Отделить получателя от описания',
-      /**
-       * Under the switch finding the payee
-       */
-      cleanTextDescription:
-        'Переносит продавца в поле получателя. Также убирает из описания номера карт, служебные коды и даты. Если выключено, в описание попадает исходный столбец, выбранный выше, а получатель остаётся пустым.',
     },
     importMapping: {
       /**
        * Above the lists of accounts, categories and labels the file names
        */
       description:
-        'Мы постарались автоматически сопоставить элементы с существующими. Проверьте, верно ли это сделано. Если их нет, можно создать новые.',
+        'Мы сопоставили элементы файла с вашим кошельком. Измените любое сопоставление, которое кажется неверным.',
+      /**
+       * Heading of the column listing the accounts, categories and labels as the file names them
+       */
+      inFile: 'В вашем файле',
+      /**
+       * Heading of the column listing what each value of the file becomes in the wallet
+       */
+      inWallet: 'В вашем кошельке',
+      /**
+       * Heading of the exchange rates of the currencies new to the wallet, which the accounts the import creates hold
+       */
+      ratesTitle: 'Курсы обмена',
+      /**
+       * Under the heading of the exchange rates
+       */
+      ratesDescription:
+        'На этих счетах валюта, которой ещё нет в вашем кошельке. Укажите её стоимость в основной валюте, чтобы итоги сходились.',
       /**
        * Heading of the accounts the file names
        */
@@ -2615,23 +3546,19 @@ export default {
     },
     importRows: {
       tabs: {
-        categorised: 'С категорией',
-        missing: 'Не указано',
+        toImport: 'К импорту',
         warnings: 'Предупреждения',
         skipped: 'Пропущено',
       },
       hints: {
-        categorised:
-          'Мы выбрали их по вашим прошлым записям и ключевым словам. Измените те, что кажутся неверными.',
-        missing:
-          'Когда вы выберете категорию, строка исчезнет из этого списка. Чтобы сделать это позже, отфильтруйте страницу записей по категории «Не указано».',
+        toImport:
+          'Мы подобрали категории по вашим прошлым записям и ключевым словам. Измените те, что кажутся неверными.',
         warnings:
           'Проверьте причину у каждой строки и уберите те, что не хотите импортировать.',
         skipped: 'Добавьте нужные, кроме нечитаемых строк.',
       },
       empty: {
-        categorised: 'Ни у одной строки для импорта пока нет категории.',
-        missing: 'У каждой строки для импорта есть категория!',
+        toImport: 'Ни одна строка не будет импортирована.',
         warnings: 'Ни одна строка для импорта не требует повторной проверки!',
         skipped: 'Все строки будут импортированы!',
       },
@@ -2661,6 +3588,14 @@ export default {
        * Badge on a row dated in the future, imported as a planned payment that becomes a record on its date
        */
       planned: 'Запланировано',
+      /**
+       * Badge on a row paying an existing planned payment, whose name is interpolated as {planned}. Importing it confirms that payment
+       */
+      validates: 'Оплачивает {planned}',
+      /**
+       * Under a row that may duplicate an existing record, followed by that record's amount. The record's date is interpolated as {date}, its payee or description as {text}
+       */
+      duplicateOf: 'Как {date}: {text}',
       /**
        * Badge on a row whose currency is not its account's
        */
@@ -2706,35 +3641,43 @@ export default {
     },
     walletShareModal: {
       /**
-       * Title of the modal that shares a wallet with a known user, where the name of the wallet is interpolated as {name}
+       * Title of the modal that shares a wallet with known users, where the name of the wallet is interpolated as {name}
        */
       title: 'Поделиться «{name}»',
       /**
-       * Placeholder of the selector naming the known user to share the wallet with
+       * Shown in place of the list of people a wallet is shared with, when the owner shared it with nobody
        */
-      peer: 'Известный пользователь',
+      empty: 'Ни с кем не поделено',
       /**
-       * Option of the known user selector, where the name the current user gave the known user is interpolated as {nickname} and the version of their verified keys as {version}
+       * Button under the list of people a wallet is shared with, shown when every known user of the current user already has access or they have none. Opens the page where they add one
        */
-      peerOption: '{nickname} (версия {version})',
+      addPeer: 'Проверить нового пользователя',
       /**
-       * Shown instead of the sharing form when the current user has no known user to share the wallet with
+       * Button under the list of people the wallet is shared with, opening a form to share it with one more known user
        */
-      noPeers:
-        'Сначала добавьте человека в известные пользователи по его ссылке-приветствию.',
+      add: 'Поделиться с известным пользователем',
       /**
-       * Tooltip of the button that submits the sharing form
+       * Tooltip of the icon button that takes the access of a known user to the wallet away
        */
-      shareTooltip:
-        'Дать этому известному пользователю выбранный доступ к кошельку',
+      revoke: 'Отозвать доступ',
       /**
-       * Tooltip of the button that takes the access of a known user away
+       * Notification shown once the owner changed the access level of a known user in the list, where the nickname of the known user is interpolated as {nickname} and the new access level, worded as general.accessLevel, as {level}
        */
-      revokeTooltip: 'Забрать у этого пользователя доступ к кошельку',
+      levelChanged: '{nickname}: доступ — «{level}»',
       /**
        * Title of the error notification shown when the wallet could not be shared
        */
       failed: 'Не удалось поделиться',
+    },
+    walletShareFormModal: {
+      /**
+       * Title of the modal sharing a wallet with one more known user
+       */
+      title: 'Поделиться с известным пользователем',
+      /**
+       * Placeholder of the selector naming the known user to share the wallet with, and title of its list. It only lists known users who don't have access yet
+       */
+      peer: 'Выберите известного пользователя',
     },
     walletDeleteModal: {
       /**
@@ -2780,6 +3723,11 @@ export default {
       revoking:
         'Все, у кого вы снимете отметку, потеряют доступ к «{name}», и он получит новый ключ. У них останется копия, уже лежащая на устройстве, но новых изменений они не получат.',
       /**
+       * Paragraph of the access modal opened by revoking the only person a wallet is shared with, where the name of the wallet is interpolated as {name} and the name the user gave that person as {nickname}
+       */
+      revokingOne:
+        '«{nickname}» теряет доступ к «{name}», который получает новый ключ. У них останется копия, уже лежащая на устройстве, но новых изменений они не получат.',
+      /**
        * Paragraph of the access modal opened by sharing again with a known user whose keys changed since they last had access, where the name of the wallet is interpolated as {name} and the nickname of that known user as {nickname}
        */
       sharing:
@@ -2791,10 +3739,6 @@ export default {
        */
       verify:
         'Проверьте версию и дату проверки каждого, кто сохраняет доступ. Если версия не совпадает с той, которую вы проверяли, отмените и проверьте человека заново по ссылке-приветствию. {more}',
-      /**
-       * Shown under the name of each known user in the access modal, where the version of their verified keys is interpolated as {version} and the date they were verified on as {verifiedAt}
-       */
-      verified: 'Версия {version}, проверено {verifiedAt}',
       /**
        * Tooltip of the button that confirms taking access away
        */
@@ -2836,11 +3780,17 @@ export default {
        * Tooltip of the button that confirms taking over the key rotation
        */
       takeOverTooltip:
-        'Сменить ключ, используя данные, которые хранит это устройство',
+        'Заменить ключ, используя данные, которые хранит это устройство',
       /**
        * Title of the error notification shown when the key rotation could not be taken over
        */
       failed: 'Не удалось перехватить смену ключа',
+    },
+    shareAccessLevel: {
+      /**
+       * Accessible name of the field choosing whether a known user can view or edit a wallet. Also read by screen readers as the title of its list of options on a touch screen
+       */
+      label: 'Уровень доступа',
     },
     pendingUploads: {
       /**
@@ -2864,6 +3814,10 @@ export default {
       nicknameTooltip:
         'Псевдоним, который вы выбрали для этого пользователя в последний раз. Если он не совпадает, что-то не так.',
       /**
+       * Badge showing the version of a known user, a number that counts up each time the current user verifies them again
+       */
+      version: 'версия {version}',
+      /**
        * Tooltip when hovering the version of a known user, mentioning it should not decrease
        */
       versionTooltip:
@@ -2873,6 +3827,16 @@ export default {
        */
       dateTooltip:
         'Дата, когда вы проверили эту версию пользователя. Если она не совпадает, что-то не так.',
+      versionTip: {
+        /**
+         * Title of the tip on the version badge of a known user, shown the first time the user sees someone they verified
+         */
+        title: 'Версия проверки',
+        /**
+         * Text of the tip on the version badge of a known user. Reverifying is checking again the identity of someone whose keys changed. A link to the documentation follows
+         */
+        body: 'Это число растёт при каждой повторной проверке пользователя. Не делитесь с ним кошельками, если оно когда-нибудь уменьшится: это значит, что что-то не так.',
+      },
     },
     shareForgetModal: {
       /**
@@ -3074,9 +4038,45 @@ export default {
     },
     navFeedback: {
       /**
-       * Tooltip of the header button shown during the open beta, which opens the support page in a new tab so the user can send feedback
+       * Tooltip of the header button shown during the open beta, which opens a modal explaining how to report a problem or send feedback
        */
       tooltip: 'Отправьте нам отзыв во время беты!',
+      /**
+       * Title of the modal the feedback button opens during the open beta
+       */
+      title: 'Отзыв о бете',
+      /**
+       * First paragraph of the feedback modal, above its three steps
+       */
+      description:
+        'Спасибо, что помогаете нам во время беты! Сразу после того, как что-то пошло не так:',
+      /**
+       * First step of the feedback modal
+       */
+      screenshot: 'Сделайте снимок экрана с проблемой.',
+      /**
+       * Second step of the feedback modal, above the button that downloads the debug report. The report is a file listing what the app did lately and the state of the device's data, without its content
+       */
+      report:
+        'Если вы согласны раскрыть, какой аккаунт ваш, скачайте отчёт для отладки. В нём нет личных данных, но по нему мы можем определить, какой аккаунт ваш. Можете сами проверить, что в нём, прежде чем отправлять.',
+      /**
+       * Label of the button in the feedback modal that downloads the debug report
+       */
+      download: 'Скачать отчёт для отладки',
+      /**
+       * Third step of the feedback modal, above the button opening the support page
+       */
+      send: 'Отправьте оба файла в поддержку и объясните, что пошло не так и что вы делали.',
+      wentWell:
+        'Всё в порядке? Приятно слышать! Пишите нам также с вопросами, отзывами и пожеланиями!',
+      /**
+       * Label of the button in the feedback modal that opens the support page in a new tab
+       */
+      contact: 'Связаться с поддержкой',
+      /**
+       * Title of the error notification shown when the debug report could not be built or saved. Its description says why
+       */
+      downloadFailed: 'Не удалось скачать отчёт для отладки',
     },
     navLogin: {
       /**
@@ -3650,23 +4650,72 @@ export default {
        */
       main: 'Основные конкретные категории',
       /**
+       * Title of the chart comparing what each expense budget spent over the shown period with what it expected
+       */
+      budgets: 'Бюджеты',
+      /**
+       * Bar of the budgets chart holding what the budget's records spent over the shown period
+       */
+      budgetSpent: 'Потрачено',
+      /**
+       * Bar of the budgets chart holding what the budget expected over the shown period
+       */
+      budgetExpected: 'По бюджету',
+      /**
        * Shown in place of the charts when the period holds no expense
        */
       noExpenses: 'Нет расходов за этот период',
+      tip: {
+        /**
+         * Title of the first step of the tip on the statistics page, pointing at the pie of expenses
+         */
+        pieTitle: 'Откройте сектор',
+        /**
+         * Text of the first step of the tip on the statistics page, on the pie of expenses per category
+         */
+        pieBody: 'Нажмите на сектор, чтобы увидеть его подкатегории.',
+        /**
+         * Title of the second step of the tip on the statistics page, pointing at the select switching the pie between categories and labels
+         */
+        groupingTitle: 'Итоги по меткам',
+        /**
+         * Text of the second step of the tip on the statistics page. A record has one category and any number of labels
+         */
+        groupingBody:
+          'Переключите диаграмму на метки, чтобы увидеть, сколько набирает каждая метка, независимо от категории её записей.',
+        /**
+         * Title of the third step of the tip on the statistics page, pointing at the pie again
+         */
+        adjustmentsTitle: 'Корректировки не учитываются',
+        /**
+         * Text of the third step of the tip on the statistics page. "Adjustments" is the category of the records the app creates when the user corrects an account's balance
+         */
+        adjustmentsBody:
+          'Записи-корректировки, например когда вы исправляете текущий баланс счетов, в статистике не учитываются.',
+      },
     },
     statisticsProjections: {
       /**
-       * Title of the chart drawing what the planned payments of the period ahead come to, per category
+       * Title of the chart drawing what the planned payments and budgets come to until the end of the period ahead, per category
        */
       payments: 'Платежи на следующий период',
       /**
-       * Figure holding what every planned payment of the period ahead comes to
+       * Figure holding what every planned payment and budget comes to until the end of the period ahead
        */
-      plannedTotal: 'Запланировано',
+      plannedTotal: 'Ожидается',
       /**
-       * Shown in place of the chart drawing what the planned payments of the period ahead come to, when nothing is planned for the period ahead
+       * Dataset of the payments chart holding what a budget still expects, after its records and planned payments. {name} is the name of the budget
        */
-      noPayments: 'На следующий период ничего не запланировано',
+      remaining: '{name}, остаток бюджета',
+      /**
+       * Dataset of the payments chart holding records outside any running budget. {name} is the name of the category
+       */
+      recorded: '{name}, записано',
+      /**
+       * Shown in place of the chart drawing what the planned payments and budgets come to, when nothing is planned or budgeted for the period ahead
+       */
+      noPayments:
+        'На следующий период ничего не запланировано и не заложено в бюджет',
       /**
        * Title of the chart drawing what the accounts would hold at the end of the period ahead
        */
@@ -3676,13 +4725,21 @@ export default {
        */
       starting: 'Сейчас',
       /**
-       * Bar of the chart drawing what the accounts would hold at the end of the period ahead, holding what the planned payments of the period ahead bring in
+       * Bar of the chart drawing what the accounts held at the end of the period ahead, once that period is over, holding what they held when it started
        */
-      income: 'Плановые доходы',
+      periodStart: 'Начало периода',
       /**
-       * Bar of the chart drawing what the accounts would hold at the end of the period ahead, holding what the planned payments of the period ahead take out
+       * Bar of the chart drawing what the accounts would hold at the end of the period ahead, holding what the planned payments and budgets bring in until then
        */
-      expense: 'Плановые расходы',
+      income: 'Ожидаемые доходы',
+      /**
+       * Bar of the chart drawing what the accounts would hold at the end of the period ahead, holding what the planned payments and budgets take out until then
+       */
+      expense: 'Ожидаемые расходы',
+      /**
+       * Accessible name of the line of the payments chart holding the income minus the expenses of each bar
+       */
+      net: 'Итог',
       /**
        * Bar of the chart drawing what the accounts would hold at the end of the period ahead, holding what the accounts would hold once the period ahead is over
        */
@@ -3777,7 +4834,12 @@ export default {
        * Paragraph of the modal warning that deleting a label removes it from records
        */
       deleting:
-        'Она будет убрана из записей и плановых платежей, к которым была привязана.',
+        'Она будет убрана из записей, плановых платежей и бюджетов, к которым была привязана.',
+      /**
+       * Paragraph of the modal warning that deleting the label also deletes the budgets that only counted records with this label. {n} is the number of budgets
+       */
+      budgets:
+        '{n} бюджет, учитывающий только эту метку, тоже будет удалён. | {n} бюджета, учитывающих только эту метку, тоже будут удалены. | {n} бюджетов, учитывающих только эту метку, тоже будут удалены.',
       /**
        * Title of the error notification shown when deleting the label fails
        */
@@ -3797,21 +4859,29 @@ export default {
        */
       failed: 'Не удалось сохранить долг',
     },
+    debtItem: {
+      /**
+       * Line under a debt's amount giving what is left once every planned payment on the debt is recorded, interpolated as {amount}
+       */
+      projected: 'После плановых: {amount}',
+      /**
+       * Line under a debt's amount giving what is left once the planned payments of the next year are recorded, when some planned payments on the debt go on longer. The amount is interpolated as {amount}
+       */
+      projectedYear: 'Через год: {amount}',
+    },
     unlockModal: {
       /**
-       * Title of the modal asking the user for their password to unlock their session
-       *
-       * The username is interpolated as {username}
-       */
-      title: 'Разблокировать пользователя «{username}»',
-      /**
-       * Label of the button that submits the unlock form
+       * Title of the modal and label of the button that submits the unlock form
        */
       unlock: 'Разблокировать',
       /**
        * Title of the error notification shown when the password does not unlock the session
        */
       failed: 'Не удалось разблокировать',
+      /**
+       * Label of the password field. The username of the locked account is interpolated as {username}
+       */
+      password: 'Пароль для «{username}»',
       /**
        * Tooltip of the button in the unlock modal that exports every wallet this device holds, for a user who forgot their password. The files hold only what the device downloaded, so some may be incomplete
        */
@@ -4234,11 +5304,6 @@ export default {
        * Shown after the name of a payment method in the tooltip of its logo, when this server isn't set up to take it
        */
       unavailable: 'Недоступно',
-      /**
-       * Shown in the top-up modal above the checkbox accepting the payment terms. We want to avoid the user loosing their account after they paid
-       */
-      saveCredentials:
-        'Перед оплатой убедитесь, что сохранили имя пользователя и пароль.',
       acceptTerms: {
         /**
          * Label of the checkbox in the deposit modal accepting the Payment Policy and giving up the EU right of withdrawal. We credit the payment as soon as it arrives, so the user can't withdraw afterwards

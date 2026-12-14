@@ -38,6 +38,10 @@ export default {
      * Generic message for validating a field that has to be a number above zero, such as an exchange rate
      */
     positive: '0より大きい数値を入力してください',
+    /**
+     * Message for a date of a record that comes after the current moment. Only planned payments can be in the future
+     */
+    notFuture: '未来の日時は指定できません',
   },
   errors: {
     /**
@@ -59,6 +63,11 @@ export default {
      */
     inviteInvalid:
       'この招待リンクは使用済み、期限切れ、または別のユーザー名用です。新しいリンクをご依頼ください。',
+    /**
+     * Shown when signing up during the open beta once every seat of it is taken. {date} is the launch date, when the open beta ends and signing up opens again
+     */
+    openBetaFull:
+      '申し訳ありません。オープンベータの席はすべて埋まりました。Naito Walletの公開日である{date}に、またお越しください!',
     /**
      * Shown when cancelling a Bitcoin top-up whose payment was already sent
      */
@@ -100,7 +109,7 @@ export default {
     peerKeysChanged:
       '{nickname}さんの鍵は、確認後に変更されました。新しいあいさつリンクでもう一度確認してください。',
     /**
-     * Shown as a warning in the password change form and the modals that share, unshare or rotate wallets while the account has no time paid, and as an error when the server refuses one of these changes for that reason. The grace period after the paid time ends doesn't count
+     * Shown as an error when the server refuses to share a wallet, change the password or replace a wallet's key, because the account has no time paid. Also shown in the modals that unshare or rotate wallets, as the reason their confirmation is disabled. The grace period after the paid time ends doesn't count
      */
     paymentRequired:
       'ウォレットの共有やパスワードの更新には、アカウントの残り期間が必要です。',
@@ -167,6 +176,15 @@ export default {
        */
       description:
         '{date}まで、問題の報告やご意見は左上のフィードバックボタンからお寄せください。Naito Walletをお楽しみください!',
+      /**
+       * Title of the toast shown once after signing up during the open beta, to an account that got free months
+       */
+      seatTitle: '最初のテスターになっていただき、ありがとうございます!',
+      /**
+       * Body of the toast shown once after signing up during the open beta, to an account that got free months. The feedback button is a square icon button at the top of the screen, which opens the support page. {n} is how many months the account got for free, {date} is when the open beta ends
+       */
+      seatDescription:
+        'お礼として、アカウントは{n}か月間無料です。{date}まで、問題の報告やご意見は左上のフィードバックボタンからお寄せください。',
     },
     updateToast: {
       /**
@@ -486,6 +504,27 @@ export default {
       description:
         '削除されたか、リンクが間違っている可能性があります。代わりに、ウォレット一覧から開いてください。',
     },
+    walletRotating: {
+      /**
+       * Title of the toast shown when the user opens a wallet whose key is being replaced, on this device or another. The user is sent to the wallets overview at the same time
+       */
+      title: 'このウォレットは新しい鍵に置き換え中です',
+      /**
+       * Description of the toast shown when the user opens a wallet whose key is being replaced. The user is sent to the wallets overview at the same time
+       */
+      description: '置き換えが完了すると、また開けるようになります。',
+    },
+    rotationsResumed: {
+      /**
+       * Title of the toast shown at startup when this device continues replacing the key of wallets, which a previous visit left unfinished, such as after a reload during a password change. It goes away once every replacement is done
+       */
+      title: 'ウォレットの鍵の置き換えを続けています',
+      /**
+       * Description of the toast shown at startup when this device continues replacing the key of wallets a previous visit left unfinished. It goes away once every replacement is done
+       */
+      description:
+        'このデバイスは、ウォレットに新しい鍵を設定する途中で中断されました。完了するまでアプリを開いたままにしてください。',
+    },
     debtNotFound: {
       /**
        * Title of the toast shown when the debt a link names doesn't exist on this device. The user is sent to the wallet's debts at the same time
@@ -508,6 +547,17 @@ export default {
       description:
         '削除されたか、リンクが間違っている可能性があります。代わりに、ウォレットの予定支払い一覧から開いてください。',
     },
+    budgetNotFound: {
+      /**
+       * Title of the toast shown when the budget a link names doesn't exist on this device. The user is sent to the wallet's budgets at the same time
+       */
+      title: 'この予算は存在しません',
+      /**
+       * Description of the toast shown when the budget a link names doesn't exist on this device. The user is sent to the wallet's budgets at the same time
+       */
+      description:
+        '削除されたか、リンクが間違っている可能性があります。ウォレットの予算一覧から開いてください。',
+    },
     /**
      * Placeholder and accessible name of the box the user types text to look for in, on the records and statistics pages
      */
@@ -516,6 +566,10 @@ export default {
      * Placeholder of a search field that narrows a list to what matches it
      */
     search: '検索',
+    /**
+     * Placeholder of a search field that narrows a list to what matches it, and offers to create an item named after the search when nothing matches
+     */
+    searchOrCreate: '検索または作成',
     /**
      * Option of a filter that leaves every item in the list
      */
@@ -540,12 +594,17 @@ export default {
      * A link to the Naito Wallet documentation about key rotations, named "Learn more", is interpolated as {more}
      */
     takeOverWarning:
-      '他のデバイスが紛失した場合にのみ引き継いでください。まだローテーション中の場合は、そのデバイスの完了をお待ちください。引き継ぐと、このデバイスが保持しているデータと、サーバーからまだ開けるデータだけが残ります。他のデバイスだけにある変更は完全に失われます。{more}',
+      '他のデバイスを紛失した場合にのみ引き継いでください。まだ鍵を置き換え中の場合は、そのデバイスの完了をお待ちください。引き継ぐと、このデバイスが保持しているデータと、サーバーからまだ開けるデータだけが残ります。他のデバイスだけにある変更は完全に失われます。{more}',
     /**
      * Label of the checkbox confirming the user understands the warning before taking over a key rotation another device started
      */
     takeOverUnderstand:
-      '他のデバイスだけにある変更と、このデバイスにないローテーション済みの行は完全に失われることを理解しました',
+      '他のデバイスだけにある変更と、すでに新しい鍵になっているもののこのデバイスにない行は、完全に失われることを理解しました',
+    /**
+     * Shown in every modal whose confirmation gives wallets a new key, such as revoking access, forgetting a user or changing the password. Re-encrypting a wallet's rows takes longer the more it holds, and closing the app stops it until it is resumed
+     */
+    rotationDuration:
+      'ウォレットのデータが多いほど新しい鍵の設定に時間がかかるため、完了するまでこの画面を開いたままにしてください。',
     /**
      * Label of the button that closes a modal showing information, where there is nothing to cancel
      */
@@ -572,11 +631,11 @@ export default {
     forget: '除外',
     accessLevel: {
       /**
-       * Access level that lets a known user read a wallet without changing it, shown in the list of people a wallet is shared with and as an option of the access level selector
+       * Access level that lets a known user see a wallet without changing it, shown in the list of people a wallet is shared with and as an option of the access level selector
        */
       read: '閲覧可',
       /**
-       * Access level that lets a known user change a wallet, shown in the list of people a wallet is shared with and as an option of the access level selector
+       * Access level that lets a known user see and change a wallet, shown in the list of people a wallet is shared with and as an option of the access level selector
        */
       write: '編集可',
     },
@@ -609,7 +668,7 @@ export default {
      *
      * Check official documentation name in the corresponding language
      */
-    keyRotationsTooltip: '鍵のローテーション',
+    keyRotationsTooltip: '鍵の置き換え',
     /**
      * Tooltip of the link to the Naito Wallet documentation about what to do when the password is forgotten, in the signup form and in the password change form
      *
@@ -668,6 +727,22 @@ export default {
      * Label of every button that edits a category: a row of the category tree on the categories page, and the title and submit button of the modal it opens
      */
     editCategory: 'カテゴリを編集',
+    /**
+     * Button opening the form of a new budget, and title of that form
+     */
+    createBudget: '予算を作成',
+    /**
+     * Button opening the form of an existing budget, and title of that form
+     */
+    editBudget: '予算を編集',
+    /**
+     * Name of a budget counting every expense, when the user gave it no name and it has no category or label
+     */
+    allExpenses: 'すべての支出',
+    /**
+     * Name of a budget counting every income, when the user gave it no name and it has no category or label
+     */
+    allIncome: 'すべての収入',
     /**
      * Label of every button that creates a debt: the one at the end of the debts page, and the title and submit button of the modal it opens
      */
@@ -739,9 +814,13 @@ export default {
      */
     color: '色',
     /**
-     * Label of the field naming who the money went to or came from, in the record and debt forms
+     * Label of the field naming who the money went to or came from, in the record form
      */
     payee: '支払先',
+    /**
+     * Label of the field naming who a debt is with, in the debt form and in the record form of an entry on a debt
+     */
+    person: '相手',
     /**
      * Label of the free text field describing a record or a debt
      */
@@ -778,6 +857,26 @@ export default {
      * Title of the error notification shown when the payments that have come due could not be recorded
      */
     materialiseFailed: '期日が来た支払いを記録できませんでした',
+    plannedTip: {
+      /**
+       * Title of the tip shown after the user saved their first planned payment, pointing at the menu entry that lists them
+       */
+      title: '「予定支払い」に保存しました',
+      /**
+       * Text of the tip on the "Planned payments" menu entry. Validating turns one occurrence of the planned payment into a record
+       */
+      body: '承認すると記録になります。「自動承認」なら、自動的に記録されます。',
+    },
+    categoriesLabelsTip: {
+      /**
+       * Title of the tip shown the first time the user opens the categories page or the labels page
+       */
+      title: 'カテゴリとラベル',
+      /**
+       * Text of the tip on the categories and labels pages. A record has one category and any number of labels
+       */
+      body: 'カテゴリは記録を分類します。ラベルは旅行やプロジェクト、習慣など、カテゴリをまたいで記録に付けることができます。',
+    },
   },
   pages: {
     login: {
@@ -898,6 +997,16 @@ export default {
        * Title of the error notification shown when a wallet could not be copied
        */
       forkFailed: '複製に失敗しました',
+      tip: {
+        /**
+         * Title of the tip on the only wallet of the home page, shown once the user has their first wallet
+         */
+        title: '初めてのウォレット',
+        /**
+         * Text of the tip on the only wallet of the home page, inviting the user to open it
+         */
+        body: '初めてのウォレット、おめでとうございます!開いて口座を追加しましょう。',
+      },
     },
     share: {
       /**
@@ -1048,14 +1157,6 @@ export default {
         '支払いをやめてアカウントを削除します。ウォレットはこのデバイスに残ります',
       status: {
         /**
-         * Heading of the state of the user's account on the subscription page
-         */
-        title: '状態',
-        /**
-         * State of an account that never paid
-         */
-        never: '残り期間なし',
-        /**
          * State of an account with paid time left, where the last paid day is interpolated as {date}
          */
         paidUntil: '{date}まで支払い済み',
@@ -1065,9 +1166,9 @@ export default {
         expiredOn: '{date}に期間が終了しました',
       },
       /**
-       * Tooltip of the button next to the account's state on the subscription page. The button opens the list of the user's automatic top-ups and pending payments
+       * Button under the account's state on the subscription page, shown while the user has automatic top-ups or pending payments. It opens their list
        */
-      pending: '自動チャージと保留中のチャージを見る',
+      pending: '自動チャージと保留中のチャージ',
       /**
        * Title of the error shown when the list of the user's top-ups could not be loaded on the subscription page
        */
@@ -1186,6 +1287,10 @@ export default {
           'パスワードを変更すると、すべてのウォレットが再暗号化されます。アクセスを回復するには、ウォレットを共有している全員に新しいあいさつリンクを送る必要があります',
         form: {
           /**
+           * Shown under the disabled username field of the change password form
+           */
+          usernameHelp: 'ユーザー名は変更できません',
+          /**
            * Label of the current password field in the change password form
            */
           password: '現在のパスワード',
@@ -1201,7 +1306,7 @@ export default {
            * Label of the checkbox to confirm the user understands that losing this device during the key rotation loses their data, in the change password form
            */
           understandRotation:
-            'パスワードのローテーション中にこのデバイスを紛失した場合、データをオフラインで保持している別の信頼済みデバイスがない限り、パスワードを覚えていても全データにアクセスできなくなることを理解しました。中断したローテーションはいつでも再開できます。',
+            '鍵の置き換え中にこのデバイスを紛失した場合、データをオフラインで保持している別の信頼済みデバイスがない限り、パスワードを覚えていても全データにアクセスできなくなることを理解しました。中断した鍵の置き換えはいつでも再開できます。',
         },
         /**
          * Shown when the session does not trust the device, which cannot see the key rotations the password change is followed by through
@@ -1212,7 +1317,7 @@ export default {
          * Shown when a wallet is already getting a new key, whose key the password change would wrap for the new keys before its rows are re-encrypted
          */
         blockedRotating:
-          'ウォレットの鍵をローテーション中です。完了するまでパスワードを変更できません。',
+          'ウォレットの鍵を置き換え中です。完了してからパスワードを変更してください。',
         /**
          * Progress prefix shown before the current step, where the current step number is interpolated as {current} and the total number of steps as {total}
          */
@@ -1228,7 +1333,7 @@ export default {
         /**
          * Progress shown while the rotation of a wallet another device started is taken over, before the password changes, where the name of the wallet is interpolated as {name}
          */
-        takingOver: '「{name}」の鍵のローテーションを引き継いでいます...',
+        takingOver: '「{name}」の鍵の置き換えを引き継いでいます...',
         /**
          * Title of the success notification shown once the password is changed
          */
@@ -1260,12 +1365,12 @@ export default {
            * Paragraph of the confirmation modal naming the wallets another device started giving a new key and never finished, whose rotation the password change takes over. The quoted names of the wallets are interpolated as {names}
            */
           takeOver:
-            '別のデバイスが{names}の鍵のローテーションを開始しましたが、完了していません。パスワードを変更すると、先にそのローテーションを引き継ぎます。',
+            '別のデバイスが{names}の鍵の置き換えを開始しましたが、完了していません。パスワードを変更すると、先にその鍵の置き換えを引き継ぎます。',
           /**
            * Paragraph of the confirmation modal naming the wallets another device is giving a new key that this device doesn't store, so the password change can't take their rotation over. Their ids are interpolated as {ids}
            */
           leftRotating:
-            '別のデバイスがウォレット{ids}の鍵をローテーション中ですが、このデバイスには保存されていません。そのデバイスが完了するまでロックされたままです。',
+            '別のデバイスがウォレット{ids}の鍵を置き換え中ですが、このデバイスには保存されていません。そのデバイスが完了するまでロックされたままです。',
         },
       },
       deleteAccount: {
@@ -1309,6 +1414,35 @@ export default {
        * Title of the records page of a wallet, also shown as label in the sidebar
        */
       'wallets-walletId-records': '記録',
+      /**
+       * Shown under the title of the records page in place of its dates when the page shows records of all time
+       */
+      allTime: 'すべての期間',
+      /**
+       * Button at the bottom of the filter sheet of the records page, which opens the export modal for the records the page shows
+       */
+      export: '表示中の記録をエクスポート',
+      /**
+       * Title of the alert shown on the records page after an import, until the user closes it. The number of rows imported is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      imported: '{count}行をインポートしました',
+      /**
+       * In the alert shown after an import, when some imported rows got no category, so they went under the "Missing" category. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      importedMissing: 'うち{count}行のカテゴリは選択できませんでした。',
+      /**
+       * In the alert shown after an import, when some imported rows are transfers whose other account the file doesn't name, so they went to "Outside", meaning out of the wallet. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      importedOutside:
+        '{count}件の振替がウォレットの外部への振替になりました。ご自分の口座の1つへの振替だった場合は、記録を編集してその口座を選択してください。',
+      /**
+       * Button of the alert shown after an import, filtering the records page to the imported transfers going outside the wallet
+       */
+      showOutside: '振替を表示',
+      /**
+       * Button of the alert shown after an import, filtering the records page to the imported rows under the "Missing" category
+       */
+      showMissing: '不明を表示',
     },
     'wallets-walletId-statistics': {
       /**
@@ -1343,6 +1477,10 @@ export default {
        * Title of the planned payments page of a wallet, also shown as label in the sidebar
        */
       'wallets-walletId-planned': '予定支払い',
+      /**
+       * Shown under the title of the planned payments page, saying the list has no span to choose: it holds every planned payment, whenever it falls due
+       */
+      showsAll: 'すべての期間の予定支払い',
       /**
        * Shown in place of the list when the wallet has no planned payment
        */
@@ -1379,8 +1517,32 @@ export default {
          */
         ended: '終了した予定支払いはありません。',
       },
+      openTip: {
+        /**
+         * Title of the tip on the first planned payment of the list
+         */
+        title: '予定支払いを開く',
+        /**
+         * Text of the tip on the first planned payment of the list
+         */
+        body: '予定支払いをクリックすると、詳細、今後の予定日、すでに作成された記録を確認できます。',
+      },
+      formTip: {
+        /**
+         * Title of the tip on the date and repeat fields of the form, shown the first time the user creates a planned payment from this page
+         */
+        title: '1回のみ、または繰り返し',
+        /**
+         * Text of the tip on the date and repeat fields of the form. The form is the one used for records everywhere in the app
+         */
+        body: '記録と同じフォームです。予定支払いは、未来の日付に1回だけ、または繰り返すように設定できます。',
+      },
     },
     'wallets-walletId-planned-plannedId': {
+      /**
+       * Link under the planned payment to a debt it repays or adds to, with the person's name interpolated as {payee}
+       */
+      debt: '「{payee}」さんとの債務',
       /**
        * Title of the page of one planned payment of a wallet
        */
@@ -1405,6 +1567,10 @@ export default {
        * Shown under the date of the next payment, which has not come due yet
        */
       upcoming: 'これから',
+      /**
+       * Shown under the date of the next payment of a planned payment that validates itself. That payment becomes a record on its own when its date passes
+       */
+      upcomingAuto: '自動的に記録されます',
       /**
        * Shown under the date of a payment that has come due and is waiting for the user to confirm it
        */
@@ -1435,6 +1601,101 @@ export default {
        */
       unarchiveWarning:
         '繰り返しの終了日がなくなり、再び支払いが予定されます。承認待ちの支払いが多数作成される場合があります。',
+    },
+    'wallets-walletId-budgets': {
+      /**
+       * Title of the budgets page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-budgets': '予算',
+      /**
+       * Shown in place of the list when the wallet has no budget
+       */
+      empty: 'このウォレットに予算はありません。',
+      /**
+       * Shown in place of the list when the wallet has budgets but none matches the search
+       */
+      noMatch: '一致する予算はありません。',
+      emptyTab: {
+        /**
+         * Shown in place of the list when the wallet has budgets but all of them ended
+         */
+        active: '有効な予算はありません。',
+        /**
+         * Shown in place of the list when the wallet has budgets but none of them ended
+         */
+        ended: '終了した予算はありません。',
+      },
+      /**
+       * Tooltip of the button at the end of the budgets page that opens the form of a new budget
+       */
+      createTooltip:
+        'カテゴリやラベルごとに、支出や収入の見込み額を、繰り返しまたは特定の期間で設定します',
+      /**
+       * Sort of the budgets by how much of the current period's amount they already spent or received
+       */
+      sortSpent: '支出',
+    },
+    'wallets-walletId-budgets-budgetId': {
+      /**
+       * Title of the page of one budget
+       */
+      'wallets-walletId-budgets-budgetId': '予算',
+      /**
+       * Heading of the chart of what the budget's past periods spent or received, against the amount each one expected
+       */
+      periods: '過去の期間',
+      /**
+       * Bars of the chart of the past periods: what the matching records came to in each period
+       */
+      spent: '記録済み',
+      /**
+       * Line of the chart of the past periods: the amount each period expected
+       */
+      expected: '予算額',
+      /**
+       * Button before the dates of the shown period, which shows the period before it
+       */
+      older: '前の期間',
+      /**
+       * Button after the dates of the shown period, which shows the period after it
+       */
+      newer: '次の期間',
+      /**
+       * Heading of the planned payments the budget counts
+       */
+      planned: '予定支払い',
+      /**
+       * Heading of the records the budget counts in the shown period
+       */
+      records: 'この期間の記録',
+      /**
+       * Shown in place of the records when the shown period has none the budget counts
+       */
+      noRecords: 'この期間に記録はありません。',
+      /**
+       * Floating button opening the form of a new planned payment counted in the budget
+       */
+      planPayment: '支払いを予定',
+      /**
+       * Floating button deleting the budget, and title of the modal confirming it
+       */
+      delete: '予算を削除',
+      /**
+       * Body of the modal confirming the deletion of a budget
+       */
+      deleteWarning: '予算とその履歴は削除されます。記録は残ります。',
+      /**
+       * Second paragraph of the modal confirming the deletion of a budget. {link} is the endInsteadLink text, which opens the budget form
+       */
+      endInstead: '履歴を残すには、代わりに{link}してください。',
+      /**
+       * Link of the endInstead paragraph, which closes the modal and opens the budget form
+       */
+      endInsteadLink: '終了日を設定',
+      /**
+       * Error toast shown when the budget could not be deleted
+       */
+      deleteFailed: '予算を削除できませんでした',
     },
     'wallets-walletId-debts': {
       /**
@@ -1485,6 +1746,59 @@ export default {
        * Tooltip of the button at the end of the debts page that opens the modal creating a debt, while the wallet has an account
        */
       createTooltip: '貸したお金や借りたお金を、返済されるまで管理します',
+      /**
+       * Button of the modal opened by "Create debt". Opens the form of a new record booked on a new debt, the money lent, borrowed or paid back
+       */
+      lend: 'お金を貸す・借りる',
+      /**
+       * Tooltip of the "Lend or borrow money" button of the modal opened by "Create debt"
+       */
+      lendTooltip: '受け渡したお金を記録し、その債務を開きます',
+      /**
+       * Button of the modal opened by "Create debt". Opens a picker of the records, then the chosen record's form, or a new one, with a share someone owes the user
+       */
+      split: '支払いを分け合う',
+      /**
+       * Tooltip of the "Split a payment" button of the modal opened by "Create debt"
+       */
+      splitTooltip: '他の人と分け合う支払いを記録します',
+      /**
+       * Button of the modal opened by "Create debt". Opens a picker of the records, then the chosen record's form, or a new one, with a share the user owes for the whole amount
+       */
+      paidForMe: '立て替えてもらった',
+      /**
+       * Tooltip of the "Someone paid for me" button of the modal opened by "Create debt"
+       */
+      paidForMeTooltip:
+        '他の人に立て替えてもらった支払いを記録します。その分を後で返すことになります',
+      /**
+       * First row of the picker opened by "Split a payment" or "Someone paid for me", opening the form of a new payment instead of a recorded one
+       */
+      newPayment: '新しい支払い',
+      /**
+       * Title of the picker of the records that can be split, opened by "Split an existing payment"
+       */
+      pickRecord: '支払いを選択',
+      openTip: {
+        /**
+         * Title of the tip on the first debt of the list
+         */
+        title: '債務を開く',
+        /**
+         * Text of the tip on the first debt of the list
+         */
+        body: '債務をクリックすると、記録を確認したり、編集したり、返済を予定したりできます。',
+      },
+      formTip: {
+        /**
+         * Title of the tip on the record form, shown the first time the user adds a debt from this page
+         */
+        title: '記録と同じフォーム',
+        /**
+         * Text of the tip on the record form opened from the debts page. The wallet overview is the wallet's home page, whose add button offers the same choices
+         */
+        body: '債務は記録の集まりなので、わざと同じフォームです。ウォレットの概要からも債務を追加できます。',
+      },
     },
     'wallets-walletId-debts-debtId': {
       /**
@@ -1511,7 +1825,7 @@ export default {
        * Body of the modal confirming that a debt is closed
        */
       closeWarning:
-        '債務のすべての記録は残りますが、未精算でも「完了」セクションに移動します。あとで再開できます。',
+        '債務の記録はすべて残りますが、未精算でも「完了」セクションに移動します。予定されていた返済は削除され、この債務と分け合う予定支払いは債務に加算されなくなります。あとで再開できます。',
       /**
        * Body of the modal confirming that a closed debt is opened again
        */
@@ -1520,6 +1834,59 @@ export default {
        * Title of the error notification shown when closing or reopening the debt fails
        */
       closeFailed: '債務を変更できませんでした',
+      /**
+       * Label of the button opening the form of a planned payment that pays the debt back, by default in full a month from now
+       */
+      planRepayment: '返済を予定',
+      /**
+       * Heading of the planned payments that repay the debt or add to it, above the list of its records
+       */
+      planned: '予定',
+      /**
+       * Heading of the records of the debt, under its planned payments
+       */
+      records: '記録',
+      /**
+       * Title of the modal shown when the debt's balance just reached zero while repayments are still planned
+       */
+      settledTitle: '債務を精算しました',
+      /**
+       * Body of the modal shown when the debt's balance just reached zero while repayments are still planned. {n} is how many are planned
+       */
+      settledQuestion:
+        'この債務は精算済みですが、返済がまだ{n}件予定されています。削除しますか?',
+      /**
+       * Button of the modal shown when the debt is settled, keeping the planned repayments
+       */
+      keepRepayments: '残す',
+      /**
+       * Button of the modal shown when the debt is settled, deleting the planned repayments
+       */
+      deleteRepayments: '削除',
+      /**
+       * Title of the error notification shown when deleting the planned repayments of a settled debt fails
+       */
+      deleteRepaymentsFailed: '予定していた返済を削除できませんでした',
+      tip: {
+        /**
+         * Title of the first step of the tip on a debt's page, pointing at the button editing the debt
+         */
+        editTitle: '債務を編集',
+        /**
+         * Text of the first step of the tip on a debt's page. A debt is a list of records, each with a description of its own
+         */
+        editBody:
+          '債務を編集すると、その名前や詳細が変わります。各記録の説明はそのまま残ります。',
+        /**
+         * Title of the second step of the tip on a debt's page, pointing at the "Plan a repayment" button
+         */
+        planTitle: '返済を予定',
+        /**
+         * Text of the second step of the tip on a debt's page, on the button that opens the form of a planned payment settling the debt
+         */
+        planBody:
+          'この債務の残額の返済を、一度に、または複数回の支払いとして予定できます。',
+      },
     },
     'wallets-walletId-categories': {
       /**
@@ -1534,6 +1901,10 @@ export default {
        * Shown in place of the tree when no category matches the search
        */
       noMatch: '一致するカテゴリはありません。',
+      /**
+       * Heading of the section at the end of the categories page listing the categories the wallet needs, such as transfers and adjustments, which can't be deleted
+       */
+      needed: 'ウォレットに必要なカテゴリ',
     },
     'wallets-walletId-labels': {
       /**
@@ -1555,9 +1926,9 @@ export default {
     },
     'wallets-walletId-import': {
       /**
-       * Title of the page of a wallet that imports files into it and exports it, also shown as label in the sidebar
+       * Title of the page of a wallet that imports files into it, also shown as label in the sidebar
        */
-      'wallets-walletId-import': 'インポート/エクスポート',
+      'wallets-walletId-import': 'インポート',
       /**
        * Heading of the import section
        */
@@ -1578,6 +1949,19 @@ export default {
        * Name of the link to the home page, interpolated in the info box at the top of the import page
        */
       homePage: 'ホームページ',
+      /**
+       * Heading of the section about what the app remembers from past imports
+       */
+      historyTitle: 'インポート履歴',
+      /**
+       * Under the import history heading
+       */
+      historyDescription:
+        'アプリは、ファイルの種類ごとに設定した内容をすべてのウォレットで記憶し、次に同じ種類のファイルをインポートするときに活かします。',
+      /**
+       * Label of the button that opens the modal forgetting the import history
+       */
+      forgetHistory: 'インポート履歴を削除',
     },
   },
   components: {
@@ -1624,20 +2008,30 @@ export default {
        * Title of the error notification shown when the account could not be stored
        */
       failed: '口座を保存できませんでした',
+      rateTip: {
+        /**
+         * Title of the tip on the exchange rate field, shown the first time the user picks a currency other than the wallet's main one
+         */
+        title: '為替レート',
+        /**
+         * Text of the tip on the exchange rate field and the button beside it, which looks the rate up online
+         */
+        body: 'このレートは、口座の合計を主要通貨に換算するためのものです。横のボタンで、匿名でレートを取得できます。いつでも変更できます。各振替には、作成した日のレートが個別に保持されます。',
+      },
     },
     busyIndicator: {
       /**
-       * Tooltip of the sync indicator in the header while the app is syncing data with the server
+       * Tooltip of the sync indicator in the header while the app is syncing data with the server, which the user knows as the cloud
        */
-      busy: '同期中',
+      busy: 'クラウドと同期中',
       /**
        * Tooltip of the sync indicator in the header while the app can't reach the server, so changes stay on this device until it can
        */
       offline: 'オフライン',
       /**
-       * Tooltip of the sync indicator in the header once everything is synced with the server
+       * Tooltip of the sync indicator in the header once everything is synced with the server, which the user knows as the cloud
        */
-      online: '最新の状態',
+      online: 'このデバイスとクラウドは同期済みです',
       /**
        * Tooltip of the sync indicator in the header when the account has no paid time left, but support lets it download for a while so the user can export their data. The changes made on this device don't upload
        */
@@ -1703,9 +2097,27 @@ export default {
       named:
         'ウォレットに必要なカテゴリで、名前はアプリが付けるため、色とアイコンのみ変更できます。',
       /**
+       * Button beside the colour field of the category form, shown when the category's colour differs from the one of the category it sits under. Sets the colour to that one
+       */
+      parentColor: '親カテゴリの色を使う',
+      /**
        * Error toast shown when a category could not be saved
        */
       failed: 'カテゴリを保存できませんでした',
+    },
+    categoryTreeNode: {
+      /**
+       * Tooltip of the button on a row of the categories page that creates a category inside that one
+       */
+      create: 'サブカテゴリを追加',
+      /**
+       * Tooltip of the lock shown in place of the delete button on a category the wallet needs, such as transfers or adjustments
+       */
+      needed: 'ウォレットに必要なカテゴリのため、削除できません',
+      /**
+       * Tooltip of the lock shown in place of the delete button on a category holding, somewhere under it, a category the wallet needs
+       */
+      holdsNeeded: '中のカテゴリがウォレットに必要なため、削除できません',
     },
     categoryIconPicker: {
       /**
@@ -1716,6 +2128,159 @@ export default {
        * Placeholder of the field searching the list of icons by their English name
        */
       search: 'アイコンを英語で検索',
+      /**
+       * Hint below the icons found by a search, also shown alone when none matched. It suggests searching generic and alternative words. In the translations, keep the examples in English, as the icons can only be searched for in English
+       */
+      broader:
+        'お探しのアイコンが見つかりませんか?より一般的な言葉や別の言葉でお試しください(pictureの代わりにphoto、foodの代わりにbowl)',
+    },
+    budgetItem: {
+      /**
+       * What a budget spent or received in its current period, against what it expects. {spent} and {amount} are amounts
+       */
+      spent: '{amount}のうち{spent}',
+      /**
+       * Days left in the budget's current period. {n} is the number of days
+       */
+      daysLeft: '残り{n}日',
+      /**
+       * Shown in place of the days left by a budget whose first period is yet to come. {date} is its start
+       */
+      startsOn: '{date}から開始',
+      /**
+       * Shown in place of the days left by a budget whose last period is over. {date} is its end
+       */
+      endedOn: '{date}に終了',
+      /**
+       * Shown in place of the days left when the user looks at a past period of a budget that goes on
+       */
+      past: '過去の期間',
+      /**
+       * Shown under the progress of an expense budget that spent more than it expects. {amount} is how much more
+       */
+      over: '{amount}超過',
+      /**
+       * Shown under the progress of a budget that hasn't reached what it expects. {amount} is how much is missing
+       */
+      left: '残り{amount}',
+      /**
+       * Shown under the progress of an income budget that received more than it expects. {amount} is how much more
+       */
+      extra: '{amount}多い',
+    },
+    budgetFormModal: {
+      kinds: {
+        /**
+         * Tab of the budget form for a budget counting expenses
+         */
+        expense: '支出',
+        /**
+         * Tab of the budget form for a budget counting income
+         */
+        income: '収入',
+      },
+      /**
+       * Label of the field naming the budget
+       */
+      name: '名前',
+      /**
+       * Help of the name field, which may stay empty
+       */
+      nameHelp: '任意です。未入力の場合はカテゴリ名またはラベルになります',
+      /**
+       * Label of the field holding what the budget expects in each period
+       */
+      amount: '期間ごとの金額',
+      /**
+       * Help of the amounts of the budget, listed with the period each one starts from
+       */
+      amountHelp: '各金額は、その期間から次の金額の期間まで適用されます',
+      /**
+       * Period an amount applies from. {date} is the start of that period
+       */
+      from: '{date}から',
+      /**
+       * Accessible name of the field choosing the period a new amount applies from
+       */
+      period: '最初の期間',
+      /**
+       * Button inside an amount that fills it with what the matching records came to per period while that amount applies, over the last 12 months at most
+       */
+      average: '該当する記録の平均で入力',
+      /**
+       * Button removing one amount. The amount before it then applies until the next one
+       */
+      deleteAmount: '金額を削除',
+      /**
+       * Button adding an amount that applies from a period the user picks
+       */
+      addAmount: '金額を追加',
+      /**
+       * Label of the field choosing the category the budget counts
+       */
+      category: 'カテゴリ',
+      /**
+       * Choice of the category field that counts records of every category
+       */
+      anyCategory: 'すべてのカテゴリ',
+      /**
+       * Help of the labels field
+       */
+      labelsHelp: 'いずれかのラベルが付いた記録を集計します',
+      /**
+       * Label of the field holding the start of the budget's first period
+       */
+      start: '開始',
+      /**
+       * Label of the field choosing how long each period of the budget lasts
+       */
+      repeats: '期間',
+      /**
+       * Choice of the period field for a budget with a single period, from its start to its end, such as a trip
+       */
+      once: '1回のみ(終了日まで)',
+      periods: {
+        /**
+         * Choice of the period field. {n} is the number of days each period lasts
+         */
+        daily: '{n}日ごと',
+        /**
+         * Choice of the period field. {n} is the number of weeks each period lasts
+         */
+        weekly: '{n}週間ごと',
+        /**
+         * Choice of the period field. {n} is the number of months each period lasts
+         */
+        monthly: '{n}か月ごと',
+        /**
+         * Choice of the period field. {n} is the number of years each period lasts
+         */
+        yearly: '{n}年ごと',
+      },
+      /**
+       * Accessible name of the field beside the period, holding how many days, weeks, months or years each period lasts
+       */
+      interval: '間隔',
+      /**
+       * Label of the field holding the day the budget stops, excluded
+       */
+      end: '終了',
+      /**
+       * Error of the end field when it is not after the start
+       */
+      endBeforeStart: '開始より後の日付にしてください',
+      /**
+       * Label of the field holding the amount prefilled on the records added from the budget
+       */
+      recordValue: '記録ごとの金額',
+      /**
+       * Help of the amount per record field
+       */
+      recordValueHelp: '予算から追加する記録に自動で入力されます',
+      /**
+       * Error toast shown when the budget could not be saved
+       */
+      failed: '予算を保存できませんでした',
     },
     categoryDeleteModal: {
       /**
@@ -1723,7 +2288,39 @@ export default {
        */
       title: 'カテゴリ「{name}」を削除しますか?',
       /**
-       * Label of the field choosing which category the records move to
+       * Shown in the delete modal above the list of the category's sub-categories, which are deleted with it
+       */
+      branch: 'サブカテゴリも一緒に削除されます:',
+      /**
+       * Label of the field choosing where the records of the deleted category and its sub-categories go, when they hold records but no planned payment. {n} is the number of records
+       */
+      movingRecords: '{n}件の記録の移動先',
+      /**
+       * Label of the field choosing where the planned payments of the deleted category and its sub-categories go, when they hold planned payments but no record. {n} is the number of planned payments
+       */
+      movingPlanned: '{n}件の予定支払いの移動先',
+      /**
+       * Label of the field choosing where the budgets of the deleted category and its sub-categories go, when they hold budgets but no record or planned payment. {n} is the number of budgets
+       */
+      movingBudgets: '{n}件の予算の移動先',
+      /**
+       * Label of the field choosing where the contents of the deleted category and its sub-categories go, when they hold several kinds of things. {contents} is a list of `records`, `planned` and `budgets`, such as "3 records and 1 budget"
+       */
+      movingSeveral: '{contents}の移動先',
+      /**
+       * Number of records, inserted into `movingSeveral`. {n} is the number
+       */
+      records: '{n}件の記録',
+      /**
+       * Number of planned payments, inserted into `movingSeveral`. {n} is the number
+       */
+      planned: '{n}件の予定支払い',
+      /**
+       * Number of budgets, inserted into `movingSeveral`. {n} is the number
+       */
+      budgets: '{n}件の予算',
+      /**
+       * Title of the list choosing which category the records, planned payments and budgets move to
        */
       destination: '移動先',
       /**
@@ -1749,6 +2346,16 @@ export default {
          * Tooltip of the only account tile the page is narrowed to, and button replacing the new account button while the page is narrowed. Both widen the page back to every account
          */
         all: 'すべての口座を表示',
+      },
+      tip: {
+        /**
+         * Title of the tip on the button creating an account, shown while the wallet has none
+         */
+        title: '最初の口座を作成',
+        /**
+         * Text of the tip on the button creating an account, saying what an account is
+         */
+        body: '口座は、銀行口座やカード、現金など、お金の置き場所です。記録には口座が必要です。',
       },
     },
     overviewRecords: {
@@ -1786,6 +2393,28 @@ export default {
        * Placeholder and accessible name of the control narrowing the records to some of the wallet's labels
        */
       labels: 'ラベル',
+      /**
+       * Accessible name of the tabs narrowing the records to income, expenses or transfers
+       */
+      kind: '記録の種類',
+      kinds: {
+        /**
+         * Tab showing every kind of record
+         */
+        all: 'すべて',
+        /**
+         * Tab showing only the records bringing money in, transfers left out
+         */
+        income: '収入',
+        /**
+         * Tab showing only the records taking money out, transfers left out
+         */
+        expense: '支出',
+        /**
+         * Tab showing only the transfers, between the wallet's accounts or with the outside
+         */
+        transfer: '振替',
+      },
     },
     colorInput: {
       /**
@@ -1802,6 +2431,10 @@ export default {
        * Option of the currency picker using the currency the user typed, when the list doesn't have it. The typed currency is interpolated as {currency}
        */
       use: '{currency}を使う',
+      /**
+       * Tooltip and accessible name of the button next to the currency picker, shown when the chosen currency is a custom one. It opens a modal to rename it or change its decimals
+       */
+      edit: '通貨を編集',
     },
     currencyModal: {
       /**
@@ -1812,6 +2445,18 @@ export default {
        * Label of the field in the custom currency modal setting how many decimals the amounts of that currency show
        */
       decimalsLabel: '小数桁数',
+      /**
+       * Message under the fields of the custom currency modal, when the wallet already uses that currency. The currency's name before the edit is interpolated as {currency}
+       */
+      shared: 'このウォレットの{currency}のすべてに適用されます',
+      /**
+       * Error under the name field of the custom currency modal, when the name is a currency the wallet already uses or a standard one. The typed name is interpolated as {currency}
+       */
+      exists: '{currency}は既に存在します。一覧から選択してください',
+      /**
+       * Title of the modal adding a currency that isn't in the list, such as a cryptocurrency or loyalty points, or renaming one
+       */
+      title: 'カスタム通貨',
     },
     rateSearchButton: {
       /**
@@ -1895,6 +2540,10 @@ export default {
          * Option of the record form field choosing the kind of record, for money moving between two accounts, or in or out of the wallet without being earned or spent
          */
         transfer: '振替',
+        /**
+         * Option of the record form field choosing the kind of record, for an entry on a debt whose amount is fixed to bring the debt back to zero
+         */
+        settle: '精算',
       },
       /**
        * Option of the recurrence dropdown making an entry a normal one-time entry
@@ -1933,6 +2582,10 @@ export default {
        */
       startDate: '開始日時',
       /**
+       * Label of the field holding when a one-time planned payment is due, as long as no recurrence is chosen
+       */
+      futureDate: '未来の日時',
+      /**
        * Description under the start date field while a planned payment is being edited, where leaving the field empty keeps the date it has
        */
       startDateHelp:
@@ -1951,9 +2604,9 @@ export default {
       badStartDateHelp:
         '開始日を動かすと、それ以降のすべての支払いが再計画されるため、記録済みの最後の支払いより後にする必要があります。記録済みの内容は変更されません。',
       /**
-       * Label of the button that books the entry on a debt, and title of the modal listing the debts to pick from
+       * Label of the button that books the entry on a debt, as money lent to or borrowed from someone, and title of the modal listing the debts to pick from
        */
-      linkDebt: '債務にリンク',
+      linkDebt: '貸す・借りる',
       /**
        * Tooltip of the disabled button that books the entry on a debt, shown when the entry is a transfer, which can't be booked on a debt
        */
@@ -1983,6 +2636,10 @@ export default {
        */
       validate: 'この支払いを記録',
       /**
+       * Title of the form, and label of the button opening it, when the next payment of a planned payment that validates itself is turned into a record before its date
+       */
+      validateEarly: 'この支払いを早めに記録',
+      /**
        * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
        */
       pastTitle: 'この日付は過ぎています',
@@ -1992,16 +2649,122 @@ export default {
       pastWarning:
         '選択した日付は過ぎているため、予定ではなく通常の記録として保存されます。日付を変更するにはキャンセルしてください。',
       /**
+       * Title of the modal shown when an entry added from a budget is dated outside that budget, so the budget doesn't count it
+       */
+      outsideBudgetTitle: '予算の期間外',
+      /**
+       * Paragraph of the modal shown when an entry added from a budget is dated outside that budget
+       */
+      outsideBudgetWarning:
+        '選んだ日付は予算の開始前または終了後なので、予算には集計されません。日付を変更するにはキャンセルしてください。',
+      /**
+       * Title of the modal shown when a new record is dated in the future, so it is planned instead of recorded
+       */
+      futureTitle: 'この日付は未来です',
+      /**
+       * Paragraph of the modal shown when a new record is dated in the future, so it is planned instead of recorded
+       */
+      futureWarning:
+        '選んだ日付は未来なので、記録ではなく予定支払いとして保存されます。日付を変更するにはキャンセルしてください。',
+      /**
        * Paragraph of the modal confirming the deletion of a planned payment, where the records it already produced stay
        */
       deletePlannedWarning:
         'この予定支払いは、このウォレットを持つすべてのデバイスで削除されます。作成済みの記録は残ります。',
+      /**
+       * Label of the button deleting a planned payment, and title of the modal confirming it
+       */
+      deletePlanned: '予定支払いを削除',
+      /**
+       * Title of the error notification shown when the planned payment could not be deleted
+       */
+      deletePlannedFailed: '予定支払いを削除できませんでした',
+    },
+    recordShares: {
+      /**
+       * Label of the list of people a record is split with, each owing part of it or having paid part of it
+       */
+      title: '分け合う相手',
+      /**
+       * Title of the picker choosing the person, a debt, a share of the record is with
+       */
+      person: '相手',
+      /**
+       * Button in the person picker creating a new debt with the name typed in the search, interpolated as {payee}
+       */
+      createDebt: '「{payee}」さんとの新しい債務',
+      /**
+       * Accessible name of the amount of a share. Its placeholder is the currency code
+       */
+      amount: '金額',
+      /**
+       * Option of a share where the person owes the user that amount, as they paid it for them
+       */
+      owesMe: '相手が借りる',
+      /**
+       * Option of a share where the user owes the person that amount, as they paid it for the user
+       */
+      iOwe: '自分が借りる',
+      /**
+       * Accessible name and tooltip of the button removing a share
+       */
+      remove: '分担を削除',
+      /**
+       * Line under the shares giving the part of the total that is the user's own, interpolated as {amount}
+       */
+      part: 'あなたの負担:{amount}',
+      /**
+       * Button beside the user's part giving every share and the user's part the same amount
+       */
+      splitEvenly: '均等に分ける',
+      /**
+       * Tooltip of the button splitting the total evenly. Warns that it replaces the amount of every share
+       */
+      splitEvenlyTooltip: 'あなたを含む全員に、合計を同じ金額で分けます',
+      /**
+       * Button adding a person to share the record with
+       */
+      add: '分ける',
+      /**
+       * Short error beside the title of the shares when one has no person or no amount above zero
+       */
+      incomplete: '相手または金額が未入力',
+      /**
+       * Short error beside the title of the shares when two of them are with the same person
+       */
+      twice: '同じ相手が重複',
+      /**
+       * Short error beside the title of the shares when what others owe the user is the whole amount or more, leaving the user no part
+       */
+      owedTooMuch: '相手の負担が大きすぎます',
+      /**
+       * Short error beside the title of the shares when what others paid for the user is more than the amount
+       */
+      paidTooMuch: '相手の支払額が多すぎます',
+      tip: {
+        /**
+         * Title of the tip shown once the user split a record with someone for the first time
+         */
+        title: '記録を分け合う',
+        /**
+         * Text of the tip on the shares of a record. "Owes me" and "I owe" are the two options of the select on each share
+         */
+        body: '友達2人との食事で90支払い、それぞれが3分の1をあなたに負担する場合:90の支出を1件記録し、各友達を「相手が借りる」で30ずつ追加します。カテゴリにはあなたの分担分だけが集計され、各友達の債務が増えます。「自分が借りる」はその逆で、友達があなたのピザを支払った場合や、あとで支払いを完了する購入に使います。',
+      },
     },
     recordItem: {
       /**
        * Screen reader text on a record created by a planned payment. Sighted users only see an icon
        */
       planned: '予定支払いから作成',
+      /**
+       * Screen reader text on a record that is someone's share of a record split with them. Sighted users only see an icon
+       */
+      share: '分け合った記録の分担分',
+      /**
+       * Screen reader text before the full amount shown under a split record's own part, the amount a bank statement shows
+       */
+      total: '分割前の全額',
     },
     recordRecurrenceModal: {
       /**
@@ -2108,12 +2871,95 @@ export default {
        * Badge counting the payments of one planned payment that have come due and are waiting for the user to confirm them
        */
       waiting: '{n}件待ち',
+      /**
+       * Badge on a planned payment whose payments become records on their own when their date passes. The user doesn't have to approve them
+       */
+      autoValidates: '自動承認',
     },
     filterBar: {
       /**
        * Tooltip of the button at the bottom of a list that opens the options to sort it
        */
       sort: '並べ替え',
+      /**
+       * Accessible name of the handle above the filter bar, which opens and closes the drawer holding the other filters
+       */
+      filters: 'フィルター',
+      /**
+       * Button at the end of the filter bar putting every filter but the span back to showing everything, the search included
+       */
+      clear: 'フィルターを解除',
+      /**
+       * Tooltip of the button at the end of a search box that empties it
+       */
+      clearSearch: '検索をクリア',
+    },
+    persistenceModal: {
+      /**
+       * Title of the modal shown after login or signup in the web app, before the app asks the browser to keep its data. Some browsers then ask the user whether to allow it
+       */
+      title: 'データの保存',
+      /**
+       * Text of the modal shown before the app asks the browser to keep its data
+       */
+      description:
+        'ディスクの空き容量が少なくなると、ブラウザがウォレットを削除してしまうことがあります。これを防ぐため、データを保持するようブラウザに要求します。続行をクリックすると、確認を求められる場合があります。',
+      /**
+       * Button of the modal that closes it, after which the browser may ask its question
+       */
+      continue: '続行',
+    },
+    tipHost: {
+      /**
+       * Accessible name of the button closing a tip, which then never shows again
+       */
+      close: 'ヒントを閉じる',
+      /**
+       * Button of every tip that stops showing tips until the user turns them back on in the settings
+       */
+      turnOff: 'ツアーをオフにする',
+      /**
+       * Button of a tip with several steps, going back to the previous step
+       */
+      back: '戻る',
+      /**
+       * Button of a tip with several steps, going to the next step
+       */
+      next: '次へ',
+      /**
+       * Button of the last step of a tip, closing it for good
+       */
+      gotIt: 'わかりました',
+      /**
+       * Title of the toast shown after the user turned tips off
+       */
+      turnedOff: 'ツアーをオフにしました',
+      /**
+       * Text of the toast shown after the user turned tips off
+       */
+      turnedOffDescription: '設定で再度オンにするか、最初からやり直せます。',
+    },
+    settingsTips: {
+      /**
+       * Title of the settings section about the tips that explain the app the first time the user meets a feature
+       */
+      title: 'ツアー',
+      /**
+       * Label of the switch turning every tip on or off
+       */
+      show: 'ツアーを表示',
+      /**
+       * Button that shows again every tip the user already closed, and turns tips back on
+       */
+      showAgain: 'ツアーを最初からやり直す',
+      /**
+       * Toast shown after the user asked to see every tip again. Each tip shows when the user next reaches what it explains
+       */
+      shownAgain: 'アプリを使うと、ツアーが最初から始まります',
+      /**
+       * Title of the error toast shown when the tip settings could not be saved
+       */
+      failed: 'ヒントの設定を保存できませんでした',
     },
     logoutModal: {
       /**
@@ -2131,7 +2977,7 @@ export default {
       deletion:
         'アカウントの支払いがないため、{date}に、サーバーに保存されたすべてのウォレットとともに削除されます。ウォレットをこのデバイスに残すには、代わりにオフライン版に切り替えてください。',
       rotating:
-        'このデバイスでウォレットの鍵をローテーション中です。今ログアウトすると破損します。完全なコピーを持つ別の信頼済みデバイスがある場合のみ復旧できます。',
+        'このデバイスはウォレットの鍵を置き換え中です。今ログアウトすると破損します。そのウォレットの完全なコピーを持つ別の信頼済みデバイスがある場合のみ復旧できます。',
       /**
        * Paragraph of the logout modal shown when changes are still waiting to be uploaded
        *
@@ -2151,11 +2997,11 @@ export default {
         /**
          * Shown under the name of a wallet whose key is being replaced by this device right now
          */
-        rotatingHere: '鍵のローテーション中...',
+        rotatingHere: '鍵を置き換え中...',
         /**
          * Shown under the name of a wallet whose key replacement was interrupted and waits to be continued on this device
          */
-        stuck: '鍵のローテーションが中断されました',
+        stuck: '鍵の置き換えが中断されました',
         /**
          * Shown under the name of a wallet the current user cannot open anymore, either because its owner took their access away or because the owner left the wallet
          */
@@ -2163,7 +3009,7 @@ export default {
         /**
          * Shown under the name of a wallet whose key is being replaced by its owner on another device
          */
-        rotating: '別のデバイスで鍵のローテーション中...',
+        rotating: '別のデバイスが鍵を置き換え中...',
         /**
          * Shown under the name of a wallet someone shared with the current user who the current user hasn't verified, or no longer has among their known users. Usually under a placeholder name, since neither the wallet's name nor who shared it can be shown
          */
@@ -2190,9 +3036,13 @@ export default {
          */
         openUnopened: 'このウォレットは開けません',
         /**
+         * Tooltip of the link of a wallet whose key is being replaced, on this device or another. It can be opened again once the replacement is done
+         */
+        openRotating: '鍵の置き換えが完了すると、このウォレットを開けます',
+        /**
          * Tooltip of the button that opens the modal to take over a key rotation another device started and never finished
          */
-        takeOverRotation: '鍵のローテーションを引き継ぐ',
+        takeOverRotation: '鍵の置き換えを引き継ぐ',
         /**
          * Tooltip of the button that opens the modal to rename a wallet and change it's currency
          */
@@ -2272,7 +3122,7 @@ export default {
           /**
            * Under the wallet file choice of the export modal
            */
-          description: 'アプリで再インポートできる完全なバックアップ',
+          description: 'アプリで再インポートできるファイル',
         },
         csv: {
           /**
@@ -2291,10 +3141,10 @@ export default {
          */
         all: 'ファイルにはすべての記録が1行ずつ入り、口座、カテゴリ、ラベルは名前で書き出されます。予定支払いや債務へのリンクは失われます。',
         /**
-         * Paragraph of the export modal, shown when exporting the records a filter narrows the wallet to as CSV, saying what the file holds
+         * Paragraph of the export modal opened from the records page, shown when exporting the records the page shows as CSV, saying what the file holds
          */
         filtered:
-          'ファイルにはここで選んだ記録が1行ずつ入り、口座、カテゴリ、ラベルは名前で書き出されます。',
+          'ファイルには表示中の記録が1行ずつ入り、口座、カテゴリ、ラベルは名前で書き出されます。',
       },
       descriptions: {
         /**
@@ -2302,10 +3152,32 @@ export default {
          */
         all: 'ファイルにはウォレットのすべて(記録、予定支払い、口座、カテゴリ、ラベル、債務)が入ります。',
         /**
-         * Paragraph of the export modal, shown when exporting the records a filter narrows the wallet to, saying what the file holds
+         * Paragraph of the export modal opened from the records page, shown when exporting the records the page shows, saying what the file holds
          */
         filtered:
-          'ファイルにはここで選んだ記録と、それらが参照するすべてが入ります。',
+          'ファイルには表示中の記録と、それらがリンクしているすべてが入ります。',
+      },
+      elsewhere: {
+        all: {
+          /**
+           * Line at the bottom of the export modal opened from the records page, which exports only the records the page shows. A link to the wallet list, which opens the export of the whole wallet, is interpolated as {page}
+           */
+          base: 'ウォレット全体をエクスポートするには、{page}に移動してください。',
+          /**
+           * Name of the link to the wallet list, interpolated at the bottom of the export modal
+           */
+          page: 'ウォレット一覧',
+        },
+        filtered: {
+          /**
+           * Line at the bottom of the export modal that exports the whole wallet. A link to the records page is interpolated as {page}
+           */
+          base: '一部の記録だけをエクスポートするには、{page}で絞り込んでからエクスポートしてください。',
+          /**
+           * Name of the link to the records page, interpolated at the bottom of the export modal
+           */
+          page: '記録ページ',
+        },
       },
       /**
        * Warning at the top of the export modal, shown when we can't confirm this device holds the whole wallet, whose name is interpolated as {name}, and couldn't download what may be missing, so the file may be incomplete
@@ -2386,6 +3258,25 @@ export default {
         tooLarge: 'このファイルは大きすぎて読み込めません',
       },
     },
+    importHistoryModal: {
+      /**
+       * Title of the modal confirming that the app forgets how the user set up past imports
+       */
+      title: 'インポート履歴を削除しますか?',
+      /**
+       * Paragraph of the modal saying what forgetting the import history changes
+       */
+      description:
+        '次にインポートするファイルは、もう一度設定が必要になります。インポート済みの記録はそのまま残ります。',
+      /**
+       * Label of the button confirming
+       */
+      forget: '削除',
+      /**
+       * Title of the error notification shown when the import history could not be forgotten
+       */
+      failed: 'インポート履歴を削除できませんでした',
+    },
     importRowsModal: {
       /**
        * Title of the import modal, followed by the name of the current step once the chosen file is ready
@@ -2398,9 +3289,9 @@ export default {
         'このMoney Managerのスプレッドシートには、繰り返しの取引と、別の通貨の口座への振替で加算される金額が含まれません。すべてを残すには、代わりにバックアップファイル(.mmbak)をインポートしてください。',
       steps: {
         /**
-         * Title of the import modal while the user says what each column of the file holds
+         * Title of the import modal while the user checks how we read the file, and answers what we couldn't detect
          */
-        columns: '列',
+        columns: 'ファイル',
         /**
          * Title of the import modal while the user maps the file's accounts, categories and labels to the wallet's
          */
@@ -2419,32 +3310,18 @@ export default {
        */
       stepNumber: '{step}({current}/{total})',
       /**
-       * Heading on the first step of the import modal, above the table where the user says what each column of the file holds
-       */
-      mappingTitle: '対応付け',
-      /**
        * Label of the field picking which sheet of a workbook to import
        */
       sheet: 'シート',
-      skipped: {
-        /**
-         * Shown on the second step of the import modal when it opened there, because a template the user saved before read the columns
-         */
-        mapping: 'テンプレートを使ったため、ステップ1をスキップしました。',
-        /**
-         * Shown on the third step of the import modal when it opened there, because a template the user saved before read the columns and every account, category and label
-         */
-        rows: 'テンプレートを使ったため、ステップ1と2をスキップしました。',
-      },
+      /**
+       * Shown on a step of the import modal when the app filled in the earlier steps from how the user set up a similar file before
+       */
+      skipped:
+        '以前に似たファイルをインポートしたことがあるため、前のステップを自動で入力しました。',
       /**
        * Label of the switch that picks a category for each row from its text and the wallet's history
        */
       autoCategorise: 'カテゴリを自動で選択',
-      /**
-       * Under the switch picking categories automatically
-       */
-      autoCategoriseDescription:
-        '同じ支払先で以前使ったカテゴリから、次にキーワードから選びます。それ以外の収入は「収入」に、購入のように見えるものは「返金」に、それ以外の支出は「未分類」に入ります。',
       /**
        * Shown when the columns hold no date or no amount yet, so the user can't go on
        */
@@ -2454,9 +3331,9 @@ export default {
        */
       unnamedAccount: 'インポートした口座',
       /**
-       * Shown when some picked rows have no category, because the wallet has no "Missing" category. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       * Shown when an account the import creates has a currency other than the wallet's, and the user hasn't given its exchange rate yet
        */
-      uncategorised: '{count}行のカテゴリを選択',
+      needsRates: '新しい通貨ごとに為替レートを入力してください。',
       /**
        * Label of the button going back one step
        */
@@ -2469,10 +3346,6 @@ export default {
        * Label of the button importing the picked rows. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
        */
       import: '{count}行をインポート',
-      /**
-       * Title of the notification shown once the rows are imported. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
-       */
-      imported: '{count}行をインポートしました',
       /**
        * Title of the error notification shown when the file could not be read or imported
        */
@@ -2498,17 +3371,51 @@ export default {
        */
       discard: '破棄',
       /**
-       * Above the tabs of the import's rows step, saying what will be imported and what is worth checking first. Categorised, Missing, Warnings and Skipped are the names of the tabs
+       * Above the tabs of the import's rows step, saying what will be imported and what is worth checking first. Warnings and Skipped are the names of tabs
        */
       rowsDescription:
-        '「スキップ」以外のすべての行がインポートされます。可能な限りカテゴリを選んでおいたので、残りは今でも後でも修正できます。インポート前に、気になる行は「警告」で、誤って除外した行は「スキップ」で確認してください。',
+        '選択した行はすべてインポートされます。カテゴリを判定できなかった行は「不明」に入り、インポート後に修正できます。気になる行は「警告」で、誤って除外された行は「スキップ」で確認してください。',
+    },
+    importCheck: {
+      /**
+       * Heading above the questions about the file that we could not answer by reading it
+       */
+      questionsTitle: 'いくつかの質問',
+      which: {
+        date: '日付はどの列にありますか?',
+        amount: '金額はどの列にありますか?',
+      },
+      /**
+       * Placeholder of the field picking a column of the file
+       */
+      pickColumn: '列を選択',
+      /**
+       * Label of the field picking how the file writes dates. Each option shows a date of the file read that way
+       */
+      dateOrder: '正しい日付はどれですか?',
+      /**
+       * Label of the field picking which mark separates the cents in the file's amounts. Each option shows an amount of the file read that way
+       */
+      decimal: '正しい金額はどれですか?',
+      /**
+       * Heading above the first rows of the file, shown as the file writes them
+       */
+      previewTitle: 'プレビュー',
+      /**
+       * Under the heading of the preview, saying it shows only the first rows of the file, so the user can tell the file holds what they expect. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      previewDescription:
+        'ファイルの最初の{count}行です。内容が想定どおりか確認してください。',
+      /**
+       * Button showing every setting of how we read the file: the sheet, the header row, the formats and what each column holds
+       */
+      advanced: '詳細設定',
     },
     importColumns: {
       /**
-       * Above the columns of the file
+       * Label of the switch that offers every kind of content for each column, not only those its values look like
        */
-      description:
-        '最適な設定を自動で選びました。列が正しく対応しているか確認してください。「無視」にした列はインポートされません。',
+      allRoles: 'すべての列の種類を表示',
       /**
        * Shown above a column whose file has no header, with the column's position as {position}
        */
@@ -2537,9 +3444,14 @@ export default {
        */
       smartImportTitle: 'スマートインポートの設定',
       /**
-       * Label of the field holding which row of the file names the columns
+       * Label of the number field saying how many rows at the top of the file come before the records, such as a title and the row naming the columns
        */
-      header: 'ヘッダー行',
+      header: 'スキップする行数',
+      /**
+       * Under the input of the number field saying how many rows at the top of the file come before the records
+       */
+      headerDescription:
+        'ファイルの先頭から何行が記録以外か(タイトルや列名の行など)。最後の行が列名になります。ファイルが記録から始まる場合は0にしてください。',
       /**
        * Label of the field picking in which order the file writes dates
        */
@@ -2561,18 +3473,30 @@ export default {
        * Label of the switch that reads the payee out of the description and removes card numbers and references from it
        */
       cleanText: '支払先と説明を分ける',
-      /**
-       * Under the switch finding the payee
-       */
-      cleanTextDescription:
-        '店名を支払先の欄に移し、説明からカード番号、参照番号、日付も取り除きます。オフにすると、上で選んだ元の列がそのまま説明になり、支払先は空になります。',
     },
     importMapping: {
       /**
        * Above the lists of accounts, categories and labels the file names
        */
       description:
-        '既存の項目に自動で対応付けました。正しく対応しているか確認してください。存在しない場合は、新規作成に設定できます。',
+        'ファイルの項目をウォレットの項目に対応付けました。正しくない対応は変更してください。',
+      /**
+       * Heading of the column listing the accounts, categories and labels as the file names them
+       */
+      inFile: 'ファイル内',
+      /**
+       * Heading of the column listing what each value of the file becomes in the wallet
+       */
+      inWallet: 'ウォレット内',
+      /**
+       * Heading of the exchange rates of the currencies new to the wallet, which the accounts the import creates hold
+       */
+      ratesTitle: '為替レート',
+      /**
+       * Under the heading of the exchange rates
+       */
+      ratesDescription:
+        'これらの口座は、ウォレットにとって新しい通貨を持っています。合計に反映されるよう、主要通貨での値を入力してください。',
       /**
        * Heading of the accounts the file names
        */
@@ -2600,23 +3524,19 @@ export default {
     },
     importRows: {
       tabs: {
-        categorised: '分類済み',
-        missing: '未分類',
+        toImport: 'インポート対象',
         warnings: '警告',
         skipped: 'スキップ',
       },
       hints: {
-        categorised:
-          '過去の記録とキーワードから選びました。おかしいものは変更してください。',
-        missing:
-          'カテゴリを選ぶと、その行はこの一覧から消えます。後で行う場合は、記録ページを「未分類」カテゴリで絞り込んでください。',
+        toImport:
+          '過去の記録ときーワードからカテゴリを選びました。正しくないものは変更してください。',
         warnings:
           '各行の理由を確認し、インポートしたくない行は外してください。',
         skipped: '読み取れない行を除き、必要なものを追加してください。',
       },
       empty: {
-        categorised: 'カテゴリのあるインポート対象の行はまだありません。',
-        missing: 'インポート対象のすべての行にカテゴリがあります!',
+        toImport: 'インポートされる行はありません。',
         warnings: '再確認が必要なインポート対象の行はありません!',
         skipped: 'すべての行がインポートされます!',
       },
@@ -2646,6 +3566,14 @@ export default {
        * Badge on a row dated in the future, imported as a planned payment that becomes a record on its date
        */
       planned: '予定',
+      /**
+       * Badge on a row paying an existing planned payment, whose name is interpolated as {planned}. Importing it confirms that payment
+       */
+      validates: '「{planned}」への支払い',
+      /**
+       * Under a row that may duplicate an existing record, followed by that record's amount. The record's date is interpolated as {date}, its payee or description as {text}
+       */
+      duplicateOf: '{date}の「{text}」と同様',
       /**
        * Badge on a row whose currency is not its account's
        */
@@ -2691,33 +3619,43 @@ export default {
     },
     walletShareModal: {
       /**
-       * Title of the modal that shares a wallet with a known user, where the name of the wallet is interpolated as {name}
+       * Title of the modal that shares a wallet with known users, where the name of the wallet is interpolated as {name}
        */
       title: '「{name}」を共有',
       /**
-       * Placeholder of the selector naming the known user to share the wallet with
+       * Shown in place of the list of people a wallet is shared with, when the owner shared it with nobody
        */
-      peer: '既知のユーザー',
+      empty: '誰とも共有していません',
       /**
-       * Option of the known user selector, where the name the current user gave the known user is interpolated as {nickname} and the version of their verified keys as {version}
+       * Button under the list of people a wallet is shared with, shown when every known user of the current user already has access or they have none. Opens the page where they add one
        */
-      peerOption: '{nickname}(バージョン{version})',
+      addPeer: '新しいユーザーを確認',
       /**
-       * Shown instead of the sharing form when the current user has no known user to share the wallet with
+       * Button under the list of people the wallet is shared with, opening a form to share it with one more known user
        */
-      noPeers: '先に、あいさつリンクで既知のユーザーを追加してください。',
+      add: '既知のユーザーと共有',
       /**
-       * Tooltip of the button that submits the sharing form
+       * Tooltip of the icon button that takes the access of a known user to the wallet away
        */
-      shareTooltip: 'この既知のユーザーに、選んだアクセス権を付与します',
+      revoke: 'アクセスを取り消す',
       /**
-       * Tooltip of the button that takes the access of a known user away
+       * Notification shown once the owner changed the access level of a known user in the list, where the nickname of the known user is interpolated as {nickname} and the new access level, worded as general.accessLevel, as {level}
        */
-      revokeTooltip: 'このユーザーのウォレットへのアクセスを取り消します',
+      levelChanged: '「{nickname}」さん:アクセスを「{level}」に設定しました',
       /**
        * Title of the error notification shown when the wallet could not be shared
        */
       failed: '共有できませんでした',
+    },
+    walletShareFormModal: {
+      /**
+       * Title of the modal sharing a wallet with one more known user
+       */
+      title: '既知のユーザーと共有',
+      /**
+       * Placeholder of the selector naming the known user to share the wallet with, and title of its list. It only lists known users who don't have access yet
+       */
+      peer: '既知のユーザーを選択',
     },
     walletDeleteModal: {
       /**
@@ -2763,6 +3701,11 @@ export default {
       revoking:
         'チェックを外した全員は「{name}」にアクセスできなくなり、ウォレットには新しい鍵が設定されます。既にデバイスにあるコピーは残りますが、以降の変更は受け取りません。',
       /**
+       * Paragraph of the access modal opened by revoking the only person a wallet is shared with, where the name of the wallet is interpolated as {name} and the name the user gave that person as {nickname}
+       */
+      revokingOne:
+        '「{nickname}」さんは「{name}」へのアクセスを失い、ウォレットには新しい鍵が設定されます。デバイスにあるコピーは残りますが、以降の変更は受け取りません。',
+      /**
        * Paragraph of the access modal opened by sharing again with a known user whose keys changed since they last had access, where the name of the wallet is interpolated as {name} and the nickname of that known user as {nickname}
        */
       sharing:
@@ -2774,10 +3717,6 @@ export default {
        */
       verify:
         'アクセスが残る全員のバージョンと確認日を確認してください。確認済みのバージョンと違う場合はキャンセルし、あいさつリンクで再確認してください。{more}',
-      /**
-       * Shown under the name of each known user in the access modal, where the version of their verified keys is interpolated as {version} and the date they were verified on as {verifiedAt}
-       */
-      verified: 'バージョン{version}、{verifiedAt}に確認',
       /**
        * Tooltip of the button that confirms taking access away
        */
@@ -2800,7 +3739,7 @@ export default {
       /**
        * Title of the modal asking the owner to confirm taking over a key rotation another device started and never finished
        */
-      title: '鍵のローテーションを引き継ぎますか?',
+      title: '鍵の置き換えを引き継ぎますか?',
       /**
        * Paragraph of the take over modal saying which wallet it is about, where the name of the wallet is interpolated as {name}
        */
@@ -2820,12 +3759,17 @@ export default {
       /**
        * Tooltip of the button that confirms taking over the key rotation
        */
-      takeOverTooltip:
-        'このデバイスが保持しているデータで鍵をローテーションします',
+      takeOverTooltip: 'このデバイスが保持しているデータで鍵を置き換えます',
       /**
        * Title of the error notification shown when the key rotation could not be taken over
        */
-      failed: 'ローテーションを引き継げませんでした',
+      failed: '鍵の置き換えを引き継げませんでした',
+    },
+    shareAccessLevel: {
+      /**
+       * Accessible name of the field choosing whether a known user can view or edit a wallet. Also read by screen readers as the title of its list of options on a touch screen
+       */
+      label: 'アクセスレベル',
     },
     pendingUploads: {
       /**
@@ -2848,6 +3792,10 @@ export default {
       nicknameTooltip:
         'このユーザーに最後に付けたニックネームです。一致しない場合は、何かがおかしい可能性があります。',
       /**
+       * Badge showing the version of a known user, a number that counts up each time the current user verifies them again
+       */
+      version: 'バージョン{version}',
+      /**
        * Tooltip when hovering the version of a known user, mentioning it should not decrease
        */
       versionTooltip:
@@ -2857,6 +3805,16 @@ export default {
        */
       dateTooltip:
         'このユーザーのこのバージョンを確認した日付です。一致しない場合は、何かがおかしい可能性があります。',
+      versionTip: {
+        /**
+         * Title of the tip on the version badge of a known user, shown the first time the user sees someone they verified
+         */
+        title: '確認バージョン',
+        /**
+         * Text of the tip on the version badge of a known user. Reverifying is checking again the identity of someone whose keys changed. A link to the documentation follows
+         */
+        body: 'この数字は、このユーザーを再確認するたびに増えます。減った場合は何かおかしなことが起きているため、共有しないでください。',
+      },
     },
     shareForgetModal: {
       /**
@@ -2910,7 +3868,7 @@ export default {
       /**
        * Progress shown while a wallet shared with the known user is given a new key, where the name of the wallet is interpolated as {name}, its place in the list as {current} and the length of the list as {total}
        */
-      rotating: '「{name}」をローテーション中({current}/{total})',
+      rotating: '「{name}」の鍵を置き換え中({current}/{total})',
       /**
        * Progress shown while a wallet the known user shared is removed from this device, where the name of the wallet is interpolated as {name}
        */
@@ -2962,11 +3920,11 @@ export default {
       /**
        * Progress shown while a wallet is given a new key, where the name of the wallet is interpolated as {name}, its place in the list as {current} and the length of the list as {total}
        */
-      rotating: '「{name}」をローテーション中({current}/{total})',
+      rotating: '「{name}」の鍵を置き換え中({current}/{total})',
       /**
        * Title of the error notification shown when a wallet could not be given a new key. The modal stays open so the user can try again, which carries on from where it stopped
        */
-      failed: '鍵のローテーションに失敗しました',
+      failed: '鍵の置き換えに失敗しました',
       /**
        * Tooltip of the button that confirms giving the wallets a new key
        */
@@ -3059,9 +4017,45 @@ export default {
     },
     navFeedback: {
       /**
-       * Tooltip of the header button shown during the open beta, which opens the support page in a new tab so the user can send feedback
+       * Tooltip of the header button shown during the open beta, which opens a modal explaining how to report a problem or send feedback
        */
       tooltip: 'ベータ期間中のご意見をお寄せください!',
+      /**
+       * Title of the modal the feedback button opens during the open beta
+       */
+      title: 'ベータ版のフィードバック',
+      /**
+       * First paragraph of the feedback modal, above its three steps
+       */
+      description:
+        'ベータ期間中にご協力いただき、ありがとうございます!問題が起きたら、すぐに次の手順を行ってください:',
+      /**
+       * First step of the feedback modal
+       */
+      screenshot: '問題が起きた画面のスクリーンショットを撮ります。',
+      /**
+       * Second step of the feedback modal, above the button that downloads the debug report. The report is a file listing what the app did lately and the state of the device's data, without its content
+       */
+      report:
+        'どのアカウントかがわかることを了承いただける場合は、デバッグレポートをダウンロードしてください。個人データは含まれませんが、どのアカウントがあなたのものかは判別できます。送信前に、内容をご自身で確認していただいて構いません。',
+      /**
+       * Label of the button in the feedback modal that downloads the debug report
+       */
+      download: 'デバッグレポートをダウンロード',
+      /**
+       * Third step of the feedback modal, above the button opening the support page
+       */
+      send: '両方をサポートに送り、何が起きたか、何をしたかを説明してください。',
+      wentWell:
+        '問題がありませんでしたか?それは良かったです!ご質問やご意見、機能のご要望もお気軽にお寄せください!',
+      /**
+       * Label of the button in the feedback modal that opens the support page in a new tab
+       */
+      contact: 'サポートに問い合わせ',
+      /**
+       * Title of the error notification shown when the debug report could not be built or saved. Its description says why
+       */
+      downloadFailed: 'デバッグレポートをダウンロードできませんでした',
     },
     navLogin: {
       /**
@@ -3632,23 +4626,71 @@ export default {
        */
       main: '主な具体的カテゴリ',
       /**
+       * Title of the chart comparing what each expense budget spent over the shown period with what it expected
+       */
+      budgets: '予算',
+      /**
+       * Bar of the budgets chart holding what the budget's records spent over the shown period
+       */
+      budgetSpent: '支出',
+      /**
+       * Bar of the budgets chart holding what the budget expected over the shown period
+       */
+      budgetExpected: '予算額',
+      /**
        * Shown in place of the charts when the period holds no expense
        */
       noExpenses: 'この期間に支出はありません',
+      tip: {
+        /**
+         * Title of the first step of the tip on the statistics page, pointing at the pie of expenses
+         */
+        pieTitle: 'スライスを開く',
+        /**
+         * Text of the first step of the tip on the statistics page, on the pie of expenses per category
+         */
+        pieBody: 'スライスをクリックすると、そのサブカテゴリを確認できます。',
+        /**
+         * Title of the second step of the tip on the statistics page, pointing at the select switching the pie between categories and labels
+         */
+        groupingTitle: 'ラベルごとの合計',
+        /**
+         * Text of the second step of the tip on the statistics page. A record has one category and any number of labels
+         */
+        groupingBody:
+          '円グラフをラベルに切り替えると、記録のカテゴリに関係なく、ラベルごとの合計を確認できます。',
+        /**
+         * Title of the third step of the tip on the statistics page, pointing at the pie again
+         */
+        adjustmentsTitle: '調整は除外されます',
+        /**
+         * Text of the third step of the tip on the statistics page. "Adjustments" is the category of the records the app creates when the user corrects an account's balance
+         */
+        adjustmentsBody:
+          '口座の現在残高を修正したときなどに作成される調整の記録は、統計に含まれません。',
+      },
     },
     statisticsProjections: {
       /**
-       * Title of the chart drawing what the planned payments of the period ahead come to, per category
+       * Title of the chart drawing what the planned payments and budgets come to until the end of the period ahead, per category
        */
       payments: '次の期間の支払い',
       /**
-       * Figure holding what every planned payment of the period ahead comes to
+       * Figure holding what every planned payment and budget comes to until the end of the period ahead
        */
-      plannedTotal: '予定',
+      plannedTotal: '見込み',
       /**
-       * Shown in place of the chart drawing what the planned payments of the period ahead come to, when nothing is planned for the period ahead
+       * Dataset of the payments chart holding what a budget still expects, after its records and planned payments. {name} is the name of the budget
        */
-      noPayments: '次の期間に予定はありません',
+      remaining: '「{name}」の予算残り',
+      /**
+       * Dataset of the payments chart holding records outside any running budget. {name} is the name of the category
+       */
+      recorded: '「{name}」の記録済み',
+      /**
+       * Shown in place of the chart drawing what the planned payments and budgets come to, when nothing is planned or budgeted for the period ahead
+       */
+      noPayments: '次の期間に予定や予算はありません',
       /**
        * Title of the chart drawing what the accounts would hold at the end of the period ahead
        */
@@ -3658,13 +4700,21 @@ export default {
        */
       starting: '現在',
       /**
-       * Bar of the chart drawing what the accounts would hold at the end of the period ahead, holding what the planned payments of the period ahead bring in
+       * Bar of the chart drawing what the accounts held at the end of the period ahead, once that period is over, holding what they held when it started
        */
-      income: '予定収入',
+      periodStart: '期間開始時点',
       /**
-       * Bar of the chart drawing what the accounts would hold at the end of the period ahead, holding what the planned payments of the period ahead take out
+       * Bar of the chart drawing what the accounts would hold at the end of the period ahead, holding what the planned payments and budgets bring in until then
        */
-      expense: '予定支出',
+      income: '見込み収入',
+      /**
+       * Bar of the chart drawing what the accounts would hold at the end of the period ahead, holding what the planned payments and budgets take out until then
+       */
+      expense: '見込み支出',
+      /**
+       * Accessible name of the line of the payments chart holding the income minus the expenses of each bar
+       */
+      net: '差引',
       /**
        * Bar of the chart drawing what the accounts would hold at the end of the period ahead, holding what the accounts would hold once the period ahead is over
        */
@@ -3758,7 +4808,12 @@ export default {
       /**
        * Paragraph of the modal warning that deleting a label removes it from records
        */
-      deleting: 'このラベルは、付いていた記録と予定支払いから外されます。',
+      deleting:
+        'このラベルは、付いていた記録、予定支払い、予算から外されます。',
+      /**
+       * Paragraph of the modal warning that deleting the label also deletes the budgets that only counted records with this label. {n} is the number of budgets
+       */
+      budgets: 'このラベルだけを集計していた{n}件の予算も削除されます。',
       /**
        * Title of the error notification shown when deleting the label fails
        */
@@ -3778,21 +4833,29 @@ export default {
        */
       failed: '債務を保存できませんでした',
     },
+    debtItem: {
+      /**
+       * Line under a debt's amount giving what is left once every planned payment on the debt is recorded, interpolated as {amount}
+       */
+      projected: '予定支払い後:{amount}',
+      /**
+       * Line under a debt's amount giving what is left once the planned payments of the next year are recorded, when some planned payments on the debt go on longer. The amount is interpolated as {amount}
+       */
+      projectedYear: '1年後:{amount}',
+    },
     unlockModal: {
       /**
-       * Title of the modal asking the user for their password to unlock their session
-       *
-       * The username is interpolated as {username}
-       */
-      title: 'ユーザー「{username}」のロックを解除',
-      /**
-       * Label of the button that submits the unlock form
+       * Title of the modal and label of the button that submits the unlock form
        */
       unlock: 'ロック解除',
       /**
        * Title of the error notification shown when the password does not unlock the session
        */
       failed: 'ロックを解除できませんでした',
+      /**
+       * Label of the password field. The username of the locked account is interpolated as {username}
+       */
+      password: '「{username}」のパスワード',
       /**
        * Tooltip of the button in the unlock modal that exports every wallet this device holds, for a user who forgot their password. The files hold only what the device downloaded, so some may be incomplete
        */
@@ -4213,11 +5276,6 @@ export default {
        * Shown after the name of a payment method in the tooltip of its logo, when this server isn't set up to take it
        */
       unavailable: '利用不可',
-      /**
-       * Shown in the top-up modal above the checkbox accepting the payment terms. We want to avoid the user loosing their account after they paid
-       */
-      saveCredentials:
-        'お支払い前に、ユーザー名とパスワードを必ず保存してください。',
       acceptTerms: {
         /**
          * Label of the checkbox in the deposit modal accepting the Payment Policy and giving up the EU right of withdrawal. We credit the payment as soon as it arrives, so the user can't withdraw afterwards

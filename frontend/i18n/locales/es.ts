@@ -38,6 +38,10 @@ export default {
      * Generic message for validating a field that has to be a number above zero, such as an exchange rate
      */
     positive: 'Debe ser un número mayor que 0',
+    /**
+     * Message for a date of a record that comes after the current moment. Only planned payments can be in the future
+     */
+    notFuture: 'No puede estar en el futuro',
   },
   errors: {
     /**
@@ -58,6 +62,11 @@ export default {
      */
     inviteInvalid:
       'Este enlace de invitación ya se usó, ha caducado o es para otro nombre de usuario. Pida uno nuevo.',
+    /**
+     * Shown when signing up during the open beta once every seat of it is taken. {date} is the launch date, when the open beta ends and signing up opens again
+     */
+    openBetaFull:
+      'Lo sentimos, todas las plazas de la beta abierta están ocupadas. ¡Vuelva el {date}, cuando se lance Naito Wallet!',
     /**
      * Shown when cancelling a Bitcoin top-up whose payment was already sent
      */
@@ -100,7 +109,7 @@ export default {
     peerKeysChanged:
       'Las claves de {nickname} cambiaron desde que las verificó. Verifíquelas de nuevo con un nuevo enlace de saludo.',
     /**
-     * Shown as a warning in the password change form and the modals that share, unshare or rotate wallets while the account has no time paid, and as an error when the server refuses one of these changes for that reason. The grace period after the paid time ends doesn't count
+     * Shown as an error when the server refuses to share a wallet, change the password or replace a wallet's key, because the account has no time paid. Also shown in the modals that unshare or rotate wallets, as the reason their confirmation is disabled. The grace period after the paid time ends doesn't count
      */
     paymentRequired:
       'Compartir carteras y cambiar su contraseña requieren tiempo en su cuenta.',
@@ -166,6 +175,15 @@ export default {
        */
       description:
         'Hasta el {date}, comunique cualquier problema o comentario con el botón de opinión de arriba a la izquierda. ¡Disfrute de Naito Wallet!',
+      /**
+       * Title of the toast shown once after signing up during the open beta, to an account that got free months
+       */
+      seatTitle: '¡Gracias por ser una de las primeras personas en probarlo!',
+      /**
+       * Body of the toast shown once after signing up during the open beta, to an account that got free months. The feedback button is a square icon button at the top of the screen, which opens the support page. {n} is how many months the account got for free, {date} is when the open beta ends
+       */
+      seatDescription:
+        'Como agradecimiento, su cuenta es gratis durante {n} mes. Hasta el {date}, comunique cualquier problema o comentario con el botón de opinión de arriba a la izquierda. | Como agradecimiento, su cuenta es gratis durante {n} meses. Hasta el {date}, comunique cualquier problema o comentario con el botón de opinión de arriba a la izquierda.',
     },
     updateToast: {
       /**
@@ -489,6 +507,27 @@ export default {
       description:
         'Puede que se haya eliminado o que el enlace sea incorrecto. Ábrala desde la lista de sus carteras.',
     },
+    walletRotating: {
+      /**
+       * Title of the toast shown when the user opens a wallet whose key is being replaced, on this device or another. The user is sent to the wallets overview at the same time
+       */
+      title: 'Esta cartera está recibiendo claves nuevas',
+      /**
+       * Description of the toast shown when the user opens a wallet whose key is being replaced. The user is sent to the wallets overview at the same time
+       */
+      description: 'Podrá abrirla de nuevo cuando termine el reemplazo.',
+    },
+    rotationsResumed: {
+      /**
+       * Title of the toast shown at startup when this device continues replacing the key of wallets, which a previous visit left unfinished, such as after a reload during a password change. It goes away once every replacement is done
+       */
+      title: 'Continuando el reemplazo de claves de las carteras',
+      /**
+       * Description of the toast shown at startup when this device continues replacing the key of wallets a previous visit left unfinished. It goes away once every replacement is done
+       */
+      description:
+        'Se interrumpió este dispositivo mientras daba claves nuevas a las carteras. Mantenga la app abierta hasta que termine.',
+    },
     debtNotFound: {
       /**
        * Title of the toast shown when the debt a link names doesn't exist on this device. The user is sent to the wallet's debts at the same time
@@ -511,6 +550,17 @@ export default {
       description:
         'Puede que se haya eliminado o que el enlace sea incorrecto. Ábralo desde la lista de pagos programados de la cartera.',
     },
+    budgetNotFound: {
+      /**
+       * Title of the toast shown when the budget a link names doesn't exist on this device. The user is sent to the wallet's budgets at the same time
+       */
+      title: 'Este presupuesto no existe',
+      /**
+       * Description of the toast shown when the budget a link names doesn't exist on this device. The user is sent to the wallet's budgets at the same time
+       */
+      description:
+        'Puede que se haya eliminado o que el enlace sea incorrecto. Ábralo desde la lista de presupuestos de la cartera.',
+    },
     /**
      * Placeholder and accessible name of the box the user types text to look for in, on the records and statistics pages
      */
@@ -519,6 +569,10 @@ export default {
      * Placeholder of a search field that narrows a list to what matches it
      */
     search: 'Buscar',
+    /**
+     * Placeholder of a search field that narrows a list to what matches it, and offers to create an item named after the search when nothing matches
+     */
+    searchOrCreate: 'Buscar o crear',
     /**
      * Option of a filter that leaves every item in the list
      */
@@ -543,12 +597,17 @@ export default {
      * A link to the Naito Wallet documentation about key rotations, named "Learn more", is interpolated as {more}
      */
     takeOverWarning:
-      'Asuma el control solo si el otro dispositivo se ha perdido. Si aún está rotando, espere. Al asumir el control se conserva solo lo que tiene este dispositivo, más lo que aún pueda abrir en el servidor. Los cambios que solo tiene el otro dispositivo se pierden para siempre. {more}',
+      'Asuma el control solo si el otro dispositivo se ha perdido. Si aún está reemplazando las claves, espere a que termine. Al asumir el control se conserva solo lo que tiene este dispositivo, más lo que aún pueda abrir en el servidor. Los cambios que solo tiene el otro dispositivo se pierden para siempre. {more}',
     /**
      * Label of the checkbox confirming the user understands the warning before taking over a key rotation another device started
      */
     takeOverUnderstand:
-      'Entiendo que los cambios que solo tiene el otro dispositivo y las filas ya rotadas que este dispositivo no tiene se pierden para siempre',
+      'Entiendo que los cambios que solo tiene el otro dispositivo y las filas que ya tienen la clave nueva pero no están en este dispositivo se pierden para siempre',
+    /**
+     * Shown in every modal whose confirmation gives wallets a new key, such as revoking access, forgetting a user or changing the password. Re-encrypting a wallet's rows takes longer the more it holds, and closing the app stops it until it is resumed
+     */
+    rotationDuration:
+      'Dar una clave nueva a las carteras tarda más cuanto más contienen, así que mantenga esto abierto hasta que termine.',
     /**
      * Label of the button that closes a modal showing information, where there is nothing to cancel
      */
@@ -575,13 +634,13 @@ export default {
     forget: 'Olvidar',
     accessLevel: {
       /**
-       * Access level that lets a known user read a wallet without changing it, shown in the list of people a wallet is shared with and as an option of the access level selector
+       * Access level that lets a known user see a wallet without changing it, shown in the list of people a wallet is shared with and as an option of the access level selector
        */
-      read: 'Puede leer',
+      read: 'Puede ver',
       /**
-       * Access level that lets a known user change a wallet, shown in the list of people a wallet is shared with and as an option of the access level selector
+       * Access level that lets a known user see and change a wallet, shown in the list of people a wallet is shared with and as an option of the access level selector
        */
-      write: 'Puede escribir',
+      write: 'Puede editar',
     },
     /**
      * Label of the button that confirms an action such as in a modal
@@ -612,7 +671,7 @@ export default {
      *
      * Check official documentation name in the corresponding language
      */
-    keyRotationsTooltip: 'Rotaciones de claves',
+    keyRotationsTooltip: 'Reemplazo de claves',
     /**
      * Tooltip of the link to the Naito Wallet documentation about what to do when the password is forgotten, in the signup form and in the password change form
      *
@@ -672,6 +731,22 @@ export default {
      * Label of every button that edits a category: a row of the category tree on the categories page, and the title and submit button of the modal it opens
      */
     editCategory: 'Editar categoría',
+    /**
+     * Button opening the form of a new budget, and title of that form
+     */
+    createBudget: 'Crear presupuesto',
+    /**
+     * Button opening the form of an existing budget, and title of that form
+     */
+    editBudget: 'Editar presupuesto',
+    /**
+     * Name of a budget counting every expense, when the user gave it no name and it has no category or label
+     */
+    allExpenses: 'Todos los gastos',
+    /**
+     * Name of a budget counting every income, when the user gave it no name and it has no category or label
+     */
+    allIncome: 'Todos los ingresos',
     /**
      * Label of every button that creates a debt: the one at the end of the debts page, and the title and submit button of the modal it opens
      */
@@ -744,9 +819,13 @@ export default {
      */
     color: 'Color',
     /**
-     * Label of the field naming who the money went to or came from, in the record and debt forms
+     * Label of the field naming who the money went to or came from, in the record form
      */
     payee: 'Beneficiario',
+    /**
+     * Label of the field naming who a debt is with, in the debt form and in the record form of an entry on a debt
+     */
+    person: 'Persona',
     /**
      * Label of the free text field describing a record or a debt
      */
@@ -783,6 +862,26 @@ export default {
      * Title of the error notification shown when the payments that have come due could not be recorded
      */
     materialiseFailed: 'No se pudieron registrar los pagos vencidos',
+    plannedTip: {
+      /**
+       * Title of the tip shown after the user saved their first planned payment, pointing at the menu entry that lists them
+       */
+      title: 'Guardado en Pagos programados',
+      /**
+       * Text of the tip on the "Planned payments" menu entry. Validating turns one occurrence of the planned payment into a record
+       */
+      body: 'Se convierte en un registro cuando usted lo registra, o por sí solo con "Validar automáticamente".',
+    },
+    categoriesLabelsTip: {
+      /**
+       * Title of the tip shown the first time the user opens the categories page or the labels page
+       */
+      title: 'Categorías y etiquetas',
+      /**
+       * Text of the tip on the categories and labels pages. A record has one category and any number of labels
+       */
+      body: 'Las categorías ordenan los registros. Las etiquetas acompañan a los registros entre categorías, como un viaje, un proyecto o un hábito.',
+    },
   },
   pages: {
     login: {
@@ -904,6 +1003,16 @@ export default {
        * Title of the error notification shown when a wallet could not be copied
        */
       forkFailed: 'Error al duplicar',
+      tip: {
+        /**
+         * Title of the tip on the only wallet of the home page, shown once the user has their first wallet
+         */
+        title: 'Su primera cartera',
+        /**
+         * Text of the tip on the only wallet of the home page, inviting the user to open it
+         */
+        body: '¡Enhorabuena por su primera cartera! Ábrala para añadir sus cuentas.',
+      },
     },
     share: {
       /**
@@ -1054,14 +1163,6 @@ export default {
         'Dejar de pagar y eliminar su cuenta. Sus carteras se quedan en este dispositivo',
       status: {
         /**
-         * Heading of the state of the user's account on the subscription page
-         */
-        title: 'Estado',
-        /**
-         * State of an account that never paid
-         */
-        never: 'Sin tiempo restante',
-        /**
          * State of an account with paid time left, where the last paid day is interpolated as {date}
          */
         paidUntil: 'Pagado hasta el {date}',
@@ -1071,9 +1172,9 @@ export default {
         expiredOn: 'El tiempo se agotó el {date}',
       },
       /**
-       * Tooltip of the button next to the account's state on the subscription page. The button opens the list of the user's automatic top-ups and pending payments
+       * Button under the account's state on the subscription page, shown while the user has automatic top-ups or pending payments. It opens their list
        */
-      pending: 'Ver recargas automáticas y pendientes',
+      pending: 'Recargas automáticas y pendientes',
       /**
        * Title of the error shown when the list of the user's top-ups could not be loaded on the subscription page
        */
@@ -1192,6 +1293,10 @@ export default {
           'Cambiar su contraseña volverá a cifrar todas sus carteras. Para recuperar el acceso, tendrá que enviar nuevos enlaces de saludo a todas las personas que comparten una cartera con usted',
         form: {
           /**
+           * Shown under the disabled username field of the change password form
+           */
+          usernameHelp: 'El nombre de usuario no se puede cambiar',
+          /**
            * Label of the current password field in the change password form
            */
           password: 'Contraseña actual',
@@ -1207,7 +1312,7 @@ export default {
            * Label of the checkbox to confirm the user understands that losing this device during the key rotation loses their data, in the change password form
            */
           understandRotation:
-            'Entiendo que si pierdo este dispositivo durante la rotación de la contraseña, perderé el acceso a todos mis datos aunque recuerde mis contraseñas, salvo que otro dispositivo de confianza tenga los datos sin conexión. Una rotación interrumpida siempre se puede reanudar.',
+            'Entiendo que si se pierde este dispositivo mientras se reemplazan mis claves, perderé el acceso a todos mis datos aunque recuerde mis contraseñas, salvo que otro dispositivo de confianza guarde los datos sin conexión. Un reemplazo de claves interrumpido siempre se puede reanudar.',
         },
         /**
          * Shown when the session does not trust the device, which cannot see the key rotations the password change is followed by through
@@ -1218,7 +1323,7 @@ export default {
          * Shown when a wallet is already getting a new key, whose key the password change would wrap for the new keys before its rows are re-encrypted
          */
         blockedRotating:
-          'Se está rotando la clave de una cartera. Espere a que termine antes de cambiar su contraseña.',
+          'Se está reemplazando la clave de una cartera. Espere a que termine antes de cambiar su contraseña.',
         /**
          * Progress prefix shown before the current step, where the current step number is interpolated as {current} and the total number of steps as {total}
          */
@@ -1234,7 +1339,7 @@ export default {
         /**
          * Progress shown while the rotation of a wallet another device started is taken over, before the password changes, where the name of the wallet is interpolated as {name}
          */
-        takingOver: 'Asumiendo la rotación de claves de "{name}"...',
+        takingOver: 'Asumiendo el reemplazo de claves de "{name}"...',
         /**
          * Title of the success notification shown once the password is changed
          */
@@ -1266,12 +1371,12 @@ export default {
            * Paragraph of the confirmation modal naming the wallets another device started giving a new key and never finished, whose rotation the password change takes over. The quoted names of the wallets are interpolated as {names}
            */
           takeOver:
-            'Otro dispositivo empezó a rotar las claves de {names} y no terminó. Cambiar su contraseña asume antes esa rotación.',
+            'Otro dispositivo empezó a reemplazar las claves de {names} y no terminó. Cambiar su contraseña asume antes ese reemplazo de claves.',
           /**
            * Paragraph of the confirmation modal naming the wallets another device is giving a new key that this device doesn't store, so the password change can't take their rotation over. Their ids are interpolated as {ids}
            */
           leftRotating:
-            'Otro dispositivo está rotando las claves de las carteras {ids}, y este dispositivo no las guarda. Siguen bloqueadas hasta que ese dispositivo termine.',
+            'Otro dispositivo está reemplazando las claves de las carteras {ids}, y este dispositivo no las guarda. Siguen bloqueadas hasta que ese dispositivo termine.',
         },
       },
       deleteAccount: {
@@ -1315,6 +1420,36 @@ export default {
        * Title of the records page of a wallet, also shown as label in the sidebar
        */
       'wallets-walletId-records': 'Registros',
+      /**
+       * Shown under the title of the records page in place of its dates when the page shows records of all time
+       */
+      allTime: 'Todo el historial',
+      /**
+       * Button at the bottom of the filter sheet of the records page, which opens the export modal for the records the page shows
+       */
+      export: 'Exportar los registros visibles',
+      /**
+       * Title of the alert shown on the records page after an import, until the user closes it. The number of rows imported is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      imported: '{count} fila importada | {count} filas importadas',
+      /**
+       * In the alert shown after an import, when some imported rows got no category, so they went under the "Missing" category. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      importedMissing:
+        'No pudimos elegir una categoría para {count} de ellas. | No pudimos elegir una categoría para {count} de ellas.',
+      /**
+       * In the alert shown after an import, when some imported rows are transfers whose other account the file doesn't name, so they went to "Outside", meaning out of the wallet. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      importedOutside:
+        '{count} transferencia quedó fuera de la cartera. Si fue a una de sus cuentas, edite el registro para elegirla. | {count} transferencias quedaron fuera de la cartera. Si fueron a otras de sus cuentas, edite los registros para elegirlas.',
+      /**
+       * Button of the alert shown after an import, filtering the records page to the imported transfers going outside the wallet
+       */
+      showOutside: 'Mostrar transferencias',
+      /**
+       * Button of the alert shown after an import, filtering the records page to the imported rows under the "Missing" category
+       */
+      showMissing: 'Mostrar faltantes',
     },
     'wallets-walletId-statistics': {
       /**
@@ -1349,6 +1484,10 @@ export default {
        * Title of the planned payments page of a wallet, also shown as label in the sidebar
        */
       'wallets-walletId-planned': 'Pagos programados',
+      /**
+       * Shown under the title of the planned payments page, saying the list has no span to choose: it holds every planned payment, whenever it falls due
+       */
+      showsAll: 'Los pagos programados de todos los periodos',
       /**
        * Shown in place of the list when the wallet has no planned payment
        */
@@ -1385,8 +1524,32 @@ export default {
          */
         ended: 'Ningún pago programado ha finalizado.',
       },
+      openTip: {
+        /**
+         * Title of the tip on the first planned payment of the list
+         */
+        title: 'Abrir un pago programado',
+        /**
+         * Text of the tip on the first planned payment of the list
+         */
+        body: 'Haga clic en un pago programado para ver sus detalles, sus próximas fechas y los registros que ya generó.',
+      },
+      formTip: {
+        /**
+         * Title of the tip on the date and repeat fields of the form, shown the first time the user creates a planned payment from this page
+         */
+        title: 'Una vez o repetido',
+        /**
+         * Text of the tip on the date and repeat fields of the form. The form is the one used for records everywhere in the app
+         */
+        body: 'Es el mismo formulario que el de los registros. Un pago programado puede ocurrir una vez en una fecha futura o repetirse.',
+      },
     },
     'wallets-walletId-planned-plannedId': {
+      /**
+       * Link under the planned payment to a debt it repays or adds to, with the person's name interpolated as {payee}
+       */
+      debt: 'Deuda con {payee}',
       /**
        * Title of the page of one planned payment of a wallet
        */
@@ -1411,6 +1574,10 @@ export default {
        * Shown under the date of the next payment, which has not come due yet
        */
       upcoming: 'Aún por llegar',
+      /**
+       * Shown under the date of the next payment of a planned payment that validates itself. That payment becomes a record on its own when its date passes
+       */
+      upcomingAuto: 'Se registrará automáticamente',
       /**
        * Shown under the date of a payment that has come due and is waiting for the user to confirm it
        */
@@ -1441,6 +1608,102 @@ export default {
        */
       unarchiveWarning:
         'La recurrencia ya no tendrá fecha de fin, así que se volverán a programar pagos. Podría crear muchos pagos nuevos pendientes de aprobación.',
+    },
+    'wallets-walletId-budgets': {
+      /**
+       * Title of the budgets page of a wallet, also shown as label in the sidebar
+       */
+      'wallets-walletId-budgets': 'Presupuestos',
+      /**
+       * Shown in place of the list when the wallet has no budget
+       */
+      empty: 'Esta cartera no tiene ningún presupuesto.',
+      /**
+       * Shown in place of the list when the wallet has budgets but none matches the search
+       */
+      noMatch: 'Ningún presupuesto coincide.',
+      emptyTab: {
+        /**
+         * Shown in place of the list when the wallet has budgets but all of them ended
+         */
+        active: 'Ningún presupuesto está activo.',
+        /**
+         * Shown in place of the list when the wallet has budgets but none of them ended
+         */
+        ended: 'Ningún presupuesto ha terminado.',
+      },
+      /**
+       * Tooltip of the button at the end of the budgets page that opens the form of a new budget
+       */
+      createTooltip:
+        'Fije cuánto espera gastar o recibir en una categoría o con ciertas etiquetas, de forma recurrente o para un periodo concreto',
+      /**
+       * Sort of the budgets by how much of the current period's amount they already spent or received
+       */
+      sortSpent: 'Gastado',
+    },
+    'wallets-walletId-budgets-budgetId': {
+      /**
+       * Title of the page of one budget
+       */
+      'wallets-walletId-budgets-budgetId': 'Presupuesto',
+      /**
+       * Heading of the chart of what the budget's past periods spent or received, against the amount each one expected
+       */
+      periods: 'Periodos anteriores',
+      /**
+       * Bars of the chart of the past periods: what the matching records came to in each period
+       */
+      spent: 'Registrado',
+      /**
+       * Line of the chart of the past periods: the amount each period expected
+       */
+      expected: 'Presupuestado',
+      /**
+       * Button before the dates of the shown period, which shows the period before it
+       */
+      older: 'Periodo anterior',
+      /**
+       * Button after the dates of the shown period, which shows the period after it
+       */
+      newer: 'Periodo siguiente',
+      /**
+       * Heading of the planned payments the budget counts
+       */
+      planned: 'Pagos programados',
+      /**
+       * Heading of the records the budget counts in the shown period
+       */
+      records: 'Registros de este periodo',
+      /**
+       * Shown in place of the records when the shown period has none the budget counts
+       */
+      noRecords: 'Nada registrado en este periodo.',
+      /**
+       * Floating button opening the form of a new planned payment counted in the budget
+       */
+      planPayment: 'Programar un pago',
+      /**
+       * Floating button deleting the budget, and title of the modal confirming it
+       */
+      delete: 'Eliminar presupuesto',
+      /**
+       * Body of the modal confirming the deletion of a budget
+       */
+      deleteWarning:
+        'Se eliminan el presupuesto y su historial. Sus registros se conservan.',
+      /**
+       * Second paragraph of the modal confirming the deletion of a budget. {link} is the endInsteadLink text, which opens the budget form
+       */
+      endInstead: 'Para conservar su historial, {link} en su lugar.',
+      /**
+       * Link of the endInstead paragraph, which closes the modal and opens the budget form
+       */
+      endInsteadLink: 'ponga una fecha de fin',
+      /**
+       * Error toast shown when the budget could not be deleted
+       */
+      deleteFailed: 'No se pudo eliminar el presupuesto',
     },
     'wallets-walletId-debts': {
       /**
@@ -1492,6 +1755,60 @@ export default {
        */
       createTooltip:
         'Haga un seguimiento del dinero que prestó o le prestaron hasta que se devuelva',
+      /**
+       * Button of the modal opened by "Create debt". Opens the form of a new record booked on a new debt, the money lent, borrowed or paid back
+       */
+      lend: 'Prestar o recibir en préstamo',
+      /**
+       * Tooltip of the "Lend or borrow money" button of the modal opened by "Create debt"
+       */
+      lendTooltip:
+        'Registre dinero que cambió de manos y abra una deuda para ello',
+      /**
+       * Button of the modal opened by "Create debt". Opens a picker of the records, then the chosen record's form, or a new one, with a share someone owes the user
+       */
+      split: 'Dividir un pago',
+      /**
+       * Tooltip of the "Split a payment" button of the modal opened by "Create debt"
+       */
+      splitTooltip: 'Registre un pago que comparte con otras personas',
+      /**
+       * Button of the modal opened by "Create debt". Opens a picker of the records, then the chosen record's form, or a new one, with a share the user owes for the whole amount
+       */
+      paidForMe: 'Alguien pagó por mí',
+      /**
+       * Tooltip of the "Someone paid for me" button of the modal opened by "Create debt"
+       */
+      paidForMeTooltip:
+        'Registre un pago que alguien hizo por usted y que ahora le debe',
+      /**
+       * First row of the picker opened by "Split a payment" or "Someone paid for me", opening the form of a new payment instead of a recorded one
+       */
+      newPayment: 'Nuevo pago',
+      /**
+       * Title of the picker of the records that can be split, opened by "Split an existing payment"
+       */
+      pickRecord: 'Elija el pago',
+      openTip: {
+        /**
+         * Title of the tip on the first debt of the list
+         */
+        title: 'Abrir una deuda',
+        /**
+         * Text of the tip on the first debt of the list
+         */
+        body: 'Haga clic en una deuda para ver sus registros, editarla o programar su devolución.',
+      },
+      formTip: {
+        /**
+         * Title of the tip on the record form, shown the first time the user adds a debt from this page
+         */
+        title: 'El mismo formulario que los registros',
+        /**
+         * Text of the tip on the record form opened from the debts page. The wallet overview is the wallet's home page, whose add button offers the same choices
+         */
+        body: 'Una deuda se compone de registros, así que a propósito es el mismo formulario. También puede añadir deudas desde la vista general de la cartera.',
+      },
     },
     'wallets-walletId-debts-debtId': {
       /**
@@ -1518,7 +1835,7 @@ export default {
        * Body of the modal confirming that a debt is closed
        */
       closeWarning:
-        'Todos los registros de la deuda se conservan, pero pasa a la sección "cerradas" aunque no esté saldada. Puede reabrirla más tarde.',
+        'Todos los registros de la deuda se conservan, pero pasa a la sección "cerradas" aunque no esté saldada. Se eliminan sus devoluciones programadas, y los pagos programados divididos con esta deuda dejan de sumarle. Puede reabrirla más tarde.',
       /**
        * Body of the modal confirming that a closed debt is opened again
        */
@@ -1527,6 +1844,60 @@ export default {
        * Title of the error notification shown when closing or reopening the debt fails
        */
       closeFailed: 'No se pudo cambiar la deuda',
+      /**
+       * Label of the button opening the form of a planned payment that pays the debt back, by default in full a month from now
+       */
+      planRepayment: 'Programar una devolución',
+      /**
+       * Heading of the planned payments that repay the debt or add to it, above the list of its records
+       */
+      planned: 'Programado',
+      /**
+       * Heading of the records of the debt, under its planned payments
+       */
+      records: 'Registros',
+      /**
+       * Title of the modal shown when the debt's balance just reached zero while repayments are still planned
+       */
+      settledTitle: 'Deuda saldada',
+      /**
+       * Body of the modal shown when the debt's balance just reached zero while repayments are still planned. {n} is how many are planned
+       */
+      settledQuestion:
+        'Esta deuda está saldada, pero aún hay una devolución programada. ¿Eliminarla? | Esta deuda está saldada, pero aún hay {n} devoluciones programadas. ¿Eliminarlas?',
+      /**
+       * Button of the modal shown when the debt is settled, keeping the planned repayments
+       */
+      keepRepayments: 'Mantener',
+      /**
+       * Button of the modal shown when the debt is settled, deleting the planned repayments
+       */
+      deleteRepayments: 'Eliminar',
+      /**
+       * Title of the error notification shown when deleting the planned repayments of a settled debt fails
+       */
+      deleteRepaymentsFailed:
+        'No se pudieron eliminar las devoluciones programadas',
+      tip: {
+        /**
+         * Title of the first step of the tip on a debt's page, pointing at the button editing the debt
+         */
+        editTitle: 'Editar la deuda',
+        /**
+         * Text of the first step of the tip on a debt's page. A debt is a list of records, each with a description of its own
+         */
+        editBody:
+          'Editar la deuda cambia su nombre y sus detalles, mientras que cada registro conserva su propia descripción.',
+        /**
+         * Title of the second step of the tip on a debt's page, pointing at the "Plan a repayment" button
+         */
+        planTitle: 'Programar una devolución',
+        /**
+         * Text of the second step of the tip on a debt's page, on the button that opens the form of a planned payment settling the debt
+         */
+        planBody:
+          'Programe la devolución de lo que queda de esta deuda, de una vez o en varios pagos.',
+      },
     },
     'wallets-walletId-categories': {
       /**
@@ -1541,6 +1912,10 @@ export default {
        * Shown in place of the tree when no category matches the search
        */
       noMatch: 'Ninguna categoría coincide.',
+      /**
+       * Heading of the section at the end of the categories page listing the categories the wallet needs, such as transfers and adjustments, which can't be deleted
+       */
+      needed: 'Necesarias para la cartera',
     },
     'wallets-walletId-labels': {
       /**
@@ -1563,9 +1938,9 @@ export default {
     },
     'wallets-walletId-import': {
       /**
-       * Title of the page of a wallet that imports files into it and exports it, also shown as label in the sidebar
+       * Title of the page of a wallet that imports files into it, also shown as label in the sidebar
        */
-      'wallets-walletId-import': 'Importar/Exportar',
+      'wallets-walletId-import': 'Importar',
       /**
        * Heading of the import section
        */
@@ -1586,6 +1961,19 @@ export default {
        * Name of the link to the home page, interpolated in the info box at the top of the import page
        */
       homePage: 'página de inicio',
+      /**
+       * Heading of the section about what the app remembers from past imports
+       */
+      historyTitle: 'Historial de importaciones',
+      /**
+       * Under the import history heading
+       */
+      historyDescription:
+        'La app recuerda cómo configuró cada tipo de archivo, en todas sus carteras, para que el siguiente archivo igual se importe aún mejor.',
+      /**
+       * Label of the button that opens the modal forgetting the import history
+       */
+      forgetHistory: 'Olvidar el historial de importaciones',
     },
   },
   components: {
@@ -1633,20 +2021,30 @@ export default {
        * Title of the error notification shown when the account could not be stored
        */
       failed: 'No se pudo guardar la cuenta',
+      rateTip: {
+        /**
+         * Title of the tip on the exchange rate field, shown the first time the user picks a currency other than the wallet's main one
+         */
+        title: 'Tipo de cambio',
+        /**
+         * Text of the tip on the exchange rate field and the button beside it, which looks the rate up online
+         */
+        body: 'Este tipo de cambio convierte el total de la cuenta a la moneda principal, y el botón de al lado lo busca por usted de forma anónima. Puede cambiarlo en cualquier momento. Cada transferencia conserva su propio tipo de cambio personalizado desde el día en que se hizo.',
+      },
     },
     busyIndicator: {
       /**
-       * Tooltip of the sync indicator in the header while the app is syncing data with the server
+       * Tooltip of the sync indicator in the header while the app is syncing data with the server, which the user knows as the cloud
        */
-      busy: 'Sincronizando',
+      busy: 'Sincronizando con la nube',
       /**
        * Tooltip of the sync indicator in the header while the app can't reach the server, so changes stay on this device until it can
        */
       offline: 'Sin conexión',
       /**
-       * Tooltip of the sync indicator in the header once everything is synced with the server
+       * Tooltip of the sync indicator in the header once everything is synced with the server, which the user knows as the cloud
        */
-      online: 'Al día',
+      online: 'Su dispositivo y la nube están sincronizados',
       /**
        * Tooltip of the sync indicator in the header when the account has no paid time left, but support lets it download for a while so the user can export their data. The changes made on this device don't upload
        */
@@ -1712,9 +2110,29 @@ export default {
       named:
         'La cartera necesita esta categoría y la app le pone el nombre, así que solo se pueden cambiar su color e icono.',
       /**
+       * Button beside the colour field of the category form, shown when the category's colour differs from the one of the category it sits under. Sets the colour to that one
+       */
+      parentColor: 'Usar el color de la categoría superior',
+      /**
        * Error toast shown when a category could not be saved
        */
       failed: 'No se pudo guardar la categoría',
+    },
+    categoryTreeNode: {
+      /**
+       * Tooltip of the button on a row of the categories page that creates a category inside that one
+       */
+      create: 'Añadir una subcategoría',
+      /**
+       * Tooltip of the lock shown in place of the delete button on a category the wallet needs, such as transfers or adjustments
+       */
+      needed:
+        'La cartera necesita esta categoría, así que no se puede eliminar',
+      /**
+       * Tooltip of the lock shown in place of the delete button on a category holding, somewhere under it, a category the wallet needs
+       */
+      holdsNeeded:
+        'Contiene una categoría que la cartera necesita, así que no se puede eliminar',
     },
     categoryIconPicker: {
       /**
@@ -1725,6 +2143,161 @@ export default {
        * Placeholder of the field searching the list of icons by their English name
        */
       search: 'Buscar iconos en inglés',
+      /**
+       * Hint below the icons found by a search, also shown alone when none matched. It suggests searching generic and alternative words. In the translations, keep the examples in English, as the icons can only be searched for in English
+       */
+      broader:
+        '¿No encuentra lo que busca? Pruebe con palabras genéricas o alternativas (photo en lugar de picture, bowl en lugar de food)',
+    },
+    budgetItem: {
+      /**
+       * What a budget spent or received in its current period, against what it expects. {spent} and {amount} are amounts
+       */
+      spent: '{spent} de {amount}',
+      /**
+       * Days left in the budget's current period. {n} is the number of days
+       */
+      daysLeft: 'Último día | Quedan {n} días',
+      /**
+       * Shown in place of the days left by a budget whose first period is yet to come. {date} is its start
+       */
+      startsOn: 'Empieza el {date}',
+      /**
+       * Shown in place of the days left by a budget whose last period is over. {date} is its end
+       */
+      endedOn: 'Terminó el {date}',
+      /**
+       * Shown in place of the days left when the user looks at a past period of a budget that goes on
+       */
+      past: 'Periodo pasado',
+      /**
+       * Shown under the progress of an expense budget that spent more than it expects. {amount} is how much more
+       */
+      over: '{amount} de más',
+      /**
+       * Shown under the progress of a budget that hasn't reached what it expects. {amount} is how much is missing
+       */
+      left: 'Faltan {amount}',
+      /**
+       * Shown under the progress of an income budget that received more than it expects. {amount} is how much more
+       */
+      extra: '{amount} extra',
+    },
+    budgetFormModal: {
+      kinds: {
+        /**
+         * Tab of the budget form for a budget counting expenses
+         */
+        expense: 'Gastos',
+        /**
+         * Tab of the budget form for a budget counting income
+         */
+        income: 'Ingresos',
+      },
+      /**
+       * Label of the field naming the budget
+       */
+      name: 'Nombre',
+      /**
+       * Help of the name field, which may stay empty
+       */
+      nameHelp:
+        'Opcional, por defecto el nombre de la categoría o las etiquetas',
+      /**
+       * Label of the field holding what the budget expects in each period
+       */
+      amount: 'Importe por periodo',
+      /**
+       * Help of the amounts of the budget, listed with the period each one starts from
+       */
+      amountHelp: 'Cada importe se aplica desde su periodo hasta el siguiente',
+      /**
+       * Period an amount applies from. {date} is the start of that period
+       */
+      from: 'Desde el {date}',
+      /**
+       * Accessible name of the field choosing the period a new amount applies from
+       */
+      period: 'Primer periodo',
+      /**
+       * Button inside an amount that fills it with what the matching records came to per period while that amount applies, over the last 12 months at most
+       */
+      average: 'Rellenar con la media de los registros que coinciden',
+      /**
+       * Button removing one amount. The amount before it then applies until the next one
+       */
+      deleteAmount: 'Eliminar importe',
+      /**
+       * Button adding an amount that applies from a period the user picks
+       */
+      addAmount: 'Añadir un importe',
+      /**
+       * Label of the field choosing the category the budget counts
+       */
+      category: 'Categoría',
+      /**
+       * Choice of the category field that counts records of every category
+       */
+      anyCategory: 'Cualquier categoría',
+      /**
+       * Help of the labels field
+       */
+      labelsHelp: 'Cuenta los registros con al menos una de ellas',
+      /**
+       * Label of the field holding the start of the budget's first period
+       */
+      start: 'Inicio',
+      /**
+       * Label of the field choosing how long each period of the budget lasts
+       */
+      repeats: 'Periodo',
+      /**
+       * Choice of the period field for a budget with a single period, from its start to its end, such as a trip
+       */
+      once: 'Una vez, hasta la fecha de fin',
+      periods: {
+        /**
+         * Choice of the period field. {n} is the number of days each period lasts
+         */
+        daily: 'Cada día | Cada {n} días',
+        /**
+         * Choice of the period field. {n} is the number of weeks each period lasts
+         */
+        weekly: 'Cada semana | Cada {n} semanas',
+        /**
+         * Choice of the period field. {n} is the number of months each period lasts
+         */
+        monthly: 'Cada mes | Cada {n} meses',
+        /**
+         * Choice of the period field. {n} is the number of years each period lasts
+         */
+        yearly: 'Cada año | Cada {n} años',
+      },
+      /**
+       * Accessible name of the field beside the period, holding how many days, weeks, months or years each period lasts
+       */
+      interval: 'Duración',
+      /**
+       * Label of the field holding the day the budget stops, excluded
+       */
+      end: 'Fin',
+      /**
+       * Error of the end field when it is not after the start
+       */
+      endBeforeStart: 'Debe ser posterior al inicio',
+      /**
+       * Label of the field holding the amount prefilled on the records added from the budget
+       */
+      recordValue: 'Importe por registro',
+      /**
+       * Help of the amount per record field
+       */
+      recordValueHelp:
+        'Se rellena en los registros que añada desde el presupuesto',
+      /**
+       * Error toast shown when the budget could not be saved
+       */
+      failed: 'No se pudo guardar el presupuesto',
     },
     categoryDeleteModal: {
       /**
@@ -1732,7 +2305,41 @@ export default {
        */
       title: '¿Eliminar la categoría "{name}"?',
       /**
-       * Label of the field choosing which category the records move to
+       * Shown in the delete modal above the list of the category's sub-categories, which are deleted with it
+       */
+      branch: 'También se eliminan sus subcategorías:',
+      /**
+       * Label of the field choosing where the records of the deleted category and its sub-categories go, when they hold records but no planned payment. {n} is the number of records
+       */
+      movingRecords: 'Su registro se mueve a | Sus {n} registros se mueven a',
+      /**
+       * Label of the field choosing where the planned payments of the deleted category and its sub-categories go, when they hold planned payments but no record. {n} is the number of planned payments
+       */
+      movingPlanned:
+        'Su pago programado se mueve a | Sus {n} pagos programados se mueven a',
+      /**
+       * Label of the field choosing where the budgets of the deleted category and its sub-categories go, when they hold budgets but no record or planned payment. {n} is the number of budgets
+       */
+      movingBudgets:
+        'Su presupuesto se mueve a | Sus {n} presupuestos se mueven a',
+      /**
+       * Label of the field choosing where the contents of the deleted category and its sub-categories go, when they hold several kinds of things. {contents} is a list of `records`, `planned` and `budgets`, such as "3 records and 1 budget"
+       */
+      movingSeveral: 'Sus {contents} se mueven a',
+      /**
+       * Number of records, inserted into `movingSeveral`. {n} is the number
+       */
+      records: '{n} registro | {n} registros',
+      /**
+       * Number of planned payments, inserted into `movingSeveral`. {n} is the number
+       */
+      planned: '{n} pago programado | {n} pagos programados',
+      /**
+       * Number of budgets, inserted into `movingSeveral`. {n} is the number
+       */
+      budgets: '{n} presupuesto | {n} presupuestos',
+      /**
+       * Title of the list choosing which category the records, planned payments and budgets move to
        */
       destination: 'Moverlos a',
       /**
@@ -1758,6 +2365,16 @@ export default {
          * Tooltip of the only account tile the page is narrowed to, and button replacing the new account button while the page is narrowed. Both widen the page back to every account
          */
         all: 'Mostrar todas las cuentas',
+      },
+      tip: {
+        /**
+         * Title of the tip on the button creating an account, shown while the wallet has none
+         */
+        title: 'Cree su primera cuenta',
+        /**
+         * Text of the tip on the button creating an account, saying what an account is
+         */
+        body: 'Una cuenta es donde está su dinero, como una cuenta bancaria, una tarjeta o efectivo. Los registros necesitan una.',
       },
     },
     overviewRecords: {
@@ -1795,6 +2412,28 @@ export default {
        * Placeholder and accessible name of the control narrowing the records to some of the wallet's labels
        */
       labels: 'Etiquetas',
+      /**
+       * Accessible name of the tabs narrowing the records to income, expenses or transfers
+       */
+      kind: 'Tipo de registros',
+      kinds: {
+        /**
+         * Tab showing every kind of record
+         */
+        all: 'Todos',
+        /**
+         * Tab showing only the records bringing money in, transfers left out
+         */
+        income: 'Ingresos',
+        /**
+         * Tab showing only the records taking money out, transfers left out
+         */
+        expense: 'Gastos',
+        /**
+         * Tab showing only the transfers, between the wallet's accounts or with the outside
+         */
+        transfer: 'Transferencias',
+      },
     },
     colorInput: {
       /**
@@ -1811,6 +2450,10 @@ export default {
        * Option of the currency picker using the currency the user typed, when the list doesn't have it. The typed currency is interpolated as {currency}
        */
       use: 'Usar {currency}',
+      /**
+       * Tooltip and accessible name of the button next to the currency picker, shown when the chosen currency is a custom one. It opens a modal to rename it or change its decimals
+       */
+      edit: 'Editar moneda',
     },
     currencyModal: {
       /**
@@ -1821,6 +2464,18 @@ export default {
        * Label of the field in the custom currency modal setting how many decimals the amounts of that currency show
        */
       decimalsLabel: 'Decimales',
+      /**
+       * Message under the fields of the custom currency modal, when the wallet already uses that currency. The currency's name before the edit is interpolated as {currency}
+       */
+      shared: 'Se aplica a todo lo de esta cartera en {currency}',
+      /**
+       * Error under the name field of the custom currency modal, when the name is a currency the wallet already uses or a standard one. The typed name is interpolated as {currency}
+       */
+      exists: '{currency} ya existe. Elíjala de la lista',
+      /**
+       * Title of the modal adding a currency that isn't in the list, such as a cryptocurrency or loyalty points, or renaming one
+       */
+      title: 'Moneda personalizada',
     },
     rateSearchButton: {
       /**
@@ -1904,6 +2559,10 @@ export default {
          * Option of the record form field choosing the kind of record, for money moving between two accounts, or in or out of the wallet without being earned or spent
          */
         transfer: 'Transferencia',
+        /**
+         * Option of the record form field choosing the kind of record, for an entry on a debt whose amount is fixed to bring the debt back to zero
+         */
+        settle: 'Saldar',
       },
       /**
        * Option of the recurrence dropdown making an entry a normal one-time entry
@@ -1942,6 +2601,10 @@ export default {
        */
       startDate: 'Fecha y hora de inicio',
       /**
+       * Label of the field holding when a one-time planned payment is due, as long as no recurrence is chosen
+       */
+      futureDate: 'Fecha y hora futuras',
+      /**
        * Description under the start date field while a planned payment is being edited, where leaving the field empty keeps the date it has
        */
       startDateHelp:
@@ -1960,9 +2623,9 @@ export default {
       badStartDateHelp:
         'Mover la fecha de inicio reprograma todos los pagos posteriores, así que debe ser posterior al último pago ya registrado. No se cambia nada de lo ya registrado.',
       /**
-       * Label of the button that books the entry on a debt, and title of the modal listing the debts to pick from
+       * Label of the button that books the entry on a debt, as money lent to or borrowed from someone, and title of the modal listing the debts to pick from
        */
-      linkDebt: 'Vincular a una deuda',
+      linkDebt: 'Prestar/Pedir prestado',
       /**
        * Tooltip of the disabled button that books the entry on a debt, shown when the entry is a transfer, which can't be booked on a debt
        */
@@ -1992,6 +2655,10 @@ export default {
        */
       validate: 'Registrar este pago',
       /**
+       * Title of the form, and label of the button opening it, when the next payment of a planned payment that validates itself is turned into a record before its date
+       */
+      validateEarly: 'Registrar este pago antes de tiempo',
+      /**
        * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
        */
       pastTitle: 'Esta fecha ya pasó',
@@ -2001,16 +2668,123 @@ export default {
       pastWarning:
         'La fecha que eligió ya pasó, así que se registrará como una entrada normal en lugar de programarse. Cancele para cambiar la fecha.',
       /**
+       * Title of the modal shown when an entry added from a budget is dated outside that budget, so the budget doesn't count it
+       */
+      outsideBudgetTitle: 'Fuera del presupuesto',
+      /**
+       * Paragraph of the modal shown when an entry added from a budget is dated outside that budget
+       */
+      outsideBudgetWarning:
+        'La fecha que eligió es anterior al inicio del presupuesto o posterior a su fin, así que el presupuesto no contará este registro. Cancele para cambiar la fecha.',
+      /**
+       * Title of the modal shown when a new record is dated in the future, so it is planned instead of recorded
+       */
+      futureTitle: 'Esta fecha está en el futuro',
+      /**
+       * Paragraph of the modal shown when a new record is dated in the future, so it is planned instead of recorded
+       */
+      futureWarning:
+        'La fecha que eligió está en el futuro, así que esto será un pago programado en lugar de un registro. Cancele para cambiar la fecha.',
+      /**
        * Paragraph of the modal confirming the deletion of a planned payment, where the records it already produced stay
        */
       deletePlannedWarning:
         'Este pago programado se eliminará en todos los dispositivos que tengan esta cartera. Las entradas que ya registró se conservan.',
+      /**
+       * Label of the button deleting a planned payment, and title of the modal confirming it
+       */
+      deletePlanned: 'Eliminar pago programado',
+      /**
+       * Title of the error notification shown when the planned payment could not be deleted
+       */
+      deletePlannedFailed: 'No se pudo eliminar el pago programado',
+    },
+    recordShares: {
+      /**
+       * Label of the list of people a record is split with, each owing part of it or having paid part of it
+       */
+      title: 'Dividir con',
+      /**
+       * Title of the picker choosing the person, a debt, a share of the record is with
+       */
+      person: 'Persona',
+      /**
+       * Button in the person picker creating a new debt with the name typed in the search, interpolated as {payee}
+       */
+      createDebt: 'Nueva deuda con {payee}',
+      /**
+       * Accessible name of the amount of a share. Its placeholder is the currency code
+       */
+      amount: 'Importe',
+      /**
+       * Option of a share where the person owes the user that amount, as they paid it for them
+       */
+      owesMe: 'me debe',
+      /**
+       * Option of a share where the user owes the person that amount, as they paid it for the user
+       */
+      iOwe: 'debo',
+      /**
+       * Accessible name and tooltip of the button removing a share
+       */
+      remove: 'Quitar la parte',
+      /**
+       * Line under the shares giving the part of the total that is the user's own, interpolated as {amount}
+       */
+      part: 'Su parte: {amount}',
+      /**
+       * Button beside the user's part giving every share and the user's part the same amount
+       */
+      splitEvenly: 'Dividir a partes iguales',
+      /**
+       * Tooltip of the button splitting the total evenly. Warns that it replaces the amount of every share
+       */
+      splitEvenlyTooltip:
+        'Dar a todas las personas, también a usted, la misma parte del total',
+      /**
+       * Button adding a person to share the record with
+       */
+      add: 'Dividir',
+      /**
+       * Short error beside the title of the shares when one has no person or no amount above zero
+       */
+      incomplete: 'Falta la persona o el importe',
+      /**
+       * Short error beside the title of the shares when two of them are with the same person
+       */
+      twice: 'La misma persona dos veces',
+      /**
+       * Short error beside the title of the shares when what others owe the user is the whole amount or more, leaving the user no part
+       */
+      owedTooMuch: 'Le deben demasiado',
+      /**
+       * Short error beside the title of the shares when what others paid for the user is more than the amount
+       */
+      paidTooMuch: 'Debe demasiado',
+      tip: {
+        /**
+         * Title of the tip shown once the user split a record with someone for the first time
+         */
+        title: 'Dividir un registro',
+        /**
+         * Text of the tip on the shares of a record. "Owes me" and "I owe" are the two options of the select on each share
+         */
+        body: 'Pagó 90 por una cena con dos amigos que le deben un tercio cada uno: registre un gasto de 90 y añada a cada amigo por 30 en "me debe". Solo su parte cuenta en la categoría, y la deuda de cada amigo sube. "debo" cubre lo contrario, como un amigo que paga su pizza o una compra que terminará de pagar más adelante.',
+      },
     },
     recordItem: {
       /**
        * Screen reader text on a record created by a planned payment. Sighted users only see an icon
        */
       planned: 'De un pago programado',
+      /**
+       * Screen reader text on a record that is someone's share of a record split with them. Sighted users only see an icon
+       */
+      share: 'Parte de un registro dividido',
+      /**
+       * Screen reader text before the full amount shown under a split record's own part, the amount a bank statement shows
+       */
+      total: 'Importe completo, antes de dividirlo',
     },
     recordRecurrenceModal: {
       /**
@@ -2117,12 +2891,96 @@ export default {
        * Badge counting the payments of one planned payment that have come due and are waiting for the user to confirm them
        */
       waiting: '{n} en espera | {n} en espera',
+      /**
+       * Badge on a planned payment whose payments become records on their own when their date passes. The user doesn't have to approve them
+       */
+      autoValidates: 'Validación automática',
     },
     filterBar: {
       /**
        * Tooltip of the button at the bottom of a list that opens the options to sort it
        */
       sort: 'Ordenar',
+      /**
+       * Accessible name of the handle above the filter bar, which opens and closes the drawer holding the other filters
+       */
+      filters: 'Filtros',
+      /**
+       * Button at the end of the filter bar putting every filter but the span back to showing everything, the search included
+       */
+      clear: 'Borrar filtros',
+      /**
+       * Tooltip of the button at the end of a search box that empties it
+       */
+      clearSearch: 'Borrar la búsqueda',
+    },
+    persistenceModal: {
+      /**
+       * Title of the modal shown after login or signup in the web app, before the app asks the browser to keep its data. Some browsers then ask the user whether to allow it
+       */
+      title: 'Conservación de los datos',
+      /**
+       * Text of the modal shown before the app asks the browser to keep its data
+       */
+      description:
+        'Su navegador podría decidir borrar sus carteras si se queda sin espacio en disco. Para evitarlo, ahora le pediremos que conserve sus datos. Algunos navegadores le pedirán permiso cuando haga clic en continuar.',
+      /**
+       * Button of the modal that closes it, after which the browser may ask its question
+       */
+      continue: 'Continuar',
+    },
+    tipHost: {
+      /**
+       * Accessible name of the button closing a tip, which then never shows again
+       */
+      close: 'Cerrar el consejo',
+      /**
+       * Button of every tip that stops showing tips until the user turns them back on in the settings
+       */
+      turnOff: 'Desactivar el recorrido',
+      /**
+       * Button of a tip with several steps, going back to the previous step
+       */
+      back: 'Atrás',
+      /**
+       * Button of a tip with several steps, going to the next step
+       */
+      next: 'Siguiente',
+      /**
+       * Button of the last step of a tip, closing it for good
+       */
+      gotIt: 'Entendido',
+      /**
+       * Title of the toast shown after the user turned tips off
+       */
+      turnedOff: 'Recorrido desactivado',
+      /**
+       * Text of the toast shown after the user turned tips off
+       */
+      turnedOffDescription:
+        'Puede volver a activarlo o reiniciarlo en la configuración.',
+    },
+    settingsTips: {
+      /**
+       * Title of the settings section about the tips that explain the app the first time the user meets a feature
+       */
+      title: 'Recorrido',
+      /**
+       * Label of the switch turning every tip on or off
+       */
+      show: 'Mostrar el recorrido',
+      /**
+       * Button that shows again every tip the user already closed, and turns tips back on
+       */
+      showAgain: 'Reiniciar el recorrido',
+      /**
+       * Toast shown after the user asked to see every tip again. Each tip shows when the user next reaches what it explains
+       */
+      shownAgain: 'El recorrido empezará de nuevo a medida que use la app',
+      /**
+       * Title of the error toast shown when the tip settings could not be saved
+       */
+      failed: 'No se pudo guardar la configuración de los consejos',
     },
     logoutModal: {
       /**
@@ -2140,7 +2998,7 @@ export default {
       deletion:
         'Su cuenta no está pagada, así que se eliminará el {date}, con todas las carteras guardadas en el servidor. Para conservar sus carteras en este dispositivo, pase mejor a la versión sin conexión.',
       rotating:
-        'La clave de una cartera se está rotando en este dispositivo. Cerrar sesión ahora la corrompería. Solo se podría recuperar si tiene otro dispositivo de confianza con una copia completa de esa cartera.',
+        'Este dispositivo está reemplazando la clave de una cartera. Cerrar sesión ahora la corrompería. Solo se podría recuperar si tiene otro dispositivo de confianza con una copia completa de esa cartera.',
       /**
        * Paragraph of the logout modal shown when changes are still waiting to be uploaded
        *
@@ -2161,11 +3019,11 @@ export default {
         /**
          * Shown under the name of a wallet whose key is being replaced by this device right now
          */
-        rotatingHere: 'Rotación de claves en curso...',
+        rotatingHere: 'Reemplazando las claves...',
         /**
          * Shown under the name of a wallet whose key replacement was interrupted and waits to be continued on this device
          */
-        stuck: 'La rotación de claves se interrumpió',
+        stuck: 'Se interrumpió el reemplazo de claves',
         /**
          * Shown under the name of a wallet the current user cannot open anymore, either because its owner took their access away or because the owner left the wallet
          */
@@ -2173,7 +3031,7 @@ export default {
         /**
          * Shown under the name of a wallet whose key is being replaced by its owner on another device
          */
-        rotating: 'Rotación de claves en curso en otro dispositivo...',
+        rotating: 'Otro dispositivo está reemplazando las claves...',
         /**
          * Shown under the name of a wallet someone shared with the current user who the current user hasn't verified, or no longer has among their known users. Usually under a placeholder name, since neither the wallet's name nor who shared it can be shown
          */
@@ -2200,9 +3058,14 @@ export default {
          */
         openUnopened: 'Esta cartera no se puede abrir',
         /**
+         * Tooltip of the link of a wallet whose key is being replaced, on this device or another. It can be opened again once the replacement is done
+         */
+        openRotating:
+          'Esta cartera se podrá abrir cuando se reemplacen sus claves',
+        /**
          * Tooltip of the button that opens the modal to take over a key rotation another device started and never finished
          */
-        takeOverRotation: 'Asumir la rotación de claves',
+        takeOverRotation: 'Asumir el reemplazo de claves',
         /**
          * Tooltip of the button that opens the modal to rename a wallet and change it's currency
          */
@@ -2282,7 +3145,7 @@ export default {
           /**
            * Under the wallet file choice of the export modal
            */
-          description: 'Una copia completa que la app puede volver a importar',
+          description: 'Un archivo que la app puede volver a importar',
         },
         csv: {
           /**
@@ -2301,10 +3164,10 @@ export default {
          */
         all: 'El archivo contiene todos los registros, uno por fila, con su cuenta, categoría y etiquetas escritas. Se pierden los vínculos con pagos programados y deudas.',
         /**
-         * Paragraph of the export modal, shown when exporting the records a filter narrows the wallet to as CSV, saying what the file holds
+         * Paragraph of the export modal opened from the records page, shown when exporting the records the page shows as CSV, saying what the file holds
          */
         filtered:
-          'El archivo contiene los registros que elija aquí, uno por fila, con su cuenta, categoría y etiquetas escritas.',
+          'El archivo contiene los registros que muestra la página, uno por fila, con su cuenta, categoría y etiquetas escritas.',
       },
       descriptions: {
         /**
@@ -2312,10 +3175,32 @@ export default {
          */
         all: 'El archivo contiene todo lo de la cartera: registros, pagos programados, cuentas, categorías, etiquetas y deudas.',
         /**
-         * Paragraph of the export modal, shown when exporting the records a filter narrows the wallet to, saying what the file holds
+         * Paragraph of the export modal opened from the records page, shown when exporting the records the page shows, saying what the file holds
          */
         filtered:
-          'El archivo contiene los registros que elija aquí y todo lo que nombran.',
+          'El archivo contiene los registros que muestra la página y todo aquello a lo que están vinculados.',
+      },
+      elsewhere: {
+        all: {
+          /**
+           * Line at the bottom of the export modal opened from the records page, which exports only the records the page shows. A link to the wallet list, which opens the export of the whole wallet, is interpolated as {page}
+           */
+          base: 'Para exportar la cartera entera, vaya a {page}.',
+          /**
+           * Name of the link to the wallet list, interpolated at the bottom of the export modal
+           */
+          page: 'la lista de carteras',
+        },
+        filtered: {
+          /**
+           * Line at the bottom of the export modal that exports the whole wallet. A link to the records page is interpolated as {page}
+           */
+          base: 'Para exportar solo algunos registros, fíltrelos en {page} y expórtelos desde allí.',
+          /**
+           * Name of the link to the records page, interpolated at the bottom of the export modal
+           */
+          page: 'la página de registros',
+        },
       },
       /**
        * Warning at the top of the export modal, shown when we can't confirm this device holds the whole wallet, whose name is interpolated as {name}, and couldn't download what may be missing, so the file may be incomplete
@@ -2397,6 +3282,25 @@ export default {
         tooLarge: 'Este archivo es demasiado grande para leerlo',
       },
     },
+    importHistoryModal: {
+      /**
+       * Title of the modal confirming that the app forgets how the user set up past imports
+       */
+      title: '¿Olvidar el historial de importaciones?',
+      /**
+       * Paragraph of the modal saying what forgetting the import history changes
+       */
+      description:
+        'Tendrá que configurar de nuevo los próximos archivos que importe. Los registros ya importados se quedan como están.',
+      /**
+       * Label of the button confirming
+       */
+      forget: 'Olvidar',
+      /**
+       * Title of the error notification shown when the import history could not be forgotten
+       */
+      failed: 'No se pudo olvidar el historial de importaciones',
+    },
     importRowsModal: {
       /**
        * Title of the import modal, followed by the name of the current step once the chosen file is ready
@@ -2409,9 +3313,9 @@ export default {
         'Esta hoja de cálculo de Money Manager omite las transacciones recurrentes y lo que una transferencia suma a una cuenta en otra moneda. Importe mejor su archivo de copia de seguridad (.mmbak) para conservarlo todo.',
       steps: {
         /**
-         * Title of the import modal while the user says what each column of the file holds
+         * Title of the import modal while the user checks how we read the file, and answers what we couldn't detect
          */
-        columns: 'Columnas',
+        columns: 'Su archivo',
         /**
          * Title of the import modal while the user maps the file's accounts, categories and labels to the wallet's
          */
@@ -2430,32 +3334,18 @@ export default {
        */
       stepNumber: '{step} ({current}/{total})',
       /**
-       * Heading on the first step of the import modal, above the table where the user says what each column of the file holds
-       */
-      mappingTitle: 'Asignación',
-      /**
        * Label of the field picking which sheet of a workbook to import
        */
       sheet: 'Hoja',
-      skipped: {
-        /**
-         * Shown on the second step of the import modal when it opened there, because a template the user saved before read the columns
-         */
-        mapping: 'Se omitió el paso 1 porque se usó una plantilla.',
-        /**
-         * Shown on the third step of the import modal when it opened there, because a template the user saved before read the columns and every account, category and label
-         */
-        rows: 'Se omitieron los pasos 1 y 2 porque se usó una plantilla.',
-      },
+      /**
+       * Shown on a step of the import modal when the app filled in the earlier steps from how the user set up a similar file before
+       */
+      skipped:
+        'Ya importó un archivo parecido antes, así que rellenamos los pasos anteriores automáticamente.',
       /**
        * Label of the switch that picks a category for each row from its text and the wallet's history
        */
       autoCategorise: 'Elegir categorías automáticamente',
-      /**
-       * Under the switch picking categories automatically
-       */
-      autoCategoriseDescription:
-        'Según las categorías que usó antes para el mismo beneficiario y luego según palabras clave. El resto del dinero que entra va a "Ingresos", o a "Reembolsos" si parece una compra, y el resto del que sale va a "Sin clasificar".',
       /**
        * Shown when the columns hold no date or no amount yet, so the user can't go on
        */
@@ -2465,10 +3355,9 @@ export default {
        */
       unnamedAccount: 'Cuenta importada',
       /**
-       * Shown when some picked rows have no category, because the wallet has no "Missing" category. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       * Shown when an account the import creates has a currency other than the wallet's, and the user hasn't given its exchange rate yet
        */
-      uncategorised:
-        'Elija una categoría para {count} fila | Elija una categoría para {count} filas',
+      needsRates: 'Indique el tipo de cambio de cada moneda nueva.',
       /**
        * Label of the button going back one step
        */
@@ -2481,10 +3370,6 @@ export default {
        * Label of the button importing the picked rows. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
        */
       import: 'Importar {count} fila | Importar {count} filas',
-      /**
-       * Title of the notification shown once the rows are imported. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
-       */
-      imported: '{count} fila importada | {count} filas importadas',
       /**
        * Title of the error notification shown when the file could not be read or imported
        */
@@ -2511,17 +3396,51 @@ export default {
        */
       discard: 'Descartar',
       /**
-       * Above the tabs of the import's rows step, saying what will be imported and what is worth checking first. Categorised, Missing, Warnings and Skipped are the names of the tabs
+       * Above the tabs of the import's rows step, saying what will be imported and what is worth checking first. Warnings and Skipped are the names of tabs
        */
       rowsDescription:
-        'Se importarán todas las filas salvo las Omitidas. Elegimos una categoría donde pudimos, y puede corregir el resto ahora o después. Antes de importar, revise Avisos por filas raras y Omitidas por filas que dejamos fuera por error.',
+        'Se importarán todas las filas elegidas. Las filas que no pudimos categorizar van a "Faltantes", y puede corregirlas después de la importación. Revise Avisos por filas raras y Omitidas por filas que dejamos fuera por error.',
+    },
+    importCheck: {
+      /**
+       * Heading above the questions about the file that we could not answer by reading it
+       */
+      questionsTitle: 'Unas cuantas preguntas',
+      which: {
+        date: '¿Qué columna contiene la fecha?',
+        amount: '¿Qué columna contiene el importe?',
+      },
+      /**
+       * Placeholder of the field picking a column of the file
+       */
+      pickColumn: 'Elija una columna',
+      /**
+       * Label of the field picking how the file writes dates. Each option shows a date of the file read that way
+       */
+      dateOrder: '¿Qué fecha es la correcta?',
+      /**
+       * Label of the field picking which mark separates the cents in the file's amounts. Each option shows an amount of the file read that way
+       */
+      decimal: '¿Qué importe es el correcto?',
+      /**
+       * Heading above the first rows of the file, shown as the file writes them
+       */
+      previewTitle: 'Vista previa',
+      /**
+       * Under the heading of the preview, saying it shows only the first rows of the file, so the user can tell the file holds what they expect. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      previewDescription:
+        'La primera {count} fila de su archivo, para comprobar que contiene lo que espera. | Las primeras {count} filas de su archivo, para comprobar que contienen lo que espera.',
+      /**
+       * Button showing every setting of how we read the file: the sheet, the header row, the formats and what each column holds
+       */
+      advanced: 'Avanzado',
     },
     importColumns: {
       /**
-       * Above the columns of the file
+       * Label of the switch that offers every kind of content for each column, not only those its values look like
        */
-      description:
-        'Intentamos elegir automáticamente los mejores parámetros. Compruebe que las columnas estén bien asignadas. Las columnas en "Ignorar" no se importan.',
+      allRoles: 'Mostrar todos los tipos de columna',
       /**
        * Shown above a column whose file has no header, with the column's position as {position}
        */
@@ -2550,9 +3469,14 @@ export default {
        */
       smartImportTitle: 'Opciones de importación inteligente',
       /**
-       * Label of the field holding which row of the file names the columns
+       * Label of the number field saying how many rows at the top of the file come before the records, such as a title and the row naming the columns
        */
-      header: 'Filas de encabezado',
+      header: 'Filas a omitir',
+      /**
+       * Under the input of the number field saying how many rows at the top of the file come before the records
+       */
+      headerDescription:
+        'Cuántas filas del principio de su archivo no son registros. La última de ellas nombra las columnas. Ponga 0 si su archivo empieza por registros.',
       /**
        * Label of the field picking in which order the file writes dates
        */
@@ -2574,18 +3498,30 @@ export default {
        * Label of the switch that reads the payee out of the description and removes card numbers and references from it
        */
       cleanText: 'Separar el beneficiario de la descripción',
-      /**
-       * Under the switch finding the payee
-       */
-      cleanTextDescription:
-        'Pasa el comercio al campo de beneficiario. También quita de la descripción números de tarjeta, referencias y fechas. Si se desactiva, se usa como descripción la columna elegida arriba tal cual y el beneficiario queda vacío.',
     },
     importMapping: {
       /**
        * Above the lists of accounts, categories and labels the file names
        */
       description:
-        'Intentamos asignar automáticamente a los elementos existentes. Compruebe que estén bien asignados. Si no existen, puede indicar que se creen.',
+        'Hemos emparejado los elementos de su archivo con los de su cartera. Cambie cualquier coincidencia que parezca incorrecta.',
+      /**
+       * Heading of the column listing the accounts, categories and labels as the file names them
+       */
+      inFile: 'En su archivo',
+      /**
+       * Heading of the column listing what each value of the file becomes in the wallet
+       */
+      inWallet: 'En su cartera',
+      /**
+       * Heading of the exchange rates of the currencies new to the wallet, which the accounts the import creates hold
+       */
+      ratesTitle: 'Tipos de cambio',
+      /**
+       * Under the heading of the exchange rates
+       */
+      ratesDescription:
+        'Estas cuentas tienen una moneda nueva en su cartera. Indique su valor en su moneda principal para que los totales cuadren.',
       /**
        * Heading of the accounts the file names
        */
@@ -2613,23 +3549,19 @@ export default {
     },
     importRows: {
       tabs: {
-        categorised: 'Clasificadas',
-        missing: 'Sin clasificar',
+        toImport: 'Por importar',
         warnings: 'Avisos',
         skipped: 'Omitidas',
       },
       hints: {
-        categorised:
-          'Las elegimos a partir de sus registros anteriores y de palabras clave. Cambie las que parezcan erróneas.',
-        missing:
-          'Al elegir una categoría, la fila sale de esta lista. Para hacerlo más tarde, filtre la página de registros por la categoría "Sin clasificar".',
+        toImport:
+          'Elegimos categorías a partir de sus registros anteriores y de palabras clave. Cambie las que parezcan incorrectas.',
         warnings:
           'Revise el motivo de cada fila y quite las que no quiera importar.',
         skipped: 'Añada las que quiera, salvo las filas ilegibles.',
       },
       empty: {
-        categorised: 'Ninguna fila por importar tiene categoría todavía.',
-        missing: '¡Todas las filas por importar tienen categoría!',
+        toImport: 'No se importará ninguna fila.',
         warnings: '¡Ninguna fila por importar necesita otra mirada!',
         skipped: '¡Se importarán todas las filas!',
       },
@@ -2659,6 +3591,14 @@ export default {
        * Badge on a row dated in the future, imported as a planned payment that becomes a record on its date
        */
       planned: 'Planificado',
+      /**
+       * Badge on a row paying an existing planned payment, whose name is interpolated as {planned}. Importing it confirms that payment
+       */
+      validates: 'Paga {planned}',
+      /**
+       * Under a row that may duplicate an existing record, followed by that record's amount. The record's date is interpolated as {date}, its payee or description as {text}
+       */
+      duplicateOf: 'Como {date}: {text}',
       /**
        * Badge on a row whose currency is not its account's
        */
@@ -2704,35 +3644,43 @@ export default {
     },
     walletShareModal: {
       /**
-       * Title of the modal that shares a wallet with a known user, where the name of the wallet is interpolated as {name}
+       * Title of the modal that shares a wallet with known users, where the name of the wallet is interpolated as {name}
        */
       title: 'Compartir "{name}"',
       /**
-       * Placeholder of the selector naming the known user to share the wallet with
+       * Shown in place of the list of people a wallet is shared with, when the owner shared it with nobody
        */
-      peer: 'Usuario conocido',
+      empty: 'No se ha compartido con nadie',
       /**
-       * Option of the known user selector, where the name the current user gave the known user is interpolated as {nickname} and the version of their verified keys as {version}
+       * Button under the list of people a wallet is shared with, shown when every known user of the current user already has access or they have none. Opens the page where they add one
        */
-      peerOption: '{nickname} (versión {version})',
+      addPeer: 'Verificar un usuario nuevo',
       /**
-       * Shown instead of the sharing form when the current user has no known user to share the wallet with
+       * Button under the list of people the wallet is shared with, opening a form to share it with one more known user
        */
-      noPeers:
-        'Primero añada a alguien a sus usuarios conocidos con su enlace de saludo.',
+      add: 'Compartir con un usuario conocido',
       /**
-       * Tooltip of the button that submits the sharing form
+       * Tooltip of the icon button that takes the access of a known user to the wallet away
        */
-      shareTooltip:
-        'Dar a este usuario conocido el acceso elegido a la cartera',
+      revoke: 'Revocar el acceso',
       /**
-       * Tooltip of the button that takes the access of a known user away
+       * Notification shown once the owner changed the access level of a known user in the list, where the nickname of the known user is interpolated as {nickname} and the new access level, worded as general.accessLevel, as {level}
        */
-      revokeTooltip: 'Quitar a este usuario el acceso a la cartera',
+      levelChanged: '{nickname}: acceso establecido en "{level}"',
       /**
        * Title of the error notification shown when the wallet could not be shared
        */
       failed: 'No se pudo compartir',
+    },
+    walletShareFormModal: {
+      /**
+       * Title of the modal sharing a wallet with one more known user
+       */
+      title: 'Compartir con un usuario conocido',
+      /**
+       * Placeholder of the selector naming the known user to share the wallet with, and title of its list. It only lists known users who don't have access yet
+       */
+      peer: 'Elija un usuario conocido',
     },
     walletDeleteModal: {
       /**
@@ -2778,6 +3726,11 @@ export default {
       revoking:
         'Todas las personas que desmarque pierden el acceso a "{name}", que recibe una clave nueva. Conservan la copia que ya tienen en su dispositivo y no reciben más cambios.',
       /**
+       * Paragraph of the access modal opened by revoking the only person a wallet is shared with, where the name of the wallet is interpolated as {name} and the name the user gave that person as {nickname}
+       */
+      revokingOne:
+        '"{nickname}" pierde el acceso a "{name}", que recibe una clave nueva. Conserva la copia que ya tiene en su dispositivo y no recibe más cambios.',
+      /**
        * Paragraph of the access modal opened by sharing again with a known user whose keys changed since they last had access, where the name of the wallet is interpolated as {name} and the nickname of that known user as {nickname}
        */
       sharing:
@@ -2789,10 +3742,6 @@ export default {
        */
       verify:
         'Compruebe la versión y la fecha de verificación de cada persona que conserva el acceso. Si alguna no es la versión que verificó, cancele y verifíquela de nuevo con un enlace de saludo. {more}',
-      /**
-       * Shown under the name of each known user in the access modal, where the version of their verified keys is interpolated as {version} and the date they were verified on as {verifiedAt}
-       */
-      verified: 'Versión {version}, verificada el {verifiedAt}',
       /**
        * Tooltip of the button that confirms taking access away
        */
@@ -2815,7 +3764,7 @@ export default {
       /**
        * Title of the modal asking the owner to confirm taking over a key rotation another device started and never finished
        */
-      title: '¿Asumir la rotación de claves?',
+      title: '¿Asumir el reemplazo de claves?',
       /**
        * Paragraph of the take over modal saying which wallet it is about, where the name of the wallet is interpolated as {name}
        */
@@ -2836,11 +3785,17 @@ export default {
        * Tooltip of the button that confirms taking over the key rotation
        */
       takeOverTooltip:
-        'Rotar la clave con los datos que tiene este dispositivo',
+        'Reemplazar la clave con los datos que tiene este dispositivo',
       /**
        * Title of the error notification shown when the key rotation could not be taken over
        */
-      failed: 'No se pudo asumir la rotación',
+      failed: 'No se pudo asumir el reemplazo de claves',
+    },
+    shareAccessLevel: {
+      /**
+       * Accessible name of the field choosing whether a known user can view or edit a wallet. Also read by screen readers as the title of its list of options on a touch screen
+       */
+      label: 'Nivel de acceso',
     },
     pendingUploads: {
       /**
@@ -2866,6 +3821,10 @@ export default {
       nicknameTooltip:
         'El apodo que eligió por última vez para este usuario. Si no coincide, algo no va bien.',
       /**
+       * Badge showing the version of a known user, a number that counts up each time the current user verifies them again
+       */
+      version: 'versión {version}',
+      /**
        * Tooltip when hovering the version of a known user, mentioning it should not decrease
        */
       versionTooltip:
@@ -2875,6 +3834,16 @@ export default {
        */
       dateTooltip:
         'La fecha en que verificó esta versión de este usuario. Si no coincide, algo no va bien.',
+      versionTip: {
+        /**
+         * Title of the tip on the version badge of a known user, shown the first time the user sees someone they verified
+         */
+        title: 'Versión de verificación',
+        /**
+         * Text of the tip on the version badge of a known user. Reverifying is checking again the identity of someone whose keys changed. A link to the documentation follows
+         */
+        body: 'Este número sube cada vez que vuelve a verificar a este usuario. No comparta con él si alguna vez baja, porque significa que algo no va bien.',
+      },
     },
     shareForgetModal: {
       /**
@@ -2928,7 +3897,7 @@ export default {
       /**
        * Progress shown while a wallet shared with the known user is given a new key, where the name of the wallet is interpolated as {name}, its place in the list as {current} and the length of the list as {total}
        */
-      rotating: 'Rotando "{name}", {current} de {total}',
+      rotating: 'Reemplazando la clave de "{name}", {current} de {total}',
       /**
        * Progress shown while a wallet the known user shared is removed from this device, where the name of the wallet is interpolated as {name}
        */
@@ -2981,11 +3950,11 @@ export default {
       /**
        * Progress shown while a wallet is given a new key, where the name of the wallet is interpolated as {name}, its place in the list as {current} and the length of the list as {total}
        */
-      rotating: 'Rotando "{name}", {current} de {total}',
+      rotating: 'Reemplazando la clave de "{name}", {current} de {total}',
       /**
        * Title of the error notification shown when a wallet could not be given a new key. The modal stays open so the user can try again, which carries on from where it stopped
        */
-      failed: 'Error en la rotación de claves',
+      failed: 'Error al reemplazar las claves',
       /**
        * Tooltip of the button that confirms giving the wallets a new key
        */
@@ -3078,9 +4047,45 @@ export default {
     },
     navFeedback: {
       /**
-       * Tooltip of the header button shown during the open beta, which opens the support page in a new tab so the user can send feedback
+       * Tooltip of the header button shown during the open beta, which opens a modal explaining how to report a problem or send feedback
        */
       tooltip: '¡Envíenos sus comentarios durante la beta!',
+      /**
+       * Title of the modal the feedback button opens during the open beta
+       */
+      title: 'Comentarios sobre la beta',
+      /**
+       * First paragraph of the feedback modal, above its three steps
+       */
+      description:
+        '¡Gracias por ayudarnos durante la beta! Justo después de que algo vaya mal:',
+      /**
+       * First step of the feedback modal
+       */
+      screenshot: 'Haga una captura de pantalla del problema.',
+      /**
+       * Second step of the feedback modal, above the button that downloads the debug report. The report is a file listing what the app did lately and the state of the device's data, without its content
+       */
+      report:
+        'Si acepta revelar cuál es su cuenta, descargue el informe de depuración. No contiene ningún dato personal, pero nos permite identificar cuál es su cuenta. Puede comprobar usted mismo lo que contiene antes de enviarlo.',
+      /**
+       * Label of the button in the feedback modal that downloads the debug report
+       */
+      download: 'Descargar el informe de depuración',
+      /**
+       * Third step of the feedback modal, above the button opening the support page
+       */
+      send: 'Envíe ambos a nuestro soporte y explique qué fue mal y qué hizo.',
+      wentWell:
+        '¿No fue nada mal? ¡Me alegra saberlo! También puede enviarnos sus preguntas, comentarios y peticiones de funciones.',
+      /**
+       * Label of the button in the feedback modal that opens the support page in a new tab
+       */
+      contact: 'Contactar con soporte',
+      /**
+       * Title of the error notification shown when the debug report could not be built or saved. Its description says why
+       */
+      downloadFailed: 'No se pudo descargar el informe de depuración',
     },
     navLogin: {
       /**
@@ -3651,23 +4656,71 @@ export default {
        */
       main: 'Principales categorías específicas',
       /**
+       * Title of the chart comparing what each expense budget spent over the shown period with what it expected
+       */
+      budgets: 'Presupuestos',
+      /**
+       * Bar of the budgets chart holding what the budget's records spent over the shown period
+       */
+      budgetSpent: 'Gastado',
+      /**
+       * Bar of the budgets chart holding what the budget expected over the shown period
+       */
+      budgetExpected: 'Presupuestado',
+      /**
        * Shown in place of the charts when the period holds no expense
        */
       noExpenses: 'No hay gastos en este periodo',
+      tip: {
+        /**
+         * Title of the first step of the tip on the statistics page, pointing at the pie of expenses
+         */
+        pieTitle: 'Abrir un sector',
+        /**
+         * Text of the first step of the tip on the statistics page, on the pie of expenses per category
+         */
+        pieBody: 'Haga clic en un sector para ver sus subcategorías.',
+        /**
+         * Title of the second step of the tip on the statistics page, pointing at the select switching the pie between categories and labels
+         */
+        groupingTitle: 'Totales por etiqueta',
+        /**
+         * Text of the second step of the tip on the statistics page. A record has one category and any number of labels
+         */
+        groupingBody:
+          'Cambie el gráfico a etiquetas para ver cuánto suma cada etiqueta, sea cual sea la categoría de sus registros.',
+        /**
+         * Title of the third step of the tip on the statistics page, pointing at the pie again
+         */
+        adjustmentsTitle: 'Los ajustes quedan fuera',
+        /**
+         * Text of the third step of the tip on the statistics page. "Adjustments" is the category of the records the app creates when the user corrects an account's balance
+         */
+        adjustmentsBody:
+          'Los registros de ajuste, como cuando corrige el saldo actual de sus cuentas, no se cuentan en las estadísticas.',
+      },
     },
     statisticsProjections: {
       /**
-       * Title of the chart drawing what the planned payments of the period ahead come to, per category
+       * Title of the chart drawing what the planned payments and budgets come to until the end of the period ahead, per category
        */
       payments: 'Pagos del próximo periodo',
       /**
-       * Figure holding what every planned payment of the period ahead comes to
+       * Figure holding what every planned payment and budget comes to until the end of the period ahead
        */
-      plannedTotal: 'Programado',
+      plannedTotal: 'Previsto',
       /**
-       * Shown in place of the chart drawing what the planned payments of the period ahead come to, when nothing is planned for the period ahead
+       * Dataset of the payments chart holding what a budget still expects, after its records and planned payments. {name} is the name of the budget
        */
-      noPayments: 'Nada programado para el próximo periodo',
+      remaining: '{name}, resto del presupuesto',
+      /**
+       * Dataset of the payments chart holding records outside any running budget. {name} is the name of the category
+       */
+      recorded: '{name}, registrado',
+      /**
+       * Shown in place of the chart drawing what the planned payments and budgets come to, when nothing is planned or budgeted for the period ahead
+       */
+      noPayments: 'Nada programado ni presupuestado para el próximo periodo',
       /**
        * Title of the chart drawing what the accounts would hold at the end of the period ahead
        */
@@ -3677,13 +4730,21 @@ export default {
        */
       starting: 'Ahora',
       /**
-       * Bar of the chart drawing what the accounts would hold at the end of the period ahead, holding what the planned payments of the period ahead bring in
+       * Bar of the chart drawing what the accounts held at the end of the period ahead, once that period is over, holding what they held when it started
        */
-      income: 'Ingresos programados',
+      periodStart: 'Inicio del periodo',
       /**
-       * Bar of the chart drawing what the accounts would hold at the end of the period ahead, holding what the planned payments of the period ahead take out
+       * Bar of the chart drawing what the accounts would hold at the end of the period ahead, holding what the planned payments and budgets bring in until then
        */
-      expense: 'Gastos programados',
+      income: 'Ingresos previstos',
+      /**
+       * Bar of the chart drawing what the accounts would hold at the end of the period ahead, holding what the planned payments and budgets take out until then
+       */
+      expense: 'Gastos previstos',
+      /**
+       * Accessible name of the line of the payments chart holding the income minus the expenses of each bar
+       */
+      net: 'Neto',
       /**
        * Bar of the chart drawing what the accounts would hold at the end of the period ahead, holding what the accounts would hold once the period ahead is over
        */
@@ -3778,7 +4839,12 @@ export default {
        * Paragraph of the modal warning that deleting a label removes it from records
        */
       deleting:
-        'La quita de los registros y pagos programados a los que estaba asociada.',
+        'La quita de los registros, pagos programados y presupuestos a los que estaba asociada.',
+      /**
+       * Paragraph of the modal warning that deleting the label also deletes the budgets that only counted records with this label. {n} is the number of budgets
+       */
+      budgets:
+        'También se elimina el presupuesto que solo contaba esta etiqueta. | También se eliminan los {n} presupuestos que solo contaban esta etiqueta.',
       /**
        * Title of the error notification shown when deleting the label fails
        */
@@ -3798,21 +4864,29 @@ export default {
        */
       failed: 'No se pudo guardar la deuda',
     },
+    debtItem: {
+      /**
+       * Line under a debt's amount giving what is left once every planned payment on the debt is recorded, interpolated as {amount}
+       */
+      projected: 'Tras lo programado: {amount}',
+      /**
+       * Line under a debt's amount giving what is left once the planned payments of the next year are recorded, when some planned payments on the debt go on longer. The amount is interpolated as {amount}
+       */
+      projectedYear: 'Tras 1 año: {amount}',
+    },
     unlockModal: {
       /**
-       * Title of the modal asking the user for their password to unlock their session
-       *
-       * The username is interpolated as {username}
-       */
-      title: 'Desbloquear al usuario "{username}"',
-      /**
-       * Label of the button that submits the unlock form
+       * Title of the modal and label of the button that submits the unlock form
        */
       unlock: 'Desbloquear',
       /**
        * Title of the error notification shown when the password does not unlock the session
        */
       failed: 'No se pudo desbloquear',
+      /**
+       * Label of the password field. The username of the locked account is interpolated as {username}
+       */
+      password: 'Contraseña de "{username}"',
       /**
        * Tooltip of the button in the unlock modal that exports every wallet this device holds, for a user who forgot their password. The files hold only what the device downloaded, so some may be incomplete
        */
@@ -3977,7 +5051,7 @@ export default {
        * Warning in the switch to offline modal, when we can't confirm this device holds all of some wallets, and couldn't download what may be missing. Their names are interpolated as {names}
        */
       incomplete:
-        'Puede que este dispositivo no tenga todo de {names} y no se pudo descargar lo que falte. Pase de todos modos para conservar lo que tiene.',
+        'Puede que este dispositivo no tenga todo de {names} y no se pudiera descargar lo que falte. Pase de todos modos para conservar lo que tiene.',
       /**
        * Label of the button that deletes the account and keeps the wallets on this device
        */
@@ -4234,11 +5308,6 @@ export default {
        * Shown after the name of a payment method in the tooltip of its logo, when this server isn't set up to take it
        */
       unavailable: 'No disponible',
-      /**
-       * Shown in the top-up modal above the checkbox accepting the payment terms. We want to avoid the user loosing their account after they paid
-       */
-      saveCredentials:
-        'Asegúrese de haber guardado su usuario y contraseña antes de pagar.',
       acceptTerms: {
         /**
          * Label of the checkbox in the deposit modal accepting the Payment Policy and giving up the EU right of withdrawal. We credit the payment as soon as it arrives, so the user can't withdraw afterwards
