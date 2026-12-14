@@ -34,7 +34,7 @@ create_role "$PROD_DB" "$PROD_PW"
 DEV_TOKEN=$(coolify app env list "$DEV_APP" --format json -s | python3 -c 'import sys, json; print(next(e["value"] for e in json.load(sys.stdin) if e["key"] == "ADMIN_TOKEN"))')
 test -n "$DEV_TOKEN"
 
-sudo install -d -m 0750 -o root -g 472 "$ROOT" "$ROOT/provisioning" "$ROOT/provisioning/datasources" "$ROOT/provisioning/dashboards" "$ROOT/dashboards"
+sudo install -d -m 0750 -o root -g 472 "$ROOT" "$ROOT/provisioning" "$ROOT/provisioning/datasources" "$ROOT/provisioning/dashboards" "$ROOT/provisioning/alerting" "$ROOT/dashboards"
 
 sudo install -m 0640 -o root -g 472 /dev/stdin "$ROOT/provisioning/datasources/naito.yaml" <<YAML
 apiVersion: 1

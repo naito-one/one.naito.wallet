@@ -1,0 +1,181 @@
+{
+  "apiVersion": 1,
+  "contactPoints": [
+    {
+      "orgId": 1,
+      "name": "Naito team",
+      "receivers": [
+        {
+          "uid": "naito-team-email",
+          "type": "email",
+          "settings": {
+            "addresses": "support@naito.one",
+            "singleEmail": true
+          }
+        }
+      ]
+    }
+  ],
+  "policies": [
+    {
+      "orgId": 1,
+      "receiver": "Naito team",
+      "group_by": ["alertname", "environment"],
+      "repeat_interval": "1d"
+    }
+  ],
+  "groups": [
+    {
+      "orgId": 1,
+      "name": "Naito Wallet",
+      "folder": "Naito Wallet",
+      "interval": "1m",
+      "rules": [
+        {
+          "uid": "wallet-dev-failures",
+          "title": "Wallet dev failed",
+          "condition": "C",
+          "for": "0s",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              },
+              "datasourceUid": "wallet-dev",
+              "model": {
+                "editorMode": "code",
+                "format": "table",
+                "rawQuery": true,
+                "rawSql": "SELECT source, status::text AS status, sum(count)::int AS failures FROM stats_failures\nWHERE day = (now() AT TIME ZONE 'utc')::date AND (status >= 500 OR source LIKE '% %') GROUP BY 1, 2",
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "refId": "B",
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                }
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [0]
+                    }
+                  }
+                ],
+                "refId": "C",
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                }
+              }
+            }
+          ],
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "labels": {
+            "environment": "dev"
+          },
+          "annotations": {
+            "summary": "{{ $labels.source }} failed {{ $values.B }} times today, with status {{ $labels.status }}. The count is per UTC day, so this resolves at midnight UTC, and alerts again the next day only if it fails again"
+          }
+        },
+        {
+          "uid": "wallet-dev-health",
+          "title": "Wallet dev unreachable",
+          "condition": "C",
+          "for": "3m",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              },
+              "datasourceUid": "wallet-dev-activity",
+              "model": {
+                "type": "json",
+                "source": "url",
+                "format": "table",
+                "parser": "backend",
+                "url": "/api/health",
+                "url_options": {
+                  "method": "GET"
+                },
+                "columns": [
+                  {
+                    "selector": "version",
+                    "text": "version",
+                    "type": "string"
+                  }
+                ],
+                "summarizeExpression": "count(version)",
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "refId": "B",
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                }
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "lt",
+                      "params": [1]
+                    }
+                  }
+                ],
+                "refId": "C",
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                }
+              }
+            }
+          ],
+          "noDataState": "Alerting",
+          "execErrState": "Alerting",
+          "labels": {
+            "environment": "dev"
+          },
+          "annotations": {
+            "summary": "/api/health has not answered for 3 minutes"
+          }
+        }
+      ]
+    }
+  ]
+}
