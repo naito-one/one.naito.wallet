@@ -12,7 +12,7 @@ import {
   SPANS,
   type Span,
 } from '~/lib/spans'
-import { type SelectItem } from '@nuxt/ui'
+import type { SelectItem } from '@nuxt/ui'
 import { openPicker } from '~/utils'
 
 const emit = defineEmits<{

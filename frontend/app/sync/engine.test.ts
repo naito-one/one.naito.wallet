@@ -15,7 +15,7 @@ import {
 import * as schema from '../db/schema'
 import { createTestDatabase, type TestDatabase } from '../db/testing'
 import type { sync } from '../lib/client'
-import { accountSuite, deriveAccountKeys } from '../lib/crypto/account'
+import { CURRENT_ACCOUNT_SUITE, deriveAccountKeys } from '../lib/crypto/account'
 import {
   grantMessage,
   grantSuite,
@@ -23,15 +23,7 @@ import {
   wrapDomainKey,
   type SignedGrant,
 } from '../lib/crypto/grant'
-import {
-  AES256GCMSIV,
-  CURRENT_AEAD_SUITE,
-  PRG,
-  HKDF_SHA512,
-  SCRYPT,
-} from '../lib/crypto/primitives'
-import { P521_ECDH, P521_ECDSA } from '../lib/crypto/publicKey'
-import { composeSuite } from '../lib/crypto/registry'
+import { AES256GCMSIV, CURRENT_AEAD_SUITE, PRG } from '../lib/crypto/primitives'
 import { claimWallet, endSession, startSession } from '../lib/session'
 import {
   forgetDomainKey,
@@ -497,21 +489,18 @@ const KEYS = deriveAccountKeys(
   new Uint8Array(32),
   'test',
   new Uint8Array(SALT_LENGTH),
-  accountSuite(SCRYPT, HKDF_SHA512, P521_ECDH, P521_ECDSA),
 )
 const PEER = '33333333-3333-4333-8333-333333333333'
 const PEER_KEYS = deriveAccountKeys(
   new Uint8Array(32).fill(1),
   'peer',
   new Uint8Array(SALT_LENGTH),
-  accountSuite(SCRYPT, HKDF_SHA512, P521_ECDH, P521_ECDSA),
 )
 // PEER's keys after changing their password
 const PEER_NEW_KEYS = deriveAccountKeys(
   new Uint8Array(32).fill(2),
   'peer',
   new Uint8Array(SALT_LENGTH),
-  accountSuite(SCRYPT, HKDF_SHA512, P521_ECDH, P521_ECDSA),
 )
 const SHARED_WALLET = '44444444-4444-4444-8444-444444444444'
 const JANUARY = new Date('2026-01-01T00:00:00.000Z')
@@ -674,7 +663,7 @@ function knownPeer(
     userId: PEER,
     signingPublicKey: PEER_KEYS.sign.publicKey,
     // only the signing suite is used
-    accountSuite: composeSuite(SCRYPT, HKDF_SHA512, P521_ECDH, P521_ECDSA),
+    accountSuite: CURRENT_ACCOUNT_SUITE.cipherSuite,
     nickname: 'Bob',
     verifiedAt: JANUARY,
     version: 1,

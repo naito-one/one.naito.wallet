@@ -12,7 +12,7 @@ import { walletContents } from '~/lib/wallet'
 import type { WalletItem } from '~/lib/walletItem'
 import { type ClientSyncTable, type Row } from '~/sync/registry'
 import { runAfterRedraw, saveFiles } from '~/utils'
-import { type RadioGroupItem } from '@nuxt/ui'
+import type { RadioGroupItem } from '@nuxt/ui'
 import { loggedOut } from '~/lib/session'
 
 const item = defineModel<WalletItem | null>({ required: true })

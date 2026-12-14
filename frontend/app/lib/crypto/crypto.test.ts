@@ -4,7 +4,6 @@ import {
   accountSuite,
   deriveAccountKeys,
   resolveAccountSuite,
-  resolveLoginSuite,
 } from './account'
 import {
   grantMessage,
@@ -13,18 +12,11 @@ import {
   unwrapDomainKey,
   wrapDomainKey,
 } from './grant'
-import {
-  ML_KEM_1024,
-  ML_KEM_1024_P521_QSF,
-  P521_ECDSA,
-  kemSuites,
-  signerSuites,
-} from './publicKey'
+import { ML_KEM_1024_P521_QSF, kemSuites, signerSuites } from './publicKey'
 import {
   CURRENT_AEAD_SUITE,
   CURRENT_KDF_SUITE,
   HKDF_SHA512,
-  SCRYPT,
   PRG,
   aeadSuites,
   kdfSuites,
@@ -77,26 +69,6 @@ describe('resolveAccountSuite', () => {
     expect(() =>
       resolveAccountSuite(composeSuite(HKDF_SHA512, HKDF_SHA512, crypt, sign)),
     ).toThrow(/hkdf-sha512/)
-  })
-})
-
-describe('resolveLoginSuite', () => {
-  // the server sends the suite at login. Accepting a weaker one would let the server downgrade the user's keys
-  it('refuses a KEM or a signer that is not hybrid', () => {
-    const { crypt, sign } = CURRENT_ACCOUNT_SUITE
-    expect(resolveLoginSuite(CURRENT_ACCOUNT_SUITE.cipherSuite)).toEqual(
-      CURRENT_ACCOUNT_SUITE,
-    )
-    expect(() =>
-      resolveLoginSuite(
-        accountSuite(SCRYPT, HKDF_SHA512, ML_KEM_1024, sign).cipherSuite,
-      ),
-    ).toThrow(/hybrid/)
-    expect(() =>
-      resolveLoginSuite(
-        accountSuite(SCRYPT, HKDF_SHA512, crypt, P521_ECDSA).cipherSuite,
-      ),
-    ).toThrow(/hybrid/)
   })
 })
 
@@ -177,6 +149,14 @@ describe('signerSuites', () => {
         expect(
           suite.Verify(sig, encode('grant Alice write access'), publicKey),
         ).toBe(false)
+      })
+
+      it('rejects a signature or a public key of the wrong length without throwing', () => {
+        const { publicKey, secretKey } = suite.KGenS(PRG(suite.lengths.seed))
+        const m = encode('grant Alice read access')
+        const sig = suite.Sign(m, secretKey)
+        expect(suite.Verify(sig.subarray(1), m, publicKey)).toBe(false)
+        expect(suite.Verify(sig, m, publicKey.subarray(1))).toBe(false)
       })
 
       it('derives the same key pair from the same seed', () => {

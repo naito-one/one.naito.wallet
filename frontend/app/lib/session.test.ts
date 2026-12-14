@@ -22,7 +22,6 @@ import { APIError, ErrCode, type users } from './client'
 import { NetworkError } from './errors'
 import { accountSuite, resolveAccountSuite } from './crypto/account'
 import { decodeGreeting, encodeGreeting } from './crypto/greeting'
-import { ML_KEM_1024 } from './crypto/publicKey'
 import {
   grantMessage,
   grantSuite,
@@ -71,7 +70,7 @@ import {
 } from './keyring'
 import { saveHomeSnapshot } from './homeSnapshot'
 import { recordFirstData, syncReminderDue } from './syncReminder'
-import { PRG } from './crypto/primitives'
+import { PRG, SCRYPT } from './crypto/primitives'
 import { MAX_CLOCK_SKEW } from './shared'
 import { DateTime, Duration } from 'luxon'
 
@@ -428,13 +427,19 @@ describe('login', () => {
     await signup(USERNAME, PASSWORD)
     await logout()
     const account = server.accounts.get(USERNAME)!
-    server.accounts.set(USERNAME, {
-      ...account,
-      cipherSuite: 'scrypt_hkdf-sha512_p521_p521',
-    })
 
-    await expect(login(USERNAME, PASSWORD)).rejects.toThrow(/hybrid/)
-    expect(session.value).toBeNull()
+    for (const cipherSuite of [
+      'scrypt_hkdf-sha512_ml-kem1024_ml-dsa87-p521-concat',
+      'scrypt_hkdf-sha512_p521_ml-dsa87-p521-concat',
+      'scrypt_hkdf-sha512_ml-kem1024-p521-qsf_ml-dsa87',
+      'scrypt_hkdf-sha512_ml-kem1024-p521-qsf_p521',
+    ]) {
+      server.accounts.set(USERNAME, { ...account, cipherSuite })
+      await expect(login(USERNAME, PASSWORD)).rejects.toThrow(
+        /Unsupported (KEM|signer) cipher suite/,
+      )
+      expect(session.value).toBeNull()
+    }
   })
 
   it('restarts the sync reminder from the next data stored without an account', async () => {
@@ -819,10 +824,10 @@ describe('acceptGreeting', () => {
 
     // the server publishes the peer's keys under another account suite
     const account = server.accounts.get(PEER_USERNAME)!
-    const { pbkdf, kdf, sign } = resolveAccountSuite(account.cipherSuite)
+    const { pbkdf, crypt, sign } = resolveAccountSuite(account.cipherSuite)
     server.accounts.set(PEER_USERNAME, {
       ...account,
-      cipherSuite: accountSuite(pbkdf, kdf, ML_KEM_1024, sign).cipherSuite,
+      cipherSuite: accountSuite(pbkdf, SCRYPT, crypt, sign).cipherSuite,
     })
     await expect(acceptGreeting(peer.link)).rejects.toMatchObject({
       i18n: 'greetingKeysMismatch',

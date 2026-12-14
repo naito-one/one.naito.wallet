@@ -2,6 +2,6 @@ allowBuilds:
   esbuild: true
   vue-demi: true
 minimumReleaseAgeExclude:
-  - '@rolldown/binding-darwin-arm64@1.2.7'
-  - '@rolldown/binding-linux-ppc64-gnu@1.2.7'
-  - '@rolldown/binding-linux-x64-gnu@1.2.7'
+  - '@rolldown/binding-darwin-arm64@1.4.0'
+  - '@rolldown/binding-linux-ppc64-gnu@1.4.0'
+  - '@rolldown/binding-linux-x64-gnu@1.4.0'

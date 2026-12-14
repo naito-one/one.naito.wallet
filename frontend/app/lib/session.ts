@@ -9,7 +9,6 @@ import {
   deriveAccountKeys,
   expandAccountKeys,
   resolveAccountSuite,
-  resolveLoginSuite,
   type AccountKeys,
   type AccountSuite,
 } from './crypto/account'
@@ -575,7 +574,7 @@ export async function signup(
  *
  * @param trusted True if the session and the local database outlive the tab
  * @returns When the open beta ends, or null outside it
- * @throws Error if the server sends a salt that isn't `SALT_LENGTH` bytes, or a suite `resolveLoginSuite` refuses
+ * @throws Error if the server sends a salt that isn't `SALT_LENGTH` bytes, or a suite `resolveAccountSuite` refuses
  */
 export async function login(
   username: string,
@@ -592,7 +591,7 @@ export async function login(
     new TextEncoder().encode(password),
     username,
     saltBytes,
-    resolveLoginSuite(cipherSuite),
+    resolveAccountSuite(cipherSuite),
   )
   const issued = await client.sessions.login({
     username,
@@ -927,16 +926,12 @@ export async function shareWallet(
  */
 export function issuedFor(grant: WalletGrant, peer: KnownUser): boolean {
   const { keys } = unlocked()
-  try {
-    return keys.suite.sign.Verify(
-      grant.signature,
-      // casting, because the signature is what makes the access level trustworthy
-      grantMessage(grant as SignedGrant, peer.signingPublicKey),
-      keys.sign.publicKey,
-    )
-  } catch {
-    return false
-  }
+  return keys.suite.sign.Verify(
+    grant.signature,
+    // casting, because the signature is what makes the access level trustworthy
+    grantMessage(grant as SignedGrant, peer.signingPublicKey),
+    keys.sign.publicKey,
+  )
 }
 
 /**

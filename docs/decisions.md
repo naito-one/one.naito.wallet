@@ -64,7 +64,9 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 ### Crypto-agility is carried in the data, not just the code
 
-**Rejected: naming only the current suite in the code.** Every stored ciphertext and key record carries a `cipherSuite`, so a suite can be replaced without a flag day and migration is incremental. Every alternative the proof of concept offered stays in the registries; deleting an entry is what retires a suite, a decision made on its own rather than as a side effect of adding a new default.
+**Rejected: naming only the current suite in the code.** Every stored ciphertext and key record carries a `cipherSuite`, so a suite can be replaced without a flag day and migration is incremental. Deleting an entry from a registry is what retires a suite, a decision made on its own rather than as a side effect of adding a new default.
+
+**Rejected: registering ML-KEM-1024, ML-DSA-87 or P-521 alone**, as the proof of concept offered. Every registered KEM and signer is hybrid, so no suite the server names, for a login or for a peer, resolves to keys that aren't post-quantum. ECDH over P-521 alone isn't a secure KEM either: its secret is the raw shared x coordinate, so the negated point is a second ciphertext for the same secret. And each half of a `combineSigners` signature verifies alone under its own algorithm, with the matching part of `PK_S`, so a registered `ml-dsa87` or `p521` signer would let the server present a hybrid account as a single-algorithm one.
 
 **Rejected: reusing one generic "hybrid" name** for both the KEM and the signer, as the proof of concept did. `ml-kem1024-p521-qsf` and `ml-dsa87-p521-concat` each name one construction, so a future differently-built pairing of the same algorithms gets its own name instead of silently replacing this one.
 
@@ -84,7 +86,7 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Rejected: read-aloud fingerprints (safety numbers)**, decimal or emoji, as the proof of concept implemented. We instead offer the full hash, with no manual comparison, through a link that can be either shared remotly or scanned in person. This is safer and simpler for users. Signal also stopped using the safety numbers since then.
 
-**Rejected: leaving the account suite out of `h`**, on the reasoning that the client fetches it from the server anyway. The server's answer is only its word until the link authenticates it, and the suite decides which scheme verifies the peer's signatures for as long as the known-users entry lasts. **Refusing a peer suite whose signer isn't hybrid**, as login does, was rejected as the only defence, since it holds only while no registered hybrid signer accepts another one's key bytes.
+**Rejected: leaving the account suite out of `h`**, on the reasoning that the client fetches it from the server anyway. The server's answer is only its word until the link authenticates it, and the suite decides which scheme verifies the peer's signatures for as long as the known-users entry lasts. **Registering only hybrid signers** was rejected as the only defence, since it holds only while no registered signer accepts another one's key bytes.
 
 **Rejected: storing a peer's fingerprint `h`** instead of their `PK_S`. `h` derives from the link's `salt_g` and a nickname the user can rename, so it can't be recomputed from a re-fetched key, and every re-check would repeat a memory-hard derivation to reach a comparison the key gives directly.
 

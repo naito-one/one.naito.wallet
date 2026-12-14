@@ -65,7 +65,7 @@ function temporary(path: string): boolean {
  */
 export function skipUnchangedFlushes(pg: PGlite) {
   const fs = pg.Module.FS
-  const idbfs = fs.filesystems.IDBFS as unknown as IdbfsInternals
+  const idbfs = pg.Module.IDBFS as unknown as IdbfsInternals
   // undefined until we see a first change. if PGlite stops going through these calls, we never skip a flush
   let changed: boolean | undefined
   let remote: RemoteSet | undefined
@@ -106,6 +106,10 @@ export function skipUnchangedFlushes(pg: PGlite) {
     }
   }
   const pathOf = (node: unknown) => fs.getPath(node as never)
+  // PGlite's types don't declare `getStreamChecked`. Emscripten's FS has it
+  const streams = fs as unknown as {
+    getStreamChecked(fd: number): { node: unknown }
+  }
 
   // every file system call that changes a file's content or timestamp, or adds or removes a file, by how it names the file
   const calls: Record<string, (...args: never[]) => string[]> = {
@@ -115,7 +119,7 @@ export function skipUnchangedFlushes(pg: PGlite) {
     truncate: (path: unknown) => [
       typeof path === 'string' ? path : pathOf(path),
     ],
-    ftruncate: (fd: number) => [pathOf(fs.getStreamChecked(fd).node)],
+    ftruncate: (fd: number) => [pathOf(streams.getStreamChecked(fd).node)],
     mknod: (path: string) => [path],
     mkdir: (path: string) => [path],
     symlink: (_target: string, path: string) => [path],

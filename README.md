@@ -40,6 +40,8 @@ encore run
 
 Runs against a local Postgres that Encore provisions automatically. `npm test` runs the suites that need no infrastructure, the sync engine's among them — fully isolated from Postgres and the Encore runtime. `encore test` runs those and the database suites, named `*.db.test.ts`, against a database of its own, separate from the one `encore run` uses.
 
+The Encore CLI refuses to run a project whose `encore.dev` package is newer than itself. CI installs the CLI named by the `ENCORE_CLI_VER` repository variable, so that variable, the package and your own CLI move together. We stay on Encore 1, which `encore version update` would leave for Encore 2, so install a version by name: `curl -L https://encore.dev/install.sh | bash -s -- <version>`.
+
 Frontend:
 
 ```bash
@@ -234,7 +236,7 @@ Deleting or rewriting a migration that has already run breaks every database tha
 
 ### Upgrading PGlite
 
-A new breaking version of PGlite can't open the data an older one wrote. Below 1.0 that is a new minor version, from 1.0 on a new major. The local database is named after the breaking version that writes it, `DB_NAME` in `frontend/app/db/name.ts`, and a test fails until `PGLITE_BREAKING_VERSION` there matches the installed package. Any other release needs nothing.
+A new breaking version of PGlite can't open the data an older one wrote. Below 1.0 that is a new minor version, from 1.0 on a new major. The local database is named after the breaking version that writes it, `DB_NAME` in `frontend/app/db/name.ts`, and a test fails until `PGLITE_BREAKING_VERSION` there matches the installed package. Any other release keeps the data, but can move the Emscripten internals that `frontend/app/db/idbfs.ts` replaces, which `idbfs.test.ts` covers.
 
 To move to a new breaking version, such as 0.5 to 0.6:
 

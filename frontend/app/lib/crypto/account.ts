@@ -1,7 +1,5 @@
 import { Buffer } from 'buffer'
 import {
-  hybridKemSuites,
-  hybridSignerSuites,
   kemSuites,
   signerSuites,
   type KemSuite,
@@ -57,20 +55,6 @@ export function resolveAccountSuite(cipherSuite: string): AccountSuite {
 }
 
 /**
- * Get the account suite the server sent before login (docs/security-whitepaper.md, Section 5.3)
- *
- * The KEM and the signer must be hybrid, so a malicious server can't make the client derive keys that aren't post-quantum
- *
- * @throws Error if the name isn't supported, or the KEM or the signer isn't hybrid
- */
-export function resolveLoginSuite(cipherSuite: string): AccountSuite {
-  const suite = resolveAccountSuite(cipherSuite)
-  resolveSuite(hybridKemSuites, suite.crypt.cipherSuite, 'hybrid KEM')
-  resolveSuite(hybridSignerSuites, suite.sign.cipherSuite, 'hybrid signer')
-  return suite
-}
-
-/**
  * Account suite of new registrations
  */
 export const CURRENT_ACCOUNT_SUITE = resolveAccountSuite(
@@ -108,7 +92,7 @@ export interface AccountKeys {
  * @param password UTF-8 encoded
  * @param username Mixed into the salt, so a server reusing a salt for several accounts still gets different keys for each
  * @param salt Random salt of the account. Not secret
- * @param suite `CURRENT_ACCOUNT_SUITE` when registering, `resolveLoginSuite` of the account when logging in
+ * @param suite `CURRENT_ACCOUNT_SUITE` when registering, `resolveAccountSuite` of the account when logging in
  */
 export function deriveAccountKeys(
   password: Uint8Array,
