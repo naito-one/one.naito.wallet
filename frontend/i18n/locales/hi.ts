@@ -164,6 +164,17 @@ export default {
        */
       closed: 'चुकता',
     },
+    translationNotice: {
+      /**
+       * Title of the toast shown when the app opens or switches to a language no native speaker has proofread yet
+       */
+      title: 'अनुवाद की समीक्षा जारी है',
+      /**
+       * Body of that toast
+       */
+      description:
+        'एक मूल भाषी इस भाषा की समीक्षा कर रहे हैं और इसे जल्द ही अपडेट किया जाएगा। खराब अनुवादों के लिए हमें खेद है।',
+    },
     openBetaToast: {
       /**
        * Title of the toast shown after signing up or logging in during the open beta
@@ -5026,7 +5037,7 @@ export default {
        * Item of the list in the switch to offline modal, saying the account is deleted, and the other trusted devices of the account keep their own copy once they notice
        */
       account:
-        'आपका खाता हट जाता है। आपके दूसरे भरोसेमंद डिवाइस अपनी कॉपी रखते हैं।',
+        'आपका खाता हट जाएगा। आपके दूसरे भरोसेमंद डिवाइस अपनी कॉपी रखेंगे।',
       /**
        * Warning in the switch to offline modal, when we can't confirm this device holds all of some wallets, and couldn't download what may be missing. Their names are interpolated as {names}
        */

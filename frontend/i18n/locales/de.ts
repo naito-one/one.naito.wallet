@@ -168,6 +168,17 @@ export default {
        */
       closed: 'Beglichen',
     },
+    translationNotice: {
+      /**
+       * Title of the toast shown when the app opens or switches to a language no native speaker has proofread yet
+       */
+      title: 'Übersetzung wird geprüft',
+      /**
+       * Body of that toast
+       */
+      description:
+        'Eine Muttersprachler:in prüft diese Sprache, sie wird bald aktualisiert. Wir bitten um Entschuldigung für holprige Übersetzungen.',
+    },
     openBetaToast: {
       /**
        * Title of the toast shown after signing up or logging in during the open beta
@@ -5068,7 +5079,7 @@ export default {
        * Warning in the switch to offline modal, when we can't confirm this device holds all of some wallets, and couldn't download what may be missing. Their names are interpolated as {names}
        */
       incomplete:
-        'Dieses Gerät hält möglicherweise nicht alles von {names} und konnte nicht laden, was fehlen könnte. Wechseln Sie trotzdem, um zu behalten, was es hält.',
+        'Dieses Gerät enthält möglicherweise nicht alles von {names} und konnte nicht laden, was fehlen könnte. Wechseln Sie trotzdem, um zu behalten, was es enthält.',
       /**
        * Label of the button that deletes the account and keeps the wallets on this device
        */

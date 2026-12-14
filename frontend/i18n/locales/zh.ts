@@ -159,6 +159,17 @@ export default {
        */
       closed: '已结清',
     },
+    translationNotice: {
+      /**
+       * Title of the toast shown when the app opens or switches to a language no native speaker has proofread yet
+       */
+      title: '翻译审校中',
+      /**
+       * Body of that toast
+       */
+      description:
+        '母语人士正在审校此语言，很快会更新。对于翻译不佳之处，我们深表歉意。',
+    },
     openBetaToast: {
       /**
        * Title of the toast shown after signing up or logging in during the open beta

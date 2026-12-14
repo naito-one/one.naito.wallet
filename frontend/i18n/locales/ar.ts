@@ -161,6 +161,17 @@ export default {
        */
       closed: 'مسدَّد',
     },
+    translationNotice: {
+      /**
+       * Title of the toast shown when the app opens or switches to a language no native speaker has proofread yet
+       */
+      title: 'الترجمة قيد المراجعة',
+      /**
+       * Body of that toast
+       */
+      description:
+        'يراجع متحدث أصلي هذه اللغة وسيتم تحديثها قريبًا. نعتذر عن أي ترجمات ركيكة.',
+    },
     openBetaToast: {
       /**
        * Title of the toast shown after signing up or logging in during the open beta
@@ -5018,7 +5029,7 @@ export default {
       /**
        * Item of the list in the switch to offline modal, saying every wallet on this device stays, shared ones included, as wallets only the user has
        */
-      kept: 'تبقى كل محفظة على هذا الجهاز هنا، ومنها المشاركة معك، كمحافظ لك وحدك.',
+      kept: 'تبقى كل محفظة على هذا الجهاز هنا، بما فيها المشاركة معك، كمحافظ لك وحدك.',
       /**
        * Item of the list in the switch to offline modal, saying the account is deleted, and the other trusted devices of the account keep their own copy once they notice
        */

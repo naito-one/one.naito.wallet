@@ -164,6 +164,17 @@ export default {
        */
       closed: 'Погашен',
     },
+    translationNotice: {
+      /**
+       * Title of the toast shown when the app opens or switches to a language no native speaker has proofread yet
+       */
+      title: 'Перевод проверяется',
+      /**
+       * Body of that toast
+       */
+      description:
+        'Носитель языка проверяет этот перевод, скоро он будет обновлён. Приносим извинения за неточности.',
+    },
     openBetaToast: {
       /**
        * Title of the toast shown after signing up or logging in during the open beta
@@ -1832,7 +1843,7 @@ export default {
        * Body of the modal confirming that a debt is closed
        */
       closeWarning:
-        'Все записи долга останутся, но он перейдёт в раздел «Закрытые», хотя не погашен. Его плановые возвраты удалятся, а плановые платежи, разделённые с этим долгом, перестанут его пополнять. Позже его можно открыть снова.',
+        'Все записи долга останутся, но он перейдёт в раздел «Закрытые», хотя не погашен. Его плановые возвраты удалятся, а плановые платежи, разделённые с этим долгом, перестанут учитываться в нём. Позже его можно открыть снова.',
       /**
        * Body of the modal confirming that a closed debt is opened again
        */

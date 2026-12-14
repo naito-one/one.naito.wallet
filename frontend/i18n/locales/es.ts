@@ -165,6 +165,17 @@ export default {
        */
       closed: 'Saldada',
     },
+    translationNotice: {
+      /**
+       * Title of the toast shown when the app opens or switches to a language no native speaker has proofread yet
+       */
+      title: 'Traducción en revisión',
+      /**
+       * Body of that toast
+       */
+      description:
+        'Una persona nativa está revisando este idioma y se actualizará pronto. Disculpe las traducciones deficientes.',
+    },
     openBetaToast: {
       /**
        * Title of the toast shown after signing up or logging in during the open beta

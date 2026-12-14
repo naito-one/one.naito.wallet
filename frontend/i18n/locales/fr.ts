@@ -166,6 +166,17 @@ export default {
        */
       closed: 'Soldée',
     },
+    translationNotice: {
+      /**
+       * Title of the toast shown when the app opens or switches to a language no native speaker has proofread yet
+       */
+      title: 'Traduction en cours de relecture',
+      /**
+       * Body of that toast
+       */
+      description:
+        'Une personne de langue maternelle relit cette langue et elle sera bientôt mise à jour. Veuillez excuser les traductions approximatives.',
+    },
     openBetaToast: {
       /**
        * Title of the toast shown after signing up or logging in during the open beta

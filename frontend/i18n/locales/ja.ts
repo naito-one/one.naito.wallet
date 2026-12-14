@@ -166,6 +166,17 @@ export default {
        */
       closed: '精算済み',
     },
+    translationNotice: {
+      /**
+       * Title of the toast shown when the app opens or switches to a language no native speaker has proofread yet
+       */
+      title: '翻訳を確認中です',
+      /**
+       * Body of that toast
+       */
+      description:
+        'ネイティブスピーカーがこの言語を確認しており、まもなく更新されます。不自然な翻訳がありましたら、申し訳ありません。',
+    },
     openBetaToast: {
       /**
        * Title of the toast shown after signing up or logging in during the open beta
@@ -5012,7 +5023,7 @@ export default {
       /**
        * Item of the list in the switch to offline modal, saying every wallet on this device stays, shared ones included, as wallets only the user has
        */
-      kept: '共有されたものも含め、このデバイスにあるウォレットはすべて残り、あなただけのウォレットになります。',
+      kept: 'このデバイスにあるウォレットはすべて、共有されたものも含め、あなただけのウォレットとして残ります。',
       /**
        * Item of the list in the switch to offline modal, saying the account is deleted, and the other trusted devices of the account keep their own copy once they notice
        */
