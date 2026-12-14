@@ -263,7 +263,9 @@ const items = computed(() =>
         <ReuseMenu />
       </BottomSheet>
     </template>
+    <!-- on a phone, the open menu covers the page. The page then takes no input and shows no tip -->
     <main
+      :inert="open && !lg && !backTo"
       class="relative flex min-h-screen w-full grow flex-col pt-[env(safe-area-inset-top)] pb-(--safe-bottom)"
     >
       <header

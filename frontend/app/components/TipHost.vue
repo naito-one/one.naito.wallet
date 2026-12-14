@@ -81,7 +81,7 @@ function visible(element: Element) {
   return element.isConnected && element.getClientRects().length > 0
 }
 
-// a modal hides the rest of the page from screen readers with `data-aria-hidden`. A closed mobile menu and the record form while it fills in are inert
+// a modal hides the rest of the page from screen readers with `data-aria-hidden`. Other covered parts are inert, such as the page behind the mobile menu
 function covered(element: Element) {
   return element.closest('[data-aria-hidden], [inert]') !== null
 }
