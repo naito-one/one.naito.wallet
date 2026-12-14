@@ -351,12 +351,14 @@ export default defineNuxtConfig({
   i18n: {
     strategy: 'no_prefix',
     defaultLocale: 'en',
+    // `reviewed` means a native speaker proofread the locale. We warn the user when the app shows any other locale
     locales: [
       {
         code: 'en',
         language: 'en-US',
         file: 'en.ts',
         name: 'English',
+        reviewed: true,
       },
       {
         code: 'de',
@@ -369,6 +371,7 @@ export default defineNuxtConfig({
         language: 'fr-CH',
         file: 'fr.ts',
         name: 'Français',
+        reviewed: true,
       },
       {
         code: 'es',

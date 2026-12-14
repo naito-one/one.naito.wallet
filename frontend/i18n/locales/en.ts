@@ -166,6 +166,17 @@ export default {
        */
       closed: 'Settled',
     },
+    translationNotice: {
+      /**
+       * Title of the toast shown when the app opens or switches to a language no native speaker has proofread yet
+       */
+      title: 'Translation under review',
+      /**
+       * Body of that toast
+       */
+      description:
+        'A native speaker is reviewing this language and it will be updated soon. We apologize for any poor translations.',
+    },
     openBetaToast: {
       /**
        * Title of the toast shown after signing up or logging in during the open beta

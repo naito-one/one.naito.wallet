@@ -150,17 +150,22 @@ const status = computed(() => {
           class="shrink-0 text-sm sm:hidden"
         />
       </div>
-      <UProgress
-        :model-value="Math.min(ratio, 1) * 100"
-        :ui="{
-          // Safari stops clipping to the rounded corners while the indicator slides, unless the bar is its own stacking context
-          base: 'isolate',
-          indicator: budget.income
-            ? moneyBgColors.positive
-            : moneyBgColors.negative,
-        }"
-        size="sm"
-      />
+      <!-- we animate the width rather than using UProgress. Safari on iOS draws the sliding indicator of UProgress outside the rounded corners -->
+      <div
+        role="progressbar"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        :aria-valuenow="Math.round(Math.min(ratio, 1) * 100)"
+        class="bg-accented h-1 rounded-full"
+      >
+        <div
+          class="h-full rounded-full transition-[width] duration-200 ease-out motion-reduce:transition-none"
+          :class="
+            budget.income ? moneyBgColors.positive : moneyBgColors.negative
+          "
+          :style="{ width: `${Math.min(ratio, 1) * 100}%` }"
+        />
+      </div>
       <div class="text-muted flex justify-between gap-2 text-sm">
         <span>{{
           status.count === undefined

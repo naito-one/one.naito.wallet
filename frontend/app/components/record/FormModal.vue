@@ -1735,6 +1735,15 @@ const safeBg = computed(() =>
 
 const controlsColor = computed(() => getControlColors(safeBg.value, 0.05, 2))
 
+// the background of the modal body reads --overscroll-top from the content element. The type of the content prop has no `style`, but Vue still sets it on that element
+const modalContent = computed(
+  () =>
+    ({
+      ...noOpenAutoFocus,
+      style: { '--overscroll-top': controlsColor.value.darker },
+    }) as typeof noOpenAutoFocus,
+)
+
 const blackText = computed(() => useBlackText(safeBg.value))
 
 // fullscreen, the coloured top of the form runs under the status bar
@@ -1785,8 +1794,12 @@ watch(
     :fullscreen="!md"
     v-model:open="open"
     :close="false"
-    :content="noOpenAutoFocus"
-    :ui="{ content: 'pt-0', body: 'p-0! pb-(--safe-bottom)!' }"
+    :content="modalContent"
+    :ui="{
+      content: 'pt-0',
+      // Safari on iOS shows this background when the user pulls past the top or bottom. The top half is the account's dark colour, the bottom half the page background
+      body: 'p-0! pb-(--safe-bottom)! bg-[linear-gradient(var(--overscroll-top)_50%,var(--ui-bg)_50%)]',
+    }"
   >
     <template #body>
       <UForm
@@ -1797,11 +1810,6 @@ watch(
         @submit="onSubmit"
         @error="triedSaving = true"
       >
-        <!-- the account's dark colour, shown above the form when the user pulls it down past its top -->
-        <div
-          class="absolute inset-x-0 bottom-full h-screen"
-          :style="{ backgroundColor: controlsColor.darker }"
-        />
         <div
           class="transition-[opacity,filter]"
           :class="[
@@ -1824,7 +1832,7 @@ watch(
             <li
               v-for="kind in kindItems"
               :key="kind.value"
-              class="flex grow basis-0 first:md:[&>label]:rounded-tl-lg last:md:[&>label]:rounded-tr-lg"
+              class="flex grow basis-0"
             >
               <UTooltip
                 arrow
@@ -1974,7 +1982,7 @@ watch(
 
           <ul class="flex w-full">
             <!-- account / from account -->
-            <li class="flex grow basis-0">
+            <li class="flex min-w-0 grow basis-0">
               <ItemPicker
                 v-model:open="pickingFrom"
                 :model-value="state.accountId"
@@ -1991,13 +1999,13 @@ watch(
                 >
                   <button
                     type="button"
-                    class="flex h-14 w-full cursor-pointer flex-col items-center justify-center text-center outline-current/50 focus-visible:outline-2 focus-visible:-outline-offset-2"
+                    class="flex h-14 w-full min-w-0 cursor-pointer flex-col items-center justify-center px-2 text-center outline-current/50 focus-visible:outline-2 focus-visible:-outline-offset-2"
                     :style="{
                       backgroundColor: controlsColor.lighter,
                     }"
                   >
                     <span class="text-sm opacity-75">{{ fromLabel }}</span>
-                    <span class="text-medium">{{
+                    <span class="text-medium max-w-full truncate">{{
                       sideName(state.accountId)
                     }}</span>
                   </button>
@@ -2005,7 +2013,7 @@ watch(
               </ItemPicker>
             </li>
             <!-- category / to account -->
-            <li class="flex grow basis-0" v-if="!onDebt">
+            <li class="flex min-w-0 grow basis-0" v-if="!onDebt">
               <DefineToButton>
                 <UTooltip
                   :open="!pickingTo && Boolean(toError)"
@@ -2016,13 +2024,13 @@ watch(
                 >
                   <button
                     type="button"
-                    class="flex h-14 w-full cursor-pointer flex-col items-center justify-center text-center outline-current/50 focus-visible:outline-2 focus-visible:-outline-offset-2"
+                    class="flex h-14 w-full min-w-0 cursor-pointer flex-col items-center justify-center px-2 text-center outline-current/50 focus-visible:outline-2 focus-visible:-outline-offset-2"
                     :style="{
                       backgroundColor: controlsColor.lighter,
                     }"
                   >
                     <span class="text-sm opacity-75">{{ toLabel }}</span>
-                    <span class="text-medium">{{
+                    <span class="text-medium max-w-full truncate">{{
                       transfer
                         ? sideName(state.toAccountId)
                         : (categoriesById.get(state.categoryId ?? '')?.name ??
@@ -2056,7 +2064,7 @@ watch(
         </div>
 
         <!-- elements that have standard padding -->
-        <div class="flex grow flex-col p-4 sm:p-6">
+        <div class="bg-default flex grow flex-col p-4 sm:p-6">
           <UFormField :label="$t('general.description')" name="description">
             <!-- the planned payment sets the description of its records -->
             <UInput
