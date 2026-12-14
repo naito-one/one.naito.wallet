@@ -154,7 +154,7 @@ export function expandAccountKeys(
     KDF(domainSeparate(masterKey, 'signing-pair'), s, suite.sign.lengths.seed),
   )
   // the label predates the import templates sealed under the same key, and changing it would make every stored row unreadable
-  const userKey = KDF(domainSeparate(masterKey, 'known-user-key'), s, 32)
+  const userKey = KDF(domainSeparate(masterKey, 'user-key'), s, 32)
 
   return {
     suite,

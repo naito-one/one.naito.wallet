@@ -222,14 +222,12 @@ function onSubmit() {
               :aria-label="$t('components.recordRecurrenceModal.until')"
               class="w-40"
             />
-            <UInput
+            <NumberInput
               v-if="state.ending === 'count'"
               v-model="state.count"
-              type="number"
-              min="1"
-              step="1"
-              :aria-label="$t('components.recordRecurrenceModal.count')"
+              :min="1"
               class="w-24"
+              :aria-label="$t('components.recordRecurrenceModal.count')"
             />
           </div>
         </UFormField>

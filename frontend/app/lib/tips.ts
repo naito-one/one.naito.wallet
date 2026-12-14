@@ -2,7 +2,7 @@ import { and, eq, not } from 'drizzle-orm'
 import { reactive, shallowReactive, type MaybeRefOrGetter } from 'vue'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
-import type { NaitoOnePage } from './naitoOne'
+import type { NaitoOnePage } from '~/composables/useNaitoOne'
 import { lockedSession, session } from './session'
 
 /**
@@ -16,6 +16,7 @@ export const TIPS = [
   'planned-saved',
   'planned-open',
   'planned-form',
+  'record-auto-validate',
   'debts-open',
   'debts-form',
   'debt-details',

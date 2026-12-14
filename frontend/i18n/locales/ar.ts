@@ -815,13 +815,13 @@ export default {
      */
     color: 'اللون',
     /**
-     * Label of the field naming who the money went to or came from, in the record form
+     * Label of the field naming who the money goes to: in the record form while the entry takes money out, and on a debt while I owe the person, in the debt form, the record form and the split picker. Also names that field wherever the direction isn't known: the column role of an import, the preview of a cleaned payee, and the search field
      */
     payee: 'المستفيد',
     /**
-     * Label of the field naming who a debt is with, in the debt form and in the record form of an entry on a debt
+     * Label of the field naming who the money comes from: in the record form while the entry brings money in, and on a debt while the person owes me, in the debt form, the record form and the split picker
      */
-    person: 'الشخص',
+    payer: 'الدافع',
     /**
      * Label of the free text field describing a record or a debt
      */
@@ -1412,7 +1412,7 @@ export default {
       /**
        * Shown under the title of the records page in place of its dates when the page shows records of all time
        */
-      allTime: 'كل الفترات',
+      allTime: 'كل الأوقات',
       /**
        * Button at the bottom of the filter sheet of the records page, which opens the export modal for the records the page shows
        */
@@ -1821,7 +1821,7 @@ export default {
        * Body of the modal confirming that a debt is closed
        */
       closeWarning:
-        'تبقى كل سجلات الدين، لكنه ينتقل إلى قسم «المغلقة» رغم أنه لم يُسدَّد. تُحذف دفعات سداده المخطّطة، وتتوقف الدفعات المخطّطة المقسمة مع هذا الدين عن الإضافة إليه. يمكنك إعادة فتحه لاحقًا.',
+        'تبقى كل سجلات الدين، لكنه ينتقل إلى قسم «المغلقة» رغم أنه لم يُسدَّد. تُحذف دفعات سداده المخطّطة، وتتوقف الدفعات المخطّطة المقسمة مع هذا الدين عن المساهمة فيه. يمكنك إعادة فتحه لاحقًا.',
       /**
        * Body of the modal confirming that a closed debt is opened again
        */
@@ -2584,6 +2584,16 @@ export default {
        * Label of the switch that lets each occurrence of a recurring payment become a record on its own once its date has passed
        */
       autoValidate: 'تسجيل تلقائي',
+      autoValidateTip: {
+        /**
+         * Title of the tip on the auto validate checkbox, shown the first time the user makes a record recurring
+         */
+        title: 'تسجيل تلقائي',
+        /**
+         * Text of the tip on the auto validate checkbox. Validating a payment turns it into a record
+         */
+        body: 'إن لم تحدّد الخيار، فأنت تسجّل كل دفعة بنفسك. وإن حدّدته، تتحول كل دفعة إلى سجل تلقائيًا بعد مرور تاريخها. وفي الحالتين يمكنك تسجيل دفعة مبكرًا، أو تعديل دفعة سُجّلت تلقائيًا.',
+      },
       /**
        * Label of the field holding when a planned payment starts, which replaces the date of a one-off entry
        */
@@ -2691,10 +2701,6 @@ export default {
        * Label of the list of people a record is split with, each owing part of it or having paid part of it
        */
       title: 'التقسيم مع',
-      /**
-       * Title of the picker choosing the person, a debt, a share of the record is with
-       */
-      person: 'الشخص',
       /**
        * Button in the person picker creating a new debt with the name typed in the search, interpolated as {payee}
        */
@@ -3240,10 +3246,6 @@ export default {
        * Shown under the file import box, listing every kind of file and app we read. The list is interpolated as {formats}. Each app is spelled the way the app spells its own name
        */
       formats: 'الصيغ المدعومة: {formats}',
-      /**
-       * How an app we don't read a file from yet is named in the list of supported formats, where its name is interpolated as {format}
-       */
-      planned: '{format} (قريبًا)',
       /**
        * Label of the link to the support page, shown under the file import box after the message saying the chosen file is of no format the app can read
        */
@@ -4350,7 +4352,7 @@ export default {
        *
        * A link to the page explaining Naito Wallet's commitments, named "forever", is interpolated as {forever}, and the price of the service as {price}
        */
-      base: 'مجاني، {forever}. كل ما يفوتك هو المزامنة المشفّرة الفورية والمشاركة. تريدهما؟ أنشئ حسابًا وادفع عن عدد الأشهر الذي تشاء، بسعر {price}. سنذكّرك بأخذ نسخة احتياطية، وبقراءة التنبيهات الأمنية، وبصدور إصدار جديد. وغير ذلك، هذه هي الرسالة المزعجة الوحيدة التي سترى في التطبيق كله. والآن، استمتع!',
+      base: 'مجاني، {forever}. كل ما يفوتك هو المزامنة المشفّرة الفورية والمشاركة. تريدهما؟ أنشئ حسابًا وادفع عن عدد الأشهر الذي تشاء، بسعر {price}. سنذكّرك بأخذ نسخة احتياطية، وبصدور إصدار جديد. وغير ذلك، هذه هي الرسالة المزعجة الوحيدة التي سترى في التطبيق كله. والآن، استمتع!',
       /**
        * Name of the link to the page explaining Naito Wallet's commitments, interpolated in the notice shown on the home page when the app is used without an account, which starts with "Free, forever"
        */

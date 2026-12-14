@@ -817,13 +817,13 @@ export default {
      */
     color: 'Цвет',
     /**
-     * Label of the field naming who the money went to or came from, in the record form
+     * Label of the field naming who the money goes to: in the record form while the entry takes money out, and on a debt while I owe the person, in the debt form, the record form and the split picker. Also names that field wherever the direction isn't known: the column role of an import, the preview of a cleaned payee, and the search field
      */
     payee: 'Получатель',
     /**
-     * Label of the field naming who a debt is with, in the debt form and in the record form of an entry on a debt
+     * Label of the field naming who the money comes from: in the record form while the entry brings money in, and on a debt while the person owes me, in the debt form, the record form and the split picker
      */
-    person: 'Человек',
+    payer: 'Плательщик',
     /**
      * Label of the free text field describing a record or a debt
      */
@@ -999,7 +999,7 @@ export default {
       /**
        * Title of the error notification shown when a wallet could not be copied
        */
-      forkFailed: 'Не удалось создать копию',
+      forkFailed: 'Не удалось дублировать',
       tip: {
         /**
          * Title of the tip on the only wallet of the home page, shown once the user has their first wallet
@@ -2593,6 +2593,16 @@ export default {
        * Label of the switch that lets each occurrence of a recurring payment become a record on its own once its date has passed
        */
       autoValidate: 'Автоподтверждение',
+      autoValidateTip: {
+        /**
+         * Title of the tip on the auto validate checkbox, shown the first time the user makes a record recurring
+         */
+        title: 'Автоподтверждение',
+        /**
+         * Text of the tip on the auto validate checkbox. Validating a payment turns it into a record
+         */
+        body: 'Без галочки вы записываете каждый платёж сами. С галочкой каждый платёж сам становится записью, когда его дата прошла. В любом случае платёж можно записать раньше срока или изменить тот, что записался автоматически.',
+      },
       /**
        * Label of the field holding when a planned payment starts, which replaces the date of a one-off entry
        */
@@ -2701,10 +2711,6 @@ export default {
        * Label of the list of people a record is split with, each owing part of it or having paid part of it
        */
       title: 'Разделить с',
-      /**
-       * Title of the picker choosing the person, a debt, a share of the record is with
-       */
-      person: 'Человек',
       /**
        * Button in the person picker creating a new debt with the name typed in the search, interpolated as {payee}
        */
@@ -3250,10 +3256,6 @@ export default {
        * Shown under the file import box, listing every kind of file and app we read. The list is interpolated as {formats}. Each app is spelled the way the app spells its own name
        */
       formats: 'Поддерживаемые форматы: {formats}',
-      /**
-       * How an app we don't read a file from yet is named in the list of supported formats, where its name is interpolated as {format}
-       */
-      planned: '{format} (скоро)',
       /**
        * Label of the link to the support page, shown under the file import box after the message saying the chosen file is of no format the app can read
        */
@@ -4366,7 +4368,7 @@ export default {
        *
        * A link to the page explaining Naito Wallet's commitments, named "forever", is interpolated as {forever}, and the price of the service as {price}
        */
-      base: 'Бесплатно и {forever}. Вы лишены только синхронизации и общего доступа с шифрованием в реальном времени. Хотите их? Создайте аккаунт и оплачивайте столько месяцев, сколько нужно, по {price}. Мы напомним вам сделать резервную копию, прочитать объявления о безопасности и сообщим о выходе новой версии. Во всём остальном это единственное навязчивое сообщение во всём приложении. А теперь пользуйтесь!',
+      base: 'Бесплатно и {forever}. Вы лишены только синхронизации и общего доступа с шифрованием в реальном времени. Хотите их? Создайте аккаунт и оплачивайте столько месяцев, сколько нужно, по {price}. Мы напомним вам сделать резервную копию и сообщим о выходе новой версии. Во всём остальном это единственное навязчивое сообщение во всём приложении. А теперь пользуйтесь!',
       /**
        * Name of the link to the page explaining Naito Wallet's commitments, interpolated in the notice shown on the home page when the app is used without an account, which starts with "Free, forever"
        */

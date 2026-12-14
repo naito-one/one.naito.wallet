@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { naitoOne } from '~/lib/naitoOne'
 import { buildStore } from '~/lib/store'
 
 definePageMeta({
@@ -12,6 +11,7 @@ if (!buildStore) {
 }
 
 const { t } = useI18n()
+const naitoOne = useNaitoOne()
 const { onLogout } = useLogout()
 const deleting = ref(false)
 const buying = ref(false)
@@ -63,25 +63,25 @@ const buying = ref(false)
     <div class="mt-6 flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm">
       <ULink
         class="text-primary underline"
-        :to="naitoOne.terms"
+        :to="naitoOne('terms')"
         target="_blank"
         >{{ t('pages.paywall.terms') }}</ULink
       >
       <ULink
         class="text-primary underline"
-        :to="naitoOne.privacy"
+        :to="naitoOne('privacy')"
         target="_blank"
         >{{ t('pages.paywall.privacy') }}</ULink
       >
       <ULink
         class="text-primary underline"
-        :to="naitoOne.storeSubscriptions"
+        :to="naitoOne('storeSubscriptions')"
         target="_blank"
         >{{ t('pages.paywall.storeSubscriptions') }}</ULink
       >
       <ULink
         class="text-primary underline"
-        :to="naitoOne.support"
+        :to="naitoOne('support')"
         target="_blank"
         >{{ t('pages.paywall.support') }}</ULink
       >

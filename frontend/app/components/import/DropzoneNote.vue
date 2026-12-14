@@ -1,9 +1,5 @@
 <script setup lang="ts">
-import {
-  IMPORT_FORMATS,
-  PLANNED_IMPORT_FORMATS,
-  SPREADSHEET_APPS,
-} from '~/lib/import/registry'
+import { IMPORT_FORMATS, SPREADSHEET_APPS } from '~/lib/import/registry'
 import { SPREADSHEET_FORMATS } from '~/lib/import/sheet'
 import type { ImportFailure } from '~/lib/import/types'
 
@@ -14,19 +10,16 @@ const { failure } = defineProps<{
   failure: ImportFailure | null
 }>()
 
-const { t } = useI18n()
-
 /**
- * Every format on one line, marking the apps we don't read yet
+ * Every format we offer, on one line
  */
 const formats = computed(() =>
   [
     ...SPREADSHEET_FORMATS,
-    ...IMPORT_FORMATS.map((format) => format.label),
-    ...SPREADSHEET_APPS,
-    ...PLANNED_IMPORT_FORMATS.map((format) =>
-      t('components.importDropzoneNote.planned', { format }),
+    ...IMPORT_FORMATS.filter((format) => !format.unlisted).map(
+      (format) => format.label,
     ),
+    ...SPREADSHEET_APPS,
   ].join(', '),
 )
 </script>

@@ -257,6 +257,22 @@ const filled = ref<{ amount: string | null; toAmount: string | null }>({
 const transfer = computed(() => state.kind === 'transfer')
 
 /**
+ * Label of the payee field: payer or payee, depending on the direction of the money
+ */
+const payeeLabel = computed(() => {
+  const debt = props.debts.find((one) => one.id === debtLink.value)
+  const sign = debt ? moneySign(debt.balance) : 0
+  // on a debt, the person who owes me is the payer. a negative balance is money I lent
+  // at a zero balance, the entry decides who will owe whom
+  const payer = !onDebt.value
+    ? state.kind === 'income'
+    : sign !== 0
+      ? sign < 0
+      : state.kind === 'expense'
+  return t(payer ? 'general.payer' : 'general.payee')
+})
+
+/**
  * Fields of a transfer between currencies, from the one the user changed longest ago to the latest. See `editTransfer`
  */
 const edited = ref<TransferField[]>([])
@@ -951,6 +967,18 @@ function keepRule(planned: schema.Planned) {
 /**
  * Whether the form edits a record created from a planned payment. The schedule isn't meant to be changed from this form
  */
+useTip(
+  'record-auto-validate',
+  () => [
+    {
+      target: 'record-auto-validate',
+      title: t('components.recordFormModal.autoValidateTip.title'),
+      body: t('components.recordFormModal.autoValidateTip.body'),
+    },
+  ],
+  () => open.value && state.recurring && !recordOfPlanned.value,
+)
+
 const recordOfPlanned = computed(
   () => Boolean(props.record?.plannedId) && !schedule.value,
 )
@@ -2036,7 +2064,7 @@ watch(
           </UFormField>
 
           <UFormField
-            :label="onDebt ? $t('general.person') : $t('general.payee')"
+            :label="payeeLabel"
             :required="onDebt"
             name="payee"
             class="mt-2"
@@ -2121,6 +2149,7 @@ watch(
                 <!-- invisible rather than removed, so the fields below don't shift when the record becomes recurring -->
                 <UCheckbox
                   v-model="state.autoValidate"
+                  data-tip="record-auto-validate"
                   size="xl"
                   :label="$t('components.recordFormModal.autoValidate')"
                   class="shrink-0"

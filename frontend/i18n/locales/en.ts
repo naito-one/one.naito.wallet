@@ -816,13 +816,13 @@ export default {
      */
     color: 'Color',
     /**
-     * Label of the field naming who the money went to or came from, in the record form
+     * Label of the field naming who the money goes to: in the record form while the entry takes money out, and on a debt while I owe the person, in the debt form, the record form and the split picker. Also names that field wherever the direction isn't known: the column role of an import, the preview of a cleaned payee, and the search field
      */
     payee: 'Payee',
     /**
-     * Label of the field naming who a debt is with, in the debt form and in the record form of an entry on a debt
+     * Label of the field naming who the money comes from: in the record form while the entry brings money in, and on a debt while the person owes me, in the debt form, the record form and the split picker
      */
-    person: 'Person',
+    payer: 'Payer',
     /**
      * Label of the free text field describing a record or a debt
      */
@@ -1827,7 +1827,7 @@ export default {
        * Body of the modal confirming that a debt is closed
        */
       closeWarning:
-        'Every record of the debt remains, but it moves to the "closed" section even though it\'s not settled. Its planned repayments are deleted, and planned payments split with this debt stop adding to it. You can reopen it later.',
+        'Every record of the debt remains, but it moves to the "closed" section even though it\'s not settled. Its planned repayments are deleted, and planned payments split with this debt stop contributing to it. You can reopen it later.',
       /**
        * Body of the modal confirming that a closed debt is opened again
        */
@@ -2582,6 +2582,16 @@ export default {
        * Label of the switch that lets each occurrence of a recurring payment become a record on its own once its date has passed
        */
       autoValidate: 'Auto validate',
+      autoValidateTip: {
+        /**
+         * Title of the tip on the auto validate checkbox, shown the first time the user makes a record recurring
+         */
+        title: 'Auto validate',
+        /**
+         * Text of the tip on the auto validate checkbox. Validating a payment turns it into a record
+         */
+        body: 'Unticked, you validate each payment yourself. Ticked, each payment becomes a record on its own once its date has passed. Either way, you can still validate a payment early, or edit one that was validated automatically.',
+      },
       /**
        * Label of the field holding when a planned payment starts, which replaces the date of a one-off entry
        */
@@ -2690,10 +2700,6 @@ export default {
        * Label of the list of people a record is split with, each owing part of it or having paid part of it
        */
       title: 'Split with',
-      /**
-       * Title of the picker choosing the person, a debt, a share of the record is with
-       */
-      person: 'Person',
       /**
        * Button in the person picker creating a new debt with the name typed in the search, interpolated as {payee}
        */
@@ -3242,10 +3248,6 @@ export default {
        * Shown under the file import box, listing every kind of file and app we read. The list is interpolated as {formats}. Each app is spelled the way the app spells its own name
        */
       formats: 'Supported formats: {formats}',
-      /**
-       * How an app we don't read a file from yet is named in the list of supported formats, where its name is interpolated as {format}
-       */
-      planned: '{format} (soon)',
       /**
        * Label of the link to the support page, shown under the file import box after the message saying the chosen file is of no format the app can read
        */
@@ -4389,7 +4391,7 @@ export default {
        *
        * A link to the page explaining Naito Wallet's commitments, named "forever", is interpolated as {forever}, and the price of the service as {price}
        */
-      base: "Free, {forever}. The only thing you're missing out on is realtime encrypted syncing and sharing. Want it? Create an account and pay for as many months as you like, at {price}. We will remind you to make a backup, read security announcements, and tell you when a new version was released. Otherwise, this is the only annoying message you'll see across the entire app. Now enjoy!",
+      base: "Free, {forever}. The only thing you're missing out on is realtime encrypted syncing and sharing. Want it? Create an account and pay for as many months as you like, at {price}. We will remind you to make a backup and tell you when a new version was released. Otherwise, this is the only annoying message you'll see across the entire app. Now enjoy!",
       /**
        * Name of the link to the page explaining Naito Wallet's commitments, interpolated in the notice shown on the home page when the app is used without an account, which starts with "Free, forever"
        */

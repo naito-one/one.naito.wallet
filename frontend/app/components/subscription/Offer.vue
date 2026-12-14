@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { naitoOne } from '~/lib/naitoOne'
 import { buildStore } from '~/lib/store'
 
 defineProps<{
@@ -18,6 +17,8 @@ defineProps<{
   freeFeatures?: boolean
   tagLine?: string
 }>()
+
+const naitoOne = useNaitoOne()
 </script>
 <template>
   <section
@@ -79,7 +80,7 @@ defineProps<{
           v-if="!buildStore"
           :label="$t('components.subscriptionOffer.storageDetails')"
           class="flex size-6 items-center justify-center"
-          :to="naitoOne.storageLimit"
+          :to="naitoOne('storageLimit')"
           target="_blank"
           ><UIcon name="material-symbols:info-outline-rounded"
         /></IconLink>

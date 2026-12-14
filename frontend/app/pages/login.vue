@@ -4,7 +4,6 @@ import type { FormSubmitEvent } from '@nuxt/ui'
 import { coercedString, runAfterRedraw } from '~/utils'
 import { keepStorage } from '~/lib/persistence'
 import { lockedSession, login, session, unlock } from '~/lib/session'
-import { naitoOne } from '~/lib/naitoOne'
 import { offlineAllowed } from '~/lib/store'
 
 definePageMeta({
@@ -12,6 +11,7 @@ definePageMeta({
 })
 
 const { t } = useI18n()
+const naitoOne = useNaitoOne()
 const failed = useErrorToast()
 const welcome = useOpenBetaToast()
 const route = useRoute()
@@ -143,7 +143,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       variant="soft"
       block
       class="mt-2"
-      :to="naitoOne.noPasswordRecovery"
+      :to="naitoOne('noPasswordRecovery')"
       target="_blank"
       >{{ $t('pages.login.recoveryOptions') }}</UButton
     >

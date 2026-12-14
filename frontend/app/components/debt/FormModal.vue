@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import * as z from 'zod'
-import * as schema from '~/db/schema'
+import type { DebtWithBalance } from '~/composables/useWalletDebts'
 import { updateDebt } from '~/lib/debts'
+import { moneySign } from '~/lib/money'
 import { coercedString, noOpenAutoFocus, runAfterRedraw } from '~/utils'
 
 const props = defineProps<{
   /**
    * Debt being edited. New debts are created from the record form
    */
-  debt: schema.Debt
+  debt: DebtWithBalance
 }>()
 
 const open = defineModel<boolean>('open', { required: true })
@@ -16,6 +17,13 @@ useModalHistory(open)
 
 const { t } = useI18n()
 const failed = useErrorToast()
+
+/**
+ * Label of the payee field. Payer when the person owes me, payee otherwise
+ */
+const payeeLabel = computed(() =>
+  t(moneySign(props.debt.balance) < 0 ? 'general.payer' : 'general.payee'),
+)
 
 const formSchema = computed(() =>
   z.object({
@@ -70,7 +78,7 @@ async function onSubmit() {
   >
     <template #body>
       <UForm :schema="formSchema" :state="state" @submit="onSubmit">
-        <UFormField required :label="$t('general.person')" name="payee">
+        <UFormField required :label="payeeLabel" name="payee">
           <UInput
             v-model="state.payee"
             :placeholder="$t('components.debtFormModal.payeePlaceholder')"

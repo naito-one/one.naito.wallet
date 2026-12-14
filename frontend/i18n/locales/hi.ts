@@ -815,13 +815,13 @@ export default {
      */
     color: 'रंग',
     /**
-     * Label of the field naming who the money went to or came from, in the record form
+     * Label of the field naming who the money goes to: in the record form while the entry takes money out, and on a debt while I owe the person, in the debt form, the record form and the split picker. Also names that field wherever the direction isn't known: the column role of an import, the preview of a cleaned payee, and the search field
      */
     payee: 'प्राप्तकर्ता',
     /**
-     * Label of the field naming who a debt is with, in the debt form and in the record form of an entry on a debt
+     * Label of the field naming who the money comes from: in the record form while the entry brings money in, and on a debt while the person owes me, in the debt form, the record form and the split picker
      */
-    person: 'व्यक्ति',
+    payer: 'भुगतानकर्ता',
     /**
      * Label of the free text field describing a record or a debt
      */
@@ -1418,7 +1418,7 @@ export default {
       /**
        * Shown under the title of the records page in place of its dates when the page shows records of all time
        */
-      allTime: 'सभी समय',
+      allTime: 'पूरा समय',
       /**
        * Button at the bottom of the filter sheet of the records page, which opens the export modal for the records the page shows
        */
@@ -1827,7 +1827,7 @@ export default {
        * Body of the modal confirming that a debt is closed
        */
       closeWarning:
-        'उधार के सभी रिकॉर्ड रहेंगे, लेकिन चुकता न होने पर भी वह "बंद" भाग में चला जाएगा। इसकी नियोजित चुकौतियाँ हट जाएँगी, और इस उधार के साथ बाँटे गए नियोजित भुगतान अब इसमें नहीं जुड़ेंगे। आप इसे बाद में दोबारा खोल सकते हैं।',
+        'उधार के सभी रिकॉर्ड रहेंगे, लेकिन चुकता न होने पर भी वह "बंद" भाग में चला जाएगा। इसकी नियोजित चुकौतियाँ हट जाएँगी, और इस उधार के साथ बाँटे गए नियोजित भुगतान अब इसमें योगदान नहीं देंगे। आप इसे बाद में दोबारा खोल सकते हैं।',
       /**
        * Body of the modal confirming that a closed debt is opened again
        */
@@ -2582,6 +2582,16 @@ export default {
        * Label of the switch that lets each occurrence of a recurring payment become a record on its own once its date has passed
        */
       autoValidate: 'स्वतः सत्यापित करें',
+      autoValidateTip: {
+        /**
+         * Title of the tip on the auto validate checkbox, shown the first time the user makes a record recurring
+         */
+        title: 'स्वतः सत्यापित करें',
+        /**
+         * Text of the tip on the auto validate checkbox. Validating a payment turns it into a record
+         */
+        body: 'चुने बिना, हर भुगतान को आप खुद रिकॉर्ड करते हैं। चुनने पर, तारीख़ बीतते ही हर भुगतान अपने आप रिकॉर्ड बन जाता है। दोनों में, आप किसी भुगतान को पहले भी रिकॉर्ड कर सकते हैं, या स्वतः रिकॉर्ड हुए भुगतान को संपादित कर सकते हैं।',
+      },
       /**
        * Label of the field holding when a planned payment starts, which replaces the date of a one-off entry
        */
@@ -2690,10 +2700,6 @@ export default {
        * Label of the list of people a record is split with, each owing part of it or having paid part of it
        */
       title: 'किसके साथ बाँटें',
-      /**
-       * Title of the picker choosing the person, a debt, a share of the record is with
-       */
-      person: 'व्यक्ति',
       /**
        * Button in the person picker creating a new debt with the name typed in the search, interpolated as {payee}
        */
@@ -3238,10 +3244,6 @@ export default {
        * Shown under the file import box, listing every kind of file and app we read. The list is interpolated as {formats}. Each app is spelled the way the app spells its own name
        */
       formats: 'समर्थित फ़ॉर्मैट: {formats}',
-      /**
-       * How an app we don't read a file from yet is named in the list of supported formats, where its name is interpolated as {format}
-       */
-      planned: '{format} (जल्द)',
       /**
        * Label of the link to the support page, shown under the file import box after the message saying the chosen file is of no format the app can read
        */
@@ -4353,7 +4355,7 @@ export default {
        *
        * A link to the page explaining Naito Wallet's commitments, named "forever", is interpolated as {forever}, and the price of the service as {price}
        */
-      base: 'मुफ़्त, {forever}। आप सिर्फ़ रीयलटाइम एन्क्रिप्टेड सिंक और साझा करना गँवाते हैं। चाहिए? खाता बनाएँ और जितने महीनों का चाहें भुगतान करें, {price} पर। हम बैकअप बनाने की याद दिलाएँगे, सुरक्षा घोषणाएँ पढ़वाएँगे, और नया वर्शन आने पर बताएँगे। इसके अलावा, पूरे ऐप में यही अकेला खीझ दिलाने वाला संदेश है। अब आनंद लें!',
+      base: 'मुफ़्त, {forever}। आप सिर्फ़ रीयलटाइम एन्क्रिप्टेड सिंक और साझा करना गँवाते हैं। चाहिए? खाता बनाएँ और जितने महीनों का चाहें भुगतान करें, {price} पर। हम बैकअप बनाने की याद दिलाएँगे और नया वर्शन आने पर बताएँगे। इसके अलावा, पूरे ऐप में यही अकेला खीझ दिलाने वाला संदेश है। अब आनंद लें!',
       /**
        * Name of the link to the page explaining Naito Wallet's commitments, interpolated in the notice shown on the home page when the app is used without an account, which starts with "Free, forever"
        */

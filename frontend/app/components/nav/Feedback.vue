@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { openBetaEnd } from '~/lib/debugLog'
-import { naitoOne } from '~/lib/naitoOne'
 import { lockedSession, session } from '~/lib/session'
 import { subscription } from '~/lib/subscription'
 import { saveFiles } from '~/utils'
 
 const { t } = useI18n()
+const naitoOne = useNaitoOne()
 const failed = useErrorToast()
 const appVersion = useRuntimeConfig().public.appVersion
 
@@ -80,7 +80,7 @@ async function download() {
           <p class="mt-3">{{ $t('components.navFeedback.wentWell') }}</p>
           <UButton
             class="mt-3"
-            :to="naitoOne.support"
+            :to="naitoOne('support')"
             target="_blank"
             block
             icon="material-symbols:forum-outline-rounded"

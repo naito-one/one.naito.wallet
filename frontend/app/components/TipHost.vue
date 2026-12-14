@@ -35,18 +35,28 @@ function isSeen(id: string) {
 }
 
 /**
+ * Tips the user closed by pressing elsewhere before their last step. We show them again on the next page
+ */
+const postponed = reactive(new Set<TipId>())
+
+/**
  * Tips that apply and that the user hasn't closed
  */
 const pending = computed(() =>
   loading.value || isSeen(TIPS_OFF)
     ? []
-    : [...registeredTips].filter((tip) => !isSeen(tip.id) && tip.when()),
+    : [...registeredTips].filter(
+        (tip) => !isSeen(tip.id) && !postponed.has(tip.id) && tip.when(),
+      ),
 )
 
 // an event belongs to the page it happened on
 watch(
   () => route.path,
-  () => triggeredTips.clear(),
+  () => {
+    triggeredTips.clear()
+    postponed.clear()
+  },
 )
 
 /**
@@ -166,6 +176,18 @@ function close() {
   hide()
 }
 
+/**
+ * Close the tip after a press elsewhere. Before its last step, we only hide the tip until the next page
+ */
+function dismiss() {
+  if (shown.value && tour.hasNext.value) {
+    postponed.add(shown.value.tip.id)
+    hide()
+  } else {
+    close()
+  }
+}
+
 const toast = useToast()
 
 function turnOff() {
@@ -250,7 +272,7 @@ const centred = computed(() => tour.current.value?.target === null)
     }"
     @update:open="
       (open: boolean) => {
-        if (!open) close()
+        if (!open) dismiss()
       }
     "
   >

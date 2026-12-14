@@ -819,13 +819,13 @@ export default {
      */
     color: 'Color',
     /**
-     * Label of the field naming who the money went to or came from, in the record form
+     * Label of the field naming who the money goes to: in the record form while the entry takes money out, and on a debt while I owe the person, in the debt form, the record form and the split picker. Also names that field wherever the direction isn't known: the column role of an import, the preview of a cleaned payee, and the search field
      */
     payee: 'Beneficiario',
     /**
-     * Label of the field naming who a debt is with, in the debt form and in the record form of an entry on a debt
+     * Label of the field naming who the money comes from: in the record form while the entry brings money in, and on a debt while the person owes me, in the debt form, the record form and the split picker
      */
-    person: 'Persona',
+    payer: 'Pagador',
     /**
      * Label of the free text field describing a record or a debt
      */
@@ -1835,7 +1835,7 @@ export default {
        * Body of the modal confirming that a debt is closed
        */
       closeWarning:
-        'Todos los registros de la deuda se conservan, pero pasa a la sección "cerradas" aunque no esté saldada. Se eliminan sus devoluciones programadas, y los pagos programados divididos con esta deuda dejan de sumarle. Puede reabrirla más tarde.',
+        'Todos los registros de la deuda se conservan, pero pasa a la sección "cerradas" aunque no esté saldada. Se eliminan sus devoluciones programadas, y los pagos programados divididos con esta deuda dejan de contribuir a ella. Puede reabrirla más tarde.',
       /**
        * Body of the modal confirming that a closed debt is opened again
        */
@@ -2596,6 +2596,16 @@ export default {
        * Label of the switch that lets each occurrence of a recurring payment become a record on its own once its date has passed
        */
       autoValidate: 'Validar automáticamente',
+      autoValidateTip: {
+        /**
+         * Title of the tip on the auto validate checkbox, shown the first time the user makes a record recurring
+         */
+        title: 'Validar automáticamente',
+        /**
+         * Text of the tip on the auto validate checkbox. Validating a payment turns it into a record
+         */
+        body: 'Sin marcar, usted registra cada pago. Marcada, cada pago se convierte en registro por sí solo al pasar su fecha. En ambos casos puede registrar un pago antes de tiempo, o editar uno que se registró automáticamente.',
+      },
       /**
        * Label of the field holding when a planned payment starts, which replaces the date of a one-off entry
        */
@@ -2704,10 +2714,6 @@ export default {
        * Label of the list of people a record is split with, each owing part of it or having paid part of it
        */
       title: 'Dividir con',
-      /**
-       * Title of the picker choosing the person, a debt, a share of the record is with
-       */
-      person: 'Persona',
       /**
        * Button in the person picker creating a new debt with the name typed in the search, interpolated as {payee}
        */
@@ -2918,7 +2924,7 @@ export default {
       /**
        * Title of the modal shown after login or signup in the web app, before the app asks the browser to keep its data. Some browsers then ask the user whether to allow it
        */
-      title: 'Conservación de los datos',
+      title: 'Persistencia de los datos',
       /**
        * Text of the modal shown before the app asks the browser to keep its data
        */
@@ -2937,7 +2943,7 @@ export default {
       /**
        * Button of every tip that stops showing tips until the user turns them back on in the settings
        */
-      turnOff: 'Desactivar el recorrido',
+      turnOff: 'Desactivar la guía',
       /**
        * Button of a tip with several steps, going back to the previous step
        */
@@ -2953,7 +2959,7 @@ export default {
       /**
        * Title of the toast shown after the user turned tips off
        */
-      turnedOff: 'Recorrido desactivado',
+      turnedOff: 'Guía desactivada',
       /**
        * Text of the toast shown after the user turned tips off
        */
@@ -2964,19 +2970,19 @@ export default {
       /**
        * Title of the settings section about the tips that explain the app the first time the user meets a feature
        */
-      title: 'Recorrido',
+      title: 'Guía',
       /**
        * Label of the switch turning every tip on or off
        */
-      show: 'Mostrar el recorrido',
+      show: 'Mostrar la guía',
       /**
        * Button that shows again every tip the user already closed, and turns tips back on
        */
-      showAgain: 'Reiniciar el recorrido',
+      showAgain: 'Reiniciar la guía',
       /**
        * Toast shown after the user asked to see every tip again. Each tip shows when the user next reaches what it explains
        */
-      shownAgain: 'El recorrido empezará de nuevo a medida que use la app',
+      shownAgain: 'La guía empezará de nuevo a medida que use la app',
       /**
        * Title of the error toast shown when the tip settings could not be saved
        */
@@ -3254,10 +3260,6 @@ export default {
        * Shown under the file import box, listing every kind of file and app we read. The list is interpolated as {formats}. Each app is spelled the way the app spells its own name
        */
       formats: 'Formatos admitidos: {formats}',
-      /**
-       * How an app we don't read a file from yet is named in the list of supported formats, where its name is interpolated as {format}
-       */
-      planned: '{format} (pronto)',
       /**
        * Label of the link to the support page, shown under the file import box after the message saying the chosen file is of no format the app can read
        */
@@ -4375,7 +4377,7 @@ export default {
        *
        * A link to the page explaining Naito Wallet's commitments, named "forever", is interpolated as {forever}, and the price of the service as {price}
        */
-      base: 'Gratis, {forever}. Lo único que se pierde es la sincronización cifrada en tiempo real y compartir. ¿Le interesa? Cree una cuenta y pague los meses que quiera, a {price}. Le recordaremos hacer una copia de seguridad, leer avisos de seguridad y le diremos cuándo sale una versión nueva. Aparte de eso, este es el único mensaje molesto que verá en toda la app. ¡Ahora disfrute!',
+      base: 'Gratis, {forever}. Lo único que se pierde es la sincronización cifrada en tiempo real y compartir. ¿Le interesa? Cree una cuenta y pague los meses que quiera, a {price}. Le recordaremos hacer una copia de seguridad y le diremos cuándo sale una versión nueva. Aparte de eso, este es el único mensaje molesto que verá en toda la app. ¡Ahora disfrute!',
       /**
        * Name of the link to the page explaining Naito Wallet's commitments, interpolated in the notice shown on the home page when the app is used without an account, which starts with "Free, forever"
        */
@@ -4416,7 +4418,7 @@ export default {
       /**
        * Name of the span covering every moment, which only the export offers
        */
-      allTime: 'Todo el tiempo',
+      allTime: 'Todo el historial',
       /**
        * Name of the span covering the days the user picks, in the span selector
        */

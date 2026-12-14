@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { naitoOne } from '~/lib/naitoOne'
 import { loggedOut, session } from '~/lib/session'
 import { buildStore } from '~/lib/store'
 import { deletionDate, subscription } from '~/lib/subscription'
 import { dismissSyncReminder, syncReminderDue } from '~/lib/syncReminder'
 
 const { t, localeProperties } = useI18n()
+const naitoOne = useNaitoOne()
 const localePath = useLocalePath()
 const route = useRoute()
 const { $sync } = useNuxtApp()
@@ -110,7 +110,7 @@ const notice = computed(() => {
       color: 'warning' as const,
       action: {
         label: t('components.alertSubscription.storageFull.action'),
-        to: naitoOne.support,
+        to: naitoOne('support'),
         target: '_blank',
       },
     }

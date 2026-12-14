@@ -814,13 +814,13 @@ export default {
      */
     color: '色',
     /**
-     * Label of the field naming who the money went to or came from, in the record form
+     * Label of the field naming who the money goes to: in the record form while the entry takes money out, and on a debt while I owe the person, in the debt form, the record form and the split picker. Also names that field wherever the direction isn't known: the column role of an import, the preview of a cleaned payee, and the search field
      */
     payee: '支払先',
     /**
-     * Label of the field naming who a debt is with, in the debt form and in the record form of an entry on a debt
+     * Label of the field naming who the money comes from: in the record form while the entry brings money in, and on a debt while the person owes me, in the debt form, the record form and the split picker
      */
-    person: '相手',
+    payer: '支払元',
     /**
      * Label of the free text field describing a record or a debt
      */
@@ -1417,7 +1417,7 @@ export default {
       /**
        * Shown under the title of the records page in place of its dates when the page shows records of all time
        */
-      allTime: 'すべての期間',
+      allTime: '全期間',
       /**
        * Button at the bottom of the filter sheet of the records page, which opens the export modal for the records the page shows
        */
@@ -1825,7 +1825,7 @@ export default {
        * Body of the modal confirming that a debt is closed
        */
       closeWarning:
-        '債務の記録はすべて残りますが、未精算でも「完了」セクションに移動します。予定されていた返済は削除され、この債務と分け合う予定支払いは債務に加算されなくなります。あとで再開できます。',
+        '債務の記録はすべて残りますが、未精算でも「完了」セクションに移動します。予定されていた返済は削除され、この債務と分け合う予定支払いは債務に影響しなくなります。あとで再開できます。',
       /**
        * Body of the modal confirming that a closed debt is opened again
        */
@@ -2577,6 +2577,16 @@ export default {
        * Label of the switch that lets each occurrence of a recurring payment become a record on its own once its date has passed
        */
       autoValidate: '自動承認',
+      autoValidateTip: {
+        /**
+         * Title of the tip on the auto validate checkbox, shown the first time the user makes a record recurring
+         */
+        title: '自動承認',
+        /**
+         * Text of the tip on the auto validate checkbox. Validating a payment turns it into a record
+         */
+        body: 'チェックを外すと、各支払いを自分で記録します。チェックを入れると、日付を過ぎた支払いが自動で記録になります。どちらの場合も、支払いを早めに記録したり、自動で記録された支払いを編集したりできます。',
+      },
       /**
        * Label of the field holding when a planned payment starts, which replaces the date of a one-off entry
        */
@@ -2685,10 +2695,6 @@ export default {
        * Label of the list of people a record is split with, each owing part of it or having paid part of it
        */
       title: '分け合う相手',
-      /**
-       * Title of the picker choosing the person, a debt, a share of the record is with
-       */
-      person: '相手',
       /**
        * Button in the person picker creating a new debt with the name typed in the search, interpolated as {payee}
        */
@@ -3230,10 +3236,6 @@ export default {
        * Shown under the file import box, listing every kind of file and app we read. The list is interpolated as {formats}. Each app is spelled the way the app spells its own name
        */
       formats: '対応形式:{formats}',
-      /**
-       * How an app we don't read a file from yet is named in the list of supported formats, where its name is interpolated as {format}
-       */
-      planned: '{format}(近日対応)',
       /**
        * Label of the link to the support page, shown under the file import box after the message saying the chosen file is of no format the app can read
        */
@@ -4345,7 +4347,7 @@ export default {
        *
        * A link to the page explaining Naito Wallet's commitments, named "forever", is interpolated as {forever}, and the price of the service as {price}
        */
-      base: '{forever}無料です。ご利用いただけないのは、暗号化されたリアルタイム同期と共有だけです。ご希望ですか?アカウントを作成すれば、{price}で好きな月数だけお支払いいただけます。バックアップやセキュリティのお知らせの確認、新バージョンの公開をお知らせします。それ以外に、アプリ全体でこの邪魔なメッセージが出ることはありません。それでは、お楽しみください!',
+      base: '{forever}無料です。ご利用いただけないのは、暗号化されたリアルタイム同期と共有だけです。ご希望ですか?アカウントを作成すれば、{price}で好きな月数だけお支払いいただけます。バックアップの確認や、新バージョンの公開をお知らせします。それ以外に、アプリ全体でこの邪魔なメッセージが出ることはありません。それでは、お楽しみください!',
       /**
        * Name of the link to the page explaining Naito Wallet's commitments, interpolated in the notice shown on the home page when the app is used without an account, which starts with "Free, forever"
        */

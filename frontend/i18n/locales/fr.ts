@@ -56,7 +56,7 @@ export default {
      * Shown when signing up without an invite link on a server that only takes accounts with one
      */
     registrationClosed:
-      "Ce serveur n'accepte de nouveaux comptes que via un lien d'invitation. Demandez-en un à son administration.",
+      "Ce serveur n'accepte de nouveaux comptes que via un lien d'invitation. Demandez-en un à son administrateur.",
     /**
      * Shown when signing up with an invite link that was already used, has expired, or was made for another username
      */
@@ -92,7 +92,7 @@ export default {
     /**
      * Shown when the user opens a greeting link they created themselves. A greeting link introduces a user to someone else
      */
-    greetingIntroducesYou: 'Ce lien de salutation vous présente',
+    greetingIntroducesYou: 'Ce lien de salutation présente votre propre compte',
     /**
      * Shown when the keys the server holds for the user a greeting link introduces are not the keys in the link. The server may be lying, so the user can't be trusted
      */
@@ -164,7 +164,7 @@ export default {
       /**
        * What a debt that is settled or was closed says under the payee's name
        */
-      closed: 'Réglée',
+      closed: 'Soldée',
     },
     openBetaToast: {
       /**
@@ -566,7 +566,7 @@ export default {
     /**
      * Placeholder and accessible name of the box the user types text to look for in, on the records and statistics pages
      */
-    searchRecords: 'Rechercher un bénéficiaire ou une description',
+    searchRecords: 'Rechercher un créancier ou une description',
     /**
      * Placeholder of a search field that narrows a list to what matches it
      */
@@ -667,7 +667,7 @@ export default {
      *
      * Check official documentation name in the corresponding language
      */
-    knownUsersTooltip: 'Vérifier les personnes connues',
+    knownUsersTooltip: 'Vérifier les utilisateurs connus',
     /**
      * Tooltip of the link to the Naito Wallet documentation about key rotations, at the end of the warning shown before taking over a key rotation
      *
@@ -773,11 +773,11 @@ export default {
     /**
      * Shown in the record list in place of the category of a transfer between two of the wallet's accounts, and used as the name of the wallet's transfers category when a wallet is created
      */
-    transfer: 'Virement',
+    transfer: 'Transfert',
     /**
      * Shown in the record list in place of the category of a transfer to or from somewhere the wallet does not track
      */
-    transferOutside: 'Virement externe',
+    transferOutside: 'Transfert externe',
     /**
      * Option offered on both sides of a transfer, standing for somewhere the wallet does not track, so that money can be moved in from or out to it
      */
@@ -821,13 +821,13 @@ export default {
      */
     color: 'Couleur',
     /**
-     * Label of the field naming who the money went to or came from, in the record form
+     * Label of the field naming who the money goes to: in the record form while the entry takes money out, and on a debt while I owe the person, in the debt form, the record form and the split picker. Also names that field wherever the direction isn't known: the column role of an import, the preview of a cleaned payee, and the search field
      */
-    payee: 'Bénéficiaire',
+    payee: 'Créancier',
     /**
-     * Label of the field naming who a debt is with, in the debt form and in the record form of an entry on a debt
+     * Label of the field naming who the money comes from: in the record form while the entry brings money in, and on a debt while the person owes me, in the debt form, the record form and the split picker
      */
-    person: 'Personne',
+    payer: 'Débiteur',
     /**
      * Label of the free text field describing a record or a debt
      */
@@ -1053,11 +1053,11 @@ export default {
         /**
          * Heading of the section listing the known users
          */
-        title: 'Personnes connues',
+        title: 'Utilisateurs connus',
         /**
          * Shown under the heading of the section listing the known users
          */
-        description: "Personnes dont vous avez vérifié l'identité",
+        description: "Utilisateurs dont vous avez vérifié l'identité",
         /**
          * Shown instead of the list of known users when the current user has verified nobody yet
          */
@@ -1082,7 +1082,7 @@ export default {
       /**
        * Shown under the title of the greeting page when the greeting link introduces the keys the current user already verified, so there is nothing left to do
        */
-      alreadyKnown: 'Vous avez déjà vérifié cette personne',
+      alreadyKnown: 'Vous avez déjà vérifié cet utilisateur',
       /**
        * Shown under the title of the greeting page when the greeting link introduces someone the current user has never verified, where the nickname the link carries is interpolated as {nickname}
        */
@@ -1091,7 +1091,7 @@ export default {
        * Shown under the title of the greeting page when the greeting link introduces new keys of someone the current user already verified, where the nickname the link carries is interpolated as {nickname}
        */
       introducingKnown:
-        'Une personne que vous avez déjà vérifiée se présente sous le nom : "{nickname}"',
+        'Un utilisateur que vous avez déjà vérifié se présente sous le nom : "{nickname}"',
       /**
        * Shown under the title of the greeting page when the greeting link cannot be read
        */
@@ -1099,37 +1099,37 @@ export default {
       /**
        * Shown above the known user entry the current user already holds for whoever the greeting link introduces
        */
-      previous: 'Entrée précédente pour la même personne',
+      previous: 'Entrée précédente pour le même utilisateur',
       /**
        * Label of the field naming the known user, shown when the current user has no entry for them yet
        */
-      nickname: 'Votre pseudo pour cette personne',
+      nickname: 'Votre pseudo pour cet utilisateur',
       /**
        * Label of the field naming the known user, shown when the current user already has an entry for them
        */
-      newNickname: 'Votre nouveau pseudo pour cette personne',
+      newNickname: 'Votre nouveau pseudo pour cet utilisateur',
       /**
        * Label of the button that stores a new known user
        */
-      add: 'Ajouter aux personnes connues',
+      add: 'Ajouter aux utilisateurs connus',
       /**
        * Tooltip of the button that stores a new known user
        */
       addTooltip:
-        "Vérifier cette personne et l'ajouter à vos personnes connues",
+        "Vérifier cet utilisateur et l'ajouter à vos utilisateurs connus",
       /**
        * Label of the button that replaces the known user entry the current user already holds
        */
-      update: 'Mettre à jour la personne connue',
+      update: "Mettre à jour l'utilisateur connu",
       /**
        * Tooltip of the button that replaces the known user entry the current user already holds
        */
       updateTooltip:
-        'Vérifier les nouvelles clés de cette personne et remplacer son entrée',
+        'Vérifier les nouvelles clés de cet utilisateur et remplacer son entrée',
       /**
        * Title of the notification shown once a known user is stored
        */
-      verified: 'Personne vérifiée',
+      verified: 'Utilisateur vérifié',
       /**
        * Body of the notification shown once a known user is stored, where the name the current user gave them is interpolated as {nickname}, the version of their verified keys as {version} and the date they were verified on as {verifiedAt}. Version number should be prefixed with "v"
        */
@@ -1342,7 +1342,7 @@ export default {
         /**
          * Progress shown while the rotation of a wallet another device started is taken over, before the password changes, where the name of the wallet is interpolated as {name}
          */
-        takingOver: 'Reprise de la rotation des clés de "{name}"…',
+        takingOver: 'Reprise du remplacement des clés de "{name}"…',
         /**
          * Title of the success notification shown once the password is changed
          */
@@ -1444,11 +1444,11 @@ export default {
        * In the alert shown after an import, when some imported rows are transfers whose other account the file doesn't name, so they went to "Outside", meaning out of the wallet. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
        */
       importedOutside:
-        "{count} virement sort du portefeuille. S'il allait vers l'un de vos comptes, modifiez l'opération pour le choisir. | {count} virements sortent du portefeuille. S'ils allaient vers vos autres comptes, modifiez les opérations pour les choisir.",
+        "{count} transfert sort du portefeuille. S'il allait vers l'un de vos comptes, modifiez l'opération pour le choisir. | {count} transferts sortent du portefeuille. S'ils allaient vers vos autres comptes, modifiez les opérations pour les choisir.",
       /**
        * Button of the alert shown after an import, filtering the records page to the imported transfers going outside the wallet
        */
-      showOutside: 'Afficher les virements',
+      showOutside: 'Afficher les transferts',
       /**
        * Button of the alert shown after an import, filtering the records page to the imported rows under the "Missing" category
        */
@@ -1490,7 +1490,7 @@ export default {
       /**
        * Shown under the title of the planned payments page, saying the list has no span to choose: it holds every planned payment, whenever it falls due
        */
-      showsAll: 'Les paiements planifiés de toutes les périodes',
+      showsAll: "Les paiements planifiés de tout l'historique",
       /**
        * Shown in place of the list when the wallet has no planned payment
        */
@@ -1511,7 +1511,7 @@ export default {
         /**
          * Option of the filter that leaves only the planned transfers
          */
-        transfer: 'Virements',
+        transfer: 'Transferts',
       },
       /**
        * Option ordering the planned payments by when they next come round, soonest first
@@ -1838,7 +1838,7 @@ export default {
        * Body of the modal confirming that a debt is closed
        */
       closeWarning:
-        'Toutes les opérations de la dette sont conservées, mais elle passe dans la section "clôturées" même si elle n\'est pas soldée. Ses remboursements planifiés sont supprimés, et les paiements planifiés partagés avec cette dette cessent de l\'augmenter. Vous pourrez la rouvrir plus tard.',
+        'Toutes les opérations de la dette sont conservées, mais elle passe dans la section "clôturées" même si elle n\'est pas soldée. Ses remboursements planifiés sont supprimés, et les paiements planifiés partagés avec cette dette cessent d\'y contribuer. Vous pourrez la rouvrir plus tard.',
       /**
        * Body of the modal confirming that a closed debt is opened again
        */
@@ -2032,7 +2032,7 @@ export default {
         /**
          * Text of the tip on the exchange rate field and the button beside it, which looks the rate up online
          */
-        body: 'Ce taux convertit le total du compte dans la devise principale, et le bouton à côté le recherche pour vous de façon anonyme. Vous pouvez le modifier à tout moment. Chaque virement garde son propre taux personnalisé, depuis le jour où il a été fait.',
+        body: 'Ce taux convertit le total du compte dans la devise principale, et le bouton à côté le recherche pour vous de façon anonyme. Vous pouvez le modifier à tout moment. Chaque transfert garde son propre taux personnalisé, du jour où il a été fait.',
       },
     },
     busyIndicator: {
@@ -2434,7 +2434,7 @@ export default {
         /**
          * Tab showing only the transfers, between the wallet's accounts or with the outside
          */
-        transfer: 'Virements',
+        transfer: 'Transferts',
       },
     },
     colorInput: {
@@ -2509,7 +2509,7 @@ export default {
       /**
        * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
        */
-      sameSide: "Doit être l'autre côté du virement",
+      sameSide: "Doit être l'autre côté du transfert",
       /**
        * Placeholder of the payee field of the record form
        */
@@ -2535,7 +2535,7 @@ export default {
        * Paragraph of the modal confirming the deletion of a record that is one half of a transfer, where both halves go
        */
       deleteTransferWarning:
-        'Les deux moitiés de ce virement seront supprimées, sur tous les appareils qui détiennent ce portefeuille.',
+        'Les deux moitiés de ce transfert seront supprimées, sur tous les appareils qui détiennent ce portefeuille.',
       /**
        * Title of the error notification shown when the record could not be stored
        */
@@ -2560,7 +2560,7 @@ export default {
         /**
          * Option of the record form field choosing the kind of record, for money moving between two accounts, or in or out of the wallet without being earned or spent
          */
-        transfer: 'Virement',
+        transfer: 'Transfert',
         /**
          * Option of the record form field choosing the kind of record, for an entry on a debt whose amount is fixed to bring the debt back to zero
          */
@@ -2569,7 +2569,7 @@ export default {
       /**
        * Option of the recurrence dropdown making an entry a normal one-time entry
        */
-      oneTime: 'Ponctuel',
+      oneTime: 'Unique',
       /**
        * Label of the field choosing the interval of a recurring entry
        */
@@ -2598,6 +2598,16 @@ export default {
        * Label of the switch that lets each occurrence of a recurring payment become a record on its own once its date has passed
        */
       autoValidate: 'Validation automatique',
+      autoValidateTip: {
+        /**
+         * Title of the tip on the auto validate checkbox, shown the first time the user makes a record recurring
+         */
+        title: 'Validation automatique',
+        /**
+         * Text of the tip on the auto validate checkbox. Validating a payment turns it into a record
+         */
+        body: 'Décochée, vous validez chaque paiement vous-même. Cochée, chaque paiement devient une opération dès que sa date est passée. Dans les deux cas, vous pouvez valider un paiement en avance ou modifier un paiement validé automatiquement.',
+      },
       /**
        * Label of the field holding when a planned payment starts, which replaces the date of a one-off entry
        */
@@ -2631,7 +2641,7 @@ export default {
       /**
        * Tooltip of the disabled button that books the entry on a debt, shown when the entry is a transfer, which can't be booked on a debt
        */
-      linkDebtTransfer: 'Impossible de lier un virement à une dette',
+      linkDebtTransfer: 'Impossible de lier un transfert à une dette',
       /**
        * Label of the option opening a debt the wallet does not have yet, in the list of debts to pick from
        */
@@ -2706,10 +2716,6 @@ export default {
        * Label of the list of people a record is split with, each owing part of it or having paid part of it
        */
       title: 'Partagé avec',
-      /**
-       * Title of the picker choosing the person, a debt, a share of the record is with
-       */
-      person: 'Personne',
       /**
        * Button in the person picker creating a new debt with the name typed in the search, interpolated as {payee}
        */
@@ -2920,7 +2926,7 @@ export default {
       /**
        * Title of the modal shown after login or signup in the web app, before the app asks the browser to keep its data. Some browsers then ask the user whether to allow it
        */
-      title: 'Conservation des données',
+      title: 'Persistance des données',
       /**
        * Text of the modal shown before the app asks the browser to keep its data
        */
@@ -2939,7 +2945,7 @@ export default {
       /**
        * Button of every tip that stops showing tips until the user turns them back on in the settings
        */
-      turnOff: 'Désactiver la visite guidée',
+      turnOff: 'Désactiver le guide',
       /**
        * Button of a tip with several steps, going back to the previous step
        */
@@ -2955,7 +2961,7 @@ export default {
       /**
        * Title of the toast shown after the user turned tips off
        */
-      turnedOff: 'Visite guidée désactivée',
+      turnedOff: 'Guide désactivé',
       /**
        * Text of the toast shown after the user turned tips off
        */
@@ -2966,20 +2972,19 @@ export default {
       /**
        * Title of the settings section about the tips that explain the app the first time the user meets a feature
        */
-      title: 'Visite guidée',
+      title: 'Guide',
       /**
        * Label of the switch turning every tip on or off
        */
-      show: 'Afficher la visite guidée',
+      show: 'Afficher le guide',
       /**
        * Button that shows again every tip the user already closed, and turns tips back on
        */
-      showAgain: 'Relancer la visite guidée',
+      showAgain: 'Relancer le guide',
       /**
        * Toast shown after the user asked to see every tip again. Each tip shows when the user next reaches what it explains
        */
-      shownAgain:
-        "La visite guidée reprendra au fil de votre utilisation de l'appli",
+      shownAgain: "Le guide reprendra au fil de votre utilisation de l'appli",
       /**
        * Title of the error toast shown when the tip settings could not be saved
        */
@@ -3259,10 +3264,6 @@ export default {
        */
       formats: 'Formats pris en charge : {formats}',
       /**
-       * How an app we don't read a file from yet is named in the list of supported formats, where its name is interpolated as {format}
-       */
-      planned: '{format} (bientôt)',
-      /**
        * Label of the link to the support page, shown under the file import box after the message saying the chosen file is of no format the app can read
        */
       support: 'Demandez-nous de le prendre en charge',
@@ -3314,7 +3315,7 @@ export default {
        * Shown above the columns of a spreadsheet exported by the Money Manager app, pointing to its backup file, which imports with more details. ".mmbak" is the extension of that file
        */
       moneyManagerBackup:
-        "Ce tableur Money Manager omet les opérations récurrentes et ce qu'un virement ajoute à un compte dans une autre devise. Importez plutôt son fichier de sauvegarde (.mmbak) pour tout conserver.",
+        "Ce tableur Money Manager omet les opérations récurrentes et ce qu'un transfert ajoute à un compte dans une autre devise. Importez plutôt son fichier de sauvegarde (.mmbak) pour tout conserver.",
       steps: {
         /**
          * Title of the import modal while the user checks how we read the file, and answers what we couldn't detect
@@ -3456,7 +3457,7 @@ export default {
         amount: 'Montant',
         credit: "Entrée d'argent",
         debit: "Sortie d'argent",
-        payee: 'Bénéficiaire',
+        payee: 'Créancier',
         description: 'Description',
         account: 'Compte',
         category: 'Catégorie',
@@ -3502,7 +3503,7 @@ export default {
       /**
        * Label of the switch that reads the payee out of the description and removes card numbers and references from it
        */
-      cleanText: 'Séparer le bénéficiaire de la description',
+      cleanText: 'Séparer le créancier de la description',
     },
     importMapping: {
       /**
@@ -3659,11 +3660,11 @@ export default {
       /**
        * Button under the list of people a wallet is shared with, shown when every known user of the current user already has access or they have none. Opens the page where they add one
        */
-      addPeer: 'Vérifier une nouvelle personne',
+      addPeer: 'Vérifier un nouvel utilisateur',
       /**
        * Button under the list of people the wallet is shared with, opening a form to share it with one more known user
        */
-      add: 'Partager avec une personne connue',
+      add: 'Partager avec un utilisateur connu',
       /**
        * Tooltip of the icon button that takes the access of a known user to the wallet away
        */
@@ -3681,11 +3682,11 @@ export default {
       /**
        * Title of the modal sharing a wallet with one more known user
        */
-      title: 'Partager avec une personne connue',
+      title: 'Partager avec un utilisateur connu',
       /**
        * Placeholder of the selector naming the known user to share the wallet with, and title of its list. It only lists known users who don't have access yet
        */
-      peer: 'Choisir une personne connue',
+      peer: 'Choisir un utilisateur connu',
     },
     walletDeleteModal: {
       /**
@@ -3813,7 +3814,7 @@ export default {
        * Shown under the name of a known user whose keys changed since the current user verified them
        */
       stale:
-        "L'identité de cette personne a changé depuis votre dernière vérification",
+        "L'identité de cet utilisateur a changé depuis votre dernière vérification",
       /**
        * Shown under the name of a known user whose published keys could not be fetched, such as while the device is offline
        */
@@ -3823,7 +3824,7 @@ export default {
        * Tooltip when hovering the nickname of a known user, mentioning it should match their last chosen nickname for this user
        */
       nicknameTooltip:
-        "Le dernier pseudo que vous avez choisi pour cette personne. S'il ne correspond pas, quelque chose cloche.",
+        "Le dernier pseudo que vous avez choisi pour cet utilisateur. S'il ne correspond pas, quelque chose cloche.",
       /**
        * Badge showing the version of a known user, a number that counts up each time the current user verifies them again
        */
@@ -3832,12 +3833,12 @@ export default {
        * Tooltip when hovering the version of a known user, mentioning it should not decrease
        */
       versionTooltip:
-        "Ce numéro augmente à chaque nouvelle vérification de cette personne. S'il diminue un jour, quelque chose cloche.",
+        "Ce numéro augmente à chaque nouvelle vérification de cet utilisateur. S'il diminue un jour, quelque chose cloche.",
       /**
        * Tooltip when hovering the date of a known user, mentioning it should match when they last verified this user
        */
       dateTooltip:
-        'La date à laquelle vous avez vérifié cette version de cette personne. Si elle ne correspond pas, quelque chose cloche.',
+        'La date à laquelle vous avez vérifié cette version de cet utilisateur. Si elle ne correspond pas, quelque chose cloche.',
       versionTip: {
         /**
          * Title of the tip on the version badge of a known user, shown the first time the user sees someone they verified
@@ -3846,19 +3847,19 @@ export default {
         /**
          * Text of the tip on the version badge of a known user. Reverifying is checking again the identity of someone whose keys changed. A link to the documentation follows
          */
-        body: "Ce numéro augmente chaque fois que vous vérifiez à nouveau cette personne. Ne partagez pas avec elle s'il diminue un jour : cela signifie que quelque chose cloche.",
+        body: "Ce numéro augmente chaque fois que vous vérifiez à nouveau cet utilisateur. Ne partagez pas avec lui s'il diminue un jour : cela signifie que quelque chose cloche.",
       },
     },
     shareForgetModal: {
       /**
        * Title of the modal asking the user to confirm removing a known user
        */
-      title: 'Oublier cette personne ?',
+      title: 'Oublier cet utilisateur ?',
       /**
        * Paragraph of the forget modal, where the name the current user gave the known user is interpolated as {nickname}
        */
       warning:
-        'Oublier "{nickname}" la retire de vos personnes connues. Vous ne pourrez plus partager de portefeuilles avec elle, et devrez la vérifier avec un nouveau lien de salutation avant de pouvoir le refaire.',
+        'Oublier "{nickname}" le retire de vos utilisateurs connus. Vous ne pourrez plus partager de portefeuilles avec lui, et devrez le vérifier avec un nouveau lien de salutation avant de pouvoir le refaire.',
       /**
        * Paragraph of the forget modal explaining what happens to the wallets shared with the known user, where the name the current user gave them is interpolated as {nickname}
        */
@@ -3868,7 +3869,7 @@ export default {
        * Paragraph of the forget modal asking the user to check the version of everyone who keeps access, since a rotation rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
        */
       verify:
-        "Vérifiez la version et la date de vérification de chaque personne qui garde l'accès. Si l'une n'a pas la version que vous avez vérifiée, annulez et vérifiez-la à nouveau avec un lien de salutation avant d'oublier cette personne. {more}",
+        "Vérifiez la version et la date de vérification de chaque personne qui garde l'accès. Si l'une n'a pas la version que vous avez vérifiée, annulez et vérifiez-la à nouveau avec un lien de salutation avant d'oublier cet utilisateur. {more}",
       /**
        * Paragraph of the forget modal explaining what happens to the wallets the known user shared with the current user, whose keys are theirs and cannot be replaced, where the name the current user gave them is interpolated as {nickname}
        */
@@ -3882,26 +3883,26 @@ export default {
        * Shown in place of the confirmation when the wallets and grants have not finished downloading, since a wallet still on its way could be one shared with the known user
        */
       blockedSyncing:
-        'Vos portefeuilles sont encore en cours de téléchargement. Attendez la fin, pour ne manquer aucun portefeuille partagé avec cette personne.',
+        'Vos portefeuilles sont encore en cours de téléchargement. Attendez la fin, pour ne manquer aucun portefeuille partagé avec cet utilisateur.',
       /**
        * Shown in place of the confirmation when the session does not trust the device, which cannot see a key rotation through
        */
       blockedUntrusted:
-        'Donner de nouvelles clés à vos portefeuilles nécessite une session sur un appareil de confiance. Reconnectez-vous en faisant confiance à cet appareil pour oublier cette personne.',
+        'Donner de nouvelles clés à vos portefeuilles nécessite une session sur un appareil de confiance. Reconnectez-vous en faisant confiance à cet appareil pour oublier cet utilisateur.',
       /**
        * Shown in place of the confirmation when the server cannot be reached, which a key rotation needs
        */
       blockedOffline:
-        'Donner de nouvelles clés à vos portefeuilles nécessite le serveur. Oublier cette personne refonctionnera une fois de nouveau en ligne.',
+        'Donner de nouvelles clés à vos portefeuilles nécessite le serveur. Oublier cet utilisateur refonctionnera une fois de nouveau en ligne.',
       /**
        * Shown in place of the confirmation when one of the wallets shared with the known user cannot be changed right now, such as one another session is rotating
        */
       blockedUnavailable:
-        "Un des portefeuilles partagés avec cette personne ne peut pas être modifié pour l'instant. Vérifiez vos portefeuilles sur la page d'accueil, puis réessayez.",
+        "Un des portefeuilles partagés avec cet utilisateur ne peut pas être modifié pour l'instant. Vérifiez vos portefeuilles sur la page d'accueil, puis réessayez.",
       /**
        * Progress shown while a wallet shared with the known user is given a new key, where the name of the wallet is interpolated as {name}, its place in the list as {current} and the length of the list as {total}
        */
-      rotating: 'Rotation de "{name}", {current} sur {total}',
+      rotating: 'Remplacement de la clé de "{name}", {current} sur {total}',
       /**
        * Progress shown while a wallet the known user shared is removed from this device, where the name of the wallet is interpolated as {name}
        */
@@ -3914,12 +3915,12 @@ export default {
        * Title of the error notification shown when a step failed. The modal stays open so the user can try again, which carries on from where it stopped
        */
       failed:
-        "Échec de l'oubli de cette personne, qui reste une personne connue.",
+        "Échec de l'oubli de cet utilisateur, qui reste un utilisateur connu.",
       /**
        * Tooltip of the button that confirms removing the known user
        */
       forgetTooltip:
-        'Donner une nouvelle clé à chaque portefeuille partagé avec cette personne, puis la retirer de vos personnes connues',
+        'Donner une nouvelle clé à chaque portefeuille partagé avec cet utilisateur, puis le retirer de vos utilisateurs connus',
     },
     shareRekeyModal: {
       /**
@@ -3954,7 +3955,7 @@ export default {
       /**
        * Progress shown while a wallet is given a new key, where the name of the wallet is interpolated as {name}, its place in the list as {current} and the length of the list as {total}
        */
-      rotating: 'Rotation de "{name}", {current} sur {total}',
+      rotating: 'Remplacement de la clé de "{name}", {current} sur {total}',
       /**
        * Title of the error notification shown when a wallet could not be given a new key. The modal stays open so the user can try again, which carries on from where it stopped
        */
@@ -4380,7 +4381,7 @@ export default {
        *
        * A link to the page explaining Naito Wallet's commitments, named "forever", is interpolated as {forever}, and the price of the service as {price}
        */
-      base: "Gratuit, {forever}. Seule la synchronisation et le partage chiffrés en temps réel vous manquent. Envie de les avoir ? Créez un compte et payez autant de mois que vous voulez, à {price}. Nous vous rappellerons de faire une sauvegarde, de lire les annonces de sécurité, et de vous prévenir quand une nouvelle version sort. Sinon, c'est le seul message agaçant que vous verrez dans toute l'appli. Maintenant, profitez-en !",
+      base: "Gratuit, {forever}. Seule la synchronisation et le partage chiffrés en temps réel vous manquent. Envie de les avoir ? Créez un compte et payez autant de mois que vous voulez, à {price}. Nous vous rappellerons de faire une sauvegarde et vous préviendrons quand une nouvelle version sort. Sinon, c'est le seul message agaçant que vous verrez dans toute l'appli. Maintenant, profitez-en !",
       /**
        * Name of the link to the page explaining Naito Wallet's commitments, interpolated in the notice shown on the home page when the app is used without an account, which starts with "Free, forever"
        */
@@ -4421,7 +4422,7 @@ export default {
       /**
        * Name of the span covering every moment, which only the export offers
        */
-      allTime: 'Tout',
+      allTime: "Tout l'historique",
       /**
        * Name of the span covering the days the user picks, in the span selector
        */
@@ -4874,7 +4875,7 @@ export default {
       /**
        * Line under a debt's amount giving what is left once every planned payment on the debt is recorded, interpolated as {amount}
        */
-      projected: 'Après les paiements planifiés : {amount}',
+      projected: 'Après planifiés : {amount}',
       /**
        * Line under a debt's amount giving what is left once the planned payments of the next year are recorded, when some planned payments on the debt go on longer. The amount is interpolated as {amount}
        */

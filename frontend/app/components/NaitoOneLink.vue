@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { naitoOne, type NaitoOnePage } from '~/lib/naitoOne'
+import type { NaitoOnePage } from '~/composables/useNaitoOne'
 
 defineProps<{
   /**
@@ -11,12 +11,14 @@ defineProps<{
    */
   tooltip?: string
 }>()
+
+const naitoOne = useNaitoOne()
 </script>
 
 <template>
   <UTooltip arrow :text="tooltip" :disabled="!tooltip">
     <ULink
-      :to="naitoOne[page]"
+      :to="naitoOne(page)"
       target="_blank"
       class="text-primary inline-flex items-center gap-0.5 align-[-0.2rem] underline"
       ><UIcon name="material-symbols:open-in-new-rounded" /><slot

@@ -504,6 +504,7 @@ function buildWalletSpa(
 export const walletSpaFormat: ImportFormat = {
   name: 'wallet-spa',
   label: 'wallet-spa',
+  unlisted: true,
 
   detect(source: ImportSource): ImportDetection | null {
     const documents = readDocuments(source.json)

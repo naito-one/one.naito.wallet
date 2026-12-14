@@ -30,18 +30,6 @@ export const IMPORT_FORMATS: ImportFormat[] = [
 export const SPREADSHEET_APPS = ['Monarch', 'YNAB']
 
 /**
- * Names of the apps we plan to import from, as their vendors write them
- *
- * Shown with the supported formats, so a user whose app is missing knows to ask for it
- */
-export const PLANNED_IMPORT_FORMATS = [
-  'nerdwallet',
-  'Quicken',
-  'Rocket Money',
-  'WalletHub',
-]
-
-/**
  * Largest file we import, in bytes
  */
 // we parse the whole file on the main thread, so a larger file freezes the tab. a wallet of a hundred thousand records is a few megabytes of JSON

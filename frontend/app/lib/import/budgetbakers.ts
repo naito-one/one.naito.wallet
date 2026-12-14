@@ -567,7 +567,7 @@ function buildBudgetBakers(
 
 export const budgetBakersFormat: ImportFormat = {
   name: 'budgetbakers',
-  label: 'budgetbakers',
+  label: 'Wallet by BudgetBakers',
 
   detect(source: ImportSource): ImportDetection | null {
     const json = source.json

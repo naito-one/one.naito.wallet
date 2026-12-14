@@ -124,6 +124,10 @@ export interface ImportFormat {
    */
   label: string
   /**
+   * True to hide the format from the list of supported formats. We still read its files
+   */
+  unlisted?: boolean
+  /**
    * Read the file. Null if the file isn't of this format
    *
    * @throws ImportError if the file is of this format but can't be read, so the user learns what is wrong instead of seeing `unsupported`

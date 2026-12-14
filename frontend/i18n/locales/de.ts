@@ -668,7 +668,7 @@ export default {
      *
      * Check official documentation name in the corresponding language
      */
-    knownUsersTooltip: 'Bekannte Nutzer:innen prüfen',
+    knownUsersTooltip: 'Bekannte Personen prüfen',
     /**
      * Tooltip of the link to the Naito Wallet documentation about key rotations, at the end of the warning shown before taking over a key rotation
      *
@@ -822,13 +822,13 @@ export default {
      */
     color: 'Farbe',
     /**
-     * Label of the field naming who the money went to or came from, in the record form
+     * Label of the field naming who the money goes to: in the record form while the entry takes money out, and on a debt while I owe the person, in the debt form, the record form and the split picker. Also names that field wherever the direction isn't known: the column role of an import, the preview of a cleaned payee, and the search field
      */
     payee: 'Empfänger:in',
     /**
-     * Label of the field naming who a debt is with, in the debt form and in the record form of an entry on a debt
+     * Label of the field naming who the money comes from: in the record form while the entry brings money in, and on a debt while the person owes me, in the debt form, the record form and the split picker
      */
-    person: 'Person',
+    payer: 'Zahler:in',
     /**
      * Label of the free text field describing a record or a debt
      */
@@ -1055,11 +1055,11 @@ export default {
         /**
          * Heading of the section listing the known users
          */
-        title: 'Bekannte Nutzer:innen',
+        title: 'Bekannte Personen',
         /**
          * Shown under the heading of the section listing the known users
          */
-        description: 'Nutzer:innen, deren Identität Sie zuvor geprüft haben',
+        description: 'Personen, deren Identität Sie zuvor geprüft haben',
         /**
          * Shown instead of the list of known users when the current user has verified nobody yet
          */
@@ -1068,7 +1068,7 @@ export default {
         /**
          * Label of the button that reads a greeting link from a QR code
          */
-        scan: 'Nutzer:in per QR-Code hinzufügen',
+        scan: 'Person per QR-Code hinzufügen',
         /**
          * Tooltip of the button that reads a greeting link from a QR code
          */
@@ -1113,12 +1113,12 @@ export default {
       /**
        * Label of the button that stores a new known user
        */
-      add: 'Zu bekannten Nutzer:innen hinzufügen',
+      add: 'Zu bekannten Personen hinzufügen',
       /**
        * Tooltip of the button that stores a new known user
        */
       addTooltip:
-        'Diese Person prüfen und zu Ihren bekannten Nutzer:innen hinzufügen',
+        'Diese Person prüfen und zu Ihren bekannten Personen hinzufügen',
       /**
        * Label of the button that replaces the known user entry the current user already holds
        */
@@ -1842,7 +1842,7 @@ export default {
        * Body of the modal confirming that a debt is closed
        */
       closeWarning:
-        'Alle Buchungen der Schuld bleiben erhalten, aber sie wandert in den Bereich „Abgeschlossen“, obwohl sie nicht beglichen ist. Ihre geplanten Rückzahlungen werden gelöscht, und geplante Zahlungen, die mit dieser Schuld aufgeteilt sind, zählen nicht mehr zu ihr. Später können Sie sie wieder öffnen.',
+        'Alle Buchungen der Schuld bleiben erhalten, aber sie wandert in den Bereich „Abgeschlossen“, obwohl sie nicht beglichen ist. Ihre geplanten Rückzahlungen werden gelöscht, und geplante Zahlungen, die mit dieser Schuld aufgeteilt sind, tragen nicht mehr zu ihr bei. Später können Sie sie wieder öffnen.',
       /**
        * Body of the modal confirming that a closed debt is opened again
        */
@@ -2603,6 +2603,16 @@ export default {
        * Label of the switch that lets each occurrence of a recurring payment become a record on its own once its date has passed
        */
       autoValidate: 'Automatisch bestätigen',
+      autoValidateTip: {
+        /**
+         * Title of the tip on the auto validate checkbox, shown the first time the user makes a record recurring
+         */
+        title: 'Automatisch bestätigen',
+        /**
+         * Text of the tip on the auto validate checkbox. Validating a payment turns it into a record
+         */
+        body: 'Ohne Haken bestätigen Sie jede Zahlung selbst. Mit Haken wird jede Zahlung nach Ablauf ihres Datums von selbst zur Buchung. In beiden Fällen können Sie eine Zahlung auch früher buchen oder eine automatisch gebuchte bearbeiten.',
+      },
       /**
        * Label of the field holding when a planned payment starts, which replaces the date of a one-off entry
        */
@@ -2713,10 +2723,6 @@ export default {
        * Label of the list of people a record is split with, each owing part of it or having paid part of it
        */
       title: 'Geteilt mit',
-      /**
-       * Title of the picker choosing the person, a debt, a share of the record is with
-       */
-      person: 'Person',
       /**
        * Button in the person picker creating a new debt with the name typed in the search, interpolated as {payee}
        */
@@ -3266,10 +3272,6 @@ export default {
        */
       formats: 'Unterstützte Formate: {formats}',
       /**
-       * How an app we don't read a file from yet is named in the list of supported formats, where its name is interpolated as {format}
-       */
-      planned: '{format} (bald)',
-      /**
        * Label of the link to the support page, shown under the file import box after the message saying the chosen file is of no format the app can read
        */
       support: 'Bitten Sie uns um Unterstützung',
@@ -3321,7 +3323,7 @@ export default {
        * Shown above the columns of a spreadsheet exported by the Money Manager app, pointing to its backup file, which imports with more details. ".mmbak" is the extension of that file
        */
       moneyManagerBackup:
-        'Diese Money-Manager-Tabelle enthält keine wiederkehrenden Buchungen und nicht, was eine Überweisung einem Konto in anderer Währung gutschreibt. Importieren Sie stattdessen die Backup-Datei (.mmbak), um alles zu behalten.',
+        'Diese Money-Manager-Tabelle enthält keine wiederkehrenden Buchungen und nicht, was eine Umbuchung einem Konto in anderer Währung gutschreibt. Importieren Sie stattdessen die Backup-Datei (.mmbak), um alles zu behalten.',
       steps: {
         /**
          * Title of the import modal while the user checks how we read the file, and answers what we couldn't detect
@@ -4389,7 +4391,7 @@ export default {
        *
        * A link to the page explaining Naito Wallet's commitments, named "forever", is interpolated as {forever}, and the price of the service as {price}
        */
-      base: 'Kostenlos, {forever}. Es fehlen nur die verschlüsselte Echtzeit-Synchronisierung und das Teilen. Möchten Sie das? Erstellen Sie ein Konto und zahlen Sie für so viele Monate, wie Sie möchten, zu {price}. Wir erinnern Sie ans Backup, zeigen Sicherheitsmeldungen an und sagen Bescheid, wenn eine neue Version erscheint. Sonst ist das die einzige lästige Meldung in der ganzen App. Viel Spaß!',
+      base: 'Kostenlos, {forever}. Es fehlen nur die verschlüsselte Echtzeit-Synchronisierung und das Teilen. Möchten Sie das? Erstellen Sie ein Konto und zahlen Sie für so viele Monate, wie Sie möchten, zu {price}. Wir erinnern Sie ans Backup und sagen Bescheid, wenn eine neue Version erscheint. Sonst ist das die einzige lästige Meldung in der ganzen App. Viel Spaß!',
       /**
        * Name of the link to the page explaining Naito Wallet's commitments, interpolated in the notice shown on the home page when the app is used without an account, which starts with "Free, forever"
        */
@@ -4430,7 +4432,7 @@ export default {
       /**
        * Name of the span covering every moment, which only the export offers
        */
-      allTime: 'Gesamte Zeit',
+      allTime: 'Gesamter Zeitraum',
       /**
        * Name of the span covering the days the user picks, in the span selector
        */

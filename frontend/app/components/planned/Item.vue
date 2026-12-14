@@ -4,6 +4,7 @@ import type { PlannedWithSchedule } from '~/composables/useWalletPlanned'
 import * as schema from '~/db/schema'
 import { isTransfer } from '~/lib/categories'
 import { DEFAULT_CURRENCY } from '~/lib/currencies'
+import type { Money } from '~/lib/money'
 
 const props = defineProps<{
   planned: PlannedWithSchedule
@@ -13,6 +14,10 @@ const props = defineProps<{
    * True once every record that settles an occurrence is loaded and written. We hide the pending count until then
    */
   pendingKnown: boolean
+  /**
+   * Amount to show instead of the planned payment's value, such as the part linked to one debt
+   */
+  amount?: Money
 }>()
 
 const { t, locale } = useI18n()
@@ -109,7 +114,7 @@ const pending = computed(() => Math.min(99, props.planned.pending.length))
     <div class="flex shrink-0 flex-col justify-center text-end">
       <Money
         :colored="false"
-        :amount="planned.value"
+        :amount="amount ?? planned.value"
         :currency="account?.currency ?? DEFAULT_CURRENCY"
         :decimals="account?.decimals ?? 2"
         class="font-medium"

@@ -797,13 +797,13 @@ export default {
      */
     color: '颜色',
     /**
-     * Label of the field naming who the money went to or came from, in the record form
+     * Label of the field naming who the money goes to: in the record form while the entry takes money out, and on a debt while I owe the person, in the debt form, the record form and the split picker. Also names that field wherever the direction isn't known: the column role of an import, the preview of a cleaned payee, and the search field
      */
     payee: '收款方',
     /**
-     * Label of the field naming who a debt is with, in the debt form and in the record form of an entry on a debt
+     * Label of the field naming who the money comes from: in the record form while the entry brings money in, and on a debt while the person owes me, in the debt form, the record form and the split picker
      */
-    person: '对方',
+    payer: '付款方',
     /**
      * Label of the free text field describing a record or a debt
      */
@@ -1794,7 +1794,7 @@ export default {
        * Body of the modal confirming that a debt is closed
        */
       closeWarning:
-        '该债务的所有记录都会保留，但即使尚未结清，它也会移到“已关闭”分区。其计划还款将被删除，与此债务分摊的计划付款也不再计入其中。您可以稍后重新开启。',
+        '该债务的所有记录都会保留，但即使尚未结清，它也会移到“已关闭”分区。其计划还款将被删除，与此债务分摊的计划付款也不再对其产生影响。您可以稍后重新开启。',
       /**
        * Body of the modal confirming that a closed debt is opened again
        */
@@ -2538,6 +2538,16 @@ export default {
        * Label of the switch that lets each occurrence of a recurring payment become a record on its own once its date has passed
        */
       autoValidate: '自动确认',
+      autoValidateTip: {
+        /**
+         * Title of the tip on the auto validate checkbox, shown the first time the user makes a record recurring
+         */
+        title: '自动确认',
+        /**
+         * Text of the tip on the auto validate checkbox. Validating a payment turns it into a record
+         */
+        body: '不勾选时，每笔付款都由您自己确认；勾选后，每笔付款在日期过后会自动记入账目。无论哪种方式，您都可以提前确认一笔付款，也可以编辑已自动确认的付款。',
+      },
       /**
        * Label of the field holding when a planned payment starts, which replaces the date of a one-off entry
        */
@@ -2645,10 +2655,6 @@ export default {
        * Label of the list of people a record is split with, each owing part of it or having paid part of it
        */
       title: '分摊对象',
-      /**
-       * Title of the picker choosing the person, a debt, a share of the record is with
-       */
-      person: '对方',
       /**
        * Button in the person picker creating a new debt with the name typed in the search, interpolated as {payee}
        */
@@ -3186,10 +3192,6 @@ export default {
        * Shown under the file import box, listing every kind of file and app we read. The list is interpolated as {formats}. Each app is spelled the way the app spells its own name
        */
       formats: '支持的格式：{formats}',
-      /**
-       * How an app we don't read a file from yet is named in the list of supported formats, where its name is interpolated as {format}
-       */
-      planned: '{format}（即将支持）',
       /**
        * Label of the link to the support page, shown under the file import box after the message saying the chosen file is of no format the app can read
        */
@@ -4279,7 +4281,7 @@ export default {
        *
        * A link to the page explaining Naito Wallet's commitments, named "forever", is interpolated as {forever}, and the price of the service as {price}
        */
-      base: '{forever}免费。您唯一错过的是实时加密同步和共享。想要吗？创建账户，按需付费几个月都行，价格为 {price}。我们会提醒您备份、阅读安全公告，并在新版本发布时告知您。除此之外，这是整个应用里唯一会打扰您的消息。现在，尽情使用吧！',
+      base: '{forever}免费。您唯一错过的是实时加密同步和共享。想要吗？创建账户，按需付费几个月都行，价格为 {price}。我们会提醒您备份，并在新版本发布时告知您。除此之外，这是整个应用里唯一会打扰您的消息。现在，尽情使用吧！',
       /**
        * Name of the link to the page explaining Naito Wallet's commitments, interpolated in the notice shown on the home page when the app is used without an account, which starts with "Free, forever"
        */

@@ -203,7 +203,7 @@ function creatable(search: string) {
         <ItemPicker
           v-model="row.debtId"
           :items="items"
-          :title="$t('components.recordShares.person')"
+          :title="$t(row.owesMe ? 'general.payer' : 'general.payee')"
           creates
           :invalid="showMissing && !row.debtId"
           class="min-w-0 grow"

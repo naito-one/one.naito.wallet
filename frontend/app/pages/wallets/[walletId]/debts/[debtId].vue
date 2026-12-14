@@ -8,6 +8,7 @@ import { plannedZone } from '~/lib/planned'
 import { nextOccurrence } from '~/lib/recurrence'
 import { DateTime } from 'luxon'
 import { runAfterRedraw } from '~/utils'
+import type { PlannedWithSchedule } from '~/composables/useWalletPlanned'
 
 definePageMeta({
   layout: 'wallet',
@@ -59,6 +60,19 @@ const debtPlanned = computed(() =>
 const repayments = computed(() =>
   debtPlanned.value.filter((payment) => payment.debtId === debtId.value),
 )
+
+/**
+ * Get the amount a planned payment adds to the debt. That is its value when it repays the debt, plus its shares with the debt
+ */
+function debtAmount(payment: PlannedWithSchedule) {
+  let total = payment.debtId === debtId.value ? payment.value : '0'
+  for (const share of payment.shares) {
+    if (share.debtId === debtId.value) {
+      total = addMoney(total, share.value)
+    }
+  }
+  return total
+}
 
 const records = liveIncrementalQuery(
   () =>
@@ -126,23 +140,12 @@ const projection = computed(() => {
     return undefined
   }
   const until = DateTime.now().plus({ years: 1 }).toJSDate()
-  const ids = new Set(debtPlanned.value.map((payment) => payment.id))
-  const sharesById = new Map(
-    debtPlanned.value.map((payment) => [payment.id, payment.shares]),
+  const amounts = new Map(
+    debtPlanned.value.map((payment) => [payment.id, debtAmount(payment)]),
   )
   let total = debt.value.balance
   for (const { planned: payment } of unsettledBetween(new Date(0), until)) {
-    if (!ids.has(payment.id)) {
-      continue
-    }
-    if (payment.debtId === debtId.value) {
-      total = addMoney(total, payment.value)
-    }
-    for (const share of sharesById.get(payment.id) ?? []) {
-      if (share.debtId === debtId.value) {
-        total = addMoney(total, share.value)
-      }
-    }
+    total = addMoney(total, amounts.get(payment.id) ?? '0')
   }
   const capped = debtPlanned.value.some(
     (payment) =>
@@ -285,6 +288,7 @@ async function onToggleClosed() {
           >
             <PlannedItem
               :planned="payment"
+              :amount="debtAmount(payment)"
               :category="categoriesById.get(payment.categoryId)"
               :account="accountsById.get(payment.accountId)"
               :pending-known="materialised"

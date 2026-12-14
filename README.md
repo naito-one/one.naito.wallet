@@ -9,6 +9,7 @@ The documentation, including the security whitepaper and the architecture overvi
 - [`docs/architecture-verbose.md`](docs/architecture-verbose.md) — temporary verbose docs about every detail of the architecture
 - [`docs/decisions.md`](docs/decisions.md) — why the design is the way it is, and what's still open
 - [`docs/mobile-apps.md`](docs/mobile-apps.md) — the plan for the Android and iOS apps
+- [`docs/glossaries/`](docs/glossaries/) — how each locale renders the app's recurring terms
 - [`CHANGELOG.md`](CHANGELOG.md) — what shipped in each release
 
 ## Stack
