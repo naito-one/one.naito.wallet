@@ -1797,6 +1797,11 @@ watch(
         @submit="onSubmit"
         @error="triedSaving = true"
       >
+        <!-- the account's dark colour, shown above the form when the user pulls it down past its top -->
+        <div
+          class="absolute inset-x-0 bottom-full h-screen"
+          :style="{ backgroundColor: controlsColor.darker }"
+        />
         <div
           class="transition-[opacity,filter]"
           :class="[

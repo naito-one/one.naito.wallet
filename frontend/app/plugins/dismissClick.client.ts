@@ -1,9 +1,9 @@
 // a press outside an open dropdown, popover or select only closes it
 // we stop the click that follows, so it never reaches the element under the pointer
 // tooltips are ignored, and so is the trigger of the open control, since the trigger closes the control itself
-// a press on the element a tip points at goes through, since the tip asks the user to press it
+// a tip doesn't count, since it only hides on a press elsewhere. A press on the element a tip points at goes through too, since the tip asks the user to press it
 const OPEN_POPPER =
-  '[data-reka-popper-content-wrapper]:not(:has([role=tooltip]))'
+  '[data-reka-popper-content-wrapper]:not(:has([role=tooltip], [data-tip-popover]))'
 
 export default defineNuxtPlugin(() => {
   let dismissing = false

@@ -234,6 +234,13 @@ html.dark {
   display: none;
 }
 
+/* Safari on iPad zooms on a double tap whatever the viewport says, such as two quick taps on a number field's + button. `manipulation` stops that and still allows pinch zoom. Tailwind's touch-* utilities win from their later layer */
+@layer base {
+  * {
+    touch-action: manipulation;
+  }
+}
+
 /* stable gutter even when Nuxt UI shows modals */
 body {
   margin-inline: 0 !important;

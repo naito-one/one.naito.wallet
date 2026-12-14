@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import type { DropdownMenuItem } from '@nuxt/ui'
-
 const { locale, locales, setLocale } = useI18n()
 
 function getEmojiFlag(locale: string): string {
@@ -22,26 +20,27 @@ function getEmojiFlag(locale: string): string {
     .join('')
 }
 
-const items = computed<DropdownMenuItem[]>(() =>
+const items = computed(() =>
   locales.value.map((l) => ({
+    value: l.code,
     // Unicode isolate marks so the flag and name are in the expected order for RTL
     label: `${getEmojiFlag(l.code)} \u2068${l.name}\u2069`,
-    type: 'checkbox',
-    checked: l.code === locale.value,
-    onSelect() {
-      void setLocale(l.code)
-    },
   })),
 )
+
+const chosen = computed({
+  get: () => locale.value,
+  set: (code) => void setLocale(code),
+})
 </script>
 
 <template>
-  <UDropdownMenu :items="items">
+  <MenuSelect v-model="chosen" :items="items" :title="$t('general.language')">
     <UButton
       :label="$t('general.language')"
       color="neutral"
       variant="soft"
       icon="material-symbols:language"
     />
-  </UDropdownMenu>
+  </MenuSelect>
 </template>

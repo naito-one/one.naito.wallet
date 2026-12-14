@@ -103,9 +103,10 @@ function choose(name: string) {
               :key="name"
               :label="label(name)"
               :icon="name"
-              :color="name === icon ? 'primary' : 'neutral'"
-              :variant="name === icon ? 'soft' : 'ghost'"
+              color="neutral"
+              variant="ghost"
               class="size-(--cell) justify-center p-0"
+              :class="{ 'bg-elevated': name === icon }"
               :ui="{ leadingIcon: 'size-[calc(var(--cell)*0.5)]!' }"
               @click="choose(name)"
             />

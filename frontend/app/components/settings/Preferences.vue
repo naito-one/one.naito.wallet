@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { DropdownMenuItem } from '@nuxt/ui'
 import { formatMoney } from '~/lib/money'
 import { NUMBER_LOCALES, preferences, setPreferences } from '~/lib/preferences'
 
@@ -49,8 +48,9 @@ function sample(locale: string) {
   )
 }
 
-const numberLocaleItems = computed<DropdownMenuItem[]>(() =>
+const numberLocaleItems = computed(() =>
   (['default', ...NUMBER_LOCALES] as const).map((locale) => ({
+    value: locale,
     label:
       locale === 'default'
         ? t('components.settingsPreferences.defaultNumberLocale')
@@ -58,13 +58,13 @@ const numberLocaleItems = computed<DropdownMenuItem[]>(() =>
     description: sample(
       locale === 'default' ? localeProperties.value.language! : locale,
     ),
-    type: 'checkbox',
-    checked: preferences.value.numberLocale === locale,
-    onSelect() {
-      setPreferences({ numberLocale: locale })
-    },
   })),
 )
+
+const numberLocale = computed({
+  get: () => preferences.value.numberLocale,
+  set: (locale) => setPreferences({ numberLocale: locale }),
+})
 </script>
 <template>
   <div class="flex w-full flex-col items-center">
@@ -94,7 +94,11 @@ const numberLocaleItems = computed<DropdownMenuItem[]>(() =>
       :platform="platform"
       @confirm="setBackup(true)"
     />
-    <UDropdownMenu :items="numberLocaleItems">
+    <MenuSelect
+      v-model="numberLocale"
+      :items="numberLocaleItems"
+      :title="$t('components.settingsPreferences.numberLocale')"
+    >
       <UButton
         :label="$t('components.settingsPreferences.numberLocale')"
         color="neutral"
@@ -102,6 +106,6 @@ const numberLocaleItems = computed<DropdownMenuItem[]>(() =>
         icon="material-symbols:tag-rounded"
         class="self-start"
       />
-    </UDropdownMenu>
+    </MenuSelect>
   </div>
 </template>

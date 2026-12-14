@@ -153,6 +153,8 @@ const status = computed(() => {
       <UProgress
         :model-value="Math.min(ratio, 1) * 100"
         :ui="{
+          // Safari stops clipping to the rounded corners while the indicator slides, unless the bar is its own stacking context
+          base: 'isolate',
           indicator: budget.income
             ? moneyBgColors.positive
             : moneyBgColors.negative,

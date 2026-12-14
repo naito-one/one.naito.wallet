@@ -35,7 +35,7 @@ function isSeen(id: string) {
 }
 
 /**
- * Tips the user closed by pressing elsewhere before their last step. We show them again on the next page
+ * Tips the user hid by pressing elsewhere. We show them again on the next page or tab
  */
 const postponed = reactive(new Set<TipId>())
 
@@ -53,10 +53,12 @@ const pending = computed(() =>
 // an event belongs to the page it happened on
 watch(
   () => route.path,
-  () => {
-    triggeredTips.clear()
-    postponed.clear()
-  },
+  () => triggeredTips.clear(),
+)
+// the pages with tabs keep the open one in the `tab` query param
+watch(
+  () => [route.path, route.query.tab],
+  () => postponed.clear(),
 )
 
 /**
@@ -177,15 +179,13 @@ function close() {
 }
 
 /**
- * Close the tip after a press elsewhere. Before its last step, we only hide the tip until the next page
+ * Hide the tip until the next page or tab. A press elsewhere may be meant for the page rather than the tip, so it doesn't close the tip
  */
-function dismiss() {
-  if (shown.value && tour.hasNext.value) {
+function postpone() {
+  if (shown.value) {
     postponed.add(shown.value.tip.id)
-    hide()
-  } else {
-    close()
   }
+  hide()
 }
 
 const toast = useToast()
@@ -257,7 +257,7 @@ const centred = computed(() => tour.current.value?.target === null)
       hideWhenDetached: true,
       // follows a target that moves without resizing, such as one in a modal that is still scaling in
       updatePositionStrategy: 'always',
-      // a press elsewhere closes the tip, and the dismissClick plugin keeps it from reaching what is under it. Focus moving elsewhere doesn't, such as a closing modal giving it back to its button
+      // a press elsewhere hides the tip and still reaches what is under it. Focus moving elsewhere doesn't hide it, such as a closing modal giving the focus back to its button
       onInteractOutside: (event: Event) => {
         if (
           event.type !== 'dismissableLayer.pointerDownOutside' ||
@@ -272,13 +272,14 @@ const centred = computed(() => tour.current.value?.target === null)
     }"
     @update:open="
       (open: boolean) => {
-        if (!open) dismiss()
+        if (!open) postpone()
       }
     "
   >
     <template #content>
       <div
         v-if="tour.current.value"
+        data-tip-popover
         class="flex w-[min(20rem,calc(100vw-1rem))] flex-col gap-2 p-4"
       >
         <div class="flex items-start gap-2">
