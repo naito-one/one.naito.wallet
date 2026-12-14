@@ -35,12 +35,14 @@ jobs:
         with:
           working-directory: frontend
 
-      # Capacitor 8 needs Java 21. The runner already has the Android SDK, and Gradle installs any SDK package it is missing
+      # Capacitor 8 needs Java 21. The runner already has the Android SDK, and Gradle installs any SDK package it is missing.
+      # The Gradle cache keeps each run from downloading every dependency again, which gets the shared runners rate-limited by Maven Central
       - name: Setup Java
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
 
       # `prod` builds talk to the production server, every other branch to the dev server
       - name: Generate frontend
