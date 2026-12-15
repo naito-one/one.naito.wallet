@@ -62,7 +62,7 @@ Endpoints return the resource directly, never a `{ success, result }` envelope, 
 
 ### Migrations
 
-`0001_triggers.sql` is custom and generates the sync triggers with PL/pgSQL loops over a table-name array. A new synced table needs the same loops run over its name: add it to that array while migrations are still being regenerated, or in a new custom migration once they are committed.
+`0001_triggers.sql` is custom and generates the sync triggers with PL/pgSQL loops over a table-name array. A new synced table needs the same loops run over its name, in a new custom migration.
 
 A change to wallet data usually touches both schemas. A new value goes only in `frontend/app/db/schema.ts`, since on the server it lives inside `payload`; a new table goes in both, with a registration on each side (`backend/sync/tables/` and `frontend/app/sync/registry.ts`); a new foreign key goes only in the server's, since the client schema has no constraints beyond primary keys.
 
@@ -104,7 +104,7 @@ Comments are the `comments` skill's job. Run it as the last step of any change t
 
 ## Gotchas
 
-- **`backend/encore.gen/` and `backend/.encore/` are CLI-regenerated.** Never edit them. `encore.gen/` currently holds stale entries for `chat`, `pingpong` and `todos` services that no longer exist, so a bare `npx tsc --noEmit` reports errors from it that are not real. Vitest excludes it.
+- **`backend/encore.gen/` and `backend/.encore/` are CLI-regenerated.** Never edit them.
 - **`shared/shared.ts` is the real file**; `backend/lib/shared.ts` and `frontend/app/lib/shared.ts` are symlinks to it. Edit the real path — writing through a symlink is refused.
 - **Encore's static analyser does not infer generics.** `authHandler` and similar must be called with explicit type arguments and assigned to a named const, or the build fails with "generic functions are not yet supported".
 - **Commits are the user's to make.** Do not run `git commit`, `git add` or `git push` unless explicitly asked.
