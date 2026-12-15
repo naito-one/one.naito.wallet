@@ -376,46 +376,39 @@ const payments = computed<ChartConfiguration>(() => ({
 }))
 
 /**
- * True when the period ahead is already over, so the charts only show what was recorded
+ * True when the period ahead started before now. The balance chart then starts at the start of that period instead of now
  */
-const past = computed(() => span.value.to <= now.value)
+const started = computed(() => span.value.from < now.value)
 
 /**
- * Balance where the balance chart starts: now, or at the start of a period ahead that is already over
+ * Balance where the balance chart starts: now, or at the start of a period ahead that already started
  *
  * Every record from then to now, transfers and adjustments included, is taken back out of the current balance
  */
-const opening = computed(() => {
-  if (!past.value) {
-    return props.view.starting
-  }
-  const since = records.value.filter(
-    (item) =>
-      item.datetime >= span.value.from &&
-      item.datetime < now.value &&
-      (props.filter.accountIds.length === 0 ||
-        props.filter.accountIds.includes(item.accountId)),
-  )
-  return since.reduce(
-    (balance, item) => subtractMoney(balance, item.value),
-    props.view.starting,
-  )
-})
+const opening = computed(() =>
+  records.value
+    .filter(
+      (item) =>
+        item.datetime >= span.value.from &&
+        item.datetime < now.value &&
+        (props.filter.accountIds.length === 0 ||
+          props.filter.accountIds.includes(item.accountId)),
+    )
+    .reduce(
+      (balance, item) => subtractMoney(balance, item.value),
+      props.view.starting,
+    ),
+)
 
 /**
- * Items the balance chart adds to the opening balance, transfers and adjustments included. These are what is still to come, or the records of a period ahead that is already over
+ * Items the balance chart adds to the opening balance. These are the records since the chart starts and what is still to come, transfers and adjustments included
  */
-const changes = computed<{ value: Money }[]>(() => {
-  if (past.value) {
-    return inSpan.value.filter((item) => item.datetime >= span.value.from)
-  }
-  return [
-    ...inSpan.value.filter((item) => item.datetime >= now.value),
-    ...remainders.value.map((segment) => ({
-      value: amountWithin(segment, span.value),
-    })),
-  ]
-})
+const changes = computed<{ value: Money }[]>(() => [
+  ...inSpan.value.filter((item) => item.datetime >= span.value.from),
+  ...remainders.value.map((segment) => ({
+    value: amountWithin(segment, span.value),
+  })),
+])
 
 /**
  * Projected balance at the end of the period ahead, with its income and expenses
@@ -428,7 +421,7 @@ const balance = computed<ChartConfiguration>(() => ({
   type: 'bar',
   data: {
     labels: [
-      past.value
+      started.value
         ? t('components.statisticsProjections.periodStart')
         : t('components.statisticsProjections.starting'),
       t('components.statisticsProjections.income'),

@@ -577,15 +577,15 @@ export default {
     /**
      * Placeholder and accessible name of the box the user types text to look for in, on the records and statistics pages
      */
-    searchRecords: 'Rechercher un créancier ou une description',
+    searchRecords: 'Chercher créancier/description',
     /**
      * Placeholder of a search field that narrows a list to what matches it
      */
-    search: 'Rechercher',
+    search: 'Chercher',
     /**
      * Placeholder of a search field that narrows a list to what matches it, and offers to create an item named after the search when nothing matches
      */
-    searchOrCreate: 'Rechercher ou créer',
+    searchOrCreate: 'Chercher ou créer',
     /**
      * Option of a filter that leaves every item in the list
      */
@@ -2156,7 +2156,7 @@ export default {
       /**
        * Placeholder of the field searching the list of icons by their English name
        */
-      search: 'Rechercher des icônes en anglais',
+      search: 'Chercher des icônes en anglais',
       /**
        * Hint below the icons found by a search, also shown alone when none matched. It suggests searching generic and alternative words. In the translations, keep the examples in English, as the icons can only be searched for in English
        */
@@ -2494,7 +2494,7 @@ export default {
       /**
        * Tooltip and accessible name of the button next to an exchange rate field. It opens a web search for what one unit of {from} is worth in {to}
        */
-      label: 'Rechercher anonymement le taux de {from} en {to}',
+      label: 'Chercher anonymement le taux de {from} en {to}',
     },
     recordFormModal: {
       /**
