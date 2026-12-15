@@ -266,10 +266,10 @@ const items = computed(() =>
     <!-- on a phone, the open menu covers the page. The page then takes no input and shows no tip -->
     <main
       :inert="open && !lg && !backTo"
-      class="relative flex min-h-screen w-full grow flex-col pt-[env(safe-area-inset-top)] pb-(--safe-bottom)"
+      class="relative flex min-h-screen w-full grow flex-col pt-(--safe-top) pb-(--safe-bottom)"
     >
       <header
-        class="pointer-events-none fixed top-[env(safe-area-inset-top)] left-0 z-20 flex w-full items-center justify-between gap-6 p-6 *:pointer-events-auto"
+        class="pointer-events-none fixed top-(--safe-top) left-0 z-20 flex w-full items-center justify-between gap-6 p-6 *:pointer-events-auto"
       >
         <IconButton
           v-if="backTo"

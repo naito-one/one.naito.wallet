@@ -4,7 +4,7 @@
     "target": {
       "namespace": "android_app",
       "package_name": "one.naito.wallet",
-      "sha256_cert_fingerprints": []
+      "sha256_cert_fingerprints": ["3C:9C:A0:D1:F8:1B:21:A7:02:7D:9B:CB:4F:86:9F:88:07:7D:3A:C3:DA:3D:33:2E:E9:2A:F7:A6:9D:8D:1C:E1"]
     }
   },
   {
@@ -12,7 +12,7 @@
     "target": {
       "namespace": "android_app",
       "package_name": "one.naito.wallet.play",
-      "sha256_cert_fingerprints": []
+      "sha256_cert_fingerprints": ["35:26:B7:2A:9D:ED:A1:0C:FB:78:A0:C8:88:23:BE:62:31:75:94:FE:66:7D:92:D9:C7:47:50:26:64:63:AC:22"]
     }
   }
 ]

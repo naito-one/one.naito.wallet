@@ -278,7 +278,7 @@ function onWheel(event: WheelEvent) {
     />
     <div
       ref="scroller"
-      class="relative h-full scroll-pt-[calc(env(safe-area-inset-top)+2rem)] overflow-hidden"
+      class="relative h-full scroll-pt-[calc(var(--safe-top)+2rem)] overflow-hidden"
       :class="$slots.peek ? 'touch-pan-y' : 'touch-none'"
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"

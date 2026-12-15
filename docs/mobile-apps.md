@@ -34,7 +34,7 @@ Both stores sell the subscription `naito_wallet`, which on Google Play has two b
 The apps add no feature the web app lacks. They integrate what is already there with the phone. Must be done before any store release.
 
 - [x] 🤖 An `open` and a `play` product flavour of the Android project. The workflow builds `open`.
-- [x] 🤖 Draw under the status bar and the navigation bar (`viewport-fit=cover`), keep the fixed and sticky elements clear of them with `env(safe-area-inset-*)`, and switch the bars' icons with the app's colour mode.
+- [x] 🤖 Draw under the status bar and the navigation bar (`viewport-fit=cover`), keep the fixed and sticky elements clear of them with `--safe-top` and `--safe-bottom`, which read the insets Capacitor sets and fall back to `env(safe-area-inset-*)`, and switch the bars' icons with the app's colour mode.
 - [x] 🤖 Hide the keyboard from the WebView's own insets, since Capacitor already shrinks the WebView above it.
 - [x] 🤖 The back button goes back in the WebView's history, through `@capacitor/app`, so it closes the overlays `useModalHistory` tracks before leaving pages.
 - [x] 🤖 Declare the camera permission for the QR scanner, and start the camera again when the app comes back from the background.
@@ -74,25 +74,27 @@ The apps add no feature the web app lacks. They integrate what is already there 
 - [-] 👤 Accept Apple's Paid Apps Agreement and Google's payments profile, with bank and tax details. Enrol in Apple's Small Business Program and check Google's subscription rate, both 15%.
 - [ ] 👤 Create the subscription `naito_wallet` in both stores: yearly at 37 CHF in the App Store, and on Google Play two auto-renewing base plans, `quarterly` at 9 CHF and `yearly` at 36 CHF. Give each a 3-day free trial for new subscribers: an introductory offer in the App Store, and on Google Play a free trial offer on each base plan.
 - [ ] 👤 Set the store secrets on the server, as the README describes. In Google Cloud, point a Pub/Sub push subscription at `https://<domain>/api/stores/google` and pick its topic for real-time developer notifications in the Play Console. In App Store Connect, set the V2 server notification URL to `https://<domain>/api/stores/apple`, for production and sandbox.
-- [x] 👤 Update the terms of service and privacy policy: a store subscription is billed, renewed, cancelled and refunded by that store under its terms, and Apple or Google learn that the store account bought Naito Wallet.
+- [x] 👤 Update the terms of service and privacy policy: a store subscription is billed, renewed, cancelled and refunded by that store under its terms, and Apple or Google learn that the store account bought naito Wallet.
 - [ ] 👤 Test purchases with Google's license testers and Apple's sandbox accounts.
 
 ## Phase 5: Google Play
 
-- [-] 👤 Create a Google Play developer account ($25, once). A personal account created after November 2023 must run a closed test with at least 12 testers for 14 days before it can publish to production. An organisation account skips that, but needs a D-U-N-S number.
-- [ ] 👤 Create the upload key. Keep a copy outside GitHub, since losing it means asking Google to reset it. With Docker and no local Java:
+- [x] 👤 Create a Google Play developer account ($25, once). A personal account created after November 2023 must run a closed test with at least 12 testers for 14 days before it can publish to production. An organisation account skips that, but needs a D-U-N-S number.
+- [x] 👤 Create the upload key. Keep a copy outside GitHub, since losing it means asking Google to reset it. With Docker and no local Java:
 
   ```bash
   docker run --rm -it -v "$PWD:/out" eclipse-temurin:21 keytool -genkeypair -v -keystore /out/upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000
   ```
 
-- [ ] 👤 Add the GitHub secrets `ANDROID_KEYSTORE_BASE64` (`base64 -w0 upload.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`.
-- [ ] 👤 In Google Cloud, create a service account, give it access to the app in Play Console, and store its JSON key as the secret `PLAY_SERVICE_ACCOUNT_JSON`.
-- [ ] 👤 Create the app in Play Console, upload the first AAB by hand (Play requires it before the API can upload), and fill in the store listing, privacy policy URL, data safety form and content rating.
-- [ ] 👤 Fill in `sha256_cert_fingerprints` in `frontend/public/.well-known/assetlinks.json`: the upload key's fingerprint for `one.naito.wallet` (`keytool -list -v -keystore upload.jks`), and the app signing key's from Play Console (Test and release, App integrity) for `one.naito.wallet.play`. Then check that `https://dev.wallet.naito.one/.well-known/assetlinks.json` answers with it.
+- [x] 👤 Add the GitHub secrets `ANDROID_KEYSTORE_BASE64` (`base64 -w0 upload.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`.
+- [x] 👤 In Google Cloud, create a service account, and store its JSON key as the secret `PLAY_SERVICE_ACCOUNT_JSON`.
+- [-] 👤 Create the app in Play Console, upload the first AAB by hand (Play requires it before the API can upload), and fill in the store listing, privacy policy URL, data safety form and content rating.
+- [x] 👤 Give the service account access to the app in Play Console.
+- [x] 👤 Fill in `sha256_cert_fingerprints` in `frontend/public/.well-known/assetlinks.json`: the upload key's fingerprint for `one.naito.wallet` (`keytool -list -v -keystore upload.jks`), and the app signing key's from Play Console (Test and release, App integrity) for `one.naito.wallet.play`. Then check that `https://dev.wallet.naito.one/.well-known/assetlinks.json` answers with it.
 - [x] 🤖 Sign release builds from those secrets, and build an AAB. Until the secrets exist, release builds are signed with a debug key.
 - [x] 🤖 Attach the signed open APK to the GitHub Release of each `prod` version, where the update notice links.
-- [x] 🤖 Upload `dev` builds to the internal testing track and `prod` builds to production, through the Play Developer API. Skipped until `PLAY_SERVICE_ACCOUNT_JSON` exists.
+- [x] 🤖 Upload every build to the internal testing track as a draft release, through the Play Developer API. Skipped until `PLAY_SERVICE_ACCOUNT_JSON` exists.
+- [ ] 🤖 Once the app passed its first review, upload `dev` builds to internal testing and `prod` builds to production, as completed releases.
 
 ## Phase 6: iOS
 

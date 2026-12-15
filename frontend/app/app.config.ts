@@ -357,9 +357,9 @@ export default defineAppConfig({
         fullscreen: {
           // the phone's status bar covers the top of the screen. the body scrolls behind the navigation bar, and ends with room to scroll its last line past it
           true: {
-            content: 'pt-[env(safe-area-inset-top)]',
+            content: 'pt-(--safe-top)',
             // positioned against the content's border, so its padding doesn't move it
-            close: 'top-[calc(1rem+env(safe-area-inset-top))]',
+            close: 'top-[calc(1rem+var(--safe-top))]',
             body: 'pb-[calc(1rem+var(--safe-bottom))] sm:pb-[calc(1.5rem+var(--safe-bottom))]',
           },
         },
@@ -371,7 +371,7 @@ export default defineAppConfig({
           fullscreen: false,
           class: {
             content:
-              'top-[calc(50%+(env(safe-area-inset-top)-var(--safe-bottom))/2)] max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-var(--safe-bottom))] sm:max-h-[calc(100dvh-4rem-env(safe-area-inset-top)-var(--safe-bottom))]',
+              'top-[calc(50%+(var(--safe-top)-var(--safe-bottom))/2)] max-h-[calc(100dvh-2rem-var(--safe-top)-var(--safe-bottom))] sm:max-h-[calc(100dvh-4rem-var(--safe-top)-var(--safe-bottom))]',
           },
         },
       ],
@@ -393,7 +393,7 @@ export default defineAppConfig({
     toaster: {
       slots: {
         // the phone's status bar covers the top of the screen, and its navigation bar the bottom
-        viewport: 'mt-[env(safe-area-inset-top)] mb-(--safe-bottom)',
+        viewport: 'mt-(--safe-top) mb-(--safe-bottom)',
       },
     },
     tabs: {

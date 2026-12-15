@@ -1824,7 +1824,7 @@ watch(
           <!-- behind the status bar, the colour of the kind tabs below it -->
           <div
             v-if="!md"
-            class="h-[env(safe-area-inset-top)]"
+            class="h-(--safe-top)"
             :style="{ backgroundColor: controlsColor.darker }"
           />
           <!-- kind -->

@@ -173,8 +173,10 @@
   --breakpoint-sm: theme(--breakpoint-sm);
   --breakpoint-md: theme(--breakpoint-md);
 
-  /* the space bottom bars leave for the system's gesture bar. Firefox for Android never draws the page under it, yet reports an inset that changes while scrolling or tapping (Bugzilla 2057232), which grew empty bands under our bars */
-  --safe-bottom: env(safe-area-inset-bottom);
+  /* the space the page leaves for the status bar and the system's gesture bar. Capacitor's Android app sets `--safe-area-inset-*` itself, because Android 11's WebView reports no inset for the system bars through `env()` */
+  --safe-top: var(--safe-area-inset-top, env(safe-area-inset-top));
+  /* Firefox for Android never draws the page under the gesture bar, yet reports an inset that changes while scrolling or tapping (Bugzilla 2057232), which grew empty bands under our bars */
+  --safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom));
   @supports (-moz-appearance: none) {
     --safe-bottom: 0px;
   }
