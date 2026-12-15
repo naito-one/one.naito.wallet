@@ -163,3 +163,10 @@ jobs:
         run: |
           mv app-oss-release.apk "naito-wallet-${{ steps.version.outputs.version }}.apk"
           gh release create "v${{ steps.version.outputs.version }}" "naito-wallet-${{ steps.version.outputs.version }}.apk" --repo "${{ github.repository }}" --title "v${{ steps.version.outputs.version }}" --notes-file release-notes.md --target "${{ github.sha }}"
+
+      # naito.one reads the releases at build time, so it rebuilds to show this one
+      - name: Rebuild naito.one
+        if: steps.existing.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.PAT_WWW_TOKEN }}
+        run: gh api repos/naito-one/one.naito.www/dispatches -f event_type=wallet-release
