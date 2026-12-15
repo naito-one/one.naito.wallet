@@ -33,7 +33,7 @@ docker run --rm \
   -v "$home:/home/builder" \
   -v "$root:$root" \
   -w "$root/frontend/android" \
-  naito-wallet-android ./gradlew --no-daemon assembleOpenDebug
+  naito-wallet-android ./gradlew --no-daemon assembleOssDebug
 
 adb install -r android/app/build/outputs/apk/oss/debug/app-oss-debug.apk
 if [[ $live ]]; then

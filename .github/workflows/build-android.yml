@@ -15,7 +15,7 @@ jobs:
         include:
           # published on GitHub Releases
           - native: oss
-            task: assembleOpenRelease
+            task: assembleOssRelease
             output: apk/oss/release/app-oss-release.apk
           # published on Google Play
           - native: play
