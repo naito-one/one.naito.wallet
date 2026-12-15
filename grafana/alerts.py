@@ -56,8 +56,7 @@ def health(environment, datasource):
     )
 
 
-# prod gets these rules once it is deployed and has an activity datasource like dev's
-rules = [failures('dev', 'wallet-dev'), health('dev', 'wallet-dev-activity')]
+rules = [rule for env in ('dev', 'prod') for rule in (failures(env, f'wallet-{env}'), health(env, f'wallet-{env}-activity'))]
 
 provisioning = {
     'apiVersion': 1,

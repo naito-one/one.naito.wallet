@@ -6,6 +6,7 @@ ROOT=/data/naito-grafana
 DEV_DB=6usip9qm3vi4dulvzpjkxxmh
 PROD_DB=hcyoqo2ssnlpn6lziqwzu30x
 DEV_APP=190vbhcb6qmyxrefbelm0twv
+PROD_APP=x99qbsck9k5s1ndbxoql8ucf
 
 if sudo test -e "$ROOT/provisioning/datasources/naito.yaml"; then
   echo "$ROOT already provisioned, stopping" >&2
@@ -31,8 +32,13 @@ PROD_PW=$(openssl rand -hex 24)
 create_role "$DEV_DB" "$DEV_PW"
 create_role "$PROD_DB" "$PROD_PW"
 
-DEV_TOKEN=$(coolify app env list "$DEV_APP" --format json -s | python3 -c 'import sys, json; print(next(e["value"] for e in json.load(sys.stdin) if e["key"] == "ADMIN_TOKEN"))')
-test -n "$DEV_TOKEN"
+admin_token() {
+  coolify app env list "$1" --format json -s | python3 -c 'import sys, json; print(next(e["value"] for e in json.load(sys.stdin) if e["key"] == "ADMIN_TOKEN"))'
+}
+
+DEV_TOKEN=$(admin_token "$DEV_APP")
+PROD_TOKEN=$(admin_token "$PROD_APP")
+test -n "$DEV_TOKEN" && test -n "$PROD_TOKEN"
 
 sudo install -d -m 0750 -o root -g 472 "$ROOT" "$ROOT/provisioning" "$ROOT/provisioning/datasources" "$ROOT/provisioning/dashboards" "$ROOT/provisioning/alerting" "$ROOT/dashboards"
 
@@ -77,6 +83,17 @@ datasources:
       httpHeaderName1: X-Admin-Token
     secureJsonData:
       httpHeaderValue1: $DEV_TOKEN
+  - name: Wallet prod activity
+    uid: wallet-prod-activity
+    type: yesoreyeram-infinity-datasource
+    url: https://wallet.naito.one
+    editable: false
+    jsonData:
+      allowedHosts:
+        - https://wallet.naito.one
+      httpHeaderName1: X-Admin-Token
+    secureJsonData:
+      httpHeaderValue1: $PROD_TOKEN
 YAML
 
 sudo install -m 0640 -o root -g 472 /dev/stdin "$ROOT/provisioning/dashboards/naito.yaml" <<'YAML'

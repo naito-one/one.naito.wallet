@@ -15,10 +15,10 @@ interface AuthData {
 /**
  * Refuse the request's token, and count it as a failure of the token
  *
- * Encore doesn't tell an auth handler which endpoint was called, so the refusal isn't counted as a request to it
+ * Encore doesn't tell an auth handler which endpoint was called, so the refusal isn't counted as a request to it. Its source is named like an endpoint, so the alerts treat it as a refused request rather than a failure outside one
  */
 function refuse(message: string): APIError {
-  countFailure('Refused a session token', 401)
+  countFailure('auth.token', 401)
   return APIError.unauthenticated(message)
 }
 
