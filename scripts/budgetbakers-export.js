@@ -1,4 +1,4 @@
-// Export the budgetbakers Wallet web app's data to the JSON Naito Wallet imports
+// Export the budgetbakers Wallet web app's data to the JSON naito Wallet imports
 //
 // Paste into the browser console on web.budgetbakers.com while logged in, after the app has finished syncing.
 // The app keeps a PouchDB replica of the account's CouchDB database in IndexedDB. We find it among the `_pouch_*`

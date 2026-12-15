@@ -27,8 +27,8 @@
   "groups": [
     {
       "orgId": 1,
-      "name": "Naito Wallet",
-      "folder": "Naito Wallet",
+      "name": "naito Wallet",
+      "folder": "naito Wallet",
       "interval": "1m",
       "rules": [
         {

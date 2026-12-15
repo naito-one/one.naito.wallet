@@ -1,10 +1,10 @@
 # VPS disk benchmark
 
-This procedure measures whether the VPS disk can carry BTCPay's Bitcoin node and Naito Wallet at the same time. The VPS Lite runs of November 2026 are summarised in `decisions.md`, and their data is on the VPS in `/root/disk-benchmark/`, to compare with a run on VPS Cloud.
+This procedure measures whether the VPS disk can carry BTCPay's Bitcoin node and naito Wallet at the same time. The VPS Lite runs of November 2026 are summarised in `decisions.md`, and their data is on the VPS in `/root/disk-benchmark/`, to compare with a run on VPS Cloud.
 
 ## The question
 
-Naito Wallet's write load is small, so throughput is not the risk. The risk is latency. While bitcoind connects a block it saturates the disk, and every Postgres commit and every read that misses the cache waits behind it. Login, key and sync endpoints have to answer like any other web app's, so we measure how long a commit and a read take while bitcoind connects a block.
+naito Wallet's write load is small, so throughput is not the risk. The risk is latency. While bitcoind connects a block it saturates the disk, and every Postgres commit and every read that misses the cache waits behind it. Login, key and sync endpoints have to answer like any other web app's, so we measure how long a commit and a read take while bitcoind connects a block.
 
 The disk passes if, inside the window from the moment bitcoind sees a new block's header to its `UpdateTip`:
 

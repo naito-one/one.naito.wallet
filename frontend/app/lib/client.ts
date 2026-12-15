@@ -240,7 +240,7 @@ export namespace deposits {
         }
 
         /**
-         * Credit the amount that arrived for a deposit, such as by bank transfer or cash, from the admin interface on the Naito One website
+         * Credit the amount that arrived for a deposit, such as by bank transfer or cash, from the admin interface on the naito.one website
          */
         public async creditManual(transactionId: string, params: ManualCreditParams): Promise<void> {
             // Convert our params into the objects we need for the request
@@ -351,7 +351,7 @@ export namespace invites {
         }
 
         /**
-         * Create an invite link's token, from the admin interface on the Naito One website
+         * Create an invite link's token, from the admin interface on the naito.one website
          */
         public async createInvite(params: CreateInviteParams): Promise<Invite> {
             // Convert our params into the objects we need for the request
@@ -1001,7 +1001,7 @@ export namespace users {
         }
 
         /**
-         * End the paid time of an account at once, and cancel its recurring payments, from the admin interface on the Naito One website. Support refunds the money separately
+         * End the paid time of an account at once, and cancel its recurring payments, from the admin interface on the naito.one website. Support refunds the money separately
          */
         public async endPaidTime(username: string, params: AdminAccountParams): Promise<void> {
             // Convert our params into the objects we need for the request
@@ -1022,7 +1022,7 @@ export namespace users {
         }
 
         /**
-         * Get what an account paid for and may store, from the admin interface on the Naito One website
+         * Get what an account paid for and may store, from the admin interface on the naito.one website
          */
         public async getAccountStatus(username: string, params: AdminAccountParams): Promise<AccountStatus> {
             // Convert our params into the objects we need for the request
@@ -1065,7 +1065,7 @@ export namespace users {
         }
 
         /**
-         * Let an expired account read for two weeks, so its owner can export their data, from the admin interface on the Naito One website
+         * Let an expired account read for two weeks, so its owner can export their data, from the admin interface on the naito.one website
          */
         public async openReadWindow(username: string, params: AdminAccountParams): Promise<ReadWindow> {
             // Convert our params into the objects we need for the request
@@ -1097,7 +1097,7 @@ export namespace users {
         }
 
         /**
-         * Set how much one account may store, from the admin interface on the Naito One website
+         * Set how much one account may store, from the admin interface on the naito.one website
          */
         public async setStorageLimit(username: string, params: StorageLimitParams): Promise<void> {
             // Convert our params into the objects we need for the request
@@ -1123,7 +1123,7 @@ export namespace users {
         }
 
         /**
-         * Get the account that entered a support proof code, from the admin interface on the Naito One website. The proof is deleted, so a code works once
+         * Get the account that entered a support proof code, from the admin interface on the naito.one website. The proof is deleted, so a code works once
          */
         public async takeProof(code: string, params: AdminProofParams): Promise<AccountStatus> {
             // Convert our params into the objects we need for the request
@@ -1233,7 +1233,7 @@ export namespace wallets {
 
 export namespace lib {
     /**
-     * Parameters of a request from the admin interface on the Naito One website
+     * Parameters of a request from the admin interface on the naito.one website
      */
     export interface AdminParams {
         adminToken: string

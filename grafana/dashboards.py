@@ -1,4 +1,4 @@
-"""Write the Grafana dashboards for the Naito Wallet statistics into grafana/dashboards/"""
+"""Write the Grafana dashboards for the naito Wallet statistics into grafana/dashboards/"""
 import json, os
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
@@ -56,7 +56,7 @@ CLASS_COLOURS = [
 BARS = {'custom': {'drawStyle': 'bars', 'fillOpacity': 80, 'stacking': {'mode': 'normal'}, 'lineWidth': 0}}
 PG_VAR = db_variable(PG, '/Wallet/')
 
-write(dashboard('wallet-overview', 'Naito Wallet · Overview', [
+write(dashboard('wallet-overview', 'naito Wallet · Overview', [
     panel('Requests', 'stat', sql('SELECT sum(count) AS "requests" FROM stats_requests WHERE $__timeFilter(hour)', 'table'), 0, 0, 6, 4),
     panel('Failed', 'stat', sql('SELECT 100.0 * coalesce(sum(count) FILTER (WHERE status >= 400), 0) / nullif(sum(count), 0) AS "failed" FROM stats_requests WHERE $__timeFilter(hour)', 'table'), 6, 0, 6, 4,
           'Share of the requests answered 400 or more', defaults={'unit': 'percent', 'decimals': 1, 'thresholds': {'mode': 'absolute', 'steps': [{'color': 'green', 'value': None}, {'color': 'orange', 'value': 2}, {'color': 'red', 'value': 5}]}}),
@@ -71,7 +71,7 @@ write(dashboard('wallet-overview', 'Naito Wallet · Overview', [
 ], PG_VAR))
 
 FAILURE_RANGE = 'day BETWEEN $__timeFrom()::date AND $__timeTo()::date'
-write(dashboard('wallet-failures', 'Naito Wallet · Failures', [
+write(dashboard('wallet-failures', 'naito Wallet · Failures', [
     panel('Failures per day, by source', 'timeseries', sql(f'SELECT day::timestamptz AS time, source AS metric, sum(count) AS value FROM stats_failures WHERE {FAILURE_RANGE} GROUP BY 1, 2 ORDER BY 1'), 0, 0, 24, 10,
           'An endpoint answered 400 or more, or something failed outside a request', defaults=BARS, legend={'displayMode': 'table', 'placement': 'right', 'calcs': ['sum'], 'sortBy': 'Total', 'sortDesc': True}, tooltip={'mode': 'multi', 'sort': 'desc'}),
     panel('Totals over the range', 'table', sql(f'SELECT source, status, sum(count) AS failures, max(day) AS "last day" FROM stats_failures WHERE {FAILURE_RANGE} GROUP BY 1, 2 ORDER BY 3 DESC', 'table'), 0, 10, 12, 12,
@@ -80,7 +80,7 @@ write(dashboard('wallet-failures', 'Naito Wallet · Failures', [
 ], PG_VAR, time='now-30d'))
 
 DAYS = 'greatest(1, ($__unixEpochTo() - $__unixEpochFrom()) / 86400.0)'
-write(dashboard('wallet-usage', 'Naito Wallet · Usage', [
+write(dashboard('wallet-usage', 'naito Wallet · Usage', [
     panel('Most active accounts in an hour, per day', 'timeseries', sql("SELECT date_trunc('day', hour) AS time, max(accounts) AS accounts, max(sessions) AS sessions FROM stats_active WHERE $__timeFilter(hour) GROUP BY 1 ORDER BY 1"), 0, 0, 24, 9,
           'The busiest hour of each day', defaults={'min': 0, 'custom': {'drawStyle': 'line', 'pointSize': 5, 'showPoints': 'always'}}),
     panel('Requests per day, by hour of the day', 'barchart', sql(f'SELECT lpad(extract(hour FROM hour)::int::text, 2, \'0\') AS "hour (UTC)", round(sum(count) / {DAYS}) AS requests FROM stats_requests WHERE $__timeFilter(hour) GROUP BY 1 ORDER BY 1', 'table'), 0, 9, 12, 9,
@@ -103,4 +103,4 @@ abuse = panel('Busiest accounts over the last 15 minutes', 'table', activity, 0,
               'Held in the server\'s memory only. A sync stream counts once, when it closes', defaults={'custom': {'cellOptions': {'type': 'auto'}}},
               overrides=[{'matcher': {'id': 'byName', 'options': 'Failures'}, 'properties': [{'id': 'custom.cellOptions', 'value': {'type': 'color-text'}}, {'id': 'thresholds', 'value': {'mode': 'absolute', 'steps': [{'color': 'text', 'value': None}, {'color': 'red', 'value': 20}]}}]}])
 abuse['datasource'] = {'type': INFINITY, 'uid': '${db}'}
-write(dashboard('wallet-abuse', 'Naito Wallet · Abuse', [abuse], db_variable(INFINITY, '/Wallet/'), time='now-15m', refresh='30s'))
+write(dashboard('wallet-abuse', 'naito Wallet · Abuse', [abuse], db_variable(INFINITY, '/Wallet/'), time='now-15m', refresh='30s'))

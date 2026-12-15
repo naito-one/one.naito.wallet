@@ -2,7 +2,7 @@ import { APIError, Header } from 'encore.dev/api'
 import { adminTokenValid } from '../deposits/deposits.service'
 
 /**
- * Parameters of a request from the admin interface on the Naito One website
+ * Parameters of a request from the admin interface on the naito.one website
  */
 export interface AdminParams {
   adminToken: Header<'X-Admin-Token'>

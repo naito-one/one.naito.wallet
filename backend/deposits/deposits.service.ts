@@ -894,7 +894,7 @@ export function adminTokenValid(token: string): boolean {
 /**
  * Credit the `amount` centimes that arrived for the deposit `transactionId`, such as by bank transfer or cash
  *
- * A recurring deposit can be credited any number of times. The admin interface on the Naito One website has to stop a double submit
+ * A recurring deposit can be credited any number of times. The admin interface on the naito.one website has to stop a double submit
  *
  * @param transactionId As the person typed it, spaces included
  */

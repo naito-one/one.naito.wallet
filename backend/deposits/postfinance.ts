@@ -207,7 +207,7 @@ async function createTransaction(
     lineItems: [
       {
         uniqueId: 'time',
-        name: 'Naito Wallet',
+        name: 'naito Wallet',
         quantity: 1,
         amountIncludingTax: amount / 100,
         type: 'PRODUCT',

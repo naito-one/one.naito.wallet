@@ -120,7 +120,7 @@ function samplePlan(
 ): StorePlan {
   const base: Product = {
     identifier,
-    title: 'Naito Wallet',
+    title: 'naito Wallet',
     description: '',
     price,
     priceString: `CHF ${price.toFixed(0)}`,

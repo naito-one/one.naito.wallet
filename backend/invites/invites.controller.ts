@@ -13,7 +13,7 @@ interface CreateInviteParams extends AdminParams {
 }
 
 /**
- * Create an invite link's token, from the admin interface on the Naito One website
+ * Create an invite link's token, from the admin interface on the naito.one website
  */
 export const createInvite = api(
   { expose: true, method: 'POST', path: '/api/invites' },

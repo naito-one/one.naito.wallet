@@ -38,6 +38,6 @@ export const BTCPayApiKey = secret('BTCPayApiKey')
 export const BTCPayWebhookSecret = secret('BTCPayWebhookSecret')
 
 /**
- * Token the Naito One website sends in `X-Admin-Token` to credit IBAN and cash deposits
+ * Token the naito.one website sends in `X-Admin-Token` to credit IBAN and cash deposits
  */
 export const AdminToken = secret('AdminToken')

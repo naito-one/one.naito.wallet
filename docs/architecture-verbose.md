@@ -4,7 +4,7 @@ How the system is put together: the data model, the synchronisation engine that 
 
 ## Shape of the system
 
-Naito Wallet is local-first. The authoritative copy of a user's data lives on their own device in PGlite — real Postgres compiled to WebAssembly — and every read and write in the application goes to that local database. Nothing blocks on the network.
+naito Wallet is local-first. The authoritative copy of a user's data lives on their own device in PGlite — real Postgres compiled to WebAssembly — and every read and write in the application goes to that local database. Nothing blocks on the network.
 
 The server exists to move rows between devices. It holds a Postgres database of the same rows in encrypted form, and pushes changes to whichever clients are connected and authorised. It is not a source of truth and it is not on the critical path of any user action; a client that never connects works indefinitely.
 
@@ -206,7 +206,7 @@ Support finds an account through a code it gives the user in a ticket, 20 charac
 - `POST /api/users/:username/read-window` lets it download for `READ_WINDOW`, 14 days.
 - `DELETE /api/users/:username/paid-time` ends its paid time before a refund: `paidUntil` moves to the end of the grace period if it was later, the read window goes, and its deposits are deleted with their tokens queued, as an account deletion does. Its store subscriptions keep running, since only their store refunds them.
 
-The support console on the Naito One website calls them, and keeps the username with the ticket.
+The support console on the naito.one website calls them, and keeps the username with the ticket.
 
 ### Store subscriptions
 
@@ -425,7 +425,7 @@ What the device holds is settled before the rows are read, the same way forking 
 - `GET /api/users/:username/salt` returns the salt and the account's `cipherSuite` to derive `AK` with, or 404 for an unknown username.
 - `GET /api/users/:id/keys` returns a user's published keys (Section 7.1) to anyone. They are the server's word until the client checks them against a greeting link or a known-users entry. An unknown id gets 404.
 
-**Invites.** A server signs up strangers only with `OPEN_REGISTRATION=true`, so one deployed without configuration takes no new accounts. `POST /api/invites`, with the `X-Admin-Token` header, returns a token for an invite link, which the admin interface on the Naito One website builds as `/signup?invite=<token>&username=<username>` on the test version. `signup_invites` stores only `HASH(token)`. An invite signs up one account within 14 days, whether registration is open or not. With a username, it signs up only that one: the server refuses any other, and no other signup may take it while the invite lives. The link's `username` only fills in the signup form's field and disables it. The signup deletes the invite in the transaction that creates the account, so of two signups with one token only one passes, and a signup that fails on a taken username keeps the invite. Creating an invite deletes the expired ones.
+**Invites.** A server signs up strangers only with `OPEN_REGISTRATION=true`, so one deployed without configuration takes no new accounts. `POST /api/invites`, with the `X-Admin-Token` header, returns a token for an invite link, which the admin interface on the naito.one website builds as `/signup?invite=<token>&username=<username>` on the test version. `signup_invites` stores only `HASH(token)`. An invite signs up one account within 14 days, whether registration is open or not. With a username, it signs up only that one: the server refuses any other, and no other signup may take it while the invite lives. The link's `username` only fills in the signup form's field and disables it. The signup deletes the invite in the transaction that creates the account, so of two signups with one token only one passes, and a signup that fails on a taken username keeps the invite. Creating an invite deletes the expired ones.
 
 `GET /api/users/current` also says whether the server takes payments, as `payments`. Without a payment provider every account syncs for free, so the Subscription page shows the offer greyed out under an alert.
 

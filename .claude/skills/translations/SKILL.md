@@ -25,7 +25,7 @@ All commands run from `frontend/`. `<dir>` is a `translations` folder in your sc
 
 Fill in `<locale>`, the language name, `<dir>` and `<glossary>`, the absolute path of `docs/glossaries/<locale>.md`:
 
-> Translate UI strings of Naito Wallet into <language> (`<locale>`). Naito Wallet is a local-first, end-to-end encrypted money tracking app. Read `<glossary>` and `<dir>/<locale>.json`, and nothing else. Write `<dir>/<locale>.out.json` as one JSON object mapping each item's `key` to its translation. Don't edit any other file.
+> Translate UI strings of naito Wallet into <language> (`<locale>`). naito Wallet is a local-first, end-to-end encrypted money tracking app. Read `<glossary>` and `<dir>/<locale>.json`, and nothing else. Write `<dir>/<locale>.out.json` as one JSON object mapping each item's `key` to its translation. Don't edit any other file.
 >
 > Each item has the English text `en` and a `comment` saying where the string is shown. The top-level `siblings` maps the key of each object holding an item, such as `pages.signup` for `pages.signup.title`, to the current translations of its other keys. Use the glossary's term for every concept it lists, and the siblings' terms for the rest, so one concept keeps one term across the app. An item with `previous` already has a translation, `previous.translation`:
 >

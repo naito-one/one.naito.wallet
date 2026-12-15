@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>Naito Wallet</string>
+        <string>naito Wallet</string>
 	<!-- "Open in" from other apps, for the files the importer reads -->
 	<key>CFBundleDocumentTypes</key>
 	<array>

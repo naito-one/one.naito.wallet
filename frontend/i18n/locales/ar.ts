@@ -3,7 +3,7 @@ export default {
     /**
      * Brand name, do not translate
      */
-    name: 'Naito Wallet',
+    name: 'naito Wallet',
     /**
      * Used as site description and as tagline on the login/signup/home pages
      */
@@ -66,7 +66,7 @@ export default {
      * Shown when signing up during the open beta once every seat of it is taken. {date} is the launch date, when the open beta ends and signing up opens again
      */
     openBetaFull:
-      'نعتذر، فقد امتلأت كل مقاعد النسخة التجريبية المفتوحة. عُد في {date}، حين يُطلق Naito Wallet!',
+      'نعتذر، فقد امتلأت كل مقاعد النسخة التجريبية المفتوحة. عُد في {date}، حين يُطلق naito Wallet!',
     /**
      * Shown when cancelling a Bitcoin top-up whose payment was already sent
      */
@@ -181,7 +181,7 @@ export default {
        * Body of the toast shown after signing up or logging in during the open beta. The feedback button is a square icon button at the top of the screen, which opens the support page. {date} is when the open beta ends
        */
       description:
-        'حتى {date}، يرجى الإبلاغ عن أي مشكلة أو مشاركة ملاحظاتك عبر زر الملاحظات في أعلى اليسار. استمتع بـ Naito Wallet!',
+        'حتى {date}، يرجى الإبلاغ عن أي مشكلة أو مشاركة ملاحظاتك عبر زر الملاحظات في أعلى اليسار. استمتع بـ naito Wallet!',
       /**
        * Title of the toast shown once after signing up during the open beta, to an account that got free months
        */
@@ -196,7 +196,7 @@ export default {
       /**
        * Title of the toast shown at start in the Android and iOS apps, when a newer version is released. {version} is that version, such as 1.2.0
        */
-      title: 'صدر Naito Wallet {version}',
+      title: 'صدر naito Wallet {version}',
       description: {
         /**
          * Body of the update toast in the Android app downloaded from GitHub
@@ -221,7 +221,7 @@ export default {
       update: 'تحديث',
     },
     /**
-     * Tooltip of the link to the Naito Wallet documentation about sharing safely, section about secure channels, on the greeting page and in the greeting link modal
+     * Tooltip of the link to the naito Wallet documentation about sharing safely, section about secure channels, on the greeting page and in the greeting link modal
      *
      * Check official documentation name in the corresponding language
      */
@@ -230,7 +230,7 @@ export default {
      * Shown on the login, signup and home pages to a browser that doesn't run JavaScript
      */
     noScript:
-      'يشفّر Naito Wallet بياناتك في متصفحك، لذا يحتاج إلى JavaScript. يرجى تفعيله لهذا الموقع.',
+      'يشفّر naito Wallet بياناتك في متصفحك، لذا يحتاج إلى JavaScript. يرجى تفعيله لهذا الموقع.',
     /**
      * Tooltip of the button that opens the menu holding the actions a narrow screen has no room for
      */
@@ -257,7 +257,7 @@ export default {
        * Body of the notification on the login and signup pages of the Android and iOS apps, once their 3 days of use without an account ended
        */
       description:
-        'أنشئ حسابًا أو سجّل الدخول لمواصلة استخدام Naito Wallet. ستنتقل محافظك إلى حسابك، أو يمكنك استرجاعها وإيقاف استخدام التطبيق.',
+        'أنشئ حسابًا أو سجّل الدخول لمواصلة استخدام naito Wallet. ستنتقل محافظك إلى حسابك، أو يمكنك استرجاعها وإيقاف استخدام التطبيق.',
     },
     /**
      * Label of the button that exports every wallet this device holds, one file each. Shown in the unlock modal, where it needs no password, on the paywall of the Android and iOS apps, and on their login and signup pages once their trial without an account ended
@@ -389,14 +389,14 @@ export default {
     switchOffline: 'التحويل إلى النسخة بلا اتصال',
     storeOtherAccount: {
       /**
-       * Title of the notification shown when the subscription of the user's Google Play or App Store account already pays for another Naito Wallet account
+       * Title of the notification shown when the subscription of the user's Google Play or App Store account already pays for another naito Wallet account
        */
       title: 'هذا الاشتراك يخص حسابًا آخر',
       /**
-       * Description of the notification shown when the subscription of the user's Google Play or App Store account already pays for another Naito Wallet account
+       * Description of the notification shown when the subscription of the user's Google Play or App Store account already pays for another naito Wallet account
        */
       description:
-        'حسابك في المتجر يدفع بالفعل لحساب Naito Wallet آخر. سجّل الدخول إلى ذلك الحساب، أو اشترك بحساب متجر آخر.',
+        'حسابك في المتجر يدفع بالفعل لحساب naito Wallet آخر. سجّل الدخول إلى ذلك الحساب، أو اشترك بحساب متجر آخر.',
     },
     accountDeletion: {
       /**
@@ -490,7 +490,7 @@ export default {
        */
       reload: 'إعادة التحميل',
       /**
-       * Link at the end of the new version toast's description that opens the list of changes on the Naito One website, in a new tab
+       * Link at the end of the new version toast's description that opens the list of changes on the naito.one website, in a new tab
        */
       changelog: 'اطّلع على الجديد',
     },
@@ -603,7 +603,7 @@ export default {
     /**
      * Warning shown before taking over a key rotation another device started and never finished, in the take over modal and in the password change confirmation
      *
-     * A link to the Naito Wallet documentation about key rotations, named "Learn more", is interpolated as {more}
+     * A link to the naito Wallet documentation about key rotations, named "Learn more", is interpolated as {more}
      */
     takeOverWarning:
       'لا تستلم إلا إذا فُقد الجهاز الآخر. وإن كان ما زال يستبدل المفاتيح فانتظره. الاستلام يُبقي فقط ما يحتفظ به هذا الجهاز، إضافةً إلى ما يمكنه فتحه من الخادم. التغييرات التي يحتفظ بها الجهاز الآخر وحده تضيع نهائيًا. {more}',
@@ -664,37 +664,37 @@ export default {
      */
     toggleSidebar: 'إظهار الشريط الجانبي أو إخفاؤه',
     /**
-     * Name of every link to the Naito Wallet documentation, wherever one is shown inside a longer sentence
+     * Name of every link to the naito Wallet documentation, wherever one is shown inside a longer sentence
      *
      * Content interpolated in a base string as a link
      */
     learnMore: 'اعرف المزيد',
     /**
-     * Tooltip of every link to the Naito Wallet documentation about checking the version and verification date of known users: in the password change confirmation, and in the forget, rekey, access and take over modals
+     * Tooltip of every link to the naito Wallet documentation about checking the version and verification date of known users: in the password change confirmation, and in the forget, rekey, access and take over modals
      *
      * Check official documentation name in the corresponding language
      */
     knownUsersTooltip: 'التحقق من المستخدمين المعروفين',
     /**
-     * Tooltip of the link to the Naito Wallet documentation about key rotations, at the end of the warning shown before taking over a key rotation
+     * Tooltip of the link to the naito Wallet documentation about key rotations, at the end of the warning shown before taking over a key rotation
      *
      * Check official documentation name in the corresponding language
      */
     keyRotationsTooltip: 'استبدال المفاتيح',
     /**
-     * Tooltip of the link to the Naito Wallet documentation about what to do when the password is forgotten, in the signup form and in the password change form
+     * Tooltip of the link to the naito Wallet documentation about what to do when the password is forgotten, in the signup form and in the password change form
      *
      * Check official documentation name in the corresponding language
      */
     noPasswordRecoveryTooltip: 'لا استرجاع لكلمة المرور',
     /**
-     * Name of the link to the Naito One Terms of Service, in the signup form and in the list of links on the settings page
+     * Name of the link to the naito.one Terms of Service, in the signup form and in the list of links on the settings page
      *
      * Check official document name in the corresponding language
      */
     termsOfService: 'شروط الخدمة',
     /**
-     * Name of the link to the Naito One Privacy Policy, in the signup form and in the list of links on the settings page
+     * Name of the link to the naito.one Privacy Policy, in the signup form and in the list of links on the settings page
      *
      * Check official document name in the corresponding language
      */
@@ -906,7 +906,7 @@ export default {
          */
         trust: 'الوثوق بهذا الجهاز',
         /**
-         * Tooltip of the link to the Naito Wallet documentation about trusted devices, beside the trust checkbox in the login and signup forms
+         * Tooltip of the link to the naito Wallet documentation about trusted devices, beside the trust checkbox in the login and signup forms
          *
          * Check official documentation name in the corresponding language
          */
@@ -959,7 +959,7 @@ export default {
         /**
          * Label of the checkbox in the signup form and in the password change form confirming the user understands that nobody can recover their data if they forget their password
          *
-         * A link to the Naito Wallet documentation about it, named "Learn more", is interpolated as {more}
+         * A link to the naito Wallet documentation about it, named "Learn more", is interpolated as {more}
          */
         noRecovery:
           'أدرك أنه لا يمكن لأحد استرجاع بياناتي إذا نسيت كلمة المرور. {more}',
@@ -1223,25 +1223,25 @@ export default {
        */
       deleteAccount: 'حذف الحساب',
       /**
-       * Name of the link to the Naito One Terms of Service, at the bottom of the paywall
+       * Name of the link to the naito.one Terms of Service, at the bottom of the paywall
        *
        * Check official document name in the corresponding language
        */
       terms: 'شروط الخدمة',
       /**
-       * Name of the link to the Naito One Privacy Policy, at the bottom of the paywall
+       * Name of the link to the naito.one Privacy Policy, at the bottom of the paywall
        *
        * Check official document name in the corresponding language
        */
       privacy: 'سياسة الخصوصية',
       /**
-       * Name of the link to the Naito One Store Subscription Policy, at the bottom of the paywall. It covers paying through Google Play or the App Store
+       * Name of the link to the naito.one Store Subscription Policy, at the bottom of the paywall. It covers paying through Google Play or the App Store
        *
        * Check official document name in the corresponding language
        */
       storeSubscriptions: 'سياسة اشتراكات المتاجر',
       /**
-       * Name of the link to the Naito One support page, at the bottom of the paywall
+       * Name of the link to the naito.one support page, at the bottom of the paywall
        */
       support: 'الدعم',
     },
@@ -1252,31 +1252,31 @@ export default {
       settings: 'الإعدادات',
       links: {
         /**
-         * Heading of the section of the settings page that lists the pages of the Naito One website: documentation, support and legal documents
+         * Heading of the section of the settings page that lists the pages of the naito.one website: documentation, support and legal documents
          */
         title: 'المساعدة والقانون',
         /**
-         * Name of the link to the Naito Wallet documentation, in the list of links on the settings page
+         * Name of the link to the naito Wallet documentation, in the list of links on the settings page
          */
         docs: 'التوثيق',
         /**
-         * Name of the link to the Naito One support page, in the list of links on the settings page
+         * Name of the link to the naito.one support page, in the list of links on the settings page
          */
         support: 'الدعم',
         /**
-         * Name of the link to the Naito One Payment Policy, in the list of links on the settings page
+         * Name of the link to the naito.one Payment Policy, in the list of links on the settings page
          *
          * Check official document name in the corresponding language
          */
         payment: 'سياسة الدفع',
         /**
-         * Name of the link to the Naito One Store Subscription Policy, in the list of links on the settings page. Shown in place of the Payment Policy in the Google Play and App Store apps
+         * Name of the link to the naito.one Store Subscription Policy, in the list of links on the settings page. Shown in place of the Payment Policy in the Google Play and App Store apps
          *
          * Check official document name in the corresponding language
          */
         storeSubscriptions: 'سياسة اشتراكات المتاجر',
         /**
-         * Name of the link to the Naito One legal notice, in the list of links on the settings page. The legal notice gives the company's details and how to contact it
+         * Name of the link to the naito.one legal notice, in the list of links on the settings page. The legal notice gives the company's details and how to contact it
          *
          * Check official document name in the corresponding language
          */
@@ -3735,7 +3735,7 @@ export default {
       /**
        * Paragraph of the access modal asking the owner to check the version of everyone who keeps access, since this is where the server could replay an old known user as the latest version of a peer
        *
-       * A link to the Naito Wallet documentation about known users, named "Learn more", is interpolated as {more}
+       * A link to the naito Wallet documentation about known users, named "Learn more", is interpolated as {more}
        */
       verify:
         'تحقق من إصدار كل من يبقى له وصول وتاريخ التحقق منه. إذا لم يكن أحدهم بالإصدار الذي تحققت منه، فألغِ وتحقق منه مجددًا برابط تحية. {more}',
@@ -3768,7 +3768,7 @@ export default {
       /**
        * Paragraph of the take over modal asking the owner to check the version of everyone who keeps access, since taking over rewraps their grants, which is where the server could replay an old known user as the latest version of a peer
        *
-       * A link to the Naito Wallet documentation about known users, named "Learn more", is interpolated as {more}
+       * A link to the naito Wallet documentation about known users, named "Learn more", is interpolated as {more}
        */
       verify:
         'كل من تُبقيه محدّدًا يحصل على المفتاح الجديد. تحقق من إصدار كل منهم وتاريخ التحقق منه. إذا لم يكن أحدهم بالإصدار الذي تحققت منه، فألغِ تحديده: يفقد الوصول، ويمكنك مشاركة المحفظة معه مجددًا بعد ذلك. {more}',
@@ -3961,11 +3961,11 @@ export default {
         /**
          * Paragraph of the greeting link modal explaining how to hand the link over
          *
-         * A link to the Naito Wallet documentation about secure channels, named "secure channel", is interpolated as {channel}
+         * A link to the naito Wallet documentation about secure channels, named "secure channel", is interpolated as {channel}
          */
         base: 'دع من تثق به يمسح رمز QR هذا شخصيًا، أو أرسل إليه الرابط أدناه عبر {channel}.',
         /**
-         * Name of the link to the Naito Wallet documentation about secure channels, interpolated in the paragraph of the greeting link modal that starts with "Have the person you trust scan this QR code"
+         * Name of the link to the naito Wallet documentation about secure channels, interpolated in the paragraph of the greeting link modal that starts with "Have the person you trust scan this QR code"
          */
         channel: 'قناة آمنة',
       },
@@ -4099,7 +4099,7 @@ export default {
       /**
        * Body of the notice shown on the greeting page
        *
-       * A link to the Naito Wallet documentation about secure channels, named "Learn more", is interpolated as {more}
+       * A link to the naito Wallet documentation about secure channels, named "Learn more", is interpolated as {more}
        */
       base: 'اقبل التحيات من أشخاص تعرفهم فقط، وعبر قنوات آمنة. {more}',
     },
@@ -4343,11 +4343,11 @@ export default {
       /**
        * Body of the notice shown on the settings page when the session does not trust the device, which cannot see the key rotations the password change is followed by through
        *
-       * The label of the login page's trust checkbox, "Trust this device", is interpolated as {trust}, and a link to the Naito Wallet documentation about trusted devices, named "Learn more", as {more}
+       * The label of the login page's trust checkbox, "Trust this device", is interpolated as {trust}, and a link to the naito Wallet documentation about trusted devices, named "Learn more", as {more}
        */
       base: 'لمنع فقدان البيانات، لا يمكنك تغيير كلمة المرور إلا من جهاز موثوق. يرجى تسجيل الدخول مجددًا وتحديد «{trust}». {more}',
       /**
-       * Tooltip of the link to the Naito Wallet documentation about trusted devices
+       * Tooltip of the link to the naito Wallet documentation about trusted devices
        *
        * Check official documentation name in the corresponding language
        */
@@ -4357,21 +4357,21 @@ export default {
       /**
        * Title of the notice shown on the home page when the app is used without an account
        */
-      title: 'Naito Wallet مجاني',
+      title: 'naito Wallet مجاني',
       /**
        * Body of the notice shown on the home page when the app is used without an account
        *
-       * A link to the page explaining Naito Wallet's commitments, named "forever", is interpolated as {forever}, and the price of the service as {price}
+       * A link to the page explaining naito Wallet's commitments, named "forever", is interpolated as {forever}, and the price of the service as {price}
        */
       base: 'مجاني، {forever}. كل ما يفوتك هو المزامنة المشفّرة الفورية والمشاركة. تريدهما؟ أنشئ حسابًا وادفع عن عدد الأشهر الذي تشاء، بسعر {price}. سنذكّرك بأخذ نسخة احتياطية، وبصدور إصدار جديد. وغير ذلك، هذه هي الرسالة المزعجة الوحيدة التي سترى في التطبيق كله. والآن، استمتع!',
       /**
-       * Name of the link to the page explaining Naito Wallet's commitments, interpolated in the notice shown on the home page when the app is used without an account, which starts with "Free, forever"
+       * Name of the link to the page explaining naito Wallet's commitments, interpolated in the notice shown on the home page when the app is used without an account, which starts with "Free, forever"
        */
       forever: 'للأبد',
       /**
-       * Tooltip of the link to the Naito Wallet documentation about commitments
+       * Tooltip of the link to the naito Wallet documentation about commitments
        */
-      foreverTooltip: 'اقرأ التزامات Naito Wallet',
+      foreverTooltip: 'اقرأ التزامات naito Wallet',
       /**
        * Label of the button that opens the signup page, in the notice shown on the home page when the app is used without an account
        */
@@ -4379,12 +4379,12 @@ export default {
       /**
        * Title of the notice shown on the home page of the Android and iOS apps while they are used without an account, which works for 3 days after the first start
        */
-      trialTitle: 'جرّب Naito Wallet بلا حساب',
+      trialTitle: 'جرّب naito Wallet بلا حساب',
       /**
        * Body of the notice shown on the home page of the Android and iOS apps while they are used without an account. {date} is the day this stops working
        */
       trial:
-        'يمكنك استخدام Naito Wallet بلا حساب حتى {date}. بعد ذلك، أنشئ حسابًا للاحتفاظ بمحافظك ومزامنتها بين أجهزتك.',
+        'يمكنك استخدام naito Wallet بلا حساب حتى {date}. بعد ذلك، أنشئ حسابًا للاحتفاظ بمحافظك ومزامنتها بين أجهزتك.',
     },
     recordSpanPicker: {
       /**
@@ -4920,9 +4920,9 @@ export default {
        */
       portability: 'في تطبيق آخر',
       /**
-       * Tooltip of the link to the Naito Wallet documentation about portability
+       * Tooltip of the link to the naito Wallet documentation about portability
        */
-      portabilityTooltip: 'اقرأ عن قابلية نقل بيانات Naito Wallet',
+      portabilityTooltip: 'اقرأ عن قابلية نقل بيانات naito Wallet',
       /**
        * Label of the button in the account deletion modal that exports every wallet on this device, one file each
        */
@@ -5058,7 +5058,7 @@ export default {
          * Description of the warning above the form proving the account to support. Proving it lets support restore access to the data or refund paid time
          */
         description:
-          'يحتاج دعم Naito One إلى معرفة أي حساب هو حسابك فقط لاسترداد وقتك المدفوع، أو ليتيح لك تنزيل محافظك مجددًا بعد انتهاء اشتراكك. في هذه الحالات يعطيك رمزًا في تذكرتك. إدخاله يربط حسابك بتلك التذكرة، فلا تبقى مجهول الهوية، لكن الدعم لا يزال لا يرى محافظك. لا تدخل أبدًا رمزًا حصلت عليه بأي طريقة أخرى.',
+          'يحتاج دعم naito.one إلى معرفة أي حساب هو حسابك فقط لاسترداد وقتك المدفوع، أو ليتيح لك تنزيل محافظك مجددًا بعد انتهاء اشتراكك. في هذه الحالات يعطيك رمزًا في تذكرتك. إدخاله يربط حسابك بتلك التذكرة، فلا تبقى مجهول الهوية، لكن الدعم لا يزال لا يرى محافظك. لا تدخل أبدًا رمزًا حصلت عليه بأي طريقة أخرى.',
       },
       /**
        * Label of the field where the user types the code support gave them
@@ -5140,7 +5140,7 @@ export default {
        * Paragraph of the backup modal saying what the backup holds. The app stores wallets on the phone without its own end-to-end encryption, and never stores the password or the keys
        */
       contents:
-        'تحتوي النسخة الاحتياطية على محافظك كما يخزّنها هذا الجهاز، دون التشفير من طرف إلى طرف في Naito Wallet. ولا تحتوي كلمة مرورك ولا مفاتيحك، فتحتاج إلى كلمة مرورك لفتح حسابك بعد الاستعادة.',
+        'تحتوي النسخة الاحتياطية على محافظك كما يخزّنها هذا الجهاز، دون التشفير من طرف إلى طرف في naito Wallet. ولا تحتوي كلمة مرورك ولا مفاتيحك، فتحتاج إلى كلمة مرورك لفتح حسابك بعد الاستعادة.',
       /**
        * Button of the backup modal that turns backups on
        */
@@ -5360,11 +5360,11 @@ export default {
       /**
        * Title of the printed payment confirmation
        */
-      printName: 'تأكيد دفع Naito Wallet',
+      printName: 'تأكيد دفع naito Wallet',
       /**
        * Suggested file name of the payment confirmation saved as a PDF. {date} is the payment date, such as 2026-12-06
        */
-      fileName: 'تأكيد دفع Naito Wallet {date}',
+      fileName: 'تأكيد دفع naito Wallet {date}',
     },
     depositConfirmation: {
       /**

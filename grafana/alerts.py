@@ -1,4 +1,4 @@
-"""Write Grafana's alerting provisioning for the Naito Wallet into grafana/alerting/naito.json"""
+"""Write Grafana's alerting provisioning for the naito Wallet into grafana/alerting/naito.json"""
 import json, os
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
@@ -65,7 +65,7 @@ provisioning = {
         {'uid': 'naito-team-email', 'type': 'email', 'settings': {'addresses': TEAM, 'singleEmail': True}},
     ]}],
     'policies': [{'orgId': 1, 'receiver': 'Naito team', 'group_by': ['alertname', 'environment'], 'repeat_interval': '1d'}],
-    'groups': [{'orgId': 1, 'name': 'Naito Wallet', 'folder': 'Naito Wallet', 'interval': '1m', 'rules': rules}],
+    'groups': [{'orgId': 1, 'name': 'naito Wallet', 'folder': 'naito Wallet', 'interval': '1m', 'rules': rules}],
 }
 
 os.makedirs('alerting', exist_ok=True)

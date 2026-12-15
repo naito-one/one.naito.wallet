@@ -162,7 +162,7 @@ export function buildWalletExport(
 
 export const oneNaitoWalletFormat: ImportFormat = {
   name: FORMAT_NAME,
-  label: 'Naito Wallet',
+  label: 'naito Wallet',
 
   detect(source: ImportSource): ImportDetection | null {
     const json = source.json

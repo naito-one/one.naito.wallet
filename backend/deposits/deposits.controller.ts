@@ -158,7 +158,7 @@ async function answerWebhook(
 }
 
 /**
- * Credit the amount that arrived for a deposit, such as by bank transfer or cash, from the admin interface on the Naito One website
+ * Credit the amount that arrived for a deposit, such as by bank transfer or cash, from the admin interface on the naito.one website
  */
 export const creditManual = api(
   {

@@ -252,7 +252,7 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 ### Payments
 
-**Charging the payer the fee of their payment method.** Swiss price display law requires a surcharge for one method to be announced before the payer picks it. Naito One pays the fees instead, and every centime paid is credited.
+**Charging the payer the fee of their payment method.** Swiss price display law requires a surcharge for one method to be announced before the payer picks it. naito.one pays the fees instead, and every centime paid is credited.
 
 **Showing a fee per method.** It steered payers towards the cheaper methods while their fees differed. PostFinance Checkout charges every method the same, so the page no longer shows one.
 

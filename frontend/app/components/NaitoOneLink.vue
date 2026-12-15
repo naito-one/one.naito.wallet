@@ -3,7 +3,7 @@ import type { NaitoOnePage } from '~/composables/useNaitoOne'
 
 defineProps<{
   /**
-   * Page of the Naito One website, opened in a new tab
+   * Page of the naito.one website, opened in a new tab
    */
   page: NaitoOnePage
   /**

@@ -161,7 +161,7 @@ When a term changes, edit `fr.ts` and this file in the same change.
 - Prefer wording that is not gendered at all, such as an infinitive or a role noun. Where nothing neutral fits, use the point médian that the file already uses: _seul·e_, _sûr·e_, _déconnecté·e_.
 - Use _utilisateur_ for another user of the app, and _personne_ only where the English says person.
 - Sentence case for labels and headings, with no full stop on a label. An ellipsis is the single character _…_, as in _Génération…_.
-- A space goes before _! ? : ;_ as in the rest of the file: _Profitez de Naito Wallet !_, _Lecture seule : plus de temps_.
+- A space goes before _! ? : ;_ as in the rest of the file: _Profitez de naito Wallet !_, _Lecture seule : plus de temps_.
 - Interpolations keep their braces and their exact spelling: _"{name}"_, _{count} opérations_, _nous n'avons pas pu choisir de catégorie pour {count} d'entre elles_.
 - A plural message has two branches. `frontend/i18n/i18n.config.ts` gives French `zeroAndOneSingular`, so 0 and 1 take the first branch and any higher count the second, and the first branch has to read correctly at zero too: _Aucun compte pour l'instant_, not a positive singular.
 - Size a label to the English one. French runs longer, so drop an article rather than wrap a button.

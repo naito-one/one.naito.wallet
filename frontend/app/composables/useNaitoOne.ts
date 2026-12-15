@@ -14,7 +14,7 @@ const site =
 const siteLocales = ['fr']
 
 /**
- * Pages of the Naito One website the app links to. The documentation, the legal documents and the support desk live there rather than in the app
+ * Pages of the naito.one website the app links to. The documentation, the legal documents and the support desk live there rather than in the app
  */
 const pages = {
   docs: '/wallet/docs',
@@ -41,7 +41,7 @@ const pages = {
 export type NaitoOnePage = keyof typeof pages
 
 /**
- * Get the URL of a page of the Naito One website, in the UI language when the website has it
+ * Get the URL of a page of the naito.one website, in the UI language when the website has it
  *
  * The Google Play and App Store apps open the store copy of the website. It never links to the prices or to paying outside the store
  */

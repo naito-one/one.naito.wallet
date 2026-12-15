@@ -1,4 +1,4 @@
-# Naito Wallet
+# naito Wallet
 
 A local-first, end-to-end encrypted, self-hostable money tracking app.
 

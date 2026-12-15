@@ -82,8 +82,8 @@ YAML
 sudo install -m 0640 -o root -g 472 /dev/stdin "$ROOT/provisioning/dashboards/naito.yaml" <<'YAML'
 apiVersion: 1
 providers:
-  - name: Naito Wallet
-    folder: Naito Wallet
+  - name: naito Wallet
+    folder: naito Wallet
     type: file
     disableDeletion: true
     allowUiUpdates: false

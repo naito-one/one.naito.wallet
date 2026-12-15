@@ -325,7 +325,7 @@ interface StorageLimitParams extends AdminParams {
 }
 
 /**
- * Set how much one account may store, from the admin interface on the Naito One website
+ * Set how much one account may store, from the admin interface on the naito.one website
  */
 export const setStorageLimit = api(
   {
@@ -398,7 +398,7 @@ export const proveAccount = api(
 )
 
 /**
- * Get the account that entered a support proof code, from the admin interface on the Naito One website. The proof is deleted, so a code works once
+ * Get the account that entered a support proof code, from the admin interface on the naito.one website. The proof is deleted, so a code works once
  */
 export const takeProof = api(
   { expose: true, method: 'DELETE', path: '/api/users/proofs/:code' },
@@ -413,7 +413,7 @@ export const takeProof = api(
 )
 
 /**
- * Get what an account paid for and may store, from the admin interface on the Naito One website
+ * Get what an account paid for and may store, from the admin interface on the naito.one website
  */
 export const getAccountStatus = api(
   { expose: true, method: 'GET', path: '/api/users/:username/status' },
@@ -431,7 +431,7 @@ export const getAccountStatus = api(
 )
 
 /**
- * Let an expired account read for two weeks, so its owner can export their data, from the admin interface on the Naito One website
+ * Let an expired account read for two weeks, so its owner can export their data, from the admin interface on the naito.one website
  */
 export const openReadWindow = api(
   { expose: true, method: 'POST', path: '/api/users/:username/read-window' },
@@ -446,7 +446,7 @@ export const openReadWindow = api(
 )
 
 /**
- * End the paid time of an account at once, and cancel its recurring payments, from the admin interface on the Naito One website. Support refunds the money separately
+ * End the paid time of an account at once, and cancel its recurring payments, from the admin interface on the naito.one website. Support refunds the money separately
  */
 export const endPaidTime = api(
   { expose: true, method: 'DELETE', path: '/api/users/:username/paid-time' },
