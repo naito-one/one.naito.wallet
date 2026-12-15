@@ -103,7 +103,7 @@ jobs:
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
           APP_UUID: ${{ fromJson(env.COOLIFY_APP_UUIDS)[steps.meta.outputs.tag-names] }}
         run: |
-          curl -fsS -X POST -H "Authorization: Bearer $COOLIFY_TOKEN" "https://coolify.naito.one/api/v1/deploy?uuid=$APP_UUID"
+          curl -sS --fail-with-body -X POST -H "Authorization: Bearer $COOLIFY_TOKEN" "https://coolify.naito.one/api/v1/deploy?uuid=$APP_UUID"
 
   # Builds the Android apps for the same branch, in parallel with the deploy. The release waits for the open APK
   android:
