@@ -6,7 +6,7 @@ export type AppEnv = 'local' | 'dev' | 'prod'
 /**
  * The app a native build is bundled into: the APK on GitHub Releases, the Google Play app, or the App Store app
  */
-export type NativeBuild = 'open' | 'play' | 'ios'
+export type NativeBuild = 'oss' | 'play' | 'ios'
 
 declare global {
   interface ImportMeta {

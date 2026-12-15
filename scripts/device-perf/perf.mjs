@@ -22,7 +22,7 @@ import { inflateRawSync } from 'node:zlib'
 import { extname, join, normalize, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const APP = 'one.naito.wallet'
+const APP = 'one.naito.wallet.oss'
 const PORT = 9333
 const here = dirname(fileURLToPath(import.meta.url))
 const REPO = resolve(here, '../..')
@@ -384,7 +384,7 @@ async function cold(count = 3, offline = false) {
       'start',
       '-W',
       '-n',
-      `${APP}/.MainActivity`,
+      `${APP}/one.naito.wallet.MainActivity`,
     )
     const cdp = await attach()
     const listedAt = await Promise.race([
@@ -1021,7 +1021,14 @@ function reset() {
   adb('shell', 'pm', 'clear', APP)
   adb('reverse', 'tcp:3000', 'tcp:3000')
   adb('reverse', 'tcp:4000', 'tcp:4000')
-  adb('shell', 'am', 'start', '-W', '-n', `${APP}/.MainActivity`)
+  adb(
+    'shell',
+    'am',
+    'start',
+    '-W',
+    '-n',
+    `${APP}/one.naito.wallet.MainActivity`,
+  )
   console.log('cleared and started. sign up again with setup')
 }
 

@@ -1,6 +1,6 @@
 name: Build the Android apps
 
-# Called by build-push-deploy.yml on every push to `dev` or `prod`, or run by hand from the Actions tab. Each run attaches the open APK and the Play AAB to itself as artifacts
+# Called by build-push-deploy.yml on every push to `dev` or `prod`, or run by hand from the Actions tab. Each run attaches the OSS APK and the Play AAB to itself as artifacts
 on:
   workflow_call:
   workflow_dispatch:
@@ -14,9 +14,9 @@ jobs:
       matrix:
         include:
           # published on GitHub Releases
-          - native: open
+          - native: oss
             task: assembleOpenRelease
-            output: apk/open/release/app-open-release.apk
+            output: apk/oss/release/app-oss-release.apk
           # published on Google Play
           - native: play
             task: bundlePlayRelease
@@ -95,5 +95,5 @@ jobs:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: one.naito.wallet.play
           releaseFiles: frontend/android/app/build/outputs/${{ matrix.output }}
-          track: internal
+          tracks: internal
           status: draft

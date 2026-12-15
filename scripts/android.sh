@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Build the open debug APK in Docker, and install it on the phone adb is connected to
+# Build the OSS debug APK in Docker, and install it on the phone adb is connected to
 #
 # scripts/android.sh         the app bundles its pages, and talks to the dev server
-# scripts/android.sh --live  the app loads the pages from `NATIVE=open pnpm dev` and talks to `encore run`, both on this machine
+# scripts/android.sh --live  the app loads the pages from `NATIVE=oss pnpm dev` and talks to `encore run`, both on this machine
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -22,7 +22,7 @@ if [[ $live ]]; then
     echo '<!doctype html>' > .output/public/index.html
   fi
 else
-  NATIVE=open pnpm exec nuxt generate --envName dev
+  NATIVE=oss pnpm exec nuxt generate --envName dev
 fi
 LIVE_RELOAD=$live pnpm exec cap sync android
 
@@ -35,7 +35,7 @@ docker run --rm \
   -w "$root/frontend/android" \
   naito-wallet-android ./gradlew --no-daemon assembleOpenDebug
 
-adb install -r android/app/build/outputs/apk/open/debug/app-open-debug.apk
+adb install -r android/app/build/outputs/apk/oss/debug/app-oss-debug.apk
 if [[ $live ]]; then
   adb reverse tcp:3000 tcp:3000
   adb reverse tcp:4000 tcp:4000

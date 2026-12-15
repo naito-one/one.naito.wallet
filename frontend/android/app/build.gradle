@@ -23,8 +23,9 @@ android {
     flavorDimensions = ["store"]
     productFlavors {
         // published on GitHub Releases, taking the website's payment methods
-        open {
+        oss {
             dimension "store"
+            applicationIdSuffix ".oss"
         }
         // published on Google Play, taking payments through Google Play Billing only
         play {

@@ -12,8 +12,8 @@ import { triggeredTips } from '~/lib/tips'
 const showDevTools = useIsDev()
 
 const runtimeConfig = useRuntimeConfig()
-// shown after the version in the apps. the APK on GitHub Releases is the open source build
-const build = import.meta.native === 'open' ? 'oss' : import.meta.native
+// shown after the version in the apps
+const build = import.meta.native
 const { t, localeProperties } = useI18n()
 const route = useRoute()
 const router = useRouter()

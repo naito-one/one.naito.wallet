@@ -3,7 +3,7 @@
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
-      "package_name": "one.naito.wallet",
+      "package_name": "one.naito.wallet.oss",
       "sha256_cert_fingerprints": ["3C:9C:A0:D1:F8:1B:21:A7:02:7D:9B:CB:4F:86:9F:88:07:7D:3A:C3:DA:3D:33:2E:E9:2A:F7:A6:9D:8D:1C:E1"]
     }
   },

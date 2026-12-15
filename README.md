@@ -130,7 +130,7 @@ node scripts/pglite-leader.mjs
 
 ```bash
 git apply scripts/device-perf/instrumentation.patch
-cd frontend && NUXT_SITE_URL=http://localhost:3000 NATIVE=open pnpm exec nuxt generate && cd ..
+cd frontend && NUXT_SITE_URL=http://localhost:3000 NATIVE=oss pnpm exec nuxt generate && cd ..
 node scripts/device-perf/perf.mjs serve &
 node scripts/device-perf/perf.mjs setup 10000
 node scripts/device-perf/perf.mjs cold 5
@@ -151,14 +151,14 @@ node scripts/icons.mjs
 
 `import.meta.appEnv` is `'local' | 'dev' | 'prod'`, declared in `frontend/appEnv.d.ts` and replaced at build time. A build picks its value with `nuxt generate --envName dev` or `--envName prod`, which the `$env` overrides in `frontend/nuxt.config.ts` match; those overrides also set the site's base URL per environment. Anything built without `--envName`, the dev server included, is `'local'`. `.github/workflows/build-push-deploy.yml` passes the branch name, so the `dev` branch deploys a `'dev'` build and the `prod` branch a `'prod'` one.
 
-`NATIVE=open`, `NATIVE=play` or `NATIVE=ios` builds the files that app bundles, where `import.meta.native` names the build instead of being false: a plain SPA with nothing prerendered and no service worker, talking to the server of the environment named by `--envName`. `.github/workflows/build-android.yml` builds the open APK and the Play AAB from them on GitHub's runners, on every push to `dev` or `prod`; `frontend/android/` is the Capacitor project it builds. A `prod` release gets the open APK attached. `.github/workflows/build-ios.yml` builds `frontend/ios/` for the simulator.
+`NATIVE=oss`, `NATIVE=play` or `NATIVE=ios` builds the files that app bundles, where `import.meta.native` names the build instead of being false: a plain SPA with nothing prerendered and no service worker, talking to the server of the environment named by `--envName`. `.github/workflows/build-android.yml` builds the OSS APK and the Play AAB from them on GitHub's runners, on every push to `dev` or `prod`; `frontend/android/` is the Capacitor project it builds. A `prod` release gets the OSS APK attached. `.github/workflows/build-ios.yml` builds `frontend/ios/` for the simulator.
 
 `scripts/android.sh` builds the same APK on your machine in Docker, so no local Java or Android SDK is needed, and installs it with `adb` on a phone connected over USB or wireless debugging. Its signing key lives in `~/.cache/naito-wallet-android`, so a phone holding an APK from GitHub has to uninstall it once. With `--live`, the app loads its pages from your dev server, and a saved change shows on the phone at once:
 
 ```bash
 scripts/android.sh --live    # once, and again after a change under frontend/android/ or to the Capacitor plugins
 cd backend && encore run
-cd frontend && NATIVE=open pnpm dev
+cd frontend && NATIVE=oss pnpm dev
 adb reverse tcp:3000 tcp:3000 && adb reverse tcp:4000 tcp:4000    # each time the phone reconnects
 ```
 

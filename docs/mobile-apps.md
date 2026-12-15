@@ -2,17 +2,17 @@
 
 The Android and iOS apps bundle the frontend with [Capacitor](https://capacitorjs.com). Everything builds and ships from GitHub Actions: Android on Ubuntu runners, iOS on macOS runners, so nobody needs a Mac or a local Android SDK. Once the repo is public, both runners cost nothing.
 
-`NATIVE=<open|play|ios> nuxt generate --envName <dev|prod>` builds the files each app bundles: a plain SPA with nothing prerendered, no service worker, and the API and shared links pointed at that environment's server instead of the origin the files are served from. `frontend/android/` is the native project, which we commit and edit like source; `cap sync` copies the built files into it.
+`NATIVE=<oss|play|ios> nuxt generate --envName <dev|prod>` builds the files each app bundles: a plain SPA with nothing prerendered, no service worker, and the API and shared links pointed at that environment's server instead of the origin the files are served from. `frontend/android/` is the native project, which we commit and edit like source; `cap sync` copies the built files into it.
 
 Tasks for **Gandalf** are marked 👤, tasks for **Claude** are marked 🤖, investigations 🔬 and open questions ❓.
 
 ## Three builds, three ways to pay
 
-| Build                        | App id                  | Without an account           | Payment for an account                                                               |
-| ---------------------------- | ----------------------- | ---------------------------- | ------------------------------------------------------------------------------------ |
-| Google Play                  | `one.naito.wallet.play` | 3 days after the first start | a Google Play subscription, renewing every 3 months at 9 CHF or every year at 36 CHF |
-| App Store                    | `one.naito.wallet`      | 3 days after the first start | a yearly App Store subscription, 37 CHF                                              |
-| Open APK, on GitHub Releases | `one.naito.wallet`      | works offline, as on the web | the website's payment methods                                                        |
+| Build                       | App id                  | Without an account           | Payment for an account                                                               |
+| --------------------------- | ----------------------- | ---------------------------- | ------------------------------------------------------------------------------------ |
+| Google Play                 | `one.naito.wallet.play` | 3 days after the first start | a Google Play subscription, renewing every 3 months at 9 CHF or every year at 36 CHF |
+| App Store                   | `one.naito.wallet`      | 3 days after the first start | a yearly App Store subscription, 37 CHF                                              |
+| OSS APK, on GitHub Releases | `one.naito.wallet.oss`  | works offline, as on the web | the website's payment methods                                                        |
 
 All three are free downloads. The store builds never show or link to the website's payment methods, since both stores forbid steering users to another way to pay. An account paid on the website still logs in to every build.
 
@@ -25,7 +25,7 @@ Both stores sell the subscription `naito_wallet`, which on Google Play has two b
 - [x] 🤖 Add Capacitor 8 with `frontend/capacitor.config.ts` and the Android project, with the app id `one.naito.wallet`.
 - [x] 🤖 Add the native build mode: `ssr: false`, no service worker, `appOrigin()` for the API and for greeting links.
 - [x] 🤖 Allow the Android origin `https://localhost` in the backend's CORS config.
-- [x] 🤖 Add `.github/workflows/build-android.yml`, which builds the open APK and the Play AAB on every push to `dev` or `prod`, and on demand.
+- [x] 🤖 Add `.github/workflows/build-android.yml`, which builds the OSS APK and the Play AAB on every push to `dev` or `prod`, and on demand.
 - [x] 👤 Push to `dev`, so the backend with the new CORS origin deploys and the workflow runs.
 - [x] 👤 Download the APK from the workflow run's artifacts, install it on an Android phone (allow installs from unknown sources), then log in, sync, and use a wallet offline.
 
@@ -55,7 +55,7 @@ The apps add no feature the web app lacks. They integrate what is already there 
 - [x] 🤖 Sharing greeting links through the system share sheet, with `@capacitor/share`, since the Android WebView has no `navigator.share`. Phone browsers get the same button through their own `navigator.share`.
 - [x] 🤖 Native date pickers. Every date field is an `<input type="date">` or `datetime-local`, which opens the system's own picker.
 - [x] 🤖 Opening greeting and invite links in the app. The Android app claims `/greeting` and `/signup` on the host of its server as App Links, and opens them on the same page. Android only hands them to the app once it verified `.well-known/assetlinks.json`, which lists the fingerprints of the keys signing the APKs.
-- [x] 🤖 Update notices. At start the apps ask their server for the version it runs, through `/api/health`. When that version is newer, the open APK shows a toast linking to the latest GitHub release. The store apps first ask the store whether it offers an update, through `@capawesome/capacitor-app-update`, since the server runs a release before the store has reviewed or rolled it out, and only then show a toast opening the app's store page.
+- [x] 🤖 Update notices. At start the apps ask their server for the version it runs, through `/api/health`. When that version is newer, the OSS APK shows a toast linking to the latest GitHub release. The store apps first ask the store whether it offers an update, through `@capawesome/capacitor-app-update`, since the server runs a release before the store has reviewed or rolled it out, and only then show a toast opening the app's store page.
 - [x] 🔬 A faster local database. The apps keep PGlite on IndexedDB, like the web app, which keeps the whole database in memory. Two changes made its flushes cheaper. A flush reads the list of files in IndexedDB once and keeps it in memory, reads again only the files Postgres changed since the last flush instead of all 3000, and does nothing when Postgres wrote no file (`app/db/idbfs.ts`). A new database gets 1 MB WAL files instead of 16 MB, since every flush rewrites the current one whole. A database created before keeps its 16 MB files. Measured on a Pixel 6a with 80,000 records, through the dev server:
 
   |                                          | Before              | Now          |
@@ -67,7 +67,7 @@ The apps add no feature the web app lacks. They integrate what is already there 
 
 ## Phase 4: store payments
 
-- [x] 🤖 A build flag telling the web app which of the three builds it runs in, for the payment pages and the iOS-only rules: `import.meta.native` is `open`, `play` or `ios`.
+- [x] 🤖 A build flag telling the web app which of the three builds it runs in, for the payment pages and the iOS-only rules: `import.meta.native` is `oss`, `play` or `ios`.
 - [x] 🤖 Server: a table of store subscriptions, read from the Play Developer API and the App Store Server API, and endpoints for Google's real-time developer notifications and Apple's App Store Server Notifications.
 - [x] 🤖 Clients: a paywall in both store apps, buying through Google Play Billing and StoreKit with `@capgo/native-purchases`, and starting with the store's free trial.
 - [x] 🤖 The paywall shows the price, the period, the automatic renewal and links to the terms and privacy policy, as App Store guideline 3.1.2 requires.
@@ -90,9 +90,9 @@ The apps add no feature the web app lacks. They integrate what is already there 
 - [x] 👤 In Google Cloud, create a service account, and store its JSON key as the secret `PLAY_SERVICE_ACCOUNT_JSON`.
 - [-] 👤 Create the app in Play Console, upload the first AAB by hand (Play requires it before the API can upload), and fill in the store listing, privacy policy URL, data safety form and content rating.
 - [x] 👤 Give the service account access to the app in Play Console.
-- [x] 👤 Fill in `sha256_cert_fingerprints` in `frontend/public/.well-known/assetlinks.json`: the upload key's fingerprint for `one.naito.wallet` (`keytool -list -v -keystore upload.jks`), and the app signing key's from Play Console (Test and release, App integrity) for `one.naito.wallet.play`. Then check that `https://dev.wallet.naito.one/.well-known/assetlinks.json` answers with it.
+- [x] 👤 Fill in `sha256_cert_fingerprints` in `frontend/public/.well-known/assetlinks.json`: the upload key's fingerprint for `one.naito.wallet.oss` (`keytool -list -v -keystore upload.jks`), and the app signing key's from Play Console (Test and release, App integrity) for `one.naito.wallet.play`. Then check that `https://dev.wallet.naito.one/.well-known/assetlinks.json` answers with it.
 - [x] 🤖 Sign release builds from those secrets, and build an AAB. Until the secrets exist, release builds are signed with a debug key.
-- [x] 🤖 Attach the signed open APK to the GitHub Release of each `prod` version, where the update notice links.
+- [x] 🤖 Attach the signed OSS APK to the GitHub Release of each `prod` version, where the update notice links.
 - [x] 🤖 Upload every build to the internal testing track as a draft release, through the Play Developer API. Skipped until `PLAY_SERVICE_ACCOUNT_JSON` exists.
 - [ ] 🤖 Once the app passed its first review, upload `dev` builds to internal testing and `prod` builds to production, as completed releases.
 

@@ -20,12 +20,12 @@ Gandalf's time goes into every build and every run, so never alternate one comma
 ## Starting a session
 
 1. **Phone.** Run `adb devices`. If no device is listed, ask Gandalf to connect the phone, over USB or wireless debugging, and wait for their answer.
-2. **App.** Run `adb shell pm list packages one.naito.wallet`. If the app is missing, or the APK isn't the live one, ask Gandalf before running `scripts/android.sh --live`. It builds in Docker and takes several minutes. An APK from GitHub has to be uninstalled first, which deletes the app's data.
+2. **App.** Run `adb shell pm list packages one.naito.wallet.oss`. If the app is missing, or the APK isn't the live one, ask Gandalf before running `scripts/android.sh --live`. It builds in Docker and takes several minutes. An APK from GitHub has to be uninstalled first, which deletes the app's data.
 3. **Backend.** Check `http://localhost:4000/__encore/healthz`. Gandalf runs `encore run` themselves, with `OPEN_REGISTRATION=true` so `setup` can sign up. If it doesn't answer, ask them to start it.
 4. **Ports.** Run `adb reverse tcp:3000 tcp:3000 && adb reverse tcp:4000 tcp:4000`. Every harness command reverses them again, because adb over Wi-Fi forgets them when it reconnects. If the app shows `ERR_CONNECTION_REFUSED`, run `adb reverse --remove-all`, add both ports again, then force-stop and start the app.
 5. **Frontend.** Pick one mode:
    - **Measuring:** apply the instrumentation and generate a build (commands below), then run `node scripts/device-perf/perf.mjs serve` in the background. Before every batch, check that `curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/` answers 200: `pgrep -f` matches its own command line, so it reports a dead server as running. Never measure `pnpm dev`: its unbundled modules make every boot slower and the numbers mean nothing.
-   - **Developing,** to see a change behave on the phone: `cd frontend && NATIVE=open pnpm dev`. A saved change shows at once. Apply the instrumentation too if you want to drive the app with `op` or `eval`.
+   - **Developing,** to see a change behave on the phone: `cd frontend && NATIVE=oss pnpm dev`. A saved change shows at once. Apply the instrumentation too if you want to drive the app with `op` or `eval`.
 
 ## Instrumentation
 
@@ -33,7 +33,7 @@ Every path below is relative to the repo root, and every command runs from there
 
 ```bash
 git apply scripts/device-perf/instrumentation.patch      # before building
-(cd frontend && NUXT_SITE_URL=http://localhost:3000 NATIVE=open timeout 500 pnpm exec nuxt generate)
+(cd frontend && NUXT_SITE_URL=http://localhost:3000 NATIVE=oss timeout 500 pnpm exec nuxt generate)
 git apply -R scripts/device-perf/instrumentation.patch   # before typechecking for real, testing or reporting
 ```
 

@@ -378,7 +378,7 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **A server-granted trial at signup.** Each store's free trial already gives the first 3 days, once per store account, and lets the store charge at its end. A trial of our own would give a new one to every new account.
 
-**Unlimited offline use in the store apps.** The store apps are a subscription product, so offline use lasts 3 days, counted on the device, and the paywall replaces it after that. The open APK and the web keep it for good. Counting the 3 days on the server would need an account, and a reinstall restarting them costs us nothing. Apple may refuse an app that asks for an account before it can be tried at all (guideline 5.1.1), which is why the 3 days exist.
+**Unlimited offline use in the store apps.** The store apps are a subscription product, so offline use lasts 3 days, counted on the device, and the paywall replaces it after that. The OSS APK and the web keep it for good. Counting the 3 days on the server would need an account, and a reinstall restarting them costs us nothing. Apple may refuse an app that asks for an account before it can be tried at all (guideline 5.1.1), which is why the 3 days exist.
 
 **Warning a Play user who already has web time before they subscribe.** Store time and web time count side by side, and the Play app can't point to the website's payment methods anyway.
 

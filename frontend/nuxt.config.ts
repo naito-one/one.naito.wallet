@@ -8,10 +8,10 @@ import en from './i18n/locales/en'
 const appName = en.nuxtSiteConfig.name
 
 /**
- * `NATIVE=open`, `play` or `ios` builds the files that app bundles, see `capacitor.config.ts`. False for the web app
+ * `NATIVE=oss`, `play` or `ios` builds the files that app bundles, see `capacitor.config.ts`. False for the web app
  */
 const native =
-  (['open', 'play', 'ios'] as const).find(
+  (['oss', 'play', 'ios'] as const).find(
     (build): build is NativeBuild => build === process.env.NATIVE,
   ) ?? false
 
