@@ -1,11 +1,12 @@
-// render the favicon ICO, the web app's manifest icons, the Apple touch icon and the Android and iOS apps' icons from the favicon SVG
-// the logo is drawn in white, on the primary gradient for the app icons and on a dark background for the splash screens
+// render the favicon ICO, the web app's manifest icons, the Apple touch icon and the Android and iOS apps' icons from the favicon SVG, and the link preview image from the wordmark SVG
+// the logo is drawn in white, on the primary gradient for the app icons and the link preview, and on a dark background for the splash screens
 // usage: node scripts/icons.mjs, from the repo root
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import sharp from 'sharp'
 
 const source = 'frontend/public/favicon.svg'
+const wordmarkSource = 'frontend/app/assets/wordmark.svg'
 const webDir = 'frontend/public'
 const androidDir = 'frontend/android/app/src/main/res'
 const iosIcons = 'frontend/ios/App/App/Assets.xcassets/AppIcon.appiconset'
@@ -216,3 +217,42 @@ writeFileSync(
   join(androidDir, 'values/splash_background.xml'),
   `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="splash_background">${SPLASH_BACKGROUND}</color>\n</resources>\n`,
 )
+
+// link previews often crop the image to a square around its centre and show it small
+// we stack the wordmark on two lines so it fills that square
+const card = { width: 1200, height: 630 }
+/**
+ * Width of the stacked wordmark, in pixels
+ */
+const CARD_LOGO_WIDTH = 500
+const wordmarkSvg = readFileSync(wordmarkSource, 'utf8')
+const wordmarkPath = wordmarkSvg.match(/<path\b[^>]*\sd="([^"]+)"/)[1]
+const [, wordmarkTop, , lineHeight] = wordmarkSvg
+  .match(/viewBox="([^"]+)"/)[1]
+  .split(/[\s,]+/)
+  .map(Number)
+// x range of each word, in the wordmark's units
+const words = [
+  [0, 3399],
+  [4035, 8406],
+]
+const lineGap = lineHeight * 0.15
+const stackHeight = 2 * lineHeight + lineGap
+const unitsPerPixel = (words[1][1] - words[1][0]) / CARD_LOGO_WIDTH
+const cardWidth = card.width * unitsPerPixel
+const cardHeight = card.height * unitsPerPixel
+const lines = words
+  .map(([left, right], i) => {
+    const x = -(left + right) / 2
+    const y = -stackHeight / 2 + i * (lineHeight + lineGap) - wordmarkTop
+    return `<clipPath id="word${i}"><rect x="${left}" y="${wordmarkTop}" width="${right - left}" height="${lineHeight}"/></clipPath><path transform="translate(${x} ${y})" clip-path="url(#word${i})" d="${wordmarkPath}"/>`
+  })
+  .join('')
+await sharp(
+  Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${card.width}" height="${card.height}" viewBox="${-cardWidth / 2} ${-cardHeight / 2} ${cardWidth} ${cardHeight}"><defs><linearGradient id="tile" x2="1" y2="1">${GRADIENT.map((color, i) => `<stop offset="${i / (GRADIENT.length - 1)}" stop-color="${color}"/>`).join('')}</linearGradient></defs><rect x="${-cardWidth / 2}" y="${-cardHeight / 2}" width="${cardWidth}" height="${cardHeight}" fill="url(#tile)"/><g fill="#fff">${lines}</g></svg>`,
+  ),
+)
+  .removeAlpha()
+  .png({ compressionLevel: 9 })
+  .toFile(join(webDir, 'og-card.png'))
