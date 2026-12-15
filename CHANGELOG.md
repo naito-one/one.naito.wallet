@@ -7,3 +7,7 @@ Add entries under `## [Unreleased]` as you work, grouped under `### Added`, `###
 On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads the section matching the current version verbatim and publishes it as the GitHub Release notes — see `scripts/get-release-notes.mjs`. A push that doesn't correspond to a version bump (a hotfix redeploy) is safe: the workflow only creates a release the first time it sees that version's tag, and skips it otherwise.
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-12-15
+
+Naito Wallet first public release
