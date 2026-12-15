@@ -139,6 +139,52 @@ describe('the app’s own format', () => {
     )
   })
 
+  it('keeps a budget that matches every category', () => {
+    const exported = {
+      id: WALLET,
+      idKey: new Uint8Array(32).fill(1),
+      name: 'Household',
+      currency: 'CHF',
+      rate: '1',
+      decimals: 2,
+      created: new Date('2026-01-01T00:00:00.000Z'),
+    }
+    const budget = {
+      id: uuid(3),
+      walletId: WALLET,
+      categoryId: null,
+      name: 'Lisbon',
+      income: false,
+      recordValue: null,
+      startDate: new Date('2026-01-01T00:00:00.000Z'),
+      recurrenceRule: null,
+      timezone: null,
+      endDate: new Date('2026-02-01T00:00:00.000Z'),
+      idKey: new Uint8Array(32).fill(3),
+      created: new Date('2026-01-01T00:00:00.000Z'),
+      deleted: false,
+    }
+    const text = JSON.stringify(
+      buildWalletExport(
+        exported,
+        new Map([[syncTables.budgets, [budget]]]),
+        new Date('2026-10-11T00:00:00.000Z'),
+      ),
+    )
+
+    const budgets = contentRows(
+      detectImport(text).build(
+        { id: uuid(9), idKey: new Uint8Array(32).fill(2) },
+        'CHF',
+      ),
+      'budgets',
+    )
+
+    expect(budgets).toHaveLength(1)
+    expect(budgets[0]!.name).toBe('Lisbon')
+    expect(budgets[0]!.categoryId ?? null).toBeNull()
+  })
+
   it("replaces a colour we can't read with the colour of a new row", () => {
     const contents = detectImport(
       file({

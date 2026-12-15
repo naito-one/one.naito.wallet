@@ -462,15 +462,13 @@ export async function detachFromAccount() {
       )
     }
     if (tips.length > 0) {
-      await tx
-        .insert(schema.seenTips)
-        .values(
-          tips.map((tip) => ({
-            ...tip,
-            id: crypto.randomUUID(),
-            ownerId: null,
-          })),
-        )
+      await tx.insert(schema.seenTips).values(
+        tips.map((tip) => ({
+          ...tip,
+          id: crypto.randomUUID(),
+          ownerId: null,
+        })),
+      )
     }
   })
 }
@@ -624,7 +622,7 @@ function deriveAmountIds(
 /**
  * Copy `row` with its new id and references. Undefined if a required reference has no copy
  *
- * Every reference of a budget is required once set, because a budget without its category would count every record
+ * A reference that is not set stays null. Every reference a budget sets is required, because a budget without its category would count every record
  */
 function copyWithIds(
   table: ClientSyncTable,
@@ -636,7 +634,11 @@ function copyWithIds(
   copy.id = idMatcher.get(row.id as string)
   for (const [key, column] of Object.entries(getTableColumns(table.table))) {
     // every other uuid column references a row of the wallet
-    if (key === 'id' || column.getSQLType() !== 'uuid' || row[key] === null) {
+    if (key === 'id' || column.getSQLType() !== 'uuid') {
+      continue
+    }
+    if (row[key] == null) {
+      copy[key] = null
       continue
     }
     const target = idMatcher.get(row[key] as string)
