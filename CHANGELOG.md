@@ -8,6 +8,10 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 ## [Unreleased]
 
+### Fixed
+
+- Typing the code of a currency missing from the list, such as CZK, now picks it, instead of asking to create it as a custom currency and then saying it already exists
+
 ## [1.0.0] - 2026-12-15
 
 naito Wallet first public release

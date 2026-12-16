@@ -54,8 +54,13 @@ const edited = ref<{ name: string; decimals: number; from: string | null }>({
   from: null,
 })
 
+// a currency the browser knows needs no name or decimals from the user, so only a custom one opens the modal
 function add(name: string) {
   pickerOpen.value = false
+  if (isKnownCurrency(name)) {
+    pick(name)
+    return
+  }
   edited.value = { name, decimals: 2, from: null }
   modalOpen.value = true
 }
