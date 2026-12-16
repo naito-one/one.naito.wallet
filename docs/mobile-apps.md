@@ -93,7 +93,7 @@ The apps add no feature the web app lacks. They integrate what is already there 
 - [x] 👤 Fill in `sha256_cert_fingerprints` in `frontend/public/.well-known/assetlinks.json`: the upload key's fingerprint for `one.naito.wallet.oss` (`keytool -list -v -keystore upload.jks`), and the app signing key's from Play Console (Test and release, App integrity) for `one.naito.wallet.play`. Then check that `https://dev.wallet.naito.one/.well-known/assetlinks.json` answers with it.
 - [x] 🤖 Sign release builds from those secrets, and build an AAB. Until the secrets exist, release builds are signed with a debug key.
 - [x] 🤖 Attach the signed OSS APK to the GitHub Release of each `prod` version, where the update notice links.
-- [x] 🤖 Upload every build to the internal testing track as a draft release, through the Play Developer API. Skipped until `PLAY_SERVICE_ACCOUNT_JSON` exists.
+- [x] 🤖 Upload `prod` builds to the internal testing track as a draft release, through the Play Developer API. `dev` builds stay off Play. Skipped until `PLAY_SERVICE_ACCOUNT_JSON` exists.
 - [ ] 🤖 Once the app passed its first review, upload `dev` builds to internal testing and `prod` builds to production, as completed releases.
 
 ## Phase 6: iOS

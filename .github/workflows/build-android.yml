@@ -85,11 +85,11 @@ jobs:
           name: naito-wallet-${{ matrix.native }}-${{ github.ref_name }}
           path: frontend/android/app/build/outputs/${{ matrix.output }}
 
-      # every build goes to the internal testing track as a draft release, rolled out by hand in Play Console, since Play accepts only drafts until the app passed its first review. Skipped until the service account's secret exists, and for runs started by hand
+      # `prod` builds go to the internal testing track as a draft release, rolled out by hand in Play Console, since Play accepts only drafts until the app passed its first review. `dev` builds stay off Play, since a draft of one would replace the `prod` draft on the same track. Skipped until the service account's secret exists, and for runs started by hand
       - name: Upload to Google Play
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-        if: matrix.native == 'play' && github.event_name == 'push' && env.PLAY_SERVICE_ACCOUNT_JSON != ''
+        if: matrix.native == 'play' && github.event_name == 'push' && github.ref_name == 'prod' && env.PLAY_SERVICE_ACCOUNT_JSON != ''
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
