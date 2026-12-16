@@ -1136,6 +1136,11 @@ export default {
        */
       description: '为您的账户增加时长',
       /**
+       * Notice under the card presenting the subscription, saying what naito Wallet is not. Its name can be mistaken for a payment or cryptocurrency wallet
+       */
+      disclaimer:
+        'naito Wallet 是一款记录资金的工具。它不是银行、支付服务或加密货币钱包，也从不持有或转移资金。它显示的内容不构成任何财务建议。',
+      /**
        * Tooltip of the button that switches to the offline version
        */
       switchOfflineTooltip: '停止付费并删除账户。您的钱包会保留在此设备上',

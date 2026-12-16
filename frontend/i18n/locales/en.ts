@@ -1162,6 +1162,11 @@ export default {
        */
       description: 'Add time to your account',
       /**
+       * Notice under the card presenting the subscription, saying what naito Wallet is not. Its name can be mistaken for a payment or cryptocurrency wallet
+       */
+      disclaimer:
+        'naito Wallet is a tool to record your money. It is not a bank, a payment service or a cryptocurrency wallet, and it never holds or moves money. Nothing it shows is financial advice.',
+      /**
        * Tooltip of the button that switches to the offline version
        */
       switchOfflineTooltip:

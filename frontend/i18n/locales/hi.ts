@@ -1163,6 +1163,11 @@ export default {
        */
       description: 'अपने खाते में समय जोड़ें',
       /**
+       * Notice under the card presenting the subscription, saying what naito Wallet is not. Its name can be mistaken for a payment or cryptocurrency wallet
+       */
+      disclaimer:
+        'naito Wallet आपके पैसों का हिसाब रखने का एक टूल है। यह कोई बैंक, पेमेंट सर्विस या क्रिप्टोकरेंसी वॉलेट नहीं है, और यह कभी पैसे न रखता है, न भेजता है। इसमें दिखने वाली कोई भी जानकारी वित्तीय सलाह नहीं है।',
+      /**
        * Tooltip of the button that switches to the offline version
        */
       switchOfflineTooltip:

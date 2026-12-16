@@ -1162,6 +1162,11 @@ export default {
        */
       description: 'アカウントに期間を追加',
       /**
+       * Notice under the card presenting the subscription, saying what naito Wallet is not. Its name can be mistaken for a payment or cryptocurrency wallet
+       */
+      disclaimer:
+        'naito Walletは、お金を記録するためのツールです。銀行でも、決済サービスでも、暗号資産のウォレットでもなく、お金を預かったり動かしたりすることはありません。表示される内容は、金融アドバイスではありません。',
+      /**
        * Tooltip of the button that switches to the offline version
        */
       switchOfflineTooltip:

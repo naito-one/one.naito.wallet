@@ -4,7 +4,7 @@ import type { deposits } from '~/lib/client'
 import { authenticatedClient, loggedOut } from '~/lib/session'
 import { MONTHLY_PRICE, type PaymentMethodName } from '~/lib/shared'
 import { buildStore, manageStoreSubscription } from '~/lib/store'
-import { subscription } from '~/lib/subscription'
+import { subscription, unpaid } from '~/lib/subscription'
 
 const localePath = useLocalePath()
 const { t, localeProperties } = useI18n()
@@ -59,6 +59,9 @@ const offering = computed(
       !subscription.value?.paidUntil ||
       !subscription.value.active),
 )
+
+// the paywall only shows once the account can't read its data. Until then, users of the store apps subscribe here
+const storeOffering = computed(() => Boolean(buildStore) && unpaid.value)
 
 const price = computed(() =>
   (MONTHLY_PRICE / 100).toLocaleString(numberLocale.value, {
@@ -194,9 +197,8 @@ function onCancelled(id: string) {
           @click="manageStoreSubscription"
           >{{ t(`pages.subscription.offer.manage.${buildStore}`) }}</UButton
         >
-        <!-- the paywall only shows once the account can't read its data. Until then, users of the store apps subscribe here -->
         <div
-          v-if="buildStore && !subscription.paid"
+          v-if="storeOffering"
           class="mt-6 flex w-full flex-col items-center xl:mt-12"
         >
           <SubscriptionStoreOffer />
@@ -230,6 +232,12 @@ function onCancelled(id: string) {
           >{{ t('pages.subscription.offer.addTime') }}</UButton
         >
       </SubscriptionOffer>
+      <p
+        v-if="offering || storeOffering"
+        class="text-dimmed mt-3 max-w-sm text-center text-sm"
+      >
+        {{ t('pages.subscription.disclaimer') }}
+      </p>
       <!-- the store apps always need an account -->
       <UTooltip
         v-if="!buildStore"
