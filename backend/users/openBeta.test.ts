@@ -1,6 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { openBetaEnd } from './openBeta'
 
+const request = vi.hoisted(() => ({ origin: undefined as string | undefined }))
+
+// the real module needs the Encore runtime, and `npm test` doesn't start it
+vi.mock('encore.dev', () => ({
+  currentRequest: () => ({
+    type: 'api-call',
+    headers: { origin: request.origin },
+  }),
+}))
+
 const END = '2027-04-01T12:00:00Z'
 const BEFORE_END = new Date('2027-03-01T00:00:00Z')
 
@@ -19,6 +29,7 @@ function stubOpenBeta(settings: Record<string, string | undefined> = {}) {
 
 afterEach(() => {
   vi.unstubAllEnvs()
+  request.origin = undefined
 })
 
 describe('openBetaEnd', () => {
@@ -27,6 +38,23 @@ describe('openBetaEnd', () => {
 
     expect(openBetaEnd(BEFORE_END)).toEqual(new Date(END))
   })
+
+  it('is the end date for the web app', () => {
+    stubOpenBeta()
+    request.origin = 'https://wallet.naito.one'
+
+    expect(openBetaEnd(BEFORE_END)).toEqual(new Date(END))
+  })
+
+  it.each(['capacitor://localhost', 'https://localhost'])(
+    'is null for a native app sending the origin %s',
+    (origin) => {
+      stubOpenBeta()
+      request.origin = origin
+
+      expect(openBetaEnd(BEFORE_END)).toBeNull()
+    },
+  )
 
   it('is null outside the open beta, even with its settings', () => {
     stubOpenBeta({ OPEN_BETA: undefined })
