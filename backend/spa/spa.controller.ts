@@ -42,3 +42,32 @@ export const spa = api.static({
       "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
   },
 })
+
+// iOS opens these links in the app once it verified that the site names the app here. Android reads assetlinks.json from the frontend's files instead
+// Encore's static files skip a file without an extension. iOS asks for this file without one, so we send it ourselves
+const appleAppSiteAssociation = JSON.stringify({
+  applinks: {
+    details: [
+      {
+        appIDs: ['Q5VT5M7NFA.one.naito.wallet'],
+        components: [
+          { '/': '/greeting' },
+          { '/': '/signup' },
+          { '/': '/subscription/' },
+        ],
+      },
+    ],
+  },
+})
+
+export const appleAppSite = api.raw(
+  {
+    expose: true,
+    method: 'GET',
+    path: '/.well-known/apple-app-site-association',
+  },
+  (_req, resp) => {
+    resp.writeHead(200, { 'Content-Type': 'application/json' })
+    resp.end(appleAppSiteAssociation)
+  },
+)

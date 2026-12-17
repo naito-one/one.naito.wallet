@@ -1,5 +1,7 @@
-// scroll the focused field above the keyboard, with room left for the floating buttons at the bottom of a form
-// Safari on iOS covers the page with the keyboard without resizing it, and doesn't scroll to the field, so only the visual viewport tells where the keyboard starts
+// iOS covers the page with the keyboard without resizing it, in Safari and in the app. Only the visual viewport tells where the keyboard starts
+// we scroll the focused field above the keyboard, with room left for the floating buttons at the bottom of a form. iOS doesn't scroll to it
+// we write the part of the page left visible into `--visible-top` and `--visible-height`. Centred modals stay inside it
+
 // height of the floating buttons of a form, plus a gap
 const ROOM = 96
 
@@ -23,9 +25,24 @@ export default defineNuxtPlugin(() => {
     }
   }
 
+  // iOS moves the visual viewport over the page to show the focused field, so the visible part can start below the top of the page
+  function track() {
+    const style = document.documentElement.style
+    // a pinch zoom shrinks the visual viewport too, and modals must not follow it
+    if (viewport!.scale !== 1) {
+      style.removeProperty('--visible-top')
+      style.removeProperty('--visible-height')
+      return
+    }
+    style.setProperty('--visible-top', `${viewport!.offsetTop}px`)
+    style.setProperty('--visible-height', `${viewport!.height}px`)
+  }
+
   // the field is focused before the keyboard opens, and the viewport shrinks once it is open
   document.addEventListener('focusin', reveal)
   viewport.addEventListener('resize', reveal)
+  viewport.addEventListener('resize', track)
+  viewport.addEventListener('scroll', track)
 })
 
 /**

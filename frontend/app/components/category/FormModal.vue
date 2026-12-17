@@ -10,6 +10,7 @@ import {
 } from '~/lib/categories'
 import {
   coercedString,
+  colorField,
   nameColor,
   noOpenAutoFocus,
   runAfterRedraw,
@@ -74,7 +75,7 @@ watch(open, () => {
   Object.assign(state, blank())
   if (props.category) {
     state.name = props.category.name
-    state.color = props.category.color
+    state.color = colorField(props.category.color, props.category.name)
     state.icon = props.category.icon
     state.categoryId = props.category.categoryId
   }
@@ -135,7 +136,7 @@ async function onSubmit() {
 <template>
   <UModal
     v-model:open="open"
-    :content="creating ? undefined : noOpenAutoFocus"
+    :content="noOpenAutoFocus"
     :title="
       creating ? $t('general.createCategory') : $t('general.editCategory')
     "
@@ -143,11 +144,7 @@ async function onSubmit() {
     <template #body>
       <UForm :schema="formSchema" :state="state" @submit="onSubmit">
         <UFormField required :label="$t('general.name')" name="name">
-          <UInput
-            v-model="state.name"
-            :disabled="namedByApp"
-            :autofocus="creating"
-          />
+          <UInput v-model="state.name" :disabled="namedByApp" />
         </UFormField>
 
         <UFormField

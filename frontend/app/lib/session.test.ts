@@ -85,6 +85,21 @@ const storage = vi.hoisted(() => {
   return items
 })
 
+// fake of the phone's secure storage. Its items survive a module reload, like the real ones
+const deviceItems = vi.hoisted(() => new Map<string, string>())
+vi.mock('@aparajita/capacitor-secure-storage', () => ({
+  SecureStorage: {
+    get: async (key: string) => {
+      const item = deviceItems.get(key)
+      return item === undefined ? null : JSON.parse(item)
+    },
+    set: async (key: string, value: unknown) => {
+      deviceItems.set(key, JSON.stringify(value))
+    },
+    remove: async (key: string) => deviceItems.delete(key),
+  },
+}))
+
 vi.mock('./getRequestClient', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./getRequestClient')>()),
   default: () => server.client,
@@ -518,6 +533,89 @@ describe('unlock', () => {
     expect((await import('./keyring')).getDomainKey(WALLET)).toBeUndefined()
     await other.unlock(NEW_PASSWORD)
     expect(other.session.value?.username).toBe(USERNAME)
+  })
+})
+
+describe('in the apps', () => {
+  // vitest.config.ts makes import.meta.native read this global
+  beforeEach(() => {
+    vi.stubGlobal('nativeBuild', 'ios')
+  })
+
+  afterEach(() => {
+    vi.stubGlobal('nativeBuild', undefined)
+    deviceItems.clear()
+  })
+
+  /**
+   * Start the app again after the system cleared the browser storage, then unlock like the app's plugin does
+   */
+  async function restartWithoutBrowserStorage() {
+    storage.clear()
+    vi.resetModules()
+    const reloaded = await import('./session')
+    await reloaded.restoreSession()
+    await reloaded.unlockFromDevice()
+    return reloaded
+  }
+
+  it('unlocks the session kept in the phone after the system cleared the browser storage', async () => {
+    await signup(USERNAME, PASSWORD)
+    const { token } = session.value!
+
+    const reloaded = await restartWithoutBrowserStorage()
+
+    expect(reloaded.session.value?.token).toBe(token)
+    const reloadedKeys = await import('./keyring')
+    expect(reloadedKeys.getUserKey()).toEqual(getUserKey())
+    expect(storage.has('nt1:wallet:session')).toBe(true)
+  })
+
+  it('unlocks with the keys of the new password after a password change', async () => {
+    await signup(USERNAME, PASSWORD)
+    await changePassword(PASSWORD, nextAccountKeys(NEW_PASSWORD), NO_ROWS)
+
+    const reloaded = await restartWithoutBrowserStorage()
+
+    const reloadedKeys = await import('./keyring')
+    expect(reloaded.session.value?.username).toBe(USERNAME)
+    expect(reloadedKeys.getUserKey()).toEqual(getUserKey())
+  })
+
+  it('keeps a copy of the session in the phone once the app unlocked from it', async () => {
+    await signup(USERNAME, PASSWORD)
+    // installs older than the copy only hold the secret
+    deviceItems.delete('nt1:wallet:session')
+    vi.resetModules()
+    await (await import('./session')).unlockFromDevice()
+
+    const reloaded = await restartWithoutBrowserStorage()
+
+    expect(reloaded.session.value?.username).toBe(USERNAME)
+  })
+
+  it('keeps the stored session when the phone fails to delete its copy at logout', async () => {
+    await signup(USERNAME, PASSWORD)
+    const { SecureStorage } =
+      await import('@aparajita/capacitor-secure-storage')
+    vi.spyOn(SecureStorage, 'remove').mockRejectedValueOnce(
+      new Error('keychain locked'),
+    )
+
+    await expect(logout()).rejects.toThrow(/keychain locked/)
+
+    expect(storage.has('nt1:wallet:session')).toBe(true)
+    expect(session.value).toBeNull()
+  })
+
+  it('restores nothing after logout', async () => {
+    await signup(USERNAME, PASSWORD)
+    await logout()
+
+    const reloaded = await restartWithoutBrowserStorage()
+
+    expect(reloaded.lockedSession.value).toBeNull()
+    expect(deviceItems.size).toBe(0)
   })
 })
 

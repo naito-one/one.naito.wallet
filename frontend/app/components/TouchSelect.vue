@@ -28,6 +28,16 @@ function openMenu(open: boolean) {
   }
   menuOpen.value = open
 }
+
+// Reka opens a select when a finger lifts from it, even at the end of a scroll. iOS still sends that lift after a scroll
+// so a touch opens the list on click instead. Only a tap sends a click
+function onPointerUp(event: PointerEvent) {
+  if (event.pointerType === 'touch') event.preventDefault()
+}
+
+function onClick() {
+  if (touch.value) listing.value = true
+}
 </script>
 
 <template>
@@ -38,6 +48,8 @@ function openMenu(open: boolean) {
     :items="items"
     :open="menuOpen"
     @update:open="openMenu"
+    @pointerup.capture="onPointerUp"
+    @click="onClick"
   >
     <template v-for="(_, name) in $slots" #[name]="slotProps">
       <slot :name="name" v-bind="slotProps ?? {}" />

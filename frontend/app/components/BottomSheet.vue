@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// a bottom sheet. a full-screen scroller holds an empty screen above the sheet, so the sheet and its content scroll as one: one swipe can scroll the menu back to its top and keep going to close it
-// we move the scroller ourselves instead of letting the browser scroll it. the WebView's flings stop too soon, and its scrolling fights our animations when the user drags or presses the menu button while the sheet still moves
+// a bottom sheet. a full-screen track holds an empty screen above the sheet, so the sheet and its content move as one: one swipe can scroll the menu back to its top and keep going to close it
+// we move the track ourselves instead of letting the browser scroll it. the WebView's flings stop too soon, and its scrolling fights our animations when the user drags or presses the menu button while the sheet still moves
+// we move the track with a transform. The GPU then moves the track without drawing it again, while setting scrollTop on a hidden overflow draws the whole sheet on every frame
 // we cancel touchmove on the sheet too. without it, Chrome ignores the first tap anywhere on the page after a swipe on the sheet, even with touch-action: none
 // with a peek, a vertical swipe above the sheet scrolls the page and closes the sheet
 
@@ -24,7 +25,8 @@ const slots = defineSlots<{
 
 const open = defineModel<boolean>('open', { required: true })
 
-const scroller = useTemplateRef('scroller')
+const viewport = useTemplateRef('viewport')
+const track = useTemplateRef('track')
 const sheet = useTemplateRef('sheet')
 const backdrop = useTemplateRef('backdrop')
 const peek = useTemplateRef('peek')
@@ -61,7 +63,7 @@ const CLOSE_REGION = 1 / 3
  */
 const VELOCITY_WINDOW = 100
 
-// the scroll position in px. 0 is closed, openTop() is open, and beyond it the menu's content is scrolled
+// how far the track is moved up, in px. 0 is closed, openTop() is open, and beyond it the menu's content is scrolled
 let y = 0
 // in px per ms, positive towards the end of the menu
 let velocity = 0
@@ -70,12 +72,12 @@ let frame = 0
 /**
  * Get the scroll position where the sheet is fully open
  *
- * The sheet's top is then below the status bar and a small gap. When the sheet is shorter than the screen, the scroller stops earlier, at its end
+ * The sheet's top is then below the status bar and a small gap. When the sheet is shorter than the screen, the track stops earlier, at its end
  */
 function openTop() {
   return Math.min(
     sheet.value!.offsetTop -
-      parseFloat(getComputedStyle(scroller.value!).scrollPaddingTop),
+      parseFloat(getComputedStyle(viewport.value!).scrollPaddingTop),
     endTop(),
   )
 }
@@ -84,12 +86,16 @@ function openTop() {
  * Get the scroll position where the menu's content is scrolled to its end
  */
 function endTop() {
-  return scroller.value!.scrollHeight - scroller.value!.clientHeight
+  return (
+    sheet.value!.offsetTop +
+    sheet.value!.offsetHeight -
+    viewport.value!.clientHeight
+  )
 }
 
 function render() {
   backdrop.value!.style.opacity = String(Math.min(y / openTop(), 1))
-  scroller.value!.scrollTop = y
+  track.value!.style.transform = `translateY(${-y}px)`
 }
 
 function stop() {
@@ -178,7 +184,7 @@ let samples: { time: number; y: number }[] = []
 let dragged = false
 
 // a picker filling up or the keyboard opening changes the sizes. We settle again, so the sheet stays at its open position
-useResizeObserver([sheet, peek, scroller], () => {
+useResizeObserver([sheet, peek, viewport], () => {
   if (!pointer) settle()
 })
 
@@ -277,7 +283,7 @@ function onWheel(event: WheelEvent) {
       class="bg-elevated/75 absolute inset-0 opacity-0 dark:bg-black/33"
     />
     <div
-      ref="scroller"
+      ref="viewport"
       class="relative h-full scroll-pt-[calc(var(--safe-top)+2rem)] overflow-hidden"
       :class="$slots.peek ? 'touch-pan-y' : 'touch-none'"
       @pointerdown="onPointerDown"
@@ -289,31 +295,33 @@ function onWheel(event: WheelEvent) {
       @wheel="onWheel"
       @click.self="open = false"
     >
-      <div class="h-full" @click="open = false" />
-      <!-- a closed sheet's peek has no backdrop behind it, so its own colour sets it apart from the page -->
-      <!-- on a very large screen, the sheet keeps a readable width in the middle. A click beside it closes it -->
-      <div
-        ref="sheet"
-        class="ring-default pointer-events-auto relative mx-auto flow-root max-w-5xl touch-none rounded-t-xl pb-(--safe-bottom) shadow-lg ring"
-        :class="$slots.peek ? 'bg-elevated' : 'bg-default'"
-        :style="$slots.peek ? { marginTop: `-${peekHeight}px` } : undefined"
-      >
-        <!-- the peek keeps clear of the phone's navigation bar while the sheet is closed -->
-        <div ref="peek" :class="{ 'pb-(--safe-bottom)': $slots.peek }">
-          <button
-            type="button"
-            class="block w-full cursor-pointer"
-            :class="$slots.peek ? 'py-2' : 'py-4'"
-            :aria-label="props.handleLabel"
-            :aria-expanded="open"
-            @click="open = !open"
-          >
-            <span class="bg-accented mx-auto block h-1.5 w-12 rounded-full" />
-          </button>
-          <slot name="peek" />
-        </div>
-        <div :inert="!open">
-          <slot />
+      <div ref="track" class="relative h-full will-change-transform">
+        <div class="h-full" @click="open = false" />
+        <!-- a closed sheet's peek has no backdrop behind it, so its own colour sets it apart from the page -->
+        <!-- on a very large screen, the sheet keeps a readable width in the middle. A click beside it closes it -->
+        <div
+          ref="sheet"
+          class="ring-default pointer-events-auto relative mx-auto flow-root max-w-5xl touch-none rounded-t-xl pb-(--safe-bottom) shadow-lg ring"
+          :class="$slots.peek ? 'bg-elevated' : 'bg-default'"
+          :style="$slots.peek ? { marginTop: `-${peekHeight}px` } : undefined"
+        >
+          <!-- the peek keeps clear of the phone's navigation bar while the sheet is closed -->
+          <div ref="peek" :class="{ 'pb-(--safe-bottom)': $slots.peek }">
+            <button
+              type="button"
+              class="block w-full cursor-pointer"
+              :class="$slots.peek ? 'py-2' : 'py-4'"
+              :aria-label="props.handleLabel"
+              :aria-expanded="open"
+              @click="open = !open"
+            >
+              <span class="bg-accented mx-auto block h-1.5 w-12 rounded-full" />
+            </button>
+            <slot name="peek" />
+          </div>
+          <div :inert="!open">
+            <slot />
+          </div>
         </div>
       </div>
     </div>

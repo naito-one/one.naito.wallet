@@ -18,6 +18,7 @@ import {
   noOpenAutoFocus,
   runAfterRedraw,
   isPositive,
+  colorField,
   nameColor,
 } from '~/utils'
 
@@ -151,7 +152,7 @@ watch(open, async (opened) => {
   renamedFrom.value = null
   if (props.account) {
     state.name = props.account.name
-    state.color = props.account.color
+    state.color = colorField(props.account.color, props.account.name)
     state.currency = props.account.currency
   }
   if (opened) {
@@ -234,7 +235,7 @@ async function onSubmit() {
 <template>
   <UModal
     v-model:open="open"
-    :content="creating ? undefined : noOpenAutoFocus"
+    :content="noOpenAutoFocus"
     :title="creating ? $t('general.createAccount') : $t('general.editAccount')"
   >
     <template #body>
@@ -242,7 +243,6 @@ async function onSubmit() {
         <UFormField required :label="$t('general.name')" name="name">
           <UInput
             v-model="state.name"
-            :autofocus="creating"
             :placeholder="$t('components.accountFormModal.namePlaceholder')"
           />
         </UFormField>

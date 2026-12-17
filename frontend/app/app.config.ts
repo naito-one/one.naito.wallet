@@ -287,6 +287,8 @@ export default defineAppConfig({
       slots: {
         header: 'hidden',
         container: 'bg-default',
+        // the status bar covers the top of the screen, and the home indicator the bottom
+        inner: 'pt-(--safe-top) pb-(--safe-bottom)',
         body: 'p-0 gap-6',
       },
     },
@@ -366,12 +368,12 @@ export default defineAppConfig({
       },
       compoundVariants: [
         {
-          // a centred modal stays between the phone's status bar and navigation bar
+          // a centred modal stays between the phone's status bar and navigation bar, and above the keyboard
           scrollable: false,
           fullscreen: false,
           class: {
             content:
-              'top-[calc(50%+(var(--safe-top)-var(--safe-bottom))/2)] max-h-[calc(100dvh-2rem-var(--safe-top)-var(--safe-bottom))] sm:max-h-[calc(100dvh-4rem-var(--safe-top)-var(--safe-bottom))]',
+              'top-[calc(var(--visible-top)+var(--visible-height)/2+(var(--safe-top)-var(--safe-bottom))/2)] max-h-[calc(var(--visible-height)-2rem-var(--safe-top)-var(--safe-bottom))] sm:max-h-[calc(var(--visible-height)-4rem-var(--safe-top)-var(--safe-bottom))]',
           },
         },
       ],

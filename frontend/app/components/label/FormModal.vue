@@ -4,6 +4,7 @@ import * as schema from '~/db/schema'
 import { createLabel, LABEL_NAME_MAX, updateLabel } from '~/lib/labels'
 import {
   coercedString,
+  colorField,
   nameColor,
   noOpenAutoFocus,
   runAfterRedraw,
@@ -51,7 +52,7 @@ watch(open, () => {
   Object.assign(state, blank())
   if (props.label) {
     state.name = props.label.name
-    state.color = props.label.color
+    state.color = colorField(props.label.color, props.label.name)
   }
 })
 
@@ -86,7 +87,7 @@ async function onSubmit() {
 <template>
   <UModal
     v-model:open="open"
-    :content="creating ? undefined : noOpenAutoFocus"
+    :content="noOpenAutoFocus"
     :title="creating ? $t('general.createLabel') : $t('general.editLabel')"
   >
     <template #body>
@@ -94,7 +95,6 @@ async function onSubmit() {
         <UFormField required :label="$t('general.name')" name="name">
           <UInput
             v-model="state.name"
-            :autofocus="creating"
             :placeholder="$t('components.labelFormModal.namePlaceholder')"
           />
         </UFormField>

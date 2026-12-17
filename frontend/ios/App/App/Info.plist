@@ -14,6 +14,8 @@
 		<dict>
 			<key>CFBundleTypeName</key>
 			<string>Spreadsheet or wallet export</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
 			<key>LSHandlerRank</key>
 			<string>Alternate</string>
 			<key>LSItemContentTypes</key>
@@ -47,6 +49,9 @@
 	<!-- the QR scanner. iOS asks the user with this text the first time -->
 	<key>NSCameraUsageDescription</key>
 	<string>Scan QR codes, such as a greeting from another user.</string>
+	<!-- the app's encryption needs a declaration only in France, and the app is not sold there yet. Without this key, App Store Connect asks about encryption on every upload -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

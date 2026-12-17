@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- greeting and invite links, and the payment provider sending the payer back, open in the app once iOS verified the site's apple-app-site-association. Only prod builds reach a phone -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:wallet.naito.one</string>
+	</array>
+</dict>
+</plist>

@@ -123,6 +123,13 @@ export function nameColor(name: string) {
     .toString({ format: 'hex' })
 }
 
+/**
+ * Get the value of a form's colour field for a stored colour. Empty when the colour is the default made from `name`, so the field keeps following the name
+ */
+export function colorField(color: string, name: string) {
+  return color.toLowerCase() === nameColor(name).toLowerCase() ? '' : color
+}
+
 const black = new Color('black')
 const white = new Color('white')
 

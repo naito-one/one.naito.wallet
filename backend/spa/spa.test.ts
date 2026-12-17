@@ -4,7 +4,7 @@ import { assets, spa } from './spa.controller'
 
 // the real module needs the Encore runtime, and `npm test` doesn't start it
 vi.mock('encore.dev/api', () => ({
-  api: { static: (options: unknown) => ({ options }) },
+  api: { static: (options: unknown) => ({ options }), raw: () => ({}) },
   middleware: () => {},
 }))
 

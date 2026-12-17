@@ -180,6 +180,10 @@
   @supports (-moz-appearance: none) {
     --safe-bottom: 0px;
   }
+
+  /* the part of the screen the keyboard leaves visible. plugins/keyboard.client.ts sets them on a touch screen */
+  --visible-top: 0px;
+  --visible-height: 100dvh;
 }
 
 :root,

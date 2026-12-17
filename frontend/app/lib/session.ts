@@ -118,7 +118,24 @@ interface PeerKeys {
   PK_S: Uint8Array
 }
 
+/**
+ * Key of the session in `localStorage`, and in the apps, of its copy in the phone's secure storage
+ */
 const STORAGE_KEY = 'nt1:wallet:session'
+
+/**
+ * Parse a stored session. Null if `text` holds no session we can unlock
+ */
+function parse(text: unknown): Session | null {
+  try {
+    const session =
+      typeof text === 'string' ? (JSON.parse(text) as Session | null) : null
+    // a session stored without signingPublicKey can't be unlocked, so the user has to log in again
+    return session?.signingPublicKey ? session : null
+  } catch {
+    return null
+  }
+}
 
 function read(): Session | null {
   // prerendering runs in Node. Reading Node's experimental localStorage prints a warning
@@ -126,10 +143,7 @@ function read(): Session | null {
     return null
   }
   try {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    const session = stored ? (JSON.parse(stored) as Session) : null
-    // a session stored without signingPublicKey can't be unlocked, so the user has to log in again
-    return session?.signingPublicKey ? session : null
+    return parse(localStorage.getItem(STORAGE_KEY))
   } catch {
     return null
   }
@@ -253,18 +267,75 @@ async function deviceStorage() {
 }
 
 /**
- * Hold the keys of the user, and in the apps, keep their secret in the phone so the next start unlocks by itself
+ * Hold the keys of the user. In the apps, also keep the session and the secret of its keys in the phone, so the next start unlocks by itself even after the system cleared the browser storage
  */
-function openAccount(userId: string, keys: AccountKeys) {
-  account.value = { userId, keys }
-  if (import.meta.native) {
-    const secret = toBase64(concatBytes(keys.masterKey, keys.authKey))
-    deviceStorage()
-      .then(({ SecureStorage }) => SecureStorage.set(DEVICE_SECRET_KEY, secret))
-      .catch((err) =>
-        console.error('Failed to store the keys on the device', err),
-      )
+async function openAccount(current: Session, keys: AccountKeys) {
+  account.value = { userId: current.userId, keys }
+  if (!import.meta.native) {
+    return
   }
+  try {
+    const { SecureStorage } = await deviceStorage()
+    // the session first. If saving the secret fails, the old secret doesn't match the new session, so the user types their password at the next start
+    await SecureStorage.set(STORAGE_KEY, JSON.stringify(current))
+    // a logout during the first write already deleted the copy, so we stop
+    if (account.value?.keys !== keys) {
+      return
+    }
+    await SecureStorage.set(
+      DEVICE_SECRET_KEY,
+      toBase64(concatBytes(keys.masterKey, keys.authKey)),
+    )
+  } catch (err) {
+    console.error('Failed to store the session on the device', err)
+    // the copy of a previous session must not come back at the next start
+    await forgetOnDevice().catch((err) =>
+      console.error('Failed to delete the session stored on the device', err),
+    )
+  }
+}
+
+/**
+ * In the apps, delete the session and the secret kept in the phone
+ *
+ * @throws Error if the phone failed to delete either of them
+ */
+async function forgetOnDevice() {
+  if (!import.meta.native) {
+    return
+  }
+  const { SecureStorage } = await deviceStorage()
+  const results = await Promise.allSettled([
+    SecureStorage.remove(STORAGE_KEY),
+    SecureStorage.remove(DEVICE_SECRET_KEY),
+  ])
+  const failed = results.find((result) => result.status === 'rejected')
+  if (failed) {
+    throw failed.reason
+  }
+}
+
+/**
+ * In the apps, bring back the session kept in the phone when the system cleared the browser storage. iOS does that when the phone runs low on space
+ */
+export async function restoreSession() {
+  if (!import.meta.native || stored.value) {
+    return
+  }
+  let copy: unknown
+  try {
+    copy = await (await deviceStorage()).SecureStorage.get(STORAGE_KEY)
+  } catch (err) {
+    console.error('Failed to read the session stored on the device', err)
+    return
+  }
+  const restored = parse(copy)
+  if (!restored) {
+    return
+  }
+  claimDebugLog(restored.userId)
+  stored.value = restored
+  persist(restored)
 }
 
 /**
@@ -310,10 +381,17 @@ export async function unlockFromDevice(): Promise<boolean> {
   }
   clearDomainKeys()
   account.value = { userId: current.userId, keys }
+  // apps installed before we kept the session copy only hold the secret, so we add the copy
+  try {
+    const { SecureStorage } = await deviceStorage()
+    await SecureStorage.set(STORAGE_KEY, JSON.stringify(current))
+  } catch (err) {
+    console.error('Failed to store the session on the device', err)
+  }
   return true
 }
 
-function remember(
+async function remember(
   value: Pick<Session, 'token' | 'userId' | 'username' | 'trusted'>,
   keys: AccountKeys,
 ) {
@@ -324,7 +402,7 @@ function remember(
     signingPublicKey: toBase64(keys.sign.publicKey),
   }
   persist(stored.value)
-  openAccount(value.userId, keys)
+  await openAccount(stored.value, keys)
 }
 
 /**
@@ -342,7 +420,7 @@ export async function startSession(
   claimDebugLog(issued.userId)
   clearDomainKeys()
   forgetSyncReminder()
-  remember(
+  await remember(
     { token: issued.token, userId: issued.userId, username, trusted },
     keys,
   )
@@ -389,23 +467,17 @@ export async function deleteAndSwitchToOffline(
 }
 
 /**
- * Forget the keys, run `forgetLocal`, then forget the session. If `forgetLocal` fails, the session stays, so the next try runs it again
+ * Forget the keys, run `forgetLocal`, delete the session kept in the phone, then forget the session. If a step fails, the session stays, so the next try runs the steps again
  */
 async function forgetSession(forgetLocal: () => Promise<void>) {
   account.value = null
   clearDomainKeys()
   await forgetLocal()
   forgetHomeSnapshot()
+  // before the browser storage, so a session we forget can't come back from the phone
+  await forgetOnDevice()
   stored.value = null
   persist(null)
-  if (import.meta.native) {
-    // a secret left behind is harmless, since it only unlocks the session it was stored for
-    await deviceStorage()
-      .then(({ SecureStorage }) => SecureStorage.remove(DEVICE_SECRET_KEY))
-      .catch((err) =>
-        console.error('Failed to delete the keys stored on the device', err),
-      )
-  }
 }
 
 /**
@@ -621,7 +693,7 @@ export async function unlock(password: string): Promise<void> {
     throw new TranslatedError('wrongPassword', 'Wrong password')
   }
   clearDomainKeys()
-  openAccount(current.userId, keys)
+  await openAccount(current, keys)
 }
 
 /**
@@ -1138,7 +1210,7 @@ export async function changePassword(
       ),
     ),
   })
-  remember(stored.value!, next)
+  await remember(stored.value!, next)
   return {
     grants: rekeyedGrants,
     knownUsers: rekeyedPeers,

@@ -86,6 +86,7 @@ async function onSubmit() {
           "
           name="password"
         >
+          <!-- unlike other forms, we focus the field on open, so a password manager offers to fill it at once -->
           <UInput
             autofocus
             ref="passwordInput"

@@ -17,7 +17,7 @@ import { incomingFile } from '~/lib/incomingFile'
 import { db } from '~/db/database'
 import { renameCurrency } from '~/lib/accounts'
 import { createWallet, importWallet } from '~/lib/wallet'
-import { coercedString, runAfterRedraw } from '~/utils'
+import { coercedString, noOpenAutoFocus, runAfterRedraw } from '~/utils'
 
 const open = defineModel<boolean>('open', { required: true })
 useModalHistory(open)
@@ -252,11 +252,15 @@ async function onSubmit() {
 }
 </script>
 <template>
-  <UModal v-model:open="open" :title="$t('general.createWallet')">
+  <UModal
+    v-model:open="open"
+    :content="noOpenAutoFocus"
+    :title="$t('general.createWallet')"
+  >
     <template #body>
       <UForm ref="form" :schema="formSchema" :state="state" @submit="onSubmit">
         <UFormField required :label="$t('general.name')" name="name">
-          <UInput v-model="state.name" autofocus />
+          <UInput v-model="state.name" />
         </UFormField>
 
         <UFormField

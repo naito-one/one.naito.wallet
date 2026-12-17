@@ -8,6 +8,20 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 ## [Unreleased]
 
+### Changed
+
+- Forms no longer focus their first field when they open, so the keyboard only opens once you tap a field
+- The menu opens and closes smoothly on slower phones
+- On an iPhone or an iPad, greeting, invite links and supported files open in the app
+
+### Fixed
+
+- On an iPhone or an iPad, a dialog moves above the keyboard instead of staying behind it, such as while searching a list
+- A scroll that starts on a dropdown, such as the recurrence of a record, no longer opens it on an iPhone or an iPad
+- On an iPad, the side menu no longer runs under the status bar and the home indicator
+- Editing a label, a category or an account whose colour comes from its name no longer shows that colour as a custom one, so renaming it changes its colour again
+- On an iPhone or an iPad, the app no longer logs you out when the phone runs low on space
+
 ## [1.0.1] - 2026-12-17
 
 ### Fixed
