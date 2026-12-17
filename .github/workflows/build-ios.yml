@@ -1,6 +1,6 @@
 name: Build the iOS app
 
-# Called by build-push-deploy.yml on every push to `dev` or `prod`, or run by hand from the Actions tab. Builds for the simulator without signing, to show the project compiles. Signing and TestFlight come later
+# Called by build-push-deploy.yml on every push to `dev` or `prod`, or run by hand from the Actions tab. A push to `prod` signs the app and uploads it to TestFlight. Every other run builds for the simulator without signing, to show the project compiles
 on:
   workflow_call:
   workflow_dispatch:
@@ -8,8 +8,13 @@ on:
 jobs:
   build-ios:
     runs-on: macos-latest
+    # a build takes a few minutes. Nothing on a runner answers a tool that waits for input
+    timeout-minutes: 30
     permissions:
       contents: read
+    env:
+      # true for a push to `prod`, once the secrets of the App Store Connect key exist. A `dev` build stays off TestFlight, because testers would get it as the app's latest build. A run started by hand has its own run numbers, so the App Store would refuse its build number
+      TESTFLIGHT: ${{ github.event_name == 'push' && github.ref_name == 'prod' && secrets.ASC_KEY_P8 != '' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -34,11 +39,39 @@ jobs:
         run: cd frontend && pnpm exec cap sync ios
 
       # the version is the app's one version, see the root package.json. The App Store only takes a build with a higher build number, so it is the run number
-      - name: Build
+      - name: Read the version
+        run: |
+          echo "APP_VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=${{ github.run_number }}" >> "$GITHUB_ENV"
+
+      - name: Build for the simulator
+        if: env.TESTFLIGHT != 'true'
         run: |
           cd frontend/ios/App
           xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS Simulator' \
-            MARKETING_VERSION="$(node -p "require('../../../package.json').version")" \
-            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            MARKETING_VERSION="$APP_VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+      # frontend/ios/App/fastlane/Fastfile holds the steps. The runner comes with fastlane
+      - name: Sign, build and upload to TestFlight
+        if: env.TESTFLIGHT == 'true'
+        env:
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          # the password of the certificate kept in the ios-certificates repo, and the deploy key of that repo
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_PRIVATE_KEY: ${{ secrets.MATCH_DEPLOY_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          # fastlane asks Xcode for the project's settings and gives up after 3 seconds by default. Xcode takes longer while it downloads the packages
+          FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: 120
+          # fastlane reads the build's output as UTF-8
+          LC_ALL: en_US.UTF-8
+          LANG: en_US.UTF-8
+        run: |
+          # the deploy key reaches the repo over SSH, and the runner doesn't know GitHub's host keys
+          mkdir -p ~/.ssh
+          gh api meta --jq '.ssh_keys[] | "github.com \(.)"' >> ~/.ssh/known_hosts
+          cd frontend/ios/App && fastlane ios upload

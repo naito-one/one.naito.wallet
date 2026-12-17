@@ -71,11 +71,11 @@ The apps add no feature the web app lacks. They integrate what is already there 
 - [x] 🤖 Server: a table of store subscriptions, read from the Play Developer API and the App Store Server API, and endpoints for Google's real-time developer notifications and Apple's App Store Server Notifications.
 - [x] 🤖 Clients: a paywall in both store apps, buying through Google Play Billing and StoreKit with `@capgo/native-purchases`, and starting with the store's free trial.
 - [x] 🤖 The paywall shows the price, the period, the automatic renewal and links to the terms and privacy policy, as App Store guideline 3.1.2 requires.
-- [-] 👤 Accept Apple's Paid Apps Agreement and Google's payments profile, with bank and tax details. Enrol in Apple's Small Business Program and check Google's subscription rate, both 15%.
-- [ ] 👤 Create the subscription `naito_wallet` in both stores: yearly at 37 CHF in the App Store, and on Google Play two auto-renewing base plans, `quarterly` at 9 CHF and `yearly` at 36 CHF. Give each a 3-day free trial for new subscribers: an introductory offer in the App Store, and on Google Play a free trial offer on each base plan.
-- [ ] 👤 Set the store secrets on the server, as the README describes. In Google Cloud, point a Pub/Sub push subscription at `https://<domain>/api/stores/google` and pick its topic for real-time developer notifications in the Play Console. In App Store Connect, set the V2 server notification URL to `https://<domain>/api/stores/apple`, for production and sandbox.
+- [x] 👤 Accept Apple's Paid Apps Agreement and Google's payments profile, with bank and tax details. Enrol in Apple's Small Business Program and check Google's subscription rate, both 15%.
+- [x] 👤 Create the subscription `naito_wallet` in both stores: yearly at 37 CHF in the App Store, and on Google Play two auto-renewing base plans, `quarterly` at 9 CHF and `yearly` at 36 CHF. Give each a 3-day free trial for new subscribers: an introductory offer in the App Store, and on Google Play a free trial offer on each base plan.
+- [x] 👤 Set the store secrets on the server, as the README describes. In Google Cloud, point a Pub/Sub push subscription at `https://<domain>/api/stores/google` and pick its topic for real-time developer notifications in the Play Console. In App Store Connect, set the V2 server notification URL to `https://<domain>/api/stores/apple`, for production and sandbox.
 - [x] 👤 Update the terms of service and privacy policy: a store subscription is billed, renewed, cancelled and refunded by that store under its terms, and Apple or Google learn that the store account bought naito Wallet.
-- [ ] 👤 Test purchases with Google's license testers and Apple's sandbox accounts.
+- [-] 👤 Test purchases with Google's license testers and Apple's sandbox accounts.
 
 ## Phase 5: Google Play
 
@@ -88,7 +88,7 @@ The apps add no feature the web app lacks. They integrate what is already there 
 
 - [x] 👤 Add the GitHub secrets `ANDROID_KEYSTORE_BASE64` (`base64 -w0 upload.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`.
 - [x] 👤 In Google Cloud, create a service account, and store its JSON key as the secret `PLAY_SERVICE_ACCOUNT_JSON`.
-- [-] 👤 Create the app in Play Console, upload the first AAB by hand (Play requires it before the API can upload), and fill in the store listing, privacy policy URL, data safety form and content rating.
+- [x] 👤 Create the app in Play Console, upload the first AAB by hand (Play requires it before the API can upload), and fill in the store listing, privacy policy URL, data safety form and content rating.
 - [x] 👤 Give the service account access to the app in Play Console.
 - [x] 👤 Fill in `sha256_cert_fingerprints` in `frontend/public/.well-known/assetlinks.json`: the upload key's fingerprint for `one.naito.wallet.oss` (`keytool -list -v -keystore upload.jks`), and the app signing key's from Play Console (Test and release, App integrity) for `one.naito.wallet.play`. Then check that `https://dev.wallet.naito.one/.well-known/assetlinks.json` answers with it.
 - [x] 🤖 Sign release builds from those secrets, and build an AAB. Until the secrets exist, release builds are signed with a debug key.
@@ -101,14 +101,16 @@ The apps add no feature the web app lacks. They integrate what is already there 
 The build runs on GitHub's macOS runners, signing uses an App Store Connect API key, and fastlane uploads to TestFlight. Installing from TestFlight works on iPhone and iPad alike.
 
 - [x] 👤 Join the Apple Developer Program ($99 a year). As an organisation it needs a D-U-N-S number, and the store shows the organisation's name instead of a personal one.
-- [ ] 👤 In App Store Connect, register the bundle id `one.naito.wallet`, create the app, and create an API key with the App Manager role. Store the issuer id, key id and `.p8` file as the secrets `ASC_ISSUER_ID`, `ASC_KEY_ID` and `ASC_KEY_P8`.
-- [ ] 👤 Create an empty private repo for fastlane `match`, which stores the signing certificate and profile encrypted, and store its password as `MATCH_PASSWORD` plus a deploy key as `MATCH_DEPLOY_KEY`.
+- [x] 👤 In App Store Connect, register the bundle id `one.naito.wallet`, create the app, and create an API key with the App Manager role. Store the issuer id, key id and `.p8` file as the secrets `ASC_ISSUER_ID`, `ASC_KEY_ID` and `ASC_KEY_P8`.
+- [x] 👤 Create an empty private repo for fastlane `match`, which stores the signing certificate and profile encrypted, and store its password as `MATCH_PASSWORD` plus a deploy key as `MATCH_DEPLOY_KEY`.
 - [ ] 👤 Add the people testing on their own devices as App Store Connect users and internal testers. Internal testers need no Apple review and get each build minutes after the upload.
-- [x] 🤖 Add the iOS project, generated with `cap add ios` and committed, and allow `capacitor://localhost` in the backend's CORS config. `.github/workflows/build-ios.yml` builds it for the simulator, without signing, on every push to `dev` or `prod`.
-- [ ] 🤖 Sign the iOS build through `match` and upload it to TestFlight, in `build-ios.yml`.
+- [x] 🤖 Add the iOS project, generated with `cap add ios` and committed, and allow `capacitor://localhost` in the backend's CORS config. `.github/workflows/build-ios.yml` builds it for the simulator, without signing.
+- [-] 🤖 Sign the iOS build through `match` and upload it to TestFlight, in `build-ios.yml`, on every push to `prod`. Not run yet: it is skipped until the `ASC_*` secrets exist.
 - [ ] 🤖 Fill in `APP_STORE_ID` in `frontend/app/lib/store.ts` with the app's Apple ID, which the update toast needs to open the App Store page.
 - [ ] 🤖 Check PGlite early in WKWebView: its worker, the WebAssembly and IndexedDB persistence. iOS may clear IndexedDB and `localStorage` when the phone runs low on space, which would lose the session and unsynced changes, so the session token may have to move to the Keychain. This is the riskiest part of the iOS app, so it gets a TestFlight build before Phase 2 is finished.
 - [-] 🤖 Opt-in iCloud backups. iOS backs app data up by default, so `AppDelegate` excludes the web view's data, under `Library/WebKit`, at start and each time the app goes to the background, until the same device preference as on Android turns it on. Not tried on a device yet.
 - [ ] 🤖 Universal Links for greeting and invite links, as on Android, with `apple-app-site-association` served next to `assetlinks.json`.
 - [-] 🤖 Imports from other apps, as on Android. `Info.plist` declares the file types, iOS copies a file opened with the app into its storage and hands its URL to `@capacitor/app`, and the app gives it to the same chooser. Not tried on a device yet.
 - [ ] 👤 Store listing, privacy nutrition labels and review notes, including a test account for the reviewer.
+- [-] 👤 Declare the app's encryption to ANSSI, and upload its attestation as the App Encryption Documentation. Until then, France stays out of the app's availability, which needs no documentation.
+- [ ] 🤖 Set `ITSAppUsesNonExemptEncryption` and `ITSEncryptionExportComplianceCode` in `Info.plist`, once Apple has approved the attestation and given its key value.

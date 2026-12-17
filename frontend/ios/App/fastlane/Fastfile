@@ -1,0 +1,48 @@
+# signs the app, builds it and uploads it to TestFlight
+# .github/workflows/build-ios.yml runs it and sets the environment variables read here
+
+APP_ID = 'one.naito.wallet'
+
+platform :ios do
+  lane :upload do
+    api_key = app_store_connect_api_key(
+      key_id: ENV.fetch('ASC_KEY_ID'),
+      issuer_id: ENV.fetch('ASC_ISSUER_ID'),
+      key_content: ENV.fetch('ASC_KEY_P8'),
+    )
+
+    # a runner has no keychain a build can read, so the certificate goes in a temporary one
+    setup_ci
+
+    # the certificate and the profile are kept encrypted in the ios-certificates repo. We have no Mac, so this run creates them when the repo holds none. `setup_ci` turns that off, and `readonly: false` turns it back on
+    match(
+      type: 'appstore',
+      app_identifier: APP_ID,
+      git_url: 'git@github.com:naito-one/ios-certificates.git',
+      git_full_name: 'github-actions[bot]',
+      git_user_email: '41898282+github-actions[bot]@users.noreply.github.com',
+      api_key: api_key,
+      readonly: false,
+    )
+
+    # the project signs automatically, and that needs someone logged in to Xcode. Only the app's own target takes the profile, because the packages it uses refuse one
+    update_code_signing_settings(
+      path: 'App.xcodeproj',
+      targets: ['App'],
+      use_automatic_signing: false,
+      team_id: ENV.fetch("sigh_#{APP_ID}_appstore_team-id"),
+      profile_name: ENV.fetch("sigh_#{APP_ID}_appstore_profile-name"),
+      code_sign_identity: 'Apple Distribution',
+    )
+
+    build_app(
+      project: 'App.xcodeproj',
+      scheme: 'App',
+      export_method: 'app-store',
+      xcargs: "MARKETING_VERSION=#{ENV.fetch('APP_VERSION')} CURRENT_PROJECT_VERSION=#{ENV.fetch('BUILD_NUMBER')}",
+    )
+
+    # Apple processes a build for a few minutes before testers get it. We don't wait for that
+    upload_to_testflight(api_key: api_key, skip_waiting_for_build_processing: true)
+  end
+end

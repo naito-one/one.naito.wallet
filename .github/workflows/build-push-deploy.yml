@@ -113,6 +113,7 @@ jobs:
   # Builds the iOS app for the same branch, in parallel with the deploy
   ios:
     uses: ./.github/workflows/build-ios.yml
+    secrets: inherit
 
   # Creates a GitHub Release from CHANGELOG.md on push to prod, with the OSS APK attached. Skips silently if a release for the current package.json version already exists, so a redeploy without a version bump (a hotfix) doesn't fail — see CHANGELOG.md for the release process.
   release:
