@@ -8,6 +8,8 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-17
+
 ### Added
 
 - The subscription page says when a Google Play or App Store subscription is cancelled and won't renew
