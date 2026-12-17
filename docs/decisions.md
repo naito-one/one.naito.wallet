@@ -364,6 +364,8 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Checking the token on every claim.** A purchase made without one, such as through an offer code, could then never be claimed. The token decides only the first claim; after that the stored row's account does, so a subscription can't move between accounts.
 
+**Deleting a subscription with its account.** The store keeps reporting the token of the account that bought the subscription, so a user who deleted that account and signed up again could never use the time they still pay for. The row stays without an account instead, and the next account claiming the subscription gets it. **Accepting any token that no existing account has** would also free a purchase whose claim never reached the server, but the token is derived, so finding its account means computing the token of every account, about 300 ms on the server's one JavaScript thread at 30 000 accounts.
+
 **Verifying the notifications' signatures, Apple's JWS chain or Google's Pub/Sub OIDC token.** Both endpoints only read a subscription id and ask the store about a subscription we already hold, so a forged notification can only make us refresh a row with the store's own answer.
 
 **Apple's App Store Server Library and Google's API client.** We need one read endpoint from each store and Google's acknowledge and cancel, which a signed JWT and `fetch` cover in a few dozen lines without two large dependencies.

@@ -521,6 +521,48 @@ describe('deleting an account', () => {
     expect(await db.select().from(storeCancellations)).toEqual([])
   })
 
+  it('gives its running subscription to the first account claiming it', async () => {
+    const deleted = await fixtures.user({})
+    const first = await fixtures.user({})
+    const second = await fixtures.user({})
+    const original = 'original-transaction'
+    const subscription = {
+      id: original,
+      expiresAt: inDays(365),
+      token: accountToken(deleted),
+      renews: true,
+    }
+    apple.set(original, subscription)
+    await claimSubscription(deleted, 'apple', original)
+    await deleteAccount(deleted)
+
+    expect(await claimSubscription(first, 'apple', original)).toBe('claimed')
+    expect(await claimSubscription(second, 'apple', original)).toBe(
+      'other_account',
+    )
+
+    expect((await findPayment(first, db))?.paidUntil).toEqual(
+      dayAfter(subscription.expiresAt),
+    )
+  })
+
+  it('lets a Google subscription renew once another account claimed it, when Google failed to cancel it', async () => {
+    const deleted = await fixtures.user({})
+    const next = await fixtures.user({})
+    const running = googleSubscription()
+    await claimSubscription(deleted, 'google', running.id)
+    vi.mocked(cancelGoogleSubscription).mockRejectedValueOnce(
+      new StoreError('down'),
+    )
+    await deleteAccount(deleted)
+    vi.mocked(cancelGoogleSubscription).mockClear()
+
+    await claimSubscription(next, 'google', running.id)
+    await cancelQueuedSubscriptions()
+
+    expect(cancelGoogleSubscription).not.toHaveBeenCalled()
+  })
+
   it('keeps a cancellation Google failed queued, and tries it again later', async () => {
     const userId = await fixtures.user({})
     const running = googleSubscription()
