@@ -8,6 +8,16 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 ## [Unreleased]
 
+### Added
+
+- The subscription page says when a Google Play or App Store subscription is cancelled and won't renew
+
+### Fixed
+
+- A subscription bought in a test version of the iPhone app is no longer refused with "Could not complete the purchase"
+- A greeting or invite link opened while the app is closed shows its page instead of the home page
+- On an iPhone or an iPad, a supported file opened while the app is closed is no longer dropped
+
 ## [1.0.2] - 2026-12-17
 
 ### Changed

@@ -72,11 +72,20 @@ const price = computed(() =>
 )
 
 /**
- * Store managing the user's subscription, when it isn't this build's store. Null otherwise
+ * Note about the user's store subscription. Null when there is nothing to say beyond this build's manage button
  */
-const otherStore = computed(() => {
+const storeNote = computed(() => {
   const store = subscription.value?.store
-  return store && store !== buildStore ? store : null
+  if (!store) {
+    return null
+  }
+  if (subscription.value?.renews === false) {
+    return t(`pages.subscription.cancelledInStore.${store}`)
+  }
+  if (store !== buildStore) {
+    return t(`pages.subscription.managedInStore.${store}`)
+  }
+  return null
 })
 
 const makingDeposit = ref(false)
@@ -180,11 +189,11 @@ function onCancelled(id: string) {
           >{{ t('pages.subscription.pending') }}</UButton
         >
         <UAlert
-          v-if="otherStore"
+          v-if="storeNote"
           icon="material-symbols:info-outline-rounded"
           color="info"
           variant="subtle"
-          :description="t(`pages.subscription.managedInStore.${otherStore}`)"
+          :description="storeNote"
           class="mt-3 max-w-sm"
         />
         <UButton

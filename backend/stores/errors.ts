@@ -16,13 +16,20 @@ export interface StoreSubscription {
    * The account token the purchase carried. Null if the purchase was made without one, such as through an Apple offer code
    */
   token: string | null
+  /**
+   * False once the user cancelled the subscription. A cancelled subscription still pays until `expiresAt`
+   */
+  renews: boolean
 }
 
 /**
  * A store is not configured, refused a request or couldn't be reached
+ *
+ * We log its message and its cause. Neither may hold the id of a subscription or a part of a secret
  */
 export class StoreError extends Error {
   /**
+   * @param message Says what failed. We add `status` to it
    * @param status The HTTP status the store answered. Undefined when it couldn't be reached
    */
   constructor(
@@ -30,7 +37,10 @@ export class StoreError extends Error {
     readonly status?: number,
     options?: ErrorOptions,
   ) {
-    super(message, options)
+    super(
+      status === undefined ? message : `${message}, with status ${status}`,
+      options,
+    )
   }
 
   /**
@@ -64,7 +74,10 @@ export async function storeFetch(
       ),
     })
   } catch (err) {
-    throw new StoreError(`Failed to reach ${url}`, undefined, { cause: err })
+    // only the origin. the path holds the id of a subscription
+    throw new StoreError(`Failed to reach ${new URL(url).origin}`, undefined, {
+      cause: err,
+    })
   }
 }
 

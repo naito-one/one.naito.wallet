@@ -1,0 +1,1 @@
+ALTER TABLE "store_subscriptions" ADD COLUMN "renews" boolean DEFAULT true NOT NULL;

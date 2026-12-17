@@ -584,7 +584,7 @@ export const PROOF_RETENTION = Duration.fromObject({ days: 30 }).toMillis()
  */
 export interface AccountStatus extends Omit<
   Payment,
-  'createdAt' | 'store' | 'activeUntil'
+  'createdAt' | 'store' | 'renews' | 'activeUntil'
 > {
   username: string
   /**

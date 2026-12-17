@@ -7,7 +7,8 @@ on:
 
 jobs:
   build-ios:
-    runs-on: macos-latest
+    # GitHub's image with Xcode 27. `macos-latest` builds with Xcode 26, and App Store Connect stops taking its uploads in April 2027
+    runs-on: xcode-27
     # a build takes a few minutes. Nothing on a runner answers a tool that waits for input
     timeout-minutes: 30
     permissions:

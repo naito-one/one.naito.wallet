@@ -1186,6 +1186,16 @@ export default {
        * Title of the error shown when the list of the user's top-ups could not be loaded on the subscription page
        */
       loadPendingFailed: 'تعذّر تحميل عمليات الشحن',
+      cancelledInStore: {
+        /**
+         * Alert on the subscription page, when the user cancelled their Google Play subscription. It still pays until its end
+         */
+        google: 'تم إلغاء اشتراكك في Google Play ولن يتجدد.',
+        /**
+         * Alert on the subscription page, when the user cancelled their App Store subscription. It still pays until its end
+         */
+        apple: 'تم إلغاء اشتراكك في App Store ولن يتجدد.',
+      },
       managedInStore: {
         /**
          * Alert on the subscription page of the website, when the account pays through a Google Play subscription
@@ -5043,7 +5053,7 @@ export default {
        * Warning in the switch to offline modal, when we can't confirm this device holds all of some wallets, and couldn't download what may be missing. Their names are interpolated as {names}
        */
       incomplete:
-        'قد لا يحتفظ هذا الجهاز بكل {names}، وتعذّر عليه تنزيل ما قد ينقص. انتقل على أي حال للاحتفاظ بما لديه.',
+        'قد لا يحتفظ هذا الجهاز بكل {names}، وتعذّر عليه تنزيل ما قد ينقص. حوّل الحساب على أي حال للاحتفاظ بما لديه.',
       /**
        * Label of the button that deletes the account and keeps the wallets on this device
        */

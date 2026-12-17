@@ -34,7 +34,7 @@ function jws(payload: object): string {
 function statuses(
   status: number,
   transaction: object = {},
-  renewal: object = {},
+  renewal: object = { autoRenewStatus: 1 },
 ): Response {
   return Response.json({
     environment: 'Production',
@@ -79,13 +79,14 @@ afterEach(() => {
 })
 
 describe('readAppleSubscription', () => {
-  it('reads the original transaction, the end and the account token of an active subscription, authenticated with a JWT of our key', async () => {
+  it('reads the original transaction, the end, the renewal and the account token of an active subscription, authenticated with a JWT of our key', async () => {
     fetchMock.mockResolvedValue(statuses(1))
 
-    expect(await readAppleSubscription('latest')).toEqual({
+    expect(await readAppleSubscription('latest', false)).toEqual({
       id: 'original',
       expiresAt: new Date(EXPIRES),
       token: 'token',
+      renews: true,
     })
     const [url, init] = fetchMock.mock.calls[0]!
     expect(String(url)).toBe(`${PRODUCTION}/inApps/v1/subscriptions/latest`)
@@ -108,20 +109,41 @@ describe('readAppleSubscription', () => {
       String(url).startsWith(SANDBOX) ? statuses(1) : notFound(),
     )
 
-    expect((await readAppleSubscription('latest'))?.id).toBe('original')
+    expect((await readAppleSubscription('latest', false))?.id).toBe('original')
+  })
+
+  it('reads a sandbox purchase from the sandbox without asking production', async () => {
+    fetchMock.mockImplementation(async (url) =>
+      String(url).startsWith(SANDBOX)
+        ? statuses(1)
+        : new Response(null, { status: 401 }),
+    )
+
+    expect((await readAppleSubscription('latest', true))?.id).toBe('original')
+    expect(
+      fetchMock.mock.calls.every(([url]) => String(url).startsWith(SANDBOX)),
+    ).toBe(true)
+  })
+
+  it('asks production when the sandbox does not know a transaction marked as sandbox', async () => {
+    fetchMock.mockImplementation(async (url) =>
+      String(url).startsWith(PRODUCTION) ? statuses(1) : notFound(),
+    )
+
+    expect((await readAppleSubscription('latest', true))?.id).toBe('original')
   })
 
   it('returns nothing for a transaction neither environment knows', async () => {
     fetchMock.mockImplementation(async () => notFound())
 
-    expect(await readAppleSubscription('latest')).toBeUndefined()
+    expect(await readAppleSubscription('latest', false)).toBeUndefined()
   })
 
   it('ends a refunded subscription at its revocation', async () => {
     const revoked = Date.parse('2029-12-01T00:00:00.000Z')
     fetchMock.mockResolvedValue(statuses(5, { revocationDate: revoked }))
 
-    expect((await readAppleSubscription('latest'))?.expiresAt).toEqual(
+    expect((await readAppleSubscription('latest', false))?.expiresAt).toEqual(
       new Date(revoked),
     )
   })
@@ -132,22 +154,38 @@ describe('readAppleSubscription', () => {
       statuses(4, {}, { gracePeriodExpiresDate: graceEnd }),
     )
 
-    expect((await readAppleSubscription('latest'))?.expiresAt).toEqual(
+    expect((await readAppleSubscription('latest', false))?.expiresAt).toEqual(
       new Date(graceEnd),
     )
+  })
+
+  it('reads that a subscription whose automatic renewal the user turned off no longer renews', async () => {
+    fetchMock.mockResolvedValue(statuses(1, {}, { autoRenewStatus: 0 }))
+
+    expect((await readAppleSubscription('latest', false))?.renews).toBe(false)
   })
 
   it('reads a subscription bought without an account token', async () => {
     fetchMock.mockResolvedValue(statuses(1, { appAccountToken: undefined }))
 
-    expect((await readAppleSubscription('latest'))?.token).toBeNull()
+    expect((await readAppleSubscription('latest', false))?.token).toBeNull()
   })
 
-  it('throws a StoreError when Apple fails', async () => {
-    fetchMock.mockResolvedValue(new Response(null, { status: 500 }))
+  it('puts the environment and the status in the StoreError of a request Apple refused', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 401 }))
 
-    await expect(readAppleSubscription('latest')).rejects.toBeInstanceOf(
-      StoreError,
-    )
+    const err = await readAppleSubscription('latest', false).catch((err) => err)
+
+    expect(err).toBeInstanceOf(StoreError)
+    expect(err.message).toContain(`${PRODUCTION}, with status 401`)
+  })
+
+  it("leaves the transaction out of the StoreError when the App Store can't be reached", async () => {
+    fetchMock.mockRejectedValue(new TypeError('fetch failed'))
+
+    const err = await readAppleSubscription('latest', false).catch((err) => err)
+
+    expect(err).toBeInstanceOf(StoreError)
+    expect(err.message).toBe(`Failed to reach ${PRODUCTION}`)
   })
 })

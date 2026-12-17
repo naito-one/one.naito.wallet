@@ -1190,6 +1190,18 @@ export default {
        * Title of the error shown when the list of the user's top-ups could not be loaded on the subscription page
        */
       loadPendingFailed: 'आपके टॉप-अप लोड नहीं हो सके',
+      cancelledInStore: {
+        /**
+         * Alert on the subscription page, when the user cancelled their Google Play subscription. It still pays until its end
+         */
+        google:
+          'आपका Google Play सब्सक्रिप्शन रद्द हो चुका है और रिन्यू नहीं होगा।',
+        /**
+         * Alert on the subscription page, when the user cancelled their App Store subscription. It still pays until its end
+         */
+        apple:
+          'आपका App Store सब्सक्रिप्शन रद्द हो चुका है और रिन्यू नहीं होगा।',
+      },
       managedInStore: {
         /**
          * Alert on the subscription page of the website, when the account pays through a Google Play subscription

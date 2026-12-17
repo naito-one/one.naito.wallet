@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm'
+import { eq, sql, type SQL } from 'drizzle-orm'
 import { Duration } from 'luxon'
 // type-only import, so the sync registrations never load the database module
 import type { Executor } from '../db/database'
@@ -63,6 +63,20 @@ export interface Payment {
    * The store of the user's subscription that ends last. Null if they have none
    */
   store: StoreName | null
+  /**
+   * False if the user cancelled the store subscription that ends last. Null once that subscription ended, or if the user has none
+   */
+  renews: boolean | null
+}
+
+/**
+ * Get a subquery reading `column` from the user's store subscription that ends last. `column` refers to that subscription as `s`
+ *
+ * Only for a query selecting from `users`
+ */
+function lastSubscription(column: SQL) {
+  // the id breaks ties, so every column comes from the same row
+  return sql`(SELECT ${column} FROM store_subscriptions s WHERE s.user_id = users.id ORDER BY s.expires_at DESC, s.id LIMIT 1)`
 }
 
 export async function findPayment(
@@ -75,10 +89,10 @@ export async function findPayment(
       activeUntil,
       readableUntil: users.readableUntil,
       createdAt: users.createdAt,
-      store: sql<StoreName | null>`(
-        SELECT s.store FROM store_subscriptions s WHERE s.user_id = users.id
-        ORDER BY s.expires_at DESC LIMIT 1
-      )`,
+      store: sql<StoreName | null>`${lastSubscription(sql`s.store`)}`,
+      renews: sql<
+        boolean | null
+      >`${lastSubscription(sql`CASE WHEN s.expires_at > now() THEN s.renews END`)}`,
     })
     .from(users)
     .where(eq(users.id, userId))

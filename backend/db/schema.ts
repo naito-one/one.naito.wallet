@@ -268,6 +268,11 @@ export const storeSubscriptions = p.pgTable(
      * End of the time paid for, as the store last told us
      */
     expiresAt: p.timestamp('expires_at', { withTimezone: true }).notNull(),
+    /**
+     * False once the user cancelled the subscription. Updated whenever we read the subscription from its store
+     */
+    // the default is for a release that doesn't write the column yet
+    renews: p.boolean().notNull().default(true),
   },
   (table) => [p.index().on(table.userId), p.index().on(table.expiresAt)],
 )

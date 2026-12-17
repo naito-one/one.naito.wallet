@@ -34,7 +34,13 @@ function google(answer: () => Response) {
 
 function subscription(fields: object) {
   return Response.json({
-    lineItems: [{ productId: 'naito_wallet', expiryTime: LATER }],
+    lineItems: [
+      {
+        productId: 'naito_wallet',
+        expiryTime: LATER,
+        autoRenewingPlan: { autoRenewEnabled: true },
+      },
+    ],
     acknowledgementState: 'ACKNOWLEDGEMENT_STATE_PENDING',
     ...fields,
   })
@@ -54,7 +60,7 @@ afterEach(() => {
 })
 
 describe('readGoogleSubscription', () => {
-  it('reads the end, the account token and the acknowledgement of a running subscription', async () => {
+  it('reads the end, the account token, the renewal and the acknowledgement of a running subscription', async () => {
     google(() =>
       subscription({
         subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE',
@@ -67,6 +73,7 @@ describe('readGoogleSubscription', () => {
       id: 'purchase/token',
       expiresAt: new Date(LATER),
       token: 'token',
+      renews: true,
       acknowledged: true,
     })
     expect(String(fetchMock.mock.calls[1]![0])).toBe(
@@ -100,6 +107,23 @@ describe('readGoogleSubscription', () => {
       )
     },
   )
+
+  it('reads that a cancelled subscription no longer renews', async () => {
+    google(() =>
+      subscription({
+        subscriptionState: 'SUBSCRIPTION_STATE_CANCELED',
+        lineItems: [
+          {
+            productId: 'naito_wallet',
+            expiryTime: LATER,
+            autoRenewingPlan: { autoRenewEnabled: false },
+          },
+        ],
+      }),
+    )
+
+    expect((await readGoogleSubscription('token'))?.renews).toBe(false)
+  })
 
   it.each([404, 410])(
     'returns nothing for a purchase token Google answers %i for',

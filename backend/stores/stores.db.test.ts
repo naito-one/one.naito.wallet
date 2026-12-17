@@ -103,6 +103,7 @@ function googleSubscription(
     id: crypto.randomUUID(),
     expiresAt: inDays(365),
     token: null,
+    renews: true,
     acknowledged: false,
     ...fields,
   }
@@ -163,6 +164,7 @@ describe('claimSubscription', () => {
       id: 'original-transaction',
       expiresAt: inDays(3),
       token: accountToken(userId),
+      renews: true,
     }
     apple.set('renewal-transaction', subscription)
 
@@ -349,6 +351,40 @@ describe('notifications', () => {
     )
   })
 
+  it('follows the store when the user cancels the renewal of a claimed subscription, and when they restart it', async () => {
+    const userId = await fixtures.user({})
+    const subscription = googleSubscription()
+    await claimSubscription(userId, 'google', subscription.id)
+    expect((await findPayment(userId, db))?.renews).toBe(true)
+
+    subscription.renews = false
+    await handleGoogleNotification(
+      pubSubPush({
+        subscriptionNotification: {
+          notificationType: 3,
+          purchaseToken: subscription.id,
+        },
+      }),
+    )
+    expect((await findPayment(userId, db))?.renews).toBe(false)
+
+    subscription.renews = true
+    await claimSubscription(userId, 'google', subscription.id)
+    expect((await findPayment(userId, db))?.renews).toBe(true)
+  })
+
+  it('says nothing about the renewal of a store subscription that ended', async () => {
+    const userId = await fixtures.user({})
+    const subscription = googleSubscription()
+    await claimSubscription(userId, 'google', subscription.id)
+
+    subscription.expiresAt = inDays(-1)
+    subscription.renews = false
+    await claimSubscription(userId, 'google', subscription.id)
+
+    expect((await findPayment(userId, db))?.renews).toBeNull()
+  })
+
   it('moves the end of a claimed Google subscription when Google voids its purchase', async () => {
     const userId = await fixtures.user({})
     const subscription = googleSubscription()
@@ -388,6 +424,7 @@ describe('notifications', () => {
       id: 'original',
       expiresAt: inDays(3),
       token: null,
+      renews: true,
     }
     apple.set('original', subscription)
     await claimSubscription(userId, 'apple', 'original')
@@ -414,6 +451,37 @@ describe('notifications', () => {
     )
   })
 
+  it('asks the sandbox first about a sandbox purchase, at its claim and at its notifications', async () => {
+    const userId = await fixtures.user({})
+    apple.set('original', {
+      id: 'original',
+      expiresAt: inDays(3),
+      token: null,
+      renews: true,
+    })
+
+    await claimSubscription(userId, 'apple', 'original', true)
+    await handleAppleNotification(
+      Buffer.from(
+        JSON.stringify({
+          signedPayload: jws({
+            data: {
+              signedTransactionInfo: jws({
+                originalTransactionId: 'original',
+                environment: 'Sandbox',
+              }),
+            },
+          }),
+        }),
+      ),
+    )
+
+    expect(vi.mocked(readAppleSubscription).mock.calls).toEqual([
+      ['original', true],
+      ['original', true],
+    ])
+  })
+
   it('asks Apple nothing about a subscription no account claimed', async () => {
     await handleAppleNotification(
       Buffer.from(
@@ -423,6 +491,13 @@ describe('notifications', () => {
               signedTransactionInfo: jws({ originalTransactionId: 'forged' }),
             },
           }),
+        }),
+      ),
+    )
+    await handleAppleNotification(
+      Buffer.from(
+        JSON.stringify({
+          signedPayload: jws({ data: { signedTransactionInfo: jws(null) } }),
         }),
       ),
     )
@@ -485,8 +560,8 @@ function pubSubPush(notification: object): Buffer {
 /**
  * Encode `payload` as a JWS with a signature nobody checks
  */
-function jws(payload: object): string {
-  const encode = (value: object) =>
+function jws(payload: object | null): string {
+  const encode = (value: object | null) =>
     Buffer.from(JSON.stringify(value)).toString('base64url')
   return `${encode({ alg: 'ES256' })}.${encode(payload)}.signature`
 }

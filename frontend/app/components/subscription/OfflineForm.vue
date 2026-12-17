@@ -73,7 +73,9 @@ async function onSwitch() {
       <li>{{ $t('components.subscriptionOfflineForm.account') }}</li>
       <li>{{ $t('general.accountDeletion.shared') }}</li>
       <li>{{ $t('general.accountDeletion.paidTime') }}</li>
-      <li v-if="subscription?.store === 'apple'">
+      <li
+        v-if="subscription?.store === 'apple' && subscription.renews !== false"
+      >
         {{ $t('general.accountDeletion.appleSubscription') }}
       </li>
     </ul>

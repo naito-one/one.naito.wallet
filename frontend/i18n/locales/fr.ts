@@ -1198,6 +1198,18 @@ export default {
        * Title of the error shown when the list of the user's top-ups could not be loaded on the subscription page
        */
       loadPendingFailed: 'Impossible de charger vos recharges',
+      cancelledInStore: {
+        /**
+         * Alert on the subscription page, when the user cancelled their Google Play subscription. It still pays until its end
+         */
+        google:
+          'Votre abonnement Google Play est résilié et ne sera pas renouvelé.',
+        /**
+         * Alert on the subscription page, when the user cancelled their App Store subscription. It still pays until its end
+         */
+        apple:
+          'Votre abonnement App Store est résilié et ne sera pas renouvelé.',
+      },
       managedInStore: {
         /**
          * Alert on the subscription page of the website, when the account pays through a Google Play subscription

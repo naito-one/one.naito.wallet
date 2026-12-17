@@ -1193,6 +1193,16 @@ export default {
        * Title of the error shown when the list of the user's top-ups could not be loaded on the subscription page
        */
       loadPendingFailed: 'Не удалось загрузить ваши пополнения',
+      cancelledInStore: {
+        /**
+         * Alert on the subscription page, when the user cancelled their Google Play subscription. It still pays until its end
+         */
+        google: 'Ваша подписка Google Play отменена и не будет продлена.',
+        /**
+         * Alert on the subscription page, when the user cancelled their App Store subscription. It still pays until its end
+         */
+        apple: 'Ваша подписка App Store отменена и не будет продлена.',
+      },
       managedInStore: {
         /**
          * Alert on the subscription page of the website, when the account pays through a Google Play subscription
@@ -1337,7 +1347,7 @@ export default {
          * Shown when a wallet is already getting a new key, whose key the password change would wrap for the new keys before its rows are re-encrypted
          */
         blockedRotating:
-          'Ключ одного из кошельков сейчас меняется. Дождитесь окончания, прежде чем менять пароль.',
+          'Ключ одного из кошельков сейчас заменяется. Дождитесь окончания, прежде чем менять пароль.',
         /**
          * Progress prefix shown before the current step, where the current step number is interpolated as {current} and the total number of steps as {total}
          */
@@ -1353,7 +1363,7 @@ export default {
         /**
          * Progress shown while the rotation of a wallet another device started is taken over, before the password changes, where the name of the wallet is interpolated as {name}
          */
-        takingOver: 'Перехватываем смену ключа «{name}»…',
+        takingOver: 'Перехватываем смену ключей «{name}»…',
         /**
          * Title of the success notification shown once the password is changed
          */
@@ -1390,7 +1400,7 @@ export default {
            * Paragraph of the confirmation modal naming the wallets another device is giving a new key that this device doesn't store, so the password change can't take their rotation over. Their ids are interpolated as {ids}
            */
           leftRotating:
-            'Другое устройство меняет ключи кошельков {ids}, а это устройство их не хранит. Они останутся заблокированными, пока то устройство не закончит.',
+            'Другое устройство заменяет ключи кошельков {ids}, а это устройство их не хранит. Они останутся заблокированными, пока то устройство не закончит.',
         },
       },
       deleteAccount: {
@@ -3041,7 +3051,7 @@ export default {
         /**
          * Shown under the name of a wallet whose key replacement was interrupted and waits to be continued on this device
          */
-        stuck: 'Смена ключа прервана',
+        stuck: 'Смена ключей прервана',
         /**
          * Shown under the name of a wallet the current user cannot open anymore, either because its owner took their access away or because the owner left the wallet
          */
@@ -3083,7 +3093,7 @@ export default {
         /**
          * Tooltip of the button that opens the modal to take over a key rotation another device started and never finished
          */
-        takeOverRotation: 'Перехватить смену ключа',
+        takeOverRotation: 'Перехватить смену ключей',
         /**
          * Tooltip of the button that opens the modal to rename a wallet and change it's currency
          */
@@ -3778,7 +3788,7 @@ export default {
       /**
        * Title of the modal asking the owner to confirm taking over a key rotation another device started and never finished
        */
-      title: 'Перехватить смену ключа?',
+      title: 'Перехватить смену ключей?',
       /**
        * Paragraph of the take over modal saying which wallet it is about, where the name of the wallet is interpolated as {name}
        */
@@ -3802,7 +3812,7 @@ export default {
       /**
        * Title of the error notification shown when the key rotation could not be taken over
        */
-      failed: 'Не удалось перехватить смену ключа',
+      failed: 'Не удалось перехватить смену ключей',
     },
     shareAccessLevel: {
       /**
@@ -3908,7 +3918,7 @@ export default {
       /**
        * Progress shown while a wallet shared with the known user is given a new key, where the name of the wallet is interpolated as {name}, its place in the list as {current} and the length of the list as {total}
        */
-      rotating: 'Смена ключа «{name}», {current} из {total}',
+      rotating: 'Замена ключа «{name}», {current} из {total}',
       /**
        * Progress shown while a wallet the known user shared is removed from this device, where the name of the wallet is interpolated as {name}
        */
@@ -3960,11 +3970,11 @@ export default {
       /**
        * Progress shown while a wallet is given a new key, where the name of the wallet is interpolated as {name}, its place in the list as {current} and the length of the list as {total}
        */
-      rotating: 'Смена ключа «{name}», {current} из {total}',
+      rotating: 'Замена ключа «{name}», {current} из {total}',
       /**
        * Title of the error notification shown when a wallet could not be given a new key. The modal stays open so the user can try again, which carries on from where it stopped
        */
-      failed: 'Не удалось сменить ключ',
+      failed: 'Не удалось заменить ключи',
       /**
        * Tooltip of the button that confirms giving the wallets a new key
        */
@@ -5054,7 +5064,7 @@ export default {
       /**
        * Item of the list in the switch to offline modal, saying every wallet on this device stays, shared ones included, as wallets only the user has
        */
-      kept: 'Все кошельки на этом устройстве остаются здесь, включая те, которыми с вами поделились, как кошельки только для вас.',
+      kept: 'Все кошельки на этом устройстве остаются здесь, включая те, которыми с вами поделились: они станут только вашими.',
       /**
        * Item of the list in the switch to offline modal, saying the account is deleted, and the other trusted devices of the account keep their own copy once they notice
        */

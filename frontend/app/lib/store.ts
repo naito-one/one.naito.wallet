@@ -214,7 +214,11 @@ async function claim(transaction: Transaction): Promise<ClaimResult> {
   }
   let result: ClaimResult = 'claimed'
   try {
-    await authenticatedClient().stores.claim({ store: buildStore!, id })
+    await authenticatedClient().stores.claim({
+      store: buildStore!,
+      id,
+      sandbox: transaction.environment === 'Sandbox',
+    })
   } catch (err) {
     if (!(err instanceof APIError)) {
       throw err

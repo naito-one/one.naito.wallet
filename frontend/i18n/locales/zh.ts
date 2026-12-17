@@ -1162,6 +1162,16 @@ export default {
        * Title of the error shown when the list of the user's top-ups could not be loaded on the subscription page
        */
       loadPendingFailed: '无法加载您的充值',
+      cancelledInStore: {
+        /**
+         * Alert on the subscription page, when the user cancelled their Google Play subscription. It still pays until its end
+         */
+        google: '您的 Google Play 订阅已取消，不会再续订。',
+        /**
+         * Alert on the subscription page, when the user cancelled their App Store subscription. It still pays until its end
+         */
+        apple: '您的 App Store 订阅已取消，不会再续订。',
+      },
       managedInStore: {
         /**
          * Alert on the subscription page of the website, when the account pays through a Google Play subscription

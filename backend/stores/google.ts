@@ -36,7 +36,10 @@ export interface GoogleSubscription extends StoreSubscription {
  */
 interface SubscriptionPurchase {
   subscriptionState?: string
-  lineItems?: { expiryTime?: string }[]
+  lineItems?: {
+    expiryTime?: string
+    autoRenewingPlan?: { autoRenewEnabled?: boolean }
+  }[]
   acknowledgementState?: string
   externalAccountIdentifiers?: { obfuscatedExternalAccountId?: string }
 }
@@ -68,14 +71,9 @@ async function authorization(): Promise<string> {
   let account: { client_email: string; private_key: string }
   try {
     account = JSON.parse(PlayServiceAccount())
-  } catch (err) {
-    throw new StoreError(
-      'PlayServiceAccount is not a service account key',
-      undefined,
-      {
-        cause: err,
-      },
-    )
+  } catch {
+    // no cause. a JSON error quotes the text it failed to parse, and here that text is the secret
+    throw new StoreError('PlayServiceAccount is not a service account key')
   }
   const encode = (value: object) =>
     Buffer.from(JSON.stringify(value)).toString('base64url')
@@ -156,6 +154,9 @@ export async function readGoogleSubscription(
     expiresAt: new Date(paying ? expiryTime : Math.min(expiryTime, Date.now())),
     token:
       purchase.externalAccountIdentifiers?.obfuscatedExternalAccountId ?? null,
+    renews: (purchase.lineItems ?? []).some(
+      ({ autoRenewingPlan }) => autoRenewingPlan?.autoRenewEnabled,
+    ),
     acknowledged:
       purchase.acknowledgementState === 'ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED',
   }

@@ -14,11 +14,8 @@ import { AppStoreIssuerId, AppStoreKeyId, AppStorePrivateKey } from './secrets'
  */
 const BUNDLE_ID = 'one.naito.wallet'
 
-// production first. TestFlight and App Review buy in the sandbox, against the production server
-const ORIGINS = [
-  'https://api.storekit.itunes.apple.com',
-  'https://api.storekit-sandbox.itunes.apple.com',
-]
+const PRODUCTION = 'https://api.storekit.itunes.apple.com'
+const SANDBOX = 'https://api.storekit-sandbox.itunes.apple.com'
 
 /**
  * Status of a subscription in Apple's billing grace period, which still pays until `gracePeriodExpiresDate`
@@ -90,12 +87,16 @@ function authorization(): string {
  *
  * We sell one subscription, so we read the first one Apple lists
  *
+ * @param sandbox True for a transaction StoreKit marks as sandbox, such as a TestFlight purchase. We ask the sandbox first, because production can refuse every request before the app is released
  * @throws StoreError when Apple fails
  */
 export async function readAppleSubscription(
   transactionId: string,
+  sandbox: boolean,
 ): Promise<StoreSubscription | undefined> {
-  for (const origin of ORIGINS) {
+  for (const origin of sandbox
+    ? [SANDBOX, PRODUCTION]
+    : [PRODUCTION, SANDBOX]) {
     let response: Response
     try {
       // inside the try, so a missing secret fails like an unreachable App Store
@@ -116,7 +117,7 @@ export async function readAppleSubscription(
     }
     if (!response.ok) {
       throw new StoreError(
-        'Apple failed to read a subscription',
+        `Apple failed to read a subscription from ${origin}`,
         response.status,
       )
     }
@@ -144,7 +145,9 @@ function subscription(
 ): StoreSubscription {
   const transaction = jwsPayload<Transaction>(signedTransaction)
   const renewal = signedRenewal
-    ? jwsPayload<{ gracePeriodExpiresDate?: number }>(signedRenewal)
+    ? jwsPayload<{ gracePeriodExpiresDate?: number; autoRenewStatus?: number }>(
+        signedRenewal,
+      )
     : {}
   const expiresAt =
     transaction.revocationDate ??
@@ -157,5 +160,7 @@ function subscription(
     id: transaction.originalTransactionId,
     expiresAt: new Date(expiresAt),
     token: transaction.appAccountToken ?? null,
+    // 0 once the user turned the automatic renewal off. Without renewal info, we assume it renews
+    renews: renewal.autoRenewStatus !== 0,
   }
 }

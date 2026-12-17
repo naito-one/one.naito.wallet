@@ -1,6 +1,7 @@
 import { api, APIError } from 'encore.dev/api'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { getAuthData } from '~encore/auth'
+import log from '../lib/log'
 import type { StoreName } from '../lib/shared'
 import { StoreError } from './errors'
 import {
@@ -29,6 +30,10 @@ interface ClaimRequest {
    * Google's `purchaseToken`, or the id of any transaction of the Apple subscription
    */
   id: string
+  /**
+   * True for an Apple purchase StoreKit marks as sandbox, such as one from TestFlight. Google ignores it
+   */
+  sandbox?: boolean
 }
 
 /**
@@ -57,12 +62,18 @@ export const claim = api(
     method: 'POST',
     path: '/api/stores/subscriptions',
   },
-  async ({ store, id }: ClaimRequest): Promise<void> => {
+  async ({ store, id, sandbox }: ClaimRequest): Promise<void> => {
     let result: Awaited<ReturnType<typeof claimSubscription>>
     try {
-      result = await claimSubscription(getAuthData()!.userID, store, id)
+      result = await claimSubscription(
+        getAuthData()!.userID,
+        store,
+        id,
+        sandbox,
+      )
     } catch (err) {
       if (err instanceof StoreError) {
+        log.error(err, 'Failed to claim a store subscription')
         throw APIError.unavailable('the store is unavailable')
       }
       throw err
@@ -108,6 +119,7 @@ async function notification(
     if (!(err instanceof StoreError)) {
       throw err
     }
+    log.error(err, 'Failed to handle a store notification')
     // the store sends the notification again later
     resp.writeHead(503).end()
     return

@@ -47,15 +47,17 @@ export function storeConfigured(store: StoreName): boolean {
 /**
  * Get a subscription from its store, by any id the app or a notification gives
  *
+ * @param sandbox True for an Apple purchase made in the sandbox. Google ignores it
  * @throws StoreError when the store fails
  */
 async function readSubscription(
   store: StoreName,
   id: string,
+  sandbox: boolean,
 ): Promise<StoreSubscription | GoogleSubscription | undefined> {
   return store === 'google'
     ? readGoogleSubscription(id)
-    : readAppleSubscription(id)
+    : readAppleSubscription(id, sandbox)
 }
 
 /**
@@ -69,17 +71,19 @@ async function readSubscription(
  * - `not_found`: the store doesn't know it, or `userId` no longer exists
  * - `off`: the server can't read the subscriptions of `store`
  *
+ * @param sandbox True for an Apple purchase made in the sandbox. Google ignores it
  * @throws StoreError when the store fails
  */
 export async function claimSubscription(
   userId: string,
   store: StoreName,
   id: string,
+  sandbox = false,
 ): Promise<'claimed' | 'expired' | 'other_account' | 'not_found' | 'off'> {
   if (!storeConfigured(store)) {
     return 'off'
   }
-  const subscription = await readSubscription(store, id)
+  const subscription = await readSubscription(store, id, sandbox)
   if (!subscription) {
     return 'not_found'
   }
@@ -120,10 +124,11 @@ export async function claimSubscription(
         store,
         userId,
         expiresAt: subscription.expiresAt,
+        renews: subscription.renews,
       })
       .onConflictDoUpdate({
         target: storeSubscriptions.id,
-        set: { expiresAt: subscription.expiresAt },
+        set: { expiresAt: subscription.expiresAt, renews: subscription.renews },
       })
     if (ended) {
       return 'expired'
@@ -147,11 +152,15 @@ export async function claimSubscription(
 }
 
 /**
- * Move the end of a claimed subscription to what its store reports now. A subscription no account claimed is left alone, without asking the store
+ * Update the end and the renewal of a claimed subscription from its store. We never ask the store about a subscription no account claimed
  *
  * @throws StoreError when the store fails
  */
-async function refreshSubscription(store: StoreName, id: string) {
+async function refreshSubscription(
+  store: StoreName,
+  id: string,
+  sandbox = false,
+) {
   const [stored] = await db
     .select({ id: storeSubscriptions.id })
     .from(storeSubscriptions)
@@ -161,13 +170,13 @@ async function refreshSubscription(store: StoreName, id: string) {
   if (!stored || !storeConfigured(store)) {
     return
   }
-  const subscription = await readSubscription(store, id)
+  const subscription = await readSubscription(store, id, sandbox)
   if (!subscription) {
     return
   }
   await db
     .update(storeSubscriptions)
-    .set({ expiresAt: subscription.expiresAt })
+    .set({ expiresAt: subscription.expiresAt, renews: subscription.renews })
     .where(eq(storeSubscriptions.id, id))
 }
 
@@ -206,22 +215,28 @@ export async function handleGoogleNotification(body: Buffer) {
  * @throws StoreError when Apple fails, so Apple sends the notification again
  */
 export async function handleAppleNotification(body: Buffer) {
-  let originalTransactionId: unknown
+  let transaction: {
+    originalTransactionId?: unknown
+    environment?: unknown
+  } | null = null
   try {
     const { signedPayload } = JSON.parse(body.toString())
     const payload = jwsPayload<{ data?: { signedTransactionInfo?: string } }>(
       signedPayload,
     )
     if (payload.data?.signedTransactionInfo) {
-      originalTransactionId = jwsPayload<{ originalTransactionId?: string }>(
-        payload.data.signedTransactionInfo,
-      ).originalTransactionId
+      transaction = jwsPayload(payload.data.signedTransactionInfo)
     }
   } catch {
     return
   }
-  if (typeof originalTransactionId === 'string') {
-    await refreshSubscription('apple', originalTransactionId)
+  // a forged payload can decode to null
+  if (typeof transaction?.originalTransactionId === 'string') {
+    await refreshSubscription(
+      'apple',
+      transaction.originalTransactionId,
+      transaction.environment === 'Sandbox',
+    )
   }
 }
 

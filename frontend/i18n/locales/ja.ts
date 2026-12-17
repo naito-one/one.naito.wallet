@@ -1189,6 +1189,18 @@ export default {
        * Title of the error shown when the list of the user's top-ups could not be loaded on the subscription page
        */
       loadPendingFailed: 'チャージ履歴を読み込めませんでした',
+      cancelledInStore: {
+        /**
+         * Alert on the subscription page, when the user cancelled their Google Play subscription. It still pays until its end
+         */
+        google:
+          'Google Playのサブスクリプションはキャンセル済みで、更新されません。',
+        /**
+         * Alert on the subscription page, when the user cancelled their App Store subscription. It still pays until its end
+         */
+        apple:
+          'App Storeのサブスクリプションはキャンセル済みで、更新されません。',
+      },
       managedInStore: {
         /**
          * Alert on the subscription page of the website, when the account pays through a Google Play subscription
@@ -5033,7 +5045,7 @@ export default {
        * Item of the list in the switch to offline modal, saying the account is deleted, and the other trusted devices of the account keep their own copy once they notice
        */
       account:
-        'アカウントは削除されます。他の信頼済みデバイスには、それぞれのコピーが残ります。',
+        'アカウントは削除されます。アカウントの他の信頼済みデバイスには、それぞれのコピーが残ります。',
       /**
        * Warning in the switch to offline modal, when we can't confirm this device holds all of some wallets, and couldn't download what may be missing. Their names are interpolated as {names}
        */
@@ -5042,7 +5054,7 @@ export default {
       /**
        * Label of the button that deletes the account and keeps the wallets on this device
        */
-      switch: 'オフライン版に切り替える',
+      switch: 'アカウントを削除してオフライン版に切り替える',
     },
     settingsSupportProof: {
       /**
