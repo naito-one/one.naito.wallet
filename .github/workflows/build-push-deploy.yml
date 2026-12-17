@@ -110,8 +110,9 @@ jobs:
     uses: ./.github/workflows/build-android.yml
     secrets: inherit
 
-  # Builds the iOS app for the same branch, in parallel with the deploy
+  # Builds the iOS app on `prod` only, in parallel with the deploy. `dev` skips it until the app's first App Store release, since macOS runners are often short and a `dev` build only shows the project compiles
   ios:
+    if: github.ref_name == 'prod'
     uses: ./.github/workflows/build-ios.yml
     secrets: inherit
 
