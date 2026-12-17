@@ -8,6 +8,8 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-17
+
 ### Changed
 
 - Forms no longer focus their first field when they open, so the keyboard only opens once you tap a field
