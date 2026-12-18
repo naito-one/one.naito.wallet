@@ -52,7 +52,7 @@ import {
   readInvoice,
   type BTCPayInvoice,
 } from './btcpay'
-import { countFailure, reportFailure } from '../stats/stats.service'
+import { reportFailure } from '../stats/stats.service'
 import { AdminToken, BTCPayWebhookSecret } from './secrets'
 
 /**
@@ -432,7 +432,7 @@ async function credit(
 async function settle(transaction: PostFinanceTransaction): Promise<void> {
   // its row in postfinance_transactions may be gone, so it may have been handled already
   if (transaction.completedOn.getTime() < Date.now() - POSTFINANCE_RETENTION) {
-    countFailure('Ignored a PostFinance transaction completed too long ago')
+    reportFailure('Ignored a PostFinance transaction completed too long ago')
     return
   }
   await db.transaction(async (tx) => {
@@ -661,7 +661,7 @@ async function settleInvoice(invoice: BTCPayInvoice): Promise<void> {
         )
         .returning({ id: btcpayInvoices.id })
       if (grown) {
-        countFailure(
+        reportFailure(
           'More Bitcoin confirmed on a BTCPay invoice after we handled it',
         )
       }
@@ -681,7 +681,7 @@ async function settleInvoice(invoice: BTCPayInvoice): Promise<void> {
     }
     if (invoice.settled > 0) {
       // this also covers an invoice we forgot after `BTCPAY_RETENTION`. It may have been credited
-      countFailure('Bitcoin confirmed on a BTCPay invoice without a deposit')
+      reportFailure('Bitcoin confirmed on a BTCPay invoice without a deposit')
     }
   })
 }

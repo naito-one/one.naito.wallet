@@ -56,18 +56,24 @@ CLASS_COLOURS = [
 BARS = {'custom': {'drawStyle': 'bars', 'fillOpacity': 80, 'stacking': {'mode': 'normal'}, 'lineWidth': 0}}
 PG_VAR = db_variable(PG, '/Wallet/')
 
+DAYS = 'greatest(1, ($__unixEpochTo() - $__unixEpochFrom()) / 86400.0)'
 write(dashboard('wallet-overview', 'naito Wallet · Overview', [
-    panel('Requests', 'stat', sql('SELECT sum(count) AS "requests" FROM stats_requests WHERE $__timeFilter(hour)', 'table'), 0, 0, 6, 4),
+    panel('Requests', 'stat', sql('SELECT sum(count) AS "requests" FROM stats_requests WHERE $__timeFilter(hour)', 'table'), 0, 0, 6, 4,
+          defaults={'color': {'mode': 'fixed', 'fixedColor': 'green'}}),
     panel('Failed', 'stat', sql('SELECT 100.0 * coalesce(sum(count) FILTER (WHERE status >= 400), 0) / nullif(sum(count), 0) AS "failed" FROM stats_requests WHERE $__timeFilter(hour)', 'table'), 6, 0, 6, 4,
-          'Share of the requests answered 400 or more', defaults={'unit': 'percent', 'decimals': 1, 'thresholds': {'mode': 'absolute', 'steps': [{'color': 'green', 'value': None}, {'color': 'orange', 'value': 2}, {'color': 'red', 'value': 5}]}}),
+          'Share of the requests answered 400 or more', defaults={'unit': 'percent', 'decimals': 1, 'thresholds': {'mode': 'absolute', 'steps': [{'color': 'green', 'value': None}, {'color': 'orange', 'value': 2}]}}),
     panel('Most accounts in an hour', 'stat', sql('SELECT max(accounts) AS "accounts" FROM stats_active WHERE $__timeFilter(hour)', 'table'), 12, 0, 6, 4),
     panel('Most sessions in an hour', 'stat', sql('SELECT max(sessions) AS "sessions" FROM stats_active WHERE $__timeFilter(hour)', 'table'), 18, 0, 6, 4),
     panel('Requests per hour, by answer', 'timeseries', sql(f'SELECT hour AS time, {STATUS_CLASS} AS metric, sum(count) AS value FROM stats_requests WHERE $__timeFilter(hour) GROUP BY 1, 2 ORDER BY 1'), 0, 4, 24, 9,
           'A sync stream counts once, when it closes', defaults=BARS, overrides=CLASS_COLOURS, legend={'displayMode': 'list', 'placement': 'bottom'}, tooltip={'mode': 'multi'}),
     panel('Failed requests per hour', 'timeseries', sql('SELECT hour AS time, 100.0 * coalesce(sum(count) FILTER (WHERE status >= 400), 0) / sum(count) AS "failed" FROM stats_requests WHERE $__timeFilter(hour) GROUP BY 1 ORDER BY 1'), 0, 13, 12, 8,
-          'Share of the requests answered 400 or more', defaults={'unit': 'percent', 'min': 0, 'color': {'mode': 'fixed', 'fixedColor': 'red'}}),
+          'Share of the requests answered 400 or more', defaults={'unit': 'percent', 'min': 0, 'color': {'mode': 'fixed', 'fixedColor': 'orange'}}),
     panel('Active per hour', 'timeseries', sql('SELECT hour AS time, sessions, accounts FROM stats_active WHERE $__timeFilter(hour) ORDER BY 1'), 12, 13, 12, 8,
           'Sessions and accounts that made a request. During the hour of a deploy, a lower bound', defaults={'min': 0}),
+    panel('Requests per day, by hour of the day', 'barchart', sql(f'SELECT lpad(extract(hour FROM hour)::int::text, 2, \'0\') AS "hour (UTC)", round(sum(count) / {DAYS}) AS requests FROM stats_requests WHERE $__timeFilter(hour) GROUP BY 1 ORDER BY 1', 'table'), 0, 21, 12, 9,
+          'Average over the range', xField='hour (UTC)'),
+    panel('Requests per day, by day of the week', 'barchart', sql(f'SELECT extract(isodow FROM hour)::int || \' \' || to_char(hour, \'Dy\') AS day, round(sum(count) / ({DAYS} / 7)) AS requests FROM stats_requests WHERE $__timeFilter(hour) GROUP BY 1 ORDER BY 1', 'table'), 12, 21, 12, 9,
+          'Average over the range, in UTC', xField='day'),
 ], PG_VAR))
 
 FAILURE_RANGE = 'day BETWEEN $__timeFrom()::date AND $__timeTo()::date'
@@ -78,16 +84,6 @@ write(dashboard('wallet-failures', 'naito Wallet · Failures', [
           'Status 0 means no HTTP answer, such as a provider that could not be reached'),
     panel('Every day', 'table', sql(f'SELECT day, source, status, count FROM stats_failures WHERE {FAILURE_RANGE} ORDER BY day DESC, count DESC', 'table'), 12, 10, 12, 12),
 ], PG_VAR, time='now-30d'))
-
-DAYS = 'greatest(1, ($__unixEpochTo() - $__unixEpochFrom()) / 86400.0)'
-write(dashboard('wallet-usage', 'naito Wallet · Usage', [
-    panel('Most active accounts in an hour, per day', 'timeseries', sql("SELECT date_trunc('day', hour) AS time, max(accounts) AS accounts, max(sessions) AS sessions FROM stats_active WHERE $__timeFilter(hour) GROUP BY 1 ORDER BY 1"), 0, 0, 24, 9,
-          'The busiest hour of each day', defaults={'min': 0, 'custom': {'drawStyle': 'line', 'pointSize': 5, 'showPoints': 'always'}}),
-    panel('Requests per day, by hour of the day', 'barchart', sql(f'SELECT lpad(extract(hour FROM hour)::int::text, 2, \'0\') AS "hour (UTC)", round(sum(count) / {DAYS}) AS requests FROM stats_requests WHERE $__timeFilter(hour) GROUP BY 1 ORDER BY 1', 'table'), 0, 9, 12, 9,
-          'Average over the range', xField='hour (UTC)'),
-    panel('Requests per day, by day of the week', 'barchart', sql(f'SELECT extract(isodow FROM hour)::int || \' \' || to_char(hour, \'Dy\') AS day, round(sum(count) / ({DAYS} / 7)) AS requests FROM stats_requests WHERE $__timeFilter(hour) GROUP BY 1 ORDER BY 1', 'table'), 12, 9, 12, 9,
-          'Average over the range, in UTC', xField='day'),
-], PG_VAR, time='now-90d'))
 
 activity = {
     'refId': 'A', 'datasource': {'type': INFINITY, 'uid': '${db}'}, 'type': 'json', 'source': 'url', 'format': 'table', 'parser': 'backend',

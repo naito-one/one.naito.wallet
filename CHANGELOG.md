@@ -8,6 +8,10 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 ## [Unreleased]
 
+### Changed
+
+- End stream without failure when a client leaves before initial sync is complete
+
 ### Fixed
 
 - Opening a debt, budget or planned payment that no longer exists goes back to its list instead of freezing the app

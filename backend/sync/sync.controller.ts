@@ -54,10 +54,10 @@ export const syncStream = api.streamInOut<
         deps,
       )
     } catch (err) {
-      // runSyncStream already told the client and closed the stream. we only rethrow so the request is counted with its status
+      // runSyncStream already told the client and closed the stream. we rethrow so the middleware counts the request with its status
+      // an internal error is rethrown as it is, so the middleware logs its cause
       const { code, message } = toSyncError(err)
       if (code === 'internal') {
-        log.error(err, 'A sync stream failed')
         throw err
       }
       throw new APIError(code as ErrCode, message)

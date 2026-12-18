@@ -13,7 +13,7 @@ import {
 import { db, subscriber } from '../db/database'
 import { btcpayInvoices, deposits, users } from '../db/schema'
 import { paidTime } from '../lib/shared'
-import { countFailure } from '../stats/stats.service'
+import { reportFailure } from '../stats/stats.service'
 import { createFixtures, type Fixtures } from '../sync/tables/fixtures'
 import {
   BTCPayError,
@@ -47,7 +47,7 @@ vi.mock('./btcpay', async (importOriginal) => {
 
 vi.mock('../stats/stats.service', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../stats/stats.service')>()),
-  countFailure: vi.fn(),
+  reportFailure: vi.fn(),
 }))
 
 vi.mock('./postfinance', () => ({
@@ -288,7 +288,7 @@ describe('the BTCPay webhook', () => {
     expect(await deliver(invoice, 'InvoicePaymentSettled')).toBe(200)
 
     expect(await paidUntil(userId)).toEqual(paidFor(1200))
-    expect(countFailure).not.toHaveBeenCalled()
+    expect(reportFailure).not.toHaveBeenCalled()
   })
 
   it('counts it for an admin when more was paid to an invoice after it was credited', async () => {
@@ -301,7 +301,9 @@ describe('the BTCPay webhook', () => {
     expect(await deliver(invoice, 'InvoicePaymentSettled')).toBe(200)
 
     expect(await paidUntil(userId)).toEqual(paidFor(1200))
-    expect(countFailure).toHaveBeenCalledTimes(1)
+    expect(reportFailure).toHaveBeenCalledExactlyOnceWith(
+      'More Bitcoin confirmed on a BTCPay invoice after we handled it',
+    )
   })
 
   it('credits nothing and counts it for an admin when the deposit was cancelled', async () => {
@@ -313,7 +315,9 @@ describe('the BTCPay webhook', () => {
     expect(await deliver(invoice)).toBe(200)
 
     expect(await paidUntil(userId)).toBeNull()
-    expect(countFailure).toHaveBeenCalledOnce()
+    expect(reportFailure).toHaveBeenCalledExactlyOnceWith(
+      'Bitcoin confirmed on a BTCPay invoice without a deposit',
+    )
   })
 
   it("asks BTCPay to retry when it can't be reached", async () => {
@@ -372,7 +376,7 @@ describe('settling open invoices', () => {
     await settleOpenInvoices()
 
     expect(await stored(deposit.id)).toBeUndefined()
-    expect(countFailure).not.toHaveBeenCalled()
+    expect(reportFailure).not.toHaveBeenCalled()
   })
 
   it("keeps an open invoice's deposit while BTCPay can't be reached", async () => {

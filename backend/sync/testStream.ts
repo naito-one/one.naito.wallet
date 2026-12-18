@@ -1,4 +1,9 @@
-import { SyncInMessage, SyncOutMessage, SyncStream } from './engine'
+import {
+  CLIENT_LEFT,
+  SyncInMessage,
+  SyncOutMessage,
+  SyncStream,
+} from './engine'
 
 /**
  * A `SyncStream` the test pushes messages into and reads sent messages from
@@ -18,6 +23,9 @@ export class TestStream implements SyncStream {
   private ended = false
 
   async send(msg: SyncOutMessage): Promise<void> {
+    if (this.ended) {
+      throw new Error(CLIENT_LEFT)
+    }
     this.sent.push(msg)
     const woken = this.watchers.filter((w) => w.predicate(msg))
     this.watchers = this.watchers.filter((w) => !w.predicate(msg))

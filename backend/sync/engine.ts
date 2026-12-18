@@ -153,6 +153,11 @@ export interface SyncOutMessage {
 }
 
 /**
+ * Message of the error Encore's `send` throws once the client disconnected
+ */
+export const CLIENT_LEFT = 'channel closed'
+
+/**
  * The parts of a stream the engine uses. Encore's `StreamInOut` matches it, and tests pass a fake
  */
 export interface SyncStream {
@@ -710,6 +715,8 @@ function earliest(a: Date, b: Date): Date {
  * Every page of the initial sync carries the cursor of its registration. Once we sent rows or an acknowledgement, we send the next watermark as the cursor of every registration. A cursor is never later than a row still to commit, so the client misses nothing when it reconnects from it
  *
  * Any other error ends the stream, including a failed live push. We send the client the reason and close the stream ourselves, because Encore does neither when a stream handler throws
+ *
+ * A client that disconnected is not an error. We stop at the first send that fails because the client is gone, and return
  */
 export async function runSyncStream(
   domainType: SyncDomainType,
@@ -952,7 +959,10 @@ export async function runSyncStream(
     initialSent()
   }
 
-  if (failure) {
+  if (
+    failure &&
+    !(failure instanceof Error && failure.message === CLIENT_LEFT)
+  ) {
     throw failure
   }
 }
