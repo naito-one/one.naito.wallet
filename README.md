@@ -9,6 +9,7 @@ The documentation, including the security whitepaper and the architecture overvi
 - [`docs/architecture-verbose.md`](docs/architecture-verbose.md) — temporary verbose docs about every detail of the architecture
 - [`docs/decisions.md`](docs/decisions.md) — why the design is the way it is, and what's still open
 - [`docs/mobile-apps.md`](docs/mobile-apps.md) — the plan for the Android and iOS apps
+- [`docs/secrets.md`](docs/secrets.md) — every secret, where it is set and where it comes from
 - [`docs/glossaries/`](docs/glossaries/) — how each locale renders the app's recurring terms
 - [`CHANGELOG.md`](CHANGELOG.md) — what shipped in each release
 
@@ -72,16 +73,7 @@ BTCPayApiKey: "<API key>"
 BTCPayWebhookSecret: "<webhook secret>"
 ```
 
-- **The PostFinance secrets** come from a PostFinance Checkout test space. Without all three, the app offers no card, TWINT or PostFinance Pay, and a server with neither PostFinance nor BTCPay takes no payments and lets every account sync for free. In the space:
-  1. Give the application user a role that can read payment method configurations, read and create transactions, read and delete tokens, read and create refunds, and read webhook encryption keys.
-  2. Activate one payment method configuration for each method the app offers: card (Visa and Mastercard), TWINT and PostFinance Pay.
-  3. Add a webhook URL pointing at `https://<domain>/api/deposits/postfinance`, with the domain of the environment that uses the space.
-  4. Add two webhook listeners on that URL, both with payload signing on and "Notify Every Change" off: one on the Transaction entity at the states `FULFILL` and `FAILED`, one on the Refund entity at the state `SUCCESSFUL`.
-- **The BTCPay secrets** let the server take Bitcoin through a BTCPay Server store. Without the first three, the app offers no Bitcoin. In BTCPay:
-  1. Create an API key for the store with the permissions to create invoices, view invoices and manage invoice status (`btcpay.store.cancreateinvoice`, `btcpay.store.canviewinvoices`, `btcpay.store.canmanageinvoicestatus`).
-  2. Add a store webhook pointing at `https://<domain>/api/deposits/btcpay`, with automatic redelivery on, a secret, and every event whose name starts with "Invoice". That secret is `BTCPayWebhookSecret`.
-- **The store secrets** let the server sell the subscription through Google Play and the App Store. `StoreAccountKey` is any random string, such as 32 bytes in base64; changing it later stops older purchases from being restored on a new device. A store sells nothing without `StoreAccountKey` and its own secrets: `PlayServiceAccount` is the JSON key of a Google Cloud service account invited to the Play Console with permission to view financial data and manage orders, and the three `AppStore*` secrets are an App Store Connect in-app purchase key.
-- **`AdminToken`** is what admin requests send in `X-Admin-Token`. Generate one with `npm run admin-token:generate` from `backend/`. A request that reads it while it is missing fails with a 500.
+[`docs/secrets.md`](docs/secrets.md) says where to get each of them. Leaving out a payment provider's secrets turns that provider off.
 
 The bank account shown for bank and cash deposits, and the payee and email shown on a payment confirmation, are built into the frontend from `NUXT_PUBLIC_DEPOSIT_*` variables, which CI reads from the `DEPOSIT_*` repository variables. Copy `frontend/.env.example` to `frontend/.env`, whose placeholders are enough to develop with.
 

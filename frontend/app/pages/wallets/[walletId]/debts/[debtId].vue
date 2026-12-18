@@ -123,12 +123,10 @@ const debt = computed(() =>
   debts.value.find((debt) => debt.id === debtId.value),
 )
 
-// leave when the debt is gone
-watchEffect(() => {
-  if (!loading.value && !debt.value) {
-    void notFound(walletId.value)
-  }
-})
+useLeaveWhenMissing(
+  () => !loading.value && !debt.value,
+  () => notFound(walletId.value),
+)
 
 const balance = computed(() => moneyToNumber(debt.value?.balance ?? '0'))
 

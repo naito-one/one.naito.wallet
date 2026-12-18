@@ -8,6 +8,10 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 ## [Unreleased]
 
+### Fixed
+
+- Opening a debt, budget or planned payment that no longer exists goes back to its list instead of freezing the app
+
 ## [1.0.3] - 2026-12-17
 
 ### Added

@@ -199,12 +199,10 @@ const loading = useFirstSync(
   plannedQueries.plannedLabels,
 )
 
-// leave when the budget is gone
-watchEffect(() => {
-  if (!loading.value && !budget.value) {
-    void notFound(walletId.value)
-  }
-})
+useLeaveWhenMissing(
+  () => !loading.value && !budget.value,
+  () => notFound(walletId.value),
+)
 
 const budgetRecords = computed<schema.Record[]>((previous) => {
   const current = budget.value
