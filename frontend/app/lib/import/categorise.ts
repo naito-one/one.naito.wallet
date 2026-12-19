@@ -686,13 +686,19 @@ const WITHDRAWAL = [
 ].map(words)
 
 /**
- * Get the payee of a row as the categoriser compares it: the payee, or the description when there is no payee, without case, accents or punctuation
+ * Get the given name without case, accents or punctuation, to compare names. Null when the name has no letter or digit
+ */
+export function nameKey(text: string | null): string | null {
+  return (text && words(text).join(' ')) || null
+}
+
+/**
+ * Get the payee of a row as the categoriser compares it: the payee, or the description when there is no payee
  */
 export function payeeKey(
   row: Pick<CategorisedRow, 'payee' | 'description'>,
 ): string | null {
-  const text = row.payee ?? row.description
-  return text ? words(text).join(' ') : null
+  return nameKey(row.payee ?? row.description)
 }
 
 /**

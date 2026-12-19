@@ -56,6 +56,7 @@ CLASS_COLOURS = [
 BARS = {'custom': {'drawStyle': 'bars', 'fillOpacity': 80, 'stacking': {'mode': 'normal'}, 'lineWidth': 0}}
 PG_VAR = db_variable(PG, '/Wallet/')
 
+BETA_SEATS = 15  # OPEN_BETA_SEATS on the server, which Grafana can't read
 DAYS = 'greatest(1, ($__unixEpochTo() - $__unixEpochFrom()) / 86400.0)'
 write(dashboard('wallet-overview', 'naito Wallet · Overview', [
     panel('Requests', 'stat', sql('SELECT sum(count) AS "requests" FROM stats_requests WHERE $__timeFilter(hour)', 'table'), 0, 0, 6, 4,
@@ -74,6 +75,11 @@ write(dashboard('wallet-overview', 'naito Wallet · Overview', [
           'Average over the range', xField='hour (UTC)'),
     panel('Requests per day, by day of the week', 'barchart', sql(f'SELECT extract(isodow FROM hour)::int || \' \' || to_char(hour, \'Dy\') AS day, round(sum(count) / ({DAYS} / 7)) AS requests FROM stats_requests WHERE $__timeFilter(hour) GROUP BY 1 ORDER BY 1', 'table'), 12, 21, 12, 9,
           'Average over the range, in UTC', xField='day'),
+    {'type': 'row', 'title': 'Beta', 'collapsed': False, 'gridPos': {'x': 0, 'y': 30, 'w': 24, 'h': 1}, 'panels': []},
+    panel('Accounts', 'stat', sql('SELECT count(*) AS "accounts" FROM users', 'table'), 0, 31, 6, 4,
+          'Registered right now, whatever the range'),
+    panel('Beta seats taken', 'gauge', sql('SELECT coalesce((SELECT seats_taken FROM open_beta WHERE id = 1), 0) AS "seats taken"', 'table'), 6, 31, 6, 4,
+          f'Out of OPEN_BETA_SEATS, written here as {BETA_SEATS}', defaults={'min': 0, 'max': BETA_SEATS}),
 ], PG_VAR))
 
 FAILURE_RANGE = 'day BETWEEN $__timeFrom()::date AND $__timeTo()::date'

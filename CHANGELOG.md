@@ -17,6 +17,8 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - Import from Board by BudgetBakers, with its business categories, its budgets and the payee of each record
 - Import budgets from Wallet by BudgetBakers
 - The default categories show in your language until you rename them, and a renamed one can go back to its default name
+- Fixing the spelling of a payee on a record or planned payment, or while validating a planned payment, offers to fix it on every other record, planned payment and debt with that payee
+- Changing the category while validating a planned payment offers it to the other records of the payee, like editing a record already does
 
 ### Changed
 

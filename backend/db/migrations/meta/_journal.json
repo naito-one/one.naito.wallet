@@ -57,6 +57,13 @@
       "when": 1797689472040,
       "tag": "0007_payment_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797712568629,
+      "tag": "0008_grafana_beta",
+      "breakpoints": true
     }
   ]
 }

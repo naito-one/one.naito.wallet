@@ -65,6 +65,8 @@ import {
   loadRecordShares,
   type RecordShare,
   moveSamePayee,
+  renameSamePayee,
+  samePayeeNames,
   samePayeeRecords,
   type SamePayeeSource,
   writeRecord,
@@ -72,6 +74,7 @@ import {
 import {
   deviceZone,
   normaliseRule,
+  occurrenceId,
   parseRecurrence,
   type Recurrence,
   recurrenceRule,
@@ -1446,8 +1449,9 @@ async function save() {
 
 async function store() {
   const record = props.record
-  const newPlanned =
-    !props.planned && !props.occurrence && !record && planning.value
+  const planned = props.planned
+  const occurrence = props.occurrence
+  const newPlanned = !planned && !occurrence && !record && planning.value
   await db.transaction(async (tx) => {
     await insertLabels(
       tx,
@@ -1456,16 +1460,23 @@ async function store() {
     )
     await write(tx)
   })
-  if (props.occurrence || record?.plannedId) {
+  if (occurrence || record?.plannedId) {
     await syncSchedule()
   }
   if (record) {
-    await offerSamePayee({ table: 'records', id: record.id }, record.categoryId)
+    await offerSamePayeeRename({ table: 'records', id: record.id }, record)
   }
-  if (props.planned) {
-    await offerSamePayee(
-      { table: 'planned', id: props.planned.id },
-      props.planned.categoryId,
+  if (planned) {
+    await offerSamePayeeRename({ table: 'planned', id: planned.id }, planned)
+  }
+  // the validated record differs from its planned payment where the user changed it
+  if (occurrence) {
+    await offerSamePayeeRename(
+      {
+        table: 'records',
+        id: occurrenceId(occurrence.planned.idKey, occurrence.date, 'records'),
+      },
+      occurrence.planned,
     )
   }
   if (newPlanned) {
@@ -1572,6 +1583,81 @@ async function write(tx: LocalTx) {
     return
   }
   await insertRecord(tx, fields, { shares: shares.value! })
+}
+
+/**
+ * Offer to rename the payee on the other records, planned payments and debts that carry its old spelling. Once the user answered, offer the category of `source` to the other records of the payee
+ *
+ * A debt sets the payee of its entries, so we make no rename offer when `source` is on a debt before or after the edit
+ *
+ * @param before `source` before the edit
+ */
+async function offerSamePayeeRename(
+  source: SamePayeeSource,
+  before: {
+    payee: string | null
+    debtId: string | null
+    categoryId: string | null
+  },
+) {
+  const offerCategory = () => offerSamePayee(source, before.categoryId)
+  const oldPayee = before.payee
+  const newPayee = state.payee || null
+  if (
+    !oldPayee ||
+    !newPayee ||
+    oldPayee === newPayee ||
+    before.debtId ||
+    onDebt.value
+  ) {
+    return offerCategory()
+  }
+  const { ids, plannedIds, debtIds } = await samePayeeNames(
+    db,
+    props.walletId,
+    source,
+    oldPayee,
+    newPayee,
+  )
+  const count = ids.length + plannedIds.length + debtIds.length
+  if (count === 0) {
+    return offerCategory()
+  }
+  toast.add({
+    title: t(
+      'general.renameSamePayee',
+      { from: oldPayee, to: newPayee, count },
+      count,
+    ),
+    color: 'info',
+    icon: 'material-symbols:info-outline-rounded',
+    close: false,
+    // the category offer waits for the answer
+    duration: 0,
+    actions: [
+      {
+        label: t('general.acceptSamePayee'),
+        size: 'md',
+        onClick: async () => {
+          try {
+            await db.transaction((tx) =>
+              renameSamePayee(tx, props.walletId, source, oldPayee, newPayee),
+            )
+          } catch (e) {
+            failed(t('components.recordFormModal.failed'), e)
+          }
+          await offerCategory()
+        },
+      },
+      {
+        label: t('general.declineSamePayee'),
+        size: 'md',
+        color: 'neutral',
+        variant: 'outline',
+        onClick: offerCategory,
+      },
+    ],
+  })
 }
 
 /**

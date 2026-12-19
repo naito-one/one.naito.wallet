@@ -1,14 +1,24 @@
 import { eq } from 'drizzle-orm'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from 'vitest'
 import * as schema from '~/db/schema'
 import { createTestDatabase, type TestDatabase } from '~/db/testing'
-import { ADJUSTMENTS, TRANSFERS } from './categories'
+import { ADJUSTMENTS, DEBTS_PAID, TRANSFERS } from './categories'
+import { insertDebt } from './debts'
 import { insertPlanned } from './planned'
 import {
   insertRecord,
   insertTransfer,
   moveSamePayee,
   removeRecord,
+  renameSamePayee,
   writeRecord,
   type RecordInput,
 } from './records'
@@ -745,5 +755,212 @@ describe('moving the records of a payee', () => {
 
     expect(moved).toBe(0)
     expect(await categoryOf(same)).toBe(groceries)
+  })
+})
+
+describe('renaming a payee everywhere', () => {
+  const add = (overrides: Partial<RecordInput>, debtId?: string) =>
+    db.transaction((tx) =>
+      insertRecord(
+        tx,
+        input({ categoryId: GROCERIES, ...overrides }),
+        debtId ? { debtId } : undefined,
+      ),
+    )
+
+  const plan = (payee: string | null, debtId: string | null = null) =>
+    db.transaction((tx) =>
+      insertPlanned(tx, {
+        accountId: HERE,
+        toAccountId: null,
+        categoryId: GROCERIES,
+        debtId,
+        labelIds: [],
+        value: '-15.90',
+        payee,
+        description: null,
+        startDate: new Date(2026, 0, 1),
+        recurrenceRule: 'FREQ=MONTHLY',
+        autoValidate: false,
+      }),
+    )
+
+  const debt = (payee: string) =>
+    db.transaction((tx) => insertDebt(tx, WALLET, { payee, description: null }))
+
+  const payeeOf = async (id: string) => (await read(id))?.payee
+  const plannedPayeeOf = async (id: string) =>
+    (
+      await db
+        .select({ payee: schema.planned.payee })
+        .from(schema.planned)
+        .where(eq(schema.planned.id, id))
+    )[0]?.payee
+  const debtPayeeOf = async (id: string) =>
+    (
+      await db
+        .select({ payee: schema.debts.payee })
+        .from(schema.debts)
+        .where(eq(schema.debts.id, id))
+    )[0]?.payee
+
+  /**
+   * Rename the payee of the record `source`, then accept the offer to rename it everywhere
+   */
+  async function rename(source: string, from: string, to: string) {
+    await db
+      .update(schema.records)
+      .set({ payee: to })
+      .where(eq(schema.records.id, source))
+    return db.transaction((tx) =>
+      renameSamePayee(tx, WALLET, { table: 'records', id: source }, from, to),
+    )
+  }
+
+  let GROCERIES: string
+
+  beforeEach(async () => {
+    GROCERIES = (await wallet()).groceries
+  })
+
+  it('renames the records of the old name whatever the case, accents and direction of their money', async () => {
+    const source = await add({ payee: 'MIGROS ZUER' })
+    const shouted = await add({ payee: 'migros  zuer' })
+    const incoming = await add({
+      payee: 'Migros-Zuer',
+      value: '5.000000000000000000',
+    })
+    const longer = await add({ payee: 'Migros Zuerich' })
+    const described = await add({ description: 'MIGROS ZUER' })
+
+    const renamed = await rename(source, 'MIGROS ZUER', 'Migros Zürich')
+
+    expect(renamed).toBe(2)
+    expect(await payeeOf(shouted)).toBe('Migros Zürich')
+    expect(await payeeOf(incoming)).toBe('Migros Zürich')
+    expect(await payeeOf(longer)).toBe('Migros Zuerich')
+    expect(await payeeOf(described)).toBeNull()
+  })
+
+  it('renames planned payments of the old name, transfers included', async () => {
+    const source = await add({ payee: 'Netflx' })
+    const same = await plan('NETFLX')
+    const transfer = await db.transaction((tx) =>
+      insertPlanned(tx, {
+        accountId: HERE,
+        toAccountId: THERE,
+        categoryId: GROCERIES,
+        debtId: null,
+        labelIds: [],
+        value: '-15.90',
+        payee: 'Netflx',
+        description: null,
+        startDate: new Date(2026, 0, 1),
+        recurrenceRule: 'FREQ=MONTHLY',
+        autoValidate: false,
+      }),
+    )
+
+    const renamed = await rename(source, 'Netflx', 'Netflix')
+
+    expect(renamed).toBe(2)
+    expect(await plannedPayeeOf(same)).toBe('Netflix')
+    expect(await plannedPayeeOf(transfer)).toBe('Netflix')
+  })
+
+  it('renames a debt of the old name with its records and planned payments, whatever their spelling', async () => {
+    await db.insert(schema.categories).values({
+      walletId: WALLET,
+      name: 'Debts',
+      color: '#fff',
+      icon: 'x',
+      key: DEBTS_PAID,
+    })
+    const source = await add({ payee: 'Jane Do' })
+    const owed = await debt('Jane Do')
+    const onDebt = await add({ payee: 'jane do' }, owed)
+    const plannedOnDebt = await plan('Jane Do', owed)
+    const other = await debt('Jane Doering')
+    const onOther = await add({ payee: 'Jane Do' }, other)
+
+    const renamed = await rename(source, 'Jane Do', 'Jane Doe')
+
+    expect(renamed).toBe(3)
+    expect(await debtPayeeOf(owed)).toBe('Jane Doe')
+    expect(await payeeOf(onDebt)).toBe('Jane Doe')
+    expect(await plannedPayeeOf(plannedOnDebt)).toBe('Jane Doe')
+    expect(await debtPayeeOf(other)).toBe('Jane Doering')
+    expect(await payeeOf(onOther)).toBe('Jane Do')
+  })
+
+  it('counts only the entries whose spelling changes', async () => {
+    const source = await add({ payee: 'migros' })
+    const variant = await add({ payee: 'MIGROS' })
+    const spelled = await add({ payee: 'Migros' })
+
+    const renamed = await rename(source, 'migros', 'Migros')
+
+    expect(renamed).toBe(1)
+    expect(await payeeOf(variant)).toBe('Migros')
+    expect(await payeeOf(spelled)).toBe('Migros')
+  })
+
+  it('leaves deleted records and other wallets alone', async () => {
+    const foreign = crypto.randomUUID()
+    await db.insert(schema.accounts).values({
+      id: foreign,
+      walletId: '00000000-0000-4000-8000-000000000002',
+      name: 'foreign',
+      color: '#fff',
+      currency: 'CHF',
+      created: new Date(),
+    })
+    const source = await add({ payee: 'Zzyzx' })
+    const deleted = await add({ payee: 'Zzyzx' })
+    await db
+      .update(schema.records)
+      .set({ deleted: true })
+      .where(eq(schema.records.id, deleted))
+    const inForeign = await add({ payee: 'Zzyzx', accountId: foreign })
+
+    const renamed = await rename(source, 'Zzyzx', 'Zyzzyx')
+
+    expect(renamed).toBe(0)
+    expect(await payeeOf(deleted)).toBe('Zzyzx')
+    expect(await payeeOf(inForeign)).toBe('Zzyzx')
+  })
+
+  it('renames nothing for a payee without letters or digits', async () => {
+    const source = await add({ payee: '-' })
+    const dots = await add({ payee: '...' })
+    const dash = await add({ payee: '-' })
+
+    const renamed = await rename(source, '-', 'Kiosk')
+
+    expect(renamed).toBe(0)
+    expect(await payeeOf(dots)).toBe('...')
+    expect(await payeeOf(dash)).toBe('-')
+  })
+
+  it('renames nothing once the source no longer carries the name the user was offered', async () => {
+    const source = await add({ payee: 'Coop Pronto' })
+    const same = await add({ payee: 'Coop Pronto' })
+    await db
+      .update(schema.records)
+      .set({ payee: 'Coop Pronto Bern' })
+      .where(eq(schema.records.id, source))
+
+    const renamed = await db.transaction((tx) =>
+      renameSamePayee(
+        tx,
+        WALLET,
+        { table: 'records', id: source },
+        'Coop Pronto',
+        'Coop Pronto Zürich',
+      ),
+    )
+
+    expect(renamed).toBe(0)
+    expect(await payeeOf(same)).toBe('Coop Pronto')
   })
 })

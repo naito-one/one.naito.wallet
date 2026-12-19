@@ -23,6 +23,7 @@ import {
 } from './categories'
 import {
   learnedRecords,
+  nameKey,
   samePayee,
   type CategorisedRow,
 } from './import/categorise'
@@ -1012,4 +1013,137 @@ export async function moveSamePayee(
       .where(inArray(schema.planned.id, plannedIds))
   }
   return ids.length + plannedIds.length
+}
+
+/**
+ * Get the ids of the other records, planned payments and debts that `renameSamePayee` would rename
+ *
+ * An entry matches when its payee equals `oldPayee`, ignoring case, accents and punctuation. The records and planned payments of a debt follow their debt, whatever their own payee. We leave out the entries already spelled `newPayee`
+ */
+export async function samePayeeNames(
+  tx: LocalDb | LocalTx,
+  walletId: string,
+  source: SamePayeeSource,
+  oldPayee: string,
+  newPayee: string,
+): Promise<{ ids: string[]; plannedIds: string[]; debtIds: string[] }> {
+  const key = nameKey(oldPayee)
+  if (key === null) {
+    return { ids: [], plannedIds: [], debtIds: [] }
+  }
+  const debts = (
+    await tx
+      .select({ id: schema.debts.id, payee: schema.debts.payee })
+      .from(schema.debts)
+      .where(
+        and(eq(schema.debts.walletId, walletId), not(schema.debts.deleted)),
+      )
+  ).filter((debt) => nameKey(debt.payee) === key)
+  const debtIds = debts.map((debt) => debt.id)
+  const renames = (other: {
+    id: string
+    payee: string | null
+    debtId: string | null
+  }) =>
+    other.id !== source.id &&
+    other.payee !== newPayee &&
+    (other.debtId === null
+      ? nameKey(other.payee) === key
+      : debtIds.includes(other.debtId))
+  const ids = (
+    await tx
+      .select({
+        id: schema.records.id,
+        payee: schema.records.payee,
+        debtId: schema.records.debtId,
+      })
+      .from(schema.records)
+      .innerJoin(
+        schema.accounts,
+        eq(schema.accounts.id, schema.records.accountId),
+      )
+      .where(
+        and(
+          eq(schema.accounts.walletId, walletId),
+          not(schema.records.deleted),
+        ),
+      )
+  )
+    .filter(renames)
+    .map((record) => record.id)
+  const plannedIds = (
+    await tx
+      .select({
+        id: schema.planned.id,
+        payee: schema.planned.payee,
+        debtId: schema.planned.debtId,
+      })
+      .from(schema.planned)
+      .innerJoin(
+        schema.accounts,
+        eq(schema.accounts.id, schema.planned.accountId),
+      )
+      .where(
+        and(
+          eq(schema.accounts.walletId, walletId),
+          not(schema.planned.deleted),
+        ),
+      )
+  )
+    .filter(renames)
+    .map((planned) => planned.id)
+  return {
+    ids,
+    plannedIds,
+    debtIds: debts
+      .filter((debt) => debt.payee !== newPayee)
+      .map((debt) => debt.id),
+  }
+}
+
+/**
+ * Rename `oldPayee` to `newPayee` on the other records, planned payments and debts that carry it, after the user renamed it on `source`
+ *
+ * @returns How many records, planned payments and debts we renamed. None if `source` no longer carries `newPayee`
+ */
+export async function renameSamePayee(
+  tx: LocalTx,
+  walletId: string,
+  source: SamePayeeSource,
+  oldPayee: string,
+  newPayee: string,
+): Promise<number> {
+  const stored =
+    source.table === 'records'
+      ? await storedRecord(tx, source.id)
+      : await storedPlanned(tx, source.id)
+  if (stored?.payee !== newPayee) {
+    return 0
+  }
+  const { ids, plannedIds, debtIds } = await samePayeeNames(
+    tx,
+    walletId,
+    source,
+    oldPayee,
+    newPayee,
+  )
+  if (ids.length > 0) {
+    await tx
+      .update(schema.records)
+      .set({ payee: newPayee })
+      .where(inArray(schema.records.id, ids))
+  }
+  if (plannedIds.length > 0) {
+    await tx
+      .update(schema.planned)
+      .set({ payee: newPayee })
+      .where(inArray(schema.planned.id, plannedIds))
+  }
+  if (debtIds.length > 0) {
+    await tx
+      .update(schema.debts)
+      .set({ payee: newPayee })
+      .where(inArray(schema.debts.id, debtIds))
+  }
+  return ids.length + plannedIds.length + debtIds.length
 }

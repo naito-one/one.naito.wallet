@@ -262,11 +262,16 @@ export default {
      */
     recordsAndPlanned: '{records} and {planned}',
     /**
-     * Button accepting the offer to give the picked category to the other records of the same payee
+     * Offer shown after the user changed the spelling of a payee in the record form. Accepting renames {from} to {to} on the {count} other records, planned payments and debts spelled {from}, whatever the case, accents and punctuation
+     */
+    renameSamePayee:
+      'Also rename "{from}" to "{to}" in the other entry? | Also rename "{from}" to "{to}" in the {count} other entries?',
+    /**
+     * Button accepting the offer to give the picked category, or the new spelling, to the other records of the same payee
      */
     acceptSamePayee: 'Yes',
     /**
-     * Button dismissing the offer to give the picked category to the other records of the same payee
+     * Button dismissing the offer to give the picked category, or the new spelling, to the other records of the same payee
      */
     declineSamePayee: 'No',
     offlineTrialEnded: {
