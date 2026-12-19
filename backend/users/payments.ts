@@ -1,8 +1,8 @@
-import { eq, sql, type SQL } from 'drizzle-orm'
+import { and, eq, gt, sql, type SQL } from 'drizzle-orm'
 import { Duration } from 'luxon'
 // type-only import, so the sync registrations never load the database module
 import type { Executor } from '../db/database'
-import { users } from '../db/schema'
+import { sessions, users } from '../db/schema'
 import { paymentsOn } from '../deposits/providers'
 import { GRACE_PERIOD, type StoreName } from '../lib/shared'
 
@@ -79,23 +79,41 @@ function lastSubscription(column: SQL) {
   return sql`(SELECT ${column} FROM store_subscriptions s WHERE s.user_id = users.id ORDER BY s.expires_at DESC, s.id LIMIT 1)`
 }
 
+// the columns of a `Payment`
+const paymentColumns = {
+  paidUntil,
+  activeUntil,
+  readableUntil: users.readableUntil,
+  createdAt: users.createdAt,
+  store: sql<StoreName | null>`${lastSubscription(sql`s.store`)}`,
+  renews: sql<
+    boolean | null
+  >`${lastSubscription(sql`CASE WHEN s.expires_at > now() THEN s.renews END`)}`,
+}
+
 export async function findPayment(
   userId: string,
   executor: Executor,
 ): Promise<Payment | undefined> {
   const [user] = await executor
-    .select({
-      paidUntil,
-      activeUntil,
-      readableUntil: users.readableUntil,
-      createdAt: users.createdAt,
-      store: sql<StoreName | null>`${lastSubscription(sql`s.store`)}`,
-      renews: sql<
-        boolean | null
-      >`${lastSubscription(sql`CASE WHEN s.expires_at > now() THEN s.renews END`)}`,
-    })
+    .select(paymentColumns)
     .from(users)
     .where(eq(users.id, userId))
+  return user
+}
+
+/**
+ * Get the payment of the account of the session `sessionId`. Undefined if the session has ended or expired
+ */
+export async function findSessionPayment(
+  sessionId: string,
+  executor: Executor,
+): Promise<Payment | undefined> {
+  const [user] = await executor
+    .select(paymentColumns)
+    .from(sessions)
+    .innerJoin(users, eq(users.id, sessions.userId))
+    .where(and(eq(sessions.id, sessionId), gt(sessions.expiresAt, new Date())))
   return user
 }
 

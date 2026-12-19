@@ -50,6 +50,13 @@
       "when": 1797680726642,
       "tag": "0006_postfinance_deposits",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797689472040,
+      "tag": "0007_payment_changes",
+      "breakpoints": true
     }
   ]
 }

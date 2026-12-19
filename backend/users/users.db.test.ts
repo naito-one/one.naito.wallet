@@ -16,6 +16,7 @@ import {
   domainStorage,
   payrexxTokenDeletions,
   sessions,
+  storeSubscriptions,
   users,
   walletGrants,
   wallets,
@@ -54,7 +55,9 @@ import {
   replaceKeys,
   StaleRowError,
   takeProof,
+  watchPayment,
 } from './users.service'
+import type { Payment } from './payments'
 import { DateTime } from 'luxon'
 
 // runs the accounts against Postgres
@@ -593,5 +596,85 @@ describe('deleteAccount', () => {
         .delete(payrexxTokenDeletions)
         .where(eq(payrexxTokenDeletions.tokenId, tokenId))
     }
+  })
+})
+
+describe('watchPayment', () => {
+  /**
+   * Watch the payment of `userId` through `sessionId`. `next` waits for the next payment sent, `leave` stops like a client disconnecting
+   */
+  function watch(userId: string, sessionId: string) {
+    const sent: Payment[] = []
+    let arrived = () => {}
+    let leave = () => {}
+    const left = new Promise<void>((resolve) => (leave = resolve))
+    const done = watchPayment(
+      userId,
+      sessionId,
+      async (payment) => {
+        sent.push(payment)
+        arrived()
+      },
+      left,
+    )
+    return {
+      sent,
+      leave,
+      done,
+      async next(): Promise<Payment> {
+        while (sent.length === 0) {
+          await new Promise<void>((resolve) => (arrived = resolve))
+        }
+        return sent.shift()!
+      },
+    }
+  }
+
+  it('sends the payment at once, then again when the paid time changes', async () => {
+    const username = crypto.randomUUID()
+    const userId = await fixtures.user({ paidUntil: expired(), username })
+    const watching = watch(userId, await fixtures.session(userId))
+
+    expect((await watching.next()).readableUntil).toBeNull()
+    await openReadWindow(username)
+    expect((await watching.next()).readableUntil).not.toBeNull()
+
+    watching.leave()
+    await watching.done
+  })
+
+  it('sends the payment again when a store subscription is claimed', async () => {
+    const userId = await fixtures.user({ paidUntil: expired() })
+    const watching = watch(userId, await fixtures.session(userId))
+    expect((await watching.next()).store).toBeNull()
+
+    const id = crypto.randomUUID()
+    try {
+      await db.insert(storeSubscriptions).values({
+        id,
+        store: 'google',
+        userId,
+        expiresAt: DateTime.utc().plus({ months: 1 }).toJSDate(),
+      })
+      expect((await watching.next()).store).toBe('google')
+    } finally {
+      watching.leave()
+      await watching.done
+      await db.delete(storeSubscriptions).where(eq(storeSubscriptions.id, id))
+    }
+  })
+
+  it('stops without sending once its session has ended', async () => {
+    const username = crypto.randomUUID()
+    const userId = await fixtures.user({ paidUntil: expired(), username })
+    const sessionId = await fixtures.session(userId)
+    const watching = watch(userId, sessionId)
+    await watching.next()
+
+    await db.delete(sessions).where(eq(sessions.id, sessionId))
+    await openReadWindow(username)
+
+    await watching.done
+    expect(watching.sent).toEqual([])
   })
 })

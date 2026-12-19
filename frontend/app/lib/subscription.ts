@@ -1,8 +1,14 @@
 import { computed, shallowRef } from 'vue'
-import type { users } from './client'
+import type { StreamInOut, users } from './client'
 import { NetworkError } from './errors'
 import { ACCOUNT_RETENTION, NEVER_PAID_RETENTION } from './shared'
-import { authenticatedClient, lockedSession, session } from './session'
+import {
+  authenticatedClient,
+  checkSession,
+  lockedSession,
+  session,
+} from './session'
+import { backoff, DEFAULT_RETRY_DELAY } from '../sync/engine'
 
 /**
  * What the server says about the payments of the stored session's user. Null without a session, and until the server answers
@@ -83,10 +89,17 @@ export function takeOrder(): Order | null {
 }
 
 /**
+ * The user of the stored session, locked or not. A locked session has a subscription too
+ */
+function sessionUserId(): string | undefined {
+  return (session.value ?? lockedSession.value)?.userId
+}
+
+/**
  * Ask the server again. Keeps the last answer while the server can't be reached
  */
 export async function refreshSubscription() {
-  const userId = (session.value ?? lockedSession.value)?.userId
+  const userId = sessionUserId()
   if (!userId) {
     subscription.value = null
     return
@@ -94,12 +107,63 @@ export async function refreshSubscription() {
   try {
     const current = await authenticatedClient().users.getCurrent()
     // the user may have logged out while we waited
-    if ((session.value ?? lockedSession.value)?.userId === userId) {
+    if (sessionUserId() === userId) {
       subscription.value = current
     }
   } catch (err) {
     if (!(err instanceof NetworkError)) {
       throw err
     }
+  }
+}
+
+/**
+ * Set `subscription` to every answer the server pushes for `userId`, until the returned function is called. Reconnects after a backoff when the connection drops
+ */
+export function followSubscription(userId: string): () => void {
+  let stopped = false
+  let stream: StreamInOut<void, users.CurrentUser> | undefined
+  let wake = () => {}
+  // returns false once stopped, true after `delay` ms otherwise
+  const waited = (delay: number) =>
+    new Promise<boolean>((resolve) => {
+      wake = () => resolve(false)
+      setTimeout(() => resolve(!stopped), delay)
+    })
+
+  void (async () => {
+    let failures = 0
+    while (await waited(backoff(failures, DEFAULT_RETRY_DELAY))) {
+      let received = false
+      try {
+        stream = await authenticatedClient().users.watchCurrent()
+        if (stopped) {
+          stream.close()
+        }
+        for await (const current of stream) {
+          received = true
+          failures = 0
+          // a message may arrive between logging out and closing the stream
+          if (!stopped && sessionUserId() === userId) {
+            subscription.value = current
+          }
+        }
+      } catch (err) {
+        console.error('The subscription stream failed', err)
+      }
+      // the browser hides why a WebSocket was refused, so a stream that closes before its first message may mean the session ended. checkSession logs the user out then, which stops us
+      if (!received && !stopped) {
+        await checkSession().catch((err) =>
+          console.error('Failed to check the session', err),
+        )
+      }
+      failures++
+    }
+  })()
+
+  return () => {
+    stopped = true
+    stream?.close()
+    wake()
   }
 }

@@ -32,7 +32,11 @@ import {
   unloadLosesChanges,
   untrustedSession,
 } from '~/lib/session'
-import { refreshSubscription, subscription } from '~/lib/subscription'
+import {
+  followSubscription,
+  refreshSubscription,
+  subscription,
+} from '~/lib/subscription'
 import { record } from '~/lib/debugLog'
 import { claimLocalData, detachFromAccount } from '~/lib/wallet'
 import * as codec from '~/sync/codec'
@@ -347,17 +351,29 @@ export default defineNuxtPlugin(async () => {
     },
   )
 
-  // a payment made in another tab or on another device reaches this tab only through a fresh answer. an account on a server without payments never changes
-  document.addEventListener('visibilitychange', () => {
-    if (
-      document.visibilityState === 'visible' &&
-      subscription.value?.providers.length !== 0
-    ) {
+  // a paid account learns of changes made elsewhere, such as a cancelled subscription, when the tab becomes visible again. without payments, nothing changes
+  const visibility = useDocumentVisibility()
+  watch(visibility, (value) => {
+    if (value === 'visible' && subscription.value?.providers.length !== 0) {
       refreshSubscription().catch((err) =>
         console.error('Failed to load the subscription', err),
       )
     }
   })
+
+  // while the account is unpaid, the server pushes a payment made elsewhere as soon as it is credited
+  watch(
+    () =>
+      visibility.value === 'visible' && subscription.value?.paid === false
+        ? (session.value ?? lockedSession.value)?.userId
+        : undefined,
+    (userId, _, onCleanup) => {
+      if (userId) {
+        onCleanup(followSubscription(userId))
+      }
+    },
+    { immediate: true },
+  )
 
   watch(subscription, (value) => {
     if (value?.active && engine.status.accountInactive) {

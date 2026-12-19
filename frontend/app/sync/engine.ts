@@ -117,7 +117,9 @@ const DEBOUNCE = 100
 /**
  * First reconnection delay in ms
  */
-const DEFAULT_RETRY_DELAY = Duration.fromObject({ seconds: 1 }).toMillis()
+export const DEFAULT_RETRY_DELAY = Duration.fromObject({
+  seconds: 1,
+}).toMillis()
 /**
  * Maximum reconnection delay in ms
  */
@@ -145,7 +147,7 @@ const SETTLE_TIMEOUT = Duration.fromObject({ seconds: 30 }).toMillis()
  *
  * @param base First delay in ms, doubled on every failure
  */
-function backoff(attempts: number, base: number): number {
+export function backoff(attempts: number, base: number): number {
   if (attempts === 0) {
     return 0
   }

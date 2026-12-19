@@ -12,7 +12,7 @@ import {
   type StoreName,
 } from '../lib/shared'
 import { createSession, IssuedSession } from '../sessions/sessions.service'
-import { toSyncError } from '../sync/engine'
+import { CLIENT_LEFT, toSyncError } from '../sync/engine'
 import { Row } from '../sync/types'
 import {
   AccountKeys,
@@ -34,6 +34,7 @@ import {
   setStorageLimit as setAccountStorageLimit,
   StaleRowError,
   takeProof as takeAccountProof,
+  watchPayment,
 } from './users.service'
 import {
   accountActive,
@@ -85,6 +86,11 @@ interface CurrentUser extends Payment {
    */
   stores: StoreName[]
 }
+
+/**
+ * A message the client never sends
+ */
+interface NoMessage {}
 
 interface PublishedKeysParams {
   id: string
@@ -300,21 +306,51 @@ export const getCurrent = api(
     if (!payment) {
       throw APIError.notFound('user not found')
     }
-    const now = new Date()
-    return {
-      ...payment,
-      active: accountActive(payment.activeUntil, now),
-      paid: paidUp(payment.paidUntil, now),
-      readable: accountReadable(
-        payment.activeUntil,
-        payment.readableUntil,
-        now,
-      ),
-      providers: PROVIDERS.filter(providerConfigured),
-      stores: STORES.filter(storeConfigured),
-    }
+    return toCurrentUser(payment)
   },
 )
+
+/**
+ * Send what the caller paid for, like `getCurrent`, then again each time it may have changed. The client opens it while the account is unpaid, so a payment made on another device unlocks the app at once
+ */
+export const watchCurrent = api.streamInOut<NoMessage, CurrentUser>(
+  { expose: true, auth: true, path: '/api/users/current/stream' },
+  async (stream) => {
+    // auth: true guarantees auth data
+    const { userID, sessionId } = getAuthData()!
+    // the incoming messages end when the client disconnects
+    const left = (async () => {
+      for await (const _ of stream) {
+        // nothing to read
+      }
+    })().catch(() => {})
+    try {
+      await watchPayment(
+        userID,
+        sessionId,
+        (payment) => stream.send(toCurrentUser(payment)),
+        left,
+      )
+    } catch (err) {
+      if (!(err instanceof Error && err.message === CLIENT_LEFT)) {
+        throw err
+      }
+    }
+    stream.close()
+  },
+)
+
+function toCurrentUser(payment: Payment): CurrentUser {
+  const now = new Date()
+  return {
+    ...payment,
+    active: accountActive(payment.activeUntil, now),
+    paid: paidUp(payment.paidUntil, now),
+    readable: accountReadable(payment.activeUntil, payment.readableUntil, now),
+    providers: PROVIDERS.filter(providerConfigured),
+    stores: STORES.filter(storeConfigured),
+  }
+}
 
 interface StorageLimitParams extends AdminParams {
   username: string

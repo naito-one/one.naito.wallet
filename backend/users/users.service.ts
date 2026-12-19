@@ -9,7 +9,13 @@ import {
 } from 'drizzle-orm'
 import { Duration } from 'luxon'
 import { randomInt } from 'node:crypto'
-import { db, type Executor } from '../db/database'
+import {
+  db,
+  ensureListening,
+  lostNotificationHandlers,
+  subscriber,
+  type Executor,
+} from '../db/database'
 import {
   deposits,
   importTemplates,
@@ -43,7 +49,7 @@ import { knownUsersSync } from '../sync/tables/knownUsers'
 import { userDomain } from '../sync/tables/domains'
 import { issuedWalletGrantsSync } from '../sync/tables/walletGrants'
 import { Caller, InvalidRowError, Row } from '../sync/types'
-import { paidUntil, paidUp, type Payment } from './payments'
+import { findSessionPayment, paidUntil, paidUp, type Payment } from './payments'
 import {
   cancelQueuedSubscriptions,
   queueCancellations,
@@ -700,4 +706,92 @@ export async function endPaidTime(username: string): Promise<boolean> {
   }
   await deleteTokensNow(tokenIds)
   return true
+}
+
+/**
+ * Postgres NOTIFY channel carrying the id of a user whose payment may have changed. Sent by the triggers of `0007_payment_changes.sql`
+ */
+const PAYMENT_CHANNEL = 'payment_changes'
+
+// the callbacks of every running `watchPayment`, by user id. a single listener calls them, so a notification costs one map lookup
+const paymentWatchers = new Map<string, Set<() => void>>()
+let paymentListenerAdded = false
+
+function addPaymentListener() {
+  if (paymentListenerAdded) {
+    return
+  }
+  paymentListenerAdded = true
+  subscriber.notifications.on(PAYMENT_CHANNEL, (({
+    userId,
+  }: {
+    userId: string
+  }) => {
+    for (const watcher of paymentWatchers.get(userId) ?? []) {
+      watcher()
+    }
+  }) as never)
+  lostNotificationHandlers.add(() => {
+    for (const watchers of paymentWatchers.values()) {
+      for (const watcher of watchers) {
+        watcher()
+      }
+    }
+  })
+}
+
+/**
+ * Call `send` with the payment of the account of the session `sessionId`, then again each time it may have changed. We stop when `stop` settles or the session has ended
+ *
+ * One read runs at a time. Changes that arrive during a read are covered by the next one, so the last message sent is always the latest payment
+ */
+export async function watchPayment(
+  userId: string,
+  sessionId: string,
+  send: (payment: Payment) => Promise<void>,
+  stop: Promise<void>,
+): Promise<void> {
+  let due = true
+  let stopped = false
+  let wake = () => {}
+  const watcher = () => {
+    due = true
+    wake()
+  }
+  void stop.then(() => {
+    stopped = true
+    wake()
+  })
+  // returns true once a read is due, false once we stop
+  const changed = async () => {
+    while (!due && !stopped) {
+      await new Promise<void>((resolve) => (wake = resolve))
+    }
+    return !stopped
+  }
+
+  addPaymentListener()
+  let watchers = paymentWatchers.get(userId)
+  if (!watchers) {
+    watchers = new Set()
+    paymentWatchers.set(userId, watchers)
+  }
+  watchers.add(watcher)
+  try {
+    while (await changed()) {
+      due = false
+      // listening before each read means the read sees any change we weren't notified of. it also listens again after the listener failed
+      await ensureListening(PAYMENT_CHANNEL)
+      const payment = await findSessionPayment(sessionId, db)
+      if (!payment) {
+        return
+      }
+      await send(payment)
+    }
+  } finally {
+    watchers.delete(watcher)
+    if (watchers.size === 0) {
+      paymentWatchers.delete(userId)
+    }
+  }
 }

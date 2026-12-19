@@ -1002,6 +1002,7 @@ export namespace users {
             this.setStorageLimit = this.setStorageLimit.bind(this)
             this.signup = this.signup.bind(this)
             this.takeProof = this.takeProof.bind(this)
+            this.watchCurrent = this.watchCurrent.bind(this)
         }
 
         /**
@@ -1150,6 +1151,15 @@ export namespace users {
             const resp = await this.baseClient.callTypedAPI("DELETE", `/api/users/proofs/${encodeURIComponent(code)}`, undefined, {headers})
             return await resp.json() as AccountStatus
         }
+
+        /**
+         * Say what the caller paid for each time it may have changed, the same way `getCurrent` does. The client opens it while the account isn't paid, so a payment made on another device unlocks it at once
+         * 
+         * The client never sends anything. We close the stream once the session ends
+         */
+        public async watchCurrent(): Promise<StreamInOut<void, CurrentUser>> {
+            return await this.baseClient.createStreamInOut(`/api/users/current/stream`)
+        }
     }
 }
 
@@ -1256,7 +1266,7 @@ export namespace lib {
 
     /**
      * literal unions, because Encore's parser can't read a type derived from a value in an API type
-     * a method paid through Payrexx is named like Payrexx's own identifier for it, which the payment page takes
+     * a method paid through Payrexx carries Payrexx's own identifier for it, so the payment page is created with that name
      */
     export type PaymentMethodName = "iban" | "cash" | "visa" | "mastercard" | "american-express" | "twint" | "alipay" | "wechat-pay" | "btcpay"
 

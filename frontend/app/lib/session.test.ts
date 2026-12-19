@@ -69,6 +69,7 @@ import {
   unwrapHeldGrants,
 } from './keyring'
 import { saveHomeSnapshot } from './homeSnapshot'
+import { followSubscription } from './subscription'
 import { recordFirstData, syncReminderDue } from './syncReminder'
 import { PRG, SCRYPT } from './crypto/primitives'
 import { MAX_CLOCK_SKEW } from './shared'
@@ -128,6 +129,9 @@ function fakeServer() {
   const tokens = new Map<string, string>()
   const replaced: users.ReplaceKeysParams[] = []
   let failure: unknown
+  // how many payment streams were opened, and who waits for that count to grow
+  let streamsOpened = 0
+  const streamWaiters = new Set<() => void>()
 
   function issue(userId: string) {
     const token = crypto.randomUUID()
@@ -181,6 +185,18 @@ function fakeServer() {
             cipherSuite: account.cipherSuite,
           }
         },
+        // closes at once without a message, as the server does when the handshake is refused or the session has ended
+        async watchCurrent() {
+          reach()
+          streamsOpened++
+          for (const waiter of streamWaiters) {
+            waiter()
+          }
+          return {
+            close() {},
+            async *[Symbol.asyncIterator]() {},
+          }
+        },
         async replaceKeys(params: users.ReplaceKeysParams) {
           reach()
           const account = byId(caller() ?? '')
@@ -229,6 +245,20 @@ function fakeServer() {
     client: client(),
     goOffline: () => {
       failure = new NetworkError(new TypeError('Failed to fetch'))
+    },
+    /**
+     * Resolves once `count` payment streams were opened in all
+     */
+    async untilStreamsOpened(count: number) {
+      while (streamsOpened < count) {
+        await new Promise<void>((resolve) => {
+          const waiter = () => {
+            streamWaiters.delete(waiter)
+            resolve()
+          }
+          streamWaiters.add(waiter)
+        })
+      }
     },
     /**
      * Answer every call with `error` from now on
@@ -767,6 +797,37 @@ describe('checkSession', () => {
 
     expect(session.value?.username).toBe(USERNAME)
     expect(loggedOutElsewhere.value).toBe(false)
+  })
+})
+
+describe('followSubscription', () => {
+  it('logs the user out when the payment stream closes because the session has ended', async () => {
+    await signup(USERNAME, PASSWORD)
+    // another device ended the session
+    server.tokens.clear()
+
+    const stop = followSubscription(session.value!.userId)
+    await new Promise<void>((resolve) => {
+      const stopWatching = watch(loggedOutElsewhere, (value) => {
+        if (value) {
+          stopWatching()
+          resolve()
+        }
+      })
+    })
+    stop()
+
+    expect(session.value).toBeNull()
+  })
+
+  it('keeps the session and opens the payment stream again when it closes while the session is valid', async () => {
+    await signup(USERNAME, PASSWORD)
+
+    const stop = followSubscription(session.value!.userId)
+    await server.untilStreamsOpened(2)
+    stop()
+
+    expect(session.value?.username).toBe(USERNAME)
   })
 })
 
