@@ -18,8 +18,8 @@ import { createInvite, type Invite } from './invites.service'
 // runs the invites against Postgres
 // each test commits, and deletes the accounts and invites it made
 
-vi.mock('../deposits/postfinance', () => ({
-  postFinanceConfigured: vi.fn(() => false),
+vi.mock('../deposits/payrexx', () => ({
+  payrexxConfigured: vi.fn(() => false),
   deleteToken: vi.fn(),
 }))
 

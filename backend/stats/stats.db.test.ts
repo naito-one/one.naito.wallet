@@ -3,7 +3,7 @@ import { DateTime } from 'luxon'
 import { afterAll, describe, expect, it } from 'vitest'
 import { db, subscriber, type Executor } from '../db/database'
 import { statsActive, statsFailures, statsRequests } from '../db/schema'
-import { PostFinanceError } from '../deposits/postfinance'
+import { PayrexxError } from '../deposits/payrexx'
 import { createFixtures } from '../sync/tables/fixtures'
 import {
   countFailure,
@@ -135,7 +135,7 @@ describe('flushStats', () => {
   it('counts a failure outside a request under the status of the provider that refused it, or 0', async () => {
     reportFailure(
       'Failed to charge a renewal',
-      new PostFinanceError('PostFinance answered 503', 503),
+      new PayrexxError('Payrexx answered 503', 503),
       at(4, 10),
     )
     countFailure(

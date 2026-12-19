@@ -10,11 +10,11 @@ import {
   vi,
 } from 'vitest'
 import { db, subscriber } from '../db/database'
-import { deleteToken } from '../deposits/postfinance'
+import { deleteToken } from '../deposits/payrexx'
 import {
   deposits,
   domainStorage,
-  postFinanceTokenDeletions,
+  payrexxTokenDeletions,
   sessions,
   users,
   walletGrants,
@@ -60,8 +60,8 @@ import { DateTime } from 'luxon'
 // runs the accounts against Postgres
 // each test commits and deletes what it wrote
 
-vi.mock('../deposits/postfinance', () => ({
-  postFinanceConfigured: vi.fn(),
+vi.mock('../deposits/payrexx', () => ({
+  payrexxConfigured: vi.fn(),
   deleteToken: vi.fn(),
 }))
 
@@ -416,9 +416,9 @@ async function recurringDeposit(userId: string): Promise<number> {
 
 async function queued(tokenIds: number[]) {
   const rows = await db
-    .select({ tokenId: postFinanceTokenDeletions.tokenId })
-    .from(postFinanceTokenDeletions)
-    .where(inArray(postFinanceTokenDeletions.tokenId, tokenIds))
+    .select({ tokenId: payrexxTokenDeletions.tokenId })
+    .from(payrexxTokenDeletions)
+    .where(inArray(payrexxTokenDeletions.tokenId, tokenIds))
   return rows.map((row) => row.tokenId)
 }
 
@@ -519,7 +519,7 @@ describe('endPaidTime', () => {
     expect(user!.paidUntil).toEqual(paidUntil)
   })
 
-  it('cancels the recurring payments of the account and deletes their PostFinance tokens', async () => {
+  it('cancels the recurring payments of the account and deletes their Payrexx tokens', async () => {
     const username = crypto.randomUUID()
     const userId = await fixtures.user({ username, paidUntil: new Date() })
     const tokenId = await recurringDeposit(userId)
@@ -566,7 +566,7 @@ describe('deleteAccount', () => {
     )
   })
 
-  it('deletes the PostFinance token of a recurring payment', async () => {
+  it('deletes the Payrexx token of a recurring payment', async () => {
     const userId = await fixtures.user()
     const tokenId = await recurringDeposit(userId)
 
@@ -576,12 +576,10 @@ describe('deleteAccount', () => {
     expect(await queued([tokenId])).toEqual([])
   })
 
-  it('deletes the account even when PostFinance fails, and keeps the token queued for the next try', async () => {
+  it('deletes the account even when Payrexx fails, and keeps the token queued for the next try', async () => {
     const userId = await fixtures.user()
     const tokenId = await recurringDeposit(userId)
-    vi.mocked(deleteToken).mockRejectedValueOnce(
-      new Error('PostFinance is down'),
-    )
+    vi.mocked(deleteToken).mockRejectedValueOnce(new Error('Payrexx is down'))
 
     try {
       expect((await deleteAccount(userId)).tokensDeleted).toBe(false)
@@ -592,8 +590,8 @@ describe('deleteAccount', () => {
       expect(await queued([tokenId])).toEqual([tokenId])
     } finally {
       await db
-        .delete(postFinanceTokenDeletions)
-        .where(eq(postFinanceTokenDeletions.tokenId, tokenId))
+        .delete(payrexxTokenDeletions)
+        .where(eq(payrexxTokenDeletions.tokenId, tokenId))
     }
   })
 })

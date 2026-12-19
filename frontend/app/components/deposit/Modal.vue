@@ -10,7 +10,7 @@ import {
   MONTHLY_PRICE,
   paidTime,
   PAYMENT_METHODS,
-  POSTFINANCE_MINIMUM,
+  PAYREXX_MINIMUM,
   RECURRING_INTERVALS,
   type PaymentMethodName,
 } from '~/lib/shared'
@@ -21,11 +21,14 @@ import {
   rememberOrder,
   subscription,
 } from '~/lib/subscription'
-import { btcpayCheckout, runAfterRedraw } from '~/utils'
+import { btcpayCheckout, payrexxCheckout, runAfterRedraw } from '~/utils'
 import Iban from './method/iban.vue'
 import Twint from './method/twint.vue'
-import PostfinancePay from './method/postfinance-pay.vue'
-import Card from './method/card.vue'
+import Visa from './method/visa.vue'
+import Mastercard from './method/mastercard.vue'
+import AmericanExpress from './method/american-express.vue'
+import Alipay from './method/alipay.vue'
+import WechatPay from './method/wechat-pay.vue'
 import Btcpay from './method/btcpay.vue'
 import Cash from './method/cash.vue'
 import type { Notice } from './Status.vue'
@@ -82,24 +85,39 @@ const methods = computed(
   () =>
     [
       {
-        id: 'iban',
-        component: Iban,
-        name: t('components.depositModal.method.iban.name'),
-      },
-      {
         id: 'twint',
         component: Twint,
         name: t('components.depositModal.method.twint.name'),
       },
       {
-        id: 'postfinance-pay',
-        component: PostfinancePay,
-        name: t('components.depositModal.method.postfinance-pay.name'),
+        id: 'wechat-pay',
+        component: WechatPay,
+        name: t('components.depositModal.method.wechat-pay.name'),
       },
       {
-        id: 'card',
-        component: Card,
-        name: t('components.depositModal.method.card.name'),
+        id: 'alipay',
+        component: Alipay,
+        name: t('components.depositModal.method.alipay.name'),
+      },
+      {
+        id: 'visa',
+        component: Visa,
+        name: t('components.depositModal.method.visa.name'),
+      },
+      {
+        id: 'mastercard',
+        component: Mastercard,
+        name: t('components.depositModal.method.mastercard.name'),
+      },
+      {
+        id: 'american-express',
+        component: AmericanExpress,
+        name: t('components.depositModal.method.american-express.name'),
+      },
+      {
+        id: 'iban',
+        component: Iban,
+        name: t('components.depositModal.method.iban.name'),
       },
       {
         id: 'btcpay',
@@ -130,8 +148,8 @@ function isMethodDisabled(id: PaymentMethodName): string | null {
     }
   } else {
     if (
-      provider !== 'postfinance' ||
-      (state.amount ?? 0) >= POSTFINANCE_MINIMUM / 100
+      provider !== 'payrexx' ||
+      (state.amount ?? 0) >= PAYREXX_MINIMUM / 100
     ) {
       return null
     } else {
@@ -168,7 +186,7 @@ type Schema = z.output<typeof formSchema.value>
 
 const state = reactive<Schema>({
   type: 'single',
-  amount: POSTFINANCE_MINIMUM / 100,
+  amount: PAYREXX_MINIMUM / 100,
   interval: 3,
   method: 'iban',
   accept: false,
@@ -216,7 +234,7 @@ const billedAmount = computed(() =>
 
 function reset() {
   state.type = 'single'
-  state.amount = POSTFINANCE_MINIMUM / 100
+  state.amount = PAYREXX_MINIMUM / 100
   state.interval = 3
   state.method = 'iban'
   state.accept = false
@@ -312,7 +330,7 @@ async function onSubmit() {
       window.location.href =
         state.method === 'btcpay'
           ? btcpayCheckout(created.link, locale.value)
-          : created.link
+          : payrexxCheckout(created.link, locale.value)
       return
     }
     emit('created', state.method, created.deposit)
@@ -434,7 +452,7 @@ async function onSubmit() {
               :text="
                 !isMethodDisabled(method.id)
                   ? method.name
-                  : `${method.name} - ${t(isMethodDisabled(method.id)!, { min: formatMoney(POSTFINANCE_MINIMUM / 100, 'CHF', 2, numberLocale) })}`
+                  : `${method.name} - ${t(isMethodDisabled(method.id)!, { min: formatMoney(PAYREXX_MINIMUM / 100, 'CHF', 2, numberLocale) })}`
               "
             >
               <!-- contrast((1-t)/(1+t)), brightness(1+t). The tooltip's sideOffset of -8 cancels the 16px p-4 padding and keeps UTooltip's default 8px gap from the logo -->
@@ -482,7 +500,7 @@ async function onSubmit() {
           arrow
           :text="`${t(
             `components.depositModal.method.${state.method}.name`,
-          )} - ${isMethodDisabled(state.method) ? t(isMethodDisabled(state.method)!, { min: formatMoney(POSTFINANCE_MINIMUM / 100, 'CHF', 2, numberLocale) }) : ''}`"
+          )} - ${isMethodDisabled(state.method) ? t(isMethodDisabled(state.method)!, { min: formatMoney(PAYREXX_MINIMUM / 100, 'CHF', 2, numberLocale) }) : ''}`"
         >
           <UButton
             type="submit"

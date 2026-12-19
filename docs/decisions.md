@@ -252,31 +252,29 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 ### Payments
 
-**Charging the payer the fee of their payment method.** Swiss price display law requires a surcharge for one method to be announced before the payer picks it. naito.one pays the fees instead, and every centime paid is credited.
+**Charging the payer the fee of their payment method.** Payrexx's fees differ by method, from 1.25 % + CHF 0.18 for TWINT to 3.50 % + CHF 0.30 for Alipay. Swiss price display law requires a surcharge for one method to be announced before the payer picks it. naito.one pays the fees instead, and every centime paid is credited. The app doesn't show the fees either, since the payer pays the same with every method.
 
-**Showing a fee per method.** It steered payers towards the cheaper methods while their fees differed. PostFinance Checkout charges every method the same, so the page no longer shows one.
+**A subscription Payrexx manages.** Payrexx charges a subscription the same amount at each interval. A renewal here charges the price of the day, and moves to the shortest interval offered after a price drop. So we have Payrexx save the payment method as a token, charge the renewals ourselves and handle cancelling ourselves.
 
-**A subscription the provider manages.** PostFinance Checkout only stores payment methods as tokens, and has no page where a payer manages a subscription. We charge the renewals and handle cancelling ourselves. **Its charge flows** were rejected too: they need levels configured in the space, and only move the retries there.
+**Recurring payments by Alipay or WeChat Pay.** Payrexx can't save either as a token, so nothing could charge a renewal. Recurring payments are by card, by TWINT, or by a standing order the user sets up at their bank.
 
-**Recurring payments by TWINT or PostFinance Pay.** PostFinance creates a token for both, but charging one fails with "No applicable connector". Recurring payments are by card, or by a standing order the user sets up at their bank, until PostFinance confirms these tokens can be charged.
+**Letting the payer pick the method on Payrexx's payment page.** Our page asks for the method, and the payment page offers only that one. The list of methods stays in the app's hands, along with the strings that describe them. We name each method the way Payrexx does, so the name goes to the payment page as it is.
 
-**Letting the payer pick the method on PostFinance's payment page.** Our page asks for the method, and the payment page offers only the space's method configurations of that payment method. The list of methods stays in the app's hands, along with the strings that describe them.
+**Trusting what the webhook's body says about a payment.** Payrexx sends a delivery again for days, so one can say `confirmed` about a payment refunded since. We read the transaction back from Payrexx, and take two things from the body: the transaction's id, and the token it created or charged, which a read of the transaction doesn't return. The payment page names the token too, so a recurring deposit whose first payment is delivered without one reads it there. **Dropping the signature check, since we read the transaction back**: a payer could then post their own transaction id after its row left `payrexx_transactions`, and we would refund a payment we credited. They could also name someone else's token beside a payment of their own, and their renewals would charge it.
 
-**Trusting the webhook's body.** It holds no amount and no reference, so we read the transaction back from PostFinance and ignore the body's state. **Dropping the signature check, since we read the transaction back**: a payer could then post their own transaction id after its row left `postfinance_transactions`, and we would refund a payment we credited.
+**Answering a delivery with a 500 when Payrexx refuses a call for good**, such as the refund of a payment that can't be refunded. Payrexx would send the delivery again for days and refuse the call each time. We log it and answer 200. **Doing the same when Payrexx can't find the delivery's own transaction**: it has just told us about the transaction, so it will find it later, and a 200 would lose the payment. The exception is a delivery about a token itself that Payrexx no longer finds: we deleted that token, and we act on a token through its charges, so we answer 200.
 
-**Answering a delivery PostFinance refused for good with a 500**, such as a transaction of another space. PostFinance would retry until it deactivates the listener, which stops every credit. We log it and answer 200.
+**An advisory lock around the renewal run**, like the cleanup's. Each charge calls Payrexx outside any database transaction, so a lock would have to be held on a connection for the whole run. Each deposit is claimed with a compare-and-set on `next_charge_on` instead, so any number of nodes can run the scheduler. **A cron job of the infrastructure** was rejected for the same reason as the cleanup's: the timer works on any host, and the claim already makes several nodes safe.
 
-**An advisory lock around the renewal run**, like the cleanup's. Each charge calls PostFinance outside any database transaction, so a lock would have to be held on a connection for the whole run. Each deposit is claimed with a compare-and-set on `next_charge_on` instead, so any number of nodes can run the scheduler. **A cron job of the infrastructure** was rejected for the same reason as the cleanup's: the timer works on any host, and the claim already makes several nodes safe.
-
-**Charging again while the last charge is still under way.** A token charge that is still `PROCESSING` may yet succeed, so a second charge could charge the payer twice. The scheduler reads the last charge first, credits it if it was fulfilled, and waits for the next try while it is under way. After the last try it gives up even while a charge is under way: it deletes the token and the deposit, and a charge that still reaches `FULFILL` matches no deposit and is refunded.
+**Charging again while the last charge is still under way.** Payrexx answers a token charge once the payment method accepted or declined it. We store the charge's transaction before reading how it ended, and a charge that is neither `confirmed` nor failed may yet arrive, so a second charge could charge the payer twice. The scheduler reads the last charge first, credits it if it arrived, and waits for the next try while it is under way. After the last try it gives up even while a charge is under way: it deletes the token and the deposit, and a charge that still arrives matches no deposit and is refunded. **Storing the charge whatever the deposit became meanwhile**: the charge's webhook can credit the deposit before we store it, and the deposit would keep a charge it no longer waits for, which its next renewal would read instead of charging. We store it only while the deposit still waits for the try we claimed.
 
 **Spending every missed try at once after the scheduler was down.** The next try is the first retry day after today, counted from the due day, so a scheduler down for days charges once and waits.
 
-**Reversing the credit of a chargeback.** The credit stays, as for any dispute, and the payment policy names a contact address for disputes. A refund the payer started deletes its token and the deposit holding it, so the card is never charged again.
+**Reversing the credit of a chargeback.** The credit stays, as for any dispute, and the payment policy names a contact address for disputes. A payment Payrexx reports as `chargeback` or `disputed` deletes the token and the deposit of its reference, so the payer is never charged again.
 
-**Test mode without the provider's secrets**, which credited every payment at once in a development environment. A server without a payment provider lets every account sync for free, so nothing there could pay anyway. Trying payments needs the test space's secrets.
+**Test mode without the provider's secrets**, which credited every payment at once in a development environment. A server without a payment provider lets every account sync for free, so nothing there could pay anyway. Trying payments needs the secrets of a Payrexx instance in test mode.
 
-**Granting free time through an invite.** Invites let testers into the test version, whose test space takes test cards, so they go through the same payments as everyone. A self-hosted server without a payment provider lets every account sync for free anyway.
+**Granting free time through an invite.** Invites let testers into the test version, whose Payrexx instance takes test cards, so they go through the same payments as everyone. A self-hosted server without a payment provider lets every account sync for free anyway.
 
 **Locking a username across `users` and `signup_invites`**, so a signup without an invite and the creation of an invite for the same username can't both pass. The signup has to pick that exact username in the same instant, and on a closed server it can't sign up at all. The invited signup would then fail on a taken username and keep its invite.
 
@@ -286,7 +284,7 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Crediting 30 days per `MONTHLY_PRICE`.** A 6-month renewal that arrives on time would then drift away from the day `paidUntil` ends. Whole months are calendar months in UTC, clamped to the end of a shorter month; only the remainder counts in days. The clamp still moves a date past the 28th back by up to 3 days, such as 31 August to 28 February to 28 August, which the grace period absorbs.
 
-**Storing what the user chose: a kind, a method and an amount.** The server credits what arrives, so the choice changes nothing it does, and each field is one more fact a database dump holds about the payer. The method and amount of a payment through PostFinance go to it with the payment page and are not stored. `recurringInterval` is the one choice the server keeps, because it decides whether the deposit outlives its credit, and when the cleanup gives up on it. A recurring card deposit also keeps its token id, which renewals charge.
+**Storing what the user chose: a kind, a method and an amount.** The server credits what arrives, so the choice changes nothing it does, and each field is one more fact a database dump holds about the payer. The method and amount of a payment through Payrexx go to it with the payment page and are not stored. `recurringInterval` is the one choice the server keeps, because it decides whether the deposit outlives its credit, and when the cleanup gives up on it. A recurring card or TWINT deposit also keeps its token id, which renewals charge.
 
 **Selling lifetime accounts, and taking donations.** Kept plain and simple: every payment buys time in proportion to its amount, so crediting has one rule and every payment is a sale.
 
@@ -300,23 +298,29 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **One recurring deposit per user.** A user may run several, since they can list and cancel each one. A limit would need a unique index and a refusal for something the user can do anyway with a second standing order at their bank.
 
-**Checking with PostFinance before cancelling a recurring deposit whose payment page may have been paid**, because its first payment would carry the token to delete. The webhook refunds a fulfilled payment that matches no deposit and deletes its token, which covers that case without another call.
+**Checking with Payrexx before cancelling a deposit whose payment page may have been paid**, because its first payment would carry the token to delete. Cancelling deletes the page, which Payrexx refuses once it was paid. The webhook then deletes the token of a payment that matches no deposit and refunds it, which covers that case without another call. The deposit stays locked while we cancel it, so a payment being credited at that moment finishes first, and its token is deleted with the deposit.
 
 **Deleting a recurring deposit a fixed time after its last payment.** Intervals run from 3 months to 3 years, so one fixed time would either delete a running 3-year deposit or keep a dead 3-month one for years. The deposit stores its interval and the day it was last credited instead, and the cleanup deletes it 90 days after its next charge was due.
 
 **Crediting exactly what arrived, to the millisecond.** A first payment would then set a paid-until date that points at its entry in the books. Rounding up to UTC midnight and adding 0 to 9 random days spreads it over about 10 days of payments. A larger range would hand out more free time without hiding much more.
 
-**Keeping accounting records in the database.** PostFinance's records hold the VAT details of its payments, and the books kept outside the service hold the bank and cash ones, where an unknown country is accepted. A table of our own would only duplicate them, and give a database dump more to match a paid-until date against.
+**Keeping accounting records in the database.** Payrexx's records hold the VAT details of its payments, and the books kept outside the service hold the bank and cash ones, where an unknown country is accepted. A table of our own would only duplicate them, and give a database dump more to match a paid-until date against.
 
-**Storing whether a deposit goes through a payment provider, or by which method.** Crediting needs only the transaction id, whichever way the money arrived, and every deposit nobody pays is deleted by the same rule. The list of a user's deposits still tells provider deposits apart, to offer payment instructions only for the others, because only a PostFinance deposit ever holds a `chargeTransactionId` or a `tokenId`, and only a BTCPay one an `invoiceId`. It can't tell bank from cash, so it offers both for a single deposit, and only bank for a recurring one, since cash can't be sent at an interval.
+**Storing whether a deposit goes through a payment provider, or by which method.** Crediting needs only the transaction id, whichever way the money arrived, and every deposit nobody pays is deleted by the same rule. The list of a user's deposits still tells provider deposits apart, to offer payment instructions only for the others, because only a Payrexx deposit ever holds a `gatewayId` or a `tokenId`, and only a BTCPay one an `invoiceId`. It can't tell bank from cash, so it offers both for a single deposit, and only bank for a recurring one, since cash can't be sent at an interval.
 
 **Telling a paid recurring deposit from an unpaid one by the columns it already has.** A card deposit holds a token once its first payment is credited, but crediting a bank deposit only moves `updatedOn`, which also holds its creation day. So `credited` stores the fact. Until it is set, the first payment is due on the creation day, which the list shows and the cleanup deletes by, like a single deposit. A timestamp of the first credit would say more than the list needs.
 
 **Storing when a deposit was created, and when it was credited, to the millisecond.** The cleanup only needs the UTC day the deposit was created or a recurring one was last credited, so `updatedOn` holds that day and nothing more. A timestamp would point at the payment's entry in the books more precisely.
 
-**Remembering the transaction a recurring deposit was last credited for**, to recognise a retried webhook. A single deposit is deleted on credit, so its retry would match nothing and be refunded. `postfinance_transactions` records every PostFinance transaction we handled instead, whatever it matched, and holds no link to a user. A concurrent delivery of the same transaction waits on its primary key. The rows go after 30 days, and we ignore a transaction completed longer ago and log it for an admin, since its row may be gone. The renewal scheduler settles through the same table, so a charge it credited is not credited again by its webhook.
+**Remembering the transaction a recurring deposit was last credited for**, to recognise a retried webhook. A single deposit is deleted on credit, so its retry would match nothing and be refunded. `payrexx_transactions` records every Payrexx transaction we handled instead, whatever it matched, and holds no link to a user. A concurrent delivery of the same transaction waits on its primary key. The rows go after 30 days, and we ignore a transaction made longer ago and log it for an admin, since its row may be gone. The renewal scheduler settles through the same table, so a charge it credited is not credited again by its webhook.
 
-**Answering a delivery as handled when deleting the token of a refunded payment fails.** The token would stay chargeable. The refund carries an `externalId` naming the transaction, so PostFinance's retry refunds nothing twice and deletes the token again.
+**Refunding a payment that matches no deposit before deleting its token.** If only the refund went through, the retried delivery would find nothing left to refund, and nothing would lead it back to the token, which would stay chargeable. We delete the token first. Payrexx makes a refund a transaction of its own and leaves the payment `confirmed`, so we refund what the payment says is left of it, and a retry after either call refunds nothing twice.
+
+**Waiting for Payrexx to say that a payment page expired.** It sends nothing when a page expires unpaid, or when the payer leaves it without trying to pay. A payer who cancels on the page is sent back to the app, which cancels the deposit as the user could from the list. A payer who closes the page never comes back, so a page takes a payment for 24 hours, and the cleanup deletes a deposit still holding a page created on a day that ended more than 24 hours ago. A payment that fails for good on the page, such as a declined card, does come through the webhook, which deletes the deposit and the page at once.
+
+**Handling every payment the Payrexx instance tells us about.** An instance sends each payment to every webhook it has, and we refund a payment that matches no deposit, so two environments on one instance would refund each other's payments. Production ignores a payment made in test mode, which a test card would otherwise get credited, and every other environment ignores a real one. Each environment still needs an instance of its own, since a payment provider is in test mode for the whole instance.
+
+**Keeping the deposits that hold a PostFinance token.** `token_id` and `charge_transaction_id` now hold Payrexx ids, and a renewal would charge whichever Payrexx token has the same number. The migration that moves to Payrexx deletes these deposits. Production held none.
 
 **Checking the account in a separate endpoint guard.** The sync engine already checks the session before every batch and every push, so `checkCaller` and `checkWriter` check it in the same query, and a session that ends cuts off an open stream. Reading needs `checkCaller`, which runs before every push and in `GET /api/wallets` and also requires `accountReadable`. Writing needs `checkWriter`, which also requires `accountActive`. So an account whose grace period ended neither uploads nor downloads until it pays again, or support opens a read window.
 
@@ -342,9 +346,9 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Deleting an account without its password.** The session is enough, as for everything else the account does. The settings page asks the user to type their username before it deletes anything, so a misclick can't. `DELETE /api/users/current` works whatever the account paid, deletes every wallet the account issued a grant on, for everyone who held it, then the account. Other holders learn it when their stream next reaches the server, and keep their local copy, which they can fork. **Keeping the shared wallets for the other holders** was rejected: the owner is the only one who can rotate a wallet, so it would stay unrotatable forever.
 
-**Letting a PostFinance failure stop an account deletion.** The user may be deleting the account because their password leaked, so nothing outside our control can block it. The token ids are copied into `postfinance_token_deletions` in the deletion's transaction, deleted at PostFinance right after it, and retried by the renewal timer while PostFinance fails. The client tells the user when the first try failed, so they can contact us to make sure the card is never charged again.
+**Letting a Payrexx failure stop an account deletion.** The user may be deleting the account because their password leaked, so nothing outside our control can block it. The token ids are copied into `payrexx_token_deletions` in the deletion's transaction, deleted at Payrexx right after it, and retried by the renewal timer while Payrexx fails. The client tells the user when the first try failed, so they can contact us to make sure they are never charged again.
 
-**Taking crypto through PostFinance Checkout.** Anonymity is the reason to offer crypto at all, and a payment provider sees every payment it handles. Crypto goes through BTCPay Server, which we host ourselves.
+**Taking crypto through Payrexx.** Anonymity is the reason to offer crypto at all, and a payment provider sees every payment it handles. Crypto goes through BTCPay Server, which we host ourselves.
 
 **Lightning payments.** Boltz suspended its swaps on 2026-08-03 and its domain no longer resolves, which also broke Aqua and SamRock. BTCPay takes on-chain Bitcoin only. If users ask for Lightning, `btcpay-switch ln phoenixd` adds it.
 
@@ -566,23 +570,30 @@ Things the design does not defend against, or pays for, on purpose. None of thes
 
 **wallet-spa's lost signs and links are guessed.** Its own budgetbakers import dropped the sign of every planned payment, so a planned payment takes the sign of its latest record, and without one it is income under `Income` and an expense elsewhere. The same import stored the first half of a transfer in the second half's `plannedId`, so a `plannedId` naming a record is read as the transfer's counterpart. wallet-spa never stored which occurrence a record validated, so each validated occurrence takes the record nearest its date; pairing in date order shifts every later pair as soon as one occurrence was validated without a record. An occurrence validated without a record shows as due again.
 
+**A renewal charge whose answer never reaches us can be charged a second time.** Charging a token is one call to Payrexx, and Payrexx can't be asked for the transactions of a reference. The charge's webhook still credits it and moves the next charge a full interval ahead. Only if that webhook also fails until the next try, a day later, does the scheduler charge again. Both charges are then credited.
+
+**A payment whose webhook is a day late can find its deposit gone.** The cleanup deletes a deposit once its payment page has expired, one to two days after the page was created. Payrexx's later deliveries are a day apart, so after an outage of several hours a payment made on the page can arrive after that. It then matches no deposit and is refunded.
+
 ---
 
 ## Open questions
 
-### Unverified PostFinance Checkout behaviour
+### Unverified Payrexx behaviour
 
-Everything else was tested against the PostFinance test space. These were not:
+Everything else was tested against a Payrexx instance in test mode. These were not:
 
-1. The format of a webhook signing key, presumably base64 DER SPKI, and of the signature, presumably DER as Java's `SHA256withECDSA` makes. The tests sign with a key pair of their own, so check both on `dev` once the webhook is deployed.
-2. How long PostFinance retries a webhook delivery. The design doesn't depend on it.
-3. Whether the payment page can ask for the payer's country, which the VAT return needs.
-4. Whether TWINT and PostFinance Pay tokens can be charged once PostFinance enables something on the contract.
-5. Whether a real chargeback arrives as a customer-initiated refund. A simulated `CUSTOMER_INITIATED_MANUAL` refund on the test space did.
-6. The final state of a declined token charge, `FAILED` or `DECLINE`. The scheduler retries after either.
-7. That a signing key id is a UUID. The webhook refuses any other id without asking PostFinance.
+1. The webhook itself. Payrexx documents the signature as the lowercase hex HMAC-SHA256 of the raw body. It documents a delivery's `transaction.preAuthorizationId` as the id of the token, for a token and for a charge on one, and as left out for any other payment. The tests sign and build deliveries of their own, so check both on `dev` once the webhook is deployed. A delivery without the token still credits a first payment, whose token we then read from the page. It leaves on file the token of a failed payment, and of a payment that matches no deposit.
+2. Whether a chargeback changes the status of the payment's transaction or arrives as a transaction of its own, as a refund does. Both carry the deposit's reference, which is all the webhook uses.
+3. The status of a payment the payer abandons midway, and whether it leaves a token. Nothing would delete that token once the cleanup deletes the deposit. Leaving the page before trying to pay creates no transaction.
+4. Whether a token charge can answer with a status that is not final. In test mode Visa, TWINT and American Express all answered `confirmed`. The scheduler waits on a charge that is neither `confirmed` nor failed.
+5. Whether charging TWINT and American Express tokens needs anything enabled on the contract in production.
+6. Whether Alipay and WeChat Pay payments can be refunded through the API.
+7. What Payrexx records about the payer's country besides the card's, which the VAT return needs.
+8. What Payrexx keeps of a payment method once we delete its token.
+9. What a payment page does once its 24 hours have passed. Payrexx documents that it starts no payment and sends the payer back to the app, and that a payment started before then still completes.
+10. Whether `/<language>/` before the query of a payment page's link opens the page in that language. Payrexx's PHP SDK builds the link that way.
 
-**Signing key ids posted by anyone.** The webhook endpoint is public, and an unknown key id makes us ask PostFinance for it. After a failed fetch we fetch no key for 10 seconds, so posting random key ids can't spend the API's rate limit. Someone posting them continuously holds that pause closed: a real delivery signed with a key we don't hold yet gets a 500, and PostFinance retries it later. Open: whether that is worth a better defence.
+**The payment page asks a card payer for an email address**, and nothing removes the field. TWINT is not asked. In test mode Payrexx emailed the payer nothing. It emailed the address of the instance's account a notice of each payment, each charge on a token and each refund. A notice shows Payrexx's id of the transaction, not our reference, and names the email address of a card payer. Open: whether Payrexx emails the payer a confirmation outside test mode, and for which methods. Until we know, the app keeps showing its own confirmation after a payment, which is the only receipt that carries our transaction id.
 
 ### Duplicate link rows
 

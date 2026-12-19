@@ -19,9 +19,9 @@
     }
   ],
   "secrets": {
-    "PostFinanceSpaceId": { "$env": "POSTFINANCE_SPACE_ID" },
-    "PostFinanceUserId": { "$env": "POSTFINANCE_USER_ID" },
-    "PostFinanceAuthKey": { "$env": "POSTFINANCE_AUTH_KEY" },
+    "PayrexxInstance": { "$env": "PAYREXX_INSTANCE" },
+    "PayrexxApiKey": { "$env": "PAYREXX_API_KEY" },
+    "PayrexxWebhookKey": { "$env": "PAYREXX_WEBHOOK_KEY" },
     "BTCPayUrl": { "$env": "BTCPAY_URL" },
     "BTCPayStoreId": { "$env": "BTCPAY_STORE_ID" },
     "BTCPayApiKey": { "$env": "BTCPAY_API_KEY" },

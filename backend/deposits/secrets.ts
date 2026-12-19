@@ -3,19 +3,19 @@ import { secret } from 'encore.dev/config'
 // one module, so tests replace every secret at once
 
 /**
- * The PostFinance Checkout space that takes the payments
+ * Name of the Payrexx instance that takes the payments. It is the subdomain of its `payrexx.com` address
  */
-export const PostFinanceSpaceId = secret('PostFinanceSpaceId')
+export const PayrexxInstance = secret('PayrexxInstance')
 
 /**
- * The id of the PostFinance Checkout application user we call the API as
+ * API key of the Payrexx instance. Payrexx shows it under "API & Plugins"
  */
-export const PostFinanceUserId = secret('PostFinanceUserId')
+export const PayrexxApiKey = secret('PayrexxApiKey')
 
 /**
- * The application user's authentication key, as PostFinance shows it, in base64
+ * Signing key of the Payrexx instance's webhook. Payrexx signs each delivery with it
  */
-export const PostFinanceAuthKey = secret('PostFinanceAuthKey')
+export const PayrexxWebhookKey = secret('PayrexxWebhookKey')
 
 /**
  * Base URL of the BTCPay Server that takes Bitcoin payments, without a trailing slash, such as `https://pay.naito.one`

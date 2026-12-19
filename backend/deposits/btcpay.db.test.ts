@@ -50,8 +50,8 @@ vi.mock('../stats/stats.service', async (importOriginal) => ({
   countFailure: vi.fn(),
 }))
 
-vi.mock('./postfinance', () => ({
-  postFinanceConfigured: vi.fn(() => true),
+vi.mock('./payrexx', () => ({
+  payrexxConfigured: vi.fn(() => true),
   deleteToken: vi.fn(),
 }))
 

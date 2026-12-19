@@ -340,6 +340,21 @@ export function btcpayCheckout(link: string, locale: string): string {
 }
 
 /**
+ * Our locale codes a Payrexx payment page can be shown in. Payrexx uses the same codes
+ */
+const PAYREXX_LANGUAGES = ['en', 'de', 'fr', 'es']
+
+/**
+ * Add the language of the given locale to the link of a Payrexx payment page. A locale Payrexx doesn't have gets English
+ */
+export function payrexxCheckout(link: string, locale: string): string {
+  const url = new URL(link)
+  // the link's path is `/`, and the page it opens is named in the query
+  url.pathname = `/${PAYREXX_LANGUAGES.includes(locale) ? locale : 'en'}/`
+  return url.toString()
+}
+
+/**
  * Split a transaction id in groups of five digits. Groups are easier to copy by hand
  */
 export function formatTransactionId(transactionId: string): string {

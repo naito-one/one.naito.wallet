@@ -15,7 +15,7 @@ import {
   importTemplates,
   seenTips,
   knownUsers,
-  postFinanceTokenDeletions,
+  payrexxTokenDeletions,
   supportProofs,
   users,
   walletGrants,
@@ -358,9 +358,9 @@ export async function replaceKeys(
 /**
  * Delete the account of `userId`, with every wallet it issued a grant on. So a wallet it shared is deleted for everyone
  *
- * The PostFinance tokens of its deposits and its running Google Play subscriptions are queued, then deleted and cancelled. Nothing may stop a user from deleting their account, so what PostFinance or Google fail to delete or cancel stays queued for the renewal scheduler
+ * The Payrexx tokens of its deposits and its running Google Play subscriptions are queued, then deleted and cancelled. Nothing may stop a user from deleting their account, so what Payrexx or Google fail to delete or cancel stays queued for the renewal scheduler
  *
- * @returns Which of PostFinance and Google failed. The user may then have to ask us to stop their recurring payment, or cancel their subscription in Google Play
+ * @returns Which of Payrexx and Google failed. The user may then have to ask us to stop their recurring payment, or cancel their subscription in Google Play
  */
 export async function deleteAccount(
   userId: string,
@@ -373,7 +373,7 @@ export async function deleteAccount(
 }
 
 /**
- * Delete the account of `userId` through `executor`, like `deleteAccount`, but only queue its PostFinance tokens and Google Play subscriptions
+ * Delete the account of `userId` through `executor`, like `deleteAccount`, but only queue its Payrexx tokens and Google Play subscriptions
  *
  * @returns What we queued
  */
@@ -406,7 +406,7 @@ export async function removeAccount(
 }
 
 /**
- * Delete the deposits of `userId`, and queue the PostFinance tokens their renewals charge
+ * Delete the deposits of `userId`, and queue the Payrexx tokens their renewals charge
  *
  * A payment being credited finishes first. A payment arriving later matches no deposit, and is refunded
  *
@@ -425,7 +425,7 @@ async function cancelDeposits(
   )
   if (tokenIds.length > 0) {
     await executor
-      .insert(postFinanceTokenDeletions)
+      .insert(payrexxTokenDeletions)
       .values(tokenIds.map((tokenId) => ({ tokenId })))
       .onConflictDoNothing()
   }
@@ -433,11 +433,11 @@ async function cancelDeposits(
 }
 
 /**
- * Delete the queued `tokenIds` at PostFinance, once the change that queued them is committed
+ * Delete the queued `tokenIds` at Payrexx, once the change that queued them is committed
  *
  * The change is done, so a failure here must not fail the request. The renewal timer retries every queued token
  *
- * @returns False if PostFinance failed to delete one
+ * @returns False if Payrexx failed to delete one
  */
 async function deleteTokensNow(tokenIds: number[]): Promise<boolean> {
   try {

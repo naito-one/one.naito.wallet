@@ -167,7 +167,7 @@ export const deposits = p.pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     /**
-     * Digits the payer writes on the payment, and the `merchantReference` of its PostFinance transactions
+     * Digits the payer writes on the payment, and the `referenceId` of its Payrexx payment page and charges
      */
     transactionId: p.text('transaction_id').notNull().unique(),
     /**
@@ -184,9 +184,9 @@ export const deposits = p.pgTable(
       .notNull()
       .default(sql`(now() at time zone 'utc')::date`),
     /**
-     * The PostFinance token that renewals of a recurring card deposit charge. Stored by its first payment
+     * The Payrexx token, a transaction holding the saved payment method. Renewals of a recurring deposit charge it. Stored at its first payment
      *
-     * When the user cancels the deposit, we delete the token at once
+     * When the user cancels the deposit, we delete it at Payrexx at once
      */
     tokenId: p.bigint('token_id', { mode: 'number' }),
     /**
@@ -198,9 +198,13 @@ export const deposits = p.pgTable(
      */
     nextChargeOn: p.date('next_charge_on', { mode: 'string' }),
     /**
-     * The last PostFinance transaction we started for the deposit, for its payment page or a renewal charge. Cleared when a payment is credited
+     * The Payrexx transaction of the last renewal charge we started. Cleared when a payment is credited
      */
     chargeTransactionId: p.bigint('charge_transaction_id', { mode: 'number' }),
+    /**
+     * The deposit's payment page, a Payrexx Gateway. The first payment is made on it. Cleared when a payment is credited
+     */
+    gatewayId: p.bigint('gateway_id', { mode: 'number' }),
     /**
      * The BTCPay invoice the deposit is paid through. The invoice itself holds nothing that names the deposit
      */
@@ -210,7 +214,18 @@ export const deposits = p.pgTable(
 )
 
 /**
- * PostFinance transactions we already credited or refunded, so a retried webhook delivery or a renewal changes nothing. Never linked to a user
+ * Payrexx transactions we already credited or refunded, so a retried webhook delivery or a renewal changes nothing. Never linked to a user
+ */
+export const payrexxTransactions = p.pgTable('payrexx_transactions', {
+  id: p.bigint({ mode: 'number' }).primaryKey(),
+  handledAt: p
+    .timestamp('handled_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+})
+
+/**
+ * No longer used. A rolling update migrates while the release before this one still runs, so the table stays for one release
  */
 export const postFinanceTransactions = p.pgTable('postfinance_transactions', {
   id: p.bigint({ mode: 'number' }).primaryKey(),
@@ -238,7 +253,14 @@ export const btcpayInvoices = p.pgTable('btcpay_invoices', {
 })
 
 /**
- * PostFinance tokens of deleted accounts, which the cleanup still has to delete at PostFinance. Never linked to a user
+ * Tokens of deleted accounts that the renewal timer still has to delete at Payrexx. Never linked to a user
+ */
+export const payrexxTokenDeletions = p.pgTable('payrexx_token_deletions', {
+  tokenId: p.bigint('token_id', { mode: 'number' }).primaryKey(),
+})
+
+/**
+ * No longer used. A rolling update migrates while the release before this one still runs, so the table stays for one release
  */
 export const postFinanceTokenDeletions = p.pgTable(
   'postfinance_token_deletions',

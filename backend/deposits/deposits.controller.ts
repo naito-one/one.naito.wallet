@@ -8,17 +8,17 @@ import {
   createDeposit,
   creditManualDeposit,
   handleBTCPayWebhook,
-  handlePostFinanceWebhook,
+  handlePayrexxWebhook,
   listDeposits,
   type CreatedDeposit,
   type DepositRequest,
   type DepositView,
 } from './deposits.service'
 import { BTCPayError } from './btcpay'
-import { PostFinanceError } from './postfinance'
+import { PayrexxError } from './payrexx'
 
 /**
- * Largest webhook body we read. PostFinance's and BTCPay's bodies are a few hundred bytes
+ * Largest webhook body we read. Payrexx's bodies are a few kilobytes, BTCPay's a few hundred bytes
  */
 const MAX_WEBHOOK_BODY = 64 * 1024
 
@@ -48,7 +48,7 @@ async function orUnavailable<T>(promise: Promise<T>): Promise<T> {
   try {
     return await promise
   } catch (err) {
-    if (err instanceof PostFinanceError || err instanceof BTCPayError) {
+    if (err instanceof PayrexxError || err instanceof BTCPayError) {
       throw APIError.unavailable('the payment provider is unavailable')
     }
     throw err
@@ -58,7 +58,7 @@ async function orUnavailable<T>(promise: Promise<T>): Promise<T> {
 /**
  * Start a payment (docs/security-whitepaper.md, Section 9)
  *
- * A payment through PostFinance or BTCPay also returns the page to pay on
+ * A payment through Payrexx or BTCPay also returns the page to pay on
  */
 export const create = api(
   { expose: true, auth: true, method: 'POST', path: '/api/deposits' },
@@ -87,7 +87,7 @@ export const list = api(
 )
 
 /**
- * Cancel one of the caller's deposits, delete the PostFinance token its renewals charge, and mark its BTCPay invoice invalid
+ * Cancel one of the caller's deposits, delete the Payrexx token its renewals charge and its Payrexx payment page, and mark its BTCPay invoice invalid
  */
 export const cancel = api(
   { expose: true, auth: true, method: 'DELETE', path: '/api/deposits/:id' },
@@ -108,14 +108,14 @@ export const cancel = api(
 )
 
 /**
- * PostFinance's webhook for transactions and refunds. Step 6.2 of docs/self-hosting.md sets up its listeners
+ * Payrexx's webhook for transactions. The README's "Local secrets and settings" sets it up
  *
  * Raw, so we can check the signature over the body exactly as sent
  */
-export const postFinanceWebhook = api.raw(
-  { expose: true, method: 'POST', path: '/api/deposits/postfinance' },
+export const payrexxWebhook = api.raw(
+  { expose: true, method: 'POST', path: '/api/deposits/payrexx' },
   (req, resp) =>
-    answerWebhook(req, resp, 'x-signature', handlePostFinanceWebhook),
+    answerWebhook(req, resp, 'x-webhook-signature', handlePayrexxWebhook),
 )
 
 /**

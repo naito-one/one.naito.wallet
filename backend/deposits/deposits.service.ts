@@ -9,20 +9,19 @@ import {
   type SQL,
 } from 'drizzle-orm'
 import { DateTime, Duration } from 'luxon'
-import { createHmac, verify } from 'node:crypto'
+import { createHmac } from 'node:crypto'
 import { db, type Executor } from '../db/database'
 import {
   btcpayInvoices,
   deposits,
-  postFinanceTokenDeletions,
-  postFinanceTransactions,
+  payrexxTokenDeletions,
+  payrexxTransactions,
   users,
 } from '../db/schema'
 import { PRG, sameSecret } from '../lib/crypto'
 import { creditedPaidUntil } from '../lib/paidUntil'
 import {
   depositAllowed,
-  isUuid,
   MONTHLY_PRICE,
   normalizeTransactionId,
   paidTime,
@@ -32,17 +31,17 @@ import {
   type PaymentMethodName,
 } from '../lib/shared'
 import {
-  createCharge,
+  charge,
   createPaymentPage,
+  deletePaymentPage,
   deleteToken,
-  PostFinanceError,
-  processCharge,
-  readRefund,
+  PayrexxError,
+  readPageToken,
   readTransaction,
   refund,
-  webhookKey,
-  type PostFinanceTransaction,
-} from './postfinance'
+  takesTestPayments,
+  type PayrexxTransaction,
+} from './payrexx'
 import {
   BTCPayError,
   btcpayConfigured,
@@ -53,7 +52,7 @@ import {
   type BTCPayInvoice,
 } from './btcpay'
 import { countFailure, reportFailure } from '../stats/stats.service'
-import { AdminToken, BTCPayWebhookSecret } from './secrets'
+import { AdminToken, BTCPayWebhookSecret, PayrexxWebhookKey } from './secrets'
 
 /**
  * Bytes of `PRG` per group of five digits of a transaction id
@@ -61,11 +60,9 @@ import { AdminToken, BTCPayWebhookSecret } from './secrets'
 const CHUNK_BYTES = 5
 
 /**
- * How long we remember a handled PostFinance transaction, in ms. We ignore a transaction completed longer ago, since it may have been handled already
+ * How long we remember a handled Payrexx transaction, in ms. We ignore a transaction made longer ago, since it may have been handled already
  */
-export const POSTFINANCE_RETENTION = Duration.fromObject({
-  days: 30,
-}).toMillis()
+export const PAYREXX_RETENTION = Duration.fromObject({ days: 30 }).toMillis()
 
 /**
  * How long we remember a handled BTCPay invoice after BTCPay stops watching it, in ms. BTCPay sends no event about an invoice it no longer watches
@@ -83,14 +80,14 @@ export const DEPOSIT_RETENTION = Duration.fromObject({ days: 90 }).toMillis()
 const RETRY_DAYS = [1, 3, 7]
 
 /**
- * Transaction states of a charge PostFinance is still processing
+ * Statuses of a Payrexx transaction that failed for good, such as a declined card
  */
-const UNDER_WAY = ['CONFIRMED', 'PROCESSING', 'AUTHORIZED', 'COMPLETED']
+const FAILED = ['declined', 'error', 'cancelled', 'expired']
 
 /**
- * Refund types of a reversal the payer started, such as a chargeback
+ * Statuses of a Payrexx transaction the payer took back through their bank
  */
-const REVERSALS = ['CUSTOMER_INITIATED_AUTOMATIC', 'CUSTOMER_INITIATED_MANUAL']
+const REVERSED = ['chargeback', 'disputed']
 
 export interface DepositRequest {
   /**
@@ -132,7 +129,7 @@ export interface DepositView {
    */
   expiresOn: string
   /**
-   * True for a payment through PostFinance or BTCPay
+   * True for a payment through Payrexx or BTCPay
    */
   provider: boolean
   /**
@@ -148,7 +145,7 @@ export interface DepositView {
 export interface CreatedDeposit {
   deposit: DepositView
   /**
-   * The PostFinance or BTCPay page to pay on. Null for a deposit an admin credits
+   * The Payrexx or BTCPay page to pay on. Null for a deposit an admin credits
    */
   link: string | null
 }
@@ -159,7 +156,7 @@ const viewColumns = {
   recurringInterval: deposits.recurringInterval,
   updatedOn: deposits.updatedOn,
   tokenId: deposits.tokenId,
-  chargeTransactionId: deposits.chargeTransactionId,
+  gatewayId: deposits.gatewayId,
   credited: deposits.credited,
   invoiceId: deposits.invoiceId,
 }
@@ -168,7 +165,7 @@ type ViewRow = Pick<typeof deposits.$inferSelect, keyof typeof viewColumns>
 
 function toView({
   tokenId,
-  chargeTransactionId,
+  gatewayId,
   invoiceId,
   ...deposit
 }: ViewRow): DepositView {
@@ -184,9 +181,8 @@ function toView({
     expiresOn: DateTime.fromISO(due, { zone: 'utc' })
       .plus(DEPOSIT_RETENTION)
       .toISODate()!,
-    // a bank or cash deposit never holds a PostFinance transaction or token, or a BTCPay invoice
-    provider:
-      tokenId !== null || chargeTransactionId !== null || invoiceId !== null,
+    // a bank or cash deposit never holds a Payrexx payment page or token, or a BTCPay invoice
+    provider: tokenId !== null || gatewayId !== null || invoiceId !== null,
     // a server may have unset `BTCPayUrl` after the deposit was created
     link:
       invoiceId !== null && btcpayConfigured() ? checkoutLink(invoiceId) : null,
@@ -216,7 +212,7 @@ export function generateTransactionId(): string {
  * Create a deposit for `userId`, and its payment page at the method's provider when `gateway` is given
  *
  * @returns `not_allowed` for an interval not offered, a gateway `depositAllowed` refuses, or a gateway for a method no provider takes.
- * @throws PostFinanceError or BTCPayError if the payment page can't be created. We keep no deposit then
+ * @throws PayrexxError or BTCPayError if the payment page can't be created. We keep no deposit then
  */
 export async function createDeposit(
   userId: string,
@@ -252,10 +248,10 @@ export async function createDeposit(
     })
     await db
       .update(deposits)
-      .set({ chargeTransactionId: page.id })
+      .set({ gatewayId: page.id })
       .where(eq(deposits.id, deposit.id))
     return {
-      deposit: toView({ ...deposit, chargeTransactionId: page.id }),
+      deposit: toView({ ...deposit, gatewayId: page.id }),
       link: page.link,
     }
   } catch (err) {
@@ -294,41 +290,48 @@ export async function listDeposits(userId: string): Promise<DepositView[]> {
 }
 
 /**
- * Delete the deposit `id` of `userId`, and the PostFinance token renewals charge
+ * Delete the deposit `id` of `userId`, the Payrexx token its renewals charge and its open Payrexx payment page
  *
- * An open PostFinance payment page stays payable until it expires. Its payment then matches nothing, so we refund it. A BTCPay invoice is marked invalid, so its checkout page stops taking payments
+ * A payment made on the page just before we delete it matches nothing, so we refund it. A BTCPay invoice is marked invalid, so its checkout page stops taking payments
  *
  * @returns `paying` for a BTCPay deposit whose invoice already received a payment, since we never refund Bitcoin
- * @throws PostFinanceError if PostFinance fails to delete the token, or BTCPayError if BTCPay fails to read or mark the invoice. We keep the deposit then
+ * @throws PayrexxError if Payrexx fails to delete the token or the page, or BTCPayError if BTCPay fails to read or mark the invoice. We keep the deposit then
  */
 export async function cancelDeposit(
   userId: string,
   id: string,
 ): Promise<'cancelled' | 'not_found' | 'paying'> {
   const owned = and(eq(deposits.id, id), eq(deposits.userId, userId))
-  const [deposit] = await db
-    .select({ tokenId: deposits.tokenId, invoiceId: deposits.invoiceId })
-    .from(deposits)
-    .where(owned)
-  if (!deposit) {
-    return 'not_found'
-  }
-  if (deposit.tokenId !== null) {
-    await deleteToken(deposit.tokenId)
-  }
-  if (deposit.invoiceId !== null) {
-    const invoice = await readInvoice(deposit.invoiceId)
-    if (invoice.settled > 0 || invoice.processing) {
-      return 'paying'
+  return db.transaction(async (tx) => {
+    // the deposit stays locked until we delete it. A payment credited in between would store a token we never read, and that token would stay on file
+    const [deposit] = await tx
+      .select({
+        tokenId: deposits.tokenId,
+        gatewayId: deposits.gatewayId,
+        invoiceId: deposits.invoiceId,
+      })
+      .from(deposits)
+      .where(owned)
+      .for('update')
+    if (!deposit) {
+      return 'not_found'
     }
-    await invalidateInvoice(deposit.invoiceId)
-  }
-  // an admin may have credited it meanwhile
-  const deleted = await db
-    .delete(deposits)
-    .where(owned)
-    .returning({ id: deposits.id })
-  return deleted.length > 0 ? 'cancelled' : 'not_found'
+    if (deposit.tokenId !== null) {
+      await deleteToken(deposit.tokenId)
+    }
+    if (deposit.gatewayId !== null) {
+      await deletePaymentPage(deposit.gatewayId)
+    }
+    if (deposit.invoiceId !== null) {
+      const invoice = await readInvoice(deposit.invoiceId)
+      if (invoice.settled > 0 || invoice.processing) {
+        return 'paying'
+      }
+      await invalidateInvoice(deposit.invoiceId)
+    }
+    await tx.delete(deposits).where(owned)
+    return 'cancelled'
+  })
 }
 
 /**
@@ -341,6 +344,7 @@ async function lockDeposit(tx: Executor, where: SQL) {
       userId: deposits.userId,
       recurringInterval: deposits.recurringInterval,
       tokenId: deposits.tokenId,
+      gatewayId: deposits.gatewayId,
       paidUntil: users.paidUntil,
     })
     .from(deposits)
@@ -381,7 +385,7 @@ function addDays(day: string, days: number): string {
  *
  * A recurring deposit starts its interval again today. With a token, its next charge is due at the end of that interval
  *
- * @param tokenId The PostFinance token renewals charge. We store it on a recurring deposit at its first payment
+ * @param tokenId The Payrexx token renewals charge. We store it on a recurring deposit at its first payment
  */
 async function credit(
   tx: Executor,
@@ -418,214 +422,242 @@ async function credit(
           ? null
           : dueOn({ updatedOn: today, recurringInterval, credited: true }),
       chargeTransactionId: null,
+      gatewayId: null,
     })
     .where(eq(deposits.id, deposit.id))
 }
 
 /**
- * Credit a fulfilled PostFinance transaction to the deposit it matches, once
+ * Credit a Payrexx payment that arrived to the deposit it matches, once. A recurring deposit keeps the token of its first payment, for its renewals
  *
- * Any other transaction is refunded, and its token deleted. That covers a transaction matching no deposit, in a currency other than CHF, or of no amount
+ * Any other payment is refunded, and its token deleted. That covers a payment matching no deposit, or in a currency other than CHF. What was already refunded, such as by hand in Payrexx, counts as never paid
  *
- * @throws PostFinanceError if the refund fails. The transaction then stays unhandled, for the next delivery or renewal run
+ * @param tokenId The token the payment created or charged, when the caller knows it. Null for a single payment
+ * @throws PayrexxError if reading the payment page, deleting the token or the refund fails. The transaction then stays unhandled, for the next delivery or renewal run
  */
-async function settle(transaction: PostFinanceTransaction): Promise<void> {
-  // its row in postfinance_transactions may be gone, so it may have been handled already
-  if (transaction.completedOn.getTime() < Date.now() - POSTFINANCE_RETENTION) {
-    countFailure('Ignored a PostFinance transaction completed too long ago')
+async function settle(
+  transaction: PayrexxTransaction,
+  tokenId: number | null,
+): Promise<void> {
+  // its row in payrexx_transactions may be gone, so it may have been handled already
+  if (transaction.time.getTime() < Date.now() - PAYREXX_RETENTION) {
+    countFailure('Ignored a Payrexx transaction made too long ago')
     return
   }
+  const paid = transaction.amount - transaction.refunded
   await db.transaction(async (tx) => {
     // a concurrent delivery of the same transaction waits here until we commit, then finds it handled
     const [fresh] = await tx
-      .insert(postFinanceTransactions)
+      .insert(payrexxTransactions)
       .values({ id: transaction.id })
       .onConflictDoNothing()
-      .returning({ id: postFinanceTransactions.id })
+      .returning({ id: payrexxTransactions.id })
     if (!fresh) {
       return
     }
-    const reference = normalizeTransactionId(transaction.merchantReference)
+    const reference = normalizeTransactionId(transaction.referenceId)
     const deposit =
-      reference && transaction.currency === 'CHF' && transaction.amount > 0
+      reference && transaction.currency === 'CHF' && paid > 0
         ? await lockDeposit(tx, eq(deposits.transactionId, reference))
         : undefined
     if (deposit) {
-      const tokenId = deposit.tokenId ?? transaction.tokenId
+      let kept = deposit.tokenId ?? tokenId
+      // the first payment of a recurring deposit, delivered without its token. We read the token from the payment page instead
+      if (
+        kept === null &&
+        deposit.recurringInterval !== null &&
+        deposit.gatewayId !== null
+      ) {
+        kept = await readPageToken(deposit.gatewayId, transaction.id)
+      }
       await credit(
         tx,
         deposit,
-        creditedPaidUntil(deposit.paidUntil, paidTime(transaction.amount)),
-        tokenId,
+        creditedPaidUntil(deposit.paidUntil, paidTime(paid)),
+        kept,
       )
       // nothing can charge it again
-      if (deposit.recurringInterval !== null && tokenId === null) {
+      if (deposit.recurringInterval !== null && kept === null) {
         await tx.delete(deposits).where(eq(deposits.id, deposit.id))
       }
-      // a token the deposit doesn't keep would stay on file with the card
-      if (transaction.tokenId !== null && transaction.tokenId !== tokenId) {
-        await deleteToken(transaction.tokenId)
+      // a token the deposit doesn't keep would stay on file with the payment method
+      if (tokenId !== null && tokenId !== kept) {
+        await deleteToken(tokenId)
       }
       return
     }
-    // inside the transaction, so a failed call leaves the transaction unhandled
-    await refund(transaction.id, transaction.amount)
-    if (transaction.tokenId !== null) {
-      await deleteToken(transaction.tokenId)
+    // both inside the transaction, so a failed call leaves the transaction unhandled
+    // the token goes first. If only the refund went through, the retry would find nothing left to refund and the token would stay
+    if (tokenId !== null) {
+      await deleteToken(tokenId)
+      // a renewal charge refunded in full before we credited it also comes here. Its deposit holds the token we just deleted, so we delete the deposit too
+      await tx.delete(deposits).where(eq(deposits.tokenId, tokenId))
+    }
+    if (paid > 0) {
+      await refund(transaction.id, paid)
     }
   })
 }
 
 /**
- * Read the key id and the signature from PostFinance's `x-signature` header
- */
-function parseSignature(
-  header: string,
-): { keyId: string; signature: Buffer } | undefined {
-  const fields = new Map(
-    header.split(/,\s*/).map((field) => {
-      const at = field.indexOf('=')
-      return [field.slice(0, at), field.slice(at + 1)] as const
-    }),
-  )
-  const keyId = fields.get('keyId')
-  const signature = fields.get('signature')
-  if (
-    fields.get('algorithm') !== 'SHA256withECDSA' ||
-    !keyId ||
-    // it goes into the path of a request to PostFinance
-    !isUuid(keyId) ||
-    !signature
-  ) {
-    return undefined
-  }
-  return { keyId, signature: Buffer.from(signature, 'base64') }
-}
-
-/**
- * Returns the HTTP status to answer a PostFinance webhook delivery whose signature fails, or undefined if it verifies
- */
-async function refuseSignature(
-  body: Buffer,
-  header: string | undefined,
-): Promise<number | undefined> {
-  const parsed = header ? parseSignature(header) : undefined
-  if (!parsed) {
-    return 401
-  }
-  let key
-  try {
-    key = await webhookKey(parsed.keyId)
-  } catch (err) {
-    if (err instanceof PostFinanceError && err.permanent) {
-      return 401
-    }
-    reportFailure('Failed to fetch a PostFinance signing key', err)
-    return 500
-  }
-  try {
-    return verify('sha256', body, key, parsed.signature) ? undefined : 401
-  } catch {
-    // a signature that isn't DER
-    return 401
-  }
-}
-
-/**
- * Fields we read from a PostFinance webhook delivery. We never trust its `state`, and read the entity back instead
+ * Fields we read from a Payrexx webhook delivery. Everything else we read back from Payrexx, since a delivery can be outdated by the time it arrives
  */
 interface WebhookDelivery {
-  entityId: number
-  listenerEntityTechnicalName: string
+  transaction?: {
+    id?: unknown
+    /**
+     * Id of the token the transaction created or charged. A token carries its own id here
+     */
+    preAuthorizationId?: unknown
+  }
 }
 
 /**
- * Handle a PostFinance webhook delivery
+ * Handle a Payrexx webhook delivery about a transaction
  *
- * A fulfilled transaction is settled. A failed one deletes the deposit its payment page was for. A refund the payer started, such as a chargeback, deletes its token and the deposit holding it, so the card is never charged again. The credit stays
+ * A payment that arrived is settled. A payment that failed for good is cleaned up after. A payment the payer took back, such as a chargeback, deletes the token and the deposit of its reference, so the payer is never charged again. The credit stays
  *
- * We read the entity back from PostFinance, since the delivery holds no amount or reference. We still check the signature. Without it, a payer could post their own transaction after we forgot it, and we would refund a payment we credited
+ * A delivery also tells us about the payments of an environment in the other mode, when both share a Payrexx instance. We leave those alone, since refunding them would take the payments of that environment
  *
- * @param body The raw body, which `signature` signs
- * @param signature The `x-signature` header
- * @returns The HTTP status to answer. PostFinance retries a delivery answered with anything but 2xx, and deactivates a listener that keeps failing
+ * @param body The raw body. `signature` is computed over it
+ * @param signature The `X-Webhook-Signature` header
+ * @returns The HTTP status to answer. Payrexx retries a delivery answered with anything but 2xx
  */
-export async function handlePostFinanceWebhook(
+export async function handlePayrexxWebhook(
   body: Buffer,
   signature: string | undefined,
 ): Promise<number> {
-  const refused = await refuseSignature(body, signature)
-  if (refused) {
-    return refused
+  let key
+  try {
+    key = PayrexxWebhookKey()
+  } catch {
+    // Encore throws when the secret isn't set. Then we never registered a webhook
+    return 401
   }
-  let delivery: Partial<WebhookDelivery> | undefined
+  const expected = createHmac('sha256', key).update(body).digest('hex')
+  if (!signature || !sameSecret(signature, expected)) {
+    return 401
+  }
+  let delivery: WebhookDelivery | undefined
   try {
     delivery = JSON.parse(body.toString('utf8'))
   } catch {
-    // PostFinance signed it, so answering 400 would only make it retry
+    // Payrexx signed it, so answering 400 would only make it retry
   }
-  const { entityId, listenerEntityTechnicalName } = delivery ?? {}
-  if (typeof entityId !== 'number') {
+  const { id, preAuthorizationId } = delivery?.transaction ?? {}
+  if (typeof id !== 'number') {
     reportFailure(
-      'Ignored a signed PostFinance webhook delivery without an entity id',
+      'Ignored a signed Payrexx webhook delivery without a transaction id',
     )
     return 200
   }
+  const tokenId =
+    typeof preAuthorizationId === 'number' && preAuthorizationId > 0
+      ? preAuthorizationId
+      : null
+  let transaction
   try {
-    if (listenerEntityTechnicalName === 'Transaction') {
-      const transaction = await readTransaction(entityId)
-      if (transaction.state === 'FULFILL') {
-        await settle(transaction)
-      } else if (transaction.state === 'FAILED') {
-        await deleteFailedDeposit(transaction.id)
-      }
-    } else if (listenerEntityTechnicalName === 'Refund') {
-      await deleteReversedToken(entityId)
-    }
+    transaction = await readTransaction(id)
   } catch (err) {
-    // the same request would fail again, and retrying until PostFinance deactivates the listener would stop every credit
-    if (err instanceof PostFinanceError && err.permanent) {
-      reportFailure('PostFinance refused a call for a webhook delivery', err)
+    // a delivery about a token we deleted since. Payrexx no longer finds it, and we only act on a token through its charges
+    if (tokenId === id && err instanceof PayrexxError && err.status === 404) {
       return 200
     }
-    reportFailure('Failed to handle a PostFinance webhook delivery', err)
+    // Payrexx just told us about this transaction, so it will find it when it sends the delivery again
+    reportFailure(
+      'Failed to read the transaction of a Payrexx webhook delivery',
+      err,
+    )
+    return 500
+  }
+  if (transaction.test !== takesTestPayments()) {
+    countFailure('Ignored a Payrexx transaction made in the other mode')
+    return 200
+  }
+  try {
+    if (transaction.status === 'confirmed') {
+      await settle(transaction, tokenId)
+    } else if (FAILED.includes(transaction.status)) {
+      await cleanUpFailedPayment(transaction, tokenId)
+    } else if (REVERSED.includes(transaction.status)) {
+      await deleteReversedDeposit(transaction)
+    }
+  } catch (err) {
+    // the same request would be refused again
+    if (err instanceof PayrexxError && err.permanent) {
+      reportFailure('Payrexx refused a call for a webhook delivery', err)
+      return 200
+    }
+    reportFailure('Failed to handle a Payrexx webhook delivery', err)
     return 500
   }
   return 200
 }
 
 /**
- * Delete the deposit of the payment page whose transaction `transactionId` failed, such as when the payer cancelled
+ * Clean up after `transaction`, a payment that failed for good
  *
- * We keep a deposit holding a token, because a failed renewal charge is tried again. A deposit credited another way no longer holds the page's transaction, so we keep it too
+ * We delete its token unless a deposit holds it. No deposit holds the token of a failed first payment. A deposit keeps the token of a failed renewal charge, because the charge is tried again
+ *
+ * We delete a deposit still waiting for its first payment, with its payment page. A deposit credited another way no longer holds the page, so we keep it
+ *
+ * Every step can run again, so a retried delivery needs no record
  */
-async function deleteFailedDeposit(transactionId: number): Promise<void> {
-  await db
-    .delete(deposits)
-    .where(
-      and(
-        eq(deposits.chargeTransactionId, transactionId),
-        isNull(deposits.tokenId),
-      ),
-    )
+async function cleanUpFailedPayment(
+  transaction: PayrexxTransaction,
+  tokenId: number | null,
+): Promise<void> {
+  if (tokenId !== null) {
+    const [holder] = await db
+      .select({ id: deposits.id })
+      .from(deposits)
+      .where(eq(deposits.tokenId, tokenId))
+      .limit(1)
+    if (!holder) {
+      await deleteToken(tokenId)
+    }
+  }
+  const waiting = and(
+    eq(deposits.transactionId, normalizeTransactionId(transaction.referenceId)),
+    isNull(deposits.tokenId),
+    isNotNull(deposits.gatewayId),
+  )
+  const [deposit] = await db
+    .select({ gatewayId: deposits.gatewayId })
+    .from(deposits)
+    .where(waiting)
+  if (deposit) {
+    // before the deposit, so a failed call leaves the deposit for the retry to find
+    await deletePaymentPage(deposit.gatewayId!)
+    await db.delete(deposits).where(waiting)
+  }
 }
 
 /**
- * If the refund `refundId` is a reversal the payer started, delete the token of the transaction it refunds, and the deposit holding it
+ * Delete the token of the deposit the reversed payment `transaction` was for, and the deposit
  *
- * Both deletes are idempotent, so a retried delivery needs no record
+ * Both deletes can run again, so a retried delivery needs no record
  */
-async function deleteReversedToken(refundId: number): Promise<void> {
-  const { type, transactionId } = await readRefund(refundId)
-  if (!REVERSALS.includes(type)) {
+async function deleteReversedDeposit(
+  transaction: PayrexxTransaction,
+): Promise<void> {
+  const [deposit] = await db
+    .select({ tokenId: deposits.tokenId })
+    .from(deposits)
+    .where(
+      and(
+        eq(
+          deposits.transactionId,
+          normalizeTransactionId(transaction.referenceId),
+        ),
+        isNotNull(deposits.tokenId),
+      ),
+    )
+  if (!deposit) {
     return
   }
-  const { tokenId } = await readTransaction(transactionId)
-  if (tokenId === null) {
-    return
-  }
-  await deleteToken(tokenId)
-  await db.delete(deposits).where(eq(deposits.tokenId, tokenId))
+  await deleteToken(deposit.tokenId!)
+  await db.delete(deposits).where(eq(deposits.tokenId, deposit.tokenId!))
 }
 
 /**
@@ -753,32 +785,40 @@ export async function settleOpenInvoices(): Promise<void> {
 }
 
 /**
- * A recurring card deposit the renewal scheduler looks at
+ * Fields the renewal scheduler reads from a recurring deposit holding a token
  */
-interface DueDeposit extends Omit<ViewRow, 'invoiceId'> {
-  nextChargeOn: string | null
-}
+type DueDeposit = Pick<
+  typeof deposits.$inferSelect,
+  | 'id'
+  | 'transactionId'
+  | 'recurringInterval'
+  | 'updatedOn'
+  | 'tokenId'
+  | 'nextChargeOn'
+  | 'chargeTransactionId'
+  | 'credited'
+>
 
 /**
- * Delete the queued PostFinance tokens, at PostFinance and then from the queue
+ * Delete the queued Payrexx tokens, at Payrexx and then from the queue
  *
  * @param tokenIds Only delete these tokens, if they are queued. Without it, we delete every queued token
- * @returns The tokens PostFinance failed to delete. They stay in the queue for the next try
+ * @returns The tokens Payrexx failed to delete. They stay in the queue for the next try
  */
 export async function deleteQueuedTokens(
   tokenIds?: number[],
 ): Promise<number[]> {
   const queued = await db
-    .select({ tokenId: postFinanceTokenDeletions.tokenId })
-    .from(postFinanceTokenDeletions)
-    .where(tokenIds && inArray(postFinanceTokenDeletions.tokenId, tokenIds))
+    .select({ tokenId: payrexxTokenDeletions.tokenId })
+    .from(payrexxTokenDeletions)
+    .where(tokenIds && inArray(payrexxTokenDeletions.tokenId, tokenIds))
   const failed: number[] = []
   for (const { tokenId } of queued) {
     try {
       await deleteToken(tokenId)
       await db
-        .delete(postFinanceTokenDeletions)
-        .where(eq(postFinanceTokenDeletions.tokenId, tokenId))
+        .delete(payrexxTokenDeletions)
+        .where(eq(payrexxTokenDeletions.tokenId, tokenId))
     } catch (err) {
       reportFailure('Failed to delete the token of a deleted account', err)
       failed.push(tokenId)
@@ -788,7 +828,7 @@ export async function deleteQueuedTokens(
 }
 
 /**
- * Charge the token of every recurring card deposit whose `nextChargeOn` has come
+ * Charge the token of every recurring deposit whose `nextChargeOn` has come
  *
  * A charge is tried on the due day, then `RETRY_DAYS` days after it. After the last try, we delete the token and the deposit, and the grace period warns the user
  *
@@ -820,6 +860,11 @@ export async function chargeDueDeposits(): Promise<void> {
   }
 }
 
+/**
+ * Charge the renewal of `deposit`, unless the charge an earlier try started arrived or is still under way
+ *
+ * @param today The UTC day, as `YYYY-MM-DD`
+ */
 async function chargeDeposit(deposit: DueDeposit, today: string) {
   // only a recurring deposit holds a token, and `nextChargeOn` is set whenever `tokenId` is
   const tokenId = deposit.tokenId!
@@ -847,13 +892,13 @@ async function chargeDeposit(deposit: DueDeposit, today: string) {
   if (deposit.chargeTransactionId !== null) {
     const last = await readTransaction(deposit.chargeTransactionId)
     // also covers a webhook that never arrived
-    if (last.state === 'FULFILL') {
-      await settle(last)
+    if (last.status === 'confirmed') {
+      await settle(last, tokenId)
       return
     }
-    underWay = UNDER_WAY.includes(last.state)
+    underWay = !FAILED.includes(last.status)
   }
-  // a charge still under way that completes later matches no deposit, so it is refunded
+  // a charge still under way that arrives later matches no deposit, so it is refunded
   if (today > tries.at(-1)!) {
     await deleteToken(tokenId)
     await remove()
@@ -863,24 +908,29 @@ async function chargeDeposit(deposit: DueDeposit, today: string) {
   if (underWay) {
     return
   }
-  const charge = await createCharge({
+  const charged = await charge({
     tokenId,
     amount: renewalInterval(recurringInterval) * MONTHLY_PRICE,
     transactionId: deposit.transactionId,
   })
-  if (charge === 'token_gone') {
+  if (charged === 'token_gone') {
     await remove()
     return
   }
-  // a crash before this line leaves a transaction nothing processes, so nothing is charged
+  // the next try charges again
+  if (charged === 'declined') {
+    return
+  }
+  // stored before we read the charge, so the next try reads it again instead of charging twice if the read fails
+  // skipped once a webhook credited the charge. The deposit would keep a charge it no longer waits for, and its next renewal would read that one and never charge
   await db
     .update(deposits)
-    .set({ chargeTransactionId: charge })
-    .where(eq(deposits.id, deposit.id))
-  const processed = await processCharge(charge)
-  // any other answer waits for the next try, which reads the charge again
-  if (processed.state === 'FULFILL') {
-    await settle(processed)
+    .set({ chargeTransactionId: charged })
+    .where(and(eq(deposits.id, deposit.id), eq(deposits.nextChargeOn, nextTry)))
+  const transaction = await readTransaction(charged)
+  // any other status waits. The next try reads the charge again
+  if (transaction.status === 'confirmed') {
+    await settle(transaction, tokenId)
   }
 }
 

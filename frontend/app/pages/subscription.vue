@@ -273,6 +273,6 @@ function onCancelled(id: string) {
     @cancelled="onCancelled"
   />
   <DepositInstructionsModal v-model="instructions" />
-  <DepositResult />
+  <DepositResult @cancelled="loadPending" />
   <SubscriptionOfflineModal v-model:open="switchingOffline" />
 </template>

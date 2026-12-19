@@ -111,24 +111,24 @@ export type ErrorKey = (typeof ERROR_KEYS)[number]
 export const MONTHLY_PRICE = 300
 
 /**
- * Smallest payment we take through PostFinance, in centimes, which keeps its fees under control
+ * Smallest payment we take through Payrexx, in centimes. A smaller one would lose too much to its fees
  */
-export const POSTFINANCE_MINIMUM = 600
+export const PAYREXX_MINIMUM = 600
 
 /**
- * Intervals a recurring payment can choose, in months. Each charge costs `MONTHLY_PRICE` per month of the interval. Intervals that would charge less than `POSTFINANCE_MINIMUM` are left out
+ * Intervals a recurring payment can choose, in months. Each charge costs `MONTHLY_PRICE` per month of the interval. Intervals that would charge less than `PAYREXX_MINIMUM` are left out
  */
 export const RECURRING_INTERVALS = [3, 6, 12, 24, 36].filter(
-  (months) => months * MONTHLY_PRICE >= POSTFINANCE_MINIMUM,
+  (months) => months * MONTHLY_PRICE >= PAYREXX_MINIMUM,
 )
 
 /**
  * Get the months the next charge of a recurring card deposit pays for
  *
- * That is the deposit's own interval, unless it would charge less than `POSTFINANCE_MINIMUM`, such as after a price drop. Then it is the shortest of `RECURRING_INTERVALS`
+ * That is the deposit's own interval, unless it would charge less than `PAYREXX_MINIMUM`, such as after a price drop. Then it is the shortest of `RECURRING_INTERVALS`
  */
 export function renewalInterval(recurringInterval: number): number {
-  return recurringInterval * MONTHLY_PRICE >= POSTFINANCE_MINIMUM
+  return recurringInterval * MONTHLY_PRICE >= PAYREXX_MINIMUM
     ? recurringInterval
     : RECURRING_INTERVALS[0]!
 }
@@ -183,12 +183,21 @@ export const GRACE_PERIOD = Duration.fromObject({ days: 7 }).toMillis()
 export const TRANSACTION_ID_LENGTH = 15
 
 // literal unions, because Encore's parser can't read a type derived from a value in an API type
+// a method paid through Payrexx carries Payrexx's own identifier for it, so the payment page is created with that name
 export type PaymentMethodName =
-  'iban' | 'cash' | 'card' | 'twint' | 'postfinance-pay' | 'btcpay'
+  | 'iban'
+  | 'cash'
+  | 'visa'
+  | 'mastercard'
+  | 'american-express'
+  | 'twint'
+  | 'alipay'
+  | 'wechat-pay'
+  | 'btcpay'
 
-export type ProviderName = 'postfinance' | 'btcpay'
+export type ProviderName = 'payrexx' | 'btcpay'
 
-export const PROVIDERS: ProviderName[] = ['postfinance', 'btcpay']
+export const PROVIDERS: ProviderName[] = ['payrexx', 'btcpay']
 
 export type StoreName = 'google' | 'apple'
 
@@ -205,36 +214,22 @@ export interface PaymentMethod {
    */
   provider: ProviderName | null
   /**
-   * The PostFinance Checkout payment method, the same in every space. Null for a method PostFinance doesn't handle
-   */
-  postfinance: number | null
-  /**
    * True if the method can pay again at an interval, like a standing order or a charged token
    */
   recurring: boolean
 }
 
 export const PAYMENT_METHODS: Record<PaymentMethodName, PaymentMethod> = {
-  iban: { provider: null, postfinance: null, recurring: true },
-  cash: { provider: null, postfinance: null, recurring: false },
-  // Visa and Mastercard, the user picks one on the PostFinance payment page
-  card: {
-    provider: 'postfinance',
-    postfinance: 1457546097597,
-    recurring: true,
-  },
-  // their tokens can't be charged, PostFinance answers "No applicable connector"
-  twint: {
-    provider: 'postfinance',
-    postfinance: 1457546097639,
-    recurring: false,
-  },
-  'postfinance-pay': {
-    provider: 'postfinance',
-    postfinance: 1689233132073,
-    recurring: false,
-  },
-  btcpay: { provider: 'btcpay', postfinance: null, recurring: false },
+  iban: { provider: null, recurring: true },
+  cash: { provider: null, recurring: false },
+  visa: { provider: 'payrexx', recurring: true },
+  mastercard: { provider: 'payrexx', recurring: true },
+  'american-express': { provider: 'payrexx', recurring: true },
+  twint: { provider: 'payrexx', recurring: true },
+  // Payrexx can't save them, so nothing could charge a renewal
+  alipay: { provider: 'payrexx', recurring: false },
+  'wechat-pay': { provider: 'payrexx', recurring: false },
+  btcpay: { provider: 'btcpay', recurring: false },
 }
 
 /**
@@ -250,7 +245,7 @@ export function depositAllowed(
   const { provider, recurring } = PAYMENT_METHODS[method]
   if (
     !Number.isInteger(amount) ||
-    amount < (provider === 'postfinance' ? POSTFINANCE_MINIMUM : 1)
+    amount < (provider === 'payrexx' ? PAYREXX_MINIMUM : 1)
   ) {
     return false
   }

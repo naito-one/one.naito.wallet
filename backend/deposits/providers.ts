@@ -1,14 +1,12 @@
 import { PROVIDERS, type ProviderName } from '../lib/shared'
 import { btcpayConfigured } from './btcpay'
-import { postFinanceConfigured } from './postfinance'
+import { payrexxConfigured } from './payrexx'
 
 /**
  * Returns true if the secrets the calls to `provider` need are set
  */
 export function providerConfigured(provider: ProviderName): boolean {
-  return provider === 'postfinance'
-    ? postFinanceConfigured()
-    : btcpayConfigured()
+  return provider === 'payrexx' ? payrexxConfigured() : btcpayConfigured()
 }
 
 /**

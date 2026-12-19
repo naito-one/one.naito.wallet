@@ -5,7 +5,7 @@ import pg from 'pg'
 // the privacy policy promises the log holds no data about an account or a payment. so we never pass an id or a username, and `scrub` replaces the ids that error messages hold. it only knows the shape of an id: a username, such as `brave-otter-lamp`, goes through it unchanged
 
 /**
- * Patterns of ids an error message may hold: UUIDs, numbers such as PostFinance's ids, and tokens such as BTCPay's invoice ids or Google's purchase tokens
+ * Patterns of ids an error message may hold: UUIDs, numbers such as Payrexx's ids, and tokens such as BTCPay's invoice ids or Google's purchase tokens
  *
  * A token is 20 characters or more, with a digit or both letter cases. A host name has neither, so it stays readable
  */

@@ -8,6 +8,20 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 ## [Unreleased]
 
+### Added
+
+- Pay with American Express, Alipay or WeChat Pay
+- Automatic top-ups with TWINT or American Express
+
+### Changed
+
+- Card and TWINT payments go through Payrexx instead of PostFinance
+- Visa and Mastercard are two payment methods to pick from
+
+### Removed
+
+- PostFinance Pay
+
 ## [1.0.3] - 2026-12-17
 
 ### Added

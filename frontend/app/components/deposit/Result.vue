@@ -13,7 +13,7 @@ import { printPage } from '~/utils'
 import type { Notice } from './Status.vue'
 
 /**
- * How long we wait for PostFinance's webhook once the payer comes back, in ms
+ * How long we wait for Payrexx's webhook once the payer comes back, in ms
  */
 const WEBHOOK_TIMEOUT = Duration.fromObject({ minutes: 2 }).toMillis()
 
@@ -28,7 +28,7 @@ const WEBHOOK_POLL_INTERVAL = Duration.fromObject({ seconds: 3 }).toMillis()
 const OUTCOME_DURATION = Duration.fromObject({ seconds: 4 }).toMillis()
 
 /**
- * Where a payment provider sent the payer back from: PostFinance to `?payment=success` or `?payment=failed`, BTCPay to `?payment=btcpay`
+ * Where a payment provider sent the payer back from: Payrexx to `?payment=success` or `?payment=failed`, BTCPay to `?payment=btcpay`
  */
 type Payment = 'success' | 'failed' | 'btcpay'
 
@@ -43,6 +43,13 @@ interface Confirmed {
    */
   paidUntil: string | null
 }
+
+const emit = defineEmits<{
+  /**
+   * We cancelled the deposit of a payment the payer came back from without paying
+   */
+  cancelled: []
+}>()
 
 const route = useRoute()
 const router = useRouter()
@@ -63,14 +70,21 @@ onUnmounted(() => {
 })
 
 /**
+ * Get the deposit `transactionId` from the server. Undefined once the server deleted it
+ */
+async function findDeposit(transactionId: string) {
+  const { deposits } = await client.deposits.list()
+  return deposits.find((deposit) => deposit.transactionId === transactionId)
+}
+
+/**
  * Returns true once the server credited the deposit `transactionId`. The server deletes a credited single deposit, and marks a recurring one as credited
  *
  * False while the server can't be reached, so we keep waiting
  */
 async function isCredited(transactionId: string): Promise<boolean> {
   try {
-    const { deposits } = await client.deposits.list()
-    const deposit = deposits.find((d) => d.transactionId === transactionId)
+    const deposit = await findDeposit(transactionId)
     return !deposit || deposit.credited
   } catch (err) {
     if (err instanceof NetworkError) {
@@ -81,7 +95,7 @@ async function isCredited(transactionId: string): Promise<boolean> {
 }
 
 /**
- * Ask the server again until it credited the order, or until we give up waiting for PostFinance's webhook
+ * Ask the server again until it credited the order, or until we give up waiting for Payrexx's webhook
  *
  * We poll because the deposits endpoint is a plain request, not a stream
  */
@@ -93,6 +107,23 @@ async function waitForCredit(order: Order): Promise<boolean> {
     credited = await isCredited(order.transactionId)
   }
   return credited
+}
+
+/**
+ * Cancel the deposit of an order the payer came back from without paying. Payrexx tells the server about a declined payment, but not about a payment page the payer left
+ */
+async function cancelUnpaid(order: Order) {
+  try {
+    const deposit = await findDeposit(order.transactionId)
+    // a credited deposit was paid all the same, such as from another tab
+    if (deposit && !deposit.credited) {
+      await client.deposits.cancel(deposit.id)
+      emit('cancelled')
+    }
+  } catch (err) {
+    // the server deletes the deposit itself once its payment page has expired
+    console.error('Failed to cancel the unpaid deposit', err)
+  }
 }
 
 async function onReturn(value: Payment) {
@@ -108,6 +139,9 @@ async function onReturn(value: Payment) {
   errored.value = false
   confirmed.value = null
   open.value = true
+  if (value === 'failed' && order !== null) {
+    void cancelUnpaid(order)
+  }
   if (value === 'success') {
     waiting.value = true
     try {
@@ -213,7 +247,7 @@ const notice = computed<Notice>(() => {
 </script>
 <template>
   <!-- while the session is locked, the unlock modal opens over this overlay and must keep taking input -->
-  <!-- after a payment through PostFinance, only the button closes the screen, so a stray tap can't lose the confirmation or the way to get a receipt -->
+  <!-- after a payment through Payrexx, only the button closes the screen, so a stray tap can't lose the confirmation or the way to get a receipt -->
   <DepositStatus
     v-model:open="open"
     :notice="notice"

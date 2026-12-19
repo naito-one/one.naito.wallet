@@ -1,10 +1,20 @@
-import { and, eq, inArray, isNull, lt, notExists, or, sql } from 'drizzle-orm'
+import {
+  and,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  notExists,
+  or,
+  sql,
+} from 'drizzle-orm'
 import { DateTime, Duration } from 'luxon'
 import { db, type Executor } from '../db/database'
 import {
   BTCPAY_RETENTION,
   DEPOSIT_RETENTION,
-  POSTFINANCE_RETENTION,
+  PAYREXX_RETENTION,
 } from '../deposits/deposits.service'
 import {
   accounts,
@@ -14,7 +24,7 @@ import {
   budgets,
   deposits,
   labels,
-  postFinanceTransactions,
+  payrexxTransactions,
   planned,
   plannedEntries,
   plannedLabels,
@@ -31,6 +41,7 @@ import {
   walletGrants,
   wallets,
 } from '../db/schema'
+import { PAGE_VALIDITY } from '../deposits/payrexx'
 import { paymentsOn } from '../deposits/providers'
 import { ACCOUNT_RETENTION, NEVER_PAID_RETENTION } from '../lib/shared'
 import { STATS_RETENTION } from '../stats/stats.service'
@@ -51,7 +62,7 @@ export const RETENTION = Duration.fromObject({ days: 90 }).toMillis()
 export const CLEANUP_LOCK = 0x6e74_3163 // "nt1c"
 
 /**
- * Hard delete the rows no client can bring back, the expired sessions, the deposits nobody pays any more, the support proofs nobody took, the dashboard totals older than `STATS_RETENTION`, and the accounts that stopped paying, unless payments are off. An account is deleted `ACCOUNT_RETENTION` after its paid time ended, or `NEVER_PAID_RETENTION` after it signed up if it never paid and has no deposit
+ * Hard delete the rows no client can bring back, the expired sessions, the deposits nobody pays any more or whose payment page expired unpaid, the support proofs nobody took, the dashboard totals older than `STATS_RETENTION`, and the accounts that stopped paying, unless payments are off. An account is deleted `ACCOUNT_RETENTION` after its paid time ended, or `NEVER_PAID_RETENTION` after it signed up if it never paid and has no deposit
  *
  * A store subscription that ended more than `GRACE_PERIOD` ago is forgotten. Its end date moves into `users.paidUntil`, rounded down
  *
@@ -78,7 +89,7 @@ export async function cleanUp(
     // without payments nobody can pay, so no account expires
     if (paymentsOn()) {
       // we lock the accounts and check them again under the lock, so a payment arriving meanwhile keeps its account
-      // removeAccount also deletes the wallets each account owns, shared ones included. the PostFinance tokens and Google Play subscriptions stay queued, and the renewal timer handles them
+      // removeAccount also deletes the wallets each account owns, shared ones included. the Payrexx tokens and Google Play subscriptions stay queued, and the renewal timer handles them
       const expiredAccounts = await tx
         .select({ id: users.id })
         .from(users)
@@ -210,7 +221,7 @@ export async function cleanUp(
     await tx.delete(sessions).where(lt(sessions.expiresAt, new Date()))
 
     // a deposit links an account to a payment, so it goes once its next payment is `DEPOSIT_RETENTION` late
-    // the renewal scheduler deletes a card deposit itself, so one only gets here when its calls to PostFinance kept failing. its token stays in PostFinance, where nothing charges it any more
+    // the renewal scheduler deletes a deposit holding a token itself, so one only gets here when its calls to Payrexx kept failing. its token stays in Payrexx, where nothing charges it any more
     const now = Date.now()
     // the next payment is due `recurringInterval` months after `updatedOn` once a payment was credited, and on `updatedOn` before
     // raw SQL, because Drizzle can't add an interval to a date
@@ -222,13 +233,23 @@ export async function cleanUp(
         }).toISODate(),
       ),
     )
-    await tx
-      .delete(postFinanceTransactions)
-      .where(
+    // Payrexx tells us nothing when a payment page expires unpaid, so we delete its deposit once the page takes no more payments
+    // `updatedOn` only holds the day the page was created. A page created before the day `PAGE_VALIDITY` ago has expired, whatever its hour
+    await tx.delete(deposits).where(
+      and(
+        isNotNull(deposits.gatewayId),
         lt(
-          postFinanceTransactions.handledAt,
-          new Date(now - POSTFINANCE_RETENTION),
+          deposits.updatedOn,
+          DateTime.fromMillis(now - PAGE_VALIDITY, {
+            zone: 'utc',
+          }).toISODate()!,
         ),
+      ),
+    )
+    await tx
+      .delete(payrexxTransactions)
+      .where(
+        lt(payrexxTransactions.handledAt, new Date(now - PAYREXX_RETENTION)),
       )
     await tx
       .delete(btcpayInvoices)

@@ -1,7 +1,7 @@
 import { authenticatedClient } from '~/lib/session'
 
 /**
- * Delete the account on the server, and tell the user when the card of its recurring payment could not be deleted, or its Google Play subscription could not be cancelled
+ * Delete the account on the server, and tell the user when the payment method saved for its recurring payment could not be deleted, or its Google Play subscription could not be cancelled
  */
 export default function useDeleteAccount() {
   const toast = useToast()
@@ -11,7 +11,7 @@ export default function useDeleteAccount() {
     const { tokensDeleted, subscriptionsCancelled } =
       await authenticatedClient().users.deleteCurrent()
     const failures = [
-      !tokensDeleted && 'cardNotDeleted',
+      !tokensDeleted && 'paymentMethodNotDeleted',
       !subscriptionsCancelled && 'subscriptionNotCancelled',
     ].filter((key) => key !== false)
     for (const key of failures) {

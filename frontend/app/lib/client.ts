@@ -115,13 +115,13 @@ export namespace auth {
 }
 
 /**
- * Payments: deposits a user announces, the PostFinance and BTCPay webhooks that credit them, the scheduler that charges the renewals of card deposits and settles the Bitcoin invoices whose webhook never came, and the admin routes that credit IBAN and cash deposits by hand (docs/security-whitepaper.md, Section 9)
+ * Payments: deposits a user announces, the Payrexx and BTCPay webhooks that credit them, the scheduler that charges the renewals of card and TWINT deposits and settles the Bitcoin invoices whose webhook never came, and the admin routes that credit IBAN and cash deposits by hand (docs/security-whitepaper.md, Section 9)
  */
 export namespace deposits {
     export interface CreatedDeposit {
         deposit: DepositView
         /**
-         * The PostFinance or BTCPay page to pay on. Null for a deposit an admin credits
+         * The Payrexx or BTCPay page to pay on. Null for a deposit an admin credits
          */
         link: string | null
     }
@@ -175,7 +175,7 @@ export namespace deposits {
         expiresOn: string
 
         /**
-         * True for a payment through PostFinance or BTCPay
+         * True for a payment through Payrexx or BTCPay
          */
         provider: boolean
 
@@ -209,7 +209,7 @@ export namespace deposits {
             this.create = this.create.bind(this)
             this.creditManual = this.creditManual.bind(this)
             this.list = this.list.bind(this)
-            this.postFinanceWebhook = this.postFinanceWebhook.bind(this)
+            this.payrexxWebhook = this.payrexxWebhook.bind(this)
         }
 
         /**
@@ -222,7 +222,7 @@ export namespace deposits {
         }
 
         /**
-         * Cancel one of the caller's deposits, delete the PostFinance token its renewals charge, and mark its BTCPay invoice invalid
+         * Cancel one of the caller's deposits, delete the Payrexx token its renewals charge and its Payrexx payment page, and mark its BTCPay invoice invalid
          */
         public async cancel(id: string): Promise<void> {
             await this.baseClient.callTypedAPI("DELETE", `/api/deposits/${encodeURIComponent(id)}`)
@@ -231,7 +231,7 @@ export namespace deposits {
         /**
          * Start a payment (docs/security-whitepaper.md, Section 9)
          * 
-         * A payment through PostFinance or BTCPay also returns the page to pay on
+         * A payment through Payrexx or BTCPay also returns the page to pay on
          */
         public async create(params: DepositRequest): Promise<CreatedDeposit> {
             // Now make the actual call to the API
@@ -266,12 +266,12 @@ export namespace deposits {
         }
 
         /**
-         * PostFinance's webhook for transactions and refunds. Step 6.2 of docs/self-hosting.md sets up its listeners
+         * Payrexx's webhook for transactions. The README's "Local secrets and settings" sets it up
          * 
          * Raw, so we can check the signature over the body exactly as sent
          */
-        public async postFinanceWebhook(method: "POST", body?: RequestInit["body"], options?: CallParameters): Promise<globalThis.Response> {
-            return this.baseClient.callAPI(method, `/api/deposits/postfinance`, body, options)
+        public async payrexxWebhook(method: "POST", body?: RequestInit["body"], options?: CallParameters): Promise<globalThis.Response> {
+            return this.baseClient.callAPI(method, `/api/deposits/payrexx`, body, options)
         }
     }
 }
@@ -860,7 +860,7 @@ export namespace users {
 
     export interface DeleteAccountResponse {
         /**
-         * False if PostFinance failed to delete the card of a recurring payment. We keep trying, but the user may have to ask us to cancel it
+         * False if Payrexx failed to delete the token of a recurring payment. We keep trying, but the user may have to ask us to cancel it
          */
         tokensDeleted: boolean
 
@@ -1256,10 +1256,11 @@ export namespace lib {
 
     /**
      * literal unions, because Encore's parser can't read a type derived from a value in an API type
+     * a method paid through Payrexx is named like Payrexx's own identifier for it, which the payment page takes
      */
-    export type PaymentMethodName = "iban" | "cash" | "card" | "twint" | "postfinance-pay" | "btcpay"
+    export type PaymentMethodName = "iban" | "cash" | "visa" | "mastercard" | "american-express" | "twint" | "alipay" | "wechat-pay" | "btcpay"
 
-    export type ProviderName = "postfinance" | "btcpay"
+    export type ProviderName = "payrexx" | "btcpay"
 
     export type StoreName = "google" | "apple"
 }

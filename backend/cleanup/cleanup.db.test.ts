@@ -14,8 +14,8 @@ import {
   categories,
   deposits,
   domainStorage,
-  postFinanceTokenDeletions,
-  postFinanceTransactions,
+  payrexxTokenDeletions,
+  payrexxTransactions,
   labels,
   planned,
   plannedEntries,
@@ -429,6 +429,40 @@ describe('cleanUp', () => {
     })
   })
 
+  it('hard deletes a deposit once its Payrexx payment page has expired unpaid, since Payrexx never reports it', async () => {
+    await rolledBack(async (tx) => {
+      const fixtures = createFixtures(tx)
+      const insert = async (
+        name: string,
+        createdDaysAgo: number,
+        gatewayId: number | null,
+      ) => {
+        const [row] = await tx
+          .insert(deposits)
+          .values({
+            userId: await fixtures.user(),
+            transactionId: name,
+            gatewayId,
+            updatedOn: DateTime.utc()
+              .minus({ days: createdDaysAgo })
+              .toISODate(),
+          })
+          .returning({ id: deposits.id })
+        return row!.id
+      }
+      const expired = await insert('expired', 2, 1)
+      // a page created late yesterday takes a payment until late today
+      const payable = await insert('payable', 1, 2)
+      const bank = await insert('bank', 2, null)
+
+      await cleanUp(tx, await now(tx))
+
+      expect(await ids(tx, deposits, [expired, payable, bank])).toEqual(
+        [payable, bank].sort(),
+      )
+    })
+  })
+
   it('deletes an account a year after its paid time ended, with the wallets it owns, unless support lets it read', async () => {
     await rolledBack(async (tx) => {
       const fixtures = createFixtures(tx)
@@ -503,7 +537,7 @@ describe('cleanUp', () => {
     })
   })
 
-  it('queues the PostFinance tokens of the accounts it deletes', async () => {
+  it('queues the Payrexx tokens of the accounts it deletes', async () => {
     await rolledBack(async (tx) => {
       const userId = await createFixtures(tx).user({
         paidUntil: DateTime.utc().minus({ days: 366 }).toJSDate(),
@@ -521,8 +555,8 @@ describe('cleanUp', () => {
       expect(
         await tx
           .select()
-          .from(postFinanceTokenDeletions)
-          .where(eq(postFinanceTokenDeletions.tokenId, tokenId)),
+          .from(payrexxTokenDeletions)
+          .where(eq(payrexxTokenDeletions.tokenId, tokenId)),
       ).toEqual([{ tokenId }])
     })
   })
@@ -634,11 +668,11 @@ describe('cleanUp', () => {
     })
   })
 
-  it('forgets handled PostFinance transactions after 30 days, and BTCPay invoices 30 days after BTCPay stops watching them', async () => {
+  it('forgets handled Payrexx transactions after 30 days, and BTCPay invoices 30 days after BTCPay stops watching them', async () => {
     await rolledBack(async (tx) => {
       const daysAgo = (days: number) =>
         DateTime.utc().minus({ days }).toJSDate()
-      await tx.insert(postFinanceTransactions).values([
+      await tx.insert(payrexxTransactions).values([
         { id: 900001, handledAt: daysAgo(31) },
         { id: 900002, handledAt: daysAgo(29) },
       ])
@@ -650,9 +684,9 @@ describe('cleanUp', () => {
       await cleanUp(tx, await now(tx))
 
       const transactions = await tx
-        .select({ id: postFinanceTransactions.id })
-        .from(postFinanceTransactions)
-        .where(inArray(postFinanceTransactions.id, [900001, 900002]))
+        .select({ id: payrexxTransactions.id })
+        .from(payrexxTransactions)
+        .where(inArray(payrexxTransactions.id, [900001, 900002]))
       expect(transactions).toEqual([{ id: 900002 }])
       const invoices = await tx
         .select({ id: btcpayInvoices.id })

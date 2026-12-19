@@ -1,7 +1,7 @@
 import { appMeta } from 'encore.dev'
 
 /**
- * Path of the subscription page a payment provider sends the payer back to, followed by `success` or `failed` from PostFinance, or `btcpay`
+ * Path of the subscription page a payment provider sends the payer back to, followed by `success` or `failed` from Payrexx, or `btcpay`
  */
 // a deployed backend redirects `/subscription` to `/subscription/` and drops the query, so we keep the trailing slash
 export const RESULT_PAGE = '/subscription/?payment='

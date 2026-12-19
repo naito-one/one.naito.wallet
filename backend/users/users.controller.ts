@@ -257,7 +257,7 @@ export const replaceKeys = api(
 
 interface DeleteAccountResponse {
   /**
-   * False if PostFinance failed to delete the card of a recurring payment. We keep trying, but the user may have to ask us to cancel it
+   * False if Payrexx failed to delete the token of a recurring payment. We keep trying, but the user may have to ask us to cancel it
    */
   tokensDeleted: boolean
   /**

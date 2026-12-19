@@ -80,7 +80,7 @@ const note = computed<Note | null>(() => {
         ? { ...waiting, text: t('components.depositEntry.status.waitingFirst') }
         : waiting
     }
-    // PostFinance confirms a payment within minutes, so a page still unpaid the next day was abandoned
+    // Payrexx confirms a payment within minutes, so a page still unpaid the next day was abandoned
     if (item.dueOn < today.value) {
       return {
         text: recurring.value
