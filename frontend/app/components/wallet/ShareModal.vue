@@ -55,6 +55,31 @@ const addable = computed(() =>
 )
 
 /**
+ * True while the form is open because the wallet was shared with nobody, so the user never saw the list
+ */
+const addingFirst = ref(false)
+
+// with nobody to list yet, adding someone is the only thing to do here
+watch(open, (opened) => {
+  if (
+    opened &&
+    !grantees.value.length &&
+    addable.value.length &&
+    !unpaid.value
+  ) {
+    adding.value = addingFirst.value = true
+  }
+})
+
+// the user came for the form only, so closing it closes the list too, after a share or not
+watch(adding, (value) => {
+  if (!value && addingFirst.value) {
+    addingFirst.value = false
+    item.value = null
+  }
+})
+
+/**
  * Grant a known user access, replacing their existing grant
  *
  * If our last grant to them wasn't issued for their current keys, we write nothing. We ask the owner to confirm a rotation instead, and the rotation grants them the new key only (docs/security-whitepaper.md, Section 5.4)

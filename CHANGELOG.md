@@ -15,6 +15,8 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 ### Changed
 
+- The Android and iOS apps open straight on the overview of your wallet when you own only one and are logged in
+- Sharing a wallet nobody has access to yet goes straight to picking who to share it with
 - Card and TWINT payments go through Payrexx instead of PostFinance
 - Visa and Mastercard are two payment methods to pick from
 - End stream without failure when a client leaves before initial sync is complete
