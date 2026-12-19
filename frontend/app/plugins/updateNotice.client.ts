@@ -28,6 +28,7 @@ export default defineNuxtPlugin(() => {
             label: t('general.updateToast.download'),
             to: 'https://github.com/naito-one/one.naito.wallet/releases/latest',
             target: '_blank',
+            size: 'md',
           },
         ],
       })
@@ -49,6 +50,7 @@ export default defineNuxtPlugin(() => {
       actions: [
         {
           label: t('general.updateToast.update'),
+          size: 'md',
           onClick: () => {
             AppUpdate.openAppStore({ appId: APP_STORE_ID }).catch((err) =>
               console.error('Could not open the store', err),

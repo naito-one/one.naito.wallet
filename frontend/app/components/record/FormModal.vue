@@ -1592,6 +1592,7 @@ async function offerSamePayee(before: schema.Record) {
     actions: [
       {
         label: t('general.acceptSamePayee'),
+        size: 'md',
         onClick: () =>
           db
             .transaction((tx) =>
@@ -1601,6 +1602,7 @@ async function offerSamePayee(before: schema.Record) {
       },
       {
         label: t('general.declineSamePayee'),
+        size: 'md',
         color: 'neutral',
         variant: 'outline',
       },
