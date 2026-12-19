@@ -17,6 +17,7 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 - The Android and iOS apps open straight on the overview of your wallet when you own only one and are logged in
 - Sharing a wallet nobody has access to yet goes straight to picking who to share it with
+- Picking a tab in statistics or import scrolls it to the middle, showing the tabs on either side
 - Card and TWINT payments go through Payrexx instead of PostFinance
 - Visa and Mastercard are two payment methods to pick from
 - End stream without failure when a client leaves before initial sync is complete
@@ -24,6 +25,7 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 ### Fixed
 
 - Opening a debt, budget or planned payment that no longer exists goes back to its list instead of freezing the app
+- On Android, Money Manager's `.mmbak` backups and other files to import can be picked instead of being greyed out
 
 ### Removed
 

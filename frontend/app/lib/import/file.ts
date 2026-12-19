@@ -20,8 +20,11 @@ export type ChosenFile =
  * Value of the `accept` attribute of an input choosing a file to import
  */
 // extensions only. When the list holds a MIME type, UFileUpload refuses every dropped file of another type
+// Android's file picker filters by MIME type. It has no MIME type for extensions such as .mmbak, and greys those files out
 export const IMPORT_ACCEPT =
-  '.csv,.tsv,.txt,.xls,.xlsx,.ods,.zip,.mmbak,.sqlite,.json'
+  import.meta.client && /Android/i.test(navigator.userAgent)
+    ? '*'
+    : '.csv,.tsv,.txt,.xls,.xlsx,.ods,.zip,.mmbak,.sqlite,.json'
 
 /**
  * Read a file the user chose to import
