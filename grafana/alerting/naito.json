@@ -94,7 +94,7 @@
             "environment": "dev"
           },
           "annotations": {
-            "summary": "{{ $labels.source }} failed {{ $values.B }} times today, with status {{ $labels.status }}. The count is per UTC day, so this resolves at midnight UTC, and alerts again the next day only if it fails again"
+            "summary": "{{ $labels.source }} failed {{ $values.B }} times today, with status {{ $labels.status }}. The count is per UTC day, so this resolves at midnight UTC, and alerts again the next day only if it fails again. Its errors are in the log of the containers still on the server. As root: docker ps -aqf name=190vbhcb6qmyxrefbelm0twv | xargs -n1 docker logs --since 24h 2>&1 | grep -F '{{ $labels.source }}'"
           }
         },
         {
@@ -238,7 +238,7 @@
             "environment": "prod"
           },
           "annotations": {
-            "summary": "{{ $labels.source }} failed {{ $values.B }} times today, with status {{ $labels.status }}. The count is per UTC day, so this resolves at midnight UTC, and alerts again the next day only if it fails again"
+            "summary": "{{ $labels.source }} failed {{ $values.B }} times today, with status {{ $labels.status }}. The count is per UTC day, so this resolves at midnight UTC, and alerts again the next day only if it fails again. Its errors are in the log of the containers still on the server. As root: docker ps -aqf name=x99qbsck9k5s1ndbxoql8ucf | xargs -n1 docker logs --since 24h 2>&1 | grep -F '{{ $labels.source }}'"
           }
         },
         {

@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, lt, sql } from 'drizzle-orm'
+import { and, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { reportFailure } from '../stats/stats.service'
 import { createHmac } from 'node:crypto'
 import { db, type Executor } from '../db/database'
@@ -63,7 +63,7 @@ async function readSubscription(
 /**
  * Count a store subscription towards the paid time of `userId`. The app calls it after a purchase, and again at every start, which also catches up on notifications we missed
  *
- * The first claim of a subscription needs the purchase to carry the token of `userId`, or no token at all. After that, only the account that claimed it can claim it again
+ * The first claim of a subscription needs the purchase to carry the token of `userId`, or no token at all. After that, only the account that claimed it can claim it again, until that account is deleted. The next account claiming it then gets it, whatever its token
  *
  * - `claimed`: the subscription counts for `userId`
  * - `expired`: the subscription no longer pays. We only store its end if `userId` claimed it before
@@ -103,7 +103,8 @@ export async function claimSubscription(
       .where(eq(storeSubscriptions.id, subscription.id))
       .for('update')
     if (stored) {
-      if (stored.userId !== userId) {
+      // the row of a deleted account has no account
+      if (stored.userId !== null && stored.userId !== userId) {
         return 'other_account'
       }
     } else if (
@@ -113,11 +114,11 @@ export async function claimSubscription(
       return 'other_account'
     }
     const ended = subscription.expiresAt <= new Date()
-    if (!stored && ended) {
+    if (stored?.userId !== userId && ended) {
       return 'expired'
     }
     // a subscription we already store follows the store down too. a refund whose notification we missed still ends it
-    await tx
+    const [claimed] = await tx
       .insert(storeSubscriptions)
       .values({
         id: subscription.id,
@@ -128,10 +129,29 @@ export async function claimSubscription(
       })
       .onConflictDoUpdate({
         target: storeSubscriptions.id,
-        set: { expiresAt: subscription.expiresAt, renews: subscription.renews },
+        set: {
+          userId,
+          expiresAt: subscription.expiresAt,
+          renews: subscription.renews,
+        },
+        setWhere: or(
+          isNull(storeSubscriptions.userId),
+          eq(storeSubscriptions.userId, userId),
+        ),
       })
+      .returning({ id: storeSubscriptions.id })
+    // nothing locks a subscription no account claimed, so another account can store it after we looked
+    if (!claimed) {
+      return 'other_account'
+    }
     if (ended) {
       return 'expired'
+    }
+    if (stored && stored.userId === null) {
+      // deleting its account queued the Google subscription for cancellation. Its new account wants it to renew
+      await tx
+        .delete(storeCancellations)
+        .where(eq(storeCancellations.purchaseToken, subscription.id))
     }
     await tx.update(users).set({ createdAt: null }).where(eq(users.id, userId))
     return 'claimed'
@@ -152,7 +172,7 @@ export async function claimSubscription(
 }
 
 /**
- * Update the end and the renewal of a claimed subscription from its store. We never ask the store about a subscription no account claimed
+ * Update the end and the renewal of a subscription we store from its store. We never ask the store about a subscription we don't store
  *
  * @throws StoreError when the store fails
  */
@@ -269,6 +289,10 @@ export async function foldEndedSubscriptions(executor: Executor) {
       expiresAt: storeSubscriptions.expiresAt,
     })
   for (const { userId, expiresAt } of ended) {
+    // the subscription of a deleted account has no account to credit
+    if (userId === null) {
+      continue
+    }
     await executor
       .update(users)
       .set({

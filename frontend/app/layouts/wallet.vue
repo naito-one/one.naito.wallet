@@ -90,16 +90,7 @@ watch(
 )
 
 // a deleted wallet counts as missing, like on the overview
-// adding a toast reads and writes the toast list, so a watchEffect here would run again forever
-watch(
-  () => !loading.value && !wallet.value,
-  (missing) => {
-    if (missing) {
-      void notFound()
-    }
-  },
-  { immediate: true },
-)
+useLeaveWhenMissing(() => !loading.value && !wallet.value, notFound)
 
 const routeName = computed(() => route.name?.toString())
 

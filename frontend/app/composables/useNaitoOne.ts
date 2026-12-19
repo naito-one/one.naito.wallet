@@ -1,11 +1,11 @@
 import { buildStore } from '~/lib/store'
 
 /**
- * Root of the website. The dev deployment uses the website's preview
+ * Root of the website. The dev deployment uses the latest upload of the website's `dev` branch
  */
 const site =
   import.meta.appEnv === 'dev'
-    ? 'https://one-naito-www.twinkelmann.workers.dev'
+    ? 'https://dev-one-naito-www.twinkelmann.workers.dev'
     : 'https://naito.one'
 
 /**

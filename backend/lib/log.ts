@@ -7,12 +7,12 @@ import pg from 'pg'
 /**
  * Patterns of ids an error message may hold: UUIDs, numbers such as Payrexx's ids, and tokens such as BTCPay's invoice ids or Google's purchase tokens
  *
- * A token is 20 characters or more, with a digit or both letter cases. A host name has neither, so it stays readable
+ * A token is 20 characters or more, with a digit or both letter cases. A URL's host is never one, so `https://oauth2.googleapis.com` stays readable
  */
 const IDS = [
   /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
   /\d{5,}/g,
-  /\b(?=[\w.+=-]*\d)[\w.+=-]{20,}/g,
+  /(?<![\w.+=-]|\/\/)(?=[\w.+=-]*\d)[\w.+=-]{20,}/g,
   /\b(?=[\w+=-]*[a-z])(?=[\w+=-]*[A-Z])[\w+=-]{20,}/g,
 ]
 

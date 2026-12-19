@@ -1,5 +1,6 @@
 import { APIError, ErrCode, middleware } from 'encore.dev/api'
 import { getAuthData } from '~encore/auth'
+import log from '../lib/log'
 import { recordRequest } from './stats.service'
 
 /**
@@ -28,6 +29,8 @@ const HTTP_STATUS: Record<ErrCode, number> = {
 /**
  * Count each request to a service's endpoints, with the status of its answer. Coolify and Grafana poll `health` and `stats`, so those two don't list it
  *
+ * An answer of 500 or more is also logged as `<endpoint> failed`. The failure alert names the endpoint as its source, so searching the log for that source finds the line
+ *
  * A request Encore refuses before any service runs isn't counted, such as one without a valid token to an endpoint that needs one, or with a body that doesn't decode. The auth handler counts the tokens it refuses as failures
  */
 export const statsMiddleware = middleware(async (req, next) => {
@@ -41,14 +44,18 @@ export const statsMiddleware = middleware(async (req, next) => {
     const resp = await next(req)
     // a stream's handler returns when its connection closes
     const status = req.rawResponse?.statusCode ?? (req.stream ? 101 : 200)
+    // a raw endpoint answering 5xx logged its error itself, if it had one
+    if (status >= 500) {
+      log.error(`${endpoint} failed`)
+    }
     recordRequest(endpoint, status, userId)
     return resp
   } catch (err) {
-    recordRequest(
-      endpoint,
-      err instanceof APIError ? HTTP_STATUS[err.code] : 500,
-      userId,
-    )
+    const status = err instanceof APIError ? HTTP_STATUS[err.code] : 500
+    if (status >= 500) {
+      log.error(err, `${endpoint} failed`)
+    }
+    recordRequest(endpoint, status, userId)
     throw err
   }
 })

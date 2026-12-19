@@ -1,6 +1,6 @@
 name: Build the iOS app
 
-# Called by build-push-deploy.yml on every push to `dev` or `prod`, or run by hand from the Actions tab. A push to `prod` signs the app and uploads it to TestFlight. Every other run builds for the simulator without signing, to show the project compiles
+# Called by build-push-deploy.yml on every push to `prod`, or run by hand from the Actions tab. A push to `prod` signs the app and uploads it to TestFlight. A run started by hand builds for the simulator without signing, to show the project compiles
 on:
   workflow_call:
   workflow_dispatch:

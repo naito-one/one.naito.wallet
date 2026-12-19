@@ -5,6 +5,9 @@ os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
 TEAM = 'support@naito.one'
 
+# Coolify names each container of an app after the app's id, followed by the time of its deploy
+CONTAINERS = {'dev': '190vbhcb6qmyxrefbelm0twv', 'prod': 'x99qbsck9k5s1ndbxoql8ucf'}
+
 # a failure outside a request has a sentence as its source, such as `Failed to charge a renewal`. An endpoint has a dotted name, such as `wallets.find`
 FAILURES = """SELECT source, status::text AS status, sum(count)::int AS failures FROM stats_failures
 WHERE day = (now() AT TIME ZONE 'utc')::date AND (status >= 500 OR source LIKE '% %') GROUP BY 1, 2"""
@@ -37,7 +40,10 @@ def failures(environment, datasource):
     return rule(
         f'wallet-{environment}-failures', f'Wallet {environment} failed', target, {'type': 'gt', 'params': [0]},
         '{{ $labels.source }} failed {{ $values.B }} times today, with status {{ $labels.status }}. '
-        'The count is per UTC day, so this resolves at midnight UTC, and alerts again the next day only if it fails again',
+        'The count is per UTC day, so this resolves at midnight UTC, and alerts again the next day only if it fails again. '
+        # a deploy removes the previous containers, and their logs with them
+        'Its errors are in the log of the containers still on the server. As root: '
+        f"docker ps -aqf name={CONTAINERS[environment]} | xargs -n1 docker logs --since 24h 2>&1 | grep -F '{{{{ $labels.source }}}}'",
         # a failing query means Postgres or the grafana role is broken. Grafana sends that as a DatasourceError alert
         environment, no_data='OK', error='Error', wait='0s',
     )

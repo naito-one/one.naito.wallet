@@ -1217,4 +1217,13 @@ describe('sync engine', () => {
     expect(stream.closed).toBe(true)
     expect(events.hasListeners()).toBe(false)
   })
+
+  it('ends without a failure when the client leaves before the initial rows are sent', async () => {
+    stream.end()
+
+    await runSyncStream(domainWith(), CALLER, handshake, stream, deps)
+
+    expect(stream.sent).toEqual([])
+    expect(events.hasListeners()).toBe(false)
+  })
 })

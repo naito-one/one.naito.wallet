@@ -1,5 +1,5 @@
 {
-  "id": "72872161-0e90-419a-910d-c934757cfe8c",
+  "id": "df39066a-caf7-454a-83f8-c11af86ae001",
   "prevId": "f0381f91-fbcd-43ce-8581-11431a82b589",
   "version": "7",
   "dialect": "postgresql",
@@ -692,12 +692,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "gateway_id": {
-          "name": "gateway_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
         "invoice_id": {
           "name": "invoice_id",
           "type": "text",
@@ -1078,51 +1072,6 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.payrexx_token_deletions": {
-      "name": "payrexx_token_deletions",
-      "schema": "",
-      "columns": {
-        "token_id": {
-          "name": "token_id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.payrexx_transactions": {
-      "name": "payrexx_transactions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "bigint",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "handled_at": {
-          "name": "handled_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
         }
       },
       "indexes": {},
@@ -2385,7 +2334,7 @@
           "name": "user_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "expires_at": {
           "name": "expires_at",
@@ -2444,7 +2393,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },

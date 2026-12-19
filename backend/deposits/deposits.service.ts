@@ -51,7 +51,7 @@ import {
   readInvoice,
   type BTCPayInvoice,
 } from './btcpay'
-import { countFailure, reportFailure } from '../stats/stats.service'
+import { reportFailure } from '../stats/stats.service'
 import { AdminToken, BTCPayWebhookSecret, PayrexxWebhookKey } from './secrets'
 
 /**
@@ -441,7 +441,7 @@ async function settle(
 ): Promise<void> {
   // its row in payrexx_transactions may be gone, so it may have been handled already
   if (transaction.time.getTime() < Date.now() - PAYREXX_RETENTION) {
-    countFailure('Ignored a Payrexx transaction made too long ago')
+    reportFailure('Ignored a Payrexx transaction made too long ago')
     return
   }
   const paid = transaction.amount - transaction.refunded
@@ -571,7 +571,7 @@ export async function handlePayrexxWebhook(
     return 500
   }
   if (transaction.test !== takesTestPayments()) {
-    countFailure('Ignored a Payrexx transaction made in the other mode')
+    reportFailure('Ignored a Payrexx transaction made in the other mode')
     return 200
   }
   try {
@@ -693,7 +693,7 @@ async function settleInvoice(invoice: BTCPayInvoice): Promise<void> {
         )
         .returning({ id: btcpayInvoices.id })
       if (grown) {
-        countFailure(
+        reportFailure(
           'More Bitcoin confirmed on a BTCPay invoice after we handled it',
         )
       }
@@ -713,7 +713,7 @@ async function settleInvoice(invoice: BTCPayInvoice): Promise<void> {
     }
     if (invoice.settled > 0) {
       // this also covers an invoice we forgot after `BTCPAY_RETENTION`. It may have been credited
-      countFailure('Bitcoin confirmed on a BTCPay invoice without a deposit')
+      reportFailure('Bitcoin confirmed on a BTCPay invoice without a deposit')
     }
   })
 }

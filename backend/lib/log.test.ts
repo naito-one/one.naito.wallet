@@ -17,12 +17,12 @@ afterEach(() => {
 })
 
 describe('log', () => {
-  it('replaces UUIDs, long numbers and tokens with :id in what it writes', () => {
+  it('replaces UUIDs, long numbers and tokens with :id in what it writes, but keeps URL hosts readable', () => {
     const err = new Error(
       'Payrexx answered 500 to GET Transaction/123456789/',
       {
         cause: new Error(
-          'Failed to reach https://example.com/tokens/aB3dE5gH7jK9mN1pQ3sT5vX7:cancel for 1f0e9c1a-2b3c-4d5e-8f60-718293a4b5c6 and invoice HwPqzKbTxGuNcMvRsJdYaE',
+          'Failed to reach https://oauth2.googleapis.com/tokens/aB3dE5gH7jK9mN1pQ3sT5vX7:cancel for 1f0e9c1a-2b3c-4d5e-8f60-718293a4b5c6 and invoice HwPqzKbTxGuNcMvRsJdYaE',
         ),
       },
     )
@@ -32,7 +32,7 @@ describe('log', () => {
     expect(line).toContain('Failed to charge a renewal')
     expect(line).toContain('Transaction/:id/')
     expect(line).toContain('/tokens/:id:cancel')
-    expect(line).toContain('https://example.com')
+    expect(line).toContain('https://oauth2.googleapis.com/tokens/')
     expect(line).not.toMatch(
       /123456789|aB3dE5gH7jK9mN1pQ3sT5vX7|1f0e9c1a|HwPqzKbTxGuNcMvRsJdYaE/,
     )

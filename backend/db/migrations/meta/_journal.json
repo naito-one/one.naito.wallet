@@ -33,15 +33,22 @@
     {
       "idx": 4,
       "version": "7",
-      "when": 1797519777713,
-      "tag": "0004_nappy_korath",
+      "when": 1797548099392,
+      "tag": "0004_needy_mephistopheles",
       "breakpoints": true
     },
     {
       "idx": 5,
       "version": "7",
-      "when": 1797519782345,
-      "tag": "0005_postfinance_deposits",
+      "when": 1797680712955,
+      "tag": "0005_warm_blazing_skull",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797680726642,
+      "tag": "0006_postfinance_deposits",
       "breakpoints": true
     }
   ]

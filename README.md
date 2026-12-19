@@ -10,6 +10,7 @@ The documentation, including the security whitepaper and the architecture overvi
 - [`docs/decisions.md`](docs/decisions.md) — why the design is the way it is, and what's still open
 - [`docs/database-transitions.md`](docs/database-transitions.md) — columns and tables a release stopped using, which a later release has to remove
 - [`docs/mobile-apps.md`](docs/mobile-apps.md) — the plan for the Android and iOS apps
+- [`docs/secrets.md`](docs/secrets.md) — every secret, where it is set and where it comes from
 - [`docs/glossaries/`](docs/glossaries/) — how each locale renders the app's recurring terms
 - [`CHANGELOG.md`](CHANGELOG.md) — what shipped in each release
 
@@ -73,25 +74,13 @@ BTCPayApiKey: "<API key>"
 BTCPayWebhookSecret: "<webhook secret>"
 ```
 
-- **The Payrexx secrets** come from a Payrexx instance whose payment providers are in test mode. Without all three, the app offers no card, TWINT, Alipay or WeChat Pay, and a server with neither Payrexx nor BTCPay takes no payments and lets every account sync for free. `PayrexxInstance` is the instance's name, which is the subdomain of its `payrexx.com` address. In Payrexx:
-  1. Create an API key. That is `PayrexxApiKey`.
-  2. Activate each method the app offers in one payment provider: Visa, Mastercard, American Express, TWINT, Alipay and WeChat Pay.
-  3. Add a webhook pointing at `https://<domain>/api/deposits/payrexx`, with the domain of the environment that uses the instance, of type JSON, in the newest version, for transactions, with "Retry on failure" on. Its signing key is `PayrexxWebhookKey`.
-  4. Enable English, German, French and Spanish as languages of the payment page. The app opens the page in the user's language, or in English when Payrexx doesn't have it.
-
-  Use one instance per environment. An instance sends every payment to each of its webhooks, and an environment refunds a payment that matches none of its deposits, so two environments on one instance would refund each other's payments. As a safeguard, production ignores test payments and every other environment ignores real ones.
-
-- **The BTCPay secrets** let the server take Bitcoin through a BTCPay Server store. Without the first three, the app offers no Bitcoin. In BTCPay:
-  1. Create an API key for the store with the permissions to create invoices, view invoices and manage invoice status (`btcpay.store.cancreateinvoice`, `btcpay.store.canviewinvoices`, `btcpay.store.canmanageinvoicestatus`).
-  2. Add a store webhook pointing at `https://<domain>/api/deposits/btcpay`, with automatic redelivery on, a secret, and every event whose name starts with "Invoice". That secret is `BTCPayWebhookSecret`.
-- **The store secrets** let the server sell the subscription through Google Play and the App Store. `StoreAccountKey` is any random string, such as 32 bytes in base64; changing it later stops older purchases from being restored on a new device. A store sells nothing without `StoreAccountKey` and its own secrets: `PlayServiceAccount` is the JSON key of a Google Cloud service account invited to the Play Console with permission to view financial data and manage orders, and the three `AppStore*` secrets are an App Store Connect in-app purchase key.
-- **`AdminToken`** is what admin requests send in `X-Admin-Token`. Generate one with `npm run admin-token:generate` from `backend/`. A request that reads it while it is missing fails with a 500.
+[`docs/secrets.md`](docs/secrets.md) says where to get each of them. Leaving out a payment provider's secrets turns that provider off.
 
 The bank account shown for bank and cash deposits, and the payee and email shown on a payment confirmation, are built into the frontend from `NUXT_PUBLIC_DEPOSIT_*` variables, which CI reads from the `DEPOSIT_*` repository variables. Copy `frontend/.env.example` to `frontend/.env`, whose placeholders are enough to develop with.
 
 `OPEN_REGISTRATION=true` lets anyone sign up. Unset, only an invite link from `POST /api/invites` can create an account, so set it before `encore run` to sign up locally: `OPEN_REGISTRATION=true encore run`.
 
-`OPEN_BETA=true` runs an open beta until `OPEN_BETA_END_DATE`, an ISO 8601 date such as `2027-04-01T12:00:00Z`. Until then, the app shows a feedback button and a toast at signup and login. The first `OPEN_BETA_SEATS` accounts that sign up get `OPEN_BETA_FREE_MONTHS` months for free, on a server with a payment provider. Once every seat is taken, only an invite link signs up until the end date, which the app gives as the launch date. The `open_beta` table counts the seats taken, so a redeploy doesn't give them out again. The server refuses to boot when `OPEN_BETA=true` comes with a missing or invalid setting.
+`OPEN_BETA=true` runs an open beta until `OPEN_BETA_END_DATE`, an ISO 8601 date such as `2027-04-01T12:00:00Z`. Until then, the app shows a feedback button and a toast at signup and login. The first `OPEN_BETA_SEATS` accounts that sign up get `OPEN_BETA_FREE_MONTHS` months for free, on a server with a payment provider. Once every seat is taken, only an invite link signs up until the end date, which the app gives as the launch date. The `open_beta` table counts the seats taken, so a redeploy doesn't give them out again. The Android and iOS apps are never part of the open beta, so a signup from one follows `OPEN_REGISTRATION` and gets no free months. The server refuses to boot when `OPEN_BETA=true` comes with a missing or invalid setting.
 
 A deployed server must set `ENCORE_LOG=off` and `ENCORE_NOLOG=1`, which turn off Encore's request logs and its runtime's own logs, and its infra config (`backend/infra.<branch>.json`) must not have a `metrics` section or anything else that sends data to Encore Cloud or another service. Encore's request logs and traces hold a line per request with the account that made it, which the privacy policy promises we never keep; the app writes its own log through `backend/lib/log.ts` instead.
 
@@ -105,7 +94,7 @@ Grafana shows the statistics of every environment. It runs in Coolify's Infrastr
 
 Grafana reads each environment's database as the `grafana` role, which can only read the statistics tables. The migration `0002_grafana.sql` grants it them whenever the role exists, so a role created after the migrations ran needs that file run by hand. A new statistics table needs its own grant there.
 
-The dashboards are generated by `grafana/dashboards.py`. To change one, edit the script, run it, and copy `grafana/dashboards/` to `/data/naito-grafana/dashboards/` on the server, owned by `root:472` with mode `0640`. Grafana loads them within a minute, and refuses edits made in its interface.
+The dashboards are generated by `grafana/dashboards.py`. To change one, edit the script, run it, and copy `grafana/dashboards/` to `/data/naito-grafana/dashboards/` on the server, owned by `root:472` with mode `0640`. Grafana loads them within a minute, and refuses edits made in its interface. It keeps a dashboard whose file was removed, so a removed dashboard also has to be deleted in its interface.
 
 The alerts are generated by `grafana/alerts.py`. They email support@naito.one when an environment's `/api/health` stops answering, when its statistics database can't be queried, and on any failure that day with a 5xx or outside a request, such as a renewal or a webhook. Grafana sends them through the support mailbox, whose password is the service's `SMTP_PASSWORD` in Coolify. To change one, run the script, copy `grafana/alerting/` to `/data/naito-grafana/provisioning/alerting/` the same way, and restart the service, since Grafana reads alerting provisioning only at startup. Grafana runs on the same server as the app, so an outage of the whole server sends nothing.
 
@@ -155,7 +144,7 @@ node scripts/icons.mjs
 
 `import.meta.appEnv` is `'local' | 'dev' | 'prod'`, declared in `frontend/appEnv.d.ts` and replaced at build time. A build picks its value with `nuxt generate --envName dev` or `--envName prod`, which the `$env` overrides in `frontend/nuxt.config.ts` match; those overrides also set the site's base URL per environment. Anything built without `--envName`, the dev server included, is `'local'`. `.github/workflows/build-push-deploy.yml` passes the branch name, so the `dev` branch deploys a `'dev'` build and the `prod` branch a `'prod'` one.
 
-`NATIVE=oss`, `NATIVE=play` or `NATIVE=ios` builds the files that app bundles, where `import.meta.native` names the build instead of being false: a plain SPA with nothing prerendered and no service worker, talking to the server of the environment named by `--envName`. `.github/workflows/build-android.yml` builds the OSS APK and the Play AAB from them on GitHub's runners, on every push to `dev` or `prod`; `frontend/android/` is the Capacitor project it builds. A `prod` release gets the OSS APK attached. `.github/workflows/build-ios.yml` builds `frontend/ios/` for the simulator, and on a push to `prod` it signs the app and uploads it to TestFlight instead, with the steps in `frontend/ios/App/fastlane/Fastfile`. The signing certificate is kept encrypted in the private `ios-certificates` repo, which the build reaches with the `MATCH_PASSWORD` and `MATCH_DEPLOY_KEY` secrets and creates through the App Store Connect key in `ASC_ISSUER_ID`, `ASC_KEY_ID` and `ASC_KEY_P8`.
+`NATIVE=oss`, `NATIVE=play` or `NATIVE=ios` builds the files that app bundles, where `import.meta.native` names the build instead of being false: a plain SPA with nothing prerendered and no service worker, talking to the server of the environment named by `--envName`. `.github/workflows/build-android.yml` builds the OSS APK and the Play AAB from them on GitHub's runners, on every push to `dev` or `prod`; `frontend/android/` is the Capacitor project it builds. A `prod` release gets the OSS APK attached. `.github/workflows/build-ios.yml` runs on every push to `prod`, where it signs `frontend/ios/` and uploads it to TestFlight, and builds it for the simulator when run by hand, with the steps in `frontend/ios/App/fastlane/Fastfile`. The signing certificate is kept encrypted in the private `ios-certificates` repo, which the build reaches with the `MATCH_PASSWORD` and `MATCH_DEPLOY_KEY` secrets and creates through the App Store Connect key in `ASC_ISSUER_ID`, `ASC_KEY_ID` and `ASC_KEY_P8`.
 
 `scripts/android.sh` builds the same APK on your machine in Docker, so no local Java or Android SDK is needed, and installs it with `adb` on a phone connected over USB or wireless debugging. Its signing key lives in `~/.cache/naito-wallet-android`, so a phone holding an APK from GitHub has to uninstall it once. With `--live`, the app loads its pages from your dev server, and a saved change shows on the phone at once:
 

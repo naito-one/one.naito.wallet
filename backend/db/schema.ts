@@ -272,7 +272,7 @@ export const postFinanceTokenDeletions = p.pgTable(
 /**
  * Subscriptions bought through Google Play or the App Store, while they still count towards their account's paid time (docs/security-whitepaper.md, Section 9). Never synced
  *
- * The cleanup moves an ended subscription into `users.paidUntil` and deletes it, so we don't keep the link between the account and the store's records
+ * The cleanup moves an ended subscription into `users.paidUntil` and deletes it, so we don't keep the link between the account and the store's records. Deleting an account leaves its subscriptions here without an account, until they end or another account claims them
  */
 export const storeSubscriptions = p.pgTable(
   'store_subscriptions',
@@ -282,10 +282,12 @@ export const storeSubscriptions = p.pgTable(
      */
     id: p.text().primaryKey(),
     store: p.text().$type<StoreName>().notNull(),
+    /**
+     * Null once the account was deleted. The subscription then goes to the next account claiming it
+     */
     userId: p
       .uuid('user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
+      .references(() => users.id, { onDelete: 'set null' }),
     /**
      * End of the time paid for, as the store last told us
      */

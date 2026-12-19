@@ -1,3 +1,4 @@
+import { currentRequest } from 'encore.dev'
 import { lt, sql } from 'drizzle-orm'
 import { type Executor } from '../db/database'
 import { openBeta } from '../db/schema'
@@ -50,11 +51,35 @@ function configuredOpenBeta(): OpenBeta | null {
 configuredOpenBeta()
 
 /**
- * When the open beta ends. Null outside the open beta, and once it ended
+ * `Origin` header of the Android apps and of the iOS app. Each app serves its own files from that origin
+ */
+const NATIVE_ORIGINS = ['https://localhost', 'capacitor://localhost']
+
+/**
+ * Returns true if the current request comes from a native app. False outside a request
+ */
+function fromNativeApp(): boolean {
+  const request = currentRequest()
+  const origin =
+    request?.type === 'api-call' ? request.headers.origin : undefined
+  return typeof origin === 'string' && NATIVE_ORIGINS.includes(origin)
+}
+
+/**
+ * Returns the open beta the current request is part of, otherwise null
+ *
+ * The native apps launch after the open beta, so their requests are never part of it. A store reviewer then gets no free months and no support button, like a user after the launch
+ */
+function currentOpenBeta(now: Date): OpenBeta | null {
+  const beta = configuredOpenBeta()
+  return beta && beta.end > now && !fromNativeApp() ? beta : null
+}
+
+/**
+ * When the open beta ends. Null outside the open beta, once it ended, and for a native app
  */
 export function openBetaEnd(now = new Date()): Date | null {
-  const beta = configuredOpenBeta()
-  return beta && beta.end > now ? beta.end : null
+  return currentOpenBeta(now)?.end ?? null
 }
 
 /**
@@ -66,8 +91,8 @@ export async function takeSeat(
   tx: Executor,
   now: Date,
 ): Promise<number | 'full' | null> {
-  const beta = configuredOpenBeta()
-  if (!beta || beta.end <= now) {
+  const beta = currentOpenBeta(now)
+  if (!beta) {
     return null
   }
   // the first seat creates the row. `seats` is at least 1, so it is always free

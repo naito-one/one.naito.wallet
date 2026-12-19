@@ -103,12 +103,10 @@ async function leave() {
   }
 }
 
-// leave when the planned payment is gone
-watchEffect(() => {
-  if (!loading.value && !payment.value) {
-    void notFound(walletId.value)
-  }
-})
+useLeaveWhenMissing(
+  () => !loading.value && !payment.value,
+  () => notFound(walletId.value),
+)
 
 // occurrences are built from several queries. We wait for all of them, otherwise an occurrence shows as pending before its record loads
 const occurrences = computed(() =>
