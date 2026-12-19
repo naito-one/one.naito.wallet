@@ -328,7 +328,7 @@ function share(direction: Direction, id: string | null) {
             :model-value="sharing?.record?.id ?? null"
             :items="pickerItems"
             :title="$t('pages.wallets-walletId-debts.pickRecord')"
-            field-width
+            width="w-(--reka-popover-trigger-width)"
             @update:open="picking = $event ? entry.direction : null"
             @update:model-value="share(entry.direction, $event)"
           >

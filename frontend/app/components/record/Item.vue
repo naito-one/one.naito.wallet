@@ -47,16 +47,10 @@ const icon = computed(
  */
 const chip = computed(() => {
   if (props.record.plannedId !== null) {
-    return {
-      icon: 'material-symbols:date-range-outline-rounded',
-      text: t('components.recordItem.planned'),
-    }
+    return 'planned'
   }
   if (props.record.shareOf !== null) {
-    return {
-      icon: 'material-symbols:call-split-rounded',
-      text: t('components.recordItem.share'),
-    }
+    return 'share'
   }
   return null
 })
@@ -78,20 +72,7 @@ const date = computed(() =>
 
 <template>
   <div class="flex w-full gap-4">
-    <UChip
-      :show="chip !== null"
-      size="3xl"
-      inset
-      class="shrink-0 self-start"
-      color="neutral"
-      :ui="{ base: 'size-5 translate-x-1 -translate-y-1 rtl:-translate-x-1' }"
-    >
-      <CategoryIcon :icon="icon" :color="color" class="size-10" />
-      <template #content>
-        <UIcon v-if="chip" :name="chip.icon" class="size-3.5" />
-      </template>
-      <span v-if="chip" class="sr-only">{{ chip.text }}</span>
-    </UChip>
+    <CategoryChipIcon :icon="icon" :color="color" :chip="chip" />
     <div class="flex min-w-0 grow flex-col text-start">
       <span class="font-medium">{{ title }}</span>
       <span>{{ account.name }}</span>

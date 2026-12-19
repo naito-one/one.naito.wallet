@@ -29,9 +29,9 @@ const props = defineProps<{
    */
   filter?: (items: Item[], search: string) => Item[]
   /**
-   * Make the popover as wide as the button that opens it, instead of a fixed width
+   * Width class of the popover, `w-72` by default. `w-(--reka-popover-trigger-width)` makes it as wide as the button that opens it
    */
-  fieldWidth?: boolean
+  width?: string
   /**
    * Whether the `after` slot offers to create an item from the search. The search field then says so
    */
@@ -158,7 +158,7 @@ const buttonLabel = computed(() => {
   <PopoverModal
     v-model:open="open"
     :title="title"
-    :popover-class="fieldWidth ? 'w-(--reka-popover-trigger-width)' : 'w-72'"
+    :popover-class="width ?? 'w-72'"
   >
     <slot :picked="picked">
       <UButton

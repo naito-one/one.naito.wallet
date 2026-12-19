@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import * as schema from '~/db/schema'
 import { createTestDatabase, type TestDatabase } from '~/db/testing'
 import { ADJUSTMENTS, TRANSFERS } from './categories'
+import { insertPlanned } from './planned'
 import {
   insertRecord,
   insertTransfer,
@@ -593,7 +594,7 @@ describe('moving the records of a payee', () => {
     })
 
     const moved = await db.transaction((tx) =>
-      moveSamePayee(tx, WALLET, edited, groceries),
+      moveSamePayee(tx, WALLET, { table: 'records', id: edited }, groceries),
     )
 
     expect(moved).toBe(2)
@@ -601,6 +602,77 @@ describe('moving the records of a payee', () => {
     expect(await categoryOf(described)).toBe(groceries)
     expect(await categoryOf(incoming)).toBe(others)
     expect(await categoryOf(elsewhere)).toBe(others)
+  })
+
+  it('moves the planned payments of the payee going the same way', async () => {
+    const { groceries } = await wallet()
+    const others = await category('Others')
+    const edited = await add({
+      payee: 'Netflix',
+      categoryId: groceries,
+      value: '-15.900000000000000000',
+    })
+    const plan = (value: string) =>
+      db.transaction((tx) =>
+        insertPlanned(tx, {
+          accountId: HERE,
+          toAccountId: null,
+          categoryId: others,
+          debtId: null,
+          labelIds: [],
+          value,
+          payee: 'NETFLIX',
+          description: null,
+          startDate: new Date(2026, 0, 1),
+          recurrenceRule: 'FREQ=MONTHLY',
+          autoValidate: false,
+        }),
+      )
+    const same = await plan('-15.90')
+    const incoming = await plan('15.90')
+
+    const moved = await db.transaction((tx) =>
+      moveSamePayee(tx, WALLET, { table: 'records', id: edited }, groceries),
+    )
+
+    const planned = await db.select().from(schema.planned)
+    const categoryOfPlanned = (id: string) =>
+      planned.find((one) => one.id === id)?.categoryId
+    expect(moved).toBe(1)
+    expect(categoryOfPlanned(same)).toBe(groceries)
+    expect(categoryOfPlanned(incoming)).toBe(others)
+  })
+
+  it('moves the records of the payee of a planned payment the user gave a category', async () => {
+    const { groceries } = await wallet()
+    const others = await category('Others')
+    const record = await add({
+      payee: 'Netflix',
+      categoryId: others,
+      value: '-15.900000000000000000',
+    })
+    const planned = await db.transaction((tx) =>
+      insertPlanned(tx, {
+        accountId: HERE,
+        toAccountId: null,
+        categoryId: groceries,
+        debtId: null,
+        labelIds: [],
+        value: '-15.90',
+        payee: 'Netflix',
+        description: null,
+        startDate: new Date(2026, 0, 1),
+        recurrenceRule: 'FREQ=MONTHLY',
+        autoValidate: false,
+      }),
+    )
+
+    const moved = await db.transaction((tx) =>
+      moveSamePayee(tx, WALLET, { table: 'planned', id: planned }, groceries),
+    )
+
+    expect(moved).toBe(1)
+    expect(await categoryOf(record)).toBe(groceries)
   })
 
   it('leaves transfers, adjustments, deleted records and other wallets where they are', async () => {
@@ -636,7 +708,7 @@ describe('moving the records of a payee', () => {
       .where(eq(schema.records.id, from))
 
     const moved = await db.transaction((tx) =>
-      moveSamePayee(tx, WALLET, edited, groceries),
+      moveSamePayee(tx, WALLET, { table: 'records', id: edited }, groceries),
     )
 
     expect(moved).toBe(0)
@@ -654,7 +726,7 @@ describe('moving the records of a payee', () => {
     const same = await add({ payee: 'Zzyzx', categoryId: others })
 
     const moved = await db.transaction((tx) =>
-      moveSamePayee(tx, WALLET, edited, transfers),
+      moveSamePayee(tx, WALLET, { table: 'records', id: edited }, transfers),
     )
 
     expect(moved).toBe(0)
@@ -668,7 +740,7 @@ describe('moving the records of a payee', () => {
     const same = await add({ payee: 'Zzyzx', categoryId: groceries })
 
     const moved = await db.transaction((tx) =>
-      moveSamePayee(tx, WALLET, edited, groceries),
+      moveSamePayee(tx, WALLET, { table: 'records', id: edited }, groceries),
     )
 
     expect(moved).toBe(0)

@@ -246,6 +246,22 @@ export default {
     samePayee:
       'Also set the other record from "{payee}" to "{category}"? | Also set the {count} other records from "{payee}" to "{category}"?',
     /**
+     * Offer shown after the user picks a category for a record, when planned payments of the same {payee}, with money going the same way, would take {category} too. {what} is `plannedPayments`, or `recordsAndPlanned` when other records would too
+     */
+    samePayeeAlso: 'Also set {what} from "{payee}" to "{category}"?',
+    /**
+     * In `samePayeeAlso`, the other records that would take the category. The number is interpolated as {count}
+     */
+    otherRecords: 'the other record | the {count} other records',
+    /**
+     * In `samePayeeAlso`, the planned payments that would take the category. The number is interpolated as {count}
+     */
+    plannedPayments: 'the planned payment | the {count} planned payments',
+    /**
+     * In `samePayeeAlso`, when both other records and planned payments would take the category. {records} is `otherRecords`, {planned} is `plannedPayments`
+     */
+    recordsAndPlanned: '{records} and {planned}',
+    /**
      * Button accepting the offer to give the picked category to the other records of the same payee
      */
     acceptSamePayee: 'Yes',
@@ -2149,6 +2165,16 @@ export default {
       holdsNeeded:
         "A category inside it is needed by the wallet, so it can't be deleted",
     },
+    categoryChipIcon: {
+      /**
+       * Screen reader text on a record created by a planned payment. Sighted users only see an icon
+       */
+      planned: 'From a planned payment',
+      /**
+       * Screen reader text on a record that is someone's share of a record split with them. Sighted users only see an icon
+       */
+      share: 'Share of a split record',
+    },
     categoryIconPicker: {
       /**
        * Button of the category form that opens the list of icons to choose the category's icon from. The chosen icon is shown beside it
@@ -2792,14 +2818,6 @@ export default {
     },
     recordItem: {
       /**
-       * Screen reader text on a record created by a planned payment. Sighted users only see an icon
-       */
-      planned: 'From a planned payment',
-      /**
-       * Screen reader text on a record that is someone's share of a record split with them. Sighted users only see an icon
-       */
-      share: 'Share of a split record',
-      /**
        * Screen reader text before the full amount shown under a split record's own part, the amount a bank statement shows
        */
       total: 'Full amount, before the split',
@@ -3335,7 +3353,11 @@ export default {
         /**
          * Title of the import modal while the user maps the file's accounts, categories and labels to the wallet's
          */
-        mapping: 'Accounts, categories and labels',
+        mapping: 'Mapping',
+        /**
+         * Title of the import modal while the user turns on or off what the import does on its own, such as finding recurring payments
+         */
+        smart: 'Smart options',
         /**
          * Title of the import modal while the user picks the rows to import
          */
@@ -3488,10 +3510,6 @@ export default {
        */
       parsingTitle: 'Parsing',
       /**
-       * Heading above the switches that find the payee in the description and pick a category for each row
-       */
-      smartImportTitle: 'Smart import options',
-      /**
        * Label of the number field saying how many rows at the top of the file come before the records, such as a title and the row naming the columns
        */
       header: 'Rows to skip',
@@ -3576,6 +3594,34 @@ export default {
        */
       ignore: 'Ignore',
     },
+    importRecurring: {
+      /**
+       * Label of the switch that turns the recurring payments found in the file into planned payments
+       */
+      label: 'Detect recurring payments',
+      /**
+       * Button opening the list of recurring payments found, when all are kept. The number found is interpolated as {n}
+       */
+      detected: '{n} detected | {n} detected',
+      /**
+       * Button opening the list of recurring payments found, when the user left some out. The number kept is interpolated as {selected}, the number found as {n}
+       */
+      selected: '{selected}/{n} selected | {selected}/{n} selected',
+      /**
+       * Title of the picker listing every recurring payment found, where the user picks those to keep
+       */
+      title: 'Recurring payments',
+    },
+    importRecurringRow: {
+      /**
+       * Under a recurring payment found, in place of how often it repeats, when the user turned off the option: its payments are imported as records, without a planned payment
+       */
+      individual: 'Individual records',
+      /**
+       * Under a recurring payment found, how many payments it holds, interpolated as {n}, and the date of the first one as {date}
+       */
+      payments: '{n} payment since {date} | {n} payments since {date}',
+    },
     importRows: {
       /**
        * Tabs of the import's rows step. Each tab shows how many rows it lists. To import lists every row to import, Warnings those of them worth a second look, and Skipped the rows left out
@@ -3636,6 +3682,10 @@ export default {
        * Badge on a row paying an existing planned payment, whose name is interpolated as {planned}. Importing it confirms that payment
        */
       validates: 'Pays {planned}',
+      /**
+       * Badge on a row that is one payment of a recurring payment the import found. It is imported as a record linked to a new planned payment
+       */
+      recurring: 'Recurring',
       /**
        * Under a row that may duplicate an existing record, followed by that record's amount. The record's date is interpolated as {date}, its payee or description as {text}
        */

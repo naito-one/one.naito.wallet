@@ -9,7 +9,13 @@ import {
   insertDefaultCategories,
   TRANSFERS,
 } from '../categories'
-import { dismissOccurrence, insertPlanned, materialiseDue } from '../planned'
+import {
+  dismissOccurrence,
+  insertPlanned,
+  materialiseDue,
+  unsettledOccurrences,
+} from '../planned'
+import { moneyToNumber } from '../money'
 import { insertRecord } from '../records'
 import { occurrenceId } from '../recurrence'
 import {
@@ -51,6 +57,11 @@ const WALLET = {
 const category = (path: string) => defaultCategoryId(WALLET.idKey, path)
 
 async function seedWallet() {
+  await db.insert(schema.wallets).values({
+    ...WALLET,
+    name: 'Wallet',
+    created: new Date(),
+  })
   await db.transaction((tx) => insertDefaultCategories(tx, WALLET))
 }
 
@@ -883,13 +894,13 @@ describe('rows paying a planned payment', () => {
   // monthly on the 3rd, from October 2026
   async function addPlanned(
     accountId: string,
-    over: { autoValidate?: boolean; value?: string } = {},
+    over: { autoValidate?: boolean; value?: string; categoryId?: string } = {},
   ) {
     const id = await db.transaction((tx) =>
       insertPlanned(tx, {
         accountId,
         toAccountId: null,
-        categoryId: category('Housing/Rent'),
+        categoryId: over.categoryId ?? category('Housing/Rent'),
         debtId: null,
         labelIds: [],
         value: over.value ?? '-900.00',
@@ -995,6 +1006,46 @@ describe('rows paying a planned payment', () => {
     expect(reviewed.rows[0]!.validates).toBeNull()
   })
 
+  it('validates an occurrence with a row of the same payee up to half the interval away and a tenth off the amount', async () => {
+    await seedWallet()
+    const accountId = await addAccount('Compte privé')
+    const planned = await addPlanned(accountId)
+
+    const reviewed = await review([
+      row({ ...rent(12), value: '-950.00', payee: 'Landlord' }),
+    ])
+
+    expect(reviewed.rows[0]!.validates?.id).toBe(planned.id)
+  })
+
+  it('leaves a row of another payee a week off out of a planned payment', async () => {
+    await seedWallet()
+    const accountId = await addAccount('Compte privé')
+    await addPlanned(accountId)
+
+    const reviewed = await review([rent(10)])
+
+    expect(reviewed.rows[0]!.validates).toBeNull()
+  })
+
+  it('gives a planned payment under Missing the category of the row paying it', async () => {
+    await seedWallet()
+    const accountId = await addAccount('Compte privé')
+    const planned = await addPlanned(accountId, {
+      categoryId: category('Others/Missing'),
+    })
+
+    await importChecked([{ ...rent(4), category: 'Logement' }])
+
+    const [stored] = await db
+      .select()
+      .from(schema.planned)
+      .where(eq(schema.planned.id, planned.id))
+    const [record] = await storedRecords()
+    expect(record!.categoryId).not.toBe(category('Others/Missing'))
+    expect(stored!.categoryId).toBe(record!.categoryId)
+  })
+
   it('leaves a dismissed occurrence dismissed', async () => {
     await seedWallet()
     const accountId = await addAccount('Compte privé')
@@ -1019,6 +1070,295 @@ describe('rows paying a planned payment', () => {
       false,
       true,
     ])
+  })
+})
+
+describe('recurring payments', () => {
+  const today = new Date()
+  // midnight on `day` of the month `months` months before this one
+  const monthsAgo = (months: number, day = 15) =>
+    new Date(today.getFullYear(), today.getMonth() - months, day)
+  const daysAgo = (days: number) =>
+    new Date(today.getFullYear(), today.getMonth(), today.getDate() - days)
+
+  const netflix = (datetime: Date) =>
+    row({
+      datetime,
+      value: '-15.90',
+      payee: 'Netflix',
+      description: 'Abonnement',
+    })
+
+  async function storedPlanned() {
+    return db.select().from(schema.planned).where(not(schema.planned.deleted))
+  }
+
+  /**
+   * Get the occurrences of `planned` up to `to` included that neither a record nor a dismissal settles
+   */
+  async function waiting(planned: schema.Planned, to: Date) {
+    const records = await db
+      .select()
+      .from(schema.records)
+      .where(eq(schema.records.plannedId, planned.id))
+    const entries = await db
+      .select()
+      .from(schema.plannedEntries)
+      .where(eq(schema.plannedEntries.plannedId, planned.id))
+    return unsettledOccurrences(
+      planned,
+      records.filter((one) => !one.deleted),
+      entries.filter((one) => !one.deleted),
+      planned.startDate,
+      new Date(to.getTime() + 1),
+    )
+  }
+
+  it('links monthly payments of one payee, stored ones included, to a planned payment waiting for validation', async () => {
+    await seedWallet()
+    const accountId = await addAccount('Compte privé')
+    const storedId = await db.transaction((tx) =>
+      insertRecord(tx, {
+        accountId,
+        categoryId: category('Others/Missing'),
+        labelIds: [],
+        value: '-15.90',
+        payee: 'Netflix',
+        description: 'Abonnement',
+        datetime: monthsAgo(4),
+      }),
+    )
+
+    const reviewed = await importChecked(
+      [3, 2, 1].map((n) => netflix(monthsAgo(n))),
+    )
+
+    expect(reviewed.series).toHaveLength(1)
+    const [planned] = await storedPlanned()
+    expect(planned).toMatchObject({
+      accountId,
+      payee: 'Netflix',
+      startDate: monthsAgo(4),
+      recurrenceRule: 'FREQ=MONTHLY',
+      autoValidate: false,
+    })
+    const records = await storedRecords()
+    expect(records.map((one) => one.plannedId)).toEqual(
+      Array(4).fill(planned!.id),
+    )
+    expect(records.map((one) => one.id)).toEqual([
+      storedId,
+      ...[3, 2, 1].map((n) =>
+        occurrenceId(planned!.idKey, monthsAgo(n), 'records'),
+      ),
+    ])
+    expect(await waiting(planned!, monthsAgo(1))).toEqual([])
+  })
+
+  it('follows the day of the latest payment when an earlier one came a few days off', async () => {
+    await seedWallet()
+    const accountId = await addAccount('Compte privé')
+
+    await importChecked([
+      netflix(monthsAgo(3, 13)),
+      netflix(monthsAgo(2)),
+      netflix(monthsAgo(1)),
+    ])
+
+    const [planned] = await storedPlanned()
+    expect(planned!.startDate).toEqual(monthsAgo(3))
+    expect((await storedRecords())[0]).toMatchObject({
+      id: occurrenceId(planned!.idKey, monthsAgo(3), 'records'),
+      datetime: monthsAgo(3, 13),
+      accountId,
+    })
+  })
+
+  it('finds a payment every two weeks', async () => {
+    await seedWallet()
+    await addAccount('Compte privé')
+
+    await importChecked([56, 42, 28, 14].map((n) => netflix(daysAgo(n))))
+
+    const [planned] = await storedPlanned()
+    expect(planned!.recurrenceRule).toMatch(/^FREQ=WEEKLY;INTERVAL=2;BYDAY=/)
+  })
+
+  it('finds a yearly payment from two payments', async () => {
+    await seedWallet()
+    await addAccount('Compte privé')
+
+    await importChecked([netflix(monthsAgo(18)), netflix(monthsAgo(6))])
+
+    const [planned] = await storedPlanned()
+    expect(planned!.recurrenceRule).toBe('FREQ=YEARLY')
+  })
+
+  it('finds no monthly payment in two payments', async () => {
+    await seedWallet()
+    await addAccount('Compte privé')
+
+    const reviewed = await review([2, 1].map((n) => netflix(monthsAgo(n))))
+
+    expect(reviewed.series).toEqual([])
+  })
+
+  it('judges whether payments stopped by the newest row of the file', async () => {
+    await seedWallet()
+    await addAccount('Compte privé')
+    const payments = [5, 4, 3].map((n) => netflix(monthsAgo(n)))
+    const later = row({
+      datetime: daysAgo(1),
+      value: '-80.00',
+      payee: 'Migros',
+    })
+
+    const old = await review(payments)
+    const stopped = await review([...payments, later])
+
+    expect(old.series).toHaveLength(1)
+    expect(stopped.series).toEqual([])
+  })
+
+  it('finds a monthly payment that missed a month, and dismisses that month', async () => {
+    await seedWallet()
+    await addAccount('Compte privé')
+
+    await importChecked([5, 4, 2, 1].map((n) => netflix(monthsAgo(n))))
+
+    const [planned] = await storedPlanned()
+    expect(planned!.startDate).toEqual(monthsAgo(5))
+    expect(await waiting(planned!, monthsAgo(1))).toEqual([])
+  })
+
+  it('takes payments up to a tenth off the latest amount, which the planned payment follows', async () => {
+    await seedWallet()
+    await addAccount('Compte privé')
+    const paying = (datetime: Date, value: string) =>
+      row({ ...netflix(datetime), value })
+
+    await importChecked([
+      paying(monthsAgo(3), '-15.90'),
+      paying(monthsAgo(2), '-16.50'),
+      paying(monthsAgo(2, 20), '-25.00'),
+      paying(monthsAgo(1), '-17.00'),
+    ])
+
+    const [planned] = await storedPlanned()
+    expect(moneyToNumber(planned!.value)).toBe(-17)
+    expect(
+      (await storedRecords()).map((one) => [
+        moneyToNumber(one.value),
+        one.plannedId,
+      ]),
+    ).toEqual([
+      [-15.9, planned!.id],
+      [-16.5, planned!.id],
+      [-25, null],
+      [-17, planned!.id],
+    ])
+  })
+
+  it('takes a payment a week off its date, and leaves an extra payment as a plain record', async () => {
+    await seedWallet()
+    await addAccount('Compte privé')
+
+    await importChecked([
+      netflix(monthsAgo(4)),
+      netflix(monthsAgo(3, 22)),
+      netflix(monthsAgo(2)),
+      netflix(monthsAgo(2, 25)),
+      netflix(monthsAgo(1)),
+    ])
+
+    const [planned] = await storedPlanned()
+    expect((await storedRecords()).map((one) => one.plannedId)).toEqual([
+      planned!.id,
+      planned!.id,
+      planned!.id,
+      null,
+      planned!.id,
+    ])
+  })
+
+  it('finds nothing more when the same rows come again', async () => {
+    await seedWallet()
+    await addAccount('Compte privé')
+    await importChecked([3, 2, 1].map((n) => netflix(monthsAgo(n))))
+
+    const again = await review([4, 3, 2, 1].map((n) => netflix(monthsAgo(n))))
+
+    expect(again.series).toEqual([])
+  })
+
+  it('finds nothing a planned payment of the same account and payee already covers', async () => {
+    await seedWallet()
+    const accountId = await addAccount('Compte privé')
+    await db.transaction((tx) =>
+      insertPlanned(tx, {
+        accountId,
+        toAccountId: null,
+        categoryId: category('Others/Missing'),
+        debtId: null,
+        labelIds: [],
+        value: '-15.90',
+        payee: 'Netflix',
+        description: null,
+        startDate: monthsAgo(-1),
+        recurrenceRule: 'FREQ=MONTHLY',
+        autoValidate: false,
+      }),
+    )
+
+    const reviewed = await review([3, 2, 1].map((n) => netflix(monthsAgo(n))))
+
+    expect(reviewed.series).toEqual([])
+  })
+
+  it('dismisses the occurrence of a row the user leaves out, so nothing before the last payment waits for validation', async () => {
+    await seedWallet()
+    await addAccount('Compte privé')
+    const reviewed = await review(
+      [4, 3, 2, 1].map((n) => netflix(monthsAgo(n))),
+    )
+
+    await writeImport(
+      db,
+      reviewed,
+      reviewed.rows.filter((one) => one.key !== 1),
+    )
+
+    const [planned] = await storedPlanned()
+    expect(await storedRecords()).toHaveLength(3)
+    expect(await waiting(planned!, monthsAgo(1))).toEqual([])
+  })
+
+  it('imports the rows of a series the user turned off as plain records', async () => {
+    await seedWallet()
+    await addAccount('Compte privé')
+    const reviewed = await review([3, 2, 1].map((n) => netflix(monthsAgo(n))))
+
+    await writeImport(db, { ...reviewed, series: [] }, reviewed.rows)
+
+    expect(await storedPlanned()).toEqual([])
+    expect((await storedRecords()).map((one) => one.plannedId)).toEqual([
+      null,
+      null,
+      null,
+    ])
+  })
+
+  it('does not plan a payment twice when a row dated in the future falls on a later payment of the series', async () => {
+    await seedWallet()
+    await addAccount('Compte privé')
+
+    await importChecked([3, 2, 1, -2].map((n) => netflix(monthsAgo(n))))
+
+    const recurring = (await storedPlanned()).find(
+      (one) => one.recurrenceRule !== null,
+    )!
+    const settled = await waiting(recurring, monthsAgo(-2))
+    expect(settled).not.toContainEqual(monthsAgo(-2))
   })
 })
 

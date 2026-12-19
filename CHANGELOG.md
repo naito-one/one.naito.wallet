@@ -12,12 +12,17 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 - Pay with American Express, Alipay or WeChat Pay
 - Automatic top-ups with TWINT or American Express
+- The importer finds recurring payments in your file and links them to new planned payments, which you can turn off one by one
 
 ### Changed
 
 - The Android and iOS apps open straight on the overview of your wallet when you own only one and are logged in
 - Sharing a wallet nobody has access to yet goes straight to picking who to share it with
 - Picking a tab in statistics or import scrolls it to the middle, showing the tabs on either side
+- The importer shows its smart options on a step of their own, after the mapping
+- The importer links a row to a planned payment of the same payee even when its amount or date is a little off
+- A planned payment under Missing takes the category you give one of its records
+- Giving a record or a planned payment a category offers it to the records and planned payments of the same payee
 - Card and TWINT payments go through Payrexx instead of PostFinance
 - Visa and Mastercard are two payment methods to pick from
 - End stream without failure when a client leaves before initial sync is complete

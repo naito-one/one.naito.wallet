@@ -74,7 +74,7 @@ async function onSubmit() {
               v-model="state.userId"
               :items="items"
               :title="$t('components.walletShareFormModal.peer')"
-              field-width
+              width="w-(--reka-popover-trigger-width)"
             >
               <template #default="{ picked }">
                 <button

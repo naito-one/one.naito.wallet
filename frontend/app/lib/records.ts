@@ -14,12 +14,18 @@ import { queryChunks } from '~/utils'
 import { buildConflictUpdateColumns } from './shared'
 import {
   debtCategory,
+  defaultCategoryId,
   findKeyedCategory,
   isTransfer,
+  MISSING_PATH,
   recordCategory,
   TRANSFERS,
 } from './categories'
-import { learnedRecords, samePayee } from './import/categorise'
+import {
+  learnedRecords,
+  samePayee,
+  type CategorisedRow,
+} from './import/categorise'
 import { negateMoney, toMoney, type Money } from './money'
 import { convertMoney, rateInMain } from './rates'
 
@@ -202,7 +208,76 @@ export async function insertRecords(
         .filter(([id]) => stored.has(id)),
     ),
   )
+  await categorisePlanned(
+    tx,
+    rows.filter((row) => row.plannedId).map((row) => row.id),
+  )
   return rows.map((row) => row.id)
+}
+
+/**
+ * Give each planned payment still under the Missing category the category of its latest record among `recordIds`
+ *
+ * An import files a planned payment it can't categorise under Missing. Once the user categorises one of its records, the planned payment follows. A planned payment the user categorised keeps its category
+ */
+export async function categorisePlanned(tx: LocalTx, recordIds: string[]) {
+  const records: {
+    plannedId: string
+    categoryId: string | null
+    missingId: string
+  }[] = []
+  for (const chunk of queryChunks(recordIds)) {
+    const found = await tx
+      .select({
+        plannedId: schema.planned.id,
+        plannedCategoryId: schema.planned.categoryId,
+        categoryId: schema.records.categoryId,
+        idKey: schema.wallets.idKey,
+      })
+      .from(schema.records)
+      .innerJoin(
+        schema.planned,
+        eq(schema.planned.id, schema.records.plannedId),
+      )
+      .innerJoin(
+        schema.accounts,
+        eq(schema.accounts.id, schema.planned.accountId),
+      )
+      .innerJoin(
+        schema.wallets,
+        eq(schema.wallets.id, schema.accounts.walletId),
+      )
+      .where(
+        and(
+          inArray(schema.records.id, chunk),
+          not(schema.records.deleted),
+          not(schema.planned.deleted),
+        ),
+      )
+      .orderBy(desc(schema.records.datetime))
+    for (const one of found) {
+      const missingId = defaultCategoryId(one.idKey, MISSING_PATH)
+      if (one.plannedCategoryId === missingId) {
+        records.push({ ...one, missingId })
+      }
+    }
+  }
+  const done = new Set<string>()
+  for (const { plannedId, categoryId, missingId } of records) {
+    if (done.has(plannedId) || !categoryId || categoryId === missingId) {
+      continue
+    }
+    done.add(plannedId)
+    await tx
+      .update(schema.planned)
+      .set({ categoryId })
+      .where(
+        and(
+          eq(schema.planned.id, plannedId),
+          eq(schema.planned.categoryId, missingId),
+        ),
+      )
+  }
 }
 
 /**
@@ -373,6 +448,7 @@ export async function writeRecord(
     .where(eq(schema.records.id, record.id))
   await setLabels(tx, new Map([[record.id, fields.labelIds]]))
   await writeShares(tx, record.id, fields, links.shares)
+  await categorisePlanned(tx, [record.id])
 
   if (links.toAccountId !== undefined || !transferId) {
     return
@@ -794,63 +870,146 @@ export async function deleteRecord(record: schema.Record): Promise<void> {
 }
 
 /**
- * Get the record with `recordId`, and the ids of the records that `moveSamePayee` would move to its category
+ * A record or a planned payment whose category the user just changed
+ */
+export interface SamePayeeSource {
+  table: 'records' | 'planned'
+  id: string
+}
+
+/**
+ * Get `source` as stored, and the ids of the other records and planned payments that `moveSamePayee` would move to its category
  *
- * The record is null when it is deleted
+ * The stored source is null when it is deleted
  */
 export async function samePayeeRecords(
   tx: LocalDb | LocalTx,
   walletId: string,
-  recordId: string,
-): Promise<{ record: schema.Record | null; ids: string[] }> {
-  const [record] = await tx
-    .select()
-    .from(schema.records)
-    .where(and(eq(schema.records.id, recordId), not(schema.records.deleted)))
-  if (!record || record.transferId || !record.categoryId) {
-    return { record: record ?? null, ids: [] }
+  source: SamePayeeSource,
+): Promise<{
+  stored: (CategorisedRow & { categoryId: string | null }) | null
+  ids: string[]
+  plannedIds: string[]
+}> {
+  const stored =
+    source.table === 'records'
+      ? await storedRecord(tx, source.id)
+      : await storedPlanned(tx, source.id)
+  if (!stored?.categoryId || stored.transfer) {
+    return { stored, ids: [], plannedIds: [] }
   }
   const [category] = await tx
     .select({ key: schema.categories.key })
     .from(schema.categories)
-    .where(eq(schema.categories.id, record.categoryId))
+    .where(eq(schema.categories.id, stored.categoryId))
   if (!category || category.key) {
-    return { record, ids: [] }
+    return { stored, ids: [], plannedIds: [] }
   }
+  const moves = (
+    other: { id: string; categoryId: string | null } & CategorisedRow,
+  ) =>
+    other.id !== source.id &&
+    other.categoryId !== stored.categoryId &&
+    samePayee(other, stored)
   const ids = (await learnedRecords(tx, walletId))
-    .filter(
-      (other) =>
-        other.id !== record.id &&
-        other.categoryId !== record.categoryId &&
-        samePayee(other, record),
-    )
+    .filter(moves)
     .map((other) => other.id)
-  return { record, ids }
+  // like the records, transfers, debts and planned payments under a category with a key stay where they are
+  const plannedIds = (
+    await tx
+      .select({
+        id: schema.planned.id,
+        payee: schema.planned.payee,
+        description: schema.planned.description,
+        value: schema.planned.value,
+        categoryId: schema.planned.categoryId,
+      })
+      .from(schema.planned)
+      .innerJoin(
+        schema.accounts,
+        eq(schema.accounts.id, schema.planned.accountId),
+      )
+      .innerJoin(
+        schema.categories,
+        eq(schema.categories.id, schema.planned.categoryId),
+      )
+      .where(
+        and(
+          eq(schema.accounts.walletId, walletId),
+          not(schema.planned.deleted),
+          isNull(schema.planned.toAccountId),
+          isNull(schema.planned.debtId),
+          isNull(schema.categories.key),
+        ),
+      )
+  )
+    .filter(moves)
+    .map((one) => one.id)
+  return { stored, ids, plannedIds }
+}
+
+async function storedRecord(tx: LocalDb | LocalTx, id: string) {
+  const [record] = await tx
+    .select({
+      payee: schema.records.payee,
+      description: schema.records.description,
+      value: schema.records.value,
+      categoryId: schema.records.categoryId,
+      transferId: schema.records.transferId,
+    })
+    .from(schema.records)
+    .where(and(eq(schema.records.id, id), not(schema.records.deleted)))
+  return record ? { ...record, transfer: record.transferId !== null } : null
+}
+
+async function storedPlanned(tx: LocalDb | LocalTx, id: string) {
+  const [planned] = await tx
+    .select({
+      payee: schema.planned.payee,
+      description: schema.planned.description,
+      value: schema.planned.value,
+      categoryId: schema.planned.categoryId,
+      toAccountId: schema.planned.toAccountId,
+    })
+    .from(schema.planned)
+    .where(and(eq(schema.planned.id, id), not(schema.planned.deleted)))
+  return planned ? { ...planned, transfer: planned.toAccountId !== null } : null
 }
 
 /**
- * Move the other records of a payee to the category the user gave the record with `recordId`
+ * Move the other records and the planned payments of a payee to the category the user gave `source`
  *
- * We only move records with money going the same way. Transfers, adjustments and debts stay where they are, and nothing moves into a category with a key
+ * We only move those with money going the same way. Transfers, adjustments and debts stay where they are, and nothing moves into a category with a key
  *
- * @param categoryId Category the user was offered. Nothing moves if the record is no longer in it
- * @returns How many records moved
+ * @param categoryId Category the user was offered. Nothing moves if `source` is no longer in it
+ * @returns How many records and planned payments moved
  */
 export async function moveSamePayee(
   tx: LocalTx,
   walletId: string,
-  recordId: string,
+  source: SamePayeeSource,
   categoryId: string,
 ): Promise<number> {
-  const { record, ids } = await samePayeeRecords(tx, walletId, recordId)
-  if (record?.categoryId !== categoryId) {
+  const { stored, ids, plannedIds } = await samePayeeRecords(
+    tx,
+    walletId,
+    source,
+  )
+  if (stored?.categoryId !== categoryId) {
     return 0
   }
   if (ids.length > 0) {
     await tx
       .update(schema.records)
-      .set({ categoryId: record!.categoryId })
+      .set({ categoryId })
       .where(inArray(schema.records.id, ids))
+    await categorisePlanned(tx, ids)
   }
-  return ids.length
+  if (plannedIds.length > 0) {
+    await tx
+      .update(schema.planned)
+      .set({ categoryId })
+      .where(inArray(schema.planned.id, plannedIds))
+  }
+  return ids.length + plannedIds.length
 }

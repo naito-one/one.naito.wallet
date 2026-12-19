@@ -454,6 +454,8 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 ### Currencies
 
+**Finding recurring payments only with exact amounts and dates, every occurrence paid.** Real files found nothing: subscriptions in a foreign currency change amount every month, a bill paid by hand comes up to two weeks off its date, and a payment gets missed. So amounts may be 10% off, payments half an interval off, and a third of the occurrences missed. A shop visited often then fits a schedule by chance, which the share of the payee's payments and the higher count for weekly schedules keep out. The next import pays an occurrence with such a payment only from the same payee, since a payment of the same amount from another payee a week off is more likely something else. **A planned payment found in the rows that validates itself** would write records for a payment the user may have cancelled since the file was exported; the user confirms each next payment instead.
+
 **A table of exchange rates per wallet.** A rate could be missing for a currency an account holds, after an import or a concurrent edit, and every total would then need a rule for an amount it cannot convert. A rate on the account exists whenever the account does, and needs no page of its own to manage it.
 
 **Rates relative to the main currency.** Changing the main currency would rewrite every account's rate, from a modal on the home page where the wallet's accounts may not be on the device. The rates are relative to an unnamed unit instead, and `wallets.rate` places the main currency in it, so the change writes one row.
@@ -577,6 +579,10 @@ Things the design does not defend against, or pays for, on purpose. None of thes
 **A payment whose webhook is a day late can find its deposit gone.** The cleanup deletes a deposit once its payment page has expired, one to two days after the page was created. Payrexx's later deliveries are a day apart, so after an outage of several hours a payment made on the page can arrive after that. It then matches no deposit and is refunded.
 
 ---
+
+**An old file leaves the occurrences since it was exported waiting.** Whether a recurring payment stopped is judged against the file's newest row, so a file exported months ago still finds the payments running then. The occurrences between that row and today then wait for validation, until a newer file pays them or the user dismisses them.
+
+**A stored record in a recurring payment found by an import shows apart from its occurrence.** It keeps its id, so the planned payment's history lists its occurrence as dismissed, and the record under its own date. They show as one line only when the record is on the occurrence's date. Giving the record its occurrence's id would mean deleting it and writing it again, with its labels.
 
 ## Open questions
 

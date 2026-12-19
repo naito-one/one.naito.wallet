@@ -38,7 +38,6 @@ import {
 } from '~/lib/import/review'
 import {
   analyseSheet,
-  askedRoles,
   readRows,
   type Layout,
   type ReadSettings,
@@ -90,14 +89,14 @@ const { accounts } = useWalletAccounts(() => wallet.id)
 const { categories } = useWalletCategories(() => wallet.id)
 const { labels } = useWalletLabels(() => wallet.id)
 
-type Step = 'columns' | 'mapping' | 'rows'
+type Step = 'columns' | 'mapping' | 'smart' | 'rows'
 
 const step = ref<Step>('columns')
 // a wallet export has no columns to read
 const steps = computed<Step[]>(() =>
   file.value?.kind === 'sheet'
-    ? ['columns', 'mapping', 'rows']
-    : ['mapping', 'rows'],
+    ? ['columns', 'mapping', 'smart', 'rows']
+    : ['mapping', 'smart', 'rows'],
 )
 const stepIndex = computed(() => steps.value.indexOf(step.value))
 // steps we went past without showing them, because they needed nothing from the user. Going back to one shows it
@@ -116,6 +115,9 @@ const settings = ref<ReadSettings>({
   cleanText: true,
 })
 const autoCategorise = ref(true)
+const findRecurring = ref(true)
+// keys of the recurring payments the user left out
+const skippedSeries = shallowRef(new Set<string>())
 // how we read the sheet before the user changed anything
 const layout = shallowRef<Layout | null>(null)
 const categorise = shallowRef<Categoriser | null>(null)
@@ -216,14 +218,10 @@ async function useSheet(
     cleanText: true,
   }
   autoCategorise.value = true
+  findRecurring.value = true
   template.value = found
   if (!template.value) {
-    if (needsCheck(chosen, read)) {
-      step.value = 'columns'
-    } else {
-      skipped.value = ['columns']
-      await toMapping()
-    }
+    step.value = 'columns'
     return
   }
   const { mapping } = template.value
@@ -235,6 +233,7 @@ async function useSheet(
     cleanText: mapping.cleanText,
   }
   autoCategorise.value = mapping.autoCategorise
+  findRecurring.value = mapping.findRecurring ?? true
   sourceRows.value = readRows(chosen, settings.value)
   sources.value = sheetSources(sourceRows.value)
   const remembered = await rememberedDecisions(
@@ -248,27 +247,26 @@ async function useSheet(
   // a template the wallet fully answers skips straight to the rows
   if (remembered.settled) {
     skipped.value.push('mapping')
-    await toRows()
+    await toSmart()
   } else {
     step.value = 'mapping'
   }
 }
 
 /**
- * Returns true if reading `chosen` needs the user: a question we couldn't answer, or a smart option with an example to show
+ * Returns true if the smart step has an option to show: one with an example in the sheet, or a recurring payment found
  */
-function needsCheck(chosen: Sheet, read: Layout) {
+function hasSmartOptions() {
   return (
-    askedRoles(read).length > 0 ||
-    read.dateOrder === null ||
-    read.decimal === null ||
-    payeeExample(chosen, settings.value) !== null ||
-    categoryExample(
-      chosen,
-      settings.value,
-      categorise.value!,
-      missingId.value,
-    ) !== null
+    (sheet.value !== undefined &&
+      (payeeExample(sheet.value, settings.value) !== null ||
+        categoryExample(
+          sheet.value,
+          settings.value,
+          categorise.value!,
+          missingId.value,
+        ) !== null)) ||
+    (review.value?.series.length ?? 0) > 0
   )
 }
 
@@ -278,6 +276,7 @@ watch(
     ready.value = false
     review.value = null
     template.value = null
+    findRecurring.value = true
     rates.value = new Map()
     // the wallet's history may have grown since the last file
     categorise.value = null
@@ -297,12 +296,7 @@ watch(
           wallet.id,
           chosen.prepared,
         )
-        if (mappingSettled()) {
-          skipped.value = ['mapping']
-          await toRows()
-        } else {
-          step.value = 'mapping'
-        }
+        step.value = 'mapping'
       }
       ready.value = true
     } catch (e) {
@@ -360,33 +354,7 @@ async function toMapping() {
     sources.value,
     decisions.value,
   )
-  if (mappingSettled()) {
-    skipped.value = [...skipped.value, 'mapping']
-    await toRows()
-  } else {
-    step.value = 'mapping'
-  }
-}
-
-/**
- * Returns true if the mapping step needs nothing from the user: every account, category and label of the file is one of the wallet's, or the wallet has none to pick instead, and no currency needs a rate
- */
-function mappingSettled() {
-  const own = {
-    accounts: accounts.value,
-    categories: categories.value,
-    labels: labels.value,
-  }
-  return (
-    currencies.value.length === 0 &&
-    (['accounts', 'categories', 'labels'] as const).every(
-      (kind) =>
-        own[kind].length === 0 ||
-        sources.value[kind].every(
-          (source) => decisions.value[kind].get(source.id) !== 'create',
-        ),
-    )
-  )
+  step.value = 'mapping'
 }
 
 const currencies = computed(() =>
@@ -399,7 +367,22 @@ const ratesMissing = computed(() =>
   ),
 )
 
-async function toRows() {
+/**
+ * Review the rows, then show the smart step, or skip to the rows when it has no option to show
+ */
+async function toSmart() {
+  await reviewRows()
+  skippedSeries.value = new Set()
+  skipped.value = skipped.value.filter((one) => one !== 'smart')
+  if (hasSmartOptions()) {
+    step.value = 'smart'
+  } else {
+    skipped.value.push('smart')
+    step.value = 'rows'
+  }
+}
+
+async function reviewRows() {
   const chosen = file.value
   if (!chosen) {
     return
@@ -430,8 +413,20 @@ async function toRows() {
         rowCategories.value.some((row) => row.id === categoryId),
     ),
   )
-  step.value = 'rows'
 }
+
+// payee cleaning and automatic categories change the rows, so the review runs again
+watch(
+  () => [settings.value.cleanText, autoCategorise.value],
+  () => {
+    if (step.value === 'smart' && sheet.value) {
+      advance(async () => {
+        sourceRows.value = readRows(sheet.value!, settings.value)
+        await reviewRows()
+      })
+    }
+  },
+)
 
 /**
  * Run a step change, showing the next button as loading meanwhile
@@ -452,7 +447,10 @@ async function advance(next: () => Promise<void>) {
 }
 
 function back() {
-  const previous = steps.value[stepIndex.value - 1]!
+  // a smart step with nothing to show stays skipped
+  const empty =
+    steps.value[stepIndex.value - 1] === 'smart' && !hasSmartOptions()
+  const previous = steps.value[stepIndex.value - (empty ? 2 : 1)]!
   skipped.value = skipped.value.filter((one) => one !== previous)
   step.value = previous
 }
@@ -489,6 +487,18 @@ const rowCategories = computed(() => [
   ] as schema.Category[]),
 ])
 
+const keptSeries = computed(() =>
+  findRecurring.value
+    ? (review.value?.series ?? []).filter(
+        (one) => !skippedSeries.value.has(one.key),
+      )
+    : [],
+)
+
+const keptSeriesKeys = computed(
+  () => new Set(keptSeries.value.map((one) => one.key)),
+)
+
 const toImport = computed(() =>
   (review.value?.rows ?? [])
     .filter((row) => checked.value.has(row.key))
@@ -524,6 +534,7 @@ async function remember() {
       sheet: chosen.name,
       ...settings.value,
       autoCategorise: autoCategorise.value,
+      findRecurring: findRecurring.value,
       accounts: {},
       categories: {},
       labels: {},
@@ -546,7 +557,7 @@ async function onImport() {
   }
   await advance(async () => {
     const rows = toImport.value
-    await writeImport(db, reviewed, rows)
+    await writeImport(db, { ...reviewed, series: keptSeries.value }, rows)
     // the rows are in, so a template we can't save doesn't fail the import
     try {
       await remember()
@@ -652,12 +663,8 @@ const lg = useBreakpoint('lg')
 
           <ImportCheck
             v-model:settings="settings"
-            v-model:auto-categorise="autoCategorise"
             :sheet="sheet"
             :layout="layout"
-            :categorise="categorise"
-            :missing-id="missingId"
-            :categories="categories"
             :sheet-items="sheetItems"
             :sheet-name="sheetName"
             @sheet="advance(() => useSheet($event))"
@@ -677,6 +684,28 @@ const lg = useBreakpoint('lg')
           :main-currency="wallet.currency"
         />
 
+        <div v-else-if="step === 'smart' && review" class="flex flex-col gap-6">
+          <ImportSmart
+            v-if="sheet && categorise"
+            v-model:settings="settings"
+            v-model:auto-categorise="autoCategorise"
+            :sheet="sheet"
+            :categorise="categorise"
+            :missing-id="missingId"
+            :categories="categories"
+            :busy="busy"
+          />
+          <ImportRecurring
+            v-if="review.series.length > 0"
+            v-model:find-recurring="findRecurring"
+            v-model:skipped="skippedSeries"
+            :series="review.series"
+            :rows="review.rows"
+            :accounts="rowAccounts"
+            :categories="rowCategories"
+          />
+        </div>
+
         <template v-else-if="step === 'rows' && review">
           <p>{{ $t('components.importRowsModal.rowsDescription') }}</p>
 
@@ -687,6 +716,7 @@ const lg = useBreakpoint('lg')
             :accounts="rowAccounts"
             :categories="rowCategories"
             :scroller="column?.parentElement ?? null"
+            :recurring="keptSeriesKeys"
           />
         </template>
 
@@ -744,7 +774,15 @@ const lg = useBreakpoint('lg')
               block
               :loading="busy"
               :disabled="ratesMissing"
-              @click="advance(toRows)"
+              @click="advance(toSmart)"
+            >
+              {{ $t('components.importRowsModal.next') }}
+            </UButton>
+            <UButton
+              v-else-if="step === 'smart'"
+              block
+              :loading="busy"
+              @click="step = 'rows'"
             >
               {{ $t('components.importRowsModal.next') }}
             </UButton>

@@ -22,6 +22,10 @@ export interface TemplateMapping extends ReadSettings {
    */
   sheet: string
   autoCategorise: boolean
+  /**
+   * False when the user left out every recurring payment we found. Undefined reads as true
+   */
+  findRecurring?: boolean
   accounts: Record<string, string | null>
   categories: Record<string, string | null>
   labels: Record<string, string | null>

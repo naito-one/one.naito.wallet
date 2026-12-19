@@ -2147,6 +2147,16 @@ export default {
        */
       holdsNeeded: '中のカテゴリがウォレットに必要なため、削除できません',
     },
+    categoryChipIcon: {
+      /**
+       * Screen reader text on a record created by a planned payment. Sighted users only see an icon
+       */
+      planned: '予定支払いから作成',
+      /**
+       * Screen reader text on a record that is someone's share of a record split with them. Sighted users only see an icon
+       */
+      share: '分け合った記録の分担分',
+    },
     categoryIconPicker: {
       /**
        * Button of the category form that opens the list of icons to choose the category's icon from. The chosen icon is shown beside it
@@ -2787,14 +2797,6 @@ export default {
       },
     },
     recordItem: {
-      /**
-       * Screen reader text on a record created by a planned payment. Sighted users only see an icon
-       */
-      planned: '予定支払いから作成',
-      /**
-       * Screen reader text on a record that is someone's share of a record split with them. Sighted users only see an icon
-       */
-      share: '分け合った記録の分担分',
       /**
        * Screen reader text before the full amount shown under a split record's own part, the amount a bank statement shows
        */
@@ -3469,10 +3471,6 @@ export default {
        * Heading above the fields saying how to read the file: which rows are headers, and how it writes dates and numbers
        */
       parsingTitle: '読み取り設定',
-      /**
-       * Heading above the switches that find the payee in the description and pick a category for each row
-       */
-      smartImportTitle: 'スマートインポートの設定',
       /**
        * Label of the number field saying how many rows at the top of the file come before the records, such as a title and the row naming the columns
        */

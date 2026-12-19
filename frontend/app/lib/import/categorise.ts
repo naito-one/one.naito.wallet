@@ -688,7 +688,7 @@ const WITHDRAWAL = [
 /**
  * Get the payee of a row as the categoriser compares it: the payee, or the description when there is no payee, without case, accents or punctuation
  */
-function payeeKey(
+export function payeeKey(
   row: Pick<CategorisedRow, 'payee' | 'description'>,
 ): string | null {
   const text = row.payee ?? row.description

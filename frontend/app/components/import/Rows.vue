@@ -4,7 +4,7 @@ import * as schema from '~/db/schema'
 import { samePayee, type CategorisedRow } from '~/lib/import/categorise'
 import type { PickedCategory, ReviewedRow } from '~/lib/import/review'
 
-const { rows, accounts, categories, scroller } = defineProps<{
+const { rows, accounts, categories, scroller, recurring } = defineProps<{
   rows: ReviewedRow[]
   /**
    * Name, currency and decimals of every account a row can go into, created ones included
@@ -18,6 +18,10 @@ const { rows, accounts, categories, scroller } = defineProps<{
    * Element whose scrolling moves the list. Null until it is mounted
    */
   scroller: HTMLElement | null
+  /**
+   * Keys of the recurring payments the import writes, see `ReviewedRow.series`
+   */
+  recurring: Set<string>
 }>()
 
 /**
@@ -342,6 +346,14 @@ function statusBadge(row: ReviewedRow) {
               })
             "
             class="min-w-0 truncate"
+          />
+          <UBadge
+            v-if="item.series && recurring.has(item.series)"
+            size="md"
+            variant="subtle"
+            color="info"
+            :label="$t('components.importRows.recurring')"
+            class="shrink-0"
           />
           <UBadge
             v-if="item.planned && item.status === 'new'"

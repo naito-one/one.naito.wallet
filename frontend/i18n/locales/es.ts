@@ -2162,6 +2162,16 @@ export default {
       holdsNeeded:
         'Contiene una categoría que la cartera necesita, así que no se puede eliminar',
     },
+    categoryChipIcon: {
+      /**
+       * Screen reader text on a record created by a planned payment. Sighted users only see an icon
+       */
+      planned: 'De un pago programado',
+      /**
+       * Screen reader text on a record that is someone's share of a record split with them. Sighted users only see an icon
+       */
+      share: 'Parte de un registro dividido',
+    },
     categoryIconPicker: {
       /**
        * Button of the category form that opens the list of icons to choose the category's icon from. The chosen icon is shown beside it
@@ -2807,14 +2817,6 @@ export default {
       },
     },
     recordItem: {
-      /**
-       * Screen reader text on a record created by a planned payment. Sighted users only see an icon
-       */
-      planned: 'De un pago programado',
-      /**
-       * Screen reader text on a record that is someone's share of a record split with them. Sighted users only see an icon
-       */
-      share: 'Parte de un registro dividido',
       /**
        * Screen reader text before the full amount shown under a split record's own part, the amount a bank statement shows
        */
@@ -3494,10 +3496,6 @@ export default {
        * Heading above the fields saying how to read the file: which rows are headers, and how it writes dates and numbers
        */
       parsingTitle: 'Lectura',
-      /**
-       * Heading above the switches that find the payee in the description and pick a category for each row
-       */
-      smartImportTitle: 'Opciones de importación inteligente',
       /**
        * Label of the number field saying how many rows at the top of the file come before the records, such as a title and the row naming the columns
        */

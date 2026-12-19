@@ -66,6 +66,7 @@ import {
   type RecordShare,
   moveSamePayee,
   samePayeeRecords,
+  type SamePayeeSource,
   writeRecord,
 } from '~/lib/records'
 import {
@@ -1459,7 +1460,13 @@ async function store() {
     await syncSchedule()
   }
   if (record) {
-    await offerSamePayee(record)
+    await offerSamePayee({ table: 'records', id: record.id }, record.categoryId)
+  }
+  if (props.planned) {
+    await offerSamePayee(
+      { table: 'planned', id: props.planned.id },
+      props.planned.categoryId,
+    )
   }
   if (newPlanned) {
     showWherePlannedGo()
@@ -1568,24 +1575,41 @@ async function write(tx: LocalTx) {
 }
 
 /**
- * Offer to move the other records of the payee of `before` to the category the edit gave it
+ * Offer to move the other records and planned payments of the payee of `source` to the category the edit gave it
+ *
+ * @param before Category of `source` before the edit
  */
-async function offerSamePayee(before: schema.Record) {
-  const { record, ids } = await samePayeeRecords(db, props.walletId, before.id)
-  const count = ids.length
-  if (!record || record.categoryId === before.categoryId || count === 0) {
+async function offerSamePayee(source: SamePayeeSource, before: string | null) {
+  const { stored, ids, plannedIds } = await samePayeeRecords(
+    db,
+    props.walletId,
+    source,
+  )
+  if (
+    !stored ||
+    stored.categoryId === before ||
+    ids.length + plannedIds.length === 0
+  ) {
     return
   }
+  const categoryId = stored.categoryId!
+  const names = {
+    payee: stored.payee ?? stored.description,
+    category: categoriesById.value.get(categoryId)?.name,
+  }
+  const records = t('general.otherRecords', ids.length)
+  const planned = t('general.plannedPayments', plannedIds.length)
   toast.add({
-    title: t(
-      'general.samePayee',
-      {
-        count,
-        payee: record.payee ?? record.description,
-        category: categoriesById.value.get(record.categoryId!)?.name,
-      },
-      count,
-    ),
+    title:
+      plannedIds.length === 0
+        ? t('general.samePayee', { ...names, count: ids.length }, ids.length)
+        : t('general.samePayeeAlso', {
+            ...names,
+            what:
+              ids.length === 0
+                ? planned
+                : t('general.recordsAndPlanned', { records, planned }),
+          }),
     color: 'info',
     icon: 'material-symbols:info-outline-rounded',
     close: false,
@@ -1596,7 +1620,7 @@ async function offerSamePayee(before: schema.Record) {
         onClick: () =>
           db
             .transaction((tx) =>
-              moveSamePayee(tx, props.walletId, record.id, record.categoryId!),
+              moveSamePayee(tx, props.walletId, source, categoryId),
             )
             .catch((e) => failed(t('components.recordFormModal.failed'), e)),
       },

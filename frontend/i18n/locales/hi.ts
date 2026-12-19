@@ -2151,6 +2151,16 @@ export default {
       holdsNeeded:
         'इसके अंदर की एक श्रेणी वॉलेट को ज़रूरी है, इसलिए इसे हटाया नहीं जा सकता',
     },
+    categoryChipIcon: {
+      /**
+       * Screen reader text on a record created by a planned payment. Sighted users only see an icon
+       */
+      planned: 'नियोजित भुगतान से',
+      /**
+       * Screen reader text on a record that is someone's share of a record split with them. Sighted users only see an icon
+       */
+      share: 'बाँटे गए रिकॉर्ड का हिस्सा',
+    },
     categoryIconPicker: {
       /**
        * Button of the category form that opens the list of icons to choose the category's icon from. The chosen icon is shown beside it
@@ -2792,14 +2802,6 @@ export default {
       },
     },
     recordItem: {
-      /**
-       * Screen reader text on a record created by a planned payment. Sighted users only see an icon
-       */
-      planned: 'नियोजित भुगतान से',
-      /**
-       * Screen reader text on a record that is someone's share of a record split with them. Sighted users only see an icon
-       */
-      share: 'बाँटे गए रिकॉर्ड का हिस्सा',
       /**
        * Screen reader text before the full amount shown under a split record's own part, the amount a bank statement shows
        */
@@ -3478,10 +3480,6 @@ export default {
        * Heading above the fields saying how to read the file: which rows are headers, and how it writes dates and numbers
        */
       parsingTitle: 'पार्सिंग',
-      /**
-       * Heading above the switches that find the payee in the description and pick a category for each row
-       */
-      smartImportTitle: 'स्मार्ट इम्पोर्ट विकल्प',
       /**
        * Label of the number field saying how many rows at the top of the file come before the records, such as a title and the row naming the columns
        */

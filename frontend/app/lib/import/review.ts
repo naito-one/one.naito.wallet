@@ -28,11 +28,21 @@ import {
 import { plannedZone } from '../planned'
 import { convertMoney, toRate } from '../rates'
 import { insertRecords } from '../records'
-import { occurrenceId, occurrencesBetween } from '../recurrence'
+import {
+  occurrenceId,
+  occurrencesBetween,
+  parseRecurrence,
+} from '../recurrence'
 import { buildConflictUpdateColumns } from '../shared'
 import { derivedId, newIdKey } from '../uuid'
-import { createCategoriser, type Categoriser } from './categorise'
+import { createCategoriser, payeeKey, type Categoriser } from './categorise'
 import { becomesPlanned, plannedFromRecords } from './future'
+import {
+  detectSeries,
+  nearAmount,
+  paymentWindow,
+  type DetectedSeries,
+} from './recurring'
 import type { SourceRow } from './sheet'
 import { fold } from './sheet/values'
 
@@ -208,6 +218,10 @@ export interface ReviewedRow {
    */
   planned: boolean
   /**
+   * Key of the recurring payment this row belongs to, see `DetectedSeries`
+   */
+  series: string | null
+  /**
    * Fields shown on the row in the rows step
    */
   shown: Pick<DraftRecord, 'datetime' | 'value' | 'payee' | 'description'> & {
@@ -240,10 +254,14 @@ export interface Review {
    * Rows of other tables we write with the records whatever rows the user picks, such as the planned payments of a wallet export. Parents come first
    */
   extras: Map<ClientSyncTable, Row[]>
+  /**
+   * Recurring payments among the rows, written as planned payments. The user can leave each one out
+   */
+  series: DetectedSeries[]
 }
 
 // a record entered by hand matches a row this many days away
-const DUPLICATE_WINDOW = Duration.fromObject({ days: 3 }).toMillis()
+export const DUPLICATE_WINDOW = Duration.fromObject({ days: 3 }).toMillis()
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -702,6 +720,7 @@ export async function reviewDrafts(
         duplicateOf: null,
         validates: null,
         planned: false,
+        series: null,
         shown,
       }
     }
@@ -765,10 +784,11 @@ export async function reviewDrafts(
       duplicateOf: null,
       validates: null,
       planned: becomesPlanned(records, now),
+      series: null,
       shown,
     }
   })
-  await markStored(tx, rows)
+  await markStored(tx, rows, defaultCategoryId(wallet.idKey, MISSING_PATH))
 
   const extras = options.extras?.(target, categorise) ?? new Map()
   const required = new Set<string>(
@@ -790,15 +810,29 @@ export async function reviewDrafts(
       }
     }
   }
-  return { wallet, rows, created, required, extras }
+  const series = await detectSeries(tx, wallet, rows, extras, now)
+  for (const one of series) {
+    for (const payment of one.payments) {
+      if (payment.row !== null) {
+        rows[payment.row]!.series = one.key
+      }
+    }
+  }
+  return { wallet, rows, created, required, extras, series }
 }
 
 /**
  * Set the status of each row the wallet already holds, and uncheck it
  *
  * A row matches stored records or a planned payment by the ids of all its records, then a stored record by content, then an occurrence of a planned payment, see `matchPlanned`. A record entered by hand with the same amount a few days away makes the nearest row a possible duplicate. Each record matches one row at most
+ *
+ * @param missingId Id of the wallet's Missing category
  */
-async function markStored(tx: LocalDb | LocalTx, rows: ReviewedRow[]) {
+async function markStored(
+  tx: LocalDb | LocalTx,
+  rows: ReviewedRow[],
+  missingId: string,
+) {
   const readable = rows.filter((row) => row.status === 'new')
   if (readable.length === 0) {
     return
@@ -876,7 +910,7 @@ async function markStored(tx: LocalDb | LocalTx, rows: ReviewedRow[]) {
       set(row, 'imported', match.id)
     }
   }
-  await matchPlanned(tx, readable, taken)
+  await matchPlanned(tx, readable, taken, missingId)
   const pairs = readable
     .filter((row) => row.status === 'new')
     .flatMap((row) =>
@@ -903,9 +937,9 @@ async function markStored(tx: LocalDb | LocalTx, rows: ReviewedRow[]) {
 /**
  * Point each new row at the occurrence of a planned payment it pays, so importing it validates the occurrence
  *
- * A row pays an occurrence of a planned payment on its account with the same amount, at most `DUPLICATE_WINDOW` away, the nearest first. Each occurrence takes one row at most, and a dismissed one none. We leave out transfers and debts, and rows becoming planned payments themselves
+ * A row pays an occurrence of a planned payment on its account with the same amount, at most `DUPLICATE_WINDOW` away. With the same payee, the amount may differ by `AMOUNT_TOLERANCE` and the row be up to `paymentWindow` away. The nearest pairs go first. Each occurrence takes one row at most, and a dismissed one none. We leave out transfers, debts, rows already in a planned payment and rows becoming planned payments themselves
  *
- * The row's record takes the occurrence's id, and the planned payment's category, labels and payee. It replaces the record the occurrence holds when that record is still the planned payment's own, as `materialiseDue` writes it. Any other live record already paid the occurrence. When that record has the row's date and description, it is the row imported before. A record the user deleted stays deleted unless the user picks the row
+ * The row's record takes the occurrence's id, and the planned payment's category, labels and payee. A planned payment under Missing leaves the row its own category. It replaces the record the occurrence holds when that record is still the planned payment's own, as `materialiseDue` writes it. Any other live record already paid the occurrence. When that record has the row's date and description, it is the row imported before. A record the user deleted stays deleted unless the user picks the row
  *
  * @param taken Ids of the stored records other rows matched. We add the records we match
  */
@@ -913,16 +947,19 @@ async function matchPlanned(
   tx: LocalDb | LocalTx,
   rows: ReviewedRow[],
   taken: Set<string>,
+  missingId: string,
 ) {
   const open = rows.filter(
-    (row) => row.status === 'new' && !row.planned && row.records.length === 1,
+    (row) =>
+      row.status === 'new' &&
+      !row.planned &&
+      row.records.length === 1 &&
+      !row.records[0]!.plannedId,
   )
   if (open.length === 0) {
     return
   }
   const times = open.map((row) => row.records[0]!.datetime.getTime())
-  const from = new Date(Math.min(...times) - DUPLICATE_WINDOW)
-  const to = new Date(Math.max(...times) + DUPLICATE_WINDOW + 1)
   const plans = await tx
     .select()
     .from(schema.planned)
@@ -936,20 +973,27 @@ async function matchPlanned(
         isNull(schema.planned.debtId),
       ),
     )
-  const occurrences = plans.flatMap((planned) =>
-    occurrencesBetween(
+  const occurrences = plans.flatMap((planned) => {
+    const zone = plannedZone(planned)
+    const recurrence =
+      planned.recurrenceRule &&
+      parseRecurrence(planned.recurrenceRule, planned.startDate, zone)
+    const window = recurrence ? paymentWindow(recurrence) : DUPLICATE_WINDOW
+    const reach = Math.max(window, DUPLICATE_WINDOW)
+    return occurrencesBetween(
       planned.startDate,
       planned.recurrenceRule,
-      from,
-      to,
-      plannedZone(planned),
+      new Date(Math.min(...times) - reach),
+      new Date(Math.max(...times) + reach + 1),
+      zone,
     ).map((date) => ({
       planned,
+      window,
       date,
       recordId: occurrenceId(planned.idKey, date, 'records'),
       entryId: occurrenceId(planned.idKey, date, 'entry'),
-    })),
-  )
+    }))
+  })
   const stored = new Map<string, schema.Record>()
   const dismissed = new Set<string>()
   for (const chunk of queryChunks(occurrences.map((one) => one.recordId))) {
@@ -988,28 +1032,38 @@ async function matchPlanned(
         held.description === occurrence.planned.description)
     )
   }
+  const pays = (
+    occurrence: (typeof occurrences)[number],
+    record: ResolvedRecord,
+    distance: number,
+  ) => {
+    const { planned } = occurrence
+    const exact =
+      moneyToNumber(planned.value) === moneyToNumber(record.value) &&
+      distance <= DUPLICATE_WINDOW
+    const samePayee =
+      payeeKey(planned) !== null &&
+      payeeKey(planned) === payeeKey(record) &&
+      nearAmount(record.value, planned.value) &&
+      distance <= occurrence.window
+    return exact || samePayee
+  }
   const pairs = open
     .flatMap((row) => {
       const record = row.records[0]!
-      return occurrences
-        .filter(
-          (occurrence) =>
-            occurrence.planned.accountId === record.accountId &&
-            !dismissed.has(occurrence.entryId) &&
-            !taken.has(occurrence.recordId) &&
-            moneyToNumber(occurrence.planned.value) ===
-              moneyToNumber(record.value) &&
-            free(occurrence, record),
+      return occurrences.flatMap((occurrence) => {
+        const distance = Math.abs(
+          occurrence.date.getTime() - record.datetime.getTime(),
         )
-        .map((occurrence) => ({
-          row,
-          occurrence,
-          distance: Math.abs(
-            occurrence.date.getTime() - record.datetime.getTime(),
-          ),
-        }))
+        return occurrence.planned.accountId === record.accountId &&
+          !dismissed.has(occurrence.entryId) &&
+          !taken.has(occurrence.recordId) &&
+          pays(occurrence, record, distance) &&
+          free(occurrence, record)
+          ? [{ row, occurrence, distance }]
+          : []
+      })
     })
-    .filter((pair) => pair.distance <= DUPLICATE_WINDOW)
     .sort((a, b) => a.distance - b.distance)
   const matched: typeof pairs = []
   for (const pair of pairs) {
@@ -1044,16 +1098,19 @@ async function matchPlanned(
       row.checked = false
       continue
     }
+    // a planned payment under Missing takes the row's category instead, see `categorisePlanned`
+    const categoryId =
+      planned.categoryId === missingId ? row.categoryId : planned.categoryId
     Object.assign(record, {
       id: occurrence.recordId,
       plannedId: planned.id,
-      categoryId: planned.categoryId,
+      categoryId,
       labelIds: labels
         .filter((link) => link.plannedId === planned.id)
         .map((link) => link.labelId),
       payee: planned.payee ?? record.payee,
     })
-    row.categoryId = planned.categoryId
+    row.categoryId = categoryId
     if (held?.deleted) {
       row.status = 'deleted'
       row.checked = false
@@ -1287,6 +1344,7 @@ export async function writeImport(
           .onConflictDoNothing()
       }
     }
+    const paying = await writeSeries(inner, review.series, rows)
     const replaces = (row: ReviewedRow) =>
       row.validates !== null && row.status === 'new'
     for (const replacing of [false, true]) {
@@ -1306,17 +1364,103 @@ export async function writeImport(
               datetime: record.datetime,
             },
             links: {
-              id: record.id,
               transferId: record.transferId,
               debtId: record.debtId,
               shareOf: record.shareOf,
+              id: record.id,
               plannedId: record.plannedId,
+              ...paying.get(record.id),
             },
           })),
         replacing ? 'replace' : 'keep',
       )
     }
   })
+}
+
+/**
+ * Write the planned payment of each series with at least one row among `rows`, and link its payments to it
+ *
+ * The planned payment copies the latest of those rows. A stored record keeps its id, and we dismiss its occurrence, like `makeRecordRecurring` does. We also dismiss every other unpaid occurrence up to the latest payment, such as one the payments missed or the one of a row the user left out. So nothing before the latest payment waits for validation
+ *
+ * @returns The new id and planned payment of each record in a series, by the id the review gave the record
+ */
+async function writeSeries(
+  tx: LocalTx,
+  series: DetectedSeries[],
+  rows: ReviewedRow[],
+) {
+  const byKey = new Map(rows.map((row) => [row.key, row]))
+  const paying = new Map<string, { id: string; plannedId: string }>()
+  for (const { planned, payments, unpaid } of series) {
+    const written = payments.filter(
+      (payment) => payment.row !== null && byKey.has(payment.row),
+    )
+    const latest = written.at(-1)
+    if (!latest) {
+      continue
+    }
+    const row = byKey.get(latest.row!)!
+    const made = plannedFromRecords(
+      row.records.map((record) => ({ ...record, categoryId: row.categoryId! })),
+      {
+        id: planned.id,
+        idKey: planned.idKey,
+        labelIds: row.records[0]!.labelIds,
+      },
+    )
+    await tx
+      .insert(schema.planned)
+      .values({
+        ...made.planned,
+        ...planned,
+        autoValidate: false,
+      } as typeof schema.planned.$inferInsert)
+      .onConflictDoNothing()
+    if (made.labels.length > 0) {
+      await tx
+        .insert(schema.plannedLabels)
+        .values(made.labels as (typeof schema.plannedLabels.$inferInsert)[])
+        .onConflictDoNothing()
+    }
+    for (const payment of written) {
+      paying.set(payment.recordId, {
+        id: occurrenceId(planned.idKey, payment.date, 'records'),
+        plannedId: planned.id,
+      })
+    }
+    const stored = payments.filter((payment) => payment.row === null)
+    if (stored.length > 0) {
+      await tx
+        .update(schema.records)
+        .set({ plannedId: planned.id })
+        .where(
+          inArray(
+            schema.records.id,
+            stored.map((payment) => payment.recordId),
+          ),
+        )
+    }
+    const dismissed = [
+      ...payments
+        .filter((payment) => !written.includes(payment))
+        .map((payment) => payment.date),
+      ...unpaid,
+    ]
+    if (dismissed.length > 0) {
+      await tx
+        .insert(schema.plannedEntries)
+        .values(
+          dismissed.map((date) => ({
+            id: occurrenceId(planned.idKey, date, 'entry'),
+            plannedId: planned.id,
+            plannedDate: date,
+          })),
+        )
+        .onConflictDoNothing()
+    }
+  }
+  return paying
 }
 
 function depth(created: Created, id: string): number {

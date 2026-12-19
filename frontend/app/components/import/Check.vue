@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import { DateTime } from 'luxon'
-import * as schema from '~/db/schema'
-import type { Categoriser } from '~/lib/import/categorise'
 import {
   askedRoles,
   readRows,
@@ -15,28 +13,18 @@ import {
   type SourceRow,
 } from '~/lib/import/sheet'
 import { parseAmount, parseDate } from '~/lib/import/sheet/values'
-import { categoryExample, payeeExample } from '~/lib/import/examples'
 
-const { sheet, layout, categorise, missingId, categories } = defineProps<{
+const { sheet, layout } = defineProps<{
   sheet: Sheet
   /**
    * How we read the sheet before the user changed anything. The questions come from it, so they stay shown once answered
    */
   layout: Layout
-  /**
-   * Picks the category of a row as the import would. Null while it loads
-   */
-  categorise: Categoriser | null
-  missingId: string
-  categories: schema.Category[]
   sheetItems: string[]
   sheetName: string
 }>()
 
 const settings = defineModel<ReadSettings>('settings', { required: true })
-const autoCategorise = defineModel<boolean>('autoCategorise', {
-  required: true,
-})
 
 const emit = defineEmits<{ sheet: [name: string] }>()
 
@@ -187,26 +175,6 @@ const decimalItems = computed(() => {
       })
 })
 
-const payeeSample = computed(() => payeeExample(sheet, settings.value))
-
-const categoriesById = computed(
-  () => new Map(categories.map((category) => [category.id, category])),
-)
-
-const categorySample = computed(() => {
-  const found =
-    categorise && categoryExample(sheet, settings.value, categorise, missingId)
-  const shown = found && categoriesById.value.get(found.categoryId)
-  return shown ? { row: found.row, category: shown } : null
-})
-
-const missing = computed(() => categoriesById.value.get(missingId))
-
-// shown on a smart option's example, as the import would write the row
-const shownCategory = computed(() =>
-  autoCategorise.value ? categorySample.value?.category : missing.value,
-)
-
 function patch(fields: Partial<ReadSettings>) {
   settings.value = { ...settings.value, ...fields }
 }
@@ -296,59 +264,6 @@ function date(row: SourceRow) {
           <span v-else class="text-muted shrink-0">—</span>
         </li>
       </ul>
-    </section>
-
-    <section v-if="payeeSample || categorySample" class="flex flex-col gap-4">
-      <h3 class="text-highlighted font-medium">
-        {{ $t('components.importColumns.smartImportTitle') }}
-      </h3>
-      <div v-if="payeeSample" class="flex flex-col gap-2">
-        <USwitch
-          :model-value="settings.cleanText"
-          :label="$t('components.importColumns.cleanText')"
-          @update:model-value="patch({ cleanText: $event })"
-        />
-        <dl
-          class="bg-elevated grid grid-cols-[auto_1fr] gap-x-3 rounded-md p-3 text-sm"
-        >
-          <dt class="text-muted">{{ $t('general.payee') }}</dt>
-          <dd class="truncate font-medium">
-            {{
-              (settings.cleanText ? payeeSample.on : payeeSample.off).payee ??
-              '—'
-            }}
-          </dd>
-          <dt class="text-muted">{{ $t('general.description') }}</dt>
-          <dd class="line-clamp-2 break-all">
-            {{
-              (settings.cleanText ? payeeSample.on : payeeSample.off)
-                .description ?? '—'
-            }}
-          </dd>
-        </dl>
-      </div>
-      <div v-if="categorySample" class="flex flex-col gap-2">
-        <USwitch
-          v-model="autoCategorise"
-          :label="$t('components.importRowsModal.autoCategorise')"
-        />
-        <div class="bg-elevated flex items-center gap-3 rounded-md p-3">
-          <CategoryIcon
-            v-if="shownCategory"
-            :icon="shownCategory.icon"
-            :color="shownCategory.color"
-            class="size-8"
-          />
-          <div class="flex w-0 grow flex-col">
-            <span class="truncate font-medium">
-              {{ shownCategory?.name }}
-            </span>
-            <span class="text-muted truncate text-sm">
-              {{ categorySample.row.text }}
-            </span>
-          </div>
-        </div>
-      </div>
     </section>
 
     <UCollapsible :unmount-on-hide="false">
