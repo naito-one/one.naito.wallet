@@ -1,15 +1,18 @@
 import { solidToast } from '~/utils'
 import { accountDeleted, loggedOutElsewhere, session } from '~/lib/session'
+import { NOT_FOUND_TOAST_ID } from './useNotFoundToast'
 
-// one id for both messages, so logging in again removes either
-const TOAST_ID = 'session-ended'
+/**
+ * Id shared by the logged-out and account-deleted toasts, so logging in again removes either
+ */
+export const SESSION_ENDED_TOAST_ID = 'session-ended'
 
 /**
  * Tell the user their session was ended on another device, and send them to the login page
  *
  * Tell the user their account no longer exists, and send them to their wallets. The wallets stay on this device
  *
- * Either message stays until the user logs in again
+ * Either message stays until the user logs in again. It replaces a not-found toast, because ending the session removes rows
  *
  * Called from `app.vue`, so it works on every page
  */
@@ -27,7 +30,7 @@ export default function useRemoteLogout() {
       }
       loggedOutElsewhere.value = false
       toast.add({
-        id: TOAST_ID,
+        id: SESSION_ENDED_TOAST_ID,
         title: t('general.loggedOutElsewhere.title'),
         description: t('general.loggedOutElsewhere.description'),
         color: 'warning',
@@ -35,6 +38,7 @@ export default function useRemoteLogout() {
         duration: 0,
         ui: solidToast,
       })
+      toast.remove(NOT_FOUND_TOAST_ID)
       await navigateTo(localePath('/login'))
     },
     { immediate: true },
@@ -48,7 +52,7 @@ export default function useRemoteLogout() {
       }
       accountDeleted.value = false
       toast.add({
-        id: TOAST_ID,
+        id: SESSION_ENDED_TOAST_ID,
         title: t('general.accountDeleted.title'),
         description: t('general.accountDeleted.description'),
         color: 'warning',
@@ -56,6 +60,7 @@ export default function useRemoteLogout() {
         duration: 0,
         ui: solidToast,
       })
+      toast.remove(NOT_FOUND_TOAST_ID)
       await navigateTo(localePath('/'))
     },
     { immediate: true },
@@ -63,7 +68,7 @@ export default function useRemoteLogout() {
 
   watch(session, (current) => {
     if (current) {
-      toast.remove(TOAST_ID)
+      toast.remove(SESSION_ENDED_TOAST_ID)
     }
   })
 }

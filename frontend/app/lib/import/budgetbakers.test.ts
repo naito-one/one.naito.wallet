@@ -9,13 +9,14 @@ import {
 import {
   DEBTS_PAID,
   DEBTS_RECEIVED,
-  DEFAULT_CATEGORY_PATHS,
+  CATEGORY_PATHS,
   defaultCategoryId,
   KEYED_CATEGORY_PATHS,
   MAX_CATEGORY_DEPTH,
+  MISSING_PATH,
 } from '../categories'
 import { occurrenceId } from '../recurrence'
-import { ENVELOPE_PATHS } from './budgetbakers'
+import { BOARD_ENVELOPE_PATHS, ENVELOPE_PATHS } from './budgetbakers'
 import { nameColor } from '~/utils'
 import { detectImport } from './registry'
 import { ImportError } from './types'
@@ -28,8 +29,8 @@ const WALLET = {
 const ACCOUNT = '-Account_cash'
 const OTHER_ACCOUNT = '-Account_savings'
 const GROCERIES = '-Category_groceries'
-// a business category. our template has nothing for it
-const UNKNOWN_CATEGORY = '-Category_products'
+// an envelope this app doesn't know
+const UNKNOWN_CATEGORY = '-Category_unknown'
 const LABEL = '-HashTag_holiday'
 const STANDING_ORDER = '-StandingOrder_rent'
 const DEBT = '-Debt_alice'
@@ -61,7 +62,7 @@ function file(over: Record<string, unknown> = {}) {
     HashTag: [doc(LABEL, { name: 'Holiday', color: '#112233' })],
     Category: [
       doc(GROCERIES, { name: 'Épicerie', envelopeId: 1000 }),
-      doc(UNKNOWN_CATEGORY, { name: 'Ventes', envelopeId: 30000 }),
+      doc(UNKNOWN_CATEGORY, { name: 'Inconnu', envelopeId: 99999 }),
     ],
     StandingOrder: [],
     Debt: [],
@@ -70,11 +71,8 @@ function file(over: Record<string, unknown> = {}) {
   })
 }
 
-function contentsOf(
-  text: string,
-  categoryNames: Partial<Record<string, string>> = {},
-): Map<ClientSyncTable, Row[]> {
-  return detectImport(text).build(WALLET, 'CHF', categoryNames)
+function contentsOf(text: string): Map<ClientSyncTable, Row[]> {
+  return detectImport(text).build(WALLET, 'CHF')
 }
 
 function oneOf(text: string, name: SyncTableName): Row {
@@ -181,7 +179,7 @@ describe('a budgetbakers record', () => {
 
   it('is filed under a category of the default template for every budgetbakers envelope we know', () => {
     for (const path of Object.values(ENVELOPE_PATHS)) {
-      expect(DEFAULT_CATEGORY_PATHS).toContain(path)
+      expect(CATEGORY_PATHS.personal).toContain(path)
     }
   })
 
@@ -328,6 +326,12 @@ describe('a budgetbakers standing order', () => {
     expect(row.recurrenceRule).toBe('FREQ=MONTHLY')
   })
 
+  it('keeps its payee', () => {
+    expect(
+      oneOf(withStandingOrder({ payee: 'Landlord' }), 'planned').payee,
+    ).toBe('Landlord')
+  })
+
   it('is income when budgetbakers types it as income', () => {
     expect(oneOf(withStandingOrder({ type: 0 }), 'planned').value).toBe(
       '1500.00',
@@ -469,25 +473,14 @@ describe('the categories of a budgetbakers import', () => {
       doc(GROCERIES, { name: 'Épicerie', envelopeId: 1000 }),
     ])
     expect(rows.map((row) => row.id).sort()).toEqual(
-      DEFAULT_CATEGORY_PATHS.map((path) =>
-        defaultCategoryId(WALLET.idKey, path),
-      ).sort(),
+      CATEGORY_PATHS.personal
+        .map((path) => defaultCategoryId(WALLET.idKey, path))
+        .sort(),
     )
     expect(
       byId(rows, defaultCategoryId(WALLET.idKey, 'Food, drinks/Groceries'))
         .name,
     ).toBe('Groceries')
-  })
-
-  it('keep the translated names of the keyed categories', () => {
-    const contents = contentsOf(file(), { [DEBTS_PAID]: 'Prêts, intérêts' })
-    const rows = contentRows(contents, 'categories')
-    const debts = byId(
-      rows,
-      defaultCategoryId(WALLET.idKey, KEYED_CATEGORY_PATHS[DEBTS_PAID]!),
-    )
-    expect(debts.name).toBe('Prêts, intérêts')
-    expect(debts.key).toBe(DEBTS_PAID)
   })
 
   it('take the name and colour the user gave a budgetbakers category', () => {
@@ -524,7 +517,7 @@ describe('the categories of a budgetbakers import', () => {
     expect(debts.key).toBe(DEBTS_PAID)
   })
 
-  it('keep the translated name of a keyed category the user only recoloured', () => {
+  it('keep the default name of a keyed category the user only recoloured', () => {
     const contents = contentsOf(
       file({
         Category: [
@@ -536,13 +529,12 @@ describe('the categories of a budgetbakers import', () => {
           }),
         ],
       }),
-      { [DEBTS_PAID]: 'Prêts' },
     )
     const debts = byId(
       contentRows(contents, 'categories'),
       defaultCategoryId(WALLET.idKey, KEYED_CATEGORY_PATHS[DEBTS_PAID]!),
     )
-    expect(debts.name).toBe('Prêts')
+    expect(debts.name).toBe('Loan, interests')
     expect(debts.color).toBe('#123456')
   })
 
@@ -606,7 +598,7 @@ describe('the categories of a budgetbakers import', () => {
     const rows = categoriesOf([
       doc('-Category_custom', {
         name: 'Ventes',
-        envelopeId: 30000,
+        envelopeId: 99999,
         customCategory: true,
       }),
     ])
@@ -683,5 +675,202 @@ describe('the categories of a budgetbakers import', () => {
     ])
     expect(rows.find((row) => row.name === 'Beauté')!.categoryId).toBe(WELLNESS)
     expect(rows.find((row) => row.name === 'Ongles')!.categoryId).toBe(WELLNESS)
+  })
+})
+
+describe('a file from Board, budgetbakers app for businesses', () => {
+  const PRODUCTS = '-Category_products'
+  const UNKNOWN_COST = '-Category_unknown_cost'
+  const CONTACT = '-Contact_acme'
+
+  function boardFile(over: Record<string, unknown> = {}) {
+    return file({
+      Category: [
+        doc(PRODUCTS, { name: 'Produits', envelopeId: 30000 }),
+        doc(UNKNOWN_COST, { name: 'Coût inconnu', envelopeId: 30719 }),
+      ],
+      Contact: [doc(CONTACT, { name: 'Acme' })],
+      Record: [record('-Record_sale', { categoryId: PRODUCTS })],
+      ...over,
+    })
+  }
+
+  it('creates the business template', () => {
+    const text = boardFile()
+    expect(detectImport(text).template).toBe('business')
+    expect(
+      contentRows(contentsOf(text), 'categories')
+        .map((row) => row.id)
+        .sort(),
+    ).toEqual(
+      CATEGORY_PATHS.business
+        .map((path) => defaultCategoryId(WALLET.idKey, path))
+        .sort(),
+    )
+  })
+
+  it('files a record under the business category of its envelope', () => {
+    expect(oneOf(boardFile(), 'records').categoryId).toBe(
+      defaultCategoryId(WALLET.idKey, 'Sales revenue/Products'),
+    )
+  })
+
+  it('files a record of an unknown envelope under Missing', () => {
+    const text = boardFile({
+      Record: [record('-Record_cost', { categoryId: UNKNOWN_COST })],
+    })
+    expect(oneOf(text, 'records').categoryId).toBe(
+      defaultCategoryId(WALLET.idKey, MISSING_PATH),
+    )
+  })
+
+  it('maps every Board envelope to a category of the business template', () => {
+    for (const path of Object.values(BOARD_ENVELOPE_PATHS)) {
+      expect(CATEGORY_PATHS.business).toContain(path)
+    }
+  })
+
+  it('gives a record without a payee the name of its contact', () => {
+    const text = boardFile({
+      Record: [
+        record('-Record_sale', { categoryId: PRODUCTS, contactId: CONTACT }),
+      ],
+    })
+    expect(oneOf(text, 'records').payee).toBe('Acme')
+  })
+
+  it('keeps the payee of a record over the name of its contact', () => {
+    const text = boardFile({
+      Record: [
+        record('-Record_sale', {
+          categoryId: PRODUCTS,
+          contactId: CONTACT,
+          payee: 'Shop',
+        }),
+      ],
+    })
+    expect(oneOf(text, 'records').payee).toBe('Shop')
+  })
+})
+
+describe('a budgetbakers budget', () => {
+  const RENT = '-Category_rent'
+  const UTILITIES = '-Category_utilities'
+  const MATERIAL = '-Category_material'
+  const CREATED = '2026-12-19T14:44:34.254Z'
+
+  beforeEach(() => {
+    Settings.defaultZone = 'Europe/Zurich'
+  })
+
+  afterEach(() => {
+    Settings.defaultZone = 'system'
+  })
+
+  function withBudget(over: Record<string, unknown> = {}) {
+    return file({
+      Category: [
+        doc(RENT, { name: 'Loyer', envelopeId: 30300 }),
+        doc(UTILITIES, { name: 'Énergie', envelopeId: 30301 }),
+        doc(MATERIAL, { name: 'Matériel', envelopeId: 30500 }),
+      ],
+      Budget: [
+        doc('-Budget_monthly', {
+          reservedCreatedAt: CREATED,
+          name: 'Monthly',
+          type: 1,
+          categoryIds: [],
+          envelopes: [],
+          labels: [LABEL],
+          amount: 98700,
+          closed: false,
+          ...over,
+        }),
+      ],
+      Record: [],
+    })
+  }
+
+  it('runs over calendar periods from the one it was created in, with its amount and labels', () => {
+    const contents = contentsOf(withBudget())
+    const [budget] = contentRows(contents, 'budgets')
+    expect(budget?.name).toBe('Monthly')
+    expect(budget?.categoryId).toBe(null)
+    expect(budget?.startDate).toEqual(new Date('2026-11-30T23:00:00.000Z'))
+    expect(budget?.recurrenceRule).toBe('FREQ=MONTHLY')
+    expect(budget?.endDate).toBe(null)
+    const [amount] = contentRows(contents, 'budget_amounts')
+    expect(amount?.value).toBe('987.00')
+    expect(amount?.from).toEqual(budget?.startDate)
+    const [label] = contentRows(contents, 'budget_labels')
+    expect(label?.budgetId).toBe(budget?.id)
+  })
+
+  it('starts a weekly budget on the Monday of the week it was created in', () => {
+    const budget = oneOf(withBudget({ type: 0 }), 'budgets')
+    expect(budget.startDate).toEqual(new Date('2026-12-13T23:00:00.000Z'))
+    expect(budget.recurrenceRule).toBe('FREQ=WEEKLY;BYDAY=MO')
+  })
+
+  it('starts a yearly budget at the start of the year it was created in', () => {
+    const budget = oneOf(withBudget({ type: 2 }), 'budgets')
+    expect(budget.startDate).toEqual(new Date('2025-12-31T23:00:00.000Z'))
+    expect(budget.recurrenceRule).toBe('FREQ=YEARLY')
+  })
+
+  it('runs a one-time budget between its own dates', () => {
+    const budget = oneOf(
+      withBudget({
+        type: 4,
+        startDate: '2026-12-19T11:00:00.000Z',
+        endDate: '2027-02-19T11:00:00.000Z',
+      }),
+      'budgets',
+    )
+    expect(budget.startDate).toEqual(new Date('2026-12-19T11:00:00.000Z'))
+    expect(budget.endDate).toEqual(new Date('2027-02-19T11:00:00.000Z'))
+    expect(budget.recurrenceRule).toBe(null)
+  })
+
+  it('ends an archived budget with the period it was archived in', () => {
+    const budget = oneOf(
+      withBudget({ closed: true, closedDate: '2027-03-10T12:00:00.000Z' }),
+      'budgets',
+    )
+    expect(budget.endDate).toEqual(new Date('2027-03-31T22:00:00.000Z'))
+  })
+
+  it('is left out when deleted or of a type this app does not know', () => {
+    for (const over of [{ _deleted: true }, { type: 3 }]) {
+      expect(contentRows(contentsOf(withBudget(over)), 'budgets')).toHaveLength(
+        0,
+      )
+    }
+  })
+
+  it('matches the category of its envelope', () => {
+    expect(
+      oneOf(withBudget({ envelopes: [30320] }), 'budgets').categoryId,
+    ).toBe(defaultCategoryId(WALLET.idKey, 'Space, equipment'))
+  })
+
+  it('matches the parent of its categories when they share one', () => {
+    const budget = oneOf(
+      withBudget({ categoryIds: [RENT, UTILITIES] }),
+      'budgets',
+    )
+    expect(budget.categoryId).toBe(
+      defaultCategoryId(WALLET.idKey, 'Space, equipment'),
+    )
+  })
+
+  it('matches its first category when its categories have different parents', () => {
+    const budget = oneOf(
+      withBudget({ categoryIds: [MATERIAL, RENT] }),
+      'budgets',
+    )
+    expect(budget.categoryId).toBe(
+      defaultCategoryId(WALLET.idKey, 'Inventory purchase/Material'),
+    )
   })
 })

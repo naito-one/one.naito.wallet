@@ -240,7 +240,6 @@ function buildActual(
   file: SqliteFile,
   wallet: Pick<schema.Wallet, 'id' | 'idKey'>,
   currency: string,
-  categoryNames: Partial<Record<string, string>> = {},
   sourceIds: IdSource = RANDOM_IDS,
 ): ActualImport {
   const walletId = wallet.id
@@ -272,7 +271,7 @@ function buildActual(
   const adjustmentsCategory = categoryOf(KEYED_CATEGORY_PATHS[ADJUSTMENTS]!)
   const incomeCategory = categoryOf('Income')
   const othersCategory = categoryOf('Others')
-  for (const row of defaultCategoryRows(wallet, categoryNames)) {
+  for (const row of defaultCategoryRows(wallet)) {
     push('categories', row)
   }
   // categories by Actual id, groups included
@@ -751,9 +750,9 @@ export const actualFormat: ImportFormat = {
       // Actual has one currency for the whole budget
       currencies: [],
       // we map Actual's starter categories to the defaults, so we write them ourselves
-      seedDefaults: false,
-      build: (wallet, currency, categoryNames, ids) =>
-        buildActual(file, wallet, currency, categoryNames, ids).contents,
+      template: 'personal',
+      build: (wallet, currency, ids) =>
+        buildActual(file, wallet, currency, ids).contents,
     }
   },
 }

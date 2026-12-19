@@ -1,4 +1,5 @@
 import type * as schema from '~/db/schema'
+import type { CategoryTemplateName } from '../categories'
 import type { ClientSyncTable, Row } from '~/sync/registry'
 import { newIdKey } from '../uuid'
 import type { SqliteFile } from './sqlite'
@@ -94,22 +95,18 @@ export interface ImportDetection {
    */
   currencies: string[]
   /**
-   * True if the new wallet needs the default categories
-   *
-   * False for a format that brings its own categories
+   * Template of the default categories among the built rows. Null for a format whose file brings all of its categories
    */
-  seedDefaults: boolean
+  template: CategoryTemplateName | null
   /**
    * Build the rows to store for the new wallet
    *
    * @param currency Used for accounts without a currency in the file
-   * @param categoryNames Translated names of the keyed default categories, by key. Used by a format that brings the default categories itself
    * @param ids `RANDOM_IDS` for a new wallet. A merge passes ids derived from the source, so merging the same file twice adds its rows once
    */
   build(
     wallet: Pick<schema.Wallet, 'id' | 'idKey'>,
     currency: string,
-    categoryNames?: Partial<Record<string, string>>,
     ids?: IdSource,
   ): Map<ClientSyncTable, Row[]>
 }

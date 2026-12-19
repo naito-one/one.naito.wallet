@@ -238,7 +238,7 @@ describe('the wallet-spa format', () => {
       rate: null,
       decimals: null,
     })
-    expect(detection.seedDefaults).toBe(true)
+    expect(detection.template).toBe('personal')
   })
 
   it('does not recognise a dexie export of another database', () => {

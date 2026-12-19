@@ -173,7 +173,6 @@ function buildMoneyManager(
   file: SqliteFile,
   wallet: Pick<schema.Wallet, 'id' | 'idKey'>,
   currency: string,
-  categoryNames: Partial<Record<string, string>> = {},
   sourceIds: IdSource = RANDOM_IDS,
 ): MoneyManagerImport {
   const walletId = wallet.id
@@ -245,7 +244,7 @@ function buildMoneyManager(
   const categoryOf = (path: string) => defaultCategoryId(wallet.idKey, path)
   const transfersCategory = categoryOf(KEYED_CATEGORY_PATHS[TRANSFERS]!)
   const adjustmentsCategory = categoryOf(KEYED_CATEGORY_PATHS[ADJUSTMENTS]!)
-  for (const row of defaultCategoryRows(wallet, categoryNames)) {
+  for (const row of defaultCategoryRows(wallet)) {
     push('categories', row)
   }
   const categoryIds = new Map<string, string>()
@@ -514,9 +513,9 @@ export const moneyManagerFormat: ImportFormat = {
       },
       currencies: accountCurrencies(counted.contents),
       // we map Money Manager's categories to the defaults, so we write them ourselves
-      seedDefaults: false,
-      build: (wallet, currency, categoryNames, ids) =>
-        buildMoneyManager(file, wallet, currency, categoryNames, ids).contents,
+      template: 'personal',
+      build: (wallet, currency, ids) =>
+        buildMoneyManager(file, wallet, currency, ids).contents,
     }
   },
 }

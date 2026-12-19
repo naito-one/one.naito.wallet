@@ -20,6 +20,10 @@ export interface Preferences {
    * Locale that formats numbers, or `default` to follow the interface language
    */
   numberLocale: 'default' | (typeof NUMBER_LOCALES)[number]
+  /**
+   * Codes of the unreviewed locales whose translation notice was already shown
+   */
+  translationNoticeShown: string[]
 }
 
 const STORAGE_KEY = 'nt1:wallet:preferences'
@@ -28,10 +32,15 @@ const STORAGE_KEY = 'nt1:wallet:preferences'
 const schema = z.object({
   hideAmounts: z.boolean().default(false),
   numberLocale: z.enum(['default', ...NUMBER_LOCALES]).default('default'),
+  translationNoticeShown: z.array(z.string()).default([]),
 })
 
 function defaults(): Preferences {
-  return { hideAmounts: false, numberLocale: 'default' }
+  return {
+    hideAmounts: false,
+    numberLocale: 'default',
+    translationNoticeShown: [],
+  }
 }
 
 function read(): Preferences {

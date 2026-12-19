@@ -119,7 +119,7 @@ async function onExport() {
   try {
     const file =
       format.value === 'csv'
-        ? walletCsvFile(target.wallet, written, filter)
+        ? walletCsvFile(target.wallet, written, t, filter)
         : walletExportFile(target.wallet, written, filter)
     await saveFiles([file])
     item.value = null

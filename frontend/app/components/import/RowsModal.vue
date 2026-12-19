@@ -675,6 +675,7 @@ const lg = useBreakpoint('lg')
           v-else-if="step === 'mapping'"
           v-model="decisions"
           :sources="sources"
+          :wallet-id-key="wallet.idKey"
           :accounts="accounts"
           :categories="categories"
           :labels="labels"

@@ -13,6 +13,10 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - Pay with American Express, Alipay or WeChat Pay
 - Automatic top-ups with TWINT or American Express
 - The importer finds recurring payments in your file and links them to new planned payments, which you can turn off one by one
+- Pick the categories a new wallet starts with: personal, business, or only the ones the app needs
+- Import from Board by BudgetBakers, with its business categories, its budgets and the payee of each record
+- Import budgets from Wallet by BudgetBakers
+- The default categories show in your language until you rename them, and a renamed one can go back to its default name
 
 ### Changed
 
@@ -34,6 +38,9 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - On Android, Money Manager's `.mmbak` backups and other files to import can be picked instead of being greyed out
 - The selected icon in the bottom menu no longer flashes as a coloured square while the app starts on slower phones
 - A field's error message stays inside the field and doesn't cover the trailing icon
+- The notice that a language is still under review shows once per language on each device, instead of every time the app opens
+- When your account no longer exists or you were logged out, the app no longer also says the wallet or page you were on doesn't exist
+- Importing from Wallet by BudgetBakers keeps the payee of planned payments
 
 ### Removed
 

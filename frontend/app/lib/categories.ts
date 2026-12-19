@@ -104,45 +104,100 @@ export function recordCategory(options: {
   return options.stored ?? options.transfers
 }
 
+/**
+ * Category templates a new wallet can start from
+ */
+export const CATEGORY_TEMPLATES = ['personal', 'business', 'empty'] as const
+
+export type CategoryTemplateName = (typeof CATEGORY_TEMPLATES)[number]
+
 interface CategoryTemplate {
+  /**
+   * Key of the category's translated name, under `categories` in the locale files
+   */
+  nameKey: string
+  /**
+   * English name, stored in a new wallet. Part of the path the id is derived from, so changing it would change the id. A stored name equal to it is shown translated
+   */
   name: string
   color: string
   icon: string
   key?: string
+  /**
+   * Path the id is derived from. Only set for a required category, so its id is the same in every template
+   */
+  path?: string
   children?: CategoryTemplate[]
 }
 
-// names are stored in English, because every device must agree on them. the user can rename them
-// TODO: also ship a "business" template (public/assets/businessCategories.json). port it once the create-wallet modal offers a choice of template
-const DEFAULT_CATEGORIES: CategoryTemplate[] = [
+// a required category has the same id and name in every template, so it keeps its path from the personal template
+const TRANSFERS_CATEGORY: CategoryTemplate = {
+  nameKey: 'required.transfers',
+  name: 'Transfers',
+  color: '#206270',
+  icon: 'material-symbols:sync-alt-rounded',
+  key: TRANSFERS,
+  path: 'Transfers',
+}
+
+const ADJUSTMENTS_CATEGORY: CategoryTemplate = {
+  nameKey: 'required.adjustments',
+  name: 'Adjustments',
+  color: '#6b6b6b',
+  icon: 'material-symbols:tune-rounded',
+  key: ADJUSTMENTS,
+  path: 'Adjustments',
+}
+
+const DEBTS_PAID_CATEGORY: CategoryTemplate = {
+  nameKey: 'required.loanInterests',
+  name: 'Loan, interests',
+  color: '#27b58d',
+  icon: 'material-symbols:credit-card-outline',
+  key: DEBTS_PAID,
+  path: 'Financial expenses/Loan, interests',
+}
+
+const DEBTS_RECEIVED_CATEGORY: CategoryTemplate = {
+  nameKey: 'required.lendingRenting',
+  name: 'Lending, renting',
+  color: '#f7d033',
+  icon: 'material-symbols:credit-card-outline',
+  key: DEBTS_RECEIVED,
+  path: 'Income/Lending, renting',
+}
+
+const MISSING_CATEGORY: CategoryTemplate = {
+  nameKey: 'required.missing',
+  name: 'Missing',
+  color: '#707070',
+  icon: 'material-symbols:unknown-document-outline-rounded',
+  path: MISSING_PATH,
+}
+
+const PERSONAL_CATEGORIES: CategoryTemplate[] = [
+  TRANSFERS_CATEGORY,
+  ADJUSTMENTS_CATEGORY,
   {
-    name: 'Transfers',
-    color: '#206270',
-    icon: 'material-symbols:sync-alt-rounded',
-    key: TRANSFERS,
-  },
-  {
-    name: 'Adjustments',
-    color: '#6b6b6b',
-    icon: 'material-symbols:tune-rounded',
-    key: ADJUSTMENTS,
-  },
-  {
+    nameKey: 'personal.foodDrinks',
     name: 'Food, drinks',
     color: '#bf1e4e',
     icon: 'material-symbols:restaurant-rounded',
     children: [
       {
+        nameKey: 'personal.barCafe',
         name: 'Bar, cafe',
         color: '#bf1e4e',
         icon: 'material-symbols:wine-bar-outline-rounded',
       },
       {
+        nameKey: 'personal.groceries',
         name: 'Groceries',
         color: '#bf1e4e',
         icon: 'material-symbols:grocery-outline',
       },
       {
+        nameKey: 'personal.restaurantFastFood',
         name: 'Restaurant, fast-food',
         color: '#bf1e4e',
         icon: 'material-symbols:lunch-dining-outline-rounded',
@@ -150,31 +205,37 @@ const DEFAULT_CATEGORIES: CategoryTemplate[] = [
     ],
   },
   {
+    nameKey: 'personal.shopping',
     name: 'Shopping',
     color: '#23a3c6',
     icon: 'material-symbols:shopping-bag-outline',
     children: [
       {
+        nameKey: 'personal.clothesShoes',
         name: 'Clothes, shoes',
         color: '#23a3c6',
         icon: 'material-symbols:apparel-outline',
       },
       {
+        nameKey: 'personal.electronicsAccessories',
         name: 'Electronics, accessories',
         color: '#23a3c6',
         icon: 'material-symbols:devices-other-outline-rounded',
       },
       {
+        nameKey: 'personal.homeGarden',
         name: 'Home, garden',
         color: '#23a3c6',
         icon: 'material-symbols:home-and-garden-outline-rounded',
       },
       {
+        nameKey: 'personal.petsAnimals',
         name: 'Pets, animals',
         color: '#23a3c6',
         icon: 'material-symbols:pets',
       },
       {
+        nameKey: 'personal.stationeryTools',
         name: 'Stationery, tools',
         color: '#23a3c6',
         icon: 'material-symbols:square-foot',
@@ -182,36 +243,43 @@ const DEFAULT_CATEGORIES: CategoryTemplate[] = [
     ],
   },
   {
+    nameKey: 'personal.housing',
     name: 'Housing',
     color: '#d6ae42',
     icon: 'material-symbols:cottage-outline-rounded',
     children: [
       {
+        nameKey: 'personal.energyUtilities',
         name: 'Energy, utilities',
         color: '#d6ae42',
         icon: 'material-symbols:bolt-outline-rounded',
       },
       {
+        nameKey: 'personal.maintenanceRepairs',
         name: 'Maintenance, repairs',
         color: '#d6ae42',
         icon: 'material-symbols:construction-rounded',
       },
       {
+        nameKey: 'personal.mortgage',
         name: 'Mortgage',
         color: '#d6ae42',
         icon: 'material-symbols:real-estate-agent-outline-rounded',
       },
       {
+        nameKey: 'personal.propertyInsurance',
         name: 'Property insurance',
         color: '#d6ae42',
         icon: 'material-symbols:shield-with-house-outline-rounded',
       },
       {
+        nameKey: 'personal.rent',
         name: 'Rent',
         color: '#d6ae42',
         icon: 'material-symbols:key-outline-rounded',
       },
       {
+        nameKey: 'personal.services',
         name: 'Services',
         color: '#d6ae42',
         icon: 'material-symbols:mop-outline',
@@ -219,26 +287,31 @@ const DEFAULT_CATEGORIES: CategoryTemplate[] = [
     ],
   },
   {
+    nameKey: 'personal.transportation',
     name: 'Transportation',
     color: '#899499',
     icon: 'material-symbols:directions-bus-outline-rounded',
     children: [
       {
+        nameKey: 'personal.businessTrips',
         name: 'Business trips',
         color: '#899499',
         icon: 'material-symbols:work-outline',
       },
       {
+        nameKey: 'personal.longDistance',
         name: 'Long distance',
         color: '#899499',
         icon: 'material-symbols:travel-rounded',
       },
       {
+        nameKey: 'personal.publicTransport',
         name: 'Public transport',
         color: '#899499',
         icon: 'material-symbols:train-outline-rounded',
       },
       {
+        nameKey: 'personal.taxi',
         name: 'Taxi',
         color: '#899499',
         icon: 'material-symbols:local-taxi-outline-rounded',
@@ -246,36 +319,43 @@ const DEFAULT_CATEGORIES: CategoryTemplate[] = [
     ],
   },
   {
+    nameKey: 'personal.vehicle',
     name: 'Vehicle',
     color: '#cf22d8',
     icon: 'material-symbols:directions-car-outline-rounded',
     children: [
       {
+        nameKey: 'personal.fuelElectricity',
         name: 'Fuel, electricity',
         color: '#cf22d8',
         icon: 'material-symbols:ev-station-outline-rounded',
       },
       {
+        nameKey: 'personal.leasing',
         name: 'Leasing',
         color: '#cf22d8',
         icon: 'material-symbols:payments-outline-rounded',
       },
       {
+        nameKey: 'personal.parking',
         name: 'Parking',
         color: '#cf22d8',
         icon: 'material-symbols:local-parking-rounded',
       },
       {
+        nameKey: 'personal.rentals',
         name: 'Rentals',
         color: '#cf22d8',
         icon: 'material-symbols:car-rental-outline-rounded',
       },
       {
+        nameKey: 'personal.vehicleInsurance',
         name: 'Vehicle insurance',
         color: '#cf22d8',
         icon: 'material-symbols:contract-outline-rounded',
       },
       {
+        nameKey: 'personal.vehicleMaintenance',
         name: 'Vehicle maintenance',
         color: '#cf22d8',
         icon: 'material-symbols:build-outline-rounded',
@@ -283,66 +363,79 @@ const DEFAULT_CATEGORIES: CategoryTemplate[] = [
     ],
   },
   {
+    nameKey: 'personal.lifeEntertainment',
     name: 'Life, entertainement',
     color: '#7bc944',
     icon: 'material-symbols:boy-rounded',
     children: [
       {
+        nameKey: 'personal.activeSportFitness',
         name: 'Active sport, fitness',
         color: '#7bc944',
         icon: 'material-symbols:fitness-center-rounded',
       },
       {
+        nameKey: 'personal.booksAudioSubscriptions',
         name: 'Books, audio, subscriptions',
         color: '#7bc944',
         icon: 'material-symbols:book-2-outline-rounded',
       },
       {
+        nameKey: 'personal.charityGifts',
         name: 'Charity, gifts',
         color: '#7bc944',
         icon: 'material-symbols:featured-seasonal-and-gifts-rounded',
       },
       {
+        nameKey: 'personal.cultureSportEvents',
         name: 'Culture, sport events',
         color: '#7bc944',
         icon: 'material-symbols:sign-language-outline-rounded',
       },
       {
+        nameKey: 'personal.educationDevelopment',
         name: 'Education, development',
         color: '#7bc944',
         icon: 'material-symbols:school-outline-rounded',
       },
       {
+        nameKey: 'personal.healthCareDoctor',
         name: 'Health care, doctor',
         color: '#7bc944',
         icon: 'material-symbols:health-and-safety-outline-rounded',
       },
       {
+        nameKey: 'personal.hobbies',
         name: 'Hobbies',
         color: '#7bc944',
         icon: 'material-symbols:favorite-outline-rounded',
       },
       {
+        nameKey: 'personal.holidayTripsHotels',
         name: 'Holiday, trips, hotels',
         color: '#7bc944',
         icon: 'material-symbols:your-trips-outline-rounded',
       },
       {
+        nameKey: 'personal.lifeEvents',
         name: 'Life events',
         color: '#7bc944',
         icon: 'material-symbols:cake-outline-rounded',
       },
       {
+        nameKey: 'personal.lotteryGambling',
         name: 'Lottery, gambling',
         color: '#7bc944',
         icon: 'material-symbols:casino-outline',
       },
       {
+        nameKey: 'personal.tvStreaming',
         name: 'TV, streaming',
         color: '#7bc944',
         icon: 'material-symbols:tv-gen-outline-rounded',
       },
       {
+        nameKey: 'personal.wellnessBeauty',
         name: 'Wellness, beauty',
         color: '#7bc944',
         icon: 'material-symbols:health-and-beauty-outline-rounded',
@@ -350,26 +443,31 @@ const DEFAULT_CATEGORIES: CategoryTemplate[] = [
     ],
   },
   {
+    nameKey: 'personal.communicationPc',
     name: 'Communication, PC',
     color: '#444ea3',
     icon: 'material-symbols:desktop-windows-outline-rounded',
     children: [
       {
+        nameKey: 'personal.internet',
         name: 'Internet',
         color: '#444ea3',
         icon: 'material-symbols:wifi-rounded',
       },
       {
+        nameKey: 'personal.phoneCellPhone',
         name: 'Phone, cell phone',
         color: '#444ea3',
         icon: 'material-symbols:call-outline',
       },
       {
+        nameKey: 'personal.postalServices',
         name: 'Postal services',
         color: '#444ea3',
         icon: 'material-symbols:mail-outline-rounded',
       },
       {
+        nameKey: 'personal.softwareAppsGames',
         name: 'Software, apps, games',
         color: '#444ea3',
         icon: 'material-symbols:deployed-code-update-outline-rounded',
@@ -377,37 +475,38 @@ const DEFAULT_CATEGORIES: CategoryTemplate[] = [
     ],
   },
   {
+    nameKey: 'personal.financialExpenses',
     name: 'Financial expenses',
     color: '#27b58d',
     icon: 'material-symbols:payments-outline-rounded',
     children: [
       {
+        nameKey: 'personal.advisory',
         name: 'Advisory',
         color: '#27b58d',
         icon: 'material-symbols:partner-exchange-outline-rounded',
       },
       {
+        nameKey: 'personal.chargesFees',
         name: 'Charges, Fees',
         color: '#27b58d',
         icon: 'material-symbols:toll-outline-rounded',
       },
       {
+        nameKey: 'personal.fines',
         name: 'Fines',
         color: '#27b58d',
         icon: 'material-symbols:gavel-rounded',
       },
       {
+        nameKey: 'personal.insurances',
         name: 'Insurances',
         color: '#27b58d',
         icon: 'material-symbols:contract-outline-rounded',
       },
+      DEBTS_PAID_CATEGORY,
       {
-        name: 'Loan, interests',
-        color: '#27b58d',
-        icon: 'material-symbols:credit-card-outline',
-        key: DEBTS_PAID,
-      },
-      {
+        nameKey: 'personal.taxes',
         name: 'Taxes',
         color: '#27b58d',
         icon: 'material-symbols:send-money-rounded',
@@ -415,31 +514,37 @@ const DEFAULT_CATEGORIES: CategoryTemplate[] = [
     ],
   },
   {
+    nameKey: 'personal.investments',
     name: 'Investments',
     color: '#d63956',
     icon: 'material-symbols:currency-exchange-rounded',
     children: [
       {
+        nameKey: 'personal.collections',
         name: 'Collections',
         color: '#d63956',
         icon: 'material-symbols:apps',
       },
       {
+        nameKey: 'personal.financialInvestments',
         name: 'Financial investments',
         color: '#d63956',
         icon: 'material-symbols:finance-mode-rounded',
       },
       {
+        nameKey: 'personal.realty',
         name: 'Realty',
         color: '#d63956',
         icon: 'material-symbols:apartment-rounded',
       },
       {
+        nameKey: 'personal.savings',
         name: 'Savings',
         color: '#d63956',
         icon: 'material-symbols:savings-outline-rounded',
       },
       {
+        nameKey: 'personal.vehiclesChattels',
         name: 'Vehicles, chattels',
         color: '#d63956',
         icon: 'material-symbols:garage-outline-rounded',
@@ -447,57 +552,62 @@ const DEFAULT_CATEGORIES: CategoryTemplate[] = [
     ],
   },
   {
+    nameKey: 'personal.income',
     name: 'Income',
     color: '#f7d033',
     icon: 'material-symbols:finance-chip-outline',
     children: [
       {
+        nameKey: 'personal.checksCoupons',
         name: 'Checks, coupons',
         color: '#f7d033',
         icon: 'material-symbols:checkbook-outline-rounded',
       },
       {
+        nameKey: 'personal.duesGrants',
         name: 'Dues, grants',
         color: '#f7d033',
         icon: 'material-symbols:verified-outline-rounded',
       },
       {
+        nameKey: 'personal.gifts',
         name: 'Gifts',
         color: '#f7d033',
         icon: 'material-symbols:featured-seasonal-and-gifts-rounded',
       },
       {
+        nameKey: 'personal.interestsDividends',
         name: 'Interests, dividends',
         color: '#f7d033',
         icon: 'material-symbols:request-quote-outline-rounded',
       },
+      DEBTS_RECEIVED_CATEGORY,
       {
-        name: 'Lending, renting',
-        color: '#f7d033',
-        icon: 'material-symbols:credit-card-outline',
-        key: DEBTS_RECEIVED,
-      },
-      {
+        nameKey: 'personal.incomeLotteryGambling',
         name: 'Lottery, gambling',
         color: '#f7d033',
         icon: 'material-symbols:casino-outline',
       },
       {
+        nameKey: 'personal.refunds',
         name: 'Refunds (tax, purchase)',
         color: '#f7d033',
         icon: 'material-symbols:undo-rounded',
       },
       {
+        nameKey: 'personal.rentalIncome',
         name: 'Rental income',
         color: '#f7d033',
         icon: 'material-symbols:wifi-home-outline-rounded',
       },
       {
+        nameKey: 'personal.sale',
         name: 'Sale',
         color: '#f7d033',
         icon: 'material-symbols:package-2-outline',
       },
       {
+        nameKey: 'personal.wageInvoices',
         name: 'Wage, invoices',
         color: '#f7d033',
         icon: 'material-symbols:money-outline-rounded',
@@ -505,21 +615,328 @@ const DEFAULT_CATEGORIES: CategoryTemplate[] = [
     ],
   },
   {
+    nameKey: 'personal.others',
     name: 'Others',
     color: '#707070',
     icon: 'material-symbols:other-admission-outline-rounded',
-    children: [
-      {
-        name: 'Missing',
-        color: '#707070',
-        icon: 'material-symbols:unknown-document-outline-rounded',
-      },
-    ],
+    children: [MISSING_CATEGORY],
   },
 ]
 
 /**
- * Default category with its path, from which its id is derived
+ * Categories of a business, after the default categories of BudgetBakers' Board
+ */
+const BUSINESS_CATEGORIES: CategoryTemplate[] = [
+  TRANSFERS_CATEGORY,
+  ADJUSTMENTS_CATEGORY,
+  {
+    nameKey: 'business.salesRevenue',
+    name: 'Sales revenue',
+    color: '#4caf50',
+    icon: 'material-symbols:storefront-outline-rounded',
+    children: [
+      {
+        nameKey: 'business.products',
+        name: 'Products',
+        color: '#4caf50',
+        icon: 'material-symbols:inventory-2-outline-rounded',
+      },
+      {
+        nameKey: 'business.services',
+        name: 'Services',
+        color: '#4caf50',
+        icon: 'material-symbols:design-services-outline-rounded',
+      },
+    ],
+  },
+  {
+    nameKey: 'business.otherRevenue',
+    name: 'Other revenue',
+    color: '#00a152',
+    icon: 'material-symbols:payments-outline-rounded',
+    children: [
+      {
+        nameKey: 'business.interestCapitalGains',
+        name: 'Interest, capital gains',
+        color: '#00a152',
+        icon: 'material-symbols:percent-rounded',
+      },
+      {
+        nameKey: 'business.miscellaneousRevenue',
+        name: 'Miscellaneous revenue',
+        color: '#00a152',
+        icon: 'material-symbols:add-card-outline-rounded',
+      },
+      {
+        nameKey: 'business.refunds',
+        name: 'Refunds (tax)',
+        color: '#00a152',
+        icon: 'material-symbols:undo-rounded',
+      },
+    ],
+  },
+  {
+    nameKey: 'business.newFunding',
+    name: 'New funding',
+    color: '#00a99d',
+    icon: 'material-symbols:account-balance-outline-rounded',
+    children: [
+      {
+        nameKey: 'business.newEquityInvestments',
+        name: 'New equity investments',
+        color: '#00a99d',
+        icon: 'material-symbols:trending-up-rounded',
+      },
+      { ...DEBTS_RECEIVED_CATEGORY, color: '#00a99d' },
+      {
+        nameKey: 'business.newNotesBonds',
+        name: 'New notes, bonds',
+        color: '#00a99d',
+        icon: 'material-symbols:receipt-long-outline-rounded',
+      },
+    ],
+  },
+  {
+    nameKey: 'business.spaceEquipment',
+    name: 'Space, equipment',
+    color: '#9c4dff',
+    icon: 'material-symbols:apartment-rounded',
+    children: [
+      {
+        nameKey: 'business.equipmentRent',
+        name: 'Equipment rent, leasing',
+        color: '#9c4dff',
+        icon: 'material-symbols:tools-installation-kit-outline',
+      },
+      {
+        nameKey: 'business.repairsMaintenance',
+        name: 'Repairs, maintenance',
+        color: '#9c4dff',
+        icon: 'material-symbols:construction-rounded',
+      },
+      {
+        nameKey: 'business.spaceRent',
+        name: 'Space rent',
+        color: '#9c4dff',
+        icon: 'material-symbols:real-estate-agent-outline-rounded',
+      },
+      {
+        nameKey: 'business.utilities',
+        name: 'Utilities',
+        color: '#9c4dff',
+        icon: 'material-symbols:bolt-outline-rounded',
+      },
+    ],
+  },
+  {
+    nameKey: 'business.payrollTravel',
+    name: 'Payroll, travel',
+    color: '#1976d2',
+    icon: 'material-symbols:groups-outline-rounded',
+    children: [
+      {
+        nameKey: 'business.contractors',
+        name: 'Contractors',
+        color: '#1976d2',
+        icon: 'material-symbols:engineering-outline-rounded',
+      },
+      {
+        nameKey: 'business.educationTeamEvents',
+        name: 'Education, team events',
+        color: '#1976d2',
+        icon: 'material-symbols:school-outline-rounded',
+      },
+      {
+        nameKey: 'business.employees',
+        name: 'Employees',
+        color: '#1976d2',
+        icon: 'material-symbols:badge-outline-rounded',
+      },
+      {
+        nameKey: 'business.travelExpenses',
+        name: 'Travel expenses',
+        color: '#1976d2',
+        icon: 'material-symbols:flight-rounded',
+      },
+    ],
+  },
+  {
+    nameKey: 'business.inventoryPurchase',
+    name: 'Inventory purchase',
+    color: '#039be5',
+    icon: 'material-symbols:shelves-outline-rounded',
+    children: [
+      {
+        nameKey: 'business.goodsForSale',
+        name: 'Goods for sale',
+        color: '#039be5',
+        icon: 'material-symbols:package-2-outline',
+      },
+      {
+        nameKey: 'business.material',
+        name: 'Material',
+        color: '#039be5',
+        icon: 'material-symbols:layers-outline-rounded',
+      },
+      {
+        nameKey: 'business.otherSupplies',
+        name: 'Other supplies',
+        color: '#039be5',
+        icon: 'material-symbols:category-outline-rounded',
+      },
+      {
+        nameKey: 'business.parts',
+        name: 'Parts',
+        color: '#039be5',
+        icon: 'material-symbols:settings-outline-rounded',
+      },
+    ],
+  },
+  {
+    nameKey: 'business.operationalServices',
+    name: 'Operational services',
+    color: '#f59e0b',
+    icon: 'material-symbols:manufacturing-rounded',
+    children: [
+      {
+        nameKey: 'business.customerServices',
+        name: 'Customer services',
+        color: '#f59e0b',
+        icon: 'material-symbols:support-agent-rounded',
+      },
+      {
+        nameKey: 'business.logisticsServices',
+        name: 'Logistics services',
+        color: '#f59e0b',
+        icon: 'material-symbols:local-shipping-outline-rounded',
+      },
+      {
+        nameKey: 'business.marketingSalesServices',
+        name: 'Marketing, sales services',
+        color: '#f59e0b',
+        icon: 'material-symbols:campaign-outline-rounded',
+      },
+      {
+        nameKey: 'business.operationsComputingServices',
+        name: 'Operations, computing services',
+        color: '#f59e0b',
+        icon: 'material-symbols:dns-outline',
+      },
+      {
+        nameKey: 'business.otherKeyServices',
+        name: 'Other key services',
+        color: '#f59e0b',
+        icon: 'material-symbols:key-outline-rounded',
+      },
+    ],
+  },
+  {
+    nameKey: 'business.otherBillsCharges',
+    name: 'Other bills, charges',
+    color: '#f4511e',
+    icon: 'material-symbols:request-quote-outline-rounded',
+    children: [
+      {
+        nameKey: 'business.accountingLegalServices',
+        name: 'Accounting, legal services',
+        color: '#f4511e',
+        icon: 'material-symbols:balance-rounded',
+      },
+      {
+        nameKey: 'business.interestChargesInsurance',
+        name: 'Interest, charges, insurance',
+        color: '#f4511e',
+        icon: 'material-symbols:shield-outline-rounded',
+      },
+      {
+        nameKey: 'business.otherAdminExpenses',
+        name: 'Other admin expenses',
+        color: '#f4511e',
+        icon: 'material-symbols:list-alt-outline-rounded',
+      },
+      {
+        nameKey: 'business.softwareTelecom',
+        name: 'Software, telecom',
+        color: '#f4511e',
+        icon: 'material-symbols:cell-tower-rounded',
+      },
+      {
+        nameKey: 'business.taxes',
+        name: 'Taxes',
+        color: '#f4511e',
+        icon: 'material-symbols:gavel-rounded',
+      },
+    ],
+  },
+  {
+    nameKey: 'business.loansRepayment',
+    name: 'Loans repayment',
+    color: '#d84315',
+    icon: 'material-symbols:account-balance-wallet-outline',
+    children: [
+      { ...DEBTS_PAID_CATEGORY, color: '#d84315' },
+      {
+        nameKey: 'business.notesBonds',
+        name: 'Notes, bonds',
+        color: '#d84315',
+        icon: 'material-symbols:receipt-long-outline-rounded',
+      },
+    ],
+  },
+  {
+    nameKey: 'business.assetsPurchase',
+    name: 'Assets purchase',
+    color: '#e91e63',
+    icon: 'material-symbols:shopping-cart-outline-rounded',
+    children: [
+      {
+        nameKey: 'business.equipmentTools',
+        name: 'Equipment, tools',
+        color: '#e91e63',
+        icon: 'material-symbols:tools-power-drill-outline',
+      },
+      {
+        nameKey: 'business.informationTechnology',
+        name: 'Information technology',
+        color: '#e91e63',
+        icon: 'material-symbols:computer-outline-rounded',
+      },
+      {
+        nameKey: 'business.licences',
+        name: 'Licences',
+        color: '#e91e63',
+        icon: 'material-symbols:license-outline-rounded',
+      },
+      {
+        nameKey: 'business.machinesVehicles',
+        name: 'Machines, vehicles',
+        color: '#e91e63',
+        icon: 'material-symbols:directions-car-outline-rounded',
+      },
+      {
+        nameKey: 'business.propertyFurniture',
+        name: 'Property, furniture',
+        color: '#e91e63',
+        icon: 'material-symbols:chair-outline',
+      },
+    ],
+  },
+  MISSING_CATEGORY,
+]
+
+/**
+ * Only the categories every wallet needs
+ */
+const EMPTY_CATEGORIES: CategoryTemplate[] = [
+  TRANSFERS_CATEGORY,
+  ADJUSTMENTS_CATEGORY,
+  DEBTS_PAID_CATEGORY,
+  DEBTS_RECEIVED_CATEGORY,
+  MISSING_CATEGORY,
+]
+
+/**
+ * Default category with the path its id derives from
  */
 interface FlatDefault {
   path: string
@@ -527,8 +944,10 @@ interface FlatDefault {
   template: CategoryTemplate
 }
 
-// pre-order, so a parent is inserted before its children
-const FLAT_DEFAULTS: FlatDefault[] = (() => {
+/**
+ * Flatten a template, parents first so a parent is inserted before its children
+ */
+function flatten(nodes: CategoryTemplate[]): FlatDefault[] {
   const flat: FlatDefault[] = []
   const walk = (nodes: CategoryTemplate[], parentPath: string | null) => {
     for (const node of nodes) {
@@ -538,50 +957,68 @@ const FLAT_DEFAULTS: FlatDefault[] = (() => {
           `Default category "${node.name}" cannot have a slash in its name`,
         )
       }
-      const path = parentPath ? `${parentPath}/${node.name}` : node.name
+      const path =
+        node.path ?? (parentPath ? `${parentPath}/${node.name}` : node.name)
       flat.push({ path, parentPath, template: node })
       walk(node.children ?? [], path)
     }
   }
-  walk(DEFAULT_CATEGORIES, null)
+  walk(nodes, null)
   return flat
-})()
+}
+
+const FLAT_TEMPLATES: Readonly<Record<CategoryTemplateName, FlatDefault[]>> = {
+  personal: flatten(PERSONAL_CATEGORIES),
+  business: flatten(BUSINESS_CATEGORIES),
+  empty: flatten(EMPTY_CATEGORIES),
+}
 
 /**
- * Paths of the default categories, parents first
+ * Paths of each template's categories, parents first
  *
  * An importer maps its category names to these paths, then gets the ids with `defaultCategoryId`
  */
-export const DEFAULT_CATEGORY_PATHS: readonly string[] = FLAT_DEFAULTS.map(
-  (entry) => entry.path,
-)
+export const CATEGORY_PATHS: Readonly<
+  Record<CategoryTemplateName, readonly string[]>
+> = {
+  personal: FLAT_TEMPLATES.personal.map((entry) => entry.path),
+  business: FLAT_TEMPLATES.business.map((entry) => entry.path),
+  empty: FLAT_TEMPLATES.empty.map((entry) => entry.path),
+}
 
 /**
- * Paths of the keyed default categories, by key
+ * Paths of the default categories of every template
+ */
+export const DEFAULT_CATEGORY_PATHS: readonly string[] = [
+  ...new Set(Object.values(CATEGORY_PATHS).flat()),
+]
+
+/**
+ * Paths of the keyed default categories, by key. The same in every template
  */
 export const KEYED_CATEGORY_PATHS: Readonly<Record<string, string>> =
   Object.fromEntries(
-    FLAT_DEFAULTS.filter((entry) => entry.template.key).map((entry) => [
-      entry.template.key,
-      entry.path,
-    ]),
+    [
+      TRANSFERS_CATEGORY,
+      ADJUSTMENTS_CATEGORY,
+      DEBTS_PAID_CATEGORY,
+      DEBTS_RECEIVED_CATEGORY,
+    ].map((category) => [category.key!, category.path!]),
   )
 
 /**
- * Get the rows of the default categories of a new wallet, parents first
- *
- * @param names Translated names of keyed categories, by key. Others keep their English name
+ * Get the rows of a template's categories for a new wallet, parents first
  */
 export function defaultCategoryRows(
   wallet: Pick<schema.Wallet, 'id' | 'idKey'>,
-  names: Partial<Record<string, string>> = {},
+  template: CategoryTemplateName = 'personal',
 ) {
-  return FLAT_DEFAULTS.map(({ path, parentPath, template }) => ({
+  return FLAT_TEMPLATES[template].map(({ path, parentPath, template }) => ({
     id: defaultCategoryId(wallet.idKey, path),
     walletId: wallet.id,
     categoryId:
       parentPath === null ? null : defaultCategoryId(wallet.idKey, parentPath),
-    name: (template.key && names[template.key]) || template.name,
+    name: template.name,
     color: template.color,
     icon: template.icon,
     key: template.key ?? null,
@@ -589,16 +1026,16 @@ export function defaultCategoryRows(
 }
 
 /**
- * Store the default categories of a new wallet, inside the caller's transaction
- *
- * @param names Translated names of keyed categories, by key. Others keep their English name
+ * Store a template's categories for a new wallet, inside the caller's transaction
  */
 export async function insertDefaultCategories(
   tx: LocalTx,
   wallet: Pick<schema.Wallet, 'id' | 'idKey'>,
-  names: Partial<Record<string, string>> = {},
+  template: CategoryTemplateName = 'personal',
 ) {
-  await tx.insert(schema.categories).values(defaultCategoryRows(wallet, names))
+  await tx
+    .insert(schema.categories)
+    .values(defaultCategoryRows(wallet, template))
 }
 
 /**
@@ -607,10 +1044,68 @@ export async function insertDefaultCategories(
  * Two devices seeding the same wallet write the same rows instead of duplicates
  *
  * @param idKey `idKey` of the wallet
- * @param path English names from the root down to the category, joined by slashes
+ * @param path English names from the root down to the category, joined by slashes, or the path a required category keeps in every template
  */
 export function defaultCategoryId(idKey: Uint8Array, path: string): string {
   return derivedId(idKey, `category:${path}`)
+}
+
+/**
+ * Fields of a category that decide which name the app shows for it
+ */
+type CategoryNaming = Pick<schema.Category, 'id' | 'name'> & {
+  key?: string | null
+}
+
+/**
+ * English name and translation key of a default category
+ */
+export type DefaultName = Pick<CategoryTemplate, 'name' | 'nameKey'>
+
+/**
+ * Get the default names of every template's categories, by their id in a wallet
+ */
+export function defaultNames(idKey: Uint8Array): Map<string, DefaultName> {
+  return new Map(
+    Object.values(FLAT_TEMPLATES)
+      .flat()
+      .map(({ path, template }) => [
+        defaultCategoryId(idKey, path),
+        { name: template.name, nameKey: template.nameKey },
+      ]),
+  )
+}
+
+/**
+ * Get the default name a category still has. Undefined for a category the user named, and for one of their own
+ *
+ * The transfers category always has its default name: records show "Transfer" instead of it, so the user can't rename it
+ *
+ * @param defaults `defaultNames` of the category's wallet
+ */
+export function defaultNameOf(
+  category: CategoryNaming,
+  defaults: Map<string, DefaultName>,
+): DefaultName | undefined {
+  const named = defaults.get(category.id)
+  return category.key === TRANSFERS || named?.name === category.name
+    ? named
+    : undefined
+}
+
+/**
+ * Get the name the app shows for a category: its default name in the user's language while it keeps it, else the name the user gave it
+ *
+ * @param defaults `defaultNames` of the category's wallet
+ * @param t Translates a key of the locale files
+ */
+export function shownCategoryName(
+  category: CategoryNaming,
+  defaults: Map<string, DefaultName>,
+  t: (key: string) => string,
+): string {
+  const named = defaultNameOf(category, defaults)
+  return named ? t(`categories.${named.nameKey}`) : category.name
 }
 
 /**

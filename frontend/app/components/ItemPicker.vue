@@ -169,7 +169,7 @@ const buttonLabel = computed(() => {
         trailing-icon="material-symbols:keyboard-arrow-down-rounded"
         :ui="{ label: 'grow truncate text-start' }"
         :class="[
-          'outline-primary/25 focus-visible:ring-primary',
+          'outline-primary/25 focus-visible:ring-primary [anchor-name:--field]',
           { 'text-dimmed': picked.length === 0, 'ring-error': invalid },
         ]"
       >

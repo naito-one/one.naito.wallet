@@ -5,7 +5,8 @@ import {
   ADJUSTMENTS,
   DEBTS_PAID,
   DEBTS_RECEIVED,
-  DEFAULT_CATEGORY_PATHS,
+  CATEGORY_PATHS,
+  defaultCategoryRows,
   defaultCategoryId,
   KEYED_CATEGORY_PATHS,
   TRANSFERS,
@@ -261,13 +262,16 @@ function buildWalletSpa(
     })
   }
 
-  // wallet-spa seeded the same category template as ours, so we map each category to the default at its path
+  for (const row of defaultCategoryRows(wallet)) {
+    push('categories', row)
+  }
+  // wallet-spa seeded the same category template as our personal one, so we map each category to the default at its path
   const categories = documents.get('category') ?? new Map<string, Fields>()
   const pathOf = (id: string): string | null => {
     const names: string[] = []
     let current = categories.get(id)
     // the depth guards against a cycle of parents
-    while (current && names.length <= DEFAULT_CATEGORY_PATHS.length) {
+    while (current && names.length <= CATEGORY_PATHS.personal.length) {
       names.unshift(String(current.name))
       current = categories.get(String(current.categoryId))
     }
@@ -278,7 +282,7 @@ function buildWalletSpa(
     const path = pathOf(id)
     categoryPaths.set(
       id,
-      path && DEFAULT_CATEGORY_PATHS.includes(path) ? path : FALLBACK_PATH,
+      path && CATEGORY_PATHS.personal.includes(path) ? path : FALLBACK_PATH,
     )
   }
   const mappedCategory = (id: unknown) =>
@@ -531,8 +535,8 @@ export const walletSpaFormat: ImportFormat = {
       },
       // an account without a currency got the fake wallet's currency, so that currency can be listed here
       currencies: accountCurrencies(counted.contents),
-      seedDefaults: true,
-      build: (wallet, currency, _categoryNames, ids) =>
+      template: 'personal',
+      build: (wallet, currency, ids) =>
         buildWalletSpa(documents, wallet, currency, ids).contents,
     }
   },

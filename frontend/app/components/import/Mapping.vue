@@ -1,9 +1,21 @@
 <script setup lang="ts">
 import * as schema from '~/db/schema'
+import { defaultNames, shownCategoryName } from '~/lib/categories'
 import type { Decisions, Sources } from '~/lib/import/review'
 
-const { sources, accounts, categories, labels, merge } = defineProps<{
+const {
+  sources: fileSources,
+  walletIdKey,
+  accounts,
+  categories,
+  labels,
+  merge,
+} = defineProps<{
   sources: Sources
+  /**
+   * `idKey` of the wallet the file goes into. The file's default categories already have the ids they get in it
+   */
+  walletIdKey: Uint8Array
   accounts: schema.Account[]
   categories: schema.Category[]
   labels: schema.Label[]
@@ -31,6 +43,17 @@ function setRate(currency: string, rate: string) {
 
 const { t } = useI18n()
 
+const sources = computed<Sources>(() => {
+  const defaults = defaultNames(walletIdKey)
+  return {
+    ...fileSources,
+    categories: fileSources.categories.map((category) => ({
+      ...category,
+      name: shownCategoryName(category, defaults, t),
+    })),
+  }
+})
+
 const groups = computed(() =>
   (
     [
@@ -43,7 +66,7 @@ const groups = computed(() =>
       { kind: 'labels', own: [], ignorable: true },
     ] as const
   )
-    .filter((group) => sources[group.kind].length > 0)
+    .filter((group) => sources.value[group.kind].length > 0)
     .map((group) => {
       const choices = [
         { value: 'create', label: t('components.importMapping.create') },

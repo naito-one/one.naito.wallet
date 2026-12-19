@@ -20,8 +20,8 @@ import { clearSynced, createLocalStore, type LocalTx } from '~/sync/store'
 import {
   DEFAULT_CATEGORY_PATHS,
   defaultCategoryId,
-  defaultCategoryRows,
   insertDefaultCategories,
+  type CategoryTemplateName,
 } from './categories'
 import { budgetAmountId } from './budgets'
 import { futureToPlanned } from './import/future'
@@ -115,11 +115,10 @@ export async function writeContents(
 }
 
 /**
- * Store a wallet with its initial rows, the default categories, or both
+ * Store a wallet with its initial rows, the categories of a template, or both
  *
  * @param options.contents Rows with their final ids and `walletId`
- * @param options.seedDefaults True to add the default categories
- * @param categoryNames Translated names of the keyed default categories, by key
+ * @param options.template Template whose categories to add
  */
 export async function writeWallet(
   tx: LocalTx,
@@ -127,13 +126,12 @@ export async function writeWallet(
   input: WalletInput,
   options: {
     contents?: Map<ClientSyncTable, Row[]>
-    seedDefaults: boolean
+    template?: CategoryTemplateName
   },
-  categoryNames: Partial<Record<string, string>> = {},
 ) {
   await insertWallet(tx, wallet, input)
-  if (options.seedDefaults) {
-    await insertDefaultCategories(tx, wallet, categoryNames)
+  if (options.template) {
+    await insertDefaultCategories(tx, wallet, options.template)
   }
   if (options.contents) {
     await writeContents(tx, options.contents)
@@ -141,19 +139,16 @@ export async function writeWallet(
 }
 
 /**
- * Create a wallet with the default categories
+ * Create a wallet with the categories of `template`
  *
- * @param categoryNames Translated names of the keyed default categories, by key
  * @returns The new wallet's id
  */
 export async function createWallet(
   input: WalletInput,
-  categoryNames: Partial<Record<string, string>> = {},
+  template: CategoryTemplateName,
 ) {
   const wallet = newWallet()
-  await db.transaction((tx) =>
-    writeWallet(tx, wallet, input, { seedDefaults: true }, categoryNames),
-  )
+  await db.transaction((tx) => writeWallet(tx, wallet, input, { template }))
   return wallet.id
 }
 
@@ -205,17 +200,15 @@ export async function updateWallet(
 /**
  * Create a wallet from an imported file, inside the caller's transaction
  *
- * @param categoryNames Translated names of the keyed default categories, by key. Used when the file has no categories of its own
  * @returns The new wallet's id
  */
 export async function importWallet(
   tx: LocalTx,
   detection: ImportDetection,
   input: WalletInput,
-  categoryNames: Partial<Record<string, string>> = {},
 ) {
   const wallet = newWallet()
-  const contents = detection.build(wallet, input.currency, categoryNames)
+  const contents = detection.build(wallet, input.currency)
   futureToPlanned(contents, new Date(), RANDOM_IDS)
   shareDecimals(contents, input)
   // an account in the main currency holds the wallet's rate. Without such an account, we keep the file's wallet rate, if it has one
@@ -229,8 +222,7 @@ export async function importWallet(
     tx,
     wallet,
     { ...input, rate: rate as string | undefined },
-    { contents, seedDefaults: detection.seedDefaults },
-    categoryNames,
+    { contents },
   )
   return wallet.id
 }
@@ -303,7 +295,9 @@ export async function deleteWalletIfEmpty(
         .limit(1),
     ),
   )
-  const defaults = defaultCategoryRows(wallet).map((row) => row.id)
+  const defaults = DEFAULT_CATEGORY_PATHS.map((path) =>
+    defaultCategoryId(wallet.idKey, path),
+  )
   const added = await db
     .select({ id: schema.categories.id })
     .from(schema.categories)
@@ -413,7 +407,6 @@ export async function forkWallet(walletId: string, name: string) {
           { id: walletId, idKey: wallet.idKey },
           fork,
         ),
-        seedDefaults: false,
       },
     ),
   )

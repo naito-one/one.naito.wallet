@@ -2,8 +2,11 @@ import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import * as schema from '~/db/schema'
 import { createTestDatabase, type TestDatabase } from '~/db/testing'
+import en from '../../i18n/locales/en'
 import {
   ADJUSTMENTS,
+  CATEGORY_TEMPLATES,
+  type CategoryTemplateName,
   categoriesMatching,
   categoryDepth,
   categoryHeight,
@@ -12,9 +15,13 @@ import {
   type CategoryInput,
   DEBTS_PAID,
   defaultCategoryId,
+  defaultCategoryRows,
+  defaultNameOf,
+  defaultNames,
   insertCategory,
   insertDefaultCategories,
   isTransfer,
+  KEYED_CATEGORY_PATHS,
   MAX_CATEGORY_DEPTH,
   MISSING_PATH,
   moveCategory,
@@ -393,33 +400,6 @@ describe('insertDefaultCategories', () => {
     expect(theirs.some((id) => mine.has(id))).toBe(false)
   })
 
-  it('gives a keyed category the name the caller passed, and the others their English name', async () => {
-    await db.transaction((tx) =>
-      insertDefaultCategories(tx, SEEDED, { [TRANSFERS]: 'Virement' }),
-    )
-    const stored = await db.select().from(schema.categories)
-
-    expect(stored.find((c) => c.key === TRANSFERS)?.name).toBe('Virement')
-    expect(stored.find((c) => c.key === ADJUSTMENTS)?.name).toBe('Adjustments')
-  })
-
-  it('derives the id of a keyed category from its place in the template, not from its name', async () => {
-    // the name is translated, so an identifier derived from it would differ per language
-    await db.transaction((tx) =>
-      insertDefaultCategories(tx, SEEDED, { [TRANSFERS]: 'Virement' }),
-    )
-    const named = (await db.select().from(schema.categories)).find(
-      (c) => c.key === TRANSFERS,
-    )!
-    await database.truncate()
-    await db.transaction((tx) => insertDefaultCategories(tx, SEEDED))
-    const english = (await db.select().from(schema.categories)).find(
-      (c) => c.key === TRANSFERS,
-    )!
-
-    expect(english.id).toBe(named.id)
-  })
-
   it('derives the id of a keyed category nested under an unkeyed parent', async () => {
     // the parents of the nested keyed defaults must be derived too, or they get duplicated
     await db.transaction((tx) => insertDefaultCategories(tx, SEEDED))
@@ -436,15 +416,91 @@ describe('insertDefaultCategories', () => {
     expect(after.find((c) => c.key === DEBTS_PAID)!.categoryId).toBe(parent.id)
   })
 
-  it('seeds a tree shallower than the maximum depth', async () => {
-    // the default categories are two levels deep, so the user has one level to spare
-    await db.transaction((tx) => insertDefaultCategories(tx, SEEDED))
-    const stored = await db.select().from(schema.categories)
-    const byId = new Map(stored.map((c) => [c.id, c]))
+  it('seeds every template as a tree shallower than the maximum depth', async () => {
+    // so the user has one level to spare
+    for (const template of CATEGORY_TEMPLATES) {
+      await database.truncate()
+      await db.transaction((tx) =>
+        insertDefaultCategories(tx, SEEDED, template),
+      )
+      const stored = await db.select().from(schema.categories)
+      const byId = new Map(stored.map((c) => [c.id, c]))
+      const deepest = Math.max(...stored.map((c) => categoryDepth(byId, c.id)))
+      expect(deepest).toBeLessThan(MAX_CATEGORY_DEPTH)
+    }
+  })
+})
 
-    const deepest = Math.max(...stored.map((c) => categoryDepth(byId, c.id)))
-    expect(deepest).toBe(2)
-    expect(deepest).toBeLessThanOrEqual(MAX_CATEGORY_DEPTH)
+describe('the category templates', () => {
+  const rowsOf = (template: CategoryTemplateName) =>
+    defaultCategoryRows(SEEDED, template)
+
+  it('share the keyed categories, with the same id and name', () => {
+    const keyed = (template: CategoryTemplateName) =>
+      rowsOf(template)
+        .filter((row) => row.key)
+        .map(({ id, name, key }) => ({ id, name, key }))
+        .sort((a, b) => a.id.localeCompare(b.id))
+    for (const template of CATEGORY_TEMPLATES) {
+      expect(keyed(template)).toEqual(keyed('empty'))
+    }
+  })
+
+  it('never give one category two names, so its default name is always known', () => {
+    const names = new Map<string, string>()
+    for (const template of CATEGORY_TEMPLATES) {
+      for (const row of rowsOf(template)) {
+        expect(names.get(row.id) ?? row.name).toBe(row.name)
+        names.set(row.id, row.name)
+      }
+    }
+  })
+
+  it('have an English text for the name of every category', () => {
+    const defaults = defaultNames(SEEDED.idKey)
+    for (const template of CATEGORY_TEMPLATES) {
+      for (const row of rowsOf(template)) {
+        const { nameKey } = defaults.get(row.id)!
+        const text = nameKey
+          .split('.')
+          .reduce<unknown>(
+            (node, part) => (node as Record<string, unknown>)?.[part],
+            en.categories,
+          )
+        expect(text, nameKey).toBeTypeOf('string')
+      }
+    }
+  })
+})
+
+describe('defaultNameOf', () => {
+  const defaults = defaultNames(SEEDED.idKey)
+  const groceries = defaultCategoryId(SEEDED.idKey, 'Food, drinks/Groceries')
+
+  it('finds the default name of a category that kept it', () => {
+    expect(
+      defaultNameOf({ id: groceries, name: 'Groceries', key: null }, defaults)
+        ?.nameKey,
+    ).toBe('personal.groceries')
+  })
+
+  it('finds nothing for a default category the user renamed, nor for one of their own', () => {
+    expect(
+      defaultNameOf({ id: groceries, name: 'Courses', key: null }, defaults),
+    ).toBeUndefined()
+    expect(
+      defaultNameOf(
+        { id: crypto.randomUUID(), name: 'Groceries', key: null },
+        defaults,
+      ),
+    ).toBeUndefined()
+  })
+
+  it('finds the default name of the transfers category whatever it is stored as', () => {
+    const id = defaultCategoryId(SEEDED.idKey, KEYED_CATEGORY_PATHS[TRANSFERS]!)
+    expect(
+      defaultNameOf({ id, name: 'Virement', key: TRANSFERS }, defaults)?.name,
+    ).toBe('Transfers')
   })
 })
 

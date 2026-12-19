@@ -1,6 +1,8 @@
 import { hexColor, nameColor } from '~/utils'
 import type * as schema from '~/db/schema'
 import { DEFAULT_CURRENCY, parseCurrency } from '../currencies'
+import { DateTime } from 'luxon'
+import { budgetAmountId, periodAt } from '../budgets'
 import {
   ADJUSTMENTS,
   DEBTS_PAID,
@@ -9,7 +11,9 @@ import {
   defaultCategoryRows,
   KEYED_CATEGORY_PATHS,
   MAX_CATEGORY_DEPTH,
+  MISSING_PATH,
   TRANSFERS,
+  type CategoryTemplateName,
 } from '../categories'
 import type { Money } from '../money'
 import { deviceZone, normaliseRule, occurrenceId } from '../recurrence'
@@ -32,7 +36,7 @@ import { accountCurrencies } from './rows'
 /**
  * Path of the default category for each budgetbakers `envelopeId`
  *
- * budgetbakers names a category in the account's language and renames it between versions, but its `envelopeId` stays the same. Business and system envelopes are missing, because we only ship the personal template
+ * budgetbakers names a category in the account's language and renames it between versions, but its `envelopeId` stays the same. System envelopes are missing, and Board's business envelopes are in `BOARD_ENVELOPE_PATHS`
  */
 // read from the web app's bundle. the comments are budgetbakers' English names
 export const ENVELOPE_PATHS: Readonly<Record<number, string>> = {
@@ -120,17 +124,128 @@ export const ENVELOPE_PATHS: Readonly<Record<number, string>> = {
   11001: 'Others/Missing', // Missing
 }
 
-// for every envelope missing from `ENVELOPE_PATHS`, so we never drop a record
-const FALLBACK_PATH = 'Others'
+const DEBTS_PAID_PATH = KEYED_CATEGORY_PATHS[DEBTS_PAID]!
+const DEBTS_RECEIVED_PATH = KEYED_CATEGORY_PATHS[DEBTS_RECEIVED]!
 
 /**
- * Envelopes of `ENVELOPE_PATHS` mapped to the nearest category we have. Other envelopes map to the same category
+ * Path of the business category for each envelope of Board, BudgetBakers' app for businesses
  *
- * When the user renamed or recoloured a budgetbakers category of these envelopes, it becomes a subcategory. The shared category keeps its name
+ * An envelope named after its group, such as Sales Revenue under Sales Revenue, stands for the group itself
  */
-const RESEMBLING_ENVELOPES: ReadonlySet<number> = new Set([
-  2001, 2002, 2003, 2007, 2009, 2011, 6011, 8007, 10009,
-])
+// read from the web app's bundle, see refs/budgetbakers-board-categories.md. the comments are budgetbakers' English names
+export const BOARD_ENVELOPE_PATHS: Readonly<Record<number, string>> = {
+  13000: MISSING_PATH, // Unknown income
+  13001: MISSING_PATH, // Unknown expense
+  20003: MISSING_PATH, // Unknown
+  30000: 'Sales revenue/Products', // Products
+  30001: 'Sales revenue/Services', // Services
+  30020: 'Sales revenue', // Sales Revenue
+  30100: 'Other revenue/Refunds (tax)', // Refunds (tax)
+  30101: 'Other revenue/Interest, capital gains', // Interest, capital gains
+  30102: 'Other revenue/Miscellaneous revenue', // Miscellaneous revenue
+  30119: MISSING_PATH, // Unknown revenue
+  30120: 'Other revenue', // Other Revenue
+  30200: DEBTS_RECEIVED_PATH, // New loans
+  30201: 'New funding/New notes, bonds', // New notes, bonds
+  30202: 'New funding/New equity investments', // New equity investments
+  30220: 'New funding', // New Funding
+  30300: 'Space, equipment/Space rent', // Space rent
+  30301: 'Space, equipment/Utilities', // Utilities (energy, security)
+  30302: 'Space, equipment/Equipment rent, leasing', // Equipment rent or leasing
+  30303: 'Space, equipment/Repairs, maintenance', // Repairs & maintenance
+  30320: 'Space, equipment', // Space & Equipment
+  30400: 'Payroll, travel/Employees', // Employees
+  30401: 'Payroll, travel/Contractors', // Contractors
+  30402: 'Payroll, travel/Education, team events', // Education, team events
+  30403: 'Payroll, travel/Travel expenses', // Travel expenses
+  30420: 'Payroll, travel', // Payroll & Travel
+  30500: 'Inventory purchase/Material', // Material
+  30501: 'Inventory purchase/Parts', // Parts
+  30502: 'Inventory purchase/Goods for sale', // Goods for sale
+  30503: 'Inventory purchase/Other supplies', // Other Supplies
+  30520: 'Inventory purchase', // Inventory Purchase
+  30600: 'Operational services/Marketing, sales services', // Marketing & Sales services
+  30601: 'Operational services/Operations, computing services', // Operations & computing services
+  30602: 'Operational services/Other key services', // Other key services
+  30603: 'Operational services/Customer services', // Customer services
+  30604: 'Operational services/Logistics services', // Logistics services
+  30620: 'Operational services', // Operational Services
+  30700: 'Other bills, charges/Software, telecom', // SW subscriptions, Telco charges
+  30701: 'Other bills, charges/Accounting, legal services', // Accounting and Legal services
+  30702: 'Other bills, charges/Other admin expenses', // Other admin expenses
+  30703: 'Other bills, charges/Interest, charges, insurance', // Interest, Charges, Insurance
+  30704: 'Other bills, charges/Taxes', // Taxes - VAT, income, other
+  30719: MISSING_PATH, // Unknown cost
+  30720: 'Other bills, charges', // Other Bills & Charges
+  30800: DEBTS_PAID_PATH, // Bank loans
+  30801: 'Loans repayment/Notes, bonds', // Notes, bonds
+  30802: DEBTS_PAID_PATH, // Other debts
+  30820: 'Loans repayment', // Loans Repayment
+  30900: 'Assets purchase/Information technology', // Information Technology
+  30901: 'Assets purchase/Machines, vehicles', // Machines and Vehicles
+  30902: 'Assets purchase/Equipment, tools', // Equipment and Tools
+  30903: 'Assets purchase/Property, furniture', // Property and Furniture
+  30904: 'Assets purchase/Licences', // Licences
+  30920: 'Assets purchase', // Assets Purchase
+}
+
+/**
+ * How the categories of one BudgetBakers app map to one of our templates
+ */
+interface EnvelopeMapping {
+  template: CategoryTemplateName
+  paths: Readonly<Record<number, string>>
+  /**
+   * Path for every envelope missing from `paths`, so we never drop a record
+   */
+  fallback: string
+  /**
+   * Envelopes mapped to the nearest category we have. Other envelopes map to the same category
+   *
+   * When the user renamed or recoloured a budgetbakers category of these envelopes, it becomes a subcategory. The shared category keeps its name
+   */
+  resembling: ReadonlySet<number>
+}
+
+const WALLET_MAPPING: EnvelopeMapping = {
+  template: 'personal',
+  paths: ENVELOPE_PATHS,
+  fallback: 'Others',
+  resembling: new Set([2001, 2002, 2003, 2007, 2009, 2011, 6011, 8007, 10009]),
+}
+
+const BOARD_MAPPING: EnvelopeMapping = {
+  template: 'business',
+  paths: BOARD_ENVELOPE_PATHS,
+  fallback: MISSING_PATH,
+  resembling: new Set([13000, 13001, 20003, 30119, 30719, 30800, 30802]),
+}
+
+/**
+ * Get how the categories of a budgetbakers file map to ours. A file from Board has categories of Board's business envelopes, which Wallet doesn't have
+ */
+function mappingOf(json: Record<string, unknown>): EnvelopeMapping {
+  // the unknown and system envelopes below 30000 are in Wallet's files too
+  const board = docs(json.Category).some(
+    (category) =>
+      !removed(category) &&
+      Number(category.envelopeId) >= 30000 &&
+      BOARD_ENVELOPE_PATHS[Number(category.envelopeId)] !== undefined,
+  )
+  return board ? BOARD_MAPPING : WALLET_MAPPING
+}
+
+/**
+ * Period of a budgetbakers budget, by its `type`. Null for a single period between its own start and end dates. Other types are unknown and skipped
+ */
+const BUDGET_PERIODS: Readonly<
+  Record<number, 'week' | 'month' | 'year' | null>
+> = {
+  0: 'week',
+  1: 'month',
+  2: 'year',
+  4: null,
+}
 
 /**
  * Document of a budgetbakers export, a CouchDB dump. Deleted documents are still in the file
@@ -213,16 +328,13 @@ interface BudgetBakersImport {
   recordCount: number
 }
 
-/**
- * @param categoryNames Translated names of the keyed default categories, by key
- */
 function buildBudgetBakers(
   json: Record<string, unknown>,
   wallet: Pick<schema.Wallet, 'id' | 'idKey'>,
   currency: string,
-  categoryNames: Partial<Record<string, string>> = {},
   sourceIds: IdSource = RANDOM_IDS,
 ): BudgetBakersImport {
+  const mapping = mappingOf(json)
   const walletId = wallet.id
   const created = new Date()
   const rows: Partial<Record<SyncTableName, Row[]>> = {}
@@ -231,7 +343,9 @@ function buildBudgetBakers(
   }
 
   const categoryOf = (path: string) => defaultCategoryId(wallet.idKey, path)
-  const fallbackCategory = categoryOf(FALLBACK_PATH)
+  const envelopeCategory = (envelope: number) =>
+    categoryOf(mapping.paths[envelope] ?? mapping.fallback)
+  const fallbackCategory = categoryOf(mapping.fallback)
   const transfersCategory = categoryOf(KEYED_CATEGORY_PATHS[TRANSFERS]!)
   const adjustmentsCategory = categoryOf(KEYED_CATEGORY_PATHS[ADJUSTMENTS]!)
   const debtsPaidCategory = categoryOf(KEYED_CATEGORY_PATHS[DEBTS_PAID]!)
@@ -265,6 +379,18 @@ function buildBudgetBakers(
     }
   }
 
+  // Board stores a payee as a contact. we have no contacts, so the contact's name fills an empty payee
+  const contactNames = new Map<string, string>()
+  for (const contact of docs(json.Contact)) {
+    const id = docId(contact)
+    const name = text(contact.name)
+    if (id && name && !removed(contact)) {
+      contactNames.set(id, name)
+    }
+  }
+  const payeeOf = (doc: Doc) =>
+    text(doc.payee) ?? contactNames.get(String(doc.contactId)) ?? null
+
   const labelIds = new Map<string, string>()
   for (const label of docs(json.HashTag)) {
     const id = docId(label)
@@ -285,7 +411,7 @@ function buildBudgetBakers(
 
   // we map budgetbakers categories to the default categories, and keep what the user changed in them
   const categories = new Map(
-    defaultCategoryRows(wallet, categoryNames).map((row) => [row.id, row]),
+    defaultCategoryRows(wallet, mapping.template).map((row) => [row.id, row]),
   )
   type CategoryRow = ReturnType<typeof defaultCategoryRows>[number]
   const subcategory = (
@@ -307,7 +433,7 @@ function buildBudgetBakers(
     return row
   }
   const categoryIds = new Map<string, string>()
-  // subcategory of a changed category of `RESEMBLING_ENVELOPES`, by envelope
+  // subcategory of a changed category of `mapping.resembling`, by envelope
   const resembling = new Map<number, CategoryRow>()
   // subcategories are made once every default holds its final colour, so they copy it
   const resemblingCategories: { id: string; category: Doc }[] = []
@@ -318,9 +444,7 @@ function buildBudgetBakers(
       continue
     }
     const envelope = Number(category.envelopeId)
-    const mapped = categories.get(
-      categoryOf(ENVELOPE_PATHS[envelope] ?? FALLBACK_PATH),
-    )!
+    const mapped = categories.get(envelopeCategory(envelope))!
     categoryIds.set(id, mapped.id)
     if (category.customCategory === true) {
       userCategories.push({ id, category })
@@ -328,10 +452,10 @@ function buildBudgetBakers(
     }
     const renamed = category.customName === true
     const color = customColorOf(category)
-    if (!ENVELOPE_PATHS[envelope] || (!renamed && !color)) {
+    if (!mapping.paths[envelope] || (!renamed && !color)) {
       continue
     }
-    if (RESEMBLING_ENVELOPES.has(envelope)) {
+    if (mapping.resembling.has(envelope)) {
       resemblingCategories.push({ id, category })
     } else {
       mapped.name = (renamed && text(category.name)) || mapped.name
@@ -352,7 +476,7 @@ function buildBudgetBakers(
   }
   for (const { id, category } of userCategories) {
     const envelope = Number(category.envelopeId)
-    const path = ENVELOPE_PATHS[envelope] ?? FALLBACK_PATH
+    const path = mapping.paths[envelope] ?? mapping.fallback
     // the subcategory of the envelope sits one level below its mapped category
     const deepEnough = path.split('/').length + 2 <= MAX_CATEGORY_DEPTH
     const parent =
@@ -368,6 +492,27 @@ function buildBudgetBakers(
   }
   for (const row of categories.values()) {
     push('categories', row)
+  }
+
+  /**
+   * Get the category a budget matches. Ours match one category and the ones under it, so a budget on several gets their parent when they share one, and the first of them otherwise. Null for every category
+   */
+  const budgetCategory = (budget: Doc): string | null => {
+    const picked = [
+      ...new Set([
+        ...ids(budget.categoryIds).flatMap((id) => categoryIds.get(id) ?? []),
+        ...(Array.isArray(budget.envelopes) ? budget.envelopes : []).map(
+          (envelope) => envelopeCategory(Number(envelope)),
+        ),
+      ]),
+    ]
+    const parents = new Set(
+      picked.map((id) => categories.get(id)?.categoryId ?? null),
+    )
+    const [parent] = parents
+    return picked.length > 1 && parents.size === 1 && parent
+      ? parent
+      : (picked[0] ?? null)
   }
 
   const plannedIds = new Map<string, string>()
@@ -405,7 +550,7 @@ function buildBudgetBakers(
         categoryIds.get(String(planned.categoryId)) ?? fallbackCategory,
       debtId: null,
       value: centsToMoney(planned.amount, signOf(planned.type)),
-      payee: null,
+      payee: payeeOf(planned),
       description: text(planned.name) ?? text(planned.note),
       startDate,
       recurrenceRule: rule && normaliseRule(rule, startDate, timezone),
@@ -510,7 +655,7 @@ function buildBudgetBakers(
       transferId: (pairedWith?.id as string | undefined) ?? null,
       plannedId,
       value: centsToMoney(record.refAmount, sign),
-      payee: text(record.payee),
+      payee: payeeOf(record),
       description: text(record.note),
       datetime,
       created,
@@ -542,6 +687,67 @@ function buildBudgetBakers(
     }
   }
 
+  for (const budget of docs(json.Budget)) {
+    const id = docId(budget)
+    const period = BUDGET_PERIODS[Number(budget.type)]
+    if (!id || removed(budget) || period === undefined) {
+      continue
+    }
+    const timezone = deviceZone()
+    // a recurring budget runs over calendar periods, from the one it was created in
+    const madeAt = moment(budget.reservedCreatedAt)
+    const startDate = period
+      ? madeAt &&
+        DateTime.fromJSDate(madeAt, { zone: timezone })
+          .startOf(period)
+          .toJSDate()
+      : moment(budget.startDate)
+    const endDate = period ? null : moment(budget.endDate)
+    if (!startDate || (!period && !endDate)) {
+      continue
+    }
+    const idKey = sourceIds.idKey(id)
+    const row = {
+      id: sourceIds.id(id),
+      walletId,
+      categoryId: budgetCategory(budget),
+      name: text(budget.name),
+      income: false,
+      recordValue: null,
+      startDate,
+      recurrenceRule:
+        period &&
+        normaliseRule(`FREQ=${period.toUpperCase()}LY`, startDate, timezone),
+      timezone,
+      endDate,
+      idKey,
+      created,
+    }
+    // an archived budget ends with the period it was archived in
+    const closed = budget.closed === true ? moment(budget.closedDate) : null
+    if (closed) {
+      row.endDate =
+        periodAt(row as schema.Budget, closed)?.to ?? endDate ?? closed
+    }
+    push('budgets', row)
+    push('budget_amounts', {
+      id: budgetAmountId(idKey, startDate),
+      budgetId: row.id,
+      from: startDate,
+      value: centsToMoney(budget.amount),
+    })
+    for (const label of ids(budget.labels)) {
+      const labelId = labelIds.get(label)
+      if (labelId) {
+        push('budget_labels', {
+          id: sourceIds.id(`${id}:${label}`),
+          budgetId: row.id,
+          labelId,
+        })
+      }
+    }
+  }
+
   for (const [accountId, { cents, key }] of openingBalance) {
     push('records', {
       id: sourceIds.id(`opening:${key}`),
@@ -567,7 +773,7 @@ function buildBudgetBakers(
 
 export const budgetBakersFormat: ImportFormat = {
   name: 'budgetbakers',
-  label: 'Wallet by BudgetBakers',
+  label: 'BudgetBakers',
 
   detect(source: ImportSource): ImportDetection | null {
     const json = source.json
@@ -594,9 +800,9 @@ export const budgetBakersFormat: ImportFormat = {
       // an account without a currency got the fake wallet's currency, so that currency can be listed here
       currencies: accountCurrencies(counted.contents),
       // the file changes the default categories, so we write them ourselves
-      seedDefaults: false,
-      build: (wallet, currency, categoryNames, ids) =>
-        buildBudgetBakers(file, wallet, currency, categoryNames, ids).contents,
+      template: mappingOf(file).template,
+      build: (wallet, currency, ids) =>
+        buildBudgetBakers(file, wallet, currency, ids).contents,
     }
   },
 }

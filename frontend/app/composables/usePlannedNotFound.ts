@@ -4,17 +4,11 @@
  * Works outside components, such as in the wallet middleware
  */
 export default function usePlannedNotFound() {
-  const { t } = useNuxtApp().$i18n
-  const toast = useToast()
+  const notFoundToast = useNotFoundToast()
   const localePath = useLocalePath()
 
   return function notFound(walletId: string) {
-    toast.add({
-      title: t('general.plannedNotFound.title'),
-      description: t('general.plannedNotFound.description'),
-      color: 'error',
-      icon: 'i-material-symbols-error-outline-rounded',
-    })
+    notFoundToast('plannedNotFound')
     return navigateTo(localePath(`/wallets/${walletId}/planned`), {
       replace: true,
     })

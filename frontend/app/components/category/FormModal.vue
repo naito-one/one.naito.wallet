@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import * as z from 'zod'
+import { routeWalletKey } from '~/composables/useMainCurrency'
 import * as schema from '~/db/schema'
 import {
   categorySubtree,
   createCategory,
+  defaultNameOf,
+  defaultNames,
   TRANSFERS,
   updateCategory,
   type CategoryInput,
@@ -43,11 +46,29 @@ const keyed = computed(() => Boolean(props.category?.key))
 // records show "Transfer" instead of this category's name, so the user can't rename it
 const namedByApp = computed(() => props.category?.key === TRANSFERS)
 
+const wallet = inject(routeWalletKey)!
+
+const defaults = computed(() =>
+  wallet.value ? defaultNames(wallet.value.idKey) : new Map(),
+)
+
+// English name and translation key, when the category is one of the defaults
+const defaultName = computed(() =>
+  props.category ? defaults.value.get(props.category.id) : undefined,
+)
+
+const translatedName = computed(
+  () => defaultName.value && t(`categories.${defaultName.value.nameKey}`),
+)
+
 const formSchema = computed(() =>
   z.object({
-    name: coercedString.pipe(
-      z.string().nonempty({ error: t('validation.nonempty') }),
-    ),
+    // an empty name keeps the default one
+    name: defaultName.value
+      ? z.string()
+      : coercedString.pipe(
+          z.string().nonempty({ error: t('validation.nonempty') }),
+        ),
     color: z.string(),
     icon: coercedString.pipe(
       z.string().nonempty({ error: t('validation.nonempty') }),
@@ -74,7 +95,10 @@ function blank(): Schema {
 watch(open, () => {
   Object.assign(state, blank())
   if (props.category) {
-    state.name = props.category.name
+    // an empty name shows the default one as placeholder
+    state.name = defaultNameOf(props.category, defaults.value)
+      ? ''
+      : props.category.name
     state.color = colorField(props.category.color, props.category.name)
     state.icon = props.category.icon
     state.categoryId = props.category.categoryId
@@ -96,10 +120,13 @@ const parent = computed(() =>
   props.categories.find((one) => one.id === state.categoryId),
 )
 
+// the default name is stored in English, so the translation keeps following the user's language
+const storedName = computed(() => state.name || defaultName.value?.name || '')
+
 const colorDiffers = computed(
   () =>
     parent.value !== undefined &&
-    (state.color || nameColor(state.name)).toLowerCase() !==
+    (state.color || nameColor(storedName.value)).toLowerCase() !==
       parent.value.color.toLowerCase(),
 )
 
@@ -114,8 +141,8 @@ async function onSubmit() {
   await runAfterRedraw()
   try {
     const input: CategoryInput = {
-      name: state.name,
-      color: state.color || nameColor(state.name),
+      name: storedName.value,
+      color: state.color || nameColor(storedName.value),
       icon: state.icon,
       categoryId: state.categoryId,
     }
@@ -143,20 +170,36 @@ async function onSubmit() {
   >
     <template #body>
       <UForm :schema="formSchema" :state="state" @submit="onSubmit">
-        <UFormField required :label="$t('general.name')" name="name">
-          <UInput v-model="state.name" :disabled="namedByApp" />
+        <UFormField
+          :required="!defaultName"
+          :label="$t('general.name')"
+          name="name"
+        >
+          <UInput
+            v-model="state.name"
+            :placeholder="translatedName"
+            :disabled="namedByApp"
+            class="w-full"
+          >
+            <template v-if="translatedName && state.name" #trailing>
+              <IconButton
+                :label="$t('components.categoryFormModal.defaultName')"
+                icon="material-symbols:close-rounded"
+                color="neutral"
+                variant="link"
+                size="sm"
+                class="p-0"
+                @click="state.name = ''"
+              />
+            </template>
+          </UInput>
         </UFormField>
 
-        <UFormField
-          required
-          :label="$t('general.color')"
-          name="color"
-          class="mt-2"
-        >
+        <UFormField :label="$t('general.color')" name="color" class="mt-2">
           <div class="flex gap-2">
             <ColorInput
               v-model="state.color"
-              :fallback="nameColor(state.name)"
+              :fallback="nameColor(storedName)"
               class="grow"
             />
             <IconButton

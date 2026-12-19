@@ -203,8 +203,8 @@ export const oneNaitoWalletFormat: ImportFormat = {
         decimals: parsed.wallet.decimals ?? null,
       },
       currencies: accountCurrencies(parsed.contents),
-      seedDefaults: false,
-      build: (wallet, _currency, _categoryNames, ids?: IdSource) =>
+      template: null,
+      build: (wallet, _currency, ids?: IdSource) =>
         remapWallet(parsed.contents, parsed.wallet, wallet, ids),
     }
   },

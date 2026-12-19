@@ -5,7 +5,7 @@ import {
   DEFAULT_CURRENCY,
   parseCurrency,
 } from '~/lib/currencies'
-import { TRANSFERS } from '~/lib/categories'
+import { CATEGORY_TEMPLATES, type CategoryTemplateName } from '~/lib/categories'
 import { IMPORT_ACCEPT, readImportFile } from '~/lib/import/file'
 import { importFormatLabel } from '~/lib/import/registry'
 import {
@@ -48,6 +48,20 @@ const state = reactive<Schema>({
 // the name the file gives the chosen currency, when the user renamed it
 const renamedFrom = ref<string | null>(null)
 
+const template = ref<CategoryTemplateName>('personal')
+
+const templateItems = computed(() =>
+  CATEGORY_TEMPLATES.map((value) => ({
+    value,
+    label: t(`components.walletCreateModal.templates.${value}`),
+  })),
+)
+
+// with a file, its format picks the template. Null when the file brings all of its categories
+const shownTemplate = computed(() =>
+  detection.value ? detection.value.template : template.value,
+)
+
 // whether the user picked the currency or its decimals, so a file doesn't overwrite them
 const currencyPicked = ref(false)
 
@@ -79,6 +93,7 @@ function reset() {
   state.name = ''
   state.currency = DEFAULT_CURRENCY
   state.decimals = currencyDecimals(DEFAULT_CURRENCY, undefined)
+  template.value = 'personal'
   currencyPicked.value = false
   clear()
 }
@@ -210,26 +225,22 @@ async function onSubmit() {
   // make sure we draw the submit button as loading before we start doing the work
   await runAfterRedraw()
   try {
-    // name the transfers category in the user's language, like the record list
-    const categoryNames = { [TRANSFERS]: t('general.transfer') }
     const found = detection.value
     const sheet = spreadsheet.value
     if (found) {
       // the file's accounts hold the currency under the name the file gives it
       const from = renamedFrom.value
       await db.transaction(async (tx) => {
-        const id = await importWallet(
-          tx,
-          found,
-          { ...state, currency: from ?? state.currency },
-          categoryNames,
-        )
+        const id = await importWallet(tx, found, {
+          ...state,
+          currency: from ?? state.currency,
+        })
         if (from) {
           await renameCurrency(tx, id, from, state.currency)
         }
       })
     } else {
-      const id = await createWallet(state, categoryNames)
+      const id = await createWallet(state, template.value)
       if (sheet) {
         // the import page opens the file once the wallet is loaded
         incomingFile.value = { file: sheet, target: id, created: true }
@@ -277,6 +288,21 @@ async function onSubmit() {
             :used="used"
             @update:currency="currencyPicked = true"
             @update:decimals="currencyPicked = true"
+          />
+        </UFormField>
+
+        <UFormField
+          :label="$t('components.walletCreateModal.template')"
+          :description="$t('components.walletCreateModal.templateDescription')"
+          class="mt-2"
+        >
+          <TouchSelect
+            :model-value="shownTemplate"
+            :items="templateItems"
+            :disabled="detection !== null"
+            :placeholder="$t('components.walletCreateModal.templateFromFile')"
+            class="w-full"
+            @update:model-value="template = $event!"
           />
         </UFormField>
 

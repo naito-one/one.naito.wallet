@@ -12,6 +12,8 @@ import type { TextFile } from '~/utils'
 import {
   categoryAncestors,
   categorySubtree,
+  defaultNames,
+  shownCategoryName,
   PROTECTED_KEYS,
   TRANSFERS,
 } from './categories'
@@ -330,18 +332,25 @@ function namesById(rows: Row[]): Map<string, string> {
 /**
  * Get the CSV file of the records of the selection, to hand to `saveFiles`
  *
- * Accounts, categories and labels are written by name. Planned payments and debts are left out. The two records of a transfer become two unlinked rows
+ * Accounts, categories and labels are written by name. A category that kept its default name gets it in the user's language. Planned payments and debts are left out. The two records of a transfer become two unlinked rows
  *
+ * @param t Translates a key of the locale files
  * @param filter Filter used for the selection. The file name shows its span. Left out for the whole wallet
  */
 export function walletCsvFile(
   wallet: schema.Wallet,
   selection: Map<ClientSyncTable, Row[]>,
+  t: (key: string) => string,
   filter?: RecordFilter,
 ): TextFile {
   const accounts = contentRows(selection, 'accounts') as schema.Account[]
   const accountById = new Map(accounts.map((account) => [account.id, account]))
-  const categoryNames = namesById(contentRows(selection, 'categories'))
+  const defaults = defaultNames(wallet.idKey)
+  const categoryNames = new Map(
+    (contentRows(selection, 'categories') as schema.Category[]).map(
+      (category) => [category.id, shownCategoryName(category, defaults, t)],
+    ),
+  )
   const labelNames = namesById(contentRows(selection, 'labels'))
   const recordLabels = labelsByParent(
     contentRows(selection, 'record_labels'),

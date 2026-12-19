@@ -10,7 +10,7 @@ import {
   type Row,
   type SyncTableName,
 } from '~/sync/registry'
-import { TRANSFERS } from './categories'
+import { defaultCategoryId, TRANSFERS } from './categories'
 import {
   exportFileName,
   selectForExport,
@@ -497,10 +497,19 @@ describe('exportFileName', () => {
 })
 
 /**
+ * Stands in for the app's translation. The fixture's categories aren't defaults, so it is never called for them
+ */
+const untranslated = (key: string) => key
+
+/**
  * Write `contents` as CSV, then read the file back the way the spreadsheet importer does
  */
 async function csvReadBack(contents: Map<ClientSyncTable, Row[]>) {
-  const file = walletCsvFile(WALLET_ROW, selectWholeWallet(contents))
+  const file = walletCsvFile(
+    WALLET_ROW,
+    selectWholeWallet(contents),
+    untranslated,
+  )
   const [sheet] = await readSheets(
     new TextEncoder().encode(file.text),
     file.name,
@@ -562,10 +571,39 @@ describe('a wallet exported as CSV', () => {
 
   it('writes a text that would start a spreadsheet formula as plain text, and reads it back unchanged', async () => {
     const contents = withRecord({ payee: '=1+1', description: "'-note" })
-    const file = walletCsvFile(WALLET_ROW, selectWholeWallet(contents))
+    const file = walletCsvFile(
+      WALLET_ROW,
+      selectWholeWallet(contents),
+      untranslated,
+    )
     expect(file.text).toContain("'=1+1")
     const rows = await csvReadBack(contents)
     expect(rows[0]).toMatchObject({ payee: '=1+1', description: "'-note" })
+  })
+
+  it('names a category that kept its default name in the user’s language, and a renamed one as the user named it', () => {
+    const contents = fixture()
+    const kept = defaultCategoryId(WALLET_ROW.idKey, 'Food, drinks/Groceries')
+    const renamed = defaultCategoryId(
+      WALLET_ROW.idKey,
+      'Food, drinks/Restaurant, fast-food',
+    )
+    const categories = contentRows(contents, 'categories')
+    const food = categories.find((category) => category.id === FOOD)!
+    categories.push(
+      { ...food, id: kept, name: 'Groceries' },
+      { ...food, id: renamed, name: 'Canteen' },
+    )
+    const [first, second] = contentRows(contents, 'records')
+    first!.categoryId = kept
+    second!.categoryId = renamed
+
+    const french = (key: string) =>
+      key === 'categories.personal.groceries' ? 'Épicerie' : key
+    const file = walletCsvFile(WALLET_ROW, selectWholeWallet(contents), french)
+
+    expect(file.text).toContain('Épicerie')
+    expect(file.text).toContain('Canteen')
   })
 })
 
@@ -584,7 +622,7 @@ describe('a wallet exported and imported again', () => {
     await db.transaction((tx) =>
       writeWallet(tx, COPY, input, {
         contents: detection.build(COPY, input.currency),
-        seedDefaults: detection.seedDefaults,
+        template: detection.template ?? undefined,
       }),
     )
 
@@ -620,7 +658,7 @@ describe('a wallet exported and imported again', () => {
     await db.transaction((tx) =>
       writeWallet(tx, COPY, input, {
         contents: detection.build(COPY, input.currency),
-        seedDefaults: detection.seedDefaults,
+        template: detection.template ?? undefined,
       }),
     )
     const [wallet] = await db
@@ -666,7 +704,7 @@ describe('a wallet exported and imported again', () => {
         { name: 'Copy', currency: 'CHF', decimals: 2 },
         {
           contents: detection.build(COPY, 'CHF'),
-          seedDefaults: detection.seedDefaults,
+          template: detection.template ?? undefined,
         },
       ),
     )
@@ -699,7 +737,7 @@ describe('a wallet exported and imported again', () => {
         { name: 'Copy', currency: 'CHF', decimals: 2 },
         {
           contents: detection.build(COPY, 'CHF'),
-          seedDefaults: detection.seedDefaults,
+          template: detection.template ?? undefined,
         },
       ),
     )

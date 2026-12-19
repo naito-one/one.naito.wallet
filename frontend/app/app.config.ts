@@ -140,7 +140,7 @@ export default defineAppConfig({
         fixed: true,
       },
       slots: {
-        root: 'flex',
+        root: 'flex [anchor-name:--field]',
       },
       variants: {
         variant: {
@@ -158,9 +158,9 @@ export default defineAppConfig({
         // Nuxt UI makes the container relative only under a label or description, so without one the error would sit against a wider ancestor
         root: 'relative',
         label: 'font-normal text-base',
-        // inside the input, past its trailing icon or stepper when it has one
+        // inside the input, past its trailing icon or stepper when it has one. Every input names itself --field, so the error follows the input's end even with a button beside it
         error:
-          'absolute top-1/2 -translate-y-1/2 inset-e-4 m-0 pointer-events-none [:has([data-slot=trailing],[data-slot=trailingIcon],[data-slot=increment])~&]:inset-e-10',
+          'absolute top-1/2 -translate-y-1/2 inset-e-[calc(anchor(end,0px)+1rem)] [position-anchor:--field] m-0 pointer-events-none [:has([data-slot=trailing],[data-slot=trailingIcon],[data-slot=increment])>&]:inset-e-[calc(anchor(end,0px)+2.5rem)]',
       },
       variants: {
         orientation: {
@@ -300,7 +300,7 @@ export default defineAppConfig({
         fixed: true,
       },
       slots: {
-        base: 'w-full',
+        base: 'w-full [anchor-name:--field]',
       },
       variants: {
         size: {
@@ -323,7 +323,7 @@ export default defineAppConfig({
         fixed: true,
       },
       slots: {
-        base: 'w-full text-base',
+        base: 'w-full text-base [anchor-name:--field]',
       },
       variants: {
         size: {
@@ -437,6 +437,9 @@ export default defineAppConfig({
       ],
     },
     inputNumber: {
+      slots: {
+        root: '[anchor-name:--field]',
+      },
       variants: {
         size: {
           // the line height has to fit Public Sans' ascent and descent, or the browser scrolls the text inside the input when it gets focus

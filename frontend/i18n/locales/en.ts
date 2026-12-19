@@ -907,6 +907,503 @@ export default {
       body: 'Categories sort records. Labels follow records across categories, such as a trip, a project or a habit.',
     },
   },
+  categories: {
+    /**
+     * Categories every wallet has, whichever set of categories it started with. Shown wherever the category appears, until the user renames it
+     */
+    required: {
+      /**
+       * Name of the category of transfers between accounts
+       */
+      transfers: 'Transfers',
+      /**
+       * Name of the category of opening balances and balance corrections
+       */
+      adjustments: 'Adjustments',
+      /**
+       * Name of the category of debt records where money leaves the wallet, such as lending or repaying
+       */
+      loanInterests: 'Loan, interests',
+      /**
+       * Name of the category of debt records where money arrives, such as borrowing or being repaid
+       */
+      lendingRenting: 'Lending, renting',
+      /**
+       * Name of the category of records nobody categorised yet, such as imported ones
+       */
+      missing: 'Missing',
+    },
+    /**
+     * Default categories of a wallet for personal finances. Shown wherever the category appears, until the user renames it
+     */
+    personal: {
+      /**
+       * Name of a category, at the root of the tree
+       */
+      foodDrinks: 'Food, drinks',
+      /**
+       * Name of a category, under "Food, drinks"
+       */
+      barCafe: 'Bar, cafe',
+      /**
+       * Name of a category, under "Food, drinks"
+       */
+      groceries: 'Groceries',
+      /**
+       * Name of a category, under "Food, drinks"
+       */
+      restaurantFastFood: 'Restaurant, fast-food',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      shopping: 'Shopping',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      clothesShoes: 'Clothes, shoes',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      electronicsAccessories: 'Electronics, accessories',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      homeGarden: 'Home, garden',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      petsAnimals: 'Pets, animals',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      stationeryTools: 'Stationery, tools',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      housing: 'Housing',
+      /**
+       * Name of a category, under "Housing"
+       */
+      energyUtilities: 'Energy, utilities',
+      /**
+       * Name of a category, under "Housing"
+       */
+      maintenanceRepairs: 'Maintenance, repairs',
+      /**
+       * Name of a category, under "Housing"
+       */
+      mortgage: 'Mortgage',
+      /**
+       * Name of a category, under "Housing"
+       */
+      propertyInsurance: 'Property insurance',
+      /**
+       * Name of a category, under "Housing"
+       */
+      rent: 'Rent',
+      /**
+       * Name of a category, under "Housing"
+       */
+      services: 'Services',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      transportation: 'Transportation',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      businessTrips: 'Business trips',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      longDistance: 'Long distance',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      publicTransport: 'Public transport',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      taxi: 'Taxi',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      vehicle: 'Vehicle',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      fuelElectricity: 'Fuel, electricity',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      leasing: 'Leasing',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      parking: 'Parking',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      rentals: 'Rentals',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      vehicleInsurance: 'Vehicle insurance',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      vehicleMaintenance: 'Vehicle maintenance',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      lifeEntertainment: 'Life, entertainment',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      activeSportFitness: 'Active sport, fitness',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      booksAudioSubscriptions: 'Books, audio, subscriptions',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      charityGifts: 'Charity, gifts',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      cultureSportEvents: 'Culture, sport events',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      educationDevelopment: 'Education, development',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      healthCareDoctor: 'Health care, doctor',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      hobbies: 'Hobbies',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      holidayTripsHotels: 'Holiday, trips, hotels',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      lifeEvents: 'Life events',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      lotteryGambling: 'Lottery, gambling',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      tvStreaming: 'TV, streaming',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      wellnessBeauty: 'Wellness, beauty',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      communicationPc: 'Communication, PC',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      internet: 'Internet',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      phoneCellPhone: 'Phone, cell phone',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      postalServices: 'Postal services',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      softwareAppsGames: 'Software, apps, games',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      financialExpenses: 'Financial expenses',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      advisory: 'Advisory',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      chargesFees: 'Charges, Fees',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      fines: 'Fines',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      insurances: 'Insurances',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      taxes: 'Taxes',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      investments: 'Investments',
+      /**
+       * Name of a category, under "Investments"
+       */
+      collections: 'Collections',
+      /**
+       * Name of a category, under "Investments"
+       */
+      financialInvestments: 'Financial investments',
+      /**
+       * Name of a category, under "Investments"
+       */
+      realty: 'Realty',
+      /**
+       * Name of a category, under "Investments"
+       */
+      savings: 'Savings',
+      /**
+       * Name of a category, under "Investments"
+       */
+      vehiclesChattels: 'Vehicles, chattels',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      income: 'Income',
+      /**
+       * Name of a category, under "Income"
+       */
+      checksCoupons: 'Checks, coupons',
+      /**
+       * Name of a category, under "Income"
+       */
+      duesGrants: 'Dues, grants',
+      /**
+       * Name of a category, under "Income"
+       */
+      gifts: 'Gifts',
+      /**
+       * Name of a category, under "Income"
+       */
+      interestsDividends: 'Interests, dividends',
+      /**
+       * Name of a category, under "Income"
+       */
+      incomeLotteryGambling: 'Lottery, gambling',
+      /**
+       * Name of a category, under "Income"
+       */
+      refunds: 'Refunds (tax, purchase)',
+      /**
+       * Name of a category, under "Income"
+       */
+      rentalIncome: 'Rental income',
+      /**
+       * Name of a category, under "Income"
+       */
+      sale: 'Sale',
+      /**
+       * Name of a category, under "Income"
+       */
+      wageInvoices: 'Wage, invoices',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      others: 'Others',
+    },
+    /**
+     * Default categories of a wallet for a business. Shown wherever the category appears, until the user renames it
+     */
+    business: {
+      /**
+       * Name of a category, at the root of the tree
+       */
+      salesRevenue: 'Sales revenue',
+      /**
+       * Name of a category, under "Sales revenue"
+       */
+      products: 'Products',
+      /**
+       * Name of a category, under "Sales revenue"
+       */
+      services: 'Services',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      otherRevenue: 'Other revenue',
+      /**
+       * Name of a category, under "Other revenue"
+       */
+      interestCapitalGains: 'Interest, capital gains',
+      /**
+       * Name of a category, under "Other revenue"
+       */
+      miscellaneousRevenue: 'Miscellaneous revenue',
+      /**
+       * Name of a category, under "Other revenue"
+       */
+      refunds: 'Refunds (tax)',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      newFunding: 'New funding',
+      /**
+       * Name of a category, under "New funding"
+       */
+      newEquityInvestments: 'New equity investments',
+      /**
+       * Name of a category, under "New funding"
+       */
+      newNotesBonds: 'New notes, bonds',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      spaceEquipment: 'Space, equipment',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      equipmentRent: 'Equipment rent, leasing',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      repairsMaintenance: 'Repairs, maintenance',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      spaceRent: 'Space rent',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      utilities: 'Utilities',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      payrollTravel: 'Payroll, travel',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      contractors: 'Contractors',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      educationTeamEvents: 'Education, team events',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      employees: 'Employees',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      travelExpenses: 'Travel expenses',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      inventoryPurchase: 'Inventory purchase',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      goodsForSale: 'Goods for sale',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      material: 'Material',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      otherSupplies: 'Other supplies',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      parts: 'Parts',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      operationalServices: 'Operational services',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      customerServices: 'Customer services',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      logisticsServices: 'Logistics services',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      marketingSalesServices: 'Marketing, sales services',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      operationsComputingServices: 'Operations, computing services',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      otherKeyServices: 'Other key services',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      otherBillsCharges: 'Other bills, charges',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      accountingLegalServices: 'Accounting, legal services',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      interestChargesInsurance: 'Interest, charges, insurance',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      otherAdminExpenses: 'Other admin expenses',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      softwareTelecom: 'Software, telecom',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      taxes: 'Taxes',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      loansRepayment: 'Loans repayment',
+      /**
+       * Name of a category, under "Loans repayment"
+       */
+      notesBonds: 'Notes, bonds',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      assetsPurchase: 'Assets purchase',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      equipmentTools: 'Equipment, tools',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      informationTechnology: 'Information technology',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      licences: 'Licences',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      machinesVehicles: 'Machines, vehicles',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      propertyFurniture: 'Property, furniture',
+    },
+  },
   pages: {
     login: {
       /**
@@ -2146,6 +2643,10 @@ export default {
        */
       parentColor: "Use parent's colour",
       /**
+       * Button inside the name field of the category form, shown when the user renamed one of the categories the wallet started with. Gives it back its default name, which then follows the app's language
+       */
+      defaultName: 'Use the default name',
+      /**
        * Error toast shown when a category could not be saved
        */
       failed: 'Could not store the category',
@@ -3168,6 +3669,33 @@ export default {
        * Tooltip of the button that forgets the chosen file, so another one can be chosen
        */
       clear: 'Choose another file',
+      /**
+       * Label of the field of the wallet creation form choosing which set of categories the new wallet starts with
+       */
+      template: 'Categories',
+      /**
+       * Under the categories field of the wallet creation form. The set can't be swapped for another once the wallet exists, only edited
+       */
+      templateDescription:
+        'The categories the wallet starts with. You can edit them later',
+      /**
+       * Shown in the categories field of the wallet creation form once a backup of a wallet is chosen, which brings its own categories
+       */
+      templateFromFile: 'From the file',
+      templates: {
+        /**
+         * Option of the categories field of the wallet creation form: categories for personal finances, such as groceries or rent
+         */
+        personal: 'Personal',
+        /**
+         * Option of the categories field of the wallet creation form: categories for a business, such as sales revenue or payroll
+         */
+        business: 'Business',
+        /**
+         * Option of the categories field of the wallet creation form: only the few categories every wallet needs, such as transfers
+         */
+        empty: 'Empty',
+      },
     },
     walletExportModal: {
       /**

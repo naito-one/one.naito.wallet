@@ -53,7 +53,7 @@ export function prepareMerge(
   wallet: ImportWallet,
 ): PreparedMerge {
   const ids = mergeIds(wallet.idKey)
-  const contents = detection.build(wallet, wallet.currency, undefined, ids)
+  const contents = detection.build(wallet, wallet.currency, ids)
   futureToPlanned(contents, new Date(), ids)
   const entities = (name: keyof Sources) =>
     contentRows(contents, name).filter(
