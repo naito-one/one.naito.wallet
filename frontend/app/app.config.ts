@@ -155,9 +155,12 @@ export default defineAppConfig({
     },
     formField: {
       slots: {
+        // Nuxt UI makes the container relative only under a label or description, so without one the error would sit against a wider ancestor
+        root: 'relative',
         label: 'font-normal text-base',
+        // inside the input, past its trailing icon or stepper when it has one
         error:
-          'absolute top-1/2 -translate-y-1/2 inset-e-4 m-0 pointer-events-none',
+          'absolute top-1/2 -translate-y-1/2 inset-e-4 m-0 pointer-events-none [:has([data-slot=trailing],[data-slot=trailingIcon],[data-slot=increment])~&]:inset-e-10',
       },
       variants: {
         orientation: {

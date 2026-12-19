@@ -33,6 +33,7 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - Opening a debt, budget or planned payment that no longer exists goes back to its list instead of freezing the app
 - On Android, Money Manager's `.mmbak` backups and other files to import can be picked instead of being greyed out
 - The selected icon in the bottom menu no longer flashes as a coloured square while the app starts on slower phones
+- A field's error message stays inside the field and doesn't cover the trailing icon
 
 ### Removed
 
