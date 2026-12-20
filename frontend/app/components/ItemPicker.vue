@@ -193,15 +193,16 @@ const buttonLabel = computed(() => {
         block
         :disabled="disabled"
         trailing-icon="material-symbols:keyboard-arrow-down-rounded"
-        :ui="{ label: 'grow truncate text-start' }"
         :class="[
           'outline-primary/25 focus-visible:ring-primary [anchor-name:--field]',
           { 'text-dimmed': picked.length === 0, 'ring-error': invalid },
         ]"
       >
-        <slot name="label" :picked="picked" :label="buttonLabel">{{
-          buttonLabel
-        }}</slot>
+        <span class="min-w-0 grow text-start wrap-break-word">
+          <slot name="label" :picked="picked" :label="buttonLabel">{{
+            buttonLabel
+          }}</slot>
+        </span>
       </UButton>
     </slot>
 
@@ -256,7 +257,7 @@ const buttonLabel = computed(() => {
             :aria-pressed="many ? checked.has(item.value) : undefined"
             @click="choose(item.value)"
           >
-            <span class="min-w-0 grow">
+            <span class="min-w-0 grow wrap-break-word">
               <slot name="item" :item="item">
                 {{ item.label }}
                 <span

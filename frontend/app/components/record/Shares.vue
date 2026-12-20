@@ -199,7 +199,7 @@ function creatable(search: string) {
       class="flex flex-col gap-2"
       data-tip="record-split"
     >
-      <li v-for="row of rows" :key="row.key" class="flex gap-2">
+      <li v-for="row of rows" :key="row.key" class="flex items-center gap-2">
         <ItemPicker
           v-model="row.debtId"
           :items="items"
@@ -217,11 +217,19 @@ function creatable(search: string) {
               icon="material-symbols:add-rounded"
               @click="choose(createDebt(search.trim()))"
             >
-              {{
+              <span class="min-w-0 wrap-break-word">{{
                 $t('components.recordShares.createDebt', {
                   payee: search.trim(),
                 })
-              }}
+              }}</span>
+            </UButton>
+            <UButton
+              color="error"
+              variant="soft"
+              block
+              @click="remove(row.key)"
+            >
+              {{ $t('components.recordShares.remove') }}
             </UButton>
           </template>
         </ItemPicker>
@@ -240,16 +248,6 @@ function creatable(search: string) {
           :highlight="showMissing && amountMissing(row)"
           class="w-18 shrink-0"
           @update:model-value="setAmount(row, $event)"
-        />
-        <IconButton
-          type="button"
-          :label="$t('components.recordShares.remove')"
-          square
-          icon="material-symbols:close-rounded"
-          color="neutral"
-          variant="soft"
-          class="shrink-0"
-          @click="remove(row.key)"
         />
       </li>
     </ul>

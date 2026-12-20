@@ -3389,7 +3389,7 @@ export default {
        */
       iOwe: 'I owe',
       /**
-       * Accessible name and tooltip of the button removing a share
+       * Button at the bottom of the person picker of a split share, which removes the share
        */
       remove: 'Remove share',
       /**

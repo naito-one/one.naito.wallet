@@ -35,6 +35,7 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - Card and TWINT payments go through Payrexx instead of PostFinance
 - Visa and Mastercard are two payment methods to pick from
 - End stream without failure when a client leaves before initial sync is complete
+- Split UI works better on very small screens
 
 ### Fixed
 
