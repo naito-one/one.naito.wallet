@@ -3,7 +3,7 @@ import { DateTime } from 'luxon'
 import type { AccountWithBalance } from '~/lib/accounts'
 import * as schema from '~/db/schema'
 import { isTransfer } from '~/lib/categories'
-import type { Money } from '~/lib/money'
+import { moneySign, type Money } from '~/lib/money'
 
 const props = defineProps<{
   record: schema.Record
@@ -14,6 +14,10 @@ const props = defineProps<{
    * Full amount of a record split with debts, before the shares came out of it. Undefined when the record isn't split
    */
   total?: Money
+  /**
+   * Name of the wallet a transfer to another wallet goes to or comes from. Undefined when this device doesn't hold that wallet
+   */
+  peerWallet?: string
 }>()
 
 const { t, locale } = useI18n()
@@ -30,6 +34,17 @@ const title = computed(() => {
   // transfers show a fixed name, not their category's name
   if (props.record.transferId) {
     return t('general.transfer')
+  }
+  if (props.record.peerWalletId) {
+    const sends = moneySign(props.record.value) < 0
+    if (props.peerWallet === undefined) {
+      return sends
+        ? t('general.transferToOtherWallet')
+        : t('general.transferFromOtherWallet')
+    }
+    return sends
+      ? t('general.transferToWallet', { wallet: props.peerWallet })
+      : t('general.transferFromWallet', { wallet: props.peerWallet })
   }
   if (transfer.value) {
     return t('general.transferOutside')

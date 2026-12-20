@@ -63,6 +63,10 @@ import {
   insertTransfer,
   loadRecordPair,
   loadRecordShares,
+  matchPeer,
+  peerMismatch,
+  recordPeer,
+  removeRecord,
   type RecordShare,
   moveSamePayee,
   renameSamePayee,
@@ -91,6 +95,7 @@ import {
   useBlackText,
 } from '~/utils'
 import type { LocalTx } from '~/sync/store'
+import { and, eq, not } from 'drizzle-orm'
 import { closeTip, triggerTip } from '~/lib/tips'
 import type { PaymentReview } from '~/lib/payments'
 import type { NewShareDebt, ShareRow } from './Shares.vue'
@@ -183,6 +188,7 @@ useModalHistory(open)
 const { t } = useI18n()
 const failed = useErrorToast()
 const toast = useToast()
+const { $sync } = useNuxtApp()
 const suggestPayments = usePaymentsTip()
 
 /**
@@ -203,6 +209,33 @@ const categoriesById = computed(
 const accountsById = computed(
   () => new Map(props.accounts.map((account) => [account.id, account])),
 )
+
+const otherAccounts = useOtherWalletAccounts(() => props.walletId)
+const otherById = computed(
+  () => new Map(otherAccounts.value.map((account) => [account.id, account])),
+)
+
+/**
+ * Get an account of either side of a transfer: one of the wallet's, or one of another wallet this device holds
+ */
+function sideAccount(id: string) {
+  return accountsById.value.get(id) ?? otherById.value.get(id)
+}
+
+/**
+ * Other side, in another wallet, of the edited record when it was loaded. Null when there is none, or none this device holds
+ */
+const peer = ref<schema.Record | null>(null)
+
+/**
+ * True when the edited record links to a record in another wallet that this device may not hold yet. Saving the record then keeps the link
+ */
+const peerUnknown = ref(false)
+
+/**
+ * Stops waiting for the other wallet of the edited record when the form closes
+ */
+let peerLoading = new AbortController()
 
 /**
  * Planned payment being edited, or the one of the occurrence
@@ -297,8 +330,8 @@ const edited = ref<TransferField[]>([])
  * A planned payment stores one amount. Its occurrences get the other amount from the rates when they are validated
  */
 const exchanging = computed(() => {
-  const from = accountsById.value.get(state.accountId)
-  const to = accountsById.value.get(state.toAccountId)
+  const from = sideAccount(state.accountId)
+  const to = sideAccount(state.toAccountId)
   return (
     transfer.value &&
     Boolean(from && to) &&
@@ -308,18 +341,66 @@ const exchanging = computed(() => {
   )
 })
 
+/**
+ * The amount field that shows the other side of a transfer to another wallet, or null. The user can only change that amount in the other wallet, so the field and the rate are read-only
+ */
+const lockedAmount = computed<'amount' | 'toAmount' | null>(() => {
+  const held = peer.value?.accountId
+  if (!held || !exchanging.value) {
+    return null
+  }
+  if (state.toAccountId === held) {
+    return 'toAmount'
+  }
+  return state.accountId === held ? 'amount' : null
+})
+
+/**
+ * The amount field the user last clicked, until it loses focus. The tooltip shows when that field is `lockedAmount`
+ */
+const clickedAmount = ref<'amount' | 'toAmount' | null>(null)
+
+/**
+ * Tooltip of `lockedAmount`, with the wallet where the user can change that amount
+ */
+const lockedHintText = computed(() =>
+  t('components.recordFormModal.peerAmount', {
+    wallet: otherById.value.get(peer.value?.accountId ?? '')?.walletName,
+  }),
+)
+
 const main = useMainCurrency()
+
+/**
+ * Get the rate this wallet holds for `currency`: its main currency's, or one of its accounts'. Null if it holds none
+ *
+ * An account of another wallet has a rate relative to that wallet's own unit, so a transfer converts with the rates of this wallet only
+ */
+function walletRate(currency: string): string | null {
+  if (!main.value) {
+    return null
+  }
+  const account = props.accounts.find((one) => one.currency === currency)
+  if (main.value.currency === currency || !account) {
+    return main.value.currency === currency ? main.value.rate : null
+  }
+  return rateInMain(account, main.value)
+}
 
 /**
  * Get the stored rate between the two accounts of the transfer, rounded to 2 decimals. The form starts from it
  */
 function storedRate(): number | null {
-  const from = accountsById.value.get(state.accountId)
-  const to = accountsById.value.get(state.toAccountId)
+  const from = sideAccount(state.accountId)
+  const to = sideAccount(state.toAccountId)
   if (!from || !to || !main.value) {
     return null
   }
-  return rateBetween(rateInMain(from, main.value), rateInMain(to, main.value))
+  const fromRate = walletRate(from.currency)
+  const toRate = walletRate(to.currency)
+  return fromRate === null || toRate === null
+    ? null
+    : rateBetween(fromRate, toRate)
 }
 
 /**
@@ -346,8 +427,8 @@ function editExchange(field: TransferField, value: string | null) {
     field,
     typedNumber(value),
     {
-      amount: accountsById.value.get(state.accountId)?.decimals ?? 2,
-      toAmount: accountsById.value.get(state.toAccountId)?.decimals ?? 2,
+      amount: sideAccount(state.accountId)?.decimals ?? 2,
+      toAmount: sideAccount(state.toAccountId)?.decimals ?? 2,
     },
   )
   edited.value = next.edited
@@ -375,6 +456,12 @@ function resetExchange() {
   editExchange('rate', state.rate)
   // the amount is the user's, the rate only a default, so editing the received amount changes the rate
   edited.value = ['toAmount', 'rate', 'amount']
+  // the stored amount of the other side counts as the latest edit, so we never compute it
+  const locked = lockedAmount.value
+  if (locked) {
+    state[locked] = moneyText(peer.value!.value).replace(/^-/, '')
+    editExchange(locked, state[locked])
+  }
 }
 
 /**
@@ -415,10 +502,23 @@ const accountItems = computed(() =>
 
 /**
  * Accounts a transfer can use, plus outside the wallet
+ *
+ * Records can also use the accounts of other wallets the user can write to, grouped by wallet. The current account of the other side is always listed, so the picker can show it. Planned payments can't use other wallets
  */
 const transferItems = computed(() => [
   ...accountItems.value,
-  { value: OUTSIDE, label: t('general.outside') },
+  { value: OUTSIDE, label: t('general.outside'), group: '' },
+  ...(editingPlanned.value || validating.value
+    ? []
+    : otherAccounts.value
+        .filter(
+          (account) => account.canWrite || account.id === peer.value?.accountId,
+        )
+        .map((account) => ({
+          value: account.id,
+          label: account.name,
+          group: account.walletName,
+        }))),
 ])
 /**
  * Kinds the tabs offer. A transfer can't be on a debt or shared with one
@@ -560,6 +660,43 @@ const formSchema = computed(() =>
       (fields) => !transfer.value || fields.accountId !== fields.toAccountId,
       {
         error: t('components.recordFormModal.sameSide'),
+        path: ['toAccountId'],
+      },
+    )
+    // the entry is stored in this wallet, so one side has to be in it
+    .refine(
+      (fields) =>
+        !transfer.value ||
+        accountsById.value.has(fields.accountId) ||
+        accountsById.value.has(fields.toAccountId),
+      {
+        error: t('components.recordFormModal.noWalletSide'),
+        path: ['toAccountId'],
+      },
+    )
+    // a new other side next to one we don't hold yet would count the transfer twice there
+    .refine(
+      (fields) =>
+        !transfer.value ||
+        !peerUnknown.value ||
+        ![fields.accountId, fields.toAccountId].some(
+          (id) =>
+            otherById.value.get(id)?.walletId === props.record?.peerWalletId,
+        ),
+      {
+        error: t('components.recordFormModal.peerNotLoaded'),
+        path: ['toAccountId'],
+      },
+    )
+    .refine(
+      (fields) =>
+        !transfer.value ||
+        !planning.value ||
+        ![fields.accountId, fields.toAccountId].some((id) =>
+          otherById.value.has(id),
+        ),
+      {
+        error: t('components.recordFormModal.plannedOtherWallet'),
         path: ['toAccountId'],
       },
     )
@@ -711,6 +848,11 @@ function fillOwedShare() {
   }
 }
 
+function onAmountBlur() {
+  clickedAmount.value = null
+  fillOwedShare()
+}
+
 /**
  * Get the kind and amount of an entry that brings the balance of `debt` back to zero. Null when it is already zero
  */
@@ -774,7 +916,9 @@ function fill(source: {
 
   state.amount = moneyText(source.value).replace(/^-/, '')
   filled.value = { amount: state.amount, toAmount: null }
-  state.categoryId = source.categoryId
+  // the picker doesn't offer the transfers category, so a transfer switched to income or expense starts without one
+  state.categoryId =
+    source.categoryId === transfersCategory.value ? null : source.categoryId
   state.payee = source.payee ?? ''
   state.description = source.description ?? ''
   state.labelIds = source.labels.map((label) => label.id)
@@ -876,6 +1020,10 @@ function addLabel(name: string) {
 }
 
 watch(open, () => {
+  peerLoading.abort()
+  peerLoading = new AbortController()
+  peer.value = null
+  peerUnknown.value = false
   triedSaving.value = false
   Object.assign(state, blank())
   filled.value = { amount: null, toAmount: null }
@@ -927,7 +1075,7 @@ watch(open, () => {
     resetExchange()
     return
   }
-  if (!record.transferId) {
+  if (!record.transferId && !record.peerId) {
     fillRecord(record, null)
     if (!record.debtId) {
       loadShares(record, record.value, () => loadRecordShares(record))
@@ -938,9 +1086,10 @@ watch(open, () => {
   filling.value = true
   // a record with a transferId is always a transfer. we show the transfer layout while the pair loads
   state.kind = 'transfer'
-  void loadRecordPair(record)
+  void (record.transferId ? loadRecordPair(record) : loadPeer(record))
     .then((pair) => {
       if (props.record === record) {
+        peer.value = record.transferId ? null : pair
         fillRecord(record, pair)
       }
     })
@@ -950,6 +1099,39 @@ watch(open, () => {
       }
     })
 })
+
+/**
+ * Get the other side of a record transferred to another wallet. We first wait until this device downloaded what it can of that wallet. Also sets `peerUnknown`
+ */
+async function loadPeer(record: schema.Record): Promise<schema.Record | null> {
+  const walletId = record.peerWalletId
+  const signal = peerLoading.signal
+  let settled = false
+  if (walletId && !$sync.status.offline && (await holdsWallet(walletId))) {
+    settled = await $sync
+      .settle(['accounts', 'records'], [walletId], {
+        everyRowOpened: true,
+        signal,
+      })
+      .then(
+        () => true,
+        () => false,
+      )
+  }
+  const pair = await recordPeer(db, record)
+  if (!signal.aborted) {
+    peerUnknown.value = !pair && !settled
+  }
+  return pair
+}
+
+async function holdsWallet(walletId: string): Promise<boolean> {
+  const [wallet] = await db
+    .select({ id: schema.wallets.id })
+    .from(schema.wallets)
+    .where(and(eq(schema.wallets.id, walletId), not(schema.wallets.deleted)))
+  return Boolean(wallet)
+}
 
 function fillRecord(record: schema.Record, pair: schema.Record | null) {
   fill({
@@ -1188,7 +1370,22 @@ function sideName(id: string) {
   if (id === OUTSIDE) {
     return t('general.outside')
   }
-  return accountsById.value.get(id)?.name ?? t('general.choose')
+  return sideAccount(id)?.name ?? t('general.choose')
+}
+
+/**
+ * Get the label above a side of a transfer on an account of another wallet, such as "To Shared". Null for any other side
+ *
+ * @param pays Whether money leaves that side
+ */
+function otherWalletLabel(id: string | null, pays: boolean): string | null {
+  const other = id ? otherById.value.get(id) : undefined
+  if (!transfer.value || !other) {
+    return null
+  }
+  return t(`components.recordFormModal.${pays ? 'fromWallet' : 'toWallet'}`, {
+    wallet: other.walletName,
+  })
 }
 
 function chooseFrom(id: string | null) {
@@ -1287,7 +1484,7 @@ function amountToStore(
   const amount =
     text === filledText
       ? toMoney(text)
-      : toMoney(text, accountsById.value.get(accountId)?.decimals)
+      : toMoney(text, sideAccount(accountId)?.decimals)
   return negative && !isZeroMoney(amount) ? negateMoney(amount) : amount
 }
 
@@ -1327,24 +1524,41 @@ const toValue = computed(() => {
   )
 })
 
+/**
+ * Accounts and amounts to store: the record's account and value, and the other side's account and value
+ *
+ * The record is on the account of this wallet. Money coming from outside the wallet or from another wallet is stored on the receiving account, with the sign flipped. A `toValue` left undefined is converted at the accounts' rates
+ */
 const sides = computed(() => {
   if (!transfer.value) {
-    return { accountId: state.accountId, toAccountId: null, value: value.value }
+    return {
+      accountId: state.accountId,
+      toAccountId: null,
+      value: value.value,
+      toValue: undefined,
+    }
   }
-  if (state.accountId === OUTSIDE) {
+  if (!accountsById.value.has(state.accountId)) {
     return {
       accountId: state.toAccountId,
-      toAccountId: null,
-      value: negateMoney(value.value),
+      toAccountId: state.accountId === OUTSIDE ? null : state.accountId,
+      value: toValue.value ?? negateMoney(value.value),
+      toValue: toValue.value === undefined ? undefined : value.value,
     }
   }
   if (state.toAccountId === OUTSIDE) {
-    return { accountId: state.accountId, toAccountId: null, value: value.value }
+    return {
+      accountId: state.accountId,
+      toAccountId: null,
+      value: value.value,
+      toValue: undefined,
+    }
   }
   return {
     accountId: state.accountId,
     toAccountId: state.toAccountId,
     value: value.value,
+    toValue: toValue.value,
   }
 })
 
@@ -1505,6 +1719,7 @@ async function store() {
     await syncSchedule()
   }
   if (record) {
+    await offerPeerChange(record.id)
     await offerSamePayeeRename({ table: 'records', id: record.id }, record)
   }
   if (planned) {
@@ -1567,7 +1782,7 @@ async function write(tx: LocalTx) {
     await validateOccurrence(tx, planned, date, recordFields(), {
       debtId: await linkDebt(tx, props.walletId, link),
       toAccountId: sides.value.toAccountId,
-      toValue: toValue.value,
+      toValue: sides.value.toValue,
       shares: shares.value!,
     })
     return
@@ -1578,8 +1793,12 @@ async function write(tx: LocalTx) {
     const fields = recordFields()
     const links = {
       debtId: await linkDebt(tx, props.walletId, link),
-      toAccountId: sides.value.toAccountId,
-      toValue: toValue.value,
+      // a transfer left as outside keeps a link we can't follow
+      toAccountId:
+        peerUnknown.value && transfer.value && !sides.value.toAccountId
+          ? undefined
+          : sides.value.toAccountId,
+      toValue: sides.value.toValue,
       shares: shares.value!,
     }
     // the record becomes the first occurrence of a new planned payment
@@ -1619,11 +1838,87 @@ async function write(tx: LocalTx) {
   const fields = recordFields()
   if (transfer.value && sides.value.toAccountId) {
     await insertTransfer(tx, fields, sides.value.toAccountId, {
-      toValue: toValue.value,
+      toValue: sides.value.toValue,
     })
     return
   }
   await insertRecord(tx, fields, { shares: shares.value! })
+}
+
+/**
+ * After the user edited a record whose other side is in another wallet they can write to, offer to match that side to the edit, or to delete it if the record no longer goes there
+ */
+async function offerPeerChange(recordId: string) {
+  const held = peer.value
+  const other = held ? otherById.value.get(held.accountId) : undefined
+  if (!held || !other?.canWrite) {
+    return
+  }
+  const [stored] = await db
+    .select({ peerId: schema.records.peerId })
+    .from(schema.records)
+    .where(eq(schema.records.id, recordId))
+  if (stored?.peerId !== held.id) {
+    offerPeerDelete(held, other.walletName)
+    return
+  }
+  if (!(await db.transaction((tx) => peerMismatch(tx, recordId)))) {
+    return
+  }
+  toast.add({
+    title: t('components.recordFormModal.matchPeer', {
+      wallet: other.walletName,
+    }),
+    color: 'info',
+    icon: 'material-symbols:info-outline-rounded',
+    close: false,
+    actions: [
+      {
+        label: t('components.recordFormModal.acceptMatchPeer'),
+        size: 'md',
+        onClick: () =>
+          db
+            .transaction((tx) => matchPeer(tx, recordId))
+            .catch((e) => failed(t('components.recordFormModal.failed'), e)),
+      },
+      {
+        label: t('components.recordFormModal.declinePeer'),
+        size: 'md',
+        color: 'neutral',
+        variant: 'outline',
+      },
+    ],
+  })
+}
+
+/**
+ * Offer to delete the other side of a transfer to another wallet, after the user deleted the record or sent it somewhere else
+ */
+function offerPeerDelete(held: schema.Record, walletName: string) {
+  toast.add({
+    title: t('components.recordFormModal.deletePeer', { wallet: walletName }),
+    color: 'info',
+    icon: 'material-symbols:info-outline-rounded',
+    close: false,
+    actions: [
+      {
+        label: t('components.recordFormModal.acceptDeletePeer'),
+        size: 'md',
+        onClick: () =>
+          db
+            .transaction((tx) => removeRecord(tx, held))
+            .catch((e) =>
+              failed(t('components.recordFormModal.deleteFailed'), e),
+            ),
+      },
+      {
+        label: t('components.recordFormModal.declinePeer'),
+        size: 'md',
+        color: 'neutral',
+        variant: 'outline',
+      },
+    ],
+  })
 }
 
 /**
@@ -1801,6 +2096,11 @@ async function onDelete() {
       await deletePlanned(props.planned)
     } else if (props.record) {
       await deleteRecord(props.record)
+      const held = peer.value
+      const other = held ? otherById.value.get(held.accountId) : undefined
+      if (held && other?.canWrite) {
+        offerPeerDelete(held, other.walletName)
+      }
     }
     confirmingDelete.value = false
     open.value = false
@@ -1868,14 +2168,12 @@ const [DefineToButton, ReuseToButton] = createReusableTemplate()
 
 const currency = computed(
   () =>
-    accountsById.value.get(
+    sideAccount(
       state.accountId === OUTSIDE ? state.toAccountId : state.accountId,
     )?.currency,
 )
 
-const toCurrency = computed(
-  () => accountsById.value.get(state.toAccountId)?.currency,
-)
+const toCurrency = computed(() => sideAccount(state.toAccountId)?.currency)
 
 // defaults to the same color as the transfers category
 const accentColor = computed(
@@ -1935,7 +2233,10 @@ function focusAmount() {
 watch(
   () => state.kind,
   (kind) => {
-    if (kind !== 'transfer' && state.accountId === OUTSIDE) {
+    if (
+      kind !== 'transfer' &&
+      (state.accountId === OUTSIDE || otherById.value.has(state.accountId))
+    ) {
       state.accountId = accountItems.value[0]?.value ?? ''
     }
   },
@@ -2042,31 +2343,41 @@ watch(
                 :class="{ 'w-10': !exchanging }"
                 >{{ leftPays ? '-' : '+' }}</label
               >
-              <input
-                ref="amountInput"
-                class="min-w-0 grow [appearance:textfield] border-0 border-b-2 border-current/25 bg-transparent text-end focus:border-current/60 focus:ring-0 focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                :class="[
-                  exchanging ? 'px-1' : 'ps-2 pe-[15%]',
-                  // the Settle tab fixes the amount, so it doesn't look like a field
-                  { 'border-transparent!': settlingDebt },
-                ]"
-                :style="{ fontSize: `${fontSize}px` }"
-                :aria-label="$t('general.amount')"
-                id="amount"
-                name="amount"
-                v-model="state.amount"
-                :readonly="settlingDebt"
-                type="text"
-                @input="
-                  editExchange(
-                    'amount',
-                    ($event.target as HTMLInputElement).value,
-                  )
-                "
-                @blur="fillOwedShare"
-                inputmode="decimal"
-                placeholder="0"
-              />
+              <UTooltip
+                :open="lockedAmount === 'amount' && clickedAmount === 'amount'"
+                :text="lockedHintText"
+                arrow
+              >
+                <input
+                  ref="amountInput"
+                  class="min-w-0 grow [appearance:textfield] border-0 border-b-2 border-current/25 bg-transparent text-end focus:border-current/60 focus:ring-0 focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  :class="[
+                    exchanging ? 'px-1' : 'ps-2 pe-[15%]',
+                    // the Settle tab fixes the amount, so it doesn't look like a field
+                    {
+                      'border-transparent!':
+                        settlingDebt || lockedAmount === 'amount',
+                    },
+                  ]"
+                  :style="{ fontSize: `${fontSize}px` }"
+                  :aria-label="$t('general.amount')"
+                  id="amount"
+                  name="amount"
+                  v-model="state.amount"
+                  :readonly="settlingDebt || lockedAmount === 'amount'"
+                  type="text"
+                  @input="
+                    editExchange(
+                      'amount',
+                      ($event.target as HTMLInputElement).value,
+                    )
+                  "
+                  @click="clickedAmount = 'amount'"
+                  @blur="onAmountBlur"
+                  inputmode="decimal"
+                  placeholder="0"
+                />
+              </UTooltip>
               <label v-if="!exchanging" for="amount" class="text-3xl">{{
                 currency
               }}</label>
@@ -2086,8 +2397,10 @@ watch(
                     type="text"
                     inputmode="decimal"
                     name="rate"
+                    :readonly="lockedAmount !== null"
                     :aria-label="$t('components.recordFormModal.transferRate')"
                     class="w-26 border-0 border-b-2 border-current/25 bg-transparent p-0 text-center text-base focus:border-current/60 focus:ring-0 focus:outline-none"
+                    :class="{ 'border-transparent!': lockedAmount !== null }"
                     @input="
                       editExchange(
                         'rate',
@@ -2111,24 +2424,38 @@ watch(
                   class="shrink-0"
                   >{{ leftPays ? '+' : '-' }}</label
                 >
-                <input
-                  ref="toAmountInput"
-                  id="toAmount"
-                  name="toAmount"
-                  v-model="state.toAmount"
-                  type="text"
-                  inputmode="numeric"
-                  placeholder="0"
-                  :aria-label="$t('components.recordFormModal.toAmount')"
-                  class="min-w-0 grow [appearance:textfield] border-0 border-b-2 border-current/25 bg-transparent px-1 text-end focus:border-current/60 focus:ring-0 focus:outline-none"
-                  :style="{ fontSize: `${toFontSize}px` }"
-                  @input="
-                    editExchange(
-                      'toAmount',
-                      ($event.target as HTMLInputElement).value,
-                    )
+                <UTooltip
+                  :open="
+                    lockedAmount === 'toAmount' && clickedAmount === 'toAmount'
                   "
-                />
+                  :text="lockedHintText"
+                  arrow
+                >
+                  <input
+                    ref="toAmountInput"
+                    id="toAmount"
+                    name="toAmount"
+                    v-model="state.toAmount"
+                    :readonly="lockedAmount === 'toAmount'"
+                    type="text"
+                    inputmode="numeric"
+                    placeholder="0"
+                    :aria-label="$t('components.recordFormModal.toAmount')"
+                    class="min-w-0 grow [appearance:textfield] border-0 border-b-2 border-current/25 bg-transparent px-1 text-end focus:border-current/60 focus:ring-0 focus:outline-none"
+                    :class="{
+                      'border-transparent!': lockedAmount === 'toAmount',
+                    }"
+                    :style="{ fontSize: `${toFontSize}px` }"
+                    @input="
+                      editExchange(
+                        'toAmount',
+                        ($event.target as HTMLInputElement).value,
+                      )
+                    "
+                    @click="clickedAmount = 'toAmount'"
+                    @blur="clickedAmount = null"
+                  />
+                </UTooltip>
               </div>
             </template>
           </div>
@@ -2157,7 +2484,9 @@ watch(
                       backgroundColor: controlsColor.lighter,
                     }"
                   >
-                    <span class="text-sm opacity-75">{{ fromLabel }}</span>
+                    <span class="text-sm opacity-75">{{
+                      otherWalletLabel(state.accountId, leftPays) ?? fromLabel
+                    }}</span>
                     <span class="text-medium max-w-full truncate">{{
                       sideName(state.accountId)
                     }}</span>
@@ -2182,7 +2511,9 @@ watch(
                       backgroundColor: controlsColor.lighter,
                     }"
                   >
-                    <span class="text-sm opacity-75">{{ toLabel }}</span>
+                    <span class="text-sm opacity-75">{{
+                      otherWalletLabel(state.toAccountId, !leftPays) ?? toLabel
+                    }}</span>
                     <span class="text-medium max-w-full truncate">{{
                       transfer
                         ? sideName(state.toAccountId)

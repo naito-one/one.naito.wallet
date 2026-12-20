@@ -27,7 +27,7 @@ import {
   samePayee,
   type CategorisedRow,
 } from './import/categorise'
-import { negateMoney, toMoney, type Money } from './money'
+import { moneyToNumber, negateMoney, toMoney, type Money } from './money'
 import { convertMoney, rateInMain } from './rates'
 
 /**
@@ -107,6 +107,11 @@ export interface RecordLinks {
   shareOf?: string | null
   plannedId?: string | null
   /**
+   * Record on the other side of a transfer to another wallet, see `records.peerId`
+   */
+  peerId?: string | null
+  peerWalletId?: string | null
+  /**
    * Debt shares of the record, see `records.shareOf`
    */
   shares?: RecordShare[]
@@ -168,6 +173,8 @@ export async function insertRecords(
     transferId: links.transferId ?? null,
     shareOf: links.shareOf ?? null,
     plannedId: links.plannedId ?? null,
+    peerId: links.peerId ?? null,
+    peerWalletId: links.peerWalletId ?? null,
     value: input.value,
     payee: input.payee,
     description: input.description,
@@ -295,7 +302,9 @@ export async function hasRecord(tx: LocalTx, id: string): Promise<boolean> {
 /**
  * Get the value of the other half of a transfer of `value` from `fromAccountId` to `toAccountId`
  *
- * The opposite of `value`, converted at the accounts' rates when their currencies differ, and rounded to the decimals of `toAccountId`
+ * The opposite of `value`, rounded to the decimals of `toAccountId`. Converted when the currencies differ, at the rates of the wallet of `fromAccountId`. Each wallet's rates are relative to its own unit, so the rates of two wallets can't be mixed
+ *
+ * @throws Error if the wallet of `fromAccountId` holds no rate for the currency of `toAccountId`
  */
 async function otherHalf(
   tx: LocalTx,
@@ -306,6 +315,7 @@ async function otherHalf(
   const accounts = await tx
     .select({
       id: schema.accounts.id,
+      walletId: schema.accounts.walletId,
       currency: schema.accounts.currency,
       rate: schema.accounts.rate,
       decimals: schema.accounts.decimals,
@@ -319,16 +329,51 @@ async function otherHalf(
   if (!from || !to || from.currency === to.currency) {
     return negateMoney(value)
   }
+  const toRate =
+    to.walletId === from.walletId
+      ? rateInMain(to, to.main)
+      : await walletRate(tx, from.walletId, from.main, to.currency)
+  if (toRate === null) {
+    throw new Error(`Wallet ${from.walletId} holds no rate for ${to.currency}`)
+  }
   return negateMoney(
     toMoney(
-      convertMoney(value, rateInMain(from, from.main), rateInMain(to, to.main)),
+      convertMoney(value, rateInMain(from, from.main), toRate),
       to.decimals,
     ),
   )
 }
 
 /**
- * Store a transfer as two records referencing each other, inside the caller's transaction
+ * Get the rate `walletId` holds for `currency`: its main currency's, or that of one of its accounts. Null if it holds none
+ */
+async function walletRate(
+  tx: LocalTx,
+  walletId: string,
+  main: { currency: string; rate: string },
+  currency: string,
+): Promise<string | null> {
+  if (main.currency === currency) {
+    return main.rate
+  }
+  const [account] = await tx
+    .select({ rate: schema.accounts.rate })
+    .from(schema.accounts)
+    .where(
+      and(
+        eq(schema.accounts.walletId, walletId),
+        eq(schema.accounts.currency, currency),
+        not(schema.accounts.deleted),
+      ),
+    )
+    .limit(1)
+  return account?.rate ?? null
+}
+
+/**
+ * Store a transfer inside the caller's transaction
+ *
+ * Between two accounts of a wallet, it is two records referencing each other. To an account of another wallet, it is a transfer outside each wallet, see `insertPeer`
  *
  * `value` goes on `input.accountId` and `links.toValue` on `toAccountId`
  *
@@ -350,6 +395,25 @@ export async function insertTransfer(
   const fromId = links.fromId ?? crypto.randomUUID()
   // both records are written together, so if the first exists the second does too
   if (links.ifAbsent && (await hasRecord(tx, fromId))) {
+    return fromId
+  }
+  const wallets = await accountWallets(tx, [input.accountId, toAccountId])
+  const fromWallet = wallets.get(input.accountId)
+  const toWallet = wallets.get(toAccountId)
+  if (fromWallet && toWallet && fromWallet !== toWallet) {
+    const peerId = await insertPeer(
+      tx,
+      { id: fromId, walletId: fromWallet },
+      input,
+      toAccountId,
+      toWallet,
+      links.toValue,
+    )
+    await insertRecord(tx, input, {
+      id: fromId,
+      peerId,
+      peerWalletId: toWallet,
+    })
     return fromId
   }
   const toId = links.toId ?? crypto.randomUUID()
@@ -380,6 +444,58 @@ export async function insertTransfer(
 }
 
 /**
+ * Store the other side of the transfer `from`, in another wallet, inside the caller's transaction
+ *
+ * It goes under the other wallet's transfers category. It gets no payee, description or labels, since those stay in the wallet of `from`
+ *
+ * @param input Fields of `from`
+ * @param toValue Value of the other side. Undefined means the opposite of `input.value`, at the accounts' rates
+ * @returns The id of the other side
+ */
+async function insertPeer(
+  tx: LocalTx,
+  from: { id: string; walletId: string },
+  input: RecordInput,
+  toAccountId: string,
+  toWalletId: string,
+  toValue: Money | undefined,
+): Promise<string> {
+  const categoryId = await findKeyedCategory(tx, toWalletId, TRANSFERS)
+  if (!categoryId) {
+    throw new Error(`Wallet ${toWalletId} has no transfers category`)
+  }
+  return insertRecord(
+    tx,
+    {
+      accountId: toAccountId,
+      categoryId,
+      labelIds: [],
+      value:
+        toValue ??
+        (await otherHalf(tx, input.value, input.accountId, toAccountId)),
+      payee: null,
+      description: null,
+      datetime: input.datetime,
+    },
+    { peerId: from.id, peerWalletId: from.walletId },
+  )
+}
+
+/**
+ * Get the wallet of each account this device holds, by account id
+ */
+async function accountWallets(
+  tx: LocalTx,
+  accountIds: string[],
+): Promise<Map<string, string>> {
+  const rows = await tx
+    .select({ id: schema.accounts.id, walletId: schema.accounts.walletId })
+    .from(schema.accounts)
+    .where(inArray(schema.accounts.id, accountIds))
+  return new Map(rows.map((row) => [row.id, row.walletId]))
+}
+
+/**
  * References of an edited record
  */
 export interface RecordEdit {
@@ -388,9 +504,9 @@ export interface RecordEdit {
    */
   debtId?: string | null
   /**
-   * Receiving account, which makes the record a transfer within the wallet
+   * Receiving account, which makes the record a transfer
    *
-   * An id pairs the record with a record on that account. Null soft deletes the paired record. Undefined keeps the pairing
+   * An account of the wallet pairs the record with a record on that account. An account of another wallet links it to a record there, see `insertPeer`. Null soft deletes the paired record and drops the link to another wallet. Undefined keeps both
    */
   toAccountId?: string | null
   /**
@@ -429,10 +545,39 @@ export async function writeRecord(
     ...input,
     categoryId: await editCategory(tx, record, input, debtId, paired),
   }
+  const wallets = await accountWallets(
+    tx,
+    links.toAccountId ? [fields.accountId, links.toAccountId] : [],
+  )
+  const toWallet = links.toAccountId
+    ? wallets.get(links.toAccountId)
+    : undefined
+  const across =
+    toWallet !== undefined && toWallet !== wallets.get(fields.accountId)
   const transferId =
     links.toAccountId === undefined
       ? record.transferId
-      : await writePair(tx, record, fields, links.toAccountId, links.toValue)
+      : await writePair(
+          tx,
+          record,
+          fields,
+          across ? null : links.toAccountId,
+          links.toValue,
+        )
+  const peer =
+    links.toAccountId === undefined
+      ? { peerId: record.peerId, peerWalletId: record.peerWalletId }
+      : across
+        ? await writePeer(
+            tx,
+            { id: record.id, walletId: wallets.get(fields.accountId)! },
+            fields,
+            links.toAccountId!,
+            toWallet!,
+            links.toValue,
+            await recordPeer(tx, record),
+          )
+        : { peerId: null, peerWalletId: null }
 
   await tx
     .update(schema.records)
@@ -440,6 +585,7 @@ export async function writeRecord(
       accountId: fields.accountId,
       debtId,
       transferId,
+      ...peer,
       categoryId: fields.categoryId,
       value: fields.value,
       payee: fields.payee,
@@ -719,6 +865,153 @@ async function writePair(
     .where(eq(schema.records.id, held.id))
   await setLabels(tx, new Map([[held.id, input.labelIds]]))
   return held.id
+}
+
+/**
+ * Link a record to its other side on `toAccountId`, in another wallet, inside the caller's transaction
+ *
+ * The other side is only changed when the user picked another account for it in the same wallet, which moves it there. Otherwise a new one is written
+ *
+ * @param held The record's current other side, or null
+ * @returns The link to store on the record
+ */
+async function writePeer(
+  tx: LocalTx,
+  record: { id: string; walletId: string },
+  input: RecordInput,
+  toAccountId: string,
+  toWalletId: string,
+  toValue: Money | undefined,
+  held: schema.Record | null,
+): Promise<{ peerId: string; peerWalletId: string }> {
+  if (
+    held?.peerWalletId === record.walletId &&
+    held.accountId !== toAccountId
+  ) {
+    const wallets = await accountWallets(tx, [held.accountId])
+    if (wallets.get(held.accountId) === toWalletId) {
+      await tx
+        .update(schema.records)
+        .set({
+          accountId: toAccountId,
+          value:
+            toValue ??
+            (await otherHalf(tx, input.value, input.accountId, toAccountId)),
+        })
+        .where(eq(schema.records.id, held.id))
+      return { peerId: held.id, peerWalletId: toWalletId }
+    }
+  }
+  if (held?.accountId === toAccountId) {
+    return { peerId: held.id, peerWalletId: toWalletId }
+  }
+  const peerId = await insertPeer(
+    tx,
+    record,
+    input,
+    toAccountId,
+    toWalletId,
+    toValue,
+  )
+  return { peerId, peerWalletId: toWalletId }
+}
+
+/**
+ * Get the other side of a transfer to another wallet. Null if the two records don't point at each other, either is deleted, or the other side isn't stored
+ */
+export async function recordPeer(
+  tx: LocalTx | LocalDb,
+  record: schema.Record,
+): Promise<schema.Record | null> {
+  if (!record.peerId || record.deleted) {
+    return null
+  }
+  const [peer] = await tx
+    .select()
+    .from(schema.records)
+    .where(
+      and(
+        eq(schema.records.id, record.peerId),
+        eq(schema.records.peerId, record.id),
+        not(schema.records.deleted),
+      ),
+    )
+  return peer ?? null
+}
+
+/**
+ * Get the other side of a transfer to another wallet, when its date differs from the record's, or its amount when both accounts have the same currency
+ *
+ * Amounts in different currencies are both typed by the user, so we don't compare them
+ *
+ * @returns The other side, or null when it matches or there is none
+ */
+export async function peerMismatch(
+  tx: LocalTx,
+  recordId: string,
+): Promise<schema.Record | null> {
+  const pair = await peerWithCurrencies(tx, recordId)
+  if (!pair) {
+    return null
+  }
+  const { record, peer, sameCurrency, decimals } = pair
+  const differs =
+    record.datetime.getTime() !== peer.datetime.getTime() ||
+    (sameCurrency &&
+      moneyToNumber(peer.value) !==
+        moneyToNumber(toMoney(negateMoney(record.value), decimals)))
+  return differs ? peer : null
+}
+
+/**
+ * Give the other side of a transfer to another wallet the date of the record, and its opposite amount when both accounts have the same currency, inside the caller's transaction
+ */
+export async function matchPeer(tx: LocalTx, recordId: string): Promise<void> {
+  const pair = await peerWithCurrencies(tx, recordId)
+  if (!pair) {
+    return
+  }
+  const { record, peer, sameCurrency, decimals } = pair
+  await tx
+    .update(schema.records)
+    .set({
+      datetime: record.datetime,
+      ...(sameCurrency
+        ? { value: toMoney(negateMoney(record.value), decimals) }
+        : {}),
+    })
+    .where(eq(schema.records.id, peer.id))
+}
+
+/**
+ * Get a record, its other side in another wallet, whether their accounts have the same currency, and the decimals of the other side's account. Null without a pair
+ */
+async function peerWithCurrencies(tx: LocalTx, recordId: string) {
+  const [record] = await tx
+    .select()
+    .from(schema.records)
+    .where(eq(schema.records.id, recordId))
+  const peer = record ? await recordPeer(tx, record) : null
+  if (!record || !peer) {
+    return null
+  }
+  const accounts = await tx
+    .select({
+      id: schema.accounts.id,
+      currency: schema.accounts.currency,
+      decimals: schema.accounts.decimals,
+    })
+    .from(schema.accounts)
+    .where(inArray(schema.accounts.id, [record.accountId, peer.accountId]))
+  const own = accounts.find((account) => account.id === record.accountId)
+  const other = accounts.find((account) => account.id === peer.accountId)
+  return {
+    record,
+    peer,
+    sameCurrency: Boolean(own && other && own.currency === other.currency),
+    // decimals of the other side's account
+    decimals: other?.decimals,
+  }
 }
 
 /**

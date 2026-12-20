@@ -315,6 +315,16 @@ export const records = p.pgTable(
      */
     shareOf: p.uuid('share_of'),
     plannedId: p.uuid('planned_id'),
+    /**
+     * Record on the other side of a transfer to another wallet. Each side is a transfer outside its own wallet. The two records are a pair while each one points at the other, see `recordPeer`
+     *
+     * Sealed on the server, so the server can't link the two wallets with it
+     */
+    peerId: p.uuid('peer_id'),
+    /**
+     * Wallet of `peerId`. Lets a device that doesn't hold the other side show that the money went to another wallet
+     */
+    peerWalletId: p.uuid('peer_wallet_id'),
     value: money().notNull(),
     payee: p.text(),
     description: p.text(),

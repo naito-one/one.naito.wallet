@@ -620,6 +620,8 @@ function record(overrides: Partial<schema.Record> = {}): schema.Record {
     transferId: null,
     shareOf: null,
     plannedId: null,
+    peerId: null,
+    peerWalletId: null,
     value: '12.500000000000000000',
     payee: null,
     description: null,

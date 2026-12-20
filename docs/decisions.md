@@ -480,6 +480,14 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Historical rates.** Converting each record at the rate of its day would need a rate per date, which the user would have to enter by hand. Totals convert at today's rate, and a transfer between currencies keeps the exact amounts the user entered on both sides.
 
+### Transfers between wallets
+
+**Keeping the two sides of a transfer between wallets in step.** A device holding both wallets would then apply an edit made on one side to the other, so anyone who can write to a shared wallet could change or delete records in the personal wallet of someone they shared it with, through that person's own device. Each side changes only when someone who can write to its wallet edits it, and the form offers to match the other side to whoever holds both.
+
+**Storing the link in plaintext columns, beside `transfer_id`.** The server has no use for them: the two records sit in different wallets, so the link can't be a foreign key or cascade. It would only hold an exact, permanent link between two wallets, in every backup and database dump.
+
+**Storing the account of the other side.** It goes stale once someone moves the other record to another account. A device holding the other side reads its account from it, and one that doesn't only says another wallet.
+
 ### Debts
 
 **A debt amount on the record itself.** A column saying how much of a record someone owes would make every balance a sum with exceptions: the account counts the whole record, the category only my part, the debt only the share. A share is a record of its own instead, so each balance stays a plain sum, and a record split with several people needs no list in a column.
@@ -573,6 +581,8 @@ Things the design does not defend against, or pays for, on purpose. None of thes
 **A deleted known-users entry keeps its values on the server**, unlike every other deleted row, because a device needs them to tell a deleted peer from a replayed older entry. The list is sealed under a key only its owner derives, and never shared.
 
 **A fork holds what the device held when it forked.** Forking downloads the whole wallet first, so this only bites when the download can't happen or can't finish the job: access is already revoked, the key isn't held, the issuer is still to verify, a rotation is holding the wallet, the device is offline, a stream never caught up, or rows arrived that this device can't open. The user is told the fork may have holes and forks anyway if they want to. On a trusted device, which keeps every wallet available offline, the wallet is complete before they ever press the button. Deleted rows are left out either way, and so is a row whose required reference the device doesn't hold.
+
+**The server can pair the two sides of a transfer between wallets.** Both records are written in one local transaction, so they carry the same `op_time`, and they upload within seconds of each other from one session. Sealing the link hides it from the server's database, not from the timing of the two writes.
 
 **Ownership is never transferred.** A shared wallet whose owner lost their password stays on the server and keeps working for the other holders, but nobody can share it further or rotate it. They can fork it.
 

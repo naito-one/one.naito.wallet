@@ -2,11 +2,17 @@
   setup
   lang="ts"
   generic="
-    Item extends { value: string; label: string; description?: string | null },
+    Item extends {
+      value: string
+      label: string
+      description?: string | null
+      group?: string
+    },
     Multiple extends boolean = false
   "
 >
 // an item's description shows under its label, and the search matches it too
+// items of a group come one after the other, under a separator and a heading with the group's name. A group named '' gets no heading
 import { matchesSearch } from '~/utils'
 
 const props = defineProps<{
@@ -105,6 +111,26 @@ const shown = computed(() =>
     : props.items.filter((item) =>
         matchesSearch(search.value, [item.label, item.description]),
       ),
+)
+
+/**
+ * What goes above each shown item whose group differs from the item before it: a separator unless it comes first, and the group's name
+ */
+const dividers = computed(
+  () =>
+    new Map(
+      shown.value.flatMap((item, index) =>
+        item.group !== shown.value[index - 1]?.group &&
+        (index > 0 || item.group)
+          ? [
+              [
+                item.value,
+                { separator: index > 0, heading: item.group },
+              ] as const,
+            ]
+          : [],
+      ),
+    ),
 )
 
 /**
@@ -211,6 +237,18 @@ const buttonLabel = computed(() => {
           :estimate-size="40"
           :gap="4"
         >
+          <div v-if="dividers.get(item.value)">
+            <div
+              v-if="dividers.get(item.value)!.separator"
+              class="border-default mx-1 my-1 border-t"
+            />
+            <p
+              v-if="dividers.get(item.value)!.heading"
+              class="text-highlighted px-2 pt-1 pb-1 text-xs font-semibold"
+            >
+              {{ dividers.get(item.value)!.heading }}
+            </p>
+          </div>
           <button
             type="button"
             class="hover:bg-elevated flex w-full cursor-pointer items-center gap-2 rounded-md p-2 text-start"

@@ -30,6 +30,18 @@ const known = computed(() =>
   props.records.filter((record) => accountsById.value.has(record.accountId)),
 )
 
+// names of the wallets this device holds, shown on transfers to another wallet
+const wallets = liveIncrementalQuery(
+  db
+    .select({ id: schema.wallets.id, name: schema.wallets.name })
+    .from(schema.wallets)
+    .where(not(schema.wallets.deleted)),
+  schema.wallets.id,
+)
+const walletNames = computed(
+  () => new Map((wallets.rows.value ?? []).map((w) => [w.id, w.name])),
+)
+
 // every live debt share of the wallet, to show the full amount of the records they came from
 const shares = liveIncrementalQuery(
   () =>
@@ -109,6 +121,11 @@ async function edit(record: schema.Record) {
           :category="categoriesById.get(record.categoryId)"
           :labels="labelsByRecord.get(record.id) ?? []"
           :total="total(record)"
+          :peer-wallet="
+            record.peerWalletId
+              ? walletNames.get(record.peerWalletId)
+              : undefined
+          "
         />
       </button>
     </UTooltip>

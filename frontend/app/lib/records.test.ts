@@ -16,7 +16,10 @@ import { insertPlanned } from './planned'
 import {
   insertRecord,
   insertTransfer,
+  matchPeer,
   moveSamePayee,
+  peerMismatch,
+  recordPeer,
   removeRecord,
   renameSamePayee,
   writeRecord,
@@ -557,6 +560,460 @@ describe('changing whether a record is a transfer', () => {
         }),
       ),
     ).rejects.toThrow()
+  })
+})
+
+const OTHER_WALLET = '00000000-0000-4000-8000-000000000002'
+const ELSEWHERE = '00000000-0000-4000-8000-00000000000d'
+const ELSEWHERE_TOO = '00000000-0000-4000-8000-00000000000e'
+// one EUR is worth two CHF in the other wallet too
+const ELSEWHERE_ABROAD = '00000000-0000-4000-8000-00000000000f'
+// the wallet above holds no rate for US dollars
+const ELSEWHERE_US = '00000000-0000-4000-8000-000000000010'
+// CHF with 3 decimals
+const ELSEWHERE_FINE = '00000000-0000-4000-8000-000000000011'
+
+/**
+ * Store a second wallet, with CHF, EUR and USD accounts
+ */
+async function otherWallet() {
+  await db.insert(schema.wallets).values({
+    id: OTHER_WALLET,
+    name: 'Shared',
+    currency: 'CHF',
+    // the other wallet's rates are relative to a unit of its own
+    rate: '5',
+    idKey: new Uint8Array(32),
+    created: new Date(),
+  })
+  await db.insert(schema.accounts).values(
+    [
+      [ELSEWHERE, 'CHF', '1'],
+      [ELSEWHERE_TOO, 'CHF', '1'],
+      [ELSEWHERE_ABROAD, 'EUR', '7'],
+      [ELSEWHERE_US, 'USD', '3'],
+      [ELSEWHERE_FINE, 'CHF', '1'],
+    ].map(([id, currency, rate]) => ({
+      id: id!,
+      walletId: OTHER_WALLET,
+      name: id!,
+      color: '#fff',
+      currency: currency!,
+      rate: rate!,
+      decimals: id === ELSEWHERE_FINE ? 3 : 2,
+      created: new Date(),
+    })),
+  )
+  const transfers = crypto.randomUUID()
+  await db.insert(schema.categories).values({
+    id: transfers,
+    walletId: OTHER_WALLET,
+    name: 'Transfers',
+    color: '#fff',
+    icon: 'x',
+    key: TRANSFERS,
+  })
+  return { otherTransfers: transfers }
+}
+
+/**
+ * Send 20 CHF from `HERE` to `to` in the other wallet, with a payee, a description and a label
+ */
+async function sentAcross(transfers: string, to = ELSEWHERE) {
+  const label = crypto.randomUUID()
+  await db.insert(schema.labels).values({
+    id: label,
+    walletId: WALLET,
+    name: 'Mine',
+    color: '#fff',
+    created: new Date(),
+  })
+  const from = await db.transaction((tx) =>
+    insertTransfer(
+      tx,
+      input({
+        categoryId: transfers,
+        value: '-20.000000000000000000',
+        payee: 'Partner',
+        description: 'My share of the rent',
+        labelIds: [label],
+      }),
+      to,
+    ),
+  )
+  const stored = (await read(from))!
+  return { from, to: stored.peerId!, label }
+}
+
+describe('a transfer to another wallet', () => {
+  it('is a transfer outside each wallet, with each side pointing at the other', async () => {
+    const { transfers } = await wallet()
+    const { otherTransfers } = await otherWallet()
+
+    const { from, to } = await sentAcross(transfers)
+
+    expect(await read(from)).toMatchObject({
+      accountId: HERE,
+      categoryId: transfers,
+      transferId: null,
+      peerId: to,
+      peerWalletId: OTHER_WALLET,
+      value: '-20.000000000000000000',
+    })
+    expect(await read(to)).toMatchObject({
+      accountId: ELSEWHERE,
+      categoryId: otherTransfers,
+      transferId: null,
+      peerId: from,
+      peerWalletId: WALLET,
+      value: '20.000000000000000000',
+    })
+  })
+
+  it('keeps the payee, description and labels on the side they were written on', async () => {
+    const { transfers } = await wallet()
+    await otherWallet()
+
+    const { to } = await sentAcross(transfers)
+
+    expect(await read(to)).toMatchObject({ payee: null, description: null })
+    expect(
+      await db
+        .select()
+        .from(schema.recordLabels)
+        .where(eq(schema.recordLabels.recordId, to)),
+    ).toEqual([])
+  })
+
+  it('converts the other side at the rates of the wallet the transfer is entered in', async () => {
+    const { transfers } = await wallet()
+    await otherWallet()
+
+    const { to } = await sentAcross(transfers, ELSEWHERE_ABROAD)
+
+    expect((await read(to))?.value).toBe('10.000000000000000000')
+  })
+
+  it('refuses to guess the other side in a currency the wallet it is entered in holds no rate for', async () => {
+    const { transfers } = await wallet()
+    await otherWallet()
+
+    await expect(sentAcross(transfers, ELSEWHERE_US)).rejects.toThrow()
+  })
+
+  it('stores the amount the user gave the other side', async () => {
+    const { transfers } = await wallet()
+    await otherWallet()
+
+    const from = await db.transaction((tx) =>
+      insertTransfer(
+        tx,
+        input({ categoryId: transfers, value: '-20.000000000000000000' }),
+        ELSEWHERE_US,
+        { toValue: '23.000000000000000000' },
+      ),
+    )
+
+    const to = (await read(from))!.peerId!
+    expect((await read(to))?.value).toBe('23.000000000000000000')
+  })
+
+  it('is a pair only while each side points at the other and neither is deleted', async () => {
+    const { transfers } = await wallet()
+    await otherWallet()
+    const { from, to } = await sentAcross(transfers)
+
+    const peerOf = async (id: string) => recordPeer(db, (await read(id))!)
+    expect((await peerOf(from))?.id).toBe(to)
+
+    await db
+      .update(schema.records)
+      .set({ peerId: crypto.randomUUID() })
+      .where(eq(schema.records.id, to))
+    expect(await peerOf(from)).toBeNull()
+
+    await db
+      .update(schema.records)
+      .set({ peerId: from, deleted: true })
+      .where(eq(schema.records.id, to))
+    expect(await peerOf(from)).toBeNull()
+  })
+
+  it('leaves the other side as it is when one side is edited', async () => {
+    const { transfers } = await wallet()
+    await otherWallet()
+    const { from, to } = await sentAcross(transfers)
+
+    const stored = (await read(from))!
+    await db.transaction((tx) =>
+      writeRecord(
+        tx,
+        stored,
+        input({
+          categoryId: transfers,
+          value: '-35.000000000000000000',
+          datetime: new Date('2026-03-05T00:00:00.000Z'),
+        }),
+        { toAccountId: ELSEWHERE },
+      ),
+    )
+
+    expect(await read(from)).toMatchObject({
+      value: '-35.000000000000000000',
+      peerId: to,
+    })
+    expect(await read(to)).toMatchObject({
+      value: '20.000000000000000000',
+      datetime: new Date('2026-03-01T00:00:00.000Z'),
+      peerId: from,
+    })
+  })
+
+  it('keeps the link when the edit leaves the other account out', async () => {
+    const { transfers } = await wallet()
+    await otherWallet()
+    const { from, to } = await sentAcross(transfers)
+
+    const stored = (await read(from))!
+    await db.transaction((tx) =>
+      writeRecord(tx, stored, input({ categoryId: transfers })),
+    )
+
+    expect(await read(from)).toMatchObject({
+      peerId: to,
+      peerWalletId: OTHER_WALLET,
+    })
+  })
+
+  it('differs from its other side by a date, or by an amount in the same currency', async () => {
+    const { transfers } = await wallet()
+    await otherWallet()
+    const { from, to } = await sentAcross(transfers)
+    const differs = () =>
+      db.transaction((tx) => peerMismatch(tx, from)).then((peer) => peer?.id)
+
+    expect(await differs()).toBeUndefined()
+
+    await db
+      .update(schema.records)
+      .set({ value: '-35.000000000000000000' })
+      .where(eq(schema.records.id, from))
+    expect(await differs()).toBe(to)
+
+    await db
+      .update(schema.records)
+      .set({
+        value: '-20.000000000000000000',
+        datetime: new Date('2026-03-05T00:00:00.000Z'),
+      })
+      .where(eq(schema.records.id, from))
+    expect(await differs()).toBe(to)
+  })
+
+  it('differs from its other side in another currency only by a date', async () => {
+    const { transfers } = await wallet()
+    await otherWallet()
+    const { from, to } = await sentAcross(transfers, ELSEWHERE_ABROAD)
+    const differs = () =>
+      db.transaction((tx) => peerMismatch(tx, from)).then((peer) => peer?.id)
+
+    await db
+      .update(schema.records)
+      .set({ value: '-35.000000000000000000' })
+      .where(eq(schema.records.id, from))
+    expect(await differs()).toBeUndefined()
+
+    await db
+      .update(schema.records)
+      .set({ datetime: new Date('2026-03-05T00:00:00.000Z') })
+      .where(eq(schema.records.id, from))
+    expect(await differs()).toBe(to)
+  })
+
+  it("brings the other side's date and amount in line, and nothing else", async () => {
+    const { transfers } = await wallet()
+    await otherWallet()
+    const { from, to } = await sentAcross(transfers)
+    await db
+      .update(schema.records)
+      .set({ payee: 'Bank', description: 'Rent' })
+      .where(eq(schema.records.id, to))
+    await db
+      .update(schema.records)
+      .set({
+        value: '-35.000000000000000000',
+        datetime: new Date('2026-03-05T00:00:00.000Z'),
+      })
+      .where(eq(schema.records.id, from))
+
+    await db.transaction((tx) => matchPeer(tx, from))
+
+    expect(await read(to)).toMatchObject({
+      value: '35.000000000000000000',
+      datetime: new Date('2026-03-05T00:00:00.000Z'),
+      payee: 'Bank',
+      description: 'Rent',
+    })
+  })
+
+  it("rounds the amount it brings in line to the decimals of the other side's account, which then counts as matching", async () => {
+    const { transfers } = await wallet()
+    await otherWallet()
+    const { from, to } = await sentAcross(transfers, ELSEWHERE_FINE)
+    await db
+      .update(schema.records)
+      .set({ value: '-35.123400000000000000' })
+      .where(eq(schema.records.id, from))
+
+    await db.transaction((tx) => matchPeer(tx, from))
+
+    expect((await read(to))?.value).toBe('35.123000000000000000')
+    expect(await db.transaction((tx) => peerMismatch(tx, from))).toBeNull()
+  })
+
+  it('brings only the date in line across currencies', async () => {
+    const { transfers } = await wallet()
+    await otherWallet()
+    const { from, to } = await sentAcross(transfers, ELSEWHERE_ABROAD)
+    await db
+      .update(schema.records)
+      .set({
+        value: '-35.000000000000000000',
+        datetime: new Date('2026-03-05T00:00:00.000Z'),
+      })
+      .where(eq(schema.records.id, from))
+
+    await db.transaction((tx) => matchPeer(tx, from))
+
+    expect(await read(to)).toMatchObject({
+      value: '10.000000000000000000',
+      datetime: new Date('2026-03-05T00:00:00.000Z'),
+    })
+  })
+
+  it('becomes a transfer outside, leaving the other side as it is, when its other account becomes outside', async () => {
+    const { transfers } = await wallet()
+    await otherWallet()
+    const { from, to } = await sentAcross(transfers)
+
+    const stored = (await read(from))!
+    await db.transaction((tx) =>
+      writeRecord(tx, stored, input({ categoryId: transfers }), {
+        toAccountId: null,
+      }),
+    )
+
+    expect(await read(from)).toMatchObject({
+      peerId: null,
+      peerWalletId: null,
+      categoryId: transfers,
+    })
+    expect(await read(to)).toMatchObject({ peerId: from, deleted: false })
+  })
+
+  it('becomes a transfer within the wallet, leaving the other side as it is, when its other account is one of the wallet', async () => {
+    const { transfers } = await wallet()
+    await otherWallet()
+    const { from, to } = await sentAcross(transfers)
+
+    const stored = (await read(from))!
+    await db.transaction((tx) =>
+      writeRecord(tx, stored, input({ categoryId: transfers }), {
+        toAccountId: THERE,
+      }),
+    )
+
+    const edited = (await read(from))!
+    expect(edited).toMatchObject({ peerId: null, peerWalletId: null })
+    expect((await read(edited.transferId!))?.accountId).toBe(THERE)
+    expect(await read(to)).toMatchObject({ peerId: from, deleted: false })
+  })
+
+  it('sends the money to the newly picked account of the same other wallet', async () => {
+    const { transfers } = await wallet()
+    await otherWallet()
+    const { from, to } = await sentAcross(transfers)
+
+    const stored = (await read(from))!
+    await db.transaction((tx) =>
+      writeRecord(
+        tx,
+        stored,
+        input({ categoryId: transfers, value: '-20.000000000000000000' }),
+        { toAccountId: ELSEWHERE_ABROAD },
+      ),
+    )
+
+    expect((await read(from))?.peerId).toBe(to)
+    expect(await read(to)).toMatchObject({
+      accountId: ELSEWHERE_ABROAD,
+      value: '10.000000000000000000',
+    })
+  })
+
+  it('writes the other side when a transfer outside is sent to another wallet', async () => {
+    const { transfers } = await wallet()
+    const { otherTransfers } = await otherWallet()
+    const id = await db.transaction((tx) =>
+      insertRecord(
+        tx,
+        input({ categoryId: transfers, value: '-20.000000000000000000' }),
+      ),
+    )
+
+    const stored = (await read(id))!
+    await db.transaction((tx) =>
+      writeRecord(
+        tx,
+        stored,
+        input({ categoryId: transfers, value: '-20.000000000000000000' }),
+        { toAccountId: ELSEWHERE },
+      ),
+    )
+
+    const edited = (await read(id))!
+    expect(edited.peerWalletId).toBe(OTHER_WALLET)
+    expect(await read(edited.peerId!)).toMatchObject({
+      accountId: ELSEWHERE,
+      categoryId: otherTransfers,
+      peerId: id,
+      value: '20.000000000000000000',
+    })
+  })
+
+  it('writes a new other side when the linked record is not on this device', async () => {
+    const { transfers } = await wallet()
+    await otherWallet()
+    const missing = crypto.randomUUID()
+    const id = await db.transaction((tx) =>
+      insertRecord(tx, input({ categoryId: transfers }), {
+        peerId: missing,
+        peerWalletId: OTHER_WALLET,
+      }),
+    )
+
+    const stored = (await read(id))!
+    await db.transaction((tx) =>
+      writeRecord(tx, stored, input({ categoryId: transfers }), {
+        toAccountId: ELSEWHERE,
+      }),
+    )
+
+    const edited = (await read(id))!
+    expect(edited.peerId).not.toBe(missing)
+    expect((await read(edited.peerId!))?.peerId).toBe(id)
+  })
+
+  it('deletes only its own side', async () => {
+    const { transfers } = await wallet()
+    await otherWallet()
+    const { from, to } = await sentAcross(transfers)
+
+    const stored = (await read(from))!
+    await db.transaction((tx) => removeRecord(tx, stored))
+
+    expect((await read(from))?.deleted).toBe(true)
+    expect((await read(to))?.deleted).toBe(false)
   })
 })
 

@@ -194,6 +194,22 @@ describe('remapWallet', () => {
     )
   })
 
+  it('drops the link to another wallet from a copied transfer, since no record points at the copy', () => {
+    const copies = remapWallet(
+      contentsOf({
+        accounts: [account()],
+        categories: [category()],
+        records: [record({ peerId: uuid(97), peerWalletId: uuid(96) })],
+      }),
+      SOURCE,
+      TARGET,
+    )
+    expect(contentRows(copies, 'records')[0]).toMatchObject({
+      peerId: null,
+      peerWalletId: null,
+    })
+  })
+
   it('draws a key of its own for the copy of a planned payment', () => {
     const copies = remapWallet(
       contentsOf({

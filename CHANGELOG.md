@@ -20,6 +20,7 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - Fixing the spelling of a payee on a record or planned payment, or while validating a planned payment, offers to fix it on every other record, planned payment and debt with that payee
 - Changing the category while validating a planned payment offers it to the other records of the payee, like editing a record already does
 - Add support for Shortcuts Apple Pay automation on iOS
+- Transfer money between two of your wallets. Each wallet only sees its own side, and editing or deleting one side offers to update or delete the other
 
 ### Changed
 
@@ -38,6 +39,7 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 - An unpaid account unlocks as soon as it is paid for on another device, without reloading the app
 - Opening a debt, budget or planned payment that no longer exists goes back to its list instead of freezing the app
+- Switching a transfer to income or expense leaves the category empty instead of "Transfers", which can't be picked
 - On Android, Money Manager's `.mmbak` backups and other files to import can be picked instead of being greyed out
 - The selected icon in the bottom menu no longer flashes as a coloured square while the app starts on slower phones
 - A field's error message stays inside the field and doesn't cover the trailing icon

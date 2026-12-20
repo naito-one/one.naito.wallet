@@ -15,6 +15,13 @@
       "when": 1797110292457,
       "tag": "0001_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797792036938,
+      "tag": "0002_medical_malice",
+      "breakpoints": true
     }
   ]
 }
