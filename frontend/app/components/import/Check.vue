@@ -34,12 +34,11 @@ const { t, locale } = useI18n()
 const PREVIEW_ROWS = 5
 
 // the text as the file writes it, so the preview doesn't follow the smart options. Unreadable rows stay, so the user sees what a wrong setting does
-const preview = computed(() =>
-  readRows(sheet, { ...settings.value, cleanText: false }).slice(
-    0,
-    PREVIEW_ROWS,
-  ),
+const allRows = computed(() =>
+  readRows(sheet, { ...settings.value, cleanText: false }),
 )
+const preview = computed(() => allRows.value.slice(0, PREVIEW_ROWS))
+const truncated = computed(() => allRows.value.length > PREVIEW_ROWS)
 
 const header = computed(() =>
   settings.value.header === -1 ? [] : (sheet.rows[settings.value.header] ?? []),
@@ -242,9 +241,16 @@ function date(row: SourceRow) {
         {{ $t('components.importCheck.previewTitle') }}
       </h3>
       <p class="text-muted mb-2 text-sm">
-        {{ $t('components.importCheck.previewDescription', PREVIEW_ROWS) }}
+        {{
+          truncated
+            ? $t('components.importCheck.previewDescription', PREVIEW_ROWS)
+            : $t('components.importCheck.previewAll', preview.length)
+        }}
       </p>
-      <ul class="flex flex-col gap-2 mask-b-from-[max(40%,calc(100%_-_20vh))]">
+      <ul
+        class="flex flex-col gap-2"
+        :class="{ 'mask-b-from-[max(40%,calc(100%_-_20vh))]': truncated }"
+      >
         <li
           v-for="row in preview"
           :key="row.index"

@@ -303,6 +303,7 @@ export default defineNuxtConfig({
         'material-symbols:call-split-rounded',
         'material-symbols:event-upcoming-outline-rounded',
         'material-symbols:done-all-rounded',
+        'material-symbols:contactless-outline-rounded',
         // dev only
         'material-symbols:data-object-rounded',
       ],

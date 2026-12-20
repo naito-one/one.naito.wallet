@@ -23,6 +23,7 @@ export const TIPS = [
   'categories-labels',
   'statistics',
   'known-user-version',
+  'apple-pay',
 ] as const
 
 export type TipId = (typeof TIPS)[number]

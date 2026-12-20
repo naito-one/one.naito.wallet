@@ -38,6 +38,7 @@ import {
   setDomainKey,
 } from './keyring'
 import { forgetHomeSnapshot } from './homeSnapshot'
+import { forgetPayments } from './paymentFiles'
 import { resetPreferences } from './preferences'
 import { forgetSyncReminder } from './syncReminder'
 import { claimDebugLog, forgetDebugLog } from './debugLog'
@@ -406,7 +407,7 @@ async function remember(
 }
 
 /**
- * Store a session the server issued, with its keys. Clears the local database first if it holds another user's data
+ * Store a session the server issued, with its keys. Clears the local database and the queued Apple Pay payments first if they are another user's
  */
 export async function startSession(
   issued: Pick<sessions.IssuedSession, 'token' | 'userId'>,
@@ -416,6 +417,7 @@ export async function startSession(
 ) {
   if (stored.value && stored.value.userId !== issued.userId) {
     await localData?.clear()
+    await forgetPayments()
   }
   claimDebugLog(issued.userId)
   clearDomainKeys()
@@ -435,6 +437,7 @@ export async function endSession() {
   await forgetSession(async () => {
     await localData?.clear()
     resetPreferences()
+    await forgetPayments()
   })
 }
 

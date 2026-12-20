@@ -2,8 +2,9 @@
 import type { DebtWithBalance } from '~/composables/useWalletDebts'
 import type { AccountWithBalance } from '~/lib/accounts'
 import * as schema from '~/db/schema'
+import { reviewedPayment } from '~/lib/payments'
 
-defineProps<{
+const props = defineProps<{
   walletId: string
   accounts: AccountWithBalance[]
   categories: schema.Category[]
@@ -17,6 +18,56 @@ defineProps<{
 
 const openForm = ref(false)
 const sides = useInlineSides()
+
+// an Apple Pay payment the user wants to check, once its wallet's accounts are loaded
+const payment = computed(() => {
+  const reviewed = reviewedPayment.value
+  return reviewed?.review.walletId === props.walletId &&
+    props.accounts.some((one) => one.id === reviewed.review.input.accountId)
+    ? reviewed
+    : null
+})
+watch(payment, (value) => {
+  if (value) {
+    openForm.value = true
+  }
+})
+
+let saved = false
+// true while we ask whether to keep or discard the payment of the form the user closed
+const closingPayment = ref(false)
+useModalHistory(closingPayment)
+watch(openForm, (value) => {
+  if (value || !payment.value) {
+    return
+  }
+  if (saved) {
+    saved = false
+    endPayment('saved')
+  } else {
+    closingPayment.value = true
+  }
+})
+// leaving the page closes this confirmation. The payment then stays for later
+watch(closingPayment, (value) => {
+  if (!value && payment.value) {
+    endPayment('later')
+  }
+})
+
+// a payment the user left the page with comes back next time
+onBeforeUnmount(() => {
+  if (payment.value) {
+    endPayment('later')
+  }
+})
+
+function endPayment(outcome: 'saved' | 'later' | 'discard') {
+  const current = payment.value
+  reviewedPayment.value = null
+  closingPayment.value = false
+  current?.done(outcome)
+}
 </script>
 
 <template>
@@ -47,5 +98,28 @@ const sides = useInlineSides()
     :account-id="accountId"
     :record="null"
     :record-labels="[]"
+    :payment="payment?.review.input"
+    @saved="saved = true"
   />
+  <UModal
+    v-model:open="closingPayment"
+    :title="$t('components.recordCreateButton.paymentClosedTitle')"
+  >
+    <template #body>
+      <p>{{ $t('components.recordCreateButton.paymentClosedDescription') }}</p>
+      <div class="mt-6 flex gap-2">
+        <UButton
+          color="neutral"
+          variant="soft"
+          block
+          @click="endPayment('later')"
+        >
+          {{ $t('components.recordCreateButton.later') }}
+        </UButton>
+        <UButton color="error" block @click="endPayment('discard')">
+          {{ $t('components.recordCreateButton.discard') }}
+        </UButton>
+      </div>
+    </template>
+  </UModal>
 </template>

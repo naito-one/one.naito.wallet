@@ -901,6 +901,32 @@ export default {
        */
       body: 'It becomes a record once you validate it, or by itself with "Auto validate".',
     },
+    paymentsRecorded: {
+      /**
+       * Title of the notification shown when the iPhone app opens and records the Apple Pay transactions the Shortcuts automation queued since. The count is interpolated as {n}, and the name of the wallet they were recorded in as {wallet}
+       */
+      title:
+        '{n} Apple Pay transaction recorded in "{wallet}" while you were away | {n} Apple Pay transactions recorded in "{wallet}" while you were away',
+      /**
+       * Button of that notification, opening the records page filtered to the recorded transactions
+       */
+      show: 'Show',
+    },
+    paymentsTip: {
+      /**
+       * Title of the notification shown once in the iPhone app, after the user typed an expense by hand, suggesting the Apple Pay automation
+       */
+      title: 'Apple Pay automation',
+      /**
+       * Text of the notification suggesting the Apple Pay automation
+       */
+      description:
+        'With Shortcuts, you can enter Apple Pay transactions in naito Wallet automatically.',
+      /**
+       * Button of that notification, opening the Apple Pay section of the settings
+       */
+      setUp: 'Set up',
+    },
     categoriesLabelsTip: {
       /**
        * Title of the tip shown the first time the user opens the categories page or the labels page
@@ -2942,6 +2968,23 @@ export default {
        * Tooltip and accessible name of the button that opens the menu offering to create a record or a transfer
        */
       open: 'New record',
+      /**
+       * Title of the question shown when the user closes, without saving, the record form the iPhone app filled from an Apple Pay payment
+       */
+      paymentClosedTitle: 'Record this transaction later?',
+      /**
+       * Body of the question shown when the user closes, without saving, the record form filled from an Apple Pay payment
+       */
+      paymentClosedDescription:
+        'Later offers this Apple Pay transaction again the next time you open the app. Discard drops it for good.',
+      /**
+       * Button keeping the Apple Pay payment, to offer it again the next time the app opens
+       */
+      later: 'Later',
+      /**
+       * Button dropping the Apple Pay payment for good
+       */
+      discard: 'Discard',
     },
     recordFilter: {
       /**
@@ -3502,6 +3545,105 @@ export default {
       turnedOffDescription:
         'You can enable it again or restart it in the settings.',
     },
+    paymentUnfiledModal: {
+      /**
+       * Title of the modal listing the Apple Pay payments the iPhone app could not record by itself, because the user did not pick an account for them in Shortcuts or the account is gone
+       */
+      title: 'Apple Pay transactions',
+      /**
+       * Below the title of the modal listing the Apple Pay payments waiting for a wallet
+       */
+      description: 'Choose the wallet of each transaction to record it.',
+      /**
+       * Tooltip of the button on each Apple Pay payment of the list, opening the list of wallets to record it in. Also the hidden name of that list
+       */
+      choose: 'Choose wallet',
+      /**
+       * Tooltip of the button on each Apple Pay payment of the list, opening the record form filled from it, when the user has a single wallet
+       */
+      record: 'Record',
+      /**
+       * Tooltip of the button on each Apple Pay payment of the list that drops it, after a confirmation. Also the button confirming it
+       */
+      discard: 'Discard',
+      /**
+       * Title of the confirmation before dropping one Apple Pay payment of the list
+       */
+      discardTitle: 'Discard this transaction?',
+      /**
+       * Body of the confirmation before dropping one Apple Pay payment of the list
+       */
+      discardDescription: "It won't be recorded or offered again.",
+      /**
+       * Title of the question shown when the user closes the list of Apple Pay payments waiting for a wallet
+       */
+      closeTitle: 'Record these transactions later?',
+      /**
+       * Body of the question shown when the user closes the list of Apple Pay payments waiting for a wallet
+       */
+      closeDescription:
+        'Later lists them again the next time you open the app. Discard all drops them for good.',
+      /**
+       * Button keeping every Apple Pay payment of the list, to list them again the next time the app opens
+       */
+      later: 'Later',
+      /**
+       * Button dropping every Apple Pay payment of the list for good
+       */
+      discardAll: 'Discard all',
+      /**
+       * In place of the merchant of an Apple Pay payment, when the bank did not give one
+       */
+      noMerchant: 'Unknown merchant',
+      /**
+       * In place of the amount of an Apple Pay payment, when the bank did not give one
+       */
+      noAmount: 'No amount',
+    },
+    settingsApplePay: {
+      /**
+       * Title of the settings section, shown in the iPhone app only, about recording Apple Pay transactions through a Shortcuts automation
+       */
+      title: 'Apple Pay',
+      /**
+       * Text under the title of the Apple Pay section, followed by a "Learn more" link
+       */
+      description:
+        'Enter Apple Pay transactions in naito Wallet automatically with Shortcuts.',
+      /**
+       * Button opening the ready-made automation in the Shortcuts app, or the steps to create it by hand. Also the title of those steps
+       */
+      add: 'Add the automation',
+      /**
+       * Below the button adding the automation. Shortcuts adds every automation switched off
+       */
+      turnOn:
+        'In Shortcuts, check which cards run it, then turn the automation on.',
+      steps: {
+        /**
+         * First step of setting up the automation. Automation, Wallet and the + are named as in the Shortcuts app
+         */
+        trigger: 'In Shortcuts, open Automation, tap + and choose Wallet.',
+        /**
+         * Second step. "Run Immediately" is named as in the Shortcuts app
+         */
+        cards: 'Pick your cards, choose Run Immediately, then tap Next.',
+        /**
+         * Third step. "Add payment" and "Review payment" are the names of the app's actions in Shortcuts
+         */
+        action:
+          'Choose the naito Wallet action "Add payment" to silently record, or "Review payment" to open the app and validate.',
+        /**
+         * Fourth step. "Shortcut Input", Amount, Merchant and "Card or Pass" are named as in the Shortcuts app
+         */
+        fields:
+          "Set Amount, Merchant and Card to the Shortcut Input's Amount, Merchant and Card or Pass, and pick the naito Wallet account.",
+      },
+      /**
+       * Button opening the Shortcuts app
+       */
+      open: 'Open Shortcuts',
+    },
     settingsTips: {
       /**
        * Title of the settings section about the tips that explain the app the first time the user meets a feature
@@ -4006,6 +4148,11 @@ export default {
        */
       previewDescription:
         'The first {count} row of your file, to check it holds what you expect. | The first {count} rows of your file, to check they hold what you expect.',
+      /**
+       * Under the heading of the preview when the file has no more rows than the preview shows, so it lists all of them. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      previewAll:
+        'The {count} row of your file, to check it holds what you expect. | The {count} rows of your file, to check they hold what you expect.',
       /**
        * Button showing every setting of how we read the file: the sheet, the header row, the formats and what each column holds
        */
@@ -6078,6 +6225,64 @@ export default {
        * Label of who received the payment: name, postal address and email
        */
       payee: 'Paid to',
+    },
+  },
+  /**
+   * Shown by the iOS Shortcuts app for the actions the iOS app offers, outside the app itself. Plain text only: no {placeholders} and no plural branches
+   */
+  iosShortcuts: {
+    addPayment: {
+      /**
+       * Name of the Shortcuts action that records a payment without opening the app, typically run by an automation when the user pays with a card in Apple Wallet
+       */
+      title: 'Add payment',
+      /**
+       * Description of the Shortcuts action that records a payment without opening the app
+       */
+      description: 'Records a payment in naito Wallet without opening the app.',
+    },
+    reviewPayment: {
+      /**
+       * Name of the Shortcuts action that opens the app with a new record filled in from a payment, for the user to check and save
+       */
+      title: 'Review payment',
+      /**
+       * Description of the Shortcuts action that opens the app with a new record filled in from a payment
+       */
+      description:
+        'Opens naito Wallet pre-filled with your payment for you to edit or validate.',
+    },
+    parameters: {
+      /**
+       * Label of the Shortcuts actions' field for the amount paid
+       */
+      amount: 'Amount',
+      /**
+       * Label of the Shortcuts actions' field for the currency of the amount paid
+       */
+      currency: 'Currency',
+      /**
+       * Label of the Shortcuts actions' field for the shop or person paid
+       */
+      merchant: 'Merchant',
+      /**
+       * Label of the Shortcuts actions' field for the name of the card paid with, as Apple Wallet gives it
+       */
+      card: 'Card',
+      /**
+       * Label of the Shortcuts actions' field for the app account the payment is recorded in. Also the name Shortcuts gives to this kind of value
+       */
+      account: 'Account',
+    },
+    accounts: {
+      /**
+       * Choice of the account field that lets the user pick the account in the app instead
+       */
+      other: 'Other',
+      /**
+       * Name shown for an account an automation was set up with, which the app no longer lists, for example because it was deleted
+       */
+      unknown: 'Unknown account',
     },
   },
 } as const

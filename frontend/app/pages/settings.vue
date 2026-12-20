@@ -390,6 +390,8 @@ async function onConfirm() {
   <div
     class="flex w-full grow flex-col items-center p-7 pt-16 sm:mx-auto sm:max-w-lg md:max-w-xl"
   >
+    <SettingsApplePay class="mb-6" />
+
     <section class="w-full">
       <h2 class="text-center text-2xl">
         {{ $t('pages.settings.changePassword.title') }}

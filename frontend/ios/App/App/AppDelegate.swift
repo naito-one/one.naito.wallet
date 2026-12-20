@@ -12,16 +12,20 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     /**
-     * Keep the web view's data, the plaintext local database included, out of iCloud backups until the user opts in from the preferences
+     * Keep the web view's data, the plaintext local database included, and the Apple Pay payments the actions queue out of iCloud backups until the user opts in from the preferences
      */
     func applyBackupChoice() {
         // where `@capacitor/preferences` keeps the value `components/settings/Preferences.vue` sets
         let optedIn = UserDefaults.standard.string(forKey: "CapacitorStorage.nt1:wallet:backup") == "true"
+        // the folder must exist to carry the flag, which then covers what the actions write in it
+        try? FileManager.default.createDirectory(at: PaymentFiles.folder, withIntermediateDirectories: true)
         // the web view keeps IndexedDB and localStorage under Library/WebKit
-        var webData = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0].appendingPathComponent("WebKit")
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = !optedIn
-        try? webData.setResourceValues(values)
+        let webData = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0].appendingPathComponent("WebKit")
+        for var folder in [webData, PaymentFiles.folder] {
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = !optedIn
+            try? folder.setResourceValues(values)
+        }
     }
 
     func applicationWillResignActive(_ application: UIApplication) {

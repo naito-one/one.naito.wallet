@@ -22,6 +22,7 @@ const pages = {
   commitments: '/wallet/docs/start-here/our-commitments',
   leaving:
     '/wallet/docs/using-naito-wallet/import-export-backups#leaving-naito-wallet',
+  applePay: '/wallet/docs/using-naito-wallet/apple-pay',
   noPasswordRecovery: '/wallet/docs/your-account#no-password-recovery',
   changingPassword: '/wallet/docs/your-account#changing-your-password',
   trustedDevices:

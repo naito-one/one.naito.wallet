@@ -19,6 +19,7 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - The default categories show in your language until you rename them, and a renamed one can go back to its default name
 - Fixing the spelling of a payee on a record or planned payment, or while validating a planned payment, offers to fix it on every other record, planned payment and debt with that payee
 - Changing the category while validating a planned payment offers it to the other records of the payee, like editing a record already does
+- Add support for Shortcuts Apple Pay automation on iOS
 
 ### Changed
 

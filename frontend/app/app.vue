@@ -41,6 +41,7 @@ const { localeProperties } = useI18n()
     <ClientOnly>
       <PersistenceModal />
       <TipHost />
+      <PaymentUnfiledModal />
     </ClientOnly>
   </UApp>
 </template>

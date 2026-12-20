@@ -452,6 +452,20 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Reading only the keywords of English and the user's language.** Matching every language costs nothing measurable next to reading the file, and a bank's export is often in another language than the app.
 
+### Apple Pay payments
+
+**Queuing in `UserDefaults`**, through `@capacitor/preferences`. iOS backs it up to iCloud whatever the user chose for the app's data, so merchants, amounts and account names would reach backups the user turned off, and a restored phone would import an old queue. A folder in `Library` carries the same backup flag as the WebView's data.
+
+**One action with a "Review" switch.** Whether an intent opens the app is static before iOS 26, so it takes two actions.
+
+**Converting a payment in another currency with the wallet's rate.** The wallet may hold no rate for that currency, and the bank's rate differs anyway. The payment keeps its number in the account's currency instead.
+
+**Sending a payment in another currency through the import.** The import can't convert it either, so it would only ask the user to accept the same number.
+
+**Sending payments without an account through the import**, as a CSV in the flow of a shared file. One file goes into one wallet, so payments meant for two wallets ask the user to create the accounts of the other, and the rows the user unchecks come back later without the user being told.
+
+**Returning to the previous app after the review.** iOS offers no public way to, and the user is usually at a checkout with the phone locked, so there is rarely an app to return to.
+
 ### Currencies
 
 **Finding recurring payments only with exact amounts and dates, every occurrence paid.** Real files found nothing: subscriptions in a foreign currency change amount every month, a bill paid by hand comes up to two weeks off its date, and a payment gets missed. So amounts may be 10% off, payments half an interval off, and a third of the occurrences missed. A shop visited often then fits a schedule by chance, which the share of the payee's payments and the higher count for weekly schedules keep out. The next import pays an occurrence with such a payment only from the same payee, since a payment of the same amount from another payee a week off is more likely something else. **A planned payment found in the rows that validates itself** would write records for a payment the user may have cancelled since the file was exported; the user confirms each next payment instead.

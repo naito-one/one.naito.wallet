@@ -92,6 +92,7 @@ import {
 } from '~/utils'
 import type { LocalTx } from '~/sync/store'
 import { closeTip, triggerTip } from '~/lib/tips'
+import type { PaymentReview } from '~/lib/payments'
 import type { NewShareDebt, ShareRow } from './Shares.vue'
 
 const props = defineProps<{
@@ -159,6 +160,10 @@ const props = defineProps<{
    * Budget a new entry counts in. Prefills its kind, category, labels and amount
    */
   budget?: BudgetWithRules | null
+  /**
+   * Apple Pay payment to prefill a new entry with, as an expense
+   */
+  payment?: PaymentReview['input'] | null
 }>()
 
 const emit = defineEmits<{
@@ -166,6 +171,10 @@ const emit = defineEmits<{
    * The user deleted the record or planned payment, and the modal closed
    */
   deleted: []
+  /**
+   * The entry was stored, and the modal closed
+   */
+  saved: []
 }>()
 
 const open = defineModel<boolean>('open', { required: true })
@@ -174,6 +183,7 @@ useModalHistory(open)
 const { t } = useI18n()
 const failed = useErrorToast()
 const toast = useToast()
+const suggestPayments = usePaymentsTip()
 
 /**
  * Account id standing for outside the wallet, in a transfer. Never stored
@@ -785,6 +795,21 @@ function fillBudget(budget: BudgetWithRules) {
 }
 
 /**
+ * Fill a new entry with an Apple Pay payment
+ */
+function fillPayment(payment: PaymentReview['input']) {
+  state.kind = 'expense'
+  state.accountId = payment.accountId
+  state.categoryId = payment.categoryId
+  state.payee = payment.payee ?? ''
+  state.datetime = localInput(DateTime.fromJSDate(payment.datetime))
+  if (payment.value) {
+    state.amount = moneyText(payment.value).replace(/^-/, '')
+    filled.value = { amount: state.amount, toAmount: null }
+  }
+}
+
+/**
  * Show the stored shares of the entry, with the total in the amount field
  *
  * @param part My part, the stored value of the entry
@@ -895,6 +920,9 @@ watch(open, () => {
   if (!record) {
     if (props.budget) {
       fillBudget(props.budget)
+    }
+    if (props.payment) {
+      fillPayment(props.payment)
     }
     resetExchange()
     return
@@ -1425,10 +1453,23 @@ async function save() {
   startDateError.value = undefined
   // make sure we draw the submit button as loading before we start doing the work
   await runAfterRedraw()
+  // an expense typed by hand, which the Apple Pay actions could have recorded
+  const byHand =
+    !props.record &&
+    !schedule.value &&
+    !planning.value &&
+    !props.payment &&
+    state.kind === 'expense'
   try {
     await store()
     confirmingDate.value = null
     open.value = false
+    emit('saved')
+    if (byHand) {
+      suggestPayments().catch((e) =>
+        console.error('Failed to suggest the Apple Pay actions', e),
+      )
+    }
   } catch (e) {
     if (e instanceof StartDateError) {
       // the toast explains, because the explanation is too long for the field

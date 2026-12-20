@@ -13,6 +13,8 @@ import { runAfterRedraw } from '~/utils'
 
 const { t } = useI18n()
 const failed = useErrorToast()
+// only the iOS app records Apple Pay payments
+const testPayments = useIsDev() && import.meta.native === 'ios'
 const { completeWallet } = useWalletCompletion()
 
 const { items, latest, peers, keptOffline, queries } = useWalletItems(
@@ -239,6 +241,7 @@ async function copy(item: WalletItem) {
     <!-- it depends on the session. prerendered at build time, it would flash for every logged-in user -->
     <ClientOnly>
       <AlertUsingOffline class="mt-auto" />
+      <DevQueuePayments v-if="testPayments" class="mt-6" />
     </ClientOnly>
   </div>
   <!-- these need the sync engine. a page prerendered at build time has none, and the modals start closed anyway -->
