@@ -1,6 +1,6 @@
 import { parseCurrency } from '../../currencies'
 import { addMoney, negateMoney, type Money } from '../../money'
-import { words, type Role } from './keywords'
+import { KINDS, words, YES_NO, type Role } from './keywords'
 import type { Sheet } from './read'
 import { cleanText } from './text'
 import {
@@ -91,16 +91,6 @@ function cellText(cell: Cell | undefined): string | null {
   return text === '' ? null : text
 }
 
-/**
- * Sign of the amount and whether the row is a transfer, by value of the `kind` column. Each key is the value's `words`, joined by spaces
- */
-const KINDS: Readonly<Record<string, { sign: 1 | -1; transfer: boolean }>> = {
-  income: { sign: 1, transfer: false },
-  expense: { sign: -1, transfer: false },
-  'transfer out': { sign: -1, transfer: true },
-  'transfer in': { sign: 1, transfer: true },
-}
-
 // how YNAB writes the payee of a transfer
 const TRANSFER_PAYEE = /^transfer\s*:\s*(.+)$/i
 
@@ -173,7 +163,7 @@ export function readRows(sheet: Sheet, settings: ReadSettings): SourceRow[] {
     let category = textOf(cells, 'category')
     let subcategory = textOf(cells, 'subcategory')
     let toAccount: string | null = null
-    const kind = KINDS[words(textOf(cells, 'kind') ?? '').join(' ')]
+    const kind = KINDS.get(words(textOf(cells, 'kind') ?? '').join(' '))
     if (kind && value !== null) {
       const positive = value.startsWith('-') ? negateMoney(value) : value
       value = kind.sign < 0 ? negateMoney(positive) : positive
@@ -181,6 +171,12 @@ export function readRows(sheet: Sheet, settings: ReadSettings): SourceRow[] {
     if (kind?.transfer) {
       // the category column names the other account
       toAccount = category
+      category = null
+      subcategory = null
+    }
+    const marked = YES_NO.get(words(textOf(cells, 'transfer') ?? '').join(' '))
+    if (marked) {
+      // the category is the other app's own category of transfers
       category = null
       subcategory = null
     }
@@ -206,7 +202,7 @@ export function readRows(sheet: Sheet, settings: ReadSettings): SourceRow[] {
         .map((label) => label.trim())
         .filter(Boolean),
       currency: currencyOf(cells),
-      transfer: Boolean(kind?.transfer || transferTo),
+      transfer: Boolean(kind?.transfer || marked || transferTo),
       toAccount,
       text,
     }

@@ -314,6 +314,33 @@ describe('column detection', () => {
     ])
   })
 
+  it('finds the column telling income from expenses by its values', async () => {
+    const text = [
+      '2026-11-03,35.45,Expense,Migros Dorigny',
+      '2026-11-04,1200.00,Income,Salary November',
+      '2026-11-05,12.50,expense,SBB Mobile',
+    ].join('\n')
+    const sheet = await onlySheet(utf8(text), 'export.csv')
+
+    expect(analyseSheet(sheet).roles).toEqual([
+      'date',
+      'amount',
+      'kind',
+      'description',
+    ])
+  })
+
+  it('takes a transfer column only when it says yes or no', async () => {
+    const text = [
+      'Date,Amount,Transfer',
+      '2026-11-03,-35.45,Savings',
+      '2026-11-04,1200.00,Checking',
+    ].join('\n')
+    const sheet = await onlySheet(utf8(text), 'export.csv')
+
+    expect(analyseSheet(sheet).roles).not.toContain('transfer')
+  })
+
   it('pairs a positive and a negative column as credit and debit', async () => {
     const text = [
       'A,B,C,D',
@@ -708,6 +735,37 @@ describe('the exports of other money apps', () => {
       value: '-67.00',
       labels: ['Split', 'yay'],
     })
+  })
+
+  it('reads a Wallet export, signed by the kind of row, with its transfers and notes', async () => {
+    const text = [
+      'account;category;currency;amount;ref_currency_amount;type;payment_type;note;date;transfer;payee;labels',
+      'Main;Transfer, withdraw;CHF;100;107.42159980676713;Income;Cash;;2026-12-20T21:54:02.000Z;true;;',
+      'Food;Transfer, withdraw;CHF;100;107.42159980676713;Expense;Cash;;2026-12-20T21:54:02.000Z;true;;',
+      'Food;Groceries;CHF;1.4;1.5;Expense;Transfer;Migros M Hauptbahnhof Zur;2026-12-17T08:36:18.045Z;false;;',
+    ].join('\n')
+    const sheet = await onlySheet(utf8(text), 'wallet_records.csv')
+    const rows = readRows(sheet, detected(sheet))
+
+    expect(rows).toMatchObject([
+      {
+        account: 'Main',
+        category: null,
+        value: '100',
+        transfer: true,
+        datetime: new Date(Date.UTC(2026, 11, 20, 21, 54, 2)),
+      },
+      { account: 'Food', category: null, value: '-100', transfer: true },
+      {
+        account: 'Food',
+        category: 'Groceries',
+        currency: 'CHF',
+        value: '-1.4',
+        description: 'Migros M Hauptbahnhof Zur',
+        transfer: false,
+        datetime: new Date(Date.UTC(2026, 11, 17, 8, 36, 18)),
+      },
+    ])
   })
 })
 

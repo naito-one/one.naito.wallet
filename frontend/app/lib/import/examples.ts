@@ -25,7 +25,9 @@ export function payeeExample(
 }
 
 /**
- * Get the first row without a category in the file that the automatic categories book elsewhere than under Missing, with that category. Null without such a row
+ * Get the first row the automatic categories file under a category other than Missing, with that category. Null without such a row
+ *
+ * Rows with a category of their own and transfers keep their category, so they never count
  *
  * We read the rows with the payee taken out of the description, whatever `settings.cleanText` says, so the example stays the same while the user toggles it
  */
@@ -36,7 +38,7 @@ export function categoryExample(
   missingId: string,
 ): { row: SourceRow; categoryId: string } | null {
   for (const row of readRows(sheet, { ...settings, cleanText: true })) {
-    if (row.category || row.value === null) {
+    if (row.category || row.transfer || row.value === null) {
       continue
     }
     const categoryId = categorise({ ...row, value: row.value })

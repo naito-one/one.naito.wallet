@@ -4255,6 +4255,7 @@ export default {
         labels: 'Labels',
         currency: 'Currency',
         kind: 'Income or expense',
+        transfer: 'Transfer',
       },
       /**
        * Heading above the fields saying how to read the file: which rows are headers, and how it writes dates and numbers

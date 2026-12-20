@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { payeeExample } from './examples'
+import { categoryExample, payeeExample } from './examples'
 import { analyseSheet, readSheets } from './sheet'
 
 describe('the example of finding the payee', () => {
@@ -43,5 +43,34 @@ describe('the example of finding the payee', () => {
 
     expect(example?.off.payee).toBeNull()
     expect(example?.on.payee).toBeTruthy()
+  })
+})
+
+describe('the example of picking categories automatically', () => {
+  it('never shows a transfer, which goes under Transfers whatever the automatic categories say', async () => {
+    const csv = [
+      'account;category;currency;amount;type;date;transfer',
+      'Main;Transfer, withdraw;CHF;100;Income;2026-12-20T21:54:02.000Z;true',
+      'Food;Transfer, withdraw;CHF;100;Expense;2026-12-20T21:54:02.000Z;true',
+    ].join('\n')
+    const [sheet] = await readSheets(
+      new TextEncoder().encode(csv),
+      'wallet.csv',
+    )
+    const layout = analyseSheet(sheet!)
+
+    const example = categoryExample(
+      sheet!,
+      {
+        ...layout,
+        dateOrder: layout.dateOrder!,
+        decimal: layout.decimal!,
+        cleanText: true,
+      },
+      () => 'income',
+      'missing',
+    )
+
+    expect(example).toBeNull()
   })
 })

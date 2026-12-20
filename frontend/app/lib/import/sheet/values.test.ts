@@ -84,6 +84,23 @@ describe('dates', () => {
     expect(parseDate(text, order)).toEqual(date)
   })
 
+  it.each([
+    ['2026-12-17T08:36:18.045Z', Date.UTC(2026, 11, 17, 8, 36, 18)],
+    ['2026-12-17T09:36:18+01:00', Date.UTC(2026, 11, 17, 8, 36, 18)],
+    ['2026-12-17 03:36-0500', Date.UTC(2026, 11, 17, 8, 36)],
+    ['17.12.2026 09:36 +01:00', Date.UTC(2026, 11, 17, 8, 36)],
+    ['2026-12-17 03:36-05', Date.UTC(2026, 11, 17, 8, 36)],
+  ])('reads %s in the time zone it gives', (text, moment) => {
+    expect(parseDate(text, 'dmy')?.getTime()).toBe(moment)
+  })
+
+  it('refuses a time zone that does not exist', () => {
+    expect(parseDate('2026-12-17T08:36+24:00', 'dmy')).toBeNull()
+    expect(parseDate('2026-12-17T08:36+01:60', 'dmy')).toBeNull()
+    expect(parseDate('2026-02-30T08:36Z', 'dmy')).toBeNull()
+    expect(parseDate('2026-12-17T08:36Z30', 'dmy')).toBeNull()
+  })
+
   it('refuses a date that does not exist', () => {
     expect(parseDate('31.02.2026', 'dmy')).toBeNull()
     expect(parseDate('13/13/2026', 'mdy')).toBeNull()

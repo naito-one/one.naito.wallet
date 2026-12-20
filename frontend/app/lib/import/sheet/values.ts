@@ -169,7 +169,8 @@ function monthNamed(name: string): number | null {
   return months.size === 1 ? [...months][0]! : null
 }
 
-const TIME = String.raw`(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?)?`
+// with a time zone, either Z or an offset like +01:00, the date is an exact moment rather than a local time
+const TIME = String.raw`(?:[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?(?:\s*(?:(Z)|([+-])(\d{2}):?(\d{2})?))?)?`
 const YEAR_FIRST = new RegExp(
   String.raw`^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})${TIME}$`,
 )
@@ -187,8 +188,9 @@ function fullYear(year: string): number {
 }
 
 /**
- * Build the local date of these parts
+ * Build the date from these parts. It is in local time unless the parts include a time zone
  *
+ * @param time Hours, minutes and seconds, then the time zone: `Z`, or the sign, hours and minutes of an offset
  * @returns null if the date does not exist, such as February 31st
  */
 function localDate(
@@ -197,23 +199,40 @@ function localDate(
   day: number,
   time: (string | undefined)[] = [],
 ): Date | null {
-  const [hours = 0, minutes = 0, seconds = 0] = time.map((part) =>
-    part === undefined ? 0 : Number(part),
-  )
-  const date = new Date(year, month - 1, day, hours, minutes, seconds)
-  // we don't compare the hour. a time skipped by daylight saving time moves to the next hour, and some zones skip midnight
+  const [
+    hours = 0,
+    minutes = 0,
+    seconds = 0,
+    ,
+    ,
+    zoneHours = 0,
+    zoneMinutes = 0,
+  ] = time.map((part) => Number(part ?? 0))
+  const [, , , utc, sign] = time
   const exists =
-    date.getFullYear() === year &&
-    date.getMonth() === month - 1 &&
-    date.getDate() === day &&
+    month >= 1 &&
+    month <= 12 &&
+    new Date(Date.UTC(year, month - 1, day)).getUTCDate() === day &&
     hours < 24 &&
     minutes < 60 &&
-    seconds < 60
-  return exists ? date : null
+    seconds < 60 &&
+    zoneHours <= 14 &&
+    zoneMinutes < 60
+  if (!exists) {
+    return null
+  }
+  if (!utc && !sign) {
+    // a time skipped by daylight saving time moves to the next hour
+    return new Date(year, month - 1, day, hours, minutes, seconds)
+  }
+  const offset = (sign === '-' ? -1 : 1) * (zoneHours * 60 + zoneMinutes)
+  return new Date(
+    Date.UTC(year, month - 1, day, hours, minutes - offset, seconds),
+  )
 }
 
 /**
- * Read the local date and time in `cell`
+ * Read the date and time in `cell`. It is in local time unless the cell gives a time zone
  *
  * @param order Order of a date written with numbers only. A year written first always reads as year, month, day
  * @returns null if the cell holds no date, or a date that does not exist

@@ -1451,6 +1451,33 @@ describe('transfers and subcategories in a spreadsheet', () => {
     expect(reviewed.rows[1]!.categoryId).toBe(category('Transfers'))
   })
 
+  it('pairs two transfers between accounts of different currencies, whatever their amounts', async () => {
+    await seedWallet()
+    const reviewed = await review([
+      transfer({ account: 'Banque', currency: 'CHF', value: '-100' }),
+      transfer({ account: 'Revolut', currency: 'EUR', value: '107.42' }),
+    ])
+
+    expect(
+      reviewed.rows.map((one) => one.records.map((record) => record.value)),
+    ).toEqual([['-100', '107.42']])
+  })
+
+  it('keeps two transfers in different currencies apart when they happened at different moments', async () => {
+    await seedWallet()
+    const reviewed = await review([
+      transfer({ account: 'Banque', currency: 'CHF', value: '-100' }),
+      transfer({
+        account: 'Revolut',
+        currency: 'EUR',
+        value: '50',
+        datetime: new Date(2026, 10, 4),
+      }),
+    ])
+
+    expect(reviewed.rows).toHaveLength(2)
+  })
+
   it('takes a row the user filed under Transfers as a transfer', async () => {
     await seedWallet()
     const reviewed = await review(

@@ -1,7 +1,9 @@
 import {
   headerMeanings,
+  KINDS,
   ROLES,
   words,
+  YES_NO,
   type HeaderMeaning,
   type Role,
 } from './keywords'
@@ -133,6 +135,14 @@ function isCurrencyName(cell: Cell): boolean {
   return typeof cell === 'string' && /^\D{1,10}$/u.test(cell.trim())
 }
 
+function isKind(cell: Cell): boolean {
+  return typeof cell === 'string' && KINDS.has(words(cell).join(' '))
+}
+
+function isYesNo(cell: Cell): boolean {
+  return YES_NO.has(words(String(cell)).join(' '))
+}
+
 function isText(cell: Cell): boolean {
   return typeof cell === 'string' && !isAmount(cell) && !isDate(cell)
 }
@@ -173,6 +183,8 @@ function fits(meaning: HeaderMeaning, cells: Cell[]): boolean {
       return share(cells, isCurrencyName) >= CONFIRMS
     case 'kind':
       return share(cells, isText) >= CONFIRMS
+    case 'transfer':
+      return share(cells, isYesNo) >= CONFIRMS
     default:
       return true
   }
@@ -257,6 +269,8 @@ function assignRoles(
       roles[c] = 'date'
     } else if (free('currency') && has(c, isCurrency)) {
       roles[c] = 'currency'
+    } else if (free('kind') && has(c, isKind)) {
+      roles[c] = 'kind'
     }
   }
   const amounts = indexes.filter(
@@ -404,6 +418,8 @@ export function fittingRoles(sheet: Sheet, header: number): Role[][] {
           return fit(isAmount)
         case 'currency':
           return fit(isCurrencyName)
+        case 'transfer':
+          return fit(isYesNo)
         default:
           return fit(isText)
       }

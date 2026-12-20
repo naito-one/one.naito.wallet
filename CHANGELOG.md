@@ -49,6 +49,7 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - When your account no longer exists or you were logged out, the app no longer also says the wallet or page you were on doesn't exist
 - Importing from Wallet by BudgetBakers keeps the payee of planned payments
 - Pickers, such as a budget's period or a record's recurrence, don't cut their labels on small screens
+- Importing the CSV export of BudgetBakers reads its dates, notes and transfers, and imports expenses as expenses instead of income
 
 ### Removed
 

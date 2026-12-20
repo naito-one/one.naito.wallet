@@ -1152,7 +1152,7 @@ export async function reviewSheet(
 /**
  * Get the rows of a spreadsheet as drafts, the two records of a transfer in one draft
  *
- * Two rows naming each other's account are a transfer, when one takes the money out and the other puts it in. Two transfers of the same amount in and out of different accounts are too, for a file that never names the other account. Either way they are at most `DUPLICATE_WINDOW` apart, pairs of opposite amounts first, then the nearest. A transfer to an account without a matching row gets a counterpart in that account. A transfer without another account stays alone
+ * Two rows naming each other's account are a transfer, when one takes the money out and the other puts it in. In a file that never names the other account, two transfers in and out of different accounts are a transfer when their amounts are opposite. When the file writes them in different currencies, they must happen at the same moment instead. All pairs are at most `DUPLICATE_WINDOW` apart, pairs of opposite amounts first, then the nearest. A transfer to an account without a matching row gets a counterpart in that account. A transfer without another account stays alone
  *
  * A row is a transfer when the file says so, or when the user mapped its category to the wallet's Transfers category. Its records go under that category
  *
@@ -1204,7 +1204,11 @@ function sheetDrafts(
         (b.toAccount ?? accountOf(a)) === accountOf(a)
       )
     }
-    return opposite(a, b)
+    // two currencies have no amounts to match, so the two halves must be written at the same moment
+    const converted =
+      Boolean(a.currency && b.currency && a.currency !== b.currency) &&
+      a.datetime!.getTime() === b.datetime!.getTime()
+    return converted || opposite(a, b)
   }
   const candidates = rows.flatMap((row, i) =>
     isTransfer[i] && row.datetime && row.value !== null ? [i] : [],

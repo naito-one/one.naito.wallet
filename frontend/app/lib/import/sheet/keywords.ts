@@ -1,7 +1,7 @@
 import { fold } from './values'
 
 /**
- * What a column holds. `credit` and `debit` hold the money in and out of a bank that splits the amount in two columns. `kind` tells income, expense and transfers apart, for a file that writes every amount positive
+ * What a column holds. `credit` and `debit` hold the money in and out of a bank that splits the amount in two columns. `kind` tells income, expense and transfers apart, for a file that writes every amount positive. `transfer` tells whether the row is a transfer
  */
 export const ROLES = [
   'ignore',
@@ -17,6 +17,7 @@ export const ROLES = [
   'labels',
   'currency',
   'kind',
+  'transfer',
 ] as const
 
 export type Role = (typeof ROLES)[number]
@@ -153,6 +154,7 @@ const KEYWORDS: Record<HeaderMeaning, string[]> = {
     'description',
     'details',
     'memo',
+    'note',
     'notes',
     'narrative',
     'text',
@@ -212,6 +214,7 @@ const KEYWORDS: Record<HeaderMeaning, string[]> = {
   ],
   // a bank's Type column holds values like CARD_PAYMENT, so we only accept a header with both income and expense in it
   kind: ['income expense'],
+  transfer: ['transfer'],
   labels: [
     'labels',
     'label',
@@ -239,6 +242,29 @@ const KEYWORDS: Record<HeaderMeaning, string[]> = {
     'waluta',
   ],
 }
+
+/**
+ * Sign of the amount and whether the row is a transfer, by value of the `kind` column. Each key is the value's `words`, joined by spaces
+ */
+export const KINDS: ReadonlyMap<string, { sign: 1 | -1; transfer: boolean }> =
+  new Map([
+    ['income', { sign: 1, transfer: false }],
+    ['expense', { sign: -1, transfer: false }],
+    ['transfer out', { sign: -1, transfer: true }],
+    ['transfer in', { sign: 1, transfer: true }],
+  ])
+
+/**
+ * Meaning of each value of a `transfer` column, by its `words`. True for a transfer, false for any other row
+ */
+export const YES_NO: ReadonlyMap<string, boolean> = new Map([
+  ['true', true],
+  ['yes', true],
+  ['1', true],
+  ['false', false],
+  ['no', false],
+  ['0', false],
+])
 
 /**
  * Split `text` into words without accents and in lowercase
