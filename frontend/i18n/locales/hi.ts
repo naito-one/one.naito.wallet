@@ -2514,26 +2514,6 @@ export default {
        */
       createDebtAndPlanned: 'उधार और नियोजित भुगतान बनाएँ',
       /**
-       * Label of the account a transfer takes money from
-       */
-      fromAccount: 'इस खाते से',
-      /**
-       * Label of the account a transfer puts money into
-       */
-      toAccount: 'इस खाते में',
-      /**
-       * Label of the amount arriving on the other account of a transfer between accounts of different currencies
-       */
-      toAmount: 'प्राप्त राशि',
-      /**
-       * Label of the exchange rate of a transfer between accounts of different currencies: how much arrives for one unit sent. Changing it doesn't change the rate of the accounts
-       */
-      transferRate: 'विनिमय दर',
-      /**
-       * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
-       */
-      sameSide: 'ट्रांसफ़र का दूसरा पक्ष होना चाहिए',
-      /**
        * Placeholder of the payee field of the record form
        */
       payeePlaceholder: 'किराना लिमिटेड',
@@ -2541,10 +2521,6 @@ export default {
        * Placeholder of the description field of the record form
        */
       descriptionPlaceholder: 'महीने का किराना',
-      /**
-       * Label of the field holding when a record happened
-       */
-      datetime: 'तारीख़ और समय',
       /**
        * Label of the button deleting a record, and title of the modal confirming it
        */
@@ -2567,6 +2543,69 @@ export default {
        */
       deleteFailed: 'रिकॉर्ड हटाया नहीं जा सका',
       /**
+       * Title of the toast explaining why a new start date was refused
+       */
+      badStartDateTitle: 'यह शुरुआती तारीख़ इस्तेमाल नहीं हो सकती',
+      /**
+       * Description of the toast explaining why a new start date was refused
+       */
+      badStartDateHelp:
+        'शुरुआती तारीख़ बदलने पर उसके बाद के हर भुगतान की दोबारा योजना बनती है, इसलिए वह दर्ज हो चुके आख़िरी भुगतान के बाद की होनी चाहिए। जो दर्ज हो चुका है, उसमें कुछ नहीं बदलता।',
+      /**
+       * Title of the form while a planned payment is being edited
+       */
+      editPlanned: 'नियोजित भुगतान संपादित करें',
+      /**
+       * Title of the form while one payment of a planned payment is being turned into a record
+       */
+      validate: 'यह भुगतान रिकॉर्ड करें',
+      /**
+       * Title of the form, and label of the button opening it, when the next payment of a planned payment that validates itself is turned into a record before its date
+       */
+      validateEarly: 'यह भुगतान पहले दर्ज करें',
+      /**
+       * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
+       */
+      pastTitle: 'यह तारीख़ बीत चुकी है',
+      /**
+       * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
+       */
+      pastWarning:
+        'आपकी चुनी तारीख़ बीत चुकी है, इसलिए यह नियोजित न होकर सामान्य प्रविष्टि के रूप में दर्ज होगा। तारीख़ बदलने के लिए रद्द करें।',
+      /**
+       * Title of the modal shown when an entry added from a budget is dated outside that budget, so the budget doesn't count it
+       */
+      outsideBudgetTitle: 'बजट से बाहर',
+      /**
+       * Paragraph of the modal shown when an entry added from a budget is dated outside that budget
+       */
+      outsideBudgetWarning:
+        'आपकी चुनी तारीख़ बजट शुरू होने से पहले या उसके ख़त्म होने के बाद है, इसलिए बजट इस प्रविष्टि को नहीं गिनेगा। तारीख़ बदलने के लिए रद्द करें।',
+      /**
+       * Title of the modal shown when a new record is dated in the future, so it is planned instead of recorded
+       */
+      futureTitle: 'यह तारीख़ भविष्य में है',
+      /**
+       * Paragraph of the modal shown when a new record is dated in the future, so it is planned instead of recorded
+       */
+      futureWarning:
+        'आपकी चुनी तारीख़ भविष्य में है, इसलिए यह रिकॉर्ड न होकर नियोजित भुगतान होगा। तारीख़ बदलने के लिए रद्द करें।',
+      /**
+       * Paragraph of the modal confirming the deletion of a planned payment, where the records it already produced stay
+       */
+      deletePlannedWarning:
+        'यह नियोजित भुगतान इस वॉलेट वाले हर डिवाइस पर हटा दिया जाएगा। इससे दर्ज हो चुकी प्रविष्टियाँ रखी जाएँगी।',
+      /**
+       * Label of the button deleting a planned payment, and title of the modal confirming it
+       */
+      deletePlanned: 'नियोजित भुगतान हटाएँ',
+      /**
+       * Title of the error notification shown when the planned payment could not be deleted
+       */
+      deletePlannedFailed: 'नियोजित भुगतान हटाया नहीं जा सका',
+    },
+    recordFormKinds: {
+      /**
        * Label of the field choosing whether the entry is money coming in, money going out, or money moving between two accounts
        */
       kind: 'रिकॉर्ड का प्रकार बदलें',
@@ -2588,6 +2627,36 @@ export default {
          */
         settle: 'चुकता करें',
       },
+    },
+    recordFormAmounts: {
+      /**
+       * Label of the amount arriving on the other account of a transfer between accounts of different currencies
+       */
+      toAmount: 'प्राप्त राशि',
+      /**
+       * Label of the exchange rate of a transfer between accounts of different currencies: how much arrives for one unit sent. Changing it doesn't change the rate of the accounts
+       */
+      transferRate: 'विनिमय दर',
+    },
+    recordFormSides: {
+      /**
+       * Label of the account a transfer takes money from
+       */
+      fromAccount: 'इस खाते से',
+      /**
+       * Label of the account a transfer puts money into
+       */
+      toAccount: 'इस खाते में',
+      /**
+       * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
+       */
+      sameSide: 'ट्रांसफ़र का दूसरा पक्ष होना चाहिए',
+    },
+    recordFormSchedule: {
+      /**
+       * Label of the field holding when a record happened
+       */
+      datetime: 'तारीख़ और समय',
       /**
        * Option of the recurrence dropdown making an entry a normal one-time entry
        */
@@ -2647,15 +2716,8 @@ export default {
        * Message shown under the start date field of a planned payment when the new start date would fall on or before a payment that was already recorded
        */
       badStartDate: 'अमान्य तारीख़ और समय',
-      /**
-       * Title of the toast explaining why a new start date was refused
-       */
-      badStartDateTitle: 'यह शुरुआती तारीख़ इस्तेमाल नहीं हो सकती',
-      /**
-       * Description of the toast explaining why a new start date was refused
-       */
-      badStartDateHelp:
-        'शुरुआती तारीख़ बदलने पर उसके बाद के हर भुगतान की दोबारा योजना बनती है, इसलिए वह दर्ज हो चुके आख़िरी भुगतान के बाद की होनी चाहिए। जो दर्ज हो चुका है, उसमें कुछ नहीं बदलता।',
+    },
+    recordFormDebt: {
       /**
        * Label of the button that books the entry on a debt, as money lent to or borrowed from someone, and title of the modal listing the debts to pick from
        */
@@ -2680,58 +2742,6 @@ export default {
        * Label of the button that takes the entry off the debt it is booked on, leaving the entry as it is
        */
       unlinkDebt: 'उधार से हटाएँ',
-      /**
-       * Title of the form while a planned payment is being edited
-       */
-      editPlanned: 'नियोजित भुगतान संपादित करें',
-      /**
-       * Title of the form while one payment of a planned payment is being turned into a record
-       */
-      validate: 'यह भुगतान रिकॉर्ड करें',
-      /**
-       * Title of the form, and label of the button opening it, when the next payment of a planned payment that validates itself is turned into a record before its date
-       */
-      validateEarly: 'यह भुगतान पहले दर्ज करें',
-      /**
-       * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
-       */
-      pastTitle: 'यह तारीख़ बीत चुकी है',
-      /**
-       * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
-       */
-      pastWarning:
-        'आपकी चुनी तारीख़ बीत चुकी है, इसलिए यह नियोजित न होकर सामान्य प्रविष्टि के रूप में दर्ज होगा। तारीख़ बदलने के लिए रद्द करें।',
-      /**
-       * Title of the modal shown when an entry added from a budget is dated outside that budget, so the budget doesn't count it
-       */
-      outsideBudgetTitle: 'बजट से बाहर',
-      /**
-       * Paragraph of the modal shown when an entry added from a budget is dated outside that budget
-       */
-      outsideBudgetWarning:
-        'आपकी चुनी तारीख़ बजट शुरू होने से पहले या उसके ख़त्म होने के बाद है, इसलिए बजट इस प्रविष्टि को नहीं गिनेगा। तारीख़ बदलने के लिए रद्द करें।',
-      /**
-       * Title of the modal shown when a new record is dated in the future, so it is planned instead of recorded
-       */
-      futureTitle: 'यह तारीख़ भविष्य में है',
-      /**
-       * Paragraph of the modal shown when a new record is dated in the future, so it is planned instead of recorded
-       */
-      futureWarning:
-        'आपकी चुनी तारीख़ भविष्य में है, इसलिए यह रिकॉर्ड न होकर नियोजित भुगतान होगा। तारीख़ बदलने के लिए रद्द करें।',
-      /**
-       * Paragraph of the modal confirming the deletion of a planned payment, where the records it already produced stay
-       */
-      deletePlannedWarning:
-        'यह नियोजित भुगतान इस वॉलेट वाले हर डिवाइस पर हटा दिया जाएगा। इससे दर्ज हो चुकी प्रविष्टियाँ रखी जाएँगी।',
-      /**
-       * Label of the button deleting a planned payment, and title of the modal confirming it
-       */
-      deletePlanned: 'नियोजित भुगतान हटाएँ',
-      /**
-       * Title of the error notification shown when the planned payment could not be deleted
-       */
-      deletePlannedFailed: 'नियोजित भुगतान हटाया नहीं जा सका',
     },
     recordShares: {
       /**

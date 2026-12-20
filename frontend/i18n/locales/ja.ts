@@ -2508,26 +2508,6 @@ export default {
        */
       createDebtAndPlanned: '債務と予定支払いを作成',
       /**
-       * Label of the account a transfer takes money from
-       */
-      fromAccount: '振替元の口座',
-      /**
-       * Label of the account a transfer puts money into
-       */
-      toAccount: '振替先の口座',
-      /**
-       * Label of the amount arriving on the other account of a transfer between accounts of different currencies
-       */
-      toAmount: '受取金額',
-      /**
-       * Label of the exchange rate of a transfer between accounts of different currencies: how much arrives for one unit sent. Changing it doesn't change the rate of the accounts
-       */
-      transferRate: '為替レート',
-      /**
-       * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
-       */
-      sameSide: '振替の反対側を選んでください',
-      /**
        * Placeholder of the payee field of the record form
        */
       payeePlaceholder: '食料品店',
@@ -2535,10 +2515,6 @@ export default {
        * Placeholder of the description field of the record form
        */
       descriptionPlaceholder: '月々の食料品',
-      /**
-       * Label of the field holding when a record happened
-       */
-      datetime: '日時',
       /**
        * Label of the button deleting a record, and title of the modal confirming it
        */
@@ -2562,6 +2538,69 @@ export default {
        */
       deleteFailed: '記録を削除できませんでした',
       /**
+       * Title of the toast explaining why a new start date was refused
+       */
+      badStartDateTitle: 'この開始日は使用できません',
+      /**
+       * Description of the toast explaining why a new start date was refused
+       */
+      badStartDateHelp:
+        '開始日を動かすと、それ以降のすべての支払いが再計画されるため、記録済みの最後の支払いより後にする必要があります。記録済みの内容は変更されません。',
+      /**
+       * Title of the form while a planned payment is being edited
+       */
+      editPlanned: '予定支払いを編集',
+      /**
+       * Title of the form while one payment of a planned payment is being turned into a record
+       */
+      validate: 'この支払いを記録',
+      /**
+       * Title of the form, and label of the button opening it, when the next payment of a planned payment that validates itself is turned into a record before its date
+       */
+      validateEarly: 'この支払いを早めに記録',
+      /**
+       * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
+       */
+      pastTitle: 'この日付は過ぎています',
+      /**
+       * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
+       */
+      pastWarning:
+        '選択した日付は過ぎているため、予定ではなく通常の記録として保存されます。日付を変更するにはキャンセルしてください。',
+      /**
+       * Title of the modal shown when an entry added from a budget is dated outside that budget, so the budget doesn't count it
+       */
+      outsideBudgetTitle: '予算の期間外',
+      /**
+       * Paragraph of the modal shown when an entry added from a budget is dated outside that budget
+       */
+      outsideBudgetWarning:
+        '選んだ日付は予算の開始前または終了後なので、予算には集計されません。日付を変更するにはキャンセルしてください。',
+      /**
+       * Title of the modal shown when a new record is dated in the future, so it is planned instead of recorded
+       */
+      futureTitle: 'この日付は未来です',
+      /**
+       * Paragraph of the modal shown when a new record is dated in the future, so it is planned instead of recorded
+       */
+      futureWarning:
+        '選んだ日付は未来なので、記録ではなく予定支払いとして保存されます。日付を変更するにはキャンセルしてください。',
+      /**
+       * Paragraph of the modal confirming the deletion of a planned payment, where the records it already produced stay
+       */
+      deletePlannedWarning:
+        'この予定支払いは、このウォレットを持つすべてのデバイスで削除されます。作成済みの記録は残ります。',
+      /**
+       * Label of the button deleting a planned payment, and title of the modal confirming it
+       */
+      deletePlanned: '予定支払いを削除',
+      /**
+       * Title of the error notification shown when the planned payment could not be deleted
+       */
+      deletePlannedFailed: '予定支払いを削除できませんでした',
+    },
+    recordFormKinds: {
+      /**
        * Label of the field choosing whether the entry is money coming in, money going out, or money moving between two accounts
        */
       kind: '記録の種類を切り替え',
@@ -2583,6 +2622,36 @@ export default {
          */
         settle: '精算',
       },
+    },
+    recordFormAmounts: {
+      /**
+       * Label of the amount arriving on the other account of a transfer between accounts of different currencies
+       */
+      toAmount: '受取金額',
+      /**
+       * Label of the exchange rate of a transfer between accounts of different currencies: how much arrives for one unit sent. Changing it doesn't change the rate of the accounts
+       */
+      transferRate: '為替レート',
+    },
+    recordFormSides: {
+      /**
+       * Label of the account a transfer takes money from
+       */
+      fromAccount: '振替元の口座',
+      /**
+       * Label of the account a transfer puts money into
+       */
+      toAccount: '振替先の口座',
+      /**
+       * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
+       */
+      sameSide: '振替の反対側を選んでください',
+    },
+    recordFormSchedule: {
+      /**
+       * Label of the field holding when a record happened
+       */
+      datetime: '日時',
       /**
        * Option of the recurrence dropdown making an entry a normal one-time entry
        */
@@ -2642,15 +2711,8 @@ export default {
        * Message shown under the start date field of a planned payment when the new start date would fall on or before a payment that was already recorded
        */
       badStartDate: '無効な日時です',
-      /**
-       * Title of the toast explaining why a new start date was refused
-       */
-      badStartDateTitle: 'この開始日は使用できません',
-      /**
-       * Description of the toast explaining why a new start date was refused
-       */
-      badStartDateHelp:
-        '開始日を動かすと、それ以降のすべての支払いが再計画されるため、記録済みの最後の支払いより後にする必要があります。記録済みの内容は変更されません。',
+    },
+    recordFormDebt: {
       /**
        * Label of the button that books the entry on a debt, as money lent to or borrowed from someone, and title of the modal listing the debts to pick from
        */
@@ -2675,58 +2737,6 @@ export default {
        * Label of the button that takes the entry off the debt it is booked on, leaving the entry as it is
        */
       unlinkDebt: '債務のリンクを解除',
-      /**
-       * Title of the form while a planned payment is being edited
-       */
-      editPlanned: '予定支払いを編集',
-      /**
-       * Title of the form while one payment of a planned payment is being turned into a record
-       */
-      validate: 'この支払いを記録',
-      /**
-       * Title of the form, and label of the button opening it, when the next payment of a planned payment that validates itself is turned into a record before its date
-       */
-      validateEarly: 'この支払いを早めに記録',
-      /**
-       * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
-       */
-      pastTitle: 'この日付は過ぎています',
-      /**
-       * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
-       */
-      pastWarning:
-        '選択した日付は過ぎているため、予定ではなく通常の記録として保存されます。日付を変更するにはキャンセルしてください。',
-      /**
-       * Title of the modal shown when an entry added from a budget is dated outside that budget, so the budget doesn't count it
-       */
-      outsideBudgetTitle: '予算の期間外',
-      /**
-       * Paragraph of the modal shown when an entry added from a budget is dated outside that budget
-       */
-      outsideBudgetWarning:
-        '選んだ日付は予算の開始前または終了後なので、予算には集計されません。日付を変更するにはキャンセルしてください。',
-      /**
-       * Title of the modal shown when a new record is dated in the future, so it is planned instead of recorded
-       */
-      futureTitle: 'この日付は未来です',
-      /**
-       * Paragraph of the modal shown when a new record is dated in the future, so it is planned instead of recorded
-       */
-      futureWarning:
-        '選んだ日付は未来なので、記録ではなく予定支払いとして保存されます。日付を変更するにはキャンセルしてください。',
-      /**
-       * Paragraph of the modal confirming the deletion of a planned payment, where the records it already produced stay
-       */
-      deletePlannedWarning:
-        'この予定支払いは、このウォレットを持つすべてのデバイスで削除されます。作成済みの記録は残ります。',
-      /**
-       * Label of the button deleting a planned payment, and title of the modal confirming it
-       */
-      deletePlanned: '予定支払いを削除',
-      /**
-       * Title of the error notification shown when the planned payment could not be deleted
-       */
-      deletePlannedFailed: '予定支払いを削除できませんでした',
     },
     recordShares: {
       /**

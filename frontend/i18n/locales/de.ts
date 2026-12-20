@@ -2532,26 +2532,6 @@ export default {
        */
       createDebtAndPlanned: 'Schuld und geplante Zahlung erstellen',
       /**
-       * Label of the account a transfer takes money from
-       */
-      fromAccount: 'Vom Konto',
-      /**
-       * Label of the account a transfer puts money into
-       */
-      toAccount: 'Auf Konto',
-      /**
-       * Label of the amount arriving on the other account of a transfer between accounts of different currencies
-       */
-      toAmount: 'Erhaltener Betrag',
-      /**
-       * Label of the exchange rate of a transfer between accounts of different currencies: how much arrives for one unit sent. Changing it doesn't change the rate of the accounts
-       */
-      transferRate: 'Wechselkurs',
-      /**
-       * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
-       */
-      sameSide: 'Muss die andere Seite der Umbuchung sein',
-      /**
        * Placeholder of the payee field of the record form
        */
       payeePlaceholder: 'Lebensmittel AG',
@@ -2559,10 +2539,6 @@ export default {
        * Placeholder of the description field of the record form
        */
       descriptionPlaceholder: 'Monatseinkauf',
-      /**
-       * Label of the field holding when a record happened
-       */
-      datetime: 'Datum und Uhrzeit',
       /**
        * Label of the button deleting a record, and title of the modal confirming it
        */
@@ -2586,6 +2562,69 @@ export default {
        */
       deleteFailed: 'Buchung konnte nicht gelöscht werden',
       /**
+       * Title of the toast explaining why a new start date was refused
+       */
+      badStartDateTitle: 'Dieses Startdatum kann nicht verwendet werden',
+      /**
+       * Description of the toast explaining why a new start date was refused
+       */
+      badStartDateHelp:
+        'Das Verschieben des Startdatums plant alle Zahlungen danach neu, es muss daher nach der letzten bereits gebuchten Zahlung liegen. Bereits Gebuchtes wird nicht geändert.',
+      /**
+       * Title of the form while a planned payment is being edited
+       */
+      editPlanned: 'Geplante Zahlung bearbeiten',
+      /**
+       * Title of the form while one payment of a planned payment is being turned into a record
+       */
+      validate: 'Diese Zahlung buchen',
+      /**
+       * Title of the form, and label of the button opening it, when the next payment of a planned payment that validates itself is turned into a record before its date
+       */
+      validateEarly: 'Diese Zahlung vorzeitig buchen',
+      /**
+       * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
+       */
+      pastTitle: 'Dieses Datum liegt in der Vergangenheit',
+      /**
+       * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
+       */
+      pastWarning:
+        'Das gewählte Datum liegt in der Vergangenheit, daher wird dies als normale Buchung statt als geplante Zahlung erfasst. Brechen Sie ab, um das Datum zu ändern.',
+      /**
+       * Title of the modal shown when an entry added from a budget is dated outside that budget, so the budget doesn't count it
+       */
+      outsideBudgetTitle: 'Außerhalb des Budgets',
+      /**
+       * Paragraph of the modal shown when an entry added from a budget is dated outside that budget
+       */
+      outsideBudgetWarning:
+        'Das gewählte Datum liegt vor dem Beginn oder nach dem Ende des Budgets, daher zählt das Budget diesen Eintrag nicht. Brechen Sie ab, um das Datum zu ändern.',
+      /**
+       * Title of the modal shown when a new record is dated in the future, so it is planned instead of recorded
+       */
+      futureTitle: 'Dieses Datum liegt in der Zukunft',
+      /**
+       * Paragraph of the modal shown when a new record is dated in the future, so it is planned instead of recorded
+       */
+      futureWarning:
+        'Das gewählte Datum liegt in der Zukunft, daher wird dies als geplante Zahlung statt als Buchung erfasst. Brechen Sie ab, um das Datum zu ändern.',
+      /**
+       * Paragraph of the modal confirming the deletion of a planned payment, where the records it already produced stay
+       */
+      deletePlannedWarning:
+        'Diese geplante Zahlung wird auf jedem Gerät gelöscht, das dieses Wallet hält. Die Buchungen, die sie bereits erzeugt hat, bleiben erhalten.',
+      /**
+       * Label of the button deleting a planned payment, and title of the modal confirming it
+       */
+      deletePlanned: 'Geplante Zahlung löschen',
+      /**
+       * Title of the error notification shown when the planned payment could not be deleted
+       */
+      deletePlannedFailed: 'Geplante Zahlung konnte nicht gelöscht werden',
+    },
+    recordFormKinds: {
+      /**
        * Label of the field choosing whether the entry is money coming in, money going out, or money moving between two accounts
        */
       kind: 'Art der Buchung wechseln',
@@ -2607,6 +2646,36 @@ export default {
          */
         settle: 'Begleichen',
       },
+    },
+    recordFormAmounts: {
+      /**
+       * Label of the amount arriving on the other account of a transfer between accounts of different currencies
+       */
+      toAmount: 'Erhaltener Betrag',
+      /**
+       * Label of the exchange rate of a transfer between accounts of different currencies: how much arrives for one unit sent. Changing it doesn't change the rate of the accounts
+       */
+      transferRate: 'Wechselkurs',
+    },
+    recordFormSides: {
+      /**
+       * Label of the account a transfer takes money from
+       */
+      fromAccount: 'Vom Konto',
+      /**
+       * Label of the account a transfer puts money into
+       */
+      toAccount: 'Auf Konto',
+      /**
+       * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
+       */
+      sameSide: 'Muss die andere Seite der Umbuchung sein',
+    },
+    recordFormSchedule: {
+      /**
+       * Label of the field holding when a record happened
+       */
+      datetime: 'Datum und Uhrzeit',
       /**
        * Option of the recurrence dropdown making an entry a normal one-time entry
        */
@@ -2666,15 +2735,8 @@ export default {
        * Message shown under the start date field of a planned payment when the new start date would fall on or before a payment that was already recorded
        */
       badStartDate: 'Ungültiges Datum und Uhrzeit',
-      /**
-       * Title of the toast explaining why a new start date was refused
-       */
-      badStartDateTitle: 'Dieses Startdatum kann nicht verwendet werden',
-      /**
-       * Description of the toast explaining why a new start date was refused
-       */
-      badStartDateHelp:
-        'Das Verschieben des Startdatums plant alle Zahlungen danach neu, es muss daher nach der letzten bereits gebuchten Zahlung liegen. Bereits Gebuchtes wird nicht geändert.',
+    },
+    recordFormDebt: {
       /**
        * Label of the button that books the entry on a debt, as money lent to or borrowed from someone, and title of the modal listing the debts to pick from
        */
@@ -2701,58 +2763,6 @@ export default {
        * Label of the button that takes the entry off the debt it is booked on, leaving the entry as it is
        */
       unlinkDebt: 'Von Schuld lösen',
-      /**
-       * Title of the form while a planned payment is being edited
-       */
-      editPlanned: 'Geplante Zahlung bearbeiten',
-      /**
-       * Title of the form while one payment of a planned payment is being turned into a record
-       */
-      validate: 'Diese Zahlung buchen',
-      /**
-       * Title of the form, and label of the button opening it, when the next payment of a planned payment that validates itself is turned into a record before its date
-       */
-      validateEarly: 'Diese Zahlung vorzeitig buchen',
-      /**
-       * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
-       */
-      pastTitle: 'Dieses Datum liegt in der Vergangenheit',
-      /**
-       * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
-       */
-      pastWarning:
-        'Das gewählte Datum liegt in der Vergangenheit, daher wird dies als normale Buchung statt als geplante Zahlung erfasst. Brechen Sie ab, um das Datum zu ändern.',
-      /**
-       * Title of the modal shown when an entry added from a budget is dated outside that budget, so the budget doesn't count it
-       */
-      outsideBudgetTitle: 'Außerhalb des Budgets',
-      /**
-       * Paragraph of the modal shown when an entry added from a budget is dated outside that budget
-       */
-      outsideBudgetWarning:
-        'Das gewählte Datum liegt vor dem Beginn oder nach dem Ende des Budgets, daher zählt das Budget diesen Eintrag nicht. Brechen Sie ab, um das Datum zu ändern.',
-      /**
-       * Title of the modal shown when a new record is dated in the future, so it is planned instead of recorded
-       */
-      futureTitle: 'Dieses Datum liegt in der Zukunft',
-      /**
-       * Paragraph of the modal shown when a new record is dated in the future, so it is planned instead of recorded
-       */
-      futureWarning:
-        'Das gewählte Datum liegt in der Zukunft, daher wird dies als geplante Zahlung statt als Buchung erfasst. Brechen Sie ab, um das Datum zu ändern.',
-      /**
-       * Paragraph of the modal confirming the deletion of a planned payment, where the records it already produced stay
-       */
-      deletePlannedWarning:
-        'Diese geplante Zahlung wird auf jedem Gerät gelöscht, das dieses Wallet hält. Die Buchungen, die sie bereits erzeugt hat, bleiben erhalten.',
-      /**
-       * Label of the button deleting a planned payment, and title of the modal confirming it
-       */
-      deletePlanned: 'Geplante Zahlung löschen',
-      /**
-       * Title of the error notification shown when the planned payment could not be deleted
-       */
-      deletePlannedFailed: 'Geplante Zahlung konnte nicht gelöscht werden',
     },
     recordShares: {
       /**

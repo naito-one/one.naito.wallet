@@ -2527,26 +2527,6 @@ export default {
        */
       createDebtAndPlanned: 'Crear deuda y pago programado',
       /**
-       * Label of the account a transfer takes money from
-       */
-      fromAccount: 'Desde la cuenta',
-      /**
-       * Label of the account a transfer puts money into
-       */
-      toAccount: 'A la cuenta',
-      /**
-       * Label of the amount arriving on the other account of a transfer between accounts of different currencies
-       */
-      toAmount: 'Importe recibido',
-      /**
-       * Label of the exchange rate of a transfer between accounts of different currencies: how much arrives for one unit sent. Changing it doesn't change the rate of the accounts
-       */
-      transferRate: 'Tipo de cambio',
-      /**
-       * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
-       */
-      sameSide: 'Debe ser el otro lado de la transferencia',
-      /**
        * Placeholder of the payee field of the record form
        */
       payeePlaceholder: 'Supermercado S.L.',
@@ -2554,10 +2534,6 @@ export default {
        * Placeholder of the description field of the record form
        */
       descriptionPlaceholder: 'Compra mensual',
-      /**
-       * Label of the field holding when a record happened
-       */
-      datetime: 'Fecha y hora',
       /**
        * Label of the button deleting a record, and title of the modal confirming it
        */
@@ -2581,6 +2557,69 @@ export default {
        */
       deleteFailed: 'No se pudo eliminar el registro',
       /**
+       * Title of the toast explaining why a new start date was refused
+       */
+      badStartDateTitle: 'No se puede usar esta fecha de inicio',
+      /**
+       * Description of the toast explaining why a new start date was refused
+       */
+      badStartDateHelp:
+        'Mover la fecha de inicio reprograma todos los pagos posteriores, así que debe ser posterior al último pago ya registrado. No se cambia nada de lo ya registrado.',
+      /**
+       * Title of the form while a planned payment is being edited
+       */
+      editPlanned: 'Editar pago programado',
+      /**
+       * Title of the form while one payment of a planned payment is being turned into a record
+       */
+      validate: 'Registrar este pago',
+      /**
+       * Title of the form, and label of the button opening it, when the next payment of a planned payment that validates itself is turned into a record before its date
+       */
+      validateEarly: 'Registrar este pago antes de tiempo',
+      /**
+       * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
+       */
+      pastTitle: 'Esta fecha ya pasó',
+      /**
+       * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
+       */
+      pastWarning:
+        'La fecha que eligió ya pasó, así que se registrará como una entrada normal en lugar de programarse. Cancele para cambiar la fecha.',
+      /**
+       * Title of the modal shown when an entry added from a budget is dated outside that budget, so the budget doesn't count it
+       */
+      outsideBudgetTitle: 'Fuera del presupuesto',
+      /**
+       * Paragraph of the modal shown when an entry added from a budget is dated outside that budget
+       */
+      outsideBudgetWarning:
+        'La fecha que eligió es anterior al inicio del presupuesto o posterior a su fin, así que el presupuesto no contará este registro. Cancele para cambiar la fecha.',
+      /**
+       * Title of the modal shown when a new record is dated in the future, so it is planned instead of recorded
+       */
+      futureTitle: 'Esta fecha está en el futuro',
+      /**
+       * Paragraph of the modal shown when a new record is dated in the future, so it is planned instead of recorded
+       */
+      futureWarning:
+        'La fecha que eligió está en el futuro, así que esto será un pago programado en lugar de un registro. Cancele para cambiar la fecha.',
+      /**
+       * Paragraph of the modal confirming the deletion of a planned payment, where the records it already produced stay
+       */
+      deletePlannedWarning:
+        'Este pago programado se eliminará en todos los dispositivos que tengan esta cartera. Las entradas que ya registró se conservan.',
+      /**
+       * Label of the button deleting a planned payment, and title of the modal confirming it
+       */
+      deletePlanned: 'Eliminar pago programado',
+      /**
+       * Title of the error notification shown when the planned payment could not be deleted
+       */
+      deletePlannedFailed: 'No se pudo eliminar el pago programado',
+    },
+    recordFormKinds: {
+      /**
        * Label of the field choosing whether the entry is money coming in, money going out, or money moving between two accounts
        */
       kind: 'Cambiar el tipo de registro',
@@ -2602,6 +2641,36 @@ export default {
          */
         settle: 'Saldar',
       },
+    },
+    recordFormAmounts: {
+      /**
+       * Label of the amount arriving on the other account of a transfer between accounts of different currencies
+       */
+      toAmount: 'Importe recibido',
+      /**
+       * Label of the exchange rate of a transfer between accounts of different currencies: how much arrives for one unit sent. Changing it doesn't change the rate of the accounts
+       */
+      transferRate: 'Tipo de cambio',
+    },
+    recordFormSides: {
+      /**
+       * Label of the account a transfer takes money from
+       */
+      fromAccount: 'Desde la cuenta',
+      /**
+       * Label of the account a transfer puts money into
+       */
+      toAccount: 'A la cuenta',
+      /**
+       * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
+       */
+      sameSide: 'Debe ser el otro lado de la transferencia',
+    },
+    recordFormSchedule: {
+      /**
+       * Label of the field holding when a record happened
+       */
+      datetime: 'Fecha y hora',
       /**
        * Option of the recurrence dropdown making an entry a normal one-time entry
        */
@@ -2661,15 +2730,8 @@ export default {
        * Message shown under the start date field of a planned payment when the new start date would fall on or before a payment that was already recorded
        */
       badStartDate: 'Fecha y hora no válidas',
-      /**
-       * Title of the toast explaining why a new start date was refused
-       */
-      badStartDateTitle: 'No se puede usar esta fecha de inicio',
-      /**
-       * Description of the toast explaining why a new start date was refused
-       */
-      badStartDateHelp:
-        'Mover la fecha de inicio reprograma todos los pagos posteriores, así que debe ser posterior al último pago ya registrado. No se cambia nada de lo ya registrado.',
+    },
+    recordFormDebt: {
       /**
        * Label of the button that books the entry on a debt, as money lent to or borrowed from someone, and title of the modal listing the debts to pick from
        */
@@ -2694,58 +2756,6 @@ export default {
        * Label of the button that takes the entry off the debt it is booked on, leaving the entry as it is
        */
       unlinkDebt: 'Desvincular de la deuda',
-      /**
-       * Title of the form while a planned payment is being edited
-       */
-      editPlanned: 'Editar pago programado',
-      /**
-       * Title of the form while one payment of a planned payment is being turned into a record
-       */
-      validate: 'Registrar este pago',
-      /**
-       * Title of the form, and label of the button opening it, when the next payment of a planned payment that validates itself is turned into a record before its date
-       */
-      validateEarly: 'Registrar este pago antes de tiempo',
-      /**
-       * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
-       */
-      pastTitle: 'Esta fecha ya pasó',
-      /**
-       * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
-       */
-      pastWarning:
-        'La fecha que eligió ya pasó, así que se registrará como una entrada normal en lugar de programarse. Cancele para cambiar la fecha.',
-      /**
-       * Title of the modal shown when an entry added from a budget is dated outside that budget, so the budget doesn't count it
-       */
-      outsideBudgetTitle: 'Fuera del presupuesto',
-      /**
-       * Paragraph of the modal shown when an entry added from a budget is dated outside that budget
-       */
-      outsideBudgetWarning:
-        'La fecha que eligió es anterior al inicio del presupuesto o posterior a su fin, así que el presupuesto no contará este registro. Cancele para cambiar la fecha.',
-      /**
-       * Title of the modal shown when a new record is dated in the future, so it is planned instead of recorded
-       */
-      futureTitle: 'Esta fecha está en el futuro',
-      /**
-       * Paragraph of the modal shown when a new record is dated in the future, so it is planned instead of recorded
-       */
-      futureWarning:
-        'La fecha que eligió está en el futuro, así que esto será un pago programado en lugar de un registro. Cancele para cambiar la fecha.',
-      /**
-       * Paragraph of the modal confirming the deletion of a planned payment, where the records it already produced stay
-       */
-      deletePlannedWarning:
-        'Este pago programado se eliminará en todos los dispositivos que tengan esta cartera. Las entradas que ya registró se conservan.',
-      /**
-       * Label of the button deleting a planned payment, and title of the modal confirming it
-       */
-      deletePlanned: 'Eliminar pago programado',
-      /**
-       * Title of the error notification shown when the planned payment could not be deleted
-       */
-      deletePlannedFailed: 'No se pudo eliminar el pago programado',
     },
     recordShares: {
       /**

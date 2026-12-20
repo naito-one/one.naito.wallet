@@ -3092,51 +3092,6 @@ export default {
        */
       createDebtAndPlanned: 'Create debt and planned payment',
       /**
-       * Label of the account a transfer takes money from
-       */
-      fromAccount: 'From account',
-      /**
-       * Label of the account a transfer puts money into
-       */
-      toAccount: 'To account',
-      /**
-       * Label of the amount arriving on the other account of a transfer between accounts of different currencies
-       */
-      toAmount: 'Received amount',
-      /**
-       * Label of the exchange rate of a transfer between accounts of different currencies: how much arrives for one unit sent. Changing it doesn't change the rate of the accounts
-       */
-      transferRate: 'Exchange rate',
-      /**
-       * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
-       */
-      sameSide: 'Must be the other side of the transfer',
-      /**
-       * Message shown under the second side of a transfer when neither side is an account of the wallet the form is open in, such as Outside and an account of another wallet
-       */
-      noWalletSide: 'One side must be an account of this wallet',
-      /**
-       * Message shown under a side of a transfer when the user picks an account of the wallet that holds the transfer's other side, while that side hasn't downloaded to this device
-       */
-      peerNotLoaded:
-        "The other side in this wallet hasn't downloaded yet, try again once online",
-      /**
-       * Message shown under the second side of a transfer that would become a planned payment, when one side is an account of another wallet
-       */
-      plannedOtherWallet: "A planned transfer can't use another wallet yet",
-      /**
-       * Label above the account a transfer takes money from, when that account is in another of the user's wallets, named {wallet}
-       */
-      fromWallet: 'From {wallet}',
-      /**
-       * Tooltip of the amount of the other side of a transfer to another of the user's wallets, named {wallet}, when the user clicks it. That amount can only be changed in that wallet
-       */
-      peerAmount: 'Change this amount in "{wallet}"',
-      /**
-       * Label above the account a transfer puts money into, when that account is in another of the user's wallets, named {wallet}
-       */
-      toWallet: 'To "{wallet}"',
-      /**
        * Offer shown after the user edited a transfer whose other side is in their wallet {wallet}, when that side now has another date or amount. Accepting gives it the date, and the amount when both accounts have the same currency
        */
       matchPeer: 'Update the other side in "{wallet}" to match?',
@@ -3165,10 +3120,6 @@ export default {
        */
       descriptionPlaceholder: 'Monthly groceries',
       /**
-       * Label of the field holding when a record happened
-       */
-      datetime: 'Date and time',
-      /**
        * Label of the button deleting a record, and title of the modal confirming it
        */
       delete: 'Delete record',
@@ -3191,6 +3142,69 @@ export default {
        */
       deleteFailed: 'Could not delete the record',
       /**
+       * Title of the toast explaining why a new start date was refused
+       */
+      badStartDateTitle: 'This start date cannot be used',
+      /**
+       * Description of the toast explaining why a new start date was refused
+       */
+      badStartDateHelp:
+        'Moving the start date re-plans every payment after it, so it has to come after the last payment already recorded. Nothing already recorded is changed.',
+      /**
+       * Title of the form while a planned payment is being edited
+       */
+      editPlanned: 'Edit planned payment',
+      /**
+       * Title of the form while one payment of a planned payment is being turned into a record
+       */
+      validate: 'Record this payment',
+      /**
+       * Title of the form, and label of the button opening it, when the next payment of a planned payment that validates itself is turned into a record before its date
+       */
+      validateEarly: 'Record this payment early',
+      /**
+       * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
+       */
+      pastTitle: 'This date has passed',
+      /**
+       * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
+       */
+      pastWarning:
+        'The date you picked has passed, so this will be recorded as an ordinary entry rather than planned. Cancel to change the date.',
+      /**
+       * Title of the modal shown when an entry added from a budget is dated outside that budget, so the budget doesn't count it
+       */
+      outsideBudgetTitle: 'Outside the budget',
+      /**
+       * Paragraph of the modal shown when an entry added from a budget is dated outside that budget
+       */
+      outsideBudgetWarning:
+        'The date you picked is before the budget starts or after it ends, so the budget will not count this entry. Cancel to change the date.',
+      /**
+       * Title of the modal shown when a new record is dated in the future, so it is planned instead of recorded
+       */
+      futureTitle: 'This date is in the future',
+      /**
+       * Paragraph of the modal shown when a new record is dated in the future, so it is planned instead of recorded
+       */
+      futureWarning:
+        'The date you picked is in the future, so this will be a planned payment rather than a record. Cancel to change the date.',
+      /**
+       * Paragraph of the modal confirming the deletion of a planned payment, where the records it already produced stay
+       */
+      deletePlannedWarning:
+        'This planned payment will be deleted on every device holding this wallet. The entries it already recorded are kept.',
+      /**
+       * Label of the button deleting a planned payment, and title of the modal confirming it
+       */
+      deletePlanned: 'Delete planned payment',
+      /**
+       * Title of the error notification shown when the planned payment could not be deleted
+       */
+      deletePlannedFailed: 'Could not delete the planned payment',
+    },
+    recordFormKinds: {
+      /**
        * Label of the field choosing whether the entry is money coming in, money going out, or money moving between two accounts
        */
       kind: 'Switch the kind of record',
@@ -3212,6 +3226,61 @@ export default {
          */
         settle: 'Settle',
       },
+    },
+    recordFormAmounts: {
+      /**
+       * Label of the amount arriving on the other account of a transfer between accounts of different currencies
+       */
+      toAmount: 'Received amount',
+      /**
+       * Label of the exchange rate of a transfer between accounts of different currencies: how much arrives for one unit sent. Changing it doesn't change the rate of the accounts
+       */
+      transferRate: 'Exchange rate',
+      /**
+       * Tooltip of the amount of the other side of a transfer to another of the user's wallets, named {wallet}, when the user clicks it. That amount can only be changed in that wallet
+       */
+      peerAmount: 'Change this amount in "{wallet}"',
+    },
+    recordFormSides: {
+      /**
+       * Label of the account a transfer takes money from
+       */
+      fromAccount: 'From account',
+      /**
+       * Label of the account a transfer puts money into
+       */
+      toAccount: 'To account',
+      /**
+       * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
+       */
+      sameSide: 'Must be the other side of the transfer',
+      /**
+       * Message shown under the second side of a transfer when neither side is an account of the wallet the form is open in, such as Outside and an account of another wallet
+       */
+      noWalletSide: 'One side must be an account of this wallet',
+      /**
+       * Message shown under a side of a transfer when the user picks an account of the wallet that holds the transfer's other side, while that side hasn't downloaded to this device
+       */
+      peerNotLoaded:
+        "The other side in this wallet hasn't downloaded yet, try again once online",
+      /**
+       * Message shown under the second side of a transfer that would become a planned payment, when one side is an account of another wallet
+       */
+      plannedOtherWallet: "A planned transfer can't use another wallet yet",
+      /**
+       * Label above the account a transfer takes money from, when that account is in another of the user's wallets, named {wallet}
+       */
+      fromWallet: 'From {wallet}',
+      /**
+       * Label above the account a transfer puts money into, when that account is in another of the user's wallets, named {wallet}
+       */
+      toWallet: 'To "{wallet}"',
+    },
+    recordFormSchedule: {
+      /**
+       * Label of the field holding when a record happened
+       */
+      datetime: 'Date and time',
       /**
        * Option of the recurrence dropdown making an entry a normal one-time entry
        */
@@ -3271,15 +3340,8 @@ export default {
        * Message shown under the start date field of a planned payment when the new start date would fall on or before a payment that was already recorded
        */
       badStartDate: 'Invalid date and time',
-      /**
-       * Title of the toast explaining why a new start date was refused
-       */
-      badStartDateTitle: 'This start date cannot be used',
-      /**
-       * Description of the toast explaining why a new start date was refused
-       */
-      badStartDateHelp:
-        'Moving the start date re-plans every payment after it, so it has to come after the last payment already recorded. Nothing already recorded is changed.',
+    },
+    recordFormDebt: {
       /**
        * Label of the button that books the entry on a debt, as money lent to or borrowed from someone, and title of the modal listing the debts to pick from
        */
@@ -3304,58 +3366,6 @@ export default {
        * Label of the button that takes the entry off the debt it is booked on, leaving the entry as it is
        */
       unlinkDebt: 'Unlink from debt',
-      /**
-       * Title of the form while a planned payment is being edited
-       */
-      editPlanned: 'Edit planned payment',
-      /**
-       * Title of the form while one payment of a planned payment is being turned into a record
-       */
-      validate: 'Record this payment',
-      /**
-       * Title of the form, and label of the button opening it, when the next payment of a planned payment that validates itself is turned into a record before its date
-       */
-      validateEarly: 'Record this payment early',
-      /**
-       * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
-       */
-      pastTitle: 'This date has passed',
-      /**
-       * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
-       */
-      pastWarning:
-        'The date you picked has passed, so this will be recorded as an ordinary entry rather than planned. Cancel to change the date.',
-      /**
-       * Title of the modal shown when an entry added from a budget is dated outside that budget, so the budget doesn't count it
-       */
-      outsideBudgetTitle: 'Outside the budget',
-      /**
-       * Paragraph of the modal shown when an entry added from a budget is dated outside that budget
-       */
-      outsideBudgetWarning:
-        'The date you picked is before the budget starts or after it ends, so the budget will not count this entry. Cancel to change the date.',
-      /**
-       * Title of the modal shown when a new record is dated in the future, so it is planned instead of recorded
-       */
-      futureTitle: 'This date is in the future',
-      /**
-       * Paragraph of the modal shown when a new record is dated in the future, so it is planned instead of recorded
-       */
-      futureWarning:
-        'The date you picked is in the future, so this will be a planned payment rather than a record. Cancel to change the date.',
-      /**
-       * Paragraph of the modal confirming the deletion of a planned payment, where the records it already produced stay
-       */
-      deletePlannedWarning:
-        'This planned payment will be deleted on every device holding this wallet. The entries it already recorded are kept.',
-      /**
-       * Label of the button deleting a planned payment, and title of the modal confirming it
-       */
-      deletePlanned: 'Delete planned payment',
-      /**
-       * Title of the error notification shown when the planned payment could not be deleted
-       */
-      deletePlannedFailed: 'Could not delete the planned payment',
     },
     recordShares: {
       /**

@@ -2514,26 +2514,6 @@ export default {
        */
       createDebtAndPlanned: 'إنشاء دين ودفعة مخطّطة',
       /**
-       * Label of the account a transfer takes money from
-       */
-      fromAccount: 'من الحساب',
-      /**
-       * Label of the account a transfer puts money into
-       */
-      toAccount: 'إلى الحساب',
-      /**
-       * Label of the amount arriving on the other account of a transfer between accounts of different currencies
-       */
-      toAmount: 'المبلغ المستلَم',
-      /**
-       * Label of the exchange rate of a transfer between accounts of different currencies: how much arrives for one unit sent. Changing it doesn't change the rate of the accounts
-       */
-      transferRate: 'سعر الصرف',
-      /**
-       * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
-       */
-      sameSide: 'يجب أن يكون الطرف الآخر من التحويل',
-      /**
        * Placeholder of the payee field of the record form
        */
       payeePlaceholder: 'بقالة الحي',
@@ -2541,10 +2521,6 @@ export default {
        * Placeholder of the description field of the record form
        */
       descriptionPlaceholder: 'مشتريات البقالة الشهرية',
-      /**
-       * Label of the field holding when a record happened
-       */
-      datetime: 'التاريخ والوقت',
       /**
        * Label of the button deleting a record, and title of the modal confirming it
        */
@@ -2567,6 +2543,69 @@ export default {
        */
       deleteFailed: 'تعذّر حذف السجل',
       /**
+       * Title of the toast explaining why a new start date was refused
+       */
+      badStartDateTitle: 'لا يمكن استخدام تاريخ البدء هذا',
+      /**
+       * Description of the toast explaining why a new start date was refused
+       */
+      badStartDateHelp:
+        'تغيير تاريخ البدء يعيد تخطيط كل دفعة بعده، لذا يجب أن يأتي بعد آخر دفعة سُجّلت. لا يتغير شيء مما سُجّل بالفعل.',
+      /**
+       * Title of the form while a planned payment is being edited
+       */
+      editPlanned: 'تعديل الدفعة المخطّطة',
+      /**
+       * Title of the form while one payment of a planned payment is being turned into a record
+       */
+      validate: 'سجّل هذه الدفعة',
+      /**
+       * Title of the form, and label of the button opening it, when the next payment of a planned payment that validates itself is turned into a record before its date
+       */
+      validateEarly: 'تسجيل هذه الدفعة مبكرًا',
+      /**
+       * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
+       */
+      pastTitle: 'هذا التاريخ مضى',
+      /**
+       * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
+       */
+      pastWarning:
+        'التاريخ الذي اخترته مضى، لذا سيُسجَّل كإدخال عادي بدل أن يكون مخطّطًا. ألغِ لتغيير التاريخ.',
+      /**
+       * Title of the modal shown when an entry added from a budget is dated outside that budget, so the budget doesn't count it
+       */
+      outsideBudgetTitle: 'خارج الميزانية',
+      /**
+       * Paragraph of the modal shown when an entry added from a budget is dated outside that budget
+       */
+      outsideBudgetWarning:
+        'التاريخ الذي اخترته قبل بداية الميزانية أو بعد نهايتها، لذا لن تحتسب الميزانية هذا الإدخال. ألغِ لتغيير التاريخ.',
+      /**
+       * Title of the modal shown when a new record is dated in the future, so it is planned instead of recorded
+       */
+      futureTitle: 'هذا التاريخ في المستقبل',
+      /**
+       * Paragraph of the modal shown when a new record is dated in the future, so it is planned instead of recorded
+       */
+      futureWarning:
+        'التاريخ الذي اخترته في المستقبل، لذا ستكون هذه دفعة مخطّطة بدل أن تكون سجلًا. ألغِ لتغيير التاريخ.',
+      /**
+       * Paragraph of the modal confirming the deletion of a planned payment, where the records it already produced stay
+       */
+      deletePlannedWarning:
+        'ستُحذف هذه الدفعة المخطّطة من كل جهاز يحتفظ بهذه المحفظة. أما الإدخالات التي سجّلتها فتبقى.',
+      /**
+       * Label of the button deleting a planned payment, and title of the modal confirming it
+       */
+      deletePlanned: 'حذف الدفعة المخطّطة',
+      /**
+       * Title of the error notification shown when the planned payment could not be deleted
+       */
+      deletePlannedFailed: 'تعذّر حذف الدفعة المخطّطة',
+    },
+    recordFormKinds: {
+      /**
        * Label of the field choosing whether the entry is money coming in, money going out, or money moving between two accounts
        */
       kind: 'تغيير نوع السجل',
@@ -2588,6 +2627,36 @@ export default {
          */
         settle: 'سداد',
       },
+    },
+    recordFormAmounts: {
+      /**
+       * Label of the amount arriving on the other account of a transfer between accounts of different currencies
+       */
+      toAmount: 'المبلغ المستلَم',
+      /**
+       * Label of the exchange rate of a transfer between accounts of different currencies: how much arrives for one unit sent. Changing it doesn't change the rate of the accounts
+       */
+      transferRate: 'سعر الصرف',
+    },
+    recordFormSides: {
+      /**
+       * Label of the account a transfer takes money from
+       */
+      fromAccount: 'من الحساب',
+      /**
+       * Label of the account a transfer puts money into
+       */
+      toAccount: 'إلى الحساب',
+      /**
+       * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
+       */
+      sameSide: 'يجب أن يكون الطرف الآخر من التحويل',
+    },
+    recordFormSchedule: {
+      /**
+       * Label of the field holding when a record happened
+       */
+      datetime: 'التاريخ والوقت',
       /**
        * Option of the recurrence dropdown making an entry a normal one-time entry
        */
@@ -2646,15 +2715,8 @@ export default {
        * Message shown under the start date field of a planned payment when the new start date would fall on or before a payment that was already recorded
        */
       badStartDate: 'تاريخ ووقت غير صالحين',
-      /**
-       * Title of the toast explaining why a new start date was refused
-       */
-      badStartDateTitle: 'لا يمكن استخدام تاريخ البدء هذا',
-      /**
-       * Description of the toast explaining why a new start date was refused
-       */
-      badStartDateHelp:
-        'تغيير تاريخ البدء يعيد تخطيط كل دفعة بعده، لذا يجب أن يأتي بعد آخر دفعة سُجّلت. لا يتغير شيء مما سُجّل بالفعل.',
+    },
+    recordFormDebt: {
       /**
        * Label of the button that books the entry on a debt, as money lent to or borrowed from someone, and title of the modal listing the debts to pick from
        */
@@ -2679,58 +2741,6 @@ export default {
        * Label of the button that takes the entry off the debt it is booked on, leaving the entry as it is
        */
       unlinkDebt: 'فك الربط عن الدين',
-      /**
-       * Title of the form while a planned payment is being edited
-       */
-      editPlanned: 'تعديل الدفعة المخطّطة',
-      /**
-       * Title of the form while one payment of a planned payment is being turned into a record
-       */
-      validate: 'سجّل هذه الدفعة',
-      /**
-       * Title of the form, and label of the button opening it, when the next payment of a planned payment that validates itself is turned into a record before its date
-       */
-      validateEarly: 'تسجيل هذه الدفعة مبكرًا',
-      /**
-       * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
-       */
-      pastTitle: 'هذا التاريخ مضى',
-      /**
-       * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
-       */
-      pastWarning:
-        'التاريخ الذي اخترته مضى، لذا سيُسجَّل كإدخال عادي بدل أن يكون مخطّطًا. ألغِ لتغيير التاريخ.',
-      /**
-       * Title of the modal shown when an entry added from a budget is dated outside that budget, so the budget doesn't count it
-       */
-      outsideBudgetTitle: 'خارج الميزانية',
-      /**
-       * Paragraph of the modal shown when an entry added from a budget is dated outside that budget
-       */
-      outsideBudgetWarning:
-        'التاريخ الذي اخترته قبل بداية الميزانية أو بعد نهايتها، لذا لن تحتسب الميزانية هذا الإدخال. ألغِ لتغيير التاريخ.',
-      /**
-       * Title of the modal shown when a new record is dated in the future, so it is planned instead of recorded
-       */
-      futureTitle: 'هذا التاريخ في المستقبل',
-      /**
-       * Paragraph of the modal shown when a new record is dated in the future, so it is planned instead of recorded
-       */
-      futureWarning:
-        'التاريخ الذي اخترته في المستقبل، لذا ستكون هذه دفعة مخطّطة بدل أن تكون سجلًا. ألغِ لتغيير التاريخ.',
-      /**
-       * Paragraph of the modal confirming the deletion of a planned payment, where the records it already produced stay
-       */
-      deletePlannedWarning:
-        'ستُحذف هذه الدفعة المخطّطة من كل جهاز يحتفظ بهذه المحفظة. أما الإدخالات التي سجّلتها فتبقى.',
-      /**
-       * Label of the button deleting a planned payment, and title of the modal confirming it
-       */
-      deletePlanned: 'حذف الدفعة المخطّطة',
-      /**
-       * Title of the error notification shown when the planned payment could not be deleted
-       */
-      deletePlannedFailed: 'تعذّر حذف الدفعة المخطّطة',
     },
     recordShares: {
       /**

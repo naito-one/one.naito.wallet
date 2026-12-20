@@ -2468,26 +2468,6 @@ export default {
        */
       createDebtAndPlanned: '创建债务和计划付款',
       /**
-       * Label of the account a transfer takes money from
-       */
-      fromAccount: '转出账户',
-      /**
-       * Label of the account a transfer puts money into
-       */
-      toAccount: '转入账户',
-      /**
-       * Label of the amount arriving on the other account of a transfer between accounts of different currencies
-       */
-      toAmount: '到账金额',
-      /**
-       * Label of the exchange rate of a transfer between accounts of different currencies: how much arrives for one unit sent. Changing it doesn't change the rate of the accounts
-       */
-      transferRate: '汇率',
-      /**
-       * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
-       */
-      sameSide: '必须是转账的另一方',
-      /**
        * Placeholder of the payee field of the record form
        */
       payeePlaceholder: '某某超市',
@@ -2495,10 +2475,6 @@ export default {
        * Placeholder of the description field of the record form
        */
       descriptionPlaceholder: '每月食品杂货',
-      /**
-       * Label of the field holding when a record happened
-       */
-      datetime: '日期和时间',
       /**
        * Label of the button deleting a record, and title of the modal confirming it
        */
@@ -2521,6 +2497,69 @@ export default {
        */
       deleteFailed: '无法删除记录',
       /**
+       * Title of the toast explaining why a new start date was refused
+       */
+      badStartDateTitle: '无法使用此开始日期',
+      /**
+       * Description of the toast explaining why a new start date was refused
+       */
+      badStartDateHelp:
+        '移动开始日期会重新安排其后的所有付款，因此它必须晚于最后一笔已记录的付款。已记录的内容不会更改。',
+      /**
+       * Title of the form while a planned payment is being edited
+       */
+      editPlanned: '编辑计划付款',
+      /**
+       * Title of the form while one payment of a planned payment is being turned into a record
+       */
+      validate: '记录此次付款',
+      /**
+       * Title of the form, and label of the button opening it, when the next payment of a planned payment that validates itself is turned into a record before its date
+       */
+      validateEarly: '提前记录此次付款',
+      /**
+       * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
+       */
+      pastTitle: '此日期已过',
+      /**
+       * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
+       */
+      pastWarning:
+        '您选择的日期已过，因此将作为普通条目记录，而不是计划付款。取消即可更改日期。',
+      /**
+       * Title of the modal shown when an entry added from a budget is dated outside that budget, so the budget doesn't count it
+       */
+      outsideBudgetTitle: '超出预算范围',
+      /**
+       * Paragraph of the modal shown when an entry added from a budget is dated outside that budget
+       */
+      outsideBudgetWarning:
+        '您选择的日期在预算开始之前或结束之后，因此预算不会计入此条目。取消即可更改日期。',
+      /**
+       * Title of the modal shown when a new record is dated in the future, so it is planned instead of recorded
+       */
+      futureTitle: '此日期在未来',
+      /**
+       * Paragraph of the modal shown when a new record is dated in the future, so it is planned instead of recorded
+       */
+      futureWarning:
+        '您选择的日期在未来，因此这将成为计划付款而不是记录。取消即可更改日期。',
+      /**
+       * Paragraph of the modal confirming the deletion of a planned payment, where the records it already produced stay
+       */
+      deletePlannedWarning:
+        '此计划付款将在所有持有此钱包的设备上被删除。它已记录的条目会保留。',
+      /**
+       * Label of the button deleting a planned payment, and title of the modal confirming it
+       */
+      deletePlanned: '删除计划付款',
+      /**
+       * Title of the error notification shown when the planned payment could not be deleted
+       */
+      deletePlannedFailed: '无法删除计划付款',
+    },
+    recordFormKinds: {
+      /**
        * Label of the field choosing whether the entry is money coming in, money going out, or money moving between two accounts
        */
       kind: '切换记录类型',
@@ -2542,6 +2581,36 @@ export default {
          */
         settle: '结清',
       },
+    },
+    recordFormAmounts: {
+      /**
+       * Label of the amount arriving on the other account of a transfer between accounts of different currencies
+       */
+      toAmount: '到账金额',
+      /**
+       * Label of the exchange rate of a transfer between accounts of different currencies: how much arrives for one unit sent. Changing it doesn't change the rate of the accounts
+       */
+      transferRate: '汇率',
+    },
+    recordFormSides: {
+      /**
+       * Label of the account a transfer takes money from
+       */
+      fromAccount: '转出账户',
+      /**
+       * Label of the account a transfer puts money into
+       */
+      toAccount: '转入账户',
+      /**
+       * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
+       */
+      sameSide: '必须是转账的另一方',
+    },
+    recordFormSchedule: {
+      /**
+       * Label of the field holding when a record happened
+       */
+      datetime: '日期和时间',
       /**
        * Option of the recurrence dropdown making an entry a normal one-time entry
        */
@@ -2600,15 +2669,8 @@ export default {
        * Message shown under the start date field of a planned payment when the new start date would fall on or before a payment that was already recorded
        */
       badStartDate: '日期和时间无效',
-      /**
-       * Title of the toast explaining why a new start date was refused
-       */
-      badStartDateTitle: '无法使用此开始日期',
-      /**
-       * Description of the toast explaining why a new start date was refused
-       */
-      badStartDateHelp:
-        '移动开始日期会重新安排其后的所有付款，因此它必须晚于最后一笔已记录的付款。已记录的内容不会更改。',
+    },
+    recordFormDebt: {
       /**
        * Label of the button that books the entry on a debt, as money lent to or borrowed from someone, and title of the modal listing the debts to pick from
        */
@@ -2633,58 +2695,6 @@ export default {
        * Label of the button that takes the entry off the debt it is booked on, leaving the entry as it is
        */
       unlinkDebt: '取消关联债务',
-      /**
-       * Title of the form while a planned payment is being edited
-       */
-      editPlanned: '编辑计划付款',
-      /**
-       * Title of the form while one payment of a planned payment is being turned into a record
-       */
-      validate: '记录此次付款',
-      /**
-       * Title of the form, and label of the button opening it, when the next payment of a planned payment that validates itself is turned into a record before its date
-       */
-      validateEarly: '提前记录此次付款',
-      /**
-       * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
-       */
-      pastTitle: '此日期已过',
-      /**
-       * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
-       */
-      pastWarning:
-        '您选择的日期已过，因此将作为普通条目记录，而不是计划付款。取消即可更改日期。',
-      /**
-       * Title of the modal shown when an entry added from a budget is dated outside that budget, so the budget doesn't count it
-       */
-      outsideBudgetTitle: '超出预算范围',
-      /**
-       * Paragraph of the modal shown when an entry added from a budget is dated outside that budget
-       */
-      outsideBudgetWarning:
-        '您选择的日期在预算开始之前或结束之后，因此预算不会计入此条目。取消即可更改日期。',
-      /**
-       * Title of the modal shown when a new record is dated in the future, so it is planned instead of recorded
-       */
-      futureTitle: '此日期在未来',
-      /**
-       * Paragraph of the modal shown when a new record is dated in the future, so it is planned instead of recorded
-       */
-      futureWarning:
-        '您选择的日期在未来，因此这将成为计划付款而不是记录。取消即可更改日期。',
-      /**
-       * Paragraph of the modal confirming the deletion of a planned payment, where the records it already produced stay
-       */
-      deletePlannedWarning:
-        '此计划付款将在所有持有此钱包的设备上被删除。它已记录的条目会保留。',
-      /**
-       * Label of the button deleting a planned payment, and title of the modal confirming it
-       */
-      deletePlanned: '删除计划付款',
-      /**
-       * Title of the error notification shown when the planned payment could not be deleted
-       */
-      deletePlannedFailed: '无法删除计划付款',
     },
     recordShares: {
       /**

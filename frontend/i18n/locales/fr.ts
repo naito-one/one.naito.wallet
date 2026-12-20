@@ -2529,26 +2529,6 @@ export default {
        */
       createDebtAndPlanned: 'Créer la dette et le paiement planifié',
       /**
-       * Label of the account a transfer takes money from
-       */
-      fromAccount: 'Du compte',
-      /**
-       * Label of the account a transfer puts money into
-       */
-      toAccount: 'Vers le compte',
-      /**
-       * Label of the amount arriving on the other account of a transfer between accounts of different currencies
-       */
-      toAmount: 'Montant reçu',
-      /**
-       * Label of the exchange rate of a transfer between accounts of different currencies: how much arrives for one unit sent. Changing it doesn't change the rate of the accounts
-       */
-      transferRate: 'Taux de change',
-      /**
-       * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
-       */
-      sameSide: "Doit être l'autre côté du transfert",
-      /**
        * Placeholder of the payee field of the record form
        */
       payeePlaceholder: 'Épicerie Dupont',
@@ -2556,10 +2536,6 @@ export default {
        * Placeholder of the description field of the record form
        */
       descriptionPlaceholder: 'Courses du mois',
-      /**
-       * Label of the field holding when a record happened
-       */
-      datetime: 'Date et heure',
       /**
        * Label of the button deleting a record, and title of the modal confirming it
        */
@@ -2583,6 +2559,69 @@ export default {
        */
       deleteFailed: "Impossible de supprimer l'opération",
       /**
+       * Title of the toast explaining why a new start date was refused
+       */
+      badStartDateTitle: 'Cette date de début est inutilisable',
+      /**
+       * Description of the toast explaining why a new start date was refused
+       */
+      badStartDateHelp:
+        "Déplacer la date de début replanifie tous les paiements qui la suivent, elle doit donc venir après le dernier paiement déjà enregistré. Rien de ce qui est déjà enregistré n'est modifié.",
+      /**
+       * Title of the form while a planned payment is being edited
+       */
+      editPlanned: 'Modifier le paiement planifié',
+      /**
+       * Title of the form while one payment of a planned payment is being turned into a record
+       */
+      validate: 'Enregistrer ce paiement',
+      /**
+       * Title of the form, and label of the button opening it, when the next payment of a planned payment that validates itself is turned into a record before its date
+       */
+      validateEarly: 'Enregistrer ce paiement en avance',
+      /**
+       * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
+       */
+      pastTitle: 'Cette date est passée',
+      /**
+       * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
+       */
+      pastWarning:
+        "La date choisie est passée, l'entrée sera donc enregistrée comme une entrée ordinaire plutôt que planifiée. Annulez pour changer la date.",
+      /**
+       * Title of the modal shown when an entry added from a budget is dated outside that budget, so the budget doesn't count it
+       */
+      outsideBudgetTitle: 'Hors du budget',
+      /**
+       * Paragraph of the modal shown when an entry added from a budget is dated outside that budget
+       */
+      outsideBudgetWarning:
+        'La date choisie est avant le début du budget ou après sa fin, le budget ne comptera donc pas cette entrée. Annulez pour changer la date.',
+      /**
+       * Title of the modal shown when a new record is dated in the future, so it is planned instead of recorded
+       */
+      futureTitle: 'Cette date est dans le futur',
+      /**
+       * Paragraph of the modal shown when a new record is dated in the future, so it is planned instead of recorded
+       */
+      futureWarning:
+        "La date choisie est dans le futur, ce sera donc un paiement planifié plutôt qu'une opération. Annulez pour changer la date.",
+      /**
+       * Paragraph of the modal confirming the deletion of a planned payment, where the records it already produced stay
+       */
+      deletePlannedWarning:
+        "Ce paiement planifié sera supprimé sur tous les appareils qui détiennent ce portefeuille. Les entrées qu'il a déjà enregistrées sont conservées.",
+      /**
+       * Label of the button deleting a planned payment, and title of the modal confirming it
+       */
+      deletePlanned: 'Supprimer le paiement planifié',
+      /**
+       * Title of the error notification shown when the planned payment could not be deleted
+       */
+      deletePlannedFailed: 'Impossible de supprimer le paiement planifié',
+    },
+    recordFormKinds: {
+      /**
        * Label of the field choosing whether the entry is money coming in, money going out, or money moving between two accounts
        */
       kind: "Changer le type d'opération",
@@ -2604,6 +2643,36 @@ export default {
          */
         settle: 'Solder',
       },
+    },
+    recordFormAmounts: {
+      /**
+       * Label of the amount arriving on the other account of a transfer between accounts of different currencies
+       */
+      toAmount: 'Montant reçu',
+      /**
+       * Label of the exchange rate of a transfer between accounts of different currencies: how much arrives for one unit sent. Changing it doesn't change the rate of the accounts
+       */
+      transferRate: 'Taux de change',
+    },
+    recordFormSides: {
+      /**
+       * Label of the account a transfer takes money from
+       */
+      fromAccount: 'Du compte',
+      /**
+       * Label of the account a transfer puts money into
+       */
+      toAccount: 'Vers le compte',
+      /**
+       * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
+       */
+      sameSide: "Doit être l'autre côté du transfert",
+    },
+    recordFormSchedule: {
+      /**
+       * Label of the field holding when a record happened
+       */
+      datetime: 'Date et heure',
       /**
        * Option of the recurrence dropdown making an entry a normal one-time entry
        */
@@ -2663,15 +2732,8 @@ export default {
        * Message shown under the start date field of a planned payment when the new start date would fall on or before a payment that was already recorded
        */
       badStartDate: 'Date et heure invalides',
-      /**
-       * Title of the toast explaining why a new start date was refused
-       */
-      badStartDateTitle: 'Cette date de début est inutilisable',
-      /**
-       * Description of the toast explaining why a new start date was refused
-       */
-      badStartDateHelp:
-        "Déplacer la date de début replanifie tous les paiements qui la suivent, elle doit donc venir après le dernier paiement déjà enregistré. Rien de ce qui est déjà enregistré n'est modifié.",
+    },
+    recordFormDebt: {
       /**
        * Label of the button that books the entry on a debt, as money lent to or borrowed from someone, and title of the modal listing the debts to pick from
        */
@@ -2696,58 +2758,6 @@ export default {
        * Label of the button that takes the entry off the debt it is booked on, leaving the entry as it is
        */
       unlinkDebt: 'Dissocier de la dette',
-      /**
-       * Title of the form while a planned payment is being edited
-       */
-      editPlanned: 'Modifier le paiement planifié',
-      /**
-       * Title of the form while one payment of a planned payment is being turned into a record
-       */
-      validate: 'Enregistrer ce paiement',
-      /**
-       * Title of the form, and label of the button opening it, when the next payment of a planned payment that validates itself is turned into a record before its date
-       */
-      validateEarly: 'Enregistrer ce paiement en avance',
-      /**
-       * Title of the modal shown when the entry is dated in the past, so it is recorded instead of planned
-       */
-      pastTitle: 'Cette date est passée',
-      /**
-       * Paragraph of the modal shown when the entry is dated in the past, so it is recorded instead of planned
-       */
-      pastWarning:
-        "La date choisie est passée, l'entrée sera donc enregistrée comme une entrée ordinaire plutôt que planifiée. Annulez pour changer la date.",
-      /**
-       * Title of the modal shown when an entry added from a budget is dated outside that budget, so the budget doesn't count it
-       */
-      outsideBudgetTitle: 'Hors du budget',
-      /**
-       * Paragraph of the modal shown when an entry added from a budget is dated outside that budget
-       */
-      outsideBudgetWarning:
-        'La date choisie est avant le début du budget ou après sa fin, le budget ne comptera donc pas cette entrée. Annulez pour changer la date.',
-      /**
-       * Title of the modal shown when a new record is dated in the future, so it is planned instead of recorded
-       */
-      futureTitle: 'Cette date est dans le futur',
-      /**
-       * Paragraph of the modal shown when a new record is dated in the future, so it is planned instead of recorded
-       */
-      futureWarning:
-        "La date choisie est dans le futur, ce sera donc un paiement planifié plutôt qu'une opération. Annulez pour changer la date.",
-      /**
-       * Paragraph of the modal confirming the deletion of a planned payment, where the records it already produced stay
-       */
-      deletePlannedWarning:
-        "Ce paiement planifié sera supprimé sur tous les appareils qui détiennent ce portefeuille. Les entrées qu'il a déjà enregistrées sont conservées.",
-      /**
-       * Label of the button deleting a planned payment, and title of the modal confirming it
-       */
-      deletePlanned: 'Supprimer le paiement planifié',
-      /**
-       * Title of the error notification shown when the planned payment could not be deleted
-       */
-      deletePlannedFailed: 'Impossible de supprimer le paiement planifié',
     },
     recordShares: {
       /**
