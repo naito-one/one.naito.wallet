@@ -162,9 +162,9 @@ export default {
        */
       borrowed: 'I owe {payee}',
       /**
-       * What a debt that is settled or was closed says under the payee's name
+       * What a debt that is settled or was closed says, in the debts list. The payee's name is interpolated as {payee}
        */
-      closed: 'Settled',
+      closed: 'Settled with {payee}',
     },
     translationNotice: {
       /**

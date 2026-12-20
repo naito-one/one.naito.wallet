@@ -28,6 +28,7 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - Sharing a wallet nobody has access to yet goes straight to picking who to share it with
 - Picking a tab in statistics or import scrolls it to the middle, showing the tabs on either side
 - The importer shows its smart options on a step of their own, after the mapping
+- Name who a debt was settled with
 - The importer links a row to a planned payment of the same payee even when its amount or date is a little off
 - A planned payment under Missing takes the category you give one of its records
 - Giving a record or a planned payment a category offers it to the records and planned payments of the same payee
