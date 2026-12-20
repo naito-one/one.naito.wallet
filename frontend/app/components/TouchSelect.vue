@@ -16,6 +16,16 @@ const value = defineModel<Value>({ required: true })
 
 const attrs = useAttrs()
 
+// a long value or option wraps instead of being cut off. A caller's own classes come after these, so they win
+const ui = computed(() => {
+  const own = (attrs.ui ?? {}) as Record<string, string>
+  return {
+    ...own,
+    value: `min-w-0 grow text-start wrap-break-word whitespace-normal ${own.value ?? ''}`,
+    itemLabel: `wrap-break-word whitespace-normal ${own.itemLabel ?? ''}`,
+  }
+})
+
 const touch = useTouch()
 
 const menuOpen = ref(false)
@@ -43,6 +53,7 @@ function onClick() {
 <template>
   <USelect
     v-bind="attrs"
+    :ui="ui"
     :model-value="value"
     @update:model-value="value = $event as Value"
     :items="items"

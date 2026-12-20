@@ -137,9 +137,10 @@ function recurrenceText() {
           class="min-w-0 flex-1"
         >
           <template v-if="state.recurring" #default>
-            <span class="pointer-events-none truncate">{{
-              recurrenceText()
-            }}</span>
+            <span
+              class="pointer-events-none min-w-0 grow text-start wrap-break-word"
+              >{{ recurrenceText() }}</span
+            >
           </template>
         </TouchSelect>
         <RecordRecurrenceModal
